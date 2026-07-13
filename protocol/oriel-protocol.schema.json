@@ -1,0 +1,69 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/orielphp/oriel/main/protocol/oriel-protocol.schema.json",
+    "title": "Oriel wire protocol v1",
+    "description": "Envelope and component tree serialized by Oriel core and consumed by renderer packages. Normative for protocol version 1 (see docs/adr/0002-wire-protocol-v1.md).",
+    "type": "object",
+    "properties": {
+        "protocol": {
+            "description": "Protocol version. Bumped only on breaking changes.",
+            "const": 1
+        },
+        "schema": {
+            "$ref": "#/$defs/node"
+        }
+    },
+    "required": ["protocol", "schema"],
+    "additionalProperties": false,
+    "$defs": {
+        "typeName": {
+            "description": "Kebab-case component type, optionally prefixed by a single vendor namespace and a colon.",
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+        },
+        "slotName": {
+            "description": "Kebab-case named region. \"default\" is forbidden: default content is always expressed via children.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+            "not": { "const": "default" }
+        },
+        "node": {
+            "description": "A component tree node in canonical form: empty props, children, and slots are omitted, never serialized empty.",
+            "type": "object",
+            "properties": {
+                "type": {
+                    "$ref": "#/$defs/typeName"
+                },
+                "props": {
+                    "description": "All component-specific data. Renderers MUST ignore unknown props.",
+                    "type": "object",
+                    "minProperties": 1
+                },
+                "children": {
+                    "description": "The default slot.",
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/node" },
+                    "minItems": 1
+                },
+                "slots": {
+                    "description": "Named regions for multi-region components.",
+                    "type": "object",
+                    "propertyNames": { "$ref": "#/$defs/slotName" },
+                    "additionalProperties": {
+                        "type": "array",
+                        "items": { "$ref": "#/$defs/node" },
+                        "minItems": 1
+                    },
+                    "minProperties": 1
+                },
+                "key": {
+                    "description": "Optional reconciliation hint for list rendering.",
+                    "type": "string",
+                    "minLength": 1
+                }
+            },
+            "required": ["type"],
+            "additionalProperties": false
+        }
+    }
+}
