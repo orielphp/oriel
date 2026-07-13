@@ -30,8 +30,13 @@ final readonly class Envelope
         ];
     }
 
+    /**
+     * Always throws JsonException on encoding failure. A caller-supplied
+     * JSON_PARTIAL_OUTPUT_ON_ERROR is stripped because it takes precedence
+     * over JSON_THROW_ON_ERROR and would emit a corrupt payload instead.
+     */
     public function toJson(int $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE): string
     {
-        return json_encode($this->toArray(), JSON_THROW_ON_ERROR | $flags);
+        return json_encode($this->toArray(), ($flags & ~JSON_PARTIAL_OUTPUT_ON_ERROR) | JSON_THROW_ON_ERROR);
     }
 }

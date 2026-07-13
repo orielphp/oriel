@@ -23,6 +23,27 @@ it('rejects the default slot name', function () {
     Card::make()->slot('default', [Text::make('nope')]);
 })->throws(InvalidArgumentException::class);
 
+it('rejects slot names that are not kebab-case', function (string $name) {
+    Card::make()->slot($name, [Text::make('nope')]);
+})->with(['Header', 'DEFAULT', '', '0', 'has space', '-leading'])->throws(InvalidArgumentException::class);
+
+it('rejects an empty key', function () {
+    Text::make('x')->key('');
+})->throws(InvalidArgumentException::class);
+
+it('rejects a cyclic component tree', function () {
+    $stack = Stack::make();
+    $stack->schema([$stack]);
+
+    $stack->toNode();
+})->throws(LogicException::class);
+
+it('serializes the same instance reused as siblings', function () {
+    $text = Text::make('x');
+
+    expect(Stack::make()->schema([$text, $text])->toNode()['children'])->toHaveCount(2);
+});
+
 it('emits node keys in canonical order', function () {
     $node = Card::make()
         ->schema([Text::make('body')])
@@ -55,3 +76,7 @@ it('serializes an envelope to canonical json', function () {
 
     expect($json)->toBe('{"protocol":1,"schema":{"type":"text","props":{"content":"hé / hi"}}}');
 });
+
+it('throws on unencodable payloads even with the partial output flag', function () {
+    Envelope::make(Text::make("\xB1\x31"))->toJson(JSON_PARTIAL_OUTPUT_ON_ERROR);
+})->throws(JsonException::class);

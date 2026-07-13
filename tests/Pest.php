@@ -25,6 +25,29 @@ function fixturesPath(string $relative = ''): string
     return $relative === '' ? $base : $base.'/'.$relative;
 }
 
+/**
+ * Every fixture file under fixtures/, recursively, as paths relative to
+ * fixtures/ (e.g. "nodes/badge.json").
+ *
+ * @return list<string>
+ */
+function fixtureFiles(): array
+{
+    $files = new RegexIterator(
+        new RecursiveIteratorIterator(new RecursiveDirectoryIterator(fixturesPath(), FilesystemIterator::SKIP_DOTS)),
+        '/\.json$/',
+    );
+
+    $relative = array_map(
+        static fn (SplFileInfo $file): string => substr($file->getPathname(), strlen(fixturesPath()) + 1),
+        iterator_to_array($files, preserve_keys: false),
+    );
+
+    sort($relative);
+
+    return $relative;
+}
+
 function decodeJsonFile(string $path): mixed
 {
     return json_decode(file_get_contents($path), flags: JSON_THROW_ON_ERROR);
