@@ -1,0 +1,11 @@
+{
+    "type": "badge",
+    "children": [
+        {
+            "type": "text",
+            "props": {
+                "content": "Rendered by @oriel/vue3"
+            }
+        }
+    ]
+}

@@ -1,0 +1,52 @@
+{
+    "protocol": 1,
+    "schema": {
+        "type": "stack",
+        "props": {
+            "gap": 6
+        },
+        "children": [
+            {
+                "type": "card",
+                "slots": {
+                    "header": [
+                        {
+                            "type": "heading",
+                            "props": {
+                                "level": 1,
+                                "content": "Oriel link check"
+                            }
+                        }
+                    ]
+                },
+                "children": [
+                    {
+                        "type": "text",
+                        "key": "core-version",
+                        "props": {
+                            "content": "Core (oriel/oriel): dev-main"
+                        }
+                    },
+                    {
+                        "type": "text",
+                        "key": "renderer-version",
+                        "props": {
+                            "content": "Renderer (@oriel/vue3): 0.0.0"
+                        }
+                    },
+                    {
+                        "type": "badge",
+                        "children": [
+                            {
+                                "type": "text",
+                                "props": {
+                                    "content": "Rendered by @oriel/vue3"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+}
