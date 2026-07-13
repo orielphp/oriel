@@ -2,9 +2,9 @@
 
 namespace Oriel\Oriel;
 
+use Oriel\Oriel\Commands\OrielCommand;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
-use Oriel\Oriel\Commands\OrielCommand;
 
 class OrielServiceProvider extends PackageServiceProvider
 {
