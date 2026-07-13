@@ -49,11 +49,38 @@ Optionally, you can publish the views using
 php artisan vendor:publish --tag="oriel-views"
 ```
 
-## Usage
+## Usage (early preview)
+
+The schema builders serialize a component tree into the Oriel wire protocol (see `docs/adr/0002-wire-protocol-v1.md`). This builds the tree from `fixtures/pages/basic-page.json`:
 
 ```php
-$oriel = new Oriel\Oriel();
-echo $oriel->echoPhrase('Hello, Oriel!');
+use Oriel\Oriel\Schema\Components\Badge;
+use Oriel\Oriel\Schema\Components\Card;
+use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Envelope;
+
+$page = Envelope::make(
+    Stack::make()
+        ->gap(6)
+        ->schema([
+            Card::make()
+                ->header([
+                    Heading::make('Oriel link check')->level(1),
+                ])
+                ->schema([
+                    Text::make('Core (oriel/oriel): dev-main')->key('core-version'),
+                    Text::make('Renderer (@oriel/vue3): 0.0.0')->key('renderer-version'),
+                    Badge::make()->schema([
+                        Text::make('Rendered by @oriel/vue3'),
+                    ]),
+                ]),
+        ]),
+);
+
+$page->toArray(); // ['protocol' => 1, 'schema' => [...]]
+$page->toJson();  // {"protocol":1,"schema":{...}}
 ```
 
 ## Testing
