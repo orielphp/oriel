@@ -38,6 +38,11 @@ it('supports make sugar and setter equally', function () {
         ->and(Heading::make('hi')->toNode())->toBe(Heading::make()->content('hi')->toNode());
 });
 
+it('wraps the badge make label into a text child', function () {
+    expect(Badge::make('New')->toNode())
+        ->toBe(Badge::make()->schema([Text::make('New')])->toNode());
+});
+
 it('builds a badge tone prop', function () {
     expect(Badge::make()->tone('info')->toNode())->toBe([
         'type' => 'badge',

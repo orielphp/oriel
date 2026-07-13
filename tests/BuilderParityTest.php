@@ -17,9 +17,7 @@ use Oriel\Oriel\Schema\Envelope;
 function fixtureBuilders(): array
 {
     return [
-        'nodes/badge.json' => fn (): Component => Badge::make()->schema([
-            Text::make('Rendered by @oriel/vue3'),
-        ]),
+        'nodes/badge.json' => fn (): Component => Badge::make('Rendered by @oriel/vue3'),
         'nodes/heading.json' => fn (): Component => Heading::make('Oriel link check')->level(1),
         'pages/basic-page.json' => fn (): Envelope => Envelope::make(
             Stack::make()
@@ -32,9 +30,7 @@ function fixtureBuilders(): array
                         ->schema([
                             Text::make('Core (oriel/oriel): dev-main')->key('core-version'),
                             Text::make('Renderer (@oriel/vue3): 0.0.0')->key('renderer-version'),
-                            Badge::make()->schema([
-                                Text::make('Rendered by @oriel/vue3'),
-                            ]),
+                            Badge::make('Rendered by @oriel/vue3'),
                         ]),
                 ]),
         ),
