@@ -44,27 +44,39 @@ function builtOutput(Component|Envelope $built): array
 
 /**
  * ADR-0002 parity is structural equality of parsed JSON: object key order is
- * not significant, array (children) order is. Sorting map keys recursively
- * makes toBe() compare exactly that, without loosening value types.
+ * not significant, but array (children) order, value types, and the JSON
+ * object-vs-array distinction are. Decoding to stdClass and sorting object
+ * keys recursively makes the canonical re-encodings compare exactly that.
  */
-function canonicalize(array $value): array
+function canonicalize(mixed $value): mixed
 {
-    $normalized = array_map(
-        static fn (mixed $item): mixed => is_array($item) ? canonicalize($item) : $item,
-        $value,
-    );
-
-    if (! array_is_list($normalized)) {
-        ksort($normalized);
+    if (is_array($value)) {
+        return array_map(canonicalize(...), $value);
     }
 
-    return $normalized;
+    if ($value instanceof stdClass) {
+        $properties = get_object_vars($value);
+        ksort($properties);
+
+        return (object) array_map(canonicalize(...), $properties);
+    }
+
+    return $value;
+}
+
+function canonicalJson(mixed $decoded): string
+{
+    return json_encode(
+        canonicalize($decoded),
+        JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+    );
 }
 
 it('reproduces fixture exactly', function (string $relativePath, Closure $builder) {
-    $expected = json_decode(file_get_contents(fixturesPath($relativePath)), associative: true, flags: JSON_THROW_ON_ERROR);
+    $expected = decodeJsonFile(fixturesPath($relativePath));
+    $actual = json_decode(json_encode(builtOutput($builder()), JSON_THROW_ON_ERROR), flags: JSON_THROW_ON_ERROR);
 
-    expect(canonicalize(builtOutput($builder())))->toBe(canonicalize($expected));
+    expect(canonicalJson($actual))->toBe(canonicalJson($expected));
 })->with('fixture builders');
 
 it('produces output that validates against the protocol schema', function (string $relativePath, Closure $builder) {
@@ -80,13 +92,7 @@ it('produces output that validates against the protocol schema', function (strin
 })->with('fixture builders');
 
 it('has a parity builder for every fixture', function () {
-    $fixturePaths = [...glob(fixturesPath('nodes/*.json')), ...glob(fixturesPath('pages/*.json'))];
-    $relativePaths = array_map(
-        fn (string $path): string => basename(dirname($path)).'/'.basename($path),
-        $fixturePaths,
-    );
-
-    $missing = array_diff($relativePaths, array_keys(fixtureBuilders()));
+    $missing = array_diff(fixtureFiles(), array_keys(fixtureBuilders()));
 
     expect($missing)->toBeEmpty(
         'Fixtures without a parity builder: '.implode(', ', $missing),

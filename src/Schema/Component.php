@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema;
 
 use InvalidArgumentException;
+use LogicException;
 
 /**
  * Base schema builder emitting the ADR-0002 node shape.
@@ -14,6 +15,12 @@ use InvalidArgumentException;
  */
 abstract class Component
 {
+    /**
+     * The protocol schema's slotName pattern: kebab-case, same shape as an
+     * unnamespaced type name.
+     */
+    private const string SLOT_NAME_PATTERN = '/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/';
+
     /** @var array<string, mixed> */
     private array $props = [];
 
@@ -56,6 +63,10 @@ abstract class Component
             throw new InvalidArgumentException('The "default" slot name is reserved; use schema() for default content.');
         }
 
+        if (preg_match(self::SLOT_NAME_PATTERN, $name) !== 1) {
+            throw new InvalidArgumentException(sprintf('Slot name "%s" must be kebab-case per the protocol schema.', $name));
+        }
+
         $this->slots[$name] = array_values($components);
 
         return $this;
@@ -63,6 +74,10 @@ abstract class Component
 
     public function key(string $key): static
     {
+        if ($key === '') {
+            throw new InvalidArgumentException('The key must be a non-empty string per the protocol schema.');
+        }
+
         $this->key = $key;
 
         return $this;
@@ -76,30 +91,7 @@ abstract class Component
      */
     public function toNode(): array
     {
-        $node = ['type' => $this->type()];
-
-        if ($this->key !== null) {
-            $node['key'] = $this->key;
-        }
-
-        if ($this->props !== []) {
-            $node['props'] = $this->props;
-        }
-
-        $slots = array_filter(
-            array_map(self::toNodes(...), $this->slots),
-            static fn (array $nodes): bool => $nodes !== [],
-        );
-
-        if ($slots !== []) {
-            $node['slots'] = $slots;
-        }
-
-        if ($this->children !== []) {
-            $node['children'] = self::toNodes($this->children);
-        }
-
-        return $node;
+        return $this->toNodeGuarded([]);
     }
 
     /**
@@ -115,11 +107,57 @@ abstract class Component
     }
 
     /**
+     * Reusing an instance across sibling positions is fine; an instance
+     * appearing in its own subtree would recurse forever, so the ancestor
+     * chain is tracked and a cycle fails fast instead of exhausting the
+     * stack.
+     *
+     * @param  array<int, true>  $ancestors  Object ids currently being serialized.
+     * @return array<string, mixed>
+     */
+    private function toNodeGuarded(array $ancestors): array
+    {
+        $id = spl_object_id($this);
+
+        if (isset($ancestors[$id])) {
+            throw new LogicException(sprintf('Cannot serialize a cyclic component tree: a "%s" component contains itself.', $this->type()));
+        }
+
+        $ancestors[$id] = true;
+
+        $node = ['type' => $this->type()];
+
+        if ($this->key !== null) {
+            $node['key'] = $this->key;
+        }
+
+        if ($this->props !== []) {
+            $node['props'] = $this->props;
+        }
+
+        $slots = array_filter(
+            array_map(fn (array $components): array => self::toNodes($components, $ancestors), $this->slots),
+            static fn (array $nodes): bool => $nodes !== [],
+        );
+
+        if ($slots !== []) {
+            $node['slots'] = $slots;
+        }
+
+        if ($this->children !== []) {
+            $node['children'] = self::toNodes($this->children, $ancestors);
+        }
+
+        return $node;
+    }
+
+    /**
      * @param  array<Component>  $components
+     * @param  array<int, true>  $ancestors
      * @return list<array<string, mixed>>
      */
-    private static function toNodes(array $components): array
+    private static function toNodes(array $components, array $ancestors): array
     {
-        return array_map(static fn (Component $component): array => $component->toNode(), $components);
+        return array_map(static fn (Component $component): array => $component->toNodeGuarded($ancestors), $components);
     }
 }
