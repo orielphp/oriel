@@ -2,7 +2,9 @@
 
 namespace Oriel\Oriel;
 
+use Inertia\Inertia;
 use Oriel\Oriel\Commands\OrielCommand;
+use Oriel\Oriel\Notifications\Notification;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
@@ -21,5 +23,21 @@ class OrielServiceProvider extends PackageServiceProvider
             ->hasViews()
             ->hasMigration('create_oriel_table')
             ->hasCommand(OrielCommand::class);
+    }
+
+    /**
+     * Auto-shares flashed notifications to Inertia when the host application
+     * uses it (ADR-0007). Guarded by a class-existence check, so it is a no-op
+     * when Inertia is absent and the notification API is simply unused.
+     */
+    public function packageBooted(): void
+    {
+        if (! class_exists(Inertia::class)) {
+            return;
+        }
+
+        Inertia::share('oriel', fn (): array => [
+            'notifications' => Notification::flashed(),
+        ]);
     }
 }
