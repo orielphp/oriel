@@ -1,6 +1,7 @@
 <?php
 
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Badge;
 use Oriel\Oriel\Schema\Components\Card;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
@@ -23,6 +24,19 @@ use Oriel\Oriel\Schema\Envelope;
 function fixtureBuilders(): array
 {
     return [
+        'nodes/action.json' => fn (): Component => Action::make('Send test notification')
+            ->action('/oriel-actions/notify'),
+        'nodes/action-confirm.json' => fn (): Component => Action::make('Reset demo data')
+            ->action('/oriel-actions/reset')
+            ->color('danger')
+            ->requiresConfirmation()
+            ->modalHeading('Reset demo data?')
+            ->modalDescription('This permanently clears the demo records and cannot be undone.')
+            ->modalSubmitActionLabel('Reset')
+            ->modalCancelActionLabel('Keep data'),
+        'nodes/action-link.json' => fn (): Component => Action::make('View the docs')
+            ->url('/docs')
+            ->openUrlInNewTab(),
         'nodes/badge.json' => fn (): Component => Badge::make('Rendered by @oriel/vue3'),
         'nodes/checkbox.json' => fn (): Component => Checkbox::make('subscribe')
             ->label('Subscribe to the newsletter')
@@ -103,6 +117,28 @@ function fixtureBuilders(): array
                                     Checkbox::make('subscribe')
                                         ->label('Keep me posted about product news'),
                                 ]),
+                        ]),
+                ]),
+        ),
+        'pages/actions.json' => fn (): Envelope => Envelope::make(
+            Stack::make()
+                ->gap(6)
+                ->schema([
+                    Card::make()
+                        ->header([
+                            Heading::make('Actions')->level(1),
+                        ])
+                        ->schema([
+                            Text::make('Each button posts to a route that flashes a notification and redirects back.'),
+                            Action::make('Send test notification')->action('/oriel-actions/notify'),
+                            Action::make('Reset demo data')
+                                ->action('/oriel-actions/reset')
+                                ->color('danger')
+                                ->requiresConfirmation()
+                                ->modalHeading('Reset demo data?')
+                                ->modalDescription('This permanently clears the demo records and cannot be undone.')
+                                ->modalSubmitActionLabel('Reset')
+                                ->modalCancelActionLabel('Keep data'),
                         ]),
                 ]),
         ),

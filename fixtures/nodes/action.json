@@ -1,0 +1,7 @@
+{
+    "type": "action",
+    "props": {
+        "label": "Send test notification",
+        "action": "/oriel-actions/notify"
+    }
+}

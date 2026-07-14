@@ -1,0 +1,54 @@
+{
+    "protocol": 1,
+    "schema": {
+        "type": "stack",
+        "props": {
+            "gap": 6
+        },
+        "children": [
+            {
+                "type": "card",
+                "slots": {
+                    "header": [
+                        {
+                            "type": "heading",
+                            "props": {
+                                "level": 1,
+                                "content": "Actions"
+                            }
+                        }
+                    ]
+                },
+                "children": [
+                    {
+                        "type": "text",
+                        "props": {
+                            "content": "Each button posts to a route that flashes a notification and redirects back."
+                        }
+                    },
+                    {
+                        "type": "action",
+                        "props": {
+                            "label": "Send test notification",
+                            "action": "/oriel-actions/notify"
+                        }
+                    },
+                    {
+                        "type": "action",
+                        "props": {
+                            "label": "Reset demo data",
+                            "action": "/oriel-actions/reset",
+                            "color": "danger",
+                            "confirm": {
+                                "heading": "Reset demo data?",
+                                "description": "This permanently clears the demo records and cannot be undone.",
+                                "submitLabel": "Reset",
+                                "cancelLabel": "Keep data"
+                            }
+                        }
+                    }
+                ]
+            }
+        ]
+    }
+}
