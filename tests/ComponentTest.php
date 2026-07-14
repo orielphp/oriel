@@ -66,11 +66,15 @@ it('wraps the badge make label into a text child', function () {
         ->toBe(Badge::make()->schema([Text::make('New')])->toNode());
 });
 
-it('builds a badge tone prop', function () {
-    expect(Badge::make()->tone('info')->toNode())->toBe([
+it('builds a badge color prop', function () {
+    expect(Badge::make()->color('danger')->toNode())->toBe([
         'type' => 'badge',
-        'props' => ['tone' => 'info'],
+        'props' => ['color' => 'danger'],
     ]);
+});
+
+it('omits the default primary badge color per canonical form', function () {
+    expect(Badge::make()->color('primary')->toNode())->toBe(['type' => 'badge']);
 });
 
 it('supports action make sugar and the label setter equally', function () {

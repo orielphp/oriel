@@ -1,0 +1,14 @@
+{
+    "type": "badge",
+    "props": {
+        "color": "danger"
+    },
+    "children": [
+        {
+            "type": "text",
+            "props": {
+                "content": "Overdue"
+            }
+        }
+    ]
+}
