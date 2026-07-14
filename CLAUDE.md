@@ -1,0 +1,22 @@
+# Oriel (core)
+
+Server-driven UI for Laravel. PHP schema builders serialise to a canonical JSON wire tree (the "schema") that a separate Vue 3 renderer consumes. This package owns the protocol, the PHP builders, the ADRs, and the fixtures.
+
+## Read first
+- `docs/adr/README.md`, then every ADR (0001 onward) including amendments. The ADRs are normative.
+- `protocol/oriel-protocol.schema.json` and `fixtures/**`. Fixtures are the spec. Never adjust a fixture or the protocol schema to make code pass. If code cannot match a fixture, stop and ask.
+
+## Standing rules (project brief)
+1. PHP-facing builder APIs follow Filament naming wherever an equivalent exists (`make()`, `label()`, `->danger()`, and so on).
+4. Work directly on `main`. Never create branches. Commit in logical units. Never push.
+
+(Rules 2 CLI-vendoring and 3 visual self-verify live in the renderer and playground repos; they do not apply here.)
+
+## Core conventions
+- Canonical minimisation is mandatory. A builder omits empty `props`/`children`/`slots` and every default or false valued prop (`method` when `post`, booleans when false, unset strings). Mirror the ternary setter pattern in existing components.
+- No component registry. Components are plain `final` classes created via `make()`, mutated through fluent setters that call the protected `prop()` helper, and wrapped by `Envelope::make($root)`.
+
+## Green bar (all pass before any report)
+- `composer test` (Pest 4), `composer analyse` (Larastan/PHPStan), `composer format` (Pint).
+- PHP 8.5 only. Use Herd's `php85` for any direct PHP invocation.
+- The parity and coverage guards in `tests/BuilderParityTest.php` fail until a new fixture has a matching builder. That fail then pass is the intended signal, not a regression.
