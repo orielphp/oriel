@@ -1,0 +1,28 @@
+# Architecture Decision Records
+
+This is the index of Oriel's architecture decision records. Each record captures one decision, the context that forced it, the alternatives weighed, and its consequences. A record is immutable once accepted; a later change is a dated amendment appended to the record, or a new record that supersedes it.
+
+This index is the single current source for record numbering and for what is planned next. It supersedes any deferral numbering printed inside older records, notably the forward map in ADR-0002, whose penciled numbers were reassigned as later records were written.
+
+## Accepted
+
+| Record | Title | Summary |
+| --- | --- | --- |
+| ADR-0001 | Repository topology and local linking | Three repos (core, Vue renderer, playground), how they link locally, and that fixtures and records live in core. |
+| ADR-0002 | Wire protocol v1 | The envelope and node shape, canonical minimisation, kebab case types, named slots, and forward compatibility. |
+| ADR-0003 | Component sourcing and styling | UI components are CLI vendored from shadcn-vue and wrapped by thin Oriel adapters; runtime dependencies are externalized. |
+| ADR-0004 | Container layout defaults | Container regions stack children vertically by default at a gap of 1rem; horizontal layout is deferred. Amended to drop the region marker attributes. |
+| ADR-0005 | Forms wire protocol v1 | The form node, three field types, Inertia native submission, error bags, and live validation. Amended to add resetOnSuccess. |
+| ADR-0006 | Choice fields v1 | The select node (ordered value and label options, a default selection) and the toggle node (a boolean sibling of the checkbox). |
+| ADR-0007 | Notifications v1 | A server side Notification builder, a flashed side channel auto shared to Inertia, and a host mounted toaster that shows each notification once. |
+
+## Planned
+
+These are the records expected next, in no fixed order and without pinned numbers until each is written. They take numbers from ADR-0008 onward as they land.
+
+- Tables: a table payload vocabulary (columns, rows, and their cell content).
+- Actions and effects: a vocabulary for actions and the effects they raise, reusing the notification side channel from ADR-0007.
+- Theming and tokens: a shipped fallback token layer and the theming contract, currently carried only as a candidate export.
+- TypeScript generation: generating renderer types from the protocol schema.
+- Server page abstraction: a server side page or resource abstraction above the raw envelope.
+- Dev mode node annotation: an opt in way to trace a rendered element back to its wire node during development, parked from ADR-0004.
