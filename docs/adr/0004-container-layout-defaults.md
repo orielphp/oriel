@@ -32,6 +32,16 @@ The default gap is `gap-4` (1rem). It matches the gap the vendored card already 
 - Flex items do not stretch on the cross axis when their own size is fixed. The badge sets `w-fit`, so it sits on its own row at its natural width rather than stretching full width; containers holding only auto width children would stretch them, which is correct for text.
 - The `data-oriel-region="content"` hook gives tests and future styling a stable selector alongside the header hook.
 
+## Amendment
+
+Date: 2026-07-14
+
+The `data-oriel-region="header"` and `data-oriel-region="content"` attributes described in the Decision and Consequences above have been removed from the `OrielCard` adapter. Both attributes sat on the same DOM elements as the vendored components' own `data-slot` values (`card-header` and `card-content`), so they duplicated a hook the renderer already exposed. Tests and future styling now select those elements through the upstream `data-slot` attributes instead, which keeps the adapter free of a parallel, Oriel specific selector vocabulary that restated what shadcn-vue already provides.
+
+The layout decision itself stands unchanged. The card content region is still a flex column with `gap-4`, applied through `CardContent`'s public `class` prop, and vertical stacking remains a container concern owned by adapters. Only the two region marker attributes are gone; the styling and the reasoning behind it are untouched.
+
+A dev mode node annotation (some way to trace a rendered element back to its wire node during development) was the other motivation ever floated for these attributes. That is parked as a future devtools question rather than a production DOM attribute, so no replacement hook is introduced here.
+
 ## Deferred to later records
 
 - Horizontal layout vocabulary: explicit containers (Split, Grid, Group, Row) that arrange children along the main axis, with their own alignment and justification props and responsive behavior. This is where opt in horizontal composition lands, and it will need to define how a container's default gap interacts with author supplied spacing.
