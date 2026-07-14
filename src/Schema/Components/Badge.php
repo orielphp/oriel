@@ -20,9 +20,14 @@ final class Badge extends Component
         return $label === null ? $badge : $badge->schema([Text::make($label)]);
     }
 
-    public function tone(string $tone): static
+    /**
+     * A Filament color name from the shared vocabulary (ADR-0008). "primary"
+     * is the default and renders the default badge variant, so it is omitted,
+     * the same canonical rule Action uses.
+     */
+    public function color(string $color): static
     {
-        return $this->prop('tone', $tone);
+        return $color === 'primary' ? $this : $this->prop('color', $color);
     }
 
     protected function type(): string

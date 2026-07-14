@@ -38,6 +38,7 @@ function fixtureBuilders(): array
             ->url('/docs')
             ->openUrlInNewTab(),
         'nodes/badge.json' => fn (): Component => Badge::make('Rendered by @oriel/vue3'),
+        'nodes/badge-color.json' => fn (): Component => Badge::make('Overdue')->color('danger'),
         'nodes/checkbox.json' => fn (): Component => Checkbox::make('subscribe')
             ->label('Subscribe to the newsletter')
             ->default(),
