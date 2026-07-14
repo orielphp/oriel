@@ -1,8 +1,10 @@
 <?php
 
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Form;
 
 it('sets the field name from make sugar', function () {
@@ -87,4 +89,54 @@ it('emits resetOnSuccess when opted in and omits it otherwise', function () {
         ->toBe(['action' => '/contact'])
         ->and(Form::make('/contact')->toNode()['props'])
         ->toBe(['action' => '/contact']);
+});
+
+it('builds a select from an associative options map', function () {
+    expect(Select::make('country')
+        ->label('Country')
+        ->placeholder('Select a country')
+        ->options(['us' => 'United States', 'gb' => 'United Kingdom'])
+        ->toNode())
+        ->toBe([
+            'type' => 'select',
+            'props' => [
+                'name' => 'country',
+                'label' => 'Country',
+                'placeholder' => 'Select a country',
+                'options' => [
+                    ['value' => 'us', 'label' => 'United States'],
+                    ['value' => 'gb', 'label' => 'United Kingdom'],
+                ],
+            ],
+        ]);
+});
+
+it('preserves option order and value types from explicit pairs', function () {
+    expect(Select::make('rating')
+        ->options([['value' => 1, 'label' => 'One'], ['value' => 2, 'label' => 'Two']])
+        ->default(2)
+        ->toNode()['props'])
+        ->toBe([
+            'name' => 'rating',
+            'options' => [
+                ['value' => 1, 'label' => 'One'],
+                ['value' => 2, 'label' => 'Two'],
+            ],
+            'default' => 2,
+        ]);
+});
+
+it('treats a scalar option list as value-equals-key, matching Filament', function () {
+    expect(Select::make('size')->options(['Small', 'Large'])->toNode()['props']['options'])
+        ->toBe([
+            ['value' => 0, 'label' => 'Small'],
+            ['value' => 1, 'label' => 'Large'],
+        ]);
+});
+
+it('emits an on toggle default and omits an off one', function () {
+    expect(Toggle::make('notifications')->default()->toNode())
+        ->toBe(['type' => 'toggle', 'props' => ['name' => 'notifications', 'default' => true]])
+        ->and(Toggle::make('notifications')->default(false)->toNode())
+        ->toBe(['type' => 'toggle', 'props' => ['name' => 'notifications']]);
 });
