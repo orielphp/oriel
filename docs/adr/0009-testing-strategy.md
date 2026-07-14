@@ -1,0 +1,81 @@
+# ADR-0009: Testing strategy
+
+Status: accepted
+
+Date: 2026-07-14
+
+## Context
+
+Oriel spans three repositories joined by one wire protocol: the core package owns the PHP builders and the fixtures, the renderer turns the wire tree into Vue, and the playground composes both into a running Laravel application. A decision that reads correctly in one repository can still be wrong once the three are assembled, so the question this record answers is not "how do we test a unit" but "which layer owns which kind of confidence, and where is the boundary between an automated assertion and a person looking at the screen".
+
+The record is prompted by a concrete failure. Oriel notifications reached the client as an Inertia prop and the vendored toaster mounted, yet no toast ever rendered. The renderer's unit test for the toaster passed throughout, because it mocked both sides of the seam it was meant to exercise: it replaced `vue-sonner` with a spy and stubbed the vendored `Toaster` to render nothing, so it proved `toast.success()` was called with the right arguments and never that a toast appeared. The defect lived in exactly the gap the test mocked away. That is the lesson this strategy is built around: a test that mocks both sides of an integration proves the call shape and nothing about the integration.
+
+The repositories already carry testing machinery, but no record states how the pieces compose. Core runs Pest with a parity and coverage guard that fails until a new fixture has a matching builder. The renderer runs Vitest under happy-dom plus a type check and a build output grep. The playground runs Pest feature tests plus a build and a type check, and both the renderer and the playground carry a standing rule that any UI affecting change is visually self verified with agent-browser in light and dark. This record names those layers, adds the one that was missing, and fixes their boundaries.
+
+## Decision
+
+Testing is organised as five layers. Each owns a distinct kind of confidence, and no layer is a substitute for the one below or above it.
+
+### Layer 1: fixture parity, the protocol contract
+
+The fixtures in core are the specification of the wire protocol, not a convenience. A builder is correct when it serialises to the canonical fixture, structurally equal as ADR-0002 defines parity, and the coverage guard fails until every fixture has a matching builder and every builder a fixture. This layer catches drift between the PHP builders and the agreed wire shape. It is the only layer that is normative for the protocol: a renderer or a playground test that disagrees with a fixture is wrong, and the fixture is never edited to make code pass.
+
+### Layer 2: per repository unit suites
+
+Each repository unit tests its own logic against mocks at its own edges. Core tests builder construction and canonical minimisation in Pest. The renderer tests adapter and registry behaviour in Vitest under happy-dom: that a node `type` dispatches to the right adapter, that props and slots map through, that a status vocabulary maps to the right library call. These suites are fast, run on every change, and gate their repository's green bar. They deliberately mock across package boundaries so a renderer test does not need a PHP server and a core test does not need a browser.
+
+### Layer 3: playground feature tests
+
+The playground exercises the server pipeline in Pest feature tests: a controller builds an envelope, a request is validated, a notification is flashed onto the `oriel.notifications` channel, a redirect carries it. These tests assert the Inertia props and the flashed side channel, the reality the client depends on, without rendering anything. They catch wiring errors between the application and the package that no in repository unit test sees, because only the playground assembles a real controller, a real service provider share, and a real Inertia response.
+
+### Layer 4: playground browser suite, integration reality
+
+The browser suite is the layer this record adds. It drives a real browser with the Pest browser plugin against the running application: real Vue components, the real vendored shadcn-vue sources, the real `vue-sonner`, real navigation and real redirects. It asserts what the user sees, that a valid submission renders a visible success toast, that a confirm dialog opens and cancelling it raises nothing, that a page renders its dark tokens in dark mode, and that no JavaScript error is thrown while any of this happens. This is the only automated layer that would have caught the toaster defect, because it is the only one that mounts the real toaster and the real toast library together and looks for a toast in the DOM. It lives in `tests/Browser` as a separate PHPUnit test suite, kept out of the default `composer test` so the fast suites stay fast, and run through `composer test:browser`, which builds the assets first so the suite hits real built output.
+
+### Layer 5: agent-browser visual review, design judgment
+
+Layers one through four assert facts a machine can check. They cannot judge whether a layout is balanced, whether spacing reads as intentional, or whether a colour looks right in dark mode. That judgment is the standing rule 3 already carried by the renderer and the playground: any UI affecting change is reviewed with agent-browser screenshots in light and dark, a critical composition review, and fixes applied before the report. The browser suite and the visual review are complements, not alternatives. A page can pass every browser assertion and still look wrong, and it can look right in a screenshot while throwing a console error the suite catches.
+
+### The mock boundary lesson
+
+A unit test may mock one side of an integration to isolate the other. It must never mock both sides of the seam it exists to verify. The toaster unit test did exactly that and was green while the feature was broken. The rule this record sets is that every integration seam has at least one test that exercises it for real: for the toaster that is a renderer unit test which mounts the real vendored `Toaster` and the real `vue-sonner` and asserts a real toast element appears, backed by the playground browser suite that asserts the same thing end to end. A seam guarded only by a test that mocks both sides is considered untested.
+
+### Where the browser layer lives
+
+The browser suite lives in the playground and only in the playground, because the playground is the only repository that assembles the whole stack. The renderer cannot run it without reconstructing a host application, and the core has no rendered output at all, which is why its green bar stays purely non visual. This placement is a current fact, not a permanent one. If the renderer is extracted and published, or shared continuous integration is introduced across the repositories, the question of where integration tests run and how the built renderer is verified in isolation is reopened by a later record.
+
+### Running the browser suite
+
+The suite is deterministic against built assets. The invocation builds first and then runs the browser test suite:
+
+    composer test:browser
+
+which runs `npm run build` and then Pest with `--testsuite=Browser`. The default `composer test` excludes the Browser suite with `--exclude-testsuite=Browser` so pull request feedback stays fast. The plugin drives Playwright, whose browser binaries are installed once with `npx playwright install`, and its screenshot output under `tests/Browser/Screenshots` is git ignored. Running the browser suite in parallel is supported and is adopted once a sequential run is green and a parallel run is stable.
+
+## Alternatives considered
+
+A browser suite in every repository rather than only the playground. Rejected: the renderer would have to stand up a host application to render anything, and the core has nothing to render, so the tests would either duplicate the playground or test a synthetic host that proves less than the real one. The playground already is the real host.
+
+A single end to end layer replacing the unit suites. Rejected: browser tests are slow and their failures are diffuse, so using them for logic that a happy-dom unit or a Pest builder test can pin precisely would trade fast, sharp feedback for slow, vague feedback. The layers are cheapest at the bottom and most realistic at the top, and both properties are wanted.
+
+Keeping the toaster unit test as it was and trusting the visual review to catch rendering. Rejected: the visual review is a human judgment step that runs when a person remembers to run it, and the defect had already shipped past it once. A rendering seam needs an automated test that fails on its own.
+
+Introducing shared cross repository continuous integration in this record. Deferred rather than rejected: the strategy is stated first so that when CI is wired the layers it should run are already named. Wiring it now would couple this decision to a runner choice that is not yet made.
+
+## Consequences
+
+Each repository's green bar keeps its existing automated checks, and the playground gains the browser suite as a gate for any change that affects a rendered page, run with `composer test:browser`. The renderer and the core green bars gain a cross repository clause: a renderer or core change that affects rendered output requires the playground browser suite green before the session ends, because that is where the change is proven against a real client.
+
+A test that mocks both sides of a seam is now a recognised anti pattern rather than an oversight. The toaster's renderer unit test is replaced by one that mounts the real components, and any future seam is expected to carry at least one test that exercises it for real.
+
+The browser suite stays out of the default test run, so contributors keep a fast inner loop and pay the browser cost only when they ask for it or before a session's final report. The cost of the browser layer is real: it needs Playwright binaries installed once, it needs built assets, and it is slower than the other suites, which is the reason it is opt in rather than part of `composer test`.
+
+## Deferred to later records
+
+Shared continuous integration across the three repositories, including which layers run on which trigger and how the built renderer is verified outside the playground.
+
+Relocation or duplication of the browser layer if the renderer is extracted and published, at which point the renderer may need its own integration harness against a minimal host.
+
+Accessibility as a gate. The browser plugin can assert accessibility levels, and this strategy uses it in report only mode for now; promoting it to a green bar requirement, with an agreed level, is a later decision.
+
+Visual regression by screenshot comparison, which would turn part of the layer 5 judgment into a layer 4 assertion, and which needs a baseline story before it can be a gate.

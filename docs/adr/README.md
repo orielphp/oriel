@@ -16,10 +16,11 @@ This index is the single current source for record numbering and for what is pla
 | ADR-0006 | Choice fields v1 | The select node (ordered value and label options, a default selection) and the toggle node (a boolean sibling of the checkbox). |
 | ADR-0007 | Notifications v1 | A server side Notification builder, a flashed side channel auto shared to Inertia, and a host mounted toaster that shows each notification once. |
 | ADR-0008 | Actions v1 | An action node that renders a button, either navigating to a url or posting to an application route, raising its effects through the ADR-0007 notification channel and a redirect, with opt in confirmation and a shared Filament color vocabulary. |
+| ADR-0009 | Testing strategy | Five verification layers from fixture parity to agent-browser visual review, which layer owns which confidence, a playground browser suite as integration reality, and the mock boundary lesson from the toaster defect. |
 
 ## Planned
 
-These are the records expected next, in no fixed order and without pinned numbers until each is written. They take numbers from ADR-0009 onward as they land.
+These are the records expected next, in no fixed order and without pinned numbers until each is written. They take numbers from ADR-0010 onward as they land.
 
 - Tables: a table payload vocabulary (columns, rows, and their cell content).
 - Effects payload: a dedicated effects vocabulary beyond the flash and redirect that ADR-0008 reuses, covering component refresh and modal chaining.

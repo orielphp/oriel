@@ -20,3 +20,4 @@ Server-driven UI for Laravel. PHP schema builders serialise to a canonical JSON 
 - `composer test` (Pest 4), `composer analyse` (Larastan/PHPStan), `composer format` (Pint).
 - PHP 8.5 only. Use Herd's `php85` for any direct PHP invocation.
 - The parity and coverage guards in `tests/BuilderParityTest.php` fail until a new fixture has a matching builder. That fail then pass is the intended signal, not a regression.
+- A core change that affects rendered output (a builder or serialisation change the renderer consumes) requires the playground browser suite green before the session ends: in `../oriel-playground`, `composer test:browser`. The testing layers are recorded in `docs/adr/0009-testing-strategy.md`.
