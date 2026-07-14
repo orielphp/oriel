@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Contracts\Support\Arrayable;
 use Oriel\Oriel\Schema\Components\Badge;
 use Oriel\Oriel\Schema\Components\Card;
 use Oriel\Oriel\Schema\Components\Heading;
@@ -80,3 +81,14 @@ it('serializes an envelope to canonical json', function () {
 it('throws on unencodable payloads even with the partial output flag', function () {
     Envelope::make(Text::make("\xB1\x31"))->toJson(JSON_PARTIAL_OUTPUT_ON_ERROR);
 })->throws(JsonException::class);
+
+it('exposes the envelope as Arrayable and JsonSerializable delegating to toArray', function () {
+    $envelope = Envelope::make(Text::make('hi'));
+    $expected = ['protocol' => 1, 'schema' => ['type' => 'text', 'props' => ['content' => 'hi']]];
+
+    expect($envelope)->toBeInstanceOf(Arrayable::class)
+        ->and($envelope)->toBeInstanceOf(JsonSerializable::class)
+        ->and($envelope->toArray())->toBe($expected)
+        ->and($envelope->jsonSerialize())->toBe($expected)
+        ->and(json_encode($envelope))->toBe(json_encode($envelope->toArray()));
+});
