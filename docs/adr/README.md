@@ -15,13 +15,14 @@ This index is the single current source for record numbering and for what is pla
 | ADR-0005 | Forms wire protocol v1 | The form node, three field types, Inertia native submission, error bags, and live validation. Amended to add resetOnSuccess. |
 | ADR-0006 | Choice fields v1 | The select node (ordered value and label options, a default selection) and the toggle node (a boolean sibling of the checkbox). |
 | ADR-0007 | Notifications v1 | A server side Notification builder, a flashed side channel auto shared to Inertia, and a host mounted toaster that shows each notification once. |
+| ADR-0008 | Actions v1 | An action node that renders a button, either navigating to a url or posting to an application route, raising its effects through the ADR-0007 notification channel and a redirect, with opt in confirmation and a shared Filament color vocabulary. |
 
 ## Planned
 
-These are the records expected next, in no fixed order and without pinned numbers until each is written. They take numbers from ADR-0008 onward as they land.
+These are the records expected next, in no fixed order and without pinned numbers until each is written. They take numbers from ADR-0009 onward as they land.
 
 - Tables: a table payload vocabulary (columns, rows, and their cell content).
-- Actions and effects: a vocabulary for actions and the effects they raise, reusing the notification side channel from ADR-0007.
+- Effects payload: a dedicated effects vocabulary beyond the flash and redirect that ADR-0008 reuses, covering component refresh and modal chaining.
 - Theming and tokens: a shipped fallback token layer and the theming contract, currently carried only as a candidate export.
 - TypeScript generation: generating renderer types from the protocol schema.
 - Server page abstraction: a server side page or resource abstraction above the raw envelope.
