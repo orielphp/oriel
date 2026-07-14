@@ -1,0 +1,10 @@
+{
+    "type": "textarea",
+    "props": {
+        "name": "message",
+        "label": "Message",
+        "helperText": "A few sentences is plenty.",
+        "rows": 6,
+        "required": true
+    }
+}

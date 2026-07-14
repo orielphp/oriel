@@ -1,0 +1,73 @@
+{
+    "protocol": 1,
+    "schema": {
+        "type": "stack",
+        "props": {
+            "gap": 6
+        },
+        "children": [
+            {
+                "type": "card",
+                "slots": {
+                    "header": [
+                        {
+                            "type": "heading",
+                            "props": {
+                                "level": 1,
+                                "content": "Contact us"
+                            }
+                        }
+                    ]
+                },
+                "children": [
+                    {
+                        "type": "form",
+                        "props": {
+                            "action": "/contact",
+                            "submitLabel": "Send message"
+                        },
+                        "children": [
+                            {
+                                "type": "text-input",
+                                "props": {
+                                    "name": "name",
+                                    "label": "Your name",
+                                    "placeholder": "Ada Lovelace",
+                                    "required": true
+                                }
+                            },
+                            {
+                                "type": "text-input",
+                                "props": {
+                                    "name": "email",
+                                    "label": "Email address",
+                                    "placeholder": "ada@example.com",
+                                    "helperText": "We will only use this to reply.",
+                                    "required": true,
+                                    "live": true
+                                }
+                            },
+                            {
+                                "type": "textarea",
+                                "props": {
+                                    "name": "message",
+                                    "label": "Message",
+                                    "placeholder": "How can we help?",
+                                    "rows": 6,
+                                    "required": true
+                                }
+                            },
+                            {
+                                "type": "checkbox",
+                                "props": {
+                                    "name": "subscribe",
+                                    "label": "Keep me posted about product news"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+}
