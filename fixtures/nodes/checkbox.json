@@ -1,0 +1,8 @@
+{
+    "type": "checkbox",
+    "props": {
+        "name": "subscribe",
+        "label": "Subscribe to the newsletter",
+        "default": true
+    }
+}

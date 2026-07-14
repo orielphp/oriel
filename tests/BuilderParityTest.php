@@ -3,6 +3,10 @@
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Badge;
 use Oriel\Oriel\Schema\Components\Card;
+use Oriel\Oriel\Schema\Components\Fields\Checkbox;
+use Oriel\Oriel\Schema\Components\Fields\Textarea;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Text;
@@ -18,7 +22,27 @@ function fixtureBuilders(): array
 {
     return [
         'nodes/badge.json' => fn (): Component => Badge::make('Rendered by @oriel/vue3'),
+        'nodes/checkbox.json' => fn (): Component => Checkbox::make('subscribe')
+            ->label('Subscribe to the newsletter')
+            ->default(),
+        'nodes/form.json' => fn (): Component => Form::make('/newsletter')
+            ->id('newsletter')
+            ->submitLabel('Subscribe')
+            ->schema([
+                TextInput::make('email')->label('Email')->required(),
+                Checkbox::make('terms')->label('I accept the terms'),
+            ]),
         'nodes/heading.json' => fn (): Component => Heading::make('Oriel link check')->level(1),
+        'nodes/text-input.json' => fn (): Component => TextInput::make('email')
+            ->label('Email address')
+            ->placeholder('you@example.com')
+            ->helperText('We never share your email.')
+            ->required(),
+        'nodes/textarea.json' => fn (): Component => Textarea::make('message')
+            ->label('Message')
+            ->helperText('A few sentences is plenty.')
+            ->rows(6)
+            ->required(),
         'pages/basic-page.json' => fn (): Envelope => Envelope::make(
             Stack::make()
                 ->gap(6)
@@ -31,6 +55,39 @@ function fixtureBuilders(): array
                             Text::make('Core (oriel/oriel): dev-main')->key('core-version'),
                             Text::make('Renderer (@oriel/vue3): 0.0.0')->key('renderer-version'),
                             Badge::make('Rendered by @oriel/vue3'),
+                        ]),
+                ]),
+        ),
+        'pages/contact-form.json' => fn (): Envelope => Envelope::make(
+            Stack::make()
+                ->gap(6)
+                ->schema([
+                    Card::make()
+                        ->header([
+                            Heading::make('Contact us')->level(1),
+                        ])
+                        ->schema([
+                            Form::make('/contact')
+                                ->submitLabel('Send message')
+                                ->schema([
+                                    TextInput::make('name')
+                                        ->label('Your name')
+                                        ->placeholder('Ada Lovelace')
+                                        ->required(),
+                                    TextInput::make('email')
+                                        ->label('Email address')
+                                        ->placeholder('ada@example.com')
+                                        ->helperText('We will only use this to reply.')
+                                        ->required()
+                                        ->live(),
+                                    Textarea::make('message')
+                                        ->label('Message')
+                                        ->placeholder('How can we help?')
+                                        ->rows(6)
+                                        ->required(),
+                                    Checkbox::make('subscribe')
+                                        ->label('Keep me posted about product news'),
+                                ]),
                         ]),
                 ]),
         ),

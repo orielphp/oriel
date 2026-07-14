@@ -1,0 +1,25 @@
+{
+    "type": "form",
+    "props": {
+        "action": "/newsletter",
+        "id": "newsletter",
+        "submitLabel": "Subscribe"
+    },
+    "children": [
+        {
+            "type": "text-input",
+            "props": {
+                "name": "email",
+                "label": "Email",
+                "required": true
+            }
+        },
+        {
+            "type": "checkbox",
+            "props": {
+                "name": "terms",
+                "label": "I accept the terms"
+            }
+        }
+    ]
+}

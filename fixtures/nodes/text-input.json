@@ -1,0 +1,10 @@
+{
+    "type": "text-input",
+    "props": {
+        "name": "email",
+        "label": "Email address",
+        "placeholder": "you@example.com",
+        "helperText": "We never share your email.",
+        "required": true
+    }
+}
