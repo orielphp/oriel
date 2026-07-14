@@ -4,8 +4,10 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Badge;
 use Oriel\Oriel\Schema\Components\Card;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Stack;
@@ -33,6 +35,10 @@ function fixtureBuilders(): array
                 Checkbox::make('terms')->label('I accept the terms'),
             ]),
         'nodes/heading.json' => fn (): Component => Heading::make('Oriel link check')->level(1),
+        'nodes/select.json' => fn (): Component => Select::make('country')
+            ->label('Country')
+            ->placeholder('Select a country')
+            ->options(['us' => 'United States', 'gb' => 'United Kingdom', 'de' => 'Germany']),
         'nodes/text-input.json' => fn (): Component => TextInput::make('email')
             ->label('Email address')
             ->placeholder('you@example.com')
@@ -43,6 +49,9 @@ function fixtureBuilders(): array
             ->helperText('A few sentences is plenty.')
             ->rows(6)
             ->required(),
+        'nodes/toggle.json' => fn (): Component => Toggle::make('notifications')
+            ->label('Enable notifications')
+            ->default(),
         'pages/basic-page.json' => fn (): Envelope => Envelope::make(
             Stack::make()
                 ->gap(6)
@@ -78,6 +87,12 @@ function fixtureBuilders(): array
                                         ->label('Email address')
                                         ->placeholder('ada@example.com')
                                         ->helperText('We will only use this to reply.')
+                                        ->required()
+                                        ->live(),
+                                    Select::make('topic')
+                                        ->label('Topic')
+                                        ->placeholder('What is this about?')
+                                        ->options(['sales' => 'Sales', 'support' => 'Support', 'feedback' => 'Feedback'])
                                         ->required()
                                         ->live(),
                                     Textarea::make('message')

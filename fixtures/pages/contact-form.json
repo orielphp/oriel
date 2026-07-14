@@ -48,6 +48,30 @@
                                 }
                             },
                             {
+                                "type": "select",
+                                "props": {
+                                    "name": "topic",
+                                    "label": "Topic",
+                                    "placeholder": "What is this about?",
+                                    "options": [
+                                        {
+                                            "value": "sales",
+                                            "label": "Sales"
+                                        },
+                                        {
+                                            "value": "support",
+                                            "label": "Support"
+                                        },
+                                        {
+                                            "value": "feedback",
+                                            "label": "Feedback"
+                                        }
+                                    ],
+                                    "required": true,
+                                    "live": true
+                                }
+                            },
+                            {
                                 "type": "textarea",
                                 "props": {
                                     "name": "message",

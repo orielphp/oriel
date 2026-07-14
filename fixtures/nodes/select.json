@@ -1,0 +1,22 @@
+{
+    "type": "select",
+    "props": {
+        "name": "country",
+        "label": "Country",
+        "placeholder": "Select a country",
+        "options": [
+            {
+                "value": "us",
+                "label": "United States"
+            },
+            {
+                "value": "gb",
+                "label": "United Kingdom"
+            },
+            {
+                "value": "de",
+                "label": "Germany"
+            }
+        ]
+    }
+}
