@@ -79,3 +79,12 @@ it('builds the form id and submit label', function () {
     expect(Form::make('/contact')->id('contact')->submitLabel('Send')->toNode()['props'])
         ->toBe(['action' => '/contact', 'id' => 'contact', 'submitLabel' => 'Send']);
 });
+
+it('emits resetOnSuccess when opted in and omits it otherwise', function () {
+    expect(Form::make('/contact')->resetOnSuccess()->toNode()['props'])
+        ->toBe(['action' => '/contact', 'resetOnSuccess' => true])
+        ->and(Form::make('/contact')->resetOnSuccess(false)->toNode()['props'])
+        ->toBe(['action' => '/contact'])
+        ->and(Form::make('/contact')->toNode()['props'])
+        ->toBe(['action' => '/contact']);
+});
