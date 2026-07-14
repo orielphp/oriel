@@ -43,6 +43,19 @@ final class Form extends Component
         return $this->prop('submitLabel', $label);
     }
 
+    /**
+     * Opt-in: on a successful submit the renderer resets the form to its
+     * creation-time defaults. Omitted from the wire when false, because the
+     * default is to preserve values. That default is correct for edit-style
+     * forms whose props refresh after save, where a reset would wrongly
+     * restore creation-time defaults instead. See ADR-0005 (resetOnSuccess
+     * amendment).
+     */
+    public function resetOnSuccess(bool $condition = true): static
+    {
+        return $condition ? $this->prop('resetOnSuccess', true) : $this;
+    }
+
     protected function type(): string
     {
         return 'form';
