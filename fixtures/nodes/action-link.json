@@ -1,0 +1,8 @@
+{
+    "type": "action",
+    "props": {
+        "label": "View the docs",
+        "url": "/docs",
+        "urlInNewTab": true
+    }
+}

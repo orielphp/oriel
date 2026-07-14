@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Contracts\Support\Arrayable;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Badge;
 use Oriel\Oriel\Schema\Components\Card;
 use Oriel\Oriel\Schema\Components\Heading;
@@ -70,6 +71,74 @@ it('builds a badge tone prop', function () {
         'type' => 'badge',
         'props' => ['tone' => 'info'],
     ]);
+});
+
+it('supports action make sugar and the label setter equally', function () {
+    expect(Action::make('Save')->toNode())->toBe(Action::make()->label('Save')->toNode());
+});
+
+it('omits default-valued action props per canonical form', function () {
+    expect(
+        Action::make('Save')
+            ->action('/save')
+            ->method('post')
+            ->color('primary')
+            ->disabled(false)
+            ->toNode()
+    )->toBe([
+        'type' => 'action',
+        'props' => ['label' => 'Save', 'action' => '/save'],
+    ]);
+});
+
+it('emits non-default action props', function () {
+    expect(
+        Action::make('Delete')
+            ->action('/thing')
+            ->method('delete')
+            ->color('danger')
+            ->disabled()
+            ->toNode()
+    )->toBe([
+        'type' => 'action',
+        'props' => [
+            'label' => 'Delete',
+            'action' => '/thing',
+            'method' => 'delete',
+            'color' => 'danger',
+            'disabled' => true,
+        ],
+    ]);
+});
+
+it('omits urlInNewTab when false', function () {
+    expect(Action::make('Docs')->url('/docs')->openUrlInNewTab(false)->toNode())->toBe([
+        'type' => 'action',
+        'props' => ['label' => 'Docs', 'url' => '/docs'],
+    ]);
+});
+
+it('emits a bare confirmation as an empty object', function () {
+    $json = json_encode(
+        Action::make('Go')->action('/x')->requiresConfirmation()->toNode(),
+        JSON_UNESCAPED_SLASHES,
+    );
+
+    expect($json)->toBe('{"type":"action","props":{"label":"Go","action":"/x","confirm":{}}}');
+});
+
+it('nests modal overrides under confirm regardless of setter order', function () {
+    $json = json_encode(
+        Action::make('Reset')
+            ->action('/x')
+            ->modalHeading('Sure?')
+            ->requiresConfirmation()
+            ->modalSubmitActionLabel('Yes')
+            ->toNode(),
+        JSON_UNESCAPED_SLASHES,
+    );
+
+    expect($json)->toBe('{"type":"action","props":{"label":"Reset","action":"/x","confirm":{"heading":"Sure?","submitLabel":"Yes"}}}');
 });
 
 it('serializes an envelope to canonical json', function () {
