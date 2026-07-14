@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema;
 
+use Illuminate\Contracts\Support\Arrayable;
+use JsonSerializable;
+
 /**
  * The ADR-0002 page payload: a protocol version and the root node of the
  * component tree.
+ *
+ * @implements Arrayable<string, mixed>
  */
-final readonly class Envelope
+final readonly class Envelope implements Arrayable, JsonSerializable
 {
     public const int PROTOCOL = 1;
 
@@ -28,6 +33,11 @@ final readonly class Envelope
             'protocol' => self::PROTOCOL,
             'schema' => $this->schema->toNode(),
         ];
+    }
+
+    public function jsonSerialize(): array
+    {
+        return $this->toArray();
     }
 
     /**
