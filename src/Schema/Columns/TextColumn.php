@@ -20,6 +20,8 @@ final class TextColumn
 
     private bool $sortable = false;
 
+    private bool $searchable = false;
+
     private ?string $dateFormat = null;
 
     private bool $numeric = false;
@@ -54,6 +56,19 @@ final class TextColumn
     public function sortable(bool $condition = true): self
     {
         $this->sortable = $condition;
+
+        return $this;
+    }
+
+    /**
+     * Marks the column part of the table's global search (ADR-0012 D2). Like
+     * sortable(), this is both the affordance and the search whitelist entry:
+     * the query matches only against columns marked searchable(). Omitted from
+     * the wire when false.
+     */
+    public function searchable(bool $condition = true): self
+    {
+        $this->searchable = $condition;
 
         return $this;
     }
@@ -103,9 +118,14 @@ final class TextColumn
         return $this->sortable;
     }
 
+    public function isSearchable(): bool
+    {
+        return $this->searchable;
+    }
+
     /**
-     * The column's wire object in canonical form: label is omitted when unset
-     * and sortable is omitted when false.
+     * The column's wire object in canonical form: label is omitted when unset,
+     * and sortable and searchable are omitted when false.
      *
      * @return array<string, mixed>
      */
@@ -119,6 +139,10 @@ final class TextColumn
 
         if ($this->sortable) {
             $column['sortable'] = true;
+        }
+
+        if ($this->searchable) {
+            $column['searchable'] = true;
         }
 
         return $column;

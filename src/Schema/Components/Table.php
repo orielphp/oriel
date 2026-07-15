@@ -184,7 +184,7 @@ final class Table extends Component
             throw new InvalidArgumentException(sprintf('The default sort column "%s" is not a declared column.', $this->defaultSortColumn));
         }
 
-        [$rows, $sort, $pagination] = $this->records !== null
+        [$rows, $sort, $pagination, $searchValue] = $this->records !== null
             ? $this->serializeRecords()
             : $this->serializeQuery(request());
 
@@ -192,6 +192,16 @@ final class Table extends Component
             'id' => $this->id,
             'columns' => array_map(static fn (TextColumn $column): array => $column->toArray(), $this->columns),
         ];
+
+        if ($this->hasSearchableColumn()) {
+            $search = ['enabled' => true];
+
+            if ($searchValue !== null) {
+                $search['value'] = $searchValue;
+            }
+
+            $props['search'] = $search;
+        }
 
         if ($rows !== []) {
             $props['rows'] = $rows;
@@ -215,7 +225,10 @@ final class Table extends Component
     }
 
     /**
-     * @return array{0: list<array<string, mixed>>, 1: array{column: string, direction: string}|null, 2: array<string, mixed>}
+     * The static source does not consult the request (ADR-0011 D2), so it never
+     * carries a search value, which keeps a records based table deterministic.
+     *
+     * @return array{0: list<array<string, mixed>>, 1: array{column: string, direction: string}|null, 2: array<string, mixed>, 3: string|null}
      */
     private function serializeRecords(): array
     {
@@ -235,7 +248,7 @@ final class Table extends Component
             'perPageOptions' => $this->perPageOptions,
         ];
 
-        return [$rows, $this->defaultSortState(), $pagination];
+        return [$rows, $this->defaultSortState(), $pagination, null];
     }
 
     /**
@@ -255,7 +268,7 @@ final class Table extends Component
     }
 
     /**
-     * @return array{0: list<array<string, mixed>>, 1: array{column: string, direction: string}|null, 2: array<string, mixed>}
+     * @return array{0: list<array<string, mixed>>, 1: array{column: string, direction: string}|null, 2: array<string, mixed>, 3: string|null}
      */
     private function serializeQuery(Request $request): array
     {
@@ -264,6 +277,9 @@ final class Table extends Component
         if ($query === null) {
             throw new InvalidArgumentException('A table needs a data source: call query() or records().');
         }
+
+        $search = $this->resolveSearchTerm($request);
+        $this->applySearch($query, $search);
 
         $sort = $this->resolveSort($request);
 
@@ -290,7 +306,7 @@ final class Table extends Component
             'perPageOptions' => $this->perPageOptions,
         ];
 
-        return [$rows, $sort, $pagination];
+        return [$rows, $sort, $pagination, $search];
     }
 
     /**
@@ -373,5 +389,82 @@ final class Table extends Component
         }
 
         return false;
+    }
+
+    /**
+     * Whether the table offers a global search, which is derived: the search
+     * input exists when at least one column is marked searchable(), following
+     * Filament, with no separate enabling switch (ADR-0012 D2).
+     */
+    private function hasSearchableColumn(): bool
+    {
+        foreach ($this->columns as $column) {
+            if ($column->isSearchable()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The trimmed search term from the request, or null when it is absent or
+     * blank. Only query() reaches this; records() never consults the request.
+     */
+    private function resolveSearchTerm(Request $request): ?string
+    {
+        $param = $request->query('search');
+
+        if (! is_string($param)) {
+            return null;
+        }
+
+        $trimmed = trim($param);
+
+        return $trimmed === '' ? null : $trimmed;
+    }
+
+    /**
+     * Applies the global search as a grouped OR of partial matches, but only
+     * across columns marked searchable() (ADR-0012 D2 and D3). A column that is
+     * not searchable is never consulted, which is the search side of the
+     * serializer whitelist. The group keeps the OR from leaking past any sort or
+     * pagination scope already on the builder.
+     *
+     * @param  Builder<covariant Model>  $query
+     */
+    private function applySearch(Builder $query, ?string $term): void
+    {
+        if ($term === null) {
+            return;
+        }
+
+        $columns = $this->searchableColumnKeys();
+
+        if ($columns === []) {
+            return;
+        }
+
+        $query->where(function (Builder $builder) use ($columns, $term): void {
+            foreach ($columns as $column) {
+                $builder->orWhere($column, 'like', '%'.$term.'%');
+            }
+        });
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function searchableColumnKeys(): array
+    {
+        $keys = [];
+
+        foreach ($this->columns as $column) {
+            if ($column->isSearchable()) {
+                $keys[] = $column->key();
+            }
+        }
+
+        return $keys;
     }
 }
