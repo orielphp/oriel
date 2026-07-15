@@ -1,57 +1,12 @@
-# This is my package oriel
+# Oriel
 
-[![Latest Version on Packagist](https://img.shields.io/packagist/v/oriel/oriel.svg?style=flat-square)](https://packagist.org/packages/oriel/oriel)
-[![GitHub Tests Action Status](https://github.com/spatie/package-oriel-laravel/actions/workflows/run-tests.yml/badge.svg)](https://github.com/oriel/oriel/actions?query=workflow%3Arun-tests+branch%3Amain)
-[![GitHub Code Style Action Status](https://github.com/spatie/package-oriel-laravel/actions/workflows/fix-php-code-style-issues.yml/badge.svg)](https://github.com/oriel/oriel/actions?query=workflow%3A"Fix+PHP+code+style+issues"+branch%3Amain)
-[![Total Downloads](https://img.shields.io/packagist/dt/oriel/oriel.svg?style=flat-square)](https://packagist.org/packages/oriel/oriel)
+Oriel is a server driven user interface framework for Laravel. You describe a page's interface in PHP, and Oriel sends that description to the browser as data, where a Vue renderer turns it into a live interface. The layout, the fields, and the actions all live on the server, so you change what the user sees by changing your PHP.
 
-This is where your description should go. Limit it to a paragraph or two. Consider adding a small example.
+This package, `oriel/oriel`, owns the wire protocol and the schema builders. The Vue renderer that draws them ships separately as [`@oriel/vue3`](../oriel-vue3).
 
-## Support us
+## Quick preview
 
-[<img src="https://github-ads.s3.eu-central-1.amazonaws.com/oriel.jpg?t=1" width="419px" />](https://spatie.be/github-ad-click/oriel)
-
-We invest a lot of resources into creating [best in class open source packages](https://spatie.be/open-source). You can support us by [buying one of our paid products](https://spatie.be/open-source/support-us).
-
-We highly appreciate you sending us a postcard from your hometown, mentioning which of our package(s) you are using. You'll find our address on [our contact page](https://spatie.be/about-us). We publish all received postcards on [our virtual postcard wall](https://spatie.be/open-source/postcards).
-
-## Installation
-
-You can install the package via composer:
-
-```bash
-composer require oriel/oriel
-```
-
-You can publish and run the migrations with:
-
-```bash
-php artisan vendor:publish --tag="oriel-migrations"
-php artisan migrate
-```
-
-You can publish the config file with:
-
-```bash
-php artisan vendor:publish --tag="oriel-config"
-```
-
-This is the contents of the published config file:
-
-```php
-return [
-];
-```
-
-Optionally, you can publish the views using
-
-```bash
-php artisan vendor:publish --tag="oriel-views"
-```
-
-## Usage (early preview)
-
-The schema builders serialize a component tree into the Oriel wire protocol (see `docs/adr/0002-wire-protocol-v1.md`). This builds the tree from `fixtures/pages/basic-page.json`:
+Compose a tree of components and wrap the root in an `Envelope`, which is the payload the browser receives.
 
 ```php
 use Oriel\Oriel\Schema\Components\Badge;
@@ -81,29 +36,24 @@ $page->toArray(); // ['protocol' => 1, 'schema' => [...]]
 $page->toJson();  // {"protocol":1,"schema":{...}}
 ```
 
+Return `$page` as an Inertia prop from a controller, and render it in Vue with a single `<OrielRenderer :envelope="page" />`.
+
+## Documentation
+
+The full guide lives under [`docs/`](docs/README.md). Start with the [Introduction](docs/01-introduction.md), then [Installation](docs/02-installation.md) and [Rendering schemas](docs/03-rendering-schemas.md). The [architecture decision records](docs/adr/README.md) explain why Oriel is built the way it is; the docs explain how to use it.
+
+## Status
+
+Oriel is before its 1.0 release, and the wire protocol is at version 1. Expect the API to still shift as the framework grows. See the [Introduction](docs/01-introduction.md) for what pre 1.0 means for stability.
+
 ## Testing
+
+Oriel targets PHP 8.5. Run the suite with:
 
 ```bash
 composer test
 ```
 
-## Changelog
-
-Please see [CHANGELOG](CHANGELOG.md) for more information on what has changed recently.
-
-## Contributing
-
-Please see [CONTRIBUTING](CONTRIBUTING.md) for details.
-
-## Security Vulnerabilities
-
-Please review [our security policy](../../security/policy) on how to report security vulnerabilities.
-
-## Credits
-
-- [P. K. Tharindu](https://github.com/pktharindu)
-- [All Contributors](../../contributors)
-
 ## License
 
-The MIT License (MIT). Please see [License File](LICENSE.md) for more information.
+The MIT License (MIT). See [License File](LICENSE.md) for more information.

@@ -1,0 +1,46 @@
+# Oriel documentation
+
+Oriel is a server driven user interface framework for Laravel. You describe a page in PHP, and a Vue renderer draws it in the browser. These pages show how to use it.
+
+New here? Start with the [Introduction](01-introduction.md), then [Installation](02-installation.md) and [Rendering schemas](03-rendering-schemas.md).
+
+## Getting started
+
+- [Introduction](01-introduction.md)
+- [Installation](02-installation.md)
+- [Rendering schemas](03-rendering-schemas.md)
+
+## Components
+
+- [Stack](04-components/01-stack.md)
+- [Card](04-components/02-card.md)
+- [Heading](04-components/03-heading.md)
+- [Text](04-components/04-text.md)
+- [Badge](04-components/05-badge.md)
+
+## Forms
+
+- [Forms getting started](05-forms/01-getting-started.md)
+- [Text input](05-forms/02-text-input.md)
+- [Textarea](05-forms/03-textarea.md)
+- [Select](05-forms/04-select.md)
+- [Checkbox](05-forms/05-checkbox.md)
+- [Toggle](05-forms/06-toggle.md)
+- [Validation](05-forms/07-validation.md)
+
+## Interaction
+
+- [Actions](06-actions.md)
+- [Notifications](07-notifications.md)
+
+## Appearance and extension
+
+- [Theming](08-theming.md)
+- [Extending Oriel](09-extending.md)
+
+## About these docs
+
+- [Documentation style guide](STYLE.md)
+- [Architecture decision records](adr/README.md)
+
+The architecture decision records explain why Oriel is built the way it is. These pages explain how to use what those decisions produced, and each links the record behind it.

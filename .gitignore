@@ -30,4 +30,15 @@ phpstan.neon
 testbench.yaml
 /docs/*
 !/docs/adr
+!/docs/README.md
+!/docs/STYLE.md
+!/docs/01-introduction.md
+!/docs/02-installation.md
+!/docs/03-rendering-schemas.md
+!/docs/04-components
+!/docs/05-forms
+!/docs/06-actions.md
+!/docs/07-notifications.md
+!/docs/08-theming.md
+!/docs/09-extending.md
 /coverage
