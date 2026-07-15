@@ -147,41 +147,6 @@ function fixtureBuilders(): array
     ];
 }
 
-function builtOutput(Component|Envelope $built): array
-{
-    return $built instanceof Envelope ? $built->toArray() : $built->toNode();
-}
-
-/**
- * ADR-0002 parity is structural equality of parsed JSON: object key order is
- * not significant, but array (children) order, value types, and the JSON
- * object-vs-array distinction are. Decoding to stdClass and sorting object
- * keys recursively makes the canonical re-encodings compare exactly that.
- */
-function canonicalize(mixed $value): mixed
-{
-    if (is_array($value)) {
-        return array_map(canonicalize(...), $value);
-    }
-
-    if ($value instanceof stdClass) {
-        $properties = get_object_vars($value);
-        ksort($properties);
-
-        return (object) array_map(canonicalize(...), $properties);
-    }
-
-    return $value;
-}
-
-function canonicalJson(mixed $decoded): string
-{
-    return json_encode(
-        canonicalize($decoded),
-        JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
-    );
-}
-
 it('reproduces fixture exactly', function (string $relativePath, Closure $builder) {
     $expected = decodeJsonFile(fixturesPath($relativePath));
     $actual = json_decode(json_encode(builtOutput($builder()), JSON_THROW_ON_ERROR), flags: JSON_THROW_ON_ERROR);
