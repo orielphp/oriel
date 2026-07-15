@@ -31,7 +31,16 @@ Select::make('country')
     ])
 ```
 
-> A plain list of labels such as `->options(['Small', 'Medium', 'Large'])` uses the array indexes as the values, so the stored values become `0`, `1`, and `2`. Reach for the associative form, or the explicit pairs below, whenever the value matters.
+## Using each option as its own value
+
+When the value and the label are the same, pass a plain list of strings to `options()`. Each entry becomes both the value stored in form state and the label shown to the user, so `->options(['Small', 'Medium', 'Large'])` stores `Small`, `Medium`, or `Large`. This is the shortest way to define options whose value needs no separate spelling.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('size')
+    ->options(['Small', 'Medium', 'Large'])
+```
 
 ## Preserving value types with explicit pairs
 

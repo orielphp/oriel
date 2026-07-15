@@ -58,6 +58,13 @@ final class Select extends Field
             );
         }
 
+        if (self::isScalarList($options)) {
+            return array_map(
+                static fn (mixed $option): array => ['value' => $option, 'label' => $option],
+                array_values($options),
+            );
+        }
+
         $normalized = [];
 
         foreach ($options as $value => $label) {
@@ -69,9 +76,8 @@ final class Select extends Field
 
     /**
      * Explicit pairs are a list whose every element is an array carrying both
-     * a value and a label key. Anything else (an associative value-to-label
-     * map, or a plain list of scalar labels) is treated as the associative
-     * form, matching Filament.
+     * a value and a label key. An associative value-to-label map is the
+     * remaining form, handled by the final branch of normalizeOptions().
      *
      * @param  array<array-key, mixed>  $options
      */
@@ -83,6 +89,29 @@ final class Select extends Field
 
         foreach ($options as $option) {
             if (! is_array($option) || ! array_key_exists('value', $option) || ! array_key_exists('label', $option)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * A scalar list (a plain list of strings or numbers, no value/label keys)
+     * uses each entry as both its value and its label, so ['sales', 'support']
+     * stores 'sales'. This is a deliberate divergence from Filament, which
+     * would use the array index and store 0.
+     *
+     * @param  array<array-key, mixed>  $options
+     */
+    private static function isScalarList(array $options): bool
+    {
+        if ($options === [] || ! array_is_list($options)) {
+            return false;
+        }
+
+        foreach ($options as $option) {
+            if (! is_scalar($option)) {
                 return false;
             }
         }
