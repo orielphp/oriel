@@ -13,8 +13,9 @@ use Oriel\Oriel\Schema\Component;
 
 /**
  * A table node (ADR-0011). It is a v1 leaf: it carries no children, slots, or
- * key, and it serializes its own props (columns, rows, sort, pagination, empty
- * state) rather than the base container shape.
+ * key, and it computes its props (columns, rows, sort, pagination, empty state)
+ * at serialization time through resolveProps(), so a table serializes the same
+ * whether it is the tree root or nested inside a container.
  *
  * Two data sources are supported. query() is dynamic: at serialization the
  * table reads the current request, applies the whitelisted sort and the
@@ -169,7 +170,7 @@ final class Table extends Component
     /**
      * @return array<string, mixed>
      */
-    public function toNode(): array
+    protected function resolveProps(): array
     {
         if ($this->columns === []) {
             throw new InvalidArgumentException('A table requires at least one column.');
@@ -206,7 +207,7 @@ final class Table extends Component
             $props['emptyStateDescription'] = $this->emptyStateDescription;
         }
 
-        return ['type' => 'table', 'props' => $props];
+        return $props;
     }
 
     /**

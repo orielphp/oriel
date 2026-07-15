@@ -14,7 +14,62 @@
                 }
             },
             {
-                "type": "table"
+                "type": "table",
+                "props": {
+                    "id": "members",
+                    "columns": [
+                        {
+                            "key": "name",
+                            "label": "Name",
+                            "sortable": true
+                        },
+                        {
+                            "key": "email",
+                            "label": "Email"
+                        },
+                        {
+                            "key": "role",
+                            "label": "Role"
+                        }
+                    ],
+                    "rows": [
+                        {
+                            "_key": "1",
+                            "name": "Ada Lovelace",
+                            "email": "ada@example.com",
+                            "role": "Owner"
+                        },
+                        {
+                            "_key": "2",
+                            "name": "Grace Hopper",
+                            "email": "grace@example.com",
+                            "role": "Admin"
+                        },
+                        {
+                            "_key": "3",
+                            "name": "Katherine Johnson",
+                            "email": "katherine@example.com",
+                            "role": "Member"
+                        }
+                    ],
+                    "sort": {
+                        "column": "name",
+                        "direction": "asc"
+                    },
+                    "pagination": {
+                        "page": 1,
+                        "perPage": 10,
+                        "total": 3,
+                        "lastPage": 1,
+                        "perPageOptions": [
+                            10,
+                            25,
+                            50
+                        ]
+                    },
+                    "emptyStateHeading": "No members yet",
+                    "emptyStateDescription": "Members you add will appear here."
+                }
             }
         ]
     }
