@@ -19,14 +19,15 @@ use Oriel\Oriel\Schema\Envelope;
 
 /**
  * Tokens that mark a block as an app-integration fragment (a controller method,
- * a form request, a route registration) rather than a standalone builder
- * example. None appear in a builder chain.
+ * a form request, a route registration, or a live Eloquent query) rather than a
+ * standalone builder example. None appear in a plain builder chain: an Oriel
+ * builder is entered through ::make(), never ::query().
  *
  * @return list<string>
  */
 function snippetSkipTokens(): array
 {
-    return ['namespace ', 'class ', 'public function', 'Route::', 'Inertia::', 'redirect(', '$request'];
+    return ['namespace ', 'class ', 'public function', 'Route::', 'Inertia::', 'redirect(', '$request', '::query('];
 }
 
 function isExecutableSnippet(string $code): bool
