@@ -116,6 +116,20 @@ abstract class Component
     }
 
     /**
+     * The props to serialize. Components with static props (the common case)
+     * store them through prop() and inherit this. A component whose props are
+     * computed at serialization time overrides this so the same computation
+     * runs whether the node is a tree root or nested inside a container, since
+     * both paths serialize through here.
+     *
+     * @return array<string, mixed>
+     */
+    protected function resolveProps(): array
+    {
+        return $this->props;
+    }
+
+    /**
      * Reusing an instance across sibling positions is fine; an instance
      * appearing in its own subtree would recurse forever, so the ancestor
      * chain is tracked and a cycle fails fast instead of exhausting the
@@ -140,8 +154,10 @@ abstract class Component
             $node['key'] = $this->key;
         }
 
-        if ($this->props !== []) {
-            $node['props'] = $this->props;
+        $props = $this->resolveProps();
+
+        if ($props !== []) {
+            $node['props'] = $props;
         }
 
         $slots = array_filter(
