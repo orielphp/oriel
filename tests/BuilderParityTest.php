@@ -57,6 +57,7 @@ function fixtureBuilders(): array
             ->placeholder('Select a country')
             ->options(['us' => 'United States', 'gb' => 'United Kingdom', 'de' => 'Germany']),
         'nodes/table.json' => fn (): Component => membersTable(),
+        'nodes/table-interactive.json' => fn (): Component => interactiveMembersTable(),
         'nodes/text-color.json' => fn (): Component => Text::make('Last updated just now')->color('gray'),
         'nodes/text-input.json' => fn (): Component => TextInput::make('email')
             ->label('Email address')
@@ -155,6 +156,14 @@ function fixtureBuilders(): array
                     membersTable(),
                 ]),
         ),
+        'pages/table-interactive.json' => fn (): Envelope => Envelope::make(
+            Stack::make()
+                ->gap(6)
+                ->schema([
+                    Heading::make('Members')->level(1),
+                    interactiveMembersTable(),
+                ]),
+        ),
     ];
 }
 
@@ -168,6 +177,30 @@ function membersTable(): Table
         ->columns([
             TextColumn::make('name')->label('Name')->sortable(),
             TextColumn::make('email')->label('Email'),
+            TextColumn::make('role')->label('Role'),
+        ])
+        ->defaultSort('name')
+        ->emptyStateHeading('No members yet')
+        ->emptyStateDescription('Members you add will appear here.')
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'Owner'],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'email' => 'grace@example.com', 'role' => 'Admin'],
+            ['_key' => '3', 'name' => 'Katherine Johnson', 'email' => 'katherine@example.com', 'role' => 'Member'],
+        ]);
+}
+
+/**
+ * The v2 interactive counterpart of membersTable(): the same records with the
+ * search, filter, and row-action surface (ADR-0012) layered on. It stays
+ * records-based so it needs no request and serializes deterministically. Search
+ * carries only its enabled flag, since a records source never reads a request.
+ */
+function interactiveMembersTable(): Table
+{
+    return Table::make('members')
+        ->columns([
+            TextColumn::make('name')->label('Name')->sortable()->searchable(),
+            TextColumn::make('email')->label('Email')->searchable(),
             TextColumn::make('role')->label('Role'),
         ])
         ->defaultSort('name')

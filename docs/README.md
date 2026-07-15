@@ -32,6 +32,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 
 - [Tables getting started](10-tables/01-getting-started.md)
 - [Columns](10-tables/02-columns.md)
+- [Searching and filtering](10-tables/03-searching-and-filtering.md)
 
 ## Interaction
 
