@@ -1,0 +1,21 @@
+{
+    "protocol": 1,
+    "schema": {
+        "type": "stack",
+        "props": {
+            "gap": 6
+        },
+        "children": [
+            {
+                "type": "heading",
+                "props": {
+                    "content": "Members",
+                    "level": 1
+                }
+            },
+            {
+                "type": "table"
+            }
+        ]
+    }
+}
