@@ -28,6 +28,11 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Toggle](05-forms/06-toggle.md)
 - [Validation](05-forms/07-validation.md)
 
+## Tables
+
+- [Tables getting started](10-tables/01-getting-started.md)
+- [Columns](10-tables/02-columns.md)
+
 ## Interaction
 
 - [Actions](06-actions.md)
