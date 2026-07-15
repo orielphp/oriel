@@ -54,6 +54,7 @@ function fixtureBuilders(): array
             ->label('Country')
             ->placeholder('Select a country')
             ->options(['us' => 'United States', 'gb' => 'United Kingdom', 'de' => 'Germany']),
+        'nodes/text-color.json' => fn (): Component => Text::make('Last updated just now')->color('gray'),
         'nodes/text-input.json' => fn (): Component => TextInput::make('email')
             ->label('Email address')
             ->placeholder('you@example.com')

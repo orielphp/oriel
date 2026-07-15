@@ -70,12 +70,22 @@ A test that mocks both sides of a seam is now a recognised anti pattern rather t
 
 The browser suite stays out of the default test run, so contributors keep a fast inner loop and pay the browser cost only when they ask for it or before a session's final report. The cost of the browser layer is real: it needs Playwright binaries installed once, it needs built assets, and it is slower than the other suites, which is the reason it is opt in rather than part of `composer test`.
 
+## Amendment
+
+Date: 2026-07-15
+
+The "Accessibility as a gate" item deferred below is now decided, prompted by ADR-0010. That record introduces an extended colour palette whose entire justification is legibility, and it found an existing token already failing contrast (the playground's pre-oklch `--destructive`, white-on-red at 3.6:1). A palette defended on accessibility grounds cannot be guarded by a mode a contrast regression ships green through, so report-only mode is promoted to a green-bar assertion here.
+
+Layer 4 gains one required assertion on every page test: the page raises no serious accessibility issue, in the light default and in the dark variant where the page has one. The agreed level is "serious", which the browser plugin's accessibility assertion already uses as its default, so the assertion runs axe against the rendered page and fails the suite on any critical or serious violation. Colour contrast on rendered surfaces is the immediate reason, but the gate is not scoped to contrast; it is the plugin's full serious-and-above set. The moderate and minor levels stay unasserted, a deliberate ceiling so the gate catches real barriers without turning every advisory into a build break.
+
+This changes only the browser layer's required assertions. The five-layer model, the mock-boundary rule, and the placement of the browser suite in the playground are unchanged. Accessibility beyond the serious level, and visual-regression screenshot comparison, remain deferred.
+
 ## Deferred to later records
 
 Shared continuous integration across the three repositories, including which layers run on which trigger and how the built renderer is verified outside the playground.
 
 Relocation or duplication of the browser layer if the renderer is extracted and published, at which point the renderer may need its own integration harness against a minimal host.
 
-Accessibility as a gate. The browser plugin can assert accessibility levels, and this strategy uses it in report only mode for now; promoting it to a green bar requirement, with an agreed level, is a later decision.
+Accessibility as a gate is no longer deferred; the 2026-07-15 amendment above promotes it to a green-bar assertion at the serious level. Accessibility above that level (moderate and minor advisories) remains out of the gate.
 
 Visual regression by screenshot comparison, which would turn part of the layer 5 judgment into a layer 4 assertion, and which needs a baseline story before it can be a gate.
