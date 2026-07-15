@@ -34,7 +34,7 @@ final class Table extends Component
     /** @var list<TextColumn> */
     private array $columns = [];
 
-    /** @var Builder<Model>|null */
+    /** @var Builder<covariant Model>|null */
     private ?Builder $query = null;
 
     /** @var list<array<string, mixed>>|null */
@@ -80,9 +80,13 @@ final class Table extends Component
     }
 
     /**
-     * The dynamic data source. Mutually exclusive with records().
+     * The dynamic data source. Mutually exclusive with records(). It accepts a
+     * builder for any model, since the table reads only declared column
+     * attributes and never depends on the concrete model.
      *
-     * @param  Builder<Model>  $query
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
      */
     public function query(Builder $query): static
     {
