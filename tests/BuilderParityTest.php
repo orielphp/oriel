@@ -1,5 +1,6 @@
 <?php
 
+use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Badge;
@@ -12,6 +13,7 @@ use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Envelope;
 
@@ -54,6 +56,7 @@ function fixtureBuilders(): array
             ->label('Country')
             ->placeholder('Select a country')
             ->options(['us' => 'United States', 'gb' => 'United Kingdom', 'de' => 'Germany']),
+        'nodes/table.json' => fn (): Component => membersTable(),
         'nodes/text-color.json' => fn (): Component => Text::make('Last updated just now')->color('gray'),
         'nodes/text-input.json' => fn (): Component => TextInput::make('email')
             ->label('Email address')
@@ -144,7 +147,37 @@ function fixtureBuilders(): array
                         ]),
                 ]),
         ),
+        'pages/table.json' => fn (): Envelope => Envelope::make(
+            Stack::make()
+                ->gap(6)
+                ->schema([
+                    Heading::make('Members')->level(1),
+                    membersTable(),
+                ]),
+        ),
     ];
+}
+
+/**
+ * Shared by the node and page table fixtures: a records-based members table
+ * that needs no request, so it serializes deterministically.
+ */
+function membersTable(): Table
+{
+    return Table::make('members')
+        ->columns([
+            TextColumn::make('name')->label('Name')->sortable(),
+            TextColumn::make('email')->label('Email'),
+            TextColumn::make('role')->label('Role'),
+        ])
+        ->defaultSort('name')
+        ->emptyStateHeading('No members yet')
+        ->emptyStateDescription('Members you add will appear here.')
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'Owner'],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'email' => 'grace@example.com', 'role' => 'Admin'],
+            ['_key' => '3', 'name' => 'Katherine Johnson', 'email' => 'katherine@example.com', 'role' => 'Member'],
+        ]);
 }
 
 it('reproduces fixture exactly', function (string $relativePath, Closure $builder) {
