@@ -126,11 +126,11 @@ it('preserves option order and value types from explicit pairs', function () {
         ]);
 });
 
-it('treats a scalar option list as value-equals-key, matching Filament', function () {
+it('treats a scalar option list as value-equals-label, a deliberate divergence from Filament', function () {
     expect(Select::make('size')->options(['Small', 'Large'])->toNode()['props']['options'])
         ->toBe([
-            ['value' => 0, 'label' => 'Small'],
-            ['value' => 1, 'label' => 'Large'],
+            ['value' => 'Small', 'label' => 'Small'],
+            ['value' => 'Large', 'label' => 'Large'],
         ]);
 });
 
