@@ -115,6 +115,14 @@ it('emits non-default action props', function () {
     ]);
 });
 
+it('rejects an action that sets both url and action, url first', function () {
+    Action::make('x')->url('/a')->action('/b');
+})->throws(InvalidArgumentException::class);
+
+it('rejects an action that sets both action and url, action first', function () {
+    Action::make('x')->action('/b')->url('/a');
+})->throws(InvalidArgumentException::class);
+
 it('omits urlInNewTab when false', function () {
     expect(Action::make('Docs')->url('/docs')->openUrlInNewTab(false)->toNode())->toBe([
         'type' => 'action',

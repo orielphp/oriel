@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components;
 
+use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 
 /**
@@ -38,10 +39,15 @@ final class Action extends Component
 
     /**
      * Navigation: the button performs a GET to this url. Mutually exclusive
-     * with action().
+     * with action(); setting both is author misuse and fails fast, in the
+     * same spirit as the slot, key, and cycle guards.
      */
     public function url(string $url): static
     {
+        if ($this->hasProp('action')) {
+            throw new InvalidArgumentException('An action declares either url() or action(), never both.');
+        }
+
         return $this->prop('url', $url);
     }
 
@@ -56,10 +62,15 @@ final class Action extends Component
 
     /**
      * The effectful path: the button posts to this url and the server route
-     * does the work. Mutually exclusive with url(). Mirrors Form::action().
+     * does the work. Mutually exclusive with url(); setting both is author
+     * misuse and fails fast. Mirrors Form::action().
      */
     public function action(string $url): static
     {
+        if ($this->hasProp('url')) {
+            throw new InvalidArgumentException('An action declares either url() or action(), never both.');
+        }
+
         return $this->prop('action', $url);
     }
 

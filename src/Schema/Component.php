@@ -107,6 +107,15 @@ abstract class Component
     }
 
     /**
+     * Whether a prop has been set, used by builders that enforce a
+     * mutually exclusive pair of props at build time.
+     */
+    protected function hasProp(string $name): bool
+    {
+        return array_key_exists($name, $this->props);
+    }
+
+    /**
      * Reusing an instance across sibling positions is fine; an instance
      * appearing in its own subtree would recurse forever, so the ancestor
      * chain is tracked and a cycle fails fast instead of exhausting the
