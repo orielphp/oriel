@@ -1,0 +1,7 @@
+{
+    "type": "text",
+    "props": {
+        "content": "Last updated just now",
+        "color": "gray"
+    }
+}

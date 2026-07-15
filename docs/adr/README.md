@@ -16,7 +16,8 @@ This index is the single current source for record numbering and for what is pla
 | ADR-0006 | Choice fields v1 | The select node (ordered value and label options, a default selection) and the toggle node (a boolean sibling of the checkbox). |
 | ADR-0007 | Notifications v1 | A server side Notification builder, a flashed side channel auto shared to Inertia, and a host mounted toaster that shows each notification once. |
 | ADR-0008 | Actions v1 | An action node that renders a button, either navigating to a url or posting to an application route, raising its effects through the ADR-0007 notification channel and a redirect, with opt in confirmation and a shared Filament color vocabulary. |
-| ADR-0009 | Testing strategy | Five verification layers from fixture parity to agent-browser visual review, which layer owns which confidence, a playground browser suite as integration reality, and the mock boundary lesson from the toaster defect. |
+| ADR-0009 | Testing strategy | Five verification layers from fixture parity to agent-browser visual review, which layer owns which confidence, a playground browser suite as integration reality, and the mock boundary lesson from the toaster defect. Amended to promote accessibility to a serious-level browser gate. |
+| ADR-0010 | Theming and tokens v1 | A single shipped CSS entry a shadcn host imports in one line, the reka-nova variant layer and content-scan path moved into the package, an extended success/warning/info palette as layered oklch fallbacks, Text::color, and accessibility promoted to a gate. |
 
 ## Planned
 
@@ -24,7 +25,6 @@ These are the records expected next, in no fixed order and without pinned number
 
 - Tables: a table payload vocabulary (columns, rows, and their cell content).
 - Effects payload: a dedicated effects vocabulary beyond the flash and redirect that ADR-0008 reuses, covering component refresh and modal chaining.
-- Theming and tokens: a shipped fallback token layer and the theming contract, currently carried only as a candidate export.
 - TypeScript generation: generating renderer types from the protocol schema.
 - Server page abstraction: a server side page or resource abstraction above the raw envelope.
 - Dev mode node annotation: an opt in way to trace a rendered element back to its wire node during development, parked from ADR-0004.
