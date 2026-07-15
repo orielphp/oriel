@@ -19,12 +19,12 @@ This index is the single current source for record numbering and for what is pla
 | ADR-0009 | Testing strategy | Five verification layers from fixture parity to agent-browser visual review, which layer owns which confidence, a playground browser suite as integration reality, and the mock boundary lesson from the toaster defect. Amended to promote accessibility to a serious-level browser gate. |
 | ADR-0010 | Theming and tokens v1 | A single shipped CSS entry a shadcn host imports in one line, the reka-nova variant layer and content-scan path moved into the package, an extended success/warning/info palette as layered oklch fallbacks, Text::color, and accessibility promoted to a gate. |
 | ADR-0011 | Tables v1 | A table node with a text column, sortable whitelist, and a Laravel paginator, whose state lives in the URL as spatie/laravel-query-builder compatible parameters. Rows serialize only declared column keys plus a reserved row key. Ships declarative date and numeric formatting, empty and skeleton loading states, and moves field default resolvers into the renderer registry. |
+| ADR-0012 | Table interaction v2 | Search, filters, and row actions extending the v1 table. Columns opt into a derived global search, a `SelectFilter` applies strict equality on a real column, and `recordActions` carry a reserved `{key}` placeholder reusing the ADR-0008 action. Filter and search parameters are parsed by Oriel itself, spatie compatible with no new dependency, and the serializer whitelists searchable columns, filter keys, and option values. A distinct filtered empty state and one internal URL state composable land alongside. |
 
 ## Planned
 
 These are the records expected next, in no fixed order and without pinned numbers until each is written. They take numbers from ADR-0010 onward as they land.
 
-- Table interaction v2: search, filters, and row actions, extending the ADR-0011 table vocabulary.
 - Effects payload: a dedicated effects vocabulary beyond the flash and redirect that ADR-0008 reuses, covering component refresh and modal chaining.
 - TypeScript generation: generating renderer types from the protocol schema.
 - Server page abstraction: a server side page or resource abstraction above the raw envelope.
