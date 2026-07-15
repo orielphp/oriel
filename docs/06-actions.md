@@ -36,7 +36,7 @@ Action::make('View the docs')
 
 ## Running a server operation
 
-`action()` turns the button into an operation. Clicking it posts to the URL, where your route does the work and redirects back. This is the counterpart to `url()`: an action either navigates with `url()` or operates with `action()`, never both.
+`action()` turns the button into an operation. Clicking it posts to the URL, where your route does the work and redirects back. This is the counterpart to `url()`: an action either navigates with `url()` or operates with `action()`, never both. Setting both on the same action throws an `InvalidArgumentException` as you build it, so the mistake surfaces at build time rather than letting the renderer silently choose one.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
