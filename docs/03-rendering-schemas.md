@@ -6,6 +6,7 @@ Oriel sends a page's user interface from your server to the browser as data. You
 
 Compose your components and wrap the root in an `Envelope`. The envelope is the payload the browser receives. The `key()` calls give the two text nodes a stable identity, which the renderer uses when it updates a list.
 
+<!-- oriel:parity pages/basic-page.json -->
 ```php
 use Oriel\Oriel\Schema\Components\Badge;
 use Oriel\Oriel\Schema\Components\Card;

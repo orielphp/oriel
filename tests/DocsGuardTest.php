@@ -3,45 +3,9 @@
 /**
  * Guards the user documentation under docs/ (outside adr/): every page is
  * linked from the index, and every Oriel class named in a ```php block resolves
- * through its import. Keeps the docs honest as the API evolves.
+ * through its import. Keeps the docs honest as the API evolves. The doc page
+ * walk (docsPath, docPages) is shared through Pest.php.
  */
-function docsPath(string $relative = ''): string
-{
-    $base = __DIR__.'/../docs';
-
-    return $relative === '' ? $base : $base.'/'.$relative;
-}
-
-/**
- * Every user documentation page as a path relative to docs/, excluding the
- * normative adr/ tree and the index itself.
- *
- * @return list<string>
- */
-function docPages(): array
-{
-    $files = new RegexIterator(
-        new RecursiveIteratorIterator(new RecursiveDirectoryIterator(docsPath(), FilesystemIterator::SKIP_DOTS)),
-        '/\.md$/',
-    );
-
-    $pages = [];
-
-    foreach ($files as $file) {
-        $relative = str_replace(docsPath().'/', '', $file->getPathname());
-
-        if (str_starts_with($relative, 'adr/') || $relative === 'README.md') {
-            continue;
-        }
-
-        $pages[] = $relative;
-    }
-
-    sort($pages);
-
-    return $pages;
-}
-
 it('links every documentation page from the index', function (string $page): void {
     $index = file_get_contents(docsPath('README.md'));
 
