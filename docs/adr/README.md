@@ -18,12 +18,13 @@ This index is the single current source for record numbering and for what is pla
 | ADR-0008 | Actions v1 | An action node that renders a button, either navigating to a url or posting to an application route, raising its effects through the ADR-0007 notification channel and a redirect, with opt in confirmation and a shared Filament color vocabulary. |
 | ADR-0009 | Testing strategy | Five verification layers from fixture parity to agent-browser visual review, which layer owns which confidence, a playground browser suite as integration reality, and the mock boundary lesson from the toaster defect. Amended to promote accessibility to a serious-level browser gate. |
 | ADR-0010 | Theming and tokens v1 | A single shipped CSS entry a shadcn host imports in one line, the reka-nova variant layer and content-scan path moved into the package, an extended success/warning/info palette as layered oklch fallbacks, Text::color, and accessibility promoted to a gate. |
+| ADR-0011 | Tables v1 | A table node with a text column, sortable whitelist, and a Laravel paginator, whose state lives in the URL as spatie/laravel-query-builder compatible parameters. Rows serialize only declared column keys plus a reserved row key. Ships declarative date and numeric formatting, empty and skeleton loading states, and moves field default resolvers into the renderer registry. |
 
 ## Planned
 
 These are the records expected next, in no fixed order and without pinned numbers until each is written. They take numbers from ADR-0010 onward as they land.
 
-- Tables: a table payload vocabulary (columns, rows, and their cell content).
+- Table interaction v2: search, filters, and row actions, extending the ADR-0011 table vocabulary.
 - Effects payload: a dedicated effects vocabulary beyond the flash and redirect that ADR-0008 reuses, covering component refresh and modal chaining.
 - TypeScript generation: generating renderer types from the protocol schema.
 - Server page abstraction: a server side page or resource abstraction above the raw envelope.
