@@ -7,7 +7,7 @@ Server-driven UI for Laravel. PHP schema builders serialise to a canonical JSON 
 - `protocol/oriel-protocol.schema.json` and `fixtures/**`. Fixtures are the spec. Never adjust a fixture or the protocol schema to make code pass. If code cannot match a fixture, stop and ask.
 
 ## Standing rules (project brief)
-1. PHP-facing builder APIs follow Filament naming wherever an equivalent exists (`make()`, `label()`, `->danger()`, and so on).
+1. PHP-facing builder APIs follow Filament naming wherever an equivalent exists (`make()`, `label()`, `->danger()`, and so on), verified live against the current stable Filament (5.x).
 4. Work directly on `main`. Never create branches. Commit in logical units. Never push.
 
 (Rules 2 CLI-vendoring and 3 visual self-verify live in the renderer and playground repos; they do not apply here.)
@@ -15,9 +15,10 @@ Server-driven UI for Laravel. PHP schema builders serialise to a canonical JSON 
 ## Core conventions
 - Canonical minimisation is mandatory. A builder omits empty `props`/`children`/`slots` and every default or false valued prop (`method` when `post`, booleans when false, unset strings). Mirror the ternary setter pattern in existing components.
 - No component registry. Components are plain `final` classes created via `make()`, mutated through fluent setters that call the protected `prop()` helper, and wrapped by `Envelope::make($root)`.
+- Internal architecture conventions are recorded in `docs/adr/0016-internal-architecture-conventions.md`. When adding a capability, group it into a Filament v5 named concern trait (Table capabilities under `Schema/Components/Table/Concerns/`, cross-builder ones under `Schema/Concerns/`) and keep the serialization spine and the ADR-0011 D3 security boundary on the class. Assemble canonical form through the shared `prop()`, `propUnless()`, and `chrome()` helpers; validate invariants at construction.
 
 ## Green bar (all pass before any report)
-- `composer test` (Pest 4), `composer analyse` (Larastan/PHPStan), `composer format` (Pint).
+- `composer test` (Pest 4), `composer analyse` (Larastan/PHPStan, level 9 at a zero baseline), `composer format` (Pint, pinned by `pint.json` to the laravel preset plus `declare_strict_types`).
 - PHP 8.5 only. Use Herd's `php85` for any direct PHP invocation.
 - The parity and coverage guards in `tests/BuilderParityTest.php` fail until a new fixture has a matching builder. That fail then pass is the intended signal, not a regression.
 - A core change that affects rendered output (a builder or serialisation change the renderer consumes) requires the playground browser suite green before the session ends: in `../oriel-playground`, `composer test:browser`. The testing layers are recorded in `docs/adr/0009-testing-strategy.md`.
