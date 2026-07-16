@@ -45,6 +45,11 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Theming](08-theming.md)
 - [Extending Oriel](09-extending.md)
 
+## Configuration and localization
+
+- [Global configuration](11-global-configuration.md)
+- [Localization](12-localization.md)
+
 ## About these docs
 
 - [Documentation style guide](STYLE.md)

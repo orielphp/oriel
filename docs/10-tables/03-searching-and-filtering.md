@@ -95,6 +95,14 @@ Two guards protect the query, and both live in the serializer. A `filter[key]=va
 
 A filter travels in the spatie bracket parameter, so `?filter[role]=admin` reproduces the filtered view, and applying or clearing a filter returns the table to the first page. The filter button shows how many filters are active, and the reset in its panel clears every filter and the search at once, which is also what the no results state offers when a search or a filter leaves the table empty.
 
+## Seeing and removing active filters
+
+The toolbar keeps the search box on the left and gathers the filter controls into a group on the right. That group is where column and bulk controls will join the filter button later, so the layout already reserves their place.
+
+When a filter is active the table shows a row of chips just below the toolbar, one chip per active filter, reading as the filter label followed by the option you chose, for example Role: Admin. Each chip carries a remove control that clears only that filter, and the row offers a clear all that removes every filter at once. The search term is not a chip. It stays in the search box, which is its own place to change or clear it, so clearing the chips leaves a running search untouched. Removing one chip or clearing them all returns the table to the first page, the rule every narrowing change follows.
+
+The chips are for seeing and removing filters, not for setting them. You still choose a filter in the panel behind the filter button, and the panel's reset clears the search and every filter together, which is also what the no results state offers when nothing matches.
+
 Design rationale: [ADR-0012 Table interaction v2](../adr/0012-tables-search-filters-row-actions.md), and [ADR-0011 Tables](../adr/0011-tables.md).
 
 Related pages: [Columns](02-columns.md), [Tables getting started](01-getting-started.md).
