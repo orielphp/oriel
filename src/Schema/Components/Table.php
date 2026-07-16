@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
  * A table node (ADR-0011). It is a v1 leaf: it carries no children, slots, or
@@ -33,6 +34,9 @@ final class Table extends Component
 
     /** @var list<TextColumn> */
     private array $columns = [];
+
+    /** @var list<SelectFilter> */
+    private array $filters = [];
 
     /** @var Builder<covariant Model>|null */
     private ?Builder $query = null;
@@ -75,6 +79,20 @@ final class Table extends Component
     public function columns(array $columns): static
     {
         $this->columns = array_values($columns);
+
+        return $this;
+    }
+
+    /**
+     * The declarative filter vocabulary (ADR-0012 D3). Each filter is applied as
+     * strict equality on a real column, and only a declared filter key with a
+     * declared option value is ever applied.
+     *
+     * @param  array<SelectFilter>  $filters
+     */
+    public function filters(array $filters): static
+    {
+        $this->filters = array_values($filters);
 
         return $this;
     }
@@ -184,7 +202,7 @@ final class Table extends Component
             throw new InvalidArgumentException(sprintf('The default sort column "%s" is not a declared column.', $this->defaultSortColumn));
         }
 
-        [$rows, $sort, $pagination, $searchValue] = $this->records !== null
+        $state = $this->records !== null
             ? $this->serializeRecords()
             : $this->serializeQuery(request());
 
@@ -196,22 +214,37 @@ final class Table extends Component
         if ($this->hasSearchableColumn()) {
             $search = ['enabled' => true];
 
-            if ($searchValue !== null) {
-                $search['value'] = $searchValue;
+            if ($state['search'] !== null) {
+                $search['value'] = $state['search'];
             }
 
             $props['search'] = $search;
         }
 
-        if ($rows !== []) {
-            $props['rows'] = $rows;
+        if ($this->filters !== []) {
+            $props['filters'] = array_map(
+                function (SelectFilter $filter) use ($state): array {
+                    $wire = $filter->toArray();
+
+                    if (array_key_exists($filter->name(), $state['filters'])) {
+                        $wire['value'] = $state['filters'][$filter->name()];
+                    }
+
+                    return $wire;
+                },
+                $this->filters,
+            );
         }
 
-        if ($sort !== null) {
-            $props['sort'] = $sort;
+        if ($state['rows'] !== []) {
+            $props['rows'] = $state['rows'];
         }
 
-        $props['pagination'] = $pagination;
+        if ($state['sort'] !== null) {
+            $props['sort'] = $state['sort'];
+        }
+
+        $props['pagination'] = $state['pagination'];
 
         if ($this->emptyStateHeading !== null) {
             $props['emptyStateHeading'] = $this->emptyStateHeading;
@@ -226,9 +259,10 @@ final class Table extends Component
 
     /**
      * The static source does not consult the request (ADR-0011 D2), so it never
-     * carries a search value, which keeps a records based table deterministic.
+     * carries a search value or an applied filter, which keeps a records based
+     * table deterministic.
      *
-     * @return array{0: list<array<string, mixed>>, 1: array{column: string, direction: string}|null, 2: array<string, mixed>, 3: string|null}
+     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, pagination: array<string, mixed>, search: string|null, filters: array<string, string>}
      */
     private function serializeRecords(): array
     {
@@ -248,7 +282,13 @@ final class Table extends Component
             'perPageOptions' => $this->perPageOptions,
         ];
 
-        return [$rows, $this->defaultSortState(), $pagination, null];
+        return [
+            'rows' => $rows,
+            'sort' => $this->defaultSortState(),
+            'pagination' => $pagination,
+            'search' => null,
+            'filters' => [],
+        ];
     }
 
     /**
@@ -268,7 +308,7 @@ final class Table extends Component
     }
 
     /**
-     * @return array{0: list<array<string, mixed>>, 1: array{column: string, direction: string}|null, 2: array<string, mixed>, 3: string|null}
+     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, pagination: array<string, mixed>, search: string|null, filters: array<string, string>}
      */
     private function serializeQuery(Request $request): array
     {
@@ -280,6 +320,9 @@ final class Table extends Component
 
         $search = $this->resolveSearchTerm($request);
         $this->applySearch($query, $search);
+
+        $filters = $this->resolveFilters($request);
+        $this->applyFilters($query, $filters);
 
         $sort = $this->resolveSort($request);
 
@@ -306,7 +349,13 @@ final class Table extends Component
             'perPageOptions' => $this->perPageOptions,
         ];
 
-        return [$rows, $sort, $pagination, $search];
+        return [
+            'rows' => $rows,
+            'sort' => $sort,
+            'pagination' => $pagination,
+            'search' => $search,
+            'filters' => $filters,
+        ];
     }
 
     /**
@@ -466,5 +515,47 @@ final class Table extends Component
         }
 
         return $keys;
+    }
+
+    /**
+     * The applied filter values, keyed by filter name. A `filter[key]` parameter
+     * is honored only when the key names a declared filter and the value is one
+     * of that filter's declared options (ADR-0012 D3): both whitelists live
+     * here, and anything else is dropped rather than passed to the query.
+     *
+     * @return array<string, string>
+     */
+    private function resolveFilters(Request $request): array
+    {
+        $raw = $request->query('filter');
+
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        $applied = [];
+
+        foreach ($this->filters as $filter) {
+            $value = $raw[$filter->name()] ?? null;
+
+            if (is_string($value) && $filter->hasOption($value)) {
+                $applied[$filter->name()] = $value;
+            }
+        }
+
+        return $applied;
+    }
+
+    /**
+     * @param  Builder<covariant Model>  $query
+     * @param  array<string, string>  $applied
+     */
+    private function applyFilters(Builder $query, array $applied): void
+    {
+        foreach ($this->filters as $filter) {
+            if (array_key_exists($filter->name(), $applied)) {
+                $query->where($filter->column(), $applied[$filter->name()]);
+            }
+        }
     }
 }
