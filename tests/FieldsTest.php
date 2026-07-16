@@ -14,6 +14,14 @@ it('sets the field name from make sugar', function () {
     ]);
 });
 
+it('rejects a field made without a name', function () {
+    expect(fn () => TextInput::make())
+        ->toThrow(InvalidArgumentException::class, 'A field requires a non-empty name.');
+
+    expect(fn () => TextInput::make(''))
+        ->toThrow(InvalidArgumentException::class, 'A field requires a non-empty name.');
+});
+
 it('builds the shared field props', function () {
     $node = TextInput::make('email')
         ->label('Email')

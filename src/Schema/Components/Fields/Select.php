@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Fields;
 
+use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
+
 /**
  * A single-choice select field (ADR-0006). Options serialize as an ordered
  * array of {value, label} objects so option order and value types survive
@@ -11,6 +13,8 @@ namespace Oriel\Oriel\Schema\Components\Fields;
  */
 final class Select extends Field
 {
+    use HasPlaceholder;
+
     /**
      * Accepts either a Filament-style associative map of value to label
      * (['sales' => 'Sales'], the common case), or an explicit list of
@@ -23,11 +27,6 @@ final class Select extends Field
     public function options(array $options): static
     {
         return $this->prop('options', self::normalizeOptions($options));
-    }
-
-    public function placeholder(string $placeholder): static
-    {
-        return $this->prop('placeholder', $placeholder);
     }
 
     /**

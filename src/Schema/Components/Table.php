@@ -4,12 +4,19 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components;
 
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Table\Concerns\CanPaginateRecords;
+use Oriel\Oriel\Schema\Components\Table\Concerns\CanSearchRecords;
+use Oriel\Oriel\Schema\Components\Table\Concerns\CanSortRecords;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasColumns;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasEmptyState;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasFilters;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasQuery;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordActions;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
@@ -27,38 +34,24 @@ use Oriel\Oriel\Schema\Filters\SelectFilter;
  * The serializer owns the security boundary (ADR-0011 D3): a row carries only
  * the declared column keys plus the reserved `_key`, sorting is confined to
  * columns marked sortable(), and the page and page size are bounded.
+ *
+ * The fluent configuration is composed from Filament-style capability concerns
+ * (columns, filters, record actions, sorting, search, pagination, empty state,
+ * and the data source). This class keeps the serialization spine that weaves
+ * their output into the canonical node and owns the ADR-0011 D3 boundary.
  */
 final class Table extends Component
 {
+    use CanPaginateRecords;
+    use CanSearchRecords;
+    use CanSortRecords;
+    use HasColumns;
+    use HasEmptyState;
+    use HasFilters;
+    use HasQuery;
+    use HasRecordActions;
+
     private string $id = '';
-
-    /** @var list<TextColumn> */
-    private array $columns = [];
-
-    /** @var list<SelectFilter> */
-    private array $filters = [];
-
-    /** @var list<Action|ActionGroup> */
-    private array $recordActions = [];
-
-    /** @var Builder<covariant Model>|null */
-    private ?Builder $query = null;
-
-    /** @var list<array<string, mixed>>|null */
-    private ?array $records = null;
-
-    private ?string $defaultSortColumn = null;
-
-    private string $defaultSortDirection = 'asc';
-
-    /** @var list<int> */
-    private array $perPageOptions = [10, 25, 50];
-
-    private int $defaultPerPage = 10;
-
-    private ?string $emptyStateHeading = null;
-
-    private ?string $emptyStateDescription = null;
 
     /**
      * The id is required. It is an optional parameter only to stay signature
@@ -75,139 +68,6 @@ final class Table extends Component
         $table->configure();
 
         return $table;
-    }
-
-    /**
-     * @param  array<TextColumn>  $columns
-     */
-    public function columns(array $columns): static
-    {
-        $this->columns = array_values($columns);
-
-        return $this;
-    }
-
-    /**
-     * The declarative filter vocabulary (ADR-0012 D3). Each filter is applied as
-     * strict equality on a real column, and only a declared filter key with a
-     * declared option value is ever applied.
-     *
-     * @param  array<SelectFilter>  $filters
-     */
-    public function filters(array $filters): static
-    {
-        $this->filters = array_values($filters);
-
-        return $this;
-    }
-
-    /**
-     * The per row actions (ADR-0012 D4), following Filament's v4 recordActions
-     * name. Each entry is an ordinary ADR-0008 Action or an ADR-0015 ActionGroup
-     * defined once for the table; a url() or action() may carry the {key}
-     * placeholder, which the renderer substitutes for each row's key. Only {key}
-     * is allowed, so any other placeholder is rejected here at construction
-     * rather than left to produce a broken link at render, and the check recurses
-     * through a group's children so a grouped action is validated identically.
-     *
-     * @param  array<Action|ActionGroup>  $actions
-     */
-    public function recordActions(array $actions): static
-    {
-        foreach ($actions as $action) {
-            $this->assertOnlyKeyPlaceholder($action);
-        }
-
-        $this->recordActions = array_values($actions);
-
-        return $this;
-    }
-
-    /**
-     * The dynamic data source. Mutually exclusive with records(). It accepts a
-     * builder for any model, since the table reads only declared column
-     * attributes and never depends on the concrete model.
-     *
-     * @template TModel of Model
-     *
-     * @param  Builder<TModel>  $query
-     */
-    public function query(Builder $query): static
-    {
-        if ($this->records !== null) {
-            throw new InvalidArgumentException('A table takes either query() or records(), never both.');
-        }
-
-        $this->query = $query;
-
-        return $this;
-    }
-
-    /**
-     * The static data source. Each row is an associative array of column data,
-     * optionally carrying a "_key" row key (its list position is used
-     * otherwise). Mutually exclusive with query().
-     *
-     * @param  array<array<string, mixed>>  $records
-     */
-    public function records(array $records): static
-    {
-        if ($this->query !== null) {
-            throw new InvalidArgumentException('A table takes either query() or records(), never both.');
-        }
-
-        $this->records = array_values($records);
-
-        return $this;
-    }
-
-    /**
-     * The initial order used when the request carries no sort. The direction is
-     * validated to asc or desc at build time.
-     */
-    public function defaultSort(string $column, string $direction = 'asc'): static
-    {
-        $normalized = strtolower($direction);
-
-        if (! in_array($normalized, ['asc', 'desc'], true)) {
-            throw new InvalidArgumentException(sprintf('The sort direction "%s" must be "asc" or "desc".', $direction));
-        }
-
-        $this->defaultSortColumn = $column;
-        $this->defaultSortDirection = $normalized;
-
-        return $this;
-    }
-
-    /**
-     * @param  array<int>  $options
-     */
-    public function perPageOptions(array $options): static
-    {
-        $this->perPageOptions = array_values($options);
-
-        return $this;
-    }
-
-    public function defaultPerPage(int $perPage): static
-    {
-        $this->defaultPerPage = $perPage;
-
-        return $this;
-    }
-
-    public function emptyStateHeading(string $heading): static
-    {
-        $this->emptyStateHeading = $heading;
-
-        return $this;
-    }
-
-    public function emptyStateDescription(string $description): static
-    {
-        $this->emptyStateDescription = $description;
-
-        return $this;
     }
 
     protected function type(): string
@@ -447,242 +307,5 @@ final class Table extends Component
         }
 
         return $row;
-    }
-
-    /**
-     * Resolves the effective sort. A request sort naming a whitelisted
-     * (sortable) column wins; a request sort naming any other column is ignored
-     * and the default order applies, per ADR-0011 D3.
-     *
-     * @return array{column: string, direction: string}|null
-     */
-    private function resolveSort(Request $request): ?array
-    {
-        $param = $request->query('sort');
-
-        if (is_string($param) && $param !== '') {
-            $first = explode(',', $param)[0];
-            $descending = str_starts_with($first, '-');
-            $column = ltrim($first, '-');
-
-            if ($this->isSortableColumn($column)) {
-                return ['column' => $column, 'direction' => $descending ? 'desc' : 'asc'];
-            }
-        }
-
-        return $this->defaultSortState();
-    }
-
-    /**
-     * @return array{column: string, direction: string}|null
-     */
-    private function defaultSortState(): ?array
-    {
-        return $this->defaultSortColumn !== null
-            ? ['column' => $this->defaultSortColumn, 'direction' => $this->defaultSortDirection]
-            : null;
-    }
-
-    /**
-     * The page size, taken from the request only when it is one of the declared
-     * per page options, and clamped to the default otherwise (ADR-0011 D3).
-     */
-    private function resolvePerPage(Request $request): int
-    {
-        $requested = $request->integer('per_page');
-
-        return in_array($requested, $this->perPageOptions, true) ? $requested : $this->defaultPerPage;
-    }
-
-    private function isSortableColumn(string $key): bool
-    {
-        foreach ($this->columns as $column) {
-            if ($column->key() === $key && $column->isSortable()) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private function hasColumn(string $key): bool
-    {
-        foreach ($this->columns as $column) {
-            if ($column->key() === $key) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Whether the table offers a global search, which is derived: the search
-     * input exists when at least one column is marked searchable(), following
-     * Filament, with no separate enabling switch (ADR-0012 D2).
-     */
-    private function hasSearchableColumn(): bool
-    {
-        foreach ($this->columns as $column) {
-            if ($column->isSearchable()) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * The trimmed search term from the request, or null when it is absent or
-     * blank. Only query() reaches this; records() never consults the request.
-     */
-    private function resolveSearchTerm(Request $request): ?string
-    {
-        $param = $request->query('search');
-
-        if (! is_string($param)) {
-            return null;
-        }
-
-        $trimmed = trim($param);
-
-        return $trimmed === '' ? null : $trimmed;
-    }
-
-    /**
-     * Applies the global search as a grouped OR of partial matches, but only
-     * across columns marked searchable() (ADR-0012 D2 and D3). A column that is
-     * not searchable is never consulted, which is the search side of the
-     * serializer whitelist. The group keeps the OR from leaking past any sort or
-     * pagination scope already on the builder.
-     *
-     * @param  Builder<covariant Model>  $query
-     */
-    private function applySearch(Builder $query, ?string $term): void
-    {
-        if ($term === null) {
-            return;
-        }
-
-        $columns = $this->searchableColumnKeys();
-
-        if ($columns === []) {
-            return;
-        }
-
-        $query->where(function (Builder $builder) use ($columns, $term): void {
-            foreach ($columns as $column) {
-                $builder->orWhere($column, 'like', '%'.$term.'%');
-            }
-        });
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function searchableColumnKeys(): array
-    {
-        $keys = [];
-
-        foreach ($this->columns as $column) {
-            if ($column->isSearchable()) {
-                $keys[] = $column->key();
-            }
-        }
-
-        return $keys;
-    }
-
-    /**
-     * The applied filter values, keyed by filter name. A `filter[key]` parameter
-     * is honored only when the key names a declared filter and the value is one
-     * of that filter's declared options (ADR-0012 D3): both whitelists live
-     * here, and anything else is dropped rather than passed to the query.
-     *
-     * @return array<string, string>
-     */
-    private function resolveFilters(Request $request): array
-    {
-        $raw = $request->query('filter');
-
-        if (! is_array($raw)) {
-            return [];
-        }
-
-        $applied = [];
-
-        foreach ($this->filters as $filter) {
-            $value = $raw[$filter->name()] ?? null;
-
-            if (is_string($value) && $filter->hasOption($value)) {
-                $applied[$filter->name()] = $value;
-            }
-        }
-
-        return $applied;
-    }
-
-    /**
-     * @param  Builder<covariant Model>  $query
-     * @param  array<string, string>  $applied
-     */
-    private function applyFilters(Builder $query, array $applied): void
-    {
-        foreach ($this->filters as $filter) {
-            if (array_key_exists($filter->name(), $applied)) {
-                $query->where($filter->column(), $applied[$filter->name()]);
-            }
-        }
-    }
-
-    /**
-     * Rejects a row action whose url or action carries any placeholder other
-     * than {key} (ADR-0012 D4). The placeholder vocabulary is fixed to the
-     * reserved row key, so an unknown placeholder is a construction time error.
-     */
-    private function assertOnlyKeyPlaceholder(Action|ActionGroup $action): void
-    {
-        $this->assertNodeUsesOnlyKeyPlaceholder($action->toNode());
-    }
-
-    /**
-     * Walks a serialized action or group node, rejecting any placeholder other
-     * than {key} in a url or action. A group carries its actions in children, so
-     * the walk descends into children to reach a grouped or sectioned action,
-     * validating it identically to a flat one (ADR-0015 D5).
-     *
-     * @param  array<string, mixed>  $node
-     */
-    private function assertNodeUsesOnlyKeyPlaceholder(array $node): void
-    {
-        /** @var array<string, mixed> $props */
-        $props = $node['props'] ?? [];
-
-        foreach (['url', 'action'] as $key) {
-            $value = $props[$key] ?? null;
-
-            if (! is_string($value)) {
-                continue;
-            }
-
-            preg_match_all('/\{(\w+)\}/', $value, $matches);
-
-            foreach ($matches[1] as $token) {
-                if ($token !== 'key') {
-                    throw new InvalidArgumentException(sprintf(
-                        'A row action may only use the {key} placeholder, but "%s" uses {%s}.',
-                        $value,
-                        $token,
-                    ));
-                }
-            }
-        }
-
-        /** @var list<array<string, mixed>> $children */
-        $children = $node['children'] ?? [];
-
-        foreach ($children as $child) {
-            $this->assertNodeUsesOnlyKeyPlaceholder($child);
-        }
     }
 }

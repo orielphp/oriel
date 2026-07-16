@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components;
 
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Concerns\HasLabel;
 
 /**
  * A button node (ADR-0008). It declares one of two mutually exclusive
@@ -15,6 +16,8 @@ use Oriel\Oriel\Schema\Component;
  */
 final class Action extends Component
 {
+    use HasLabel;
+
     /** @var array<string, string> */
     private array $modal = [];
 
@@ -36,11 +39,6 @@ final class Action extends Component
         $action->configure();
 
         return $action;
-    }
-
-    public function label(string $label): static
-    {
-        return $this->prop('label', $label);
     }
 
     /**

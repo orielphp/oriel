@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Fields;
 
+use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Concerns\HasLabel;
 
 /**
  * Shared base for form field builders. It holds the props every field type
@@ -17,18 +19,23 @@ use Oriel\Oriel\Schema\Component;
  */
 abstract class Field extends Component
 {
+    use HasLabel;
+
     /**
      * The name is the essential argument and comes first, Filament-style
-     * (TextInput::make('email')).
+     * (TextInput::make('email')). It is the state path binding the form value,
+     * the FormRequest rule key, and the Inertia error-bag key together, so a
+     * nameless field is author misuse and fails fast, in the same spirit as
+     * Table::make()'s empty-id guard.
      */
     public static function make(?string $name = null): static
     {
-        $field = static::instantiate();
-
-        if ($name !== null) {
-            $field->name($name);
+        if ($name === null || $name === '') {
+            throw new InvalidArgumentException('A field requires a non-empty name.');
         }
 
+        $field = static::instantiate();
+        $field->name($name);
         $field->configure();
 
         return $field;
@@ -37,11 +44,6 @@ abstract class Field extends Component
     public function name(string $name): static
     {
         return $this->prop('name', $name);
-    }
-
-    public function label(string $label): static
-    {
-        return $this->prop('label', $label);
     }
 
     public function helperText(string $helperText): static
