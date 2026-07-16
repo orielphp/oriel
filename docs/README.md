@@ -50,6 +50,10 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Global configuration](11-global-configuration.md)
 - [Localization](12-localization.md)
 
+## Closures
+
+- [Closures](13-closures.md)
+
 ## About these docs
 
 - [Documentation style guide](STYLE.md)

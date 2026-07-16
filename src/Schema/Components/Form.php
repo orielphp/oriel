@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components;
 
+use Closure;
 use Oriel\Oriel\Schema\Component;
 
 final class Form extends Component
@@ -44,7 +45,7 @@ final class Form extends Component
         return $this->prop('id', $id);
     }
 
-    public function submitLabel(string $label): static
+    public function submitLabel(string|Closure $label): static
     {
         return $this->prop('submitLabel', $label);
     }

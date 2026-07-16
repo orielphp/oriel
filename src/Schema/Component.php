@@ -4,19 +4,22 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema;
 
+use Closure;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Concerns\Configurable;
+use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 
 /**
  * Base schema builder emitting the ADR-0002 node shape.
  *
- * Props hold plain values only for now; closure-valued props are deferred
- * to a future ADR on reactivity.
+ * A prop holding a Closure is resolved once at serialization (ADR-0017); the
+ * wire never carries a closure, only the value it resolved to.
  */
 abstract class Component
 {
     use Configurable;
+    use EvaluatesClosures;
 
     /**
      * The protocol schema's slotName pattern: kebab-case, same shape as an
@@ -27,6 +30,9 @@ abstract class Component
     /** @var array<string, mixed> */
     private array $props = [];
 
+    /** @var array<string, mixed> */
+    private array $propDefaults = [];
+
     /** @var list<Component> */
     private array $children = [];
 
@@ -34,6 +40,10 @@ abstract class Component
     private array $slots = [];
 
     private ?string $key = null;
+
+    private bool|Closure $visibleCondition = true;
+
+    private bool|Closure $hiddenCondition = false;
 
     final private function __construct() {}
 
@@ -103,6 +113,38 @@ abstract class Component
     }
 
     /**
+     * Whether this component appears on the wire at all (ADR-0017 D3). A
+     * component must be both visible and not hidden to serialize; a falsy
+     * result omits the component and its entire subtree, evaluated only when
+     * a parent is about to place this component into its children or slots
+     * (a root passed to Envelope::make() is never gated by its own
+     * visibility, since there is no parent to omit it from).
+     */
+    public function visible(bool|Closure $condition = true): static
+    {
+        $this->visibleCondition = $condition;
+
+        return $this;
+    }
+
+    /**
+     * The inverse of visible(): stored as its own condition rather than a
+     * negation of visible()'s, so a hidden() closure keeps its own
+     * reflectable parameter signature for name and type based injection.
+     */
+    public function hidden(bool|Closure $condition = true): static
+    {
+        $this->hiddenCondition = $condition;
+
+        return $this;
+    }
+
+    private function isVisible(): bool
+    {
+        return (bool) $this->evaluate($this->visibleCondition) && ! (bool) $this->evaluate($this->hiddenCondition);
+    }
+
+    /**
      * The ADR-0002 node shape in canonical form: empty props, children,
      * and slots are omitted, never serialized empty.
      *
@@ -157,17 +199,47 @@ abstract class Component
     }
 
     /**
+     * The Closure aware form of propUnless() (ADR-0017 D2): a literal value is
+     * compared to its wire default immediately, unchanged from propUnless(). A
+     * Closure cannot be compared before it runs, so it is always stored, and
+     * the same omission check re-runs in resolveProps() once it resolves.
+     */
+    protected function propUnlessResolved(string $name, mixed $value, mixed $default): static
+    {
+        if (! $value instanceof Closure) {
+            return $this->propUnless($name, $value, $default);
+        }
+
+        $this->propDefaults[$name] = $default;
+
+        return $this->prop($name, $value);
+    }
+
+    /**
      * The props to serialize. Components with static props (the common case)
      * store them through prop() and inherit this. A component whose props are
      * computed at serialization time overrides this so the same computation
      * runs whether the node is a tree root or nested inside a container, since
      * both paths serialize through here.
      *
+     * Every Closure valued prop resolves here (ADR-0017 D2), with an empty
+     * named bag: none of the curated component level props are record aware.
+     * A subclass override that calls parent::resolveProps() first, as
+     * Action, Form, and Table do, sees already resolved values.
+     *
      * @return array<string, mixed>
      */
     protected function resolveProps(): array
     {
-        return $this->props;
+        $props = array_map(fn (mixed $value): mixed => $this->evaluate($value), $this->props);
+
+        foreach ($this->propDefaults as $name => $default) {
+            if (array_key_exists($name, $props) && $props[$name] === $default) {
+                unset($props[$name]);
+            }
+        }
+
+        return $props;
     }
 
     /**
@@ -210,20 +282,30 @@ abstract class Component
             $node['slots'] = $slots;
         }
 
-        if ($this->children !== []) {
-            $node['children'] = self::toNodes($this->children, $ancestors);
+        $children = self::toNodes($this->children, $ancestors);
+
+        if ($children !== []) {
+            $node['children'] = $children;
         }
 
         return $node;
     }
 
     /**
+     * Filters out any component whose isVisible() is false before it is ever
+     * turned into a node (ADR-0017 D3): an invisible component's entire
+     * subtree, including any of its own closures, is never evaluated. This is
+     * the only place visibility is checked; a root component reaches
+     * toNodeGuarded() directly through toNode() and is never gated here.
+     *
      * @param  array<Component>  $components
      * @param  array<int, true>  $ancestors
      * @return list<array<string, mixed>>
      */
     private static function toNodes(array $components, array $ancestors): array
     {
-        return array_values(array_map(static fn (Component $component): array => $component->toNodeGuarded($ancestors), $components));
+        $visible = array_filter($components, static fn (Component $component): bool => $component->isVisible());
+
+        return array_values(array_map(static fn (Component $component): array => $component->toNodeGuarded($ancestors), $visible));
     }
 }

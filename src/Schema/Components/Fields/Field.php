@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Fields;
 
+use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
@@ -46,14 +47,14 @@ abstract class Field extends Component
         return $this->prop('name', $name);
     }
 
-    public function helperText(string $helperText): static
+    public function helperText(string|Closure $helperText): static
     {
         return $this->prop('helperText', $helperText);
     }
 
-    public function disabled(bool $disabled = true): static
+    public function disabled(bool|Closure $disabled = true): static
     {
-        return $disabled ? $this->prop('disabled', true) : $this;
+        return $this->propUnlessResolved('disabled', $disabled, false);
     }
 
     /**

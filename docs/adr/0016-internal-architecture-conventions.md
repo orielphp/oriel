@@ -58,6 +58,12 @@ Adding a new table capability or column type now touches a focused concern trait
 - Enabling `exactOptionalPropertyTypes`, `noImplicitOverride`, or `noPropertyAccessFromIndexSignature`: each would force either edits to the byte frozen vendored `ui/**` or excluding vendored code from type checking, both worse than the status quo.
 - Standing up an ESLint stack in the renderer: its high value rules are delivered by the TypeScript compiler flags above with no new dependency and no permanent ignore for the vendored files.
 
+## Amendment 2026-07-16: Column base abstraction
+
+`TextColumn` was the only column type since ADR-0011, so nothing in the column hierarchy had ever needed a shared base. ADR-0017 (record aware `formatStateUsing`) is the second consumer: it belongs on every column type, present and future, not on `TextColumn` alone. `Column`, an abstract class under `Schema\Columns`, was introduced ahead of that record to carry the properties and behaviour every column shares (`label`, `sortable`, `searchable`, `key()`, `toArray()`); `TextColumn extends Column`, keeping its own `make()` (a base `make()` calling `new static()` was tried and rejected: PHPStan level 9 flags it as an unsafe use of late static binding for a class with no fixed constructor contract across subclasses) and its own formatting behaviour.
+
+`Table`'s column collection, `HasColumns`, and the docblocks referencing it widen from `list<TextColumn>` to `list<Column>`. This is additive API widening only: every call site that constructs a `TextColumn` today continues to; nothing observes the difference until a second concrete column type exists. `TextColumn::toArray()`'s output, and therefore every column-bearing fixture, is byte identical. PHPStan stays at level 9 with a zero baseline; Pest and Pint stay green.
+
 ## References
 
 Filament v5 concern topology verified live against `filamentphp/filament` at `ref=5.x`. Builds on ADR-0002 (canonical form), ADR-0009 (the test layers that are the behavior freeze oracle), ADR-0011 and ADR-0012 (the table and its security boundary), ADR-0013 (global configuration timing), ADR-0014 (node owned chrome), and ADR-0015 (the `useOrielAction` internal refactor precedent).

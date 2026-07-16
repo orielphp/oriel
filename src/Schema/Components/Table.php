@@ -7,7 +7,7 @@ namespace Oriel\Oriel\Schema\Components;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
-use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanPaginateRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanSearchRecords;
@@ -17,6 +17,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasEmptyState;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasFilters;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasQuery;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordActions;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordUrl;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
@@ -50,6 +51,7 @@ final class Table extends Component
     use HasFilters;
     use HasQuery;
     use HasRecordActions;
+    use HasRecordUrl;
 
     private string $id = '';
 
@@ -94,7 +96,7 @@ final class Table extends Component
 
         $props = [
             'id' => $this->id,
-            'columns' => array_map(static fn (TextColumn $column): array => $column->toArray(), $this->columns),
+            'columns' => array_map(static fn (Column $column): array => $column->toArray(), $this->columns),
         ];
 
         if ($this->hasSearchableColumn()) {
@@ -129,6 +131,12 @@ final class Table extends Component
             );
         }
 
+        // Evaluated once, table level, with no record: an ordinary additive
+        // prop, not part of the reserved row-level _key/_url pair (ADR-0017 D5).
+        if ((bool) $this->evaluate($this->openRecordUrlInNewTab)) {
+            $props['recordUrlOpensInNewTab'] = true;
+        }
+
         if ($state['rows'] !== []) {
             $props['rows'] = $state['rows'];
         }
@@ -142,10 +150,15 @@ final class Table extends Component
         // The empty state heading is a node owned translatable default
         // (ADR-0014): always present, the author's value when set and the
         // localized default otherwise. The optional description stays minimized.
-        $props['emptyStateHeading'] = $this->emptyStateHeading ?? $this->chrome('tables.empty_heading');
+        // Both resolve any closure at serialization (ADR-0017 D2) before either
+        // check runs.
+        $emptyStateHeading = $this->evaluate($this->emptyStateHeading);
+        $props['emptyStateHeading'] = $emptyStateHeading ?? $this->chrome('tables.empty_heading');
 
-        if ($this->emptyStateDescription !== null) {
-            $props['emptyStateDescription'] = $this->emptyStateDescription;
+        $emptyStateDescription = $this->evaluate($this->emptyStateDescription);
+
+        if ($emptyStateDescription !== null) {
+            $props['emptyStateDescription'] = $emptyStateDescription;
         }
 
         $props['translations'] = $this->translations();
@@ -238,7 +251,31 @@ final class Table extends Component
 
         foreach ($this->columns as $column) {
             $key = $column->key();
-            $row[$key] = $column->format($record[$key] ?? null);
+            $row[$key] = $column->format($record[$key] ?? null, $record);
+        }
+
+        return $this->withRecordUrl($row, $record);
+    }
+
+    /**
+     * Reserves `_url` beside `_key` (ADR-0017 D5) when recordUrl() is set and
+     * resolves to a non-null string for this row; omitted otherwise, keeping
+     * the reserved pair exactly {_key, _url} and nothing else underscore
+     * prefixed.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function withRecordUrl(array $row, mixed $record): array
+    {
+        if ($this->recordUrl === null) {
+            return $row;
+        }
+
+        $url = $this->evaluate($this->recordUrl, ['record' => $record]);
+
+        if (is_string($url)) {
+            $row['_url'] = $url;
         }
 
         return $row;
@@ -305,9 +342,9 @@ final class Table extends Component
 
         foreach ($this->columns as $column) {
             $key = $column->key();
-            $row[$key] = $column->format($model->getAttribute($key));
+            $row[$key] = $column->format($model->getAttribute($key), $model);
         }
 
-        return $row;
+        return $this->withRecordUrl($row, $model);
     }
 }

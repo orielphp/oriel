@@ -1,0 +1,59 @@
+# Closures
+
+A curated set of props across the schema builders accept a `Closure` in place of a plain value. Oriel resolves it once, on the server, while the tree serializes, so the wire never carries a closure and never carries anything but the plain value it resolved to. Use a closure when the value cannot be known until the request is actually being served, such as a value read from configuration, or a value that depends on the record a table row represents.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('topic')
+    ->label('Topic')
+    ->options(fn () => config('support.topics'))
+```
+
+## How a closure resolves
+
+A closure's parameters are filled in this order: first by an exact match on the parameter's name against the values available at that call site (a table row's `formatStateUsing()` closure, for example, makes `state`, `record`, and `column` available by name), then, for a parameter with a class type hint, by scanning those same available values for one that is an instance of that type (this is what lets `fn (User $user) => ...` receive the row's record even though the parameter is named `user` rather than `record`), then by asking the application container for a class hinted parameter it can resolve, then by the parameter's own declared default value, and finally by `null` if the parameter accepts it. A parameter that cannot be resolved any of these ways throws an exception naming it, at the moment the tree serializes.
+
+## What a closure receives
+
+| Prop | Class(es) | Available by name |
+| --- | --- | --- |
+| `label()`, `placeholder()`, `helperText()`, `disabled()`, `default()` | Every field (`TextInput`, `Textarea`, `Select`, `Checkbox`, `Toggle`) | none |
+| `options()` | `Select` | none |
+| `submitLabel()` | `Form` | none |
+| `label()`, `url()`, `action()` | `Action`, page level | none |
+| `label()` | `ActionGroup` | none |
+| `emptyStateHeading()`, `emptyStateDescription()` | `Table` | none |
+| `content()` | `Heading`, `Text` | none |
+| `visible()`, `hidden()` | every schema component | none, except once with no `record` inside `recordActions()` (see below) |
+| `formatStateUsing()` | every column (`TextColumn`) | `state`, `record`, `column` |
+| `recordUrl()` | `Table` | `record` |
+| `openRecordUrlInNewTab()` | `Table` | none, evaluated once for the whole table |
+
+A closure with no available named values still runs, and still resolves through the container for a class hinted parameter, such as `fn (Request $request) => ...`. It simply has nothing to match by name, since none of those props vary per record.
+
+## Hiding a component conditionally
+
+Every schema component accepts `visible()` and `hidden()`. A component whose `visible()` closure resolves false, or whose `hidden()` closure resolves true, is left out of the tree entirely, along with everything nested inside it, the same as if you had never added it to a `schema()` call.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Reset demo data')
+    ->action('/actions/reset')
+    ->visible(fn () => config('features.allow_demo_reset'))
+```
+
+`visible()` and `hidden()` are independent: a component needs `visible()` to resolve true and `hidden()` to resolve false to appear, so calling both is redundant rather than contradictory, and either one alone is enough for the common case. Inside `recordActions()`, both are allowed but evaluate once for the whole table rather than once per row, since making them record aware would mean the wire carrying, for every row, which of the table's once declared actions apply to it. A group whose members all resolve invisible still renders its trigger; the group itself does not disappear.
+
+## Build time versus record aware
+
+Most closures in the table above receive nothing by name: a form field's `label()`, a page level action's `url()`, a table's `emptyStateHeading()`. These exist to defer *when* a value is read, typically past a moment when the value is not yet known, such as inside a service provider boot, rather than to vary the value by anything happening at render. `Table::recordUrl()` and `TextColumn::formatStateUsing()` are the two record aware exceptions: they run once per row, with that row's own record available, because a row's link and a row's formatted cell are the two things that genuinely differ from one row to the next.
+
+## What stays out of closures
+
+A closure here never crosses into the browser and never runs more than once, at serialization. Oriel commits to no caching in this model: if you were to construct a tree and serialize it twice in one request, a closure would run twice. This is deliberately narrower than reactivity: a closure driven filter query that re-runs without a full page load, a condition that flips without a server round trip, or a component that updates itself without navigating are all out of scope here. Oriel's builders stayed closure free from the wire protocol's first record specifically to leave room for that kind of genuine, wire side reactivity later, and this record does not spend it: it only lets a plain value be computed later than construction, on the way to a tree that is, once serialized, identical to one built entirely by hand.
+
+Design rationale: [ADR-0017 Serialization-time closures](adr/0017-serialization-time-closures.md).
+
+Related pages: [Columns](10-tables/02-columns.md), [Row actions](10-tables/04-row-actions.md), [Actions](06-actions.md), [Select](05-forms/04-select.md).

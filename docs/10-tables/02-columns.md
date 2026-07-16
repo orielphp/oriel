@@ -69,8 +69,20 @@ TextColumn::make('balance')
     ->numeric(2)
 ```
 
-Because every formatter runs on the server, the wire carries the finished display string and the renderer stays a plain display of text. Sorting still orders by the underlying value, since the query sorts the rows before their cells are formatted, so a date column sorts by the real timestamp rather than by the formatted text.
+## Formatting with a closure
 
-Design rationale: [ADR-0011 Tables](../adr/0011-tables.md).
+`formatStateUsing()` formats the value with your own closure instead of a declarative formatter, for a display no built in formatter covers. It receives the raw `state`, the row's own `record` (a model on a query source, an array on a records source), and the `column` itself, resolved once per row as the table serializes. `date()`, `dateTime()`, and `numeric()` are themselves built on `formatStateUsing()`, so whichever formatter you call most recently on a column wins.
 
-Related pages: [Tables getting started](01-getting-started.md), [Rendering schemas](../03-rendering-schemas.md).
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('created_at')
+    ->label('Registered')
+    ->formatStateUsing(fn ($state) => $state->diffForHumans())
+```
+
+Because every formatter, including a closure one, runs on the server, the wire carries the finished display string and the renderer stays a plain display of text. Sorting still orders by the underlying value, since the query sorts the rows before their cells are formatted, so a date column sorts by the real timestamp rather than by the formatted text.
+
+Design rationale: [ADR-0011 Tables](../adr/0011-tables.md) and [ADR-0017 Serialization-time closures](../adr/0017-serialization-time-closures.md).
+
+Related pages: [Tables getting started](01-getting-started.md), [Rendering schemas](../03-rendering-schemas.md), [Closures](../13-closures.md).

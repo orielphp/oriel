@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components;
 
+use Closure;
 use Oriel\Oriel\Schema\Component;
 
 final class Text extends Component
@@ -21,7 +22,7 @@ final class Text extends Component
         return $text;
     }
 
-    public function content(string $content): static
+    public function content(string|Closure $content): static
     {
         return $this->prop('content', $content);
     }

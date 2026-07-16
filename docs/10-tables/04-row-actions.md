@@ -4,7 +4,7 @@ A row action is a button at the end of every table row. You define the action on
 
 ## Adding row actions
 
-`recordActions()` takes the actions to show at the end of each row, following Filament's v4 name. Each one is an `Action`, defined once for the whole table rather than once per row.
+`recordActions()` takes the actions to show at the end of each row, following Filament's name. Each one is an `Action`, defined once for the whole table rather than once per row.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -91,6 +91,32 @@ Table::make('users')
 
 The same placeholder rule applies through the group: a grouped url or action carrying any placeholder other than `{key}` is rejected as you build the table, so a typo inside a menu is caught as early as one on an inline action.
 
-Design rationale: [ADR-0012 Table interaction v2](../adr/0012-tables-search-filters-row-actions.md), [ADR-0008 Actions](../adr/0008-actions.md), and [ADR-0015 Action groups](../adr/0015-action-groups.md).
+## Making the whole row navigate
 
-Related pages: [Actions](../06-actions.md), [Searching and filtering](03-searching-and-filtering.md), [Tables getting started](01-getting-started.md).
+`recordUrl()` makes an entire row navigable to its own detail page, rather than only a dedicated row action. Pass a closure that receives the row's `record` and returns the url; it runs once per row, so it can vary the destination however the record demands. Clicking anywhere in the row navigates, and the row's first cell renders as a real link, so the destination is reachable by keyboard and announced by assistive technology exactly as any other link on the page. `openRecordUrlInNewTab()` opens that link in a new tab instead, evaluated once for the whole table since it is not something a single row varies.
+
+<!-- oriel:parity nodes/table-record-url.json -->
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('members')
+    ->columns([
+        TextColumn::make('name')->label('Name'),
+        TextColumn::make('role')->label('Role')
+            ->formatStateUsing(fn (string $state): string => strtoupper($state)),
+    ])
+    ->recordUrl(fn (array $record): string => '/members/'.$record['_key'])
+    ->openRecordUrlInNewTab(fn (): bool => true)
+    ->emptyStateHeading('No members yet')
+    ->records([
+        ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'owner'],
+        ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'admin'],
+    ])
+```
+
+A row's own `recordUrl()` and its row actions coexist: clicking a row action button, including opening the kebab menu, fires that action rather than navigating the row, so the two never conflict. A row this is set on gains a reserved `_url` key alongside its `_key` on the wire; a row it resolved to nothing for carries neither more nor less than it always did.
+
+Design rationale: [ADR-0012 Table interaction v2](../adr/0012-tables-search-filters-row-actions.md), [ADR-0008 Actions](../adr/0008-actions.md), [ADR-0015 Action groups](../adr/0015-action-groups.md), and [ADR-0017 Serialization-time closures](../adr/0017-serialization-time-closures.md).
+
+Related pages: [Actions](../06-actions.md), [Searching and filtering](03-searching-and-filtering.md), [Tables getting started](01-getting-started.md), [Closures](../13-closures.md).

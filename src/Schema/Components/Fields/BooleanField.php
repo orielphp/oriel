@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Fields;
 
+use Closure;
+
 /**
  * Base for the boolean field builders (checkbox and toggle). They are
  * wire-identical: each holds a boolean whose off state is the natural initial
@@ -12,8 +14,8 @@ namespace Oriel\Oriel\Schema\Components\Fields;
  */
 abstract class BooleanField extends Field
 {
-    public function default(bool $default = true): static
+    public function default(bool|Closure $default = true): static
     {
-        return $default ? $this->prop('default', true) : $this;
+        return $this->propUnlessResolved('default', $default, false);
     }
 }

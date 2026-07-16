@@ -182,6 +182,35 @@ ActionGroup::make([
 
 A confirming action inside the menu opens its dialog after the menu closes, so the confirmation is never trapped inside a dropdown that has already dismissed. Cancelling makes no request, and confirming fires the action, the same gate an action has anywhere else.
 
-Design rationale: [ADR-0008 Actions](adr/0008-actions.md), and [ADR-0015 Action groups](adr/0015-action-groups.md).
+## Deferring the label, URL, or operation with a closure
 
-Related pages: [Row actions](10-tables/04-row-actions.md), [Notifications](07-notifications.md), [Forms getting started](05-forms/01-getting-started.md).
+`label()`, `url()`, and `action()` each accept a closure in place of a plain string, resolved once as the action serializes. This is for a value that genuinely is not known until then, such as one read from configuration; it is not needed just because the action is built inside a controller method that already has a record in scope. `Action::make('View invoice')->url(route('invoices.show', $invoice, absolute: false))` at the top of this page needs no closure at all: `$invoice` is already known when that line runs, so the plain string is exactly as current as a closure would be. Reach for a closure when the value depends on something that is not yet decided at that point, such as a feature flag.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Send test notification')
+    ->action(fn () => route('actions.notify', absolute: false))
+```
+
+A `recordActions()` entry keeps `url()` and `action()` as plain strings carrying the `{key}` placeholder; see [Row actions](10-tables/04-row-actions.md) for that vocabulary, and [Making the whole row navigate](10-tables/04-row-actions.md#making-the-whole-row-navigate) for a record aware destination.
+
+## Hiding an action conditionally
+
+`visible()` and `hidden()` each accept a closure that decides, once as the tree serializes, whether the action appears at all. An action whose `visible()` closure resolves false, or whose `hidden()` closure resolves true, is left out of the wire entirely, not merely disabled.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Reset demo data')
+    ->action('/actions/reset')
+    ->color('danger')
+    ->requiresConfirmation()
+    ->visible(fn () => config('features.allow_demo_reset'))
+```
+
+See [Closures](13-closures.md) for the full evaluation model, including the injections a closure can receive and how `visible()` and `hidden()` behave inside `recordActions()`.
+
+Design rationale: [ADR-0008 Actions](adr/0008-actions.md), [ADR-0015 Action groups](adr/0015-action-groups.md), and [ADR-0017 Serialization-time closures](adr/0017-serialization-time-closures.md).
+
+Related pages: [Row actions](10-tables/04-row-actions.md), [Notifications](07-notifications.md), [Forms getting started](05-forms/01-getting-started.md), [Closures](13-closures.md).
