@@ -10,9 +10,15 @@ final class Text extends Component
 {
     public static function make(?string $content = null): static
     {
-        $text = parent::make();
+        $text = self::instantiate();
 
-        return $content === null ? $text : $text->content($content);
+        if ($content !== null) {
+            $text->content($content);
+        }
+
+        $text->configure();
+
+        return $text;
     }
 
     public function content(string $content): static

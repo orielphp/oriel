@@ -130,13 +130,15 @@ it('omits urlInNewTab when false', function () {
     ]);
 });
 
-it('emits a bare confirmation as an empty object', function () {
+it('fills a bare confirmation with the localized default labels', function () {
+    // A bare confirmation no longer serializes as {} (ADR-0014): its heading and
+    // its submit and cancel labels are always-present translated defaults.
     $json = json_encode(
         Action::make('Go')->action('/x')->requiresConfirmation()->toNode(),
         JSON_UNESCAPED_SLASHES,
     );
 
-    expect($json)->toBe('{"type":"action","props":{"label":"Go","action":"/x","confirm":{}}}');
+    expect($json)->toBe('{"type":"action","props":{"label":"Go","action":"/x","confirm":{"heading":"Are you sure?","submitLabel":"Confirm","cancelLabel":"Cancel"}}}');
 });
 
 it('nests modal overrides under confirm regardless of setter order', function () {
@@ -150,7 +152,7 @@ it('nests modal overrides under confirm regardless of setter order', function ()
         JSON_UNESCAPED_SLASHES,
     );
 
-    expect($json)->toBe('{"type":"action","props":{"label":"Reset","action":"/x","confirm":{"heading":"Sure?","submitLabel":"Yes"}}}');
+    expect($json)->toBe('{"type":"action","props":{"label":"Reset","action":"/x","confirm":{"heading":"Sure?","submitLabel":"Yes","cancelLabel":"Cancel"}}}');
 });
 
 it('serializes an envelope to canonical json', function () {

@@ -64,17 +64,18 @@ it('emits a checked checkbox default and omits an unchecked one', function () {
 });
 
 it('sets the form action from make sugar and omits the default method', function () {
+    // The submit label is an always-present translated default (ADR-0014).
     expect(Form::make('/contact')->toNode())->toBe([
         'type' => 'form',
-        'props' => ['action' => '/contact'],
+        'props' => ['action' => '/contact', 'submitLabel' => 'Submit'],
     ]);
 });
 
 it('omits the post method but emits other verbs', function () {
     expect(Form::make('/contact')->method('post')->toNode()['props'])
-        ->toBe(['action' => '/contact'])
+        ->toBe(['action' => '/contact', 'submitLabel' => 'Submit'])
         ->and(Form::make('/contact')->method('put')->toNode()['props'])
-        ->toBe(['action' => '/contact', 'method' => 'put']);
+        ->toBe(['action' => '/contact', 'method' => 'put', 'submitLabel' => 'Submit']);
 });
 
 it('builds the form id and submit label', function () {
@@ -84,11 +85,11 @@ it('builds the form id and submit label', function () {
 
 it('emits resetOnSuccess when opted in and omits it otherwise', function () {
     expect(Form::make('/contact')->resetOnSuccess()->toNode()['props'])
-        ->toBe(['action' => '/contact', 'resetOnSuccess' => true])
+        ->toBe(['action' => '/contact', 'resetOnSuccess' => true, 'submitLabel' => 'Submit'])
         ->and(Form::make('/contact')->resetOnSuccess(false)->toNode()['props'])
-        ->toBe(['action' => '/contact'])
+        ->toBe(['action' => '/contact', 'submitLabel' => 'Submit'])
         ->and(Form::make('/contact')->toNode()['props'])
-        ->toBe(['action' => '/contact']);
+        ->toBe(['action' => '/contact', 'submitLabel' => 'Submit']);
 });
 
 it('builds a select from an associative options map', function () {

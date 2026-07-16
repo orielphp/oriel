@@ -10,9 +10,15 @@ final class Heading extends Component
 {
     public static function make(?string $content = null): static
     {
-        $heading = parent::make();
+        $heading = self::instantiate();
 
-        return $content === null ? $heading : $heading->content($content);
+        if ($content !== null) {
+            $heading->content($content);
+        }
+
+        $heading->configure();
+
+        return $heading;
     }
 
     public function content(string $content): static

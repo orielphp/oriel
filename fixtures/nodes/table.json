@@ -53,6 +53,9 @@
             ]
         },
         "emptyStateHeading": "No members yet",
-        "emptyStateDescription": "Members you add will appear here."
+        "emptyStateDescription": "Members you add will appear here.",
+        "translations": {
+            "perPage": "Rows per page"
+        }
     }
 }

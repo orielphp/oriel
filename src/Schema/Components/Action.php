@@ -27,9 +27,15 @@ final class Action extends Component
      */
     public static function make(?string $label = null): static
     {
-        $action = parent::make();
+        $action = self::instantiate();
 
-        return $label === null ? $action : $action->label($label);
+        if ($label !== null) {
+            $action->label($label);
+        }
+
+        $action->configure();
+
+        return $action;
     }
 
     public function label(string $label): static
@@ -140,14 +146,42 @@ final class Action extends Component
     }
 
     /**
-     * The confirm object is emitted only when confirmation is required. It
-     * carries the author's modal overrides and is always a JSON object, so a
-     * bare confirmation serializes as {} and its presence still carries the
-     * requirement. The renderer fills any absent field with a default.
+     * The confirm object is emitted only when confirmation is required, carrying
+     * the author's modal overrides and always a JSON object so its presence
+     * carries the requirement. Its heading and submit and cancel labels are
+     * completed at serialization with localized defaults (ADR-0014), so a bare
+     * confirmation is no longer {} but the three translated defaults; the
+     * optional description stays minimized when unset.
      */
     private function syncConfirm(): static
     {
         return $this->requiresConfirmation ? $this->prop('confirm', (object) $this->modal) : $this;
+    }
+
+    /**
+     * When confirmation is required, the confirm object's heading and its
+     * submit and cancel labels are node owned translatable defaults (ADR-0014):
+     * always present, resolved to the author's modal override when set and to
+     * the localized default otherwise. The author's optional description is left
+     * as it is; the screen-reader-only fallback used when no description is set
+     * stays a renderer literal, recorded as a v1 localization limitation.
+     *
+     * @return array<string, mixed>
+     */
+    protected function resolveProps(): array
+    {
+        $props = parent::resolveProps();
+
+        if (array_key_exists('confirm', $props)) {
+            /** @var array<string, string> $confirm */
+            $confirm = (array) $props['confirm'];
+            $confirm['heading'] ??= (string) trans('oriel::actions.confirm_heading');
+            $confirm['submitLabel'] ??= (string) trans('oriel::actions.confirm_submit');
+            $confirm['cancelLabel'] ??= (string) trans('oriel::actions.confirm_cancel');
+            $props['confirm'] = (object) $confirm;
+        }
+
+        return $props;
     }
 
     protected function type(): string
