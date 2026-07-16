@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Columns;
 
+use DateTimeInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Number;
 
@@ -150,8 +151,9 @@ final class TextColumn
 
     /**
      * Turns a raw cell value into its display value using the column's
-     * formatter. A null value stays null; an unformatted column returns the
-     * value unchanged.
+     * formatter. A null value stays null; an unformatted column, or a value a
+     * formatter cannot apply to (a non date value for date(), a non numeric
+     * value for numeric()), returns the value unchanged.
      */
     public function format(mixed $value): mixed
     {
@@ -159,11 +161,11 @@ final class TextColumn
             return null;
         }
 
-        if ($this->dateFormat !== null) {
+        if ($this->dateFormat !== null && ($value instanceof DateTimeInterface || is_string($value) || is_int($value) || is_float($value))) {
             return Carbon::parse($value)->format($this->dateFormat);
         }
 
-        if ($this->numeric) {
+        if ($this->numeric && is_numeric($value)) {
             return Number::format((float) $value, $this->numericDecimals, locale: $this->numericLocale);
         }
 

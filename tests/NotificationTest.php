@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Oriel\Oriel\Notifications\Notification;
 
 it('flashes a notification payload to the session', function () {

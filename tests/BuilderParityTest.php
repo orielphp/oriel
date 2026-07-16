@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;

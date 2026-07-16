@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 it('validates page fixture against the protocol envelope', function (string $path) {
     $result = protocolValidator()->validate(decodeJsonFile($path), ORIEL_PROTOCOL_SCHEMA_ID);
 

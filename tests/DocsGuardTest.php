@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * Guards the user documentation under docs/ (outside adr/): every page is
  * linked from the index, and every Oriel class named in a ```php block resolves
