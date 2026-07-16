@@ -135,6 +135,28 @@ abstract class Component
     }
 
     /**
+     * A node owned chrome string (ADR-0014), resolved through the package
+     * translation namespace at serialization. Its call sites emit it even when
+     * it equals the English default, so the wire carries the active locale's
+     * copy and the renderer keeps English only as a tolerance fallback.
+     */
+    protected function chrome(string $key): string
+    {
+        return (string) trans("oriel::{$key}");
+    }
+
+    /**
+     * Sets a prop unless the value equals its wire default, in which case the
+     * prop is omitted per ADR-0002 canonical form. The omit-when-default half
+     * of the ternary setter idiom, shared by the setters that carry a
+     * non-empty default such as a "post" method or a "primary" color.
+     */
+    protected function propUnless(string $name, mixed $value, mixed $default): static
+    {
+        return $value === $default ? $this : $this->prop($name, $value);
+    }
+
+    /**
      * The props to serialize. Components with static props (the common case)
      * store them through prop() and inherit this. A component whose props are
      * computed at serialization time overrides this so the same computation

@@ -48,9 +48,7 @@ final class Action extends Component
      */
     public function url(string $url): static
     {
-        if ($this->hasProp('action')) {
-            throw new InvalidArgumentException('An action declares either url() or action(), never both.');
-        }
+        $this->guardExclusive('action');
 
         return $this->prop('url', $url);
     }
@@ -71,11 +69,21 @@ final class Action extends Component
      */
     public function action(string $url): static
     {
-        if ($this->hasProp('url')) {
-            throw new InvalidArgumentException('An action declares either url() or action(), never both.');
-        }
+        $this->guardExclusive('url');
 
         return $this->prop('action', $url);
+    }
+
+    /**
+     * Guards the url()/action() exclusivity: an action carries exactly one
+     * behaviour, so setting the second when the first is present is author
+     * misuse and fails fast.
+     */
+    private function guardExclusive(string $conflicting): void
+    {
+        if ($this->hasProp($conflicting)) {
+            throw new InvalidArgumentException('An action declares either url() or action(), never both.');
+        }
     }
 
     /**
@@ -84,7 +92,7 @@ final class Action extends Component
      */
     public function method(string $method): static
     {
-        return $method === 'post' ? $this : $this->prop('method', $method);
+        return $this->propUnless('method', $method, 'post');
     }
 
     /**
@@ -94,7 +102,7 @@ final class Action extends Component
      */
     public function color(string $color): static
     {
-        return $color === 'primary' ? $this : $this->prop('color', $color);
+        return $this->propUnless('color', $color, 'primary');
     }
 
     /**
@@ -173,9 +181,9 @@ final class Action extends Component
         if (array_key_exists('confirm', $props)) {
             /** @var array<string, string> $confirm */
             $confirm = (array) $props['confirm'];
-            $confirm['heading'] ??= (string) trans('oriel::actions.confirm_heading');
-            $confirm['submitLabel'] ??= (string) trans('oriel::actions.confirm_submit');
-            $confirm['cancelLabel'] ??= (string) trans('oriel::actions.confirm_cancel');
+            $confirm['heading'] ??= $this->chrome('actions.confirm_heading');
+            $confirm['submitLabel'] ??= $this->chrome('actions.confirm_submit');
+            $confirm['cancelLabel'] ??= $this->chrome('actions.confirm_cancel');
             $props['confirm'] = (object) $confirm;
         }
 

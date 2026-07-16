@@ -142,7 +142,7 @@ final class Table extends Component
         // The empty state heading is a node owned translatable default
         // (ADR-0014): always present, the author's value when set and the
         // localized default otherwise. The optional description stays minimized.
-        $props['emptyStateHeading'] = $this->emptyStateHeading ?? (string) trans('oriel::tables.empty_heading');
+        $props['emptyStateHeading'] = $this->emptyStateHeading ?? $this->chrome('tables.empty_heading');
 
         if ($this->emptyStateDescription !== null) {
             $props['emptyStateDescription'] = $this->emptyStateDescription;
@@ -166,28 +166,28 @@ final class Table extends Component
      */
     private function translations(): array
     {
-        $translations = ['perPage' => (string) trans('oriel::tables.per_page')];
+        $translations = ['perPage' => $this->chrome('tables.per_page')];
 
         if ($this->hasSearchableColumn()) {
-            $translations['search'] = (string) trans('oriel::tables.search');
+            $translations['search'] = $this->chrome('tables.search');
         }
 
         if ($this->filters !== []) {
-            $translations['filters'] = (string) trans('oriel::tables.filters');
-            $translations['filterAny'] = (string) trans('oriel::tables.filter_any');
-            $translations['filtersReset'] = (string) trans('oriel::tables.filters_reset');
-            $translations['clearFilters'] = (string) trans('oriel::tables.clear_filters');
-            $translations['removeFilter'] = (string) trans('oriel::tables.remove_filter');
+            $translations['filters'] = $this->chrome('tables.filters');
+            $translations['filterAny'] = $this->chrome('tables.filter_any');
+            $translations['filtersReset'] = $this->chrome('tables.filters_reset');
+            $translations['clearFilters'] = $this->chrome('tables.clear_filters');
+            $translations['removeFilter'] = $this->chrome('tables.remove_filter');
         }
 
         if ($this->hasSearchableColumn() || $this->filters !== []) {
-            $translations['filteredEmptyHeading'] = (string) trans('oriel::tables.filtered_empty_heading');
-            $translations['filteredEmptyDescription'] = (string) trans('oriel::tables.filtered_empty_description');
-            $translations['filteredEmptyReset'] = (string) trans('oriel::tables.filtered_empty_reset');
+            $translations['filteredEmptyHeading'] = $this->chrome('tables.filtered_empty_heading');
+            $translations['filteredEmptyDescription'] = $this->chrome('tables.filtered_empty_description');
+            $translations['filteredEmptyReset'] = $this->chrome('tables.filtered_empty_reset');
         }
 
         if ($this->recordActions !== []) {
-            $translations['actions'] = (string) trans('oriel::tables.actions');
+            $translations['actions'] = $this->chrome('tables.actions');
         }
 
         return $translations;

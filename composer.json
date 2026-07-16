@@ -68,10 +68,7 @@
         "laravel": {
             "providers": [
                 "Oriel\\Oriel\\OrielServiceProvider"
-            ],
-            "aliases": {
-                "Oriel": "Oriel\\Oriel\\Facades\\Oriel"
-            }
+            ]
         }
     },
     "minimum-stability": "dev",
