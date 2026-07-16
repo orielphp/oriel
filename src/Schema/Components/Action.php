@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components;
 
+use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
@@ -46,7 +47,7 @@ final class Action extends Component
      * with action(); setting both is author misuse and fails fast, in the
      * same spirit as the slot, key, and cycle guards.
      */
-    public function url(string $url): static
+    public function url(string|Closure $url): static
     {
         $this->guardExclusive('action');
 
@@ -67,7 +68,7 @@ final class Action extends Component
      * does the work. Mutually exclusive with url(); setting both is author
      * misuse and fails fast. Mirrors Form::action().
      */
-    public function action(string $url): static
+    public function action(string|Closure $url): static
     {
         $this->guardExclusive('url');
 

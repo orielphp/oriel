@@ -59,6 +59,20 @@ Select::make('priority')
 
 Here the values reach the server as the integers `1`, `2`, and `3`.
 
+## Deferring the options with a closure
+
+Pass a closure to `options()` instead of a plain array when the options are not known until the field actually serializes, such as a list read from configuration. It runs once, on the server, and its return value normalizes exactly as a plain array would.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('topic')
+    ->label('Topic')
+    ->options(fn () => config('support.topics'))
+```
+
+See [Closures](../13-closures.md) for how a closure resolves and which other props accept one.
+
 ## Setting a label
 
 By default the field shows no label. Set one with `label()`.

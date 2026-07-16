@@ -1,0 +1,136 @@
+# ADR-0017: Serialization-time closures
+
+Status: accepted
+
+Date: 2026-07-16
+
+## Context
+
+Oriel's builders have been closure free since ADR-0002 excluded higher level vocabularies, including reactivity, from the wire protocol. ADR-0011 and ADR-0012 each name the surface they were leaving out explicitly: declarative column formatting instead of `formatStateUsing`, a strict equality filter instead of a closure driven query, row actions with only a `{key}` placeholder instead of a record aware url. ADR-0013 makes the boundary a principle rather than an omission: "the wire carries plain values only and no closures, deferred to a future reactivity record." That deferral has sat in the index, cited by name, since ADR-0002.
+
+This record fulfills the closure formatting and closure driven configuration portion of that backlog, and does so deliberately without touching what those earlier records meant by "reactivity." Nothing here puts a closure on the wire, and nothing here gives the client a way to re-evaluate anything without a full request. A closure is an authoring convenience that runs once, server side, while a schema tree is being turned into JSON, in exactly the same spirit ADR-0013's `configureUsing` closures already run server side before serialization. What ADR-0013 did for construction-time global defaults, this record does for per-instance props resolved at serialization time. Genuine wire side reactivity (a filter query that re-runs without a full page load, a condition that flips without a server round trip, partial re-renders) is not this record and remains deferred to whatever future record eventually claims that name.
+
+Filament's own closure evaluation machinery was verified live against `filamentphp/filament` at `ref=5.x` (the same verification discipline ADR-0016 established for the concern trait topology): `Filament\Support\Concerns\EvaluatesClosures::evaluate()`, its named and typed injection resolution order, `Filament\Tables\Columns\Concerns\CanFormatState::formatStateUsing()`, `Filament\Tables\Table\Concerns\HasRecordUrl`, and `Filament\Schemas\Components\Concerns\CanBeHidden`. Oriel adopts the same evaluation semantics as its ubiquitous language, the same discipline ADR-0016 recorded for the concern trait topology, without adopting Filament's Livewire runtime, its per request container scope, or its opt in visibility cache.
+
+## Decision
+
+### D1: Evaluation machinery
+
+A new trait, `Oriel\Oriel\Schema\Concerns\EvaluatesClosures`, carries one method:
+
+```php
+protected function evaluate(mixed $value, array $named = []): mixed
+```
+
+A non `Closure` value passes through unchanged. A `Closure` is resolved parameter by parameter, in this order: an exact parameter name match in `$named`; failing that, a scan of `$named`'s values for one that is an instance of the parameter's declared class type (this is what lets `recordUrl(fn (User $user) => route(...))` work even though the injected value is keyed `record`, not `user`); failing that, the real Laravel container, `app()->make($type)`, for a class hinted parameter that is bound or instantiable; failing that, the parameter's own declared default value; failing that, `null` if the parameter accepts it; failing all of those, an `InvalidArgumentException` naming the unresolved parameter.
+
+The trait is standalone rather than folded into `Component`, because the closure driven surface is not confined to the `Component` hierarchy. `Column` (D4) is a sibling value object, not a `Component` subclass, and needs the identical resolution algorithm for `formatStateUsing`. `Component` and `Column` both `use EvaluatesClosures`; neither owns it exclusively.
+
+This is a deliberate simplification of Filament's own two array (`$namedInjections` / `$typedInjections`) signature into one, because Oriel's curated v1 surface (D2) never needs to distinguish a name collision between the two, and because scanning the single `$named` bag for a type match already covers the practical case Filament's separate typed array exists for.
+
+### D2: Curated closure-accepting props v1
+
+| Prop | Class(es) | Injections |
+| --- | --- | --- |
+| `label` | `Concerns\HasLabel` on `Action`, `ActionGroup`, `Field` (and every field subtype: `Checkbox`, `Toggle`, `TextInput`, `Textarea`, `Select`) | none |
+| `placeholder` | `Concerns\HasPlaceholder` on `TextField` (`TextInput`, `Textarea`), `Select` | none |
+| `helperText` | `Field`, all field subtypes | none |
+| `default` | `TextField` (string), `BooleanField` (bool), `Select` (string\|int\|float) | none |
+| `disabled` | `Field`, all field subtypes | none |
+| `options` | `Select` | none |
+| `submitLabel` | `Form` | none |
+| `url` / `action` / `label` | `Action`, page level only | none |
+| `emptyStateHeading` / `emptyStateDescription` | `Table` | none |
+| `content` | `Heading`, `Text` | none |
+
+`SelectFilter::options()` is explicitly out of scope: ADR-0012 D3 already states it is closure free by design ("the only query it can express is `where(attribute, value)`"), and this record does not revisit that.
+
+Every prop above evaluates with an empty named bag; none of them is record aware. A closure here exists to defer *when* a value is computed (the common case is `fn () => config(...)` or `fn (Request $request) => ...`, read at serialization instead of at construction), not to vary the value per row. Record aware formatting is D4's separate, narrower surface.
+
+`Component::resolveProps()`, the existing per-component computed props hook (already overridden by `Action`, `Form`, and `Table`), gains one responsibility in its base implementation: every `Closure` valued entry in `$this->props` is resolved through `evaluate()` before the array is returned. Subclass overrides call `parent::resolveProps()` first, so their own post-processing (`Action`'s confirm object completion, `Form`'s chrome default merge, `Table`'s columns computation) sees already resolved values. This is what makes the i18n interplay fall out for free: `Form::resolveProps()`'s `$props['submitLabel'] ??= $this->chrome('forms.submit')` runs after evaluation, so an author's closure result wins when it resolved to a non null value, and the localized default applies only when the closure resolved to `null` or `submitLabel` was never set. The closure result wins over the `trans()` default; that is the entire evaluation order.
+
+Canonical minimisation (ADR-0002) still applies to closure valued props that carry an omit-when-default rule (`disabled(false)`, `default('')`, `default(false)`). A setter cannot compare an unresolved closure to its wire default, so when given a `Closure` it always stores it; the omission check re-runs after evaluation, in `resolveProps()`, against the same wire default a literal call would have used. A literal (non closure) call is unaffected: the existing eager set-time omission stays exactly as it is today, so every frozen fixture is untouched.
+
+`Action`'s `url()` / `action()` exclusivity guard stays a set-time check on prop key presence (`hasProp($conflicting)`), unchanged. The guard is about whether the *other* setter was ever called, not about what either closure resolves to, so it needs no awareness of evaluation at all.
+
+### D3: `visible()` / `hidden()`
+
+Every schema component gains:
+
+```php
+public function visible(bool|Closure $condition = true): static
+public function hidden(bool|Closure $condition = true): static
+```
+
+`Component` carries two independent slots, `$visibleCondition` (default `true`) and `$hiddenCondition` (default `false`), matching Filament's actual `CanBeHidden` shape rather than merging them into one negated closure (a merge would replace a `hidden()` closure's own reflectable signature with a generic wrapper, breaking D1's name and type based injection for it). Visibility is `evaluate($visibleCondition) && ! evaluate($hiddenCondition)`.
+
+Omission is a property of the *parent*, not the node itself. The list building step inside `toNodeGuarded()` (the one that turns `$this->children` and each `$this->slots` entry into wire nodes) filters out any component whose `isVisible()` is false before calling `toNodeGuarded()` on it, so an invisible component's entire subtree, including any of its own closures, is never evaluated and never touched. The root component passed to `Envelope::make()` is never itself gated; `visible()` / `hidden()` take effect only on a component placed inside another's `schema()`, `slot()`, or `recordActions()` list.
+
+Inside `recordActions()`, `visible()` / `hidden()` are allowed, and evaluate exactly once, table level, with no `$record` injection. Record aware action visibility (a specific action hidden for a specific row) is explicitly deferred: making it record aware would require the wire to carry, per row, which of the table's once declared actions apply to that row, a new per-row field beyond `_key` and `_url` (D5), which is exactly the wire delta discipline D6 exists to hold the line on. A future record can revisit this if a real caller needs it; v1 does not ship it.
+
+Construction guards (`Action::guardExclusive`, `ActionGroup::assertValidActions`, `HasRecordActions::assertOnlyKeyPlaceholder`) are unaffected: they validate the authored, static list of components at construction, not anything about runtime visibility.
+
+An `ActionGroup` whose every child resolves invisible at serialization still emits its own node (an empty `children` key is simply omitted, per existing canonical form); it does not re-check emptiness and omit itself. The construction-time non-empty guard covers authoring intent only. This is a known, accepted v1 rough edge (a kebab trigger with an empty menu), not a defect to solve this record.
+
+### D4: Record-aware column closures
+
+`Column` (the ADR-0016 dated amendment base introduced ahead of this record, see below) gains:
+
+```php
+public function formatStateUsing(Closure $callback): static
+```
+
+evaluated with `state` (the raw cell value), `record` (the row source: an Eloquent `Model` on the `query()` path, a plain array on the `records()` path, stated honestly rather than papered over with a shared interface neither path actually offers), and `column` (`$this`).
+
+`format()` moves from an abstract per-column method to one concrete implementation on `Column`: a passthrough when `formatStateUsing` is unset, otherwise `evaluate()` against the closure above. `TextColumn::date()`, `dateTime()`, and `numeric()` are rebuilt as convenience methods that each call `$this->formatStateUsing(...)` internally with a closure preserving today's exact null and not-applicable passthrough behaviour, collapsing to the single slot Filament itself uses. This is literal parity with v5, where `date()` / `numeric()` / `formatStateUsing()` all write the same property and whichever was called last wins; Oriel adopts that rather than inventing its own precedence order between formatters that happen to live on different properties. The only observable behaviour change is for the previously untested, and previously order independent, case of calling more than one formatter on the same column; every existing test, which exercises exactly one formatter per column, is byte for byte unaffected.
+
+Only cell values change under this decision. `Column::toArray()`, the wire `columns` array, carries no closures and no new keys; there is no wire shape delta here at all, only a difference in which display string a given raw value formats to.
+
+### D5: `recordUrl` and row navigation
+
+`Table` gains a new table specific concern, `Table/Concerns/HasRecordUrl`:
+
+```php
+public function recordUrl(string|Closure|null $url, bool|Closure|null $shouldOpenInNewTab = null): static
+public function openRecordUrlInNewTab(bool|Closure $condition = true): static
+```
+
+matching the confirmed v5 signatures. `recordUrl`'s closure evaluates once per row with `record` injected (the same `Model|array` duality as D4); when it resolves to a non null string, the row gains a reserved `_url` key beside `_key`, omitted otherwise. `openRecordUrlInNewTab` evaluates once, table level, no `$record` (the same carve-out D3 uses for `recordActions` visibility), and becomes an ordinary additive boolean prop on the table node itself, `recordUrlOpensInNewTab`, omitted when false. It is not a per-row field; the reserved row-level pair stays exactly `{_key, _url}`.
+
+The renderer interaction, proposed and approved this session:
+
+A navigable row's first cell content becomes a real `<a :href="row._url">`, not a `<tr tabindex="0">` with a custom keydown handler. A screen reader announces it as a link, it is reachable in normal tab order and appears in a link rotor, and `Enter` navigates through native browser behaviour with no bespoke keyboard code. This was the explicit choice over the row-level tabindex pattern, which reads as a generic row to assistive tech with no discoverable way to know it activates, a gap axe's automated checks do not catch and a manual screen reader pass does. `openRecordUrlInNewTab` becomes a real `target="_blank" rel="noopener noreferrer"` on that anchor, not a `window.open` call, for the same reason: a real anchor attribute is honestly what it is, to every consumer including assistive tech, a JS workaround is not.
+
+The rest of the row remains click-navigable for mouse convenience through a guarded row click handler: `event.target.closest('a, button, input, select, label, [role="menuitem"]')` short-circuits navigation. This covers the row action kebab trigger (a real `<button>`) and any flat row action generically; the dropdown menu's own content is already Reka-portalled to `document.body`, structurally outside the row's DOM subtree, so a menu item click cannot reach the row handler regardless of the guard.
+
+### D6: Protocol statement
+
+Closures never serialize. `evaluate()` always runs server side, during `resolveProps()` / row serialization; only its resolved, plain value ever enters `$props` or a row array. Verified directly against `protocol/oriel-protocol.schema.json`: the node envelope (`type`, `props`, `children`, `slots`, `key`) is closed with `additionalProperties: false`, but `props` itself is `{"type": "object", "minProperties": 1}` with no such restriction inside it, so any new prop key, on any node, is schema-valid without a protocol schema edit. The reserved *row* level delta introduced by this record is exactly the pair `{_key, _url}`; `recordUrlOpensInNewTab` is an ordinary additive table prop, no different in kind from any other optional boolean, and is not part of that reserved pair. The row security whitelist test (ADR-0011 D3) widens from allowing exactly `_key` to allowing exactly `{_key, _url}` and nothing else underscore prefixed.
+
+A new fixture, an interactive table variant carrying a row with `_url` and a `formatStateUsing`-shaped formatted value, is added alongside the existing table fixtures. Every fixture that predates this record is byte for byte unchanged, because nothing about an existing, non-interactive table's serialized output is touched by any decision in this record.
+
+### D7: Testing doctrine
+
+An injection matrix suite covers `evaluate()` directly: a named hit, a type-scan-of-the-named-bag hit (the `User $user` keyed `record` case), a container fallback hit, a declared default, and the missing-parameter exception naming the parameter. Visibility omission is covered including a nested subtree, asserting a hidden ancestor's descendants are never present on the wire and never themselves evaluated (a spy closure inside the hidden subtree that would fail the test if called). Per-row evaluation is asserted by count: a `formatStateUsing` closure on an N row table is called exactly N times, not once per prop access and not zero times through any accidental caching, consistent with the no caching, single serialization pass this record commits to.
+
+## Alternatives considered
+
+- **D1**: baking `evaluate()` directly onto `Component` rather than a standalone trait. Rejected because `Column` is not a `Component` subclass and needs the identical algorithm for D4; a `Component`-only method would either be duplicated on `Column` or force `Column` into the `Component` hierarchy it was deliberately kept out of.
+- **D2**: deferring the `Action` `url()` / `action()` exclusivity guard to serialize time, checking resolved values instead of prop presence. Rejected: it would let both setters be called without error until a request actually serializes the tree, a materially weaker fail-fast than today's construction-time guard, in exchange for no actual capability.
+- **D3**: `ActionGroup` re-checking emptiness after visibility filtering and omitting itself when empty. Rejected for v1 as an added serialize-time emptiness path solving a rare edge case (every row action on a group gated off simultaneously) that construction-time validation already covers for the authoring case that matters.
+- **D4**: rebuilding `date()` / `numeric()` on top of `formatStateUsing()`'s single slot was itself weighed against keeping Oriel's existing separate `$dateFormat` / `$numeric` properties with `formatStateUsing()` as a third, always-wins slot. The single slot design was chosen for literal v5 parity; see Decision D4.
+- **D5**: exposing a navigable row as `<tr tabindex="0">` with `@click` and `@keydown.enter`. Rejected in favor of the first-cell link overlay; see Decision D5 for the accessibility reasoning.
+
+## Consequences
+
+Every curated prop in D2 widens from its literal type to `literal|Closure`; every widening is additive, and no existing call site (which never passes a `Closure` today) changes behaviour. `phpstan analyse` stays at level 9 with a zero baseline; `pint --test` stays clean; every fixture that predates this record stays byte identical; the parity and coverage guards in `BuilderParityTest.php` fail then pass for the one new interactive-table fixture, the expected signal per ADR-0009. Because this record changes rendered output (a table row becomes clickable, a cell's formatted value can now depend on `formatStateUsing`), the playground browser suite, both color modes, serious level axe, is required green before the session closes, per the ADR-0016 rigor levels and the core `CLAUDE.md` standing rule.
+
+## Deferred
+
+- Record-aware `recordActions()` visibility (a specific action hidden for a specific row), deferred per D3 for the wire-shape reasoning stated there.
+- Genuine wire side reactivity: a closure driven filter or search query, a condition that updates without a server round trip, partial re-renders. This remains the still-unwritten record ADR-0002, ADR-0011, ADR-0012, and ADR-0013 have been calling "the reactivity record"; this record does not claim that name or that scope.
+- Per-evaluation caching or memoization of a resolved closure value. v1 is a single serialization pass with no cache, matching Filament's own default (unmemoized) behaviour rather than its narrow, opt-in visibility cache scoped to `Schema::getState()`.
+
+## References
+
+Builds on ADR-0002 (the closure free wire boundary and its reactivity deferral), ADR-0005, ADR-0011, and ADR-0012 (each of which names a closure driven surface it left out, citing "the reactivity record"), ADR-0013 (the construction-time closure precedent this record's serialization-time model mirrors), ADR-0016 (concern trait placement, the rigor levels, and the Column base amendment this record builds directly on). Filament v5 closure evaluation semantics verified live against `filamentphp/filament` at `ref=5.x`: `packages/support/src/Concerns/EvaluatesClosures.php`, `packages/tables/src/Columns/Concerns/CanFormatState.php`, `packages/tables/src/Table/Concerns/HasRecordUrl.php`, `packages/schemas/src/Components/Concerns/CanBeHidden.php`, `packages/schemas/src/Concerns/HasState.php`.

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
-use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Columns\Column;
 
 /**
  * The table's declared columns: the base collection every other capability
@@ -12,11 +12,11 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
  */
 trait HasColumns
 {
-    /** @var list<TextColumn> */
+    /** @var list<Column> */
     private array $columns = [];
 
     /**
-     * @param  array<TextColumn>  $columns
+     * @param  array<Column>  $columns
      */
     public function columns(array $columns): static
     {

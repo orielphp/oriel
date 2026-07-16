@@ -72,6 +72,7 @@ function fixtureBuilders(): array
         'nodes/table.json' => fn (): Component => membersTable(),
         'nodes/table-interactive.json' => fn (): Component => interactiveMembersTable(),
         'nodes/table-grouped-actions.json' => fn (): Component => groupedActionsMembersTable(),
+        'nodes/table-record-url.json' => fn (): Component => recordUrlMembersTable(),
         'nodes/text-color.json' => fn (): Component => Text::make('Last updated just now')->color('gray'),
         'nodes/text-input.json' => fn (): Component => TextInput::make('email')
             ->label('Email address')
@@ -273,6 +274,32 @@ function groupedActionsMembersTable(): Table
             ['_key' => '1', 'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'Owner'],
             ['_key' => '2', 'name' => 'Grace Hopper', 'email' => 'grace@example.com', 'role' => 'Admin'],
             ['_key' => '3', 'name' => 'Katherine Johnson', 'email' => 'katherine@example.com', 'role' => 'Member'],
+        ]);
+}
+
+/**
+ * ADR-0017's honesty proof: a closure-built tree reproduces a byte frozen
+ * fixture exactly, the same as any static tree. recordUrl() is a Closure
+ * reading the row's own array to build a per-row url, formatStateUsing()
+ * uppercases the role at serialization, and openRecordUrlInNewTab() is a
+ * table level Closure with no $record. Nothing here is visible on the wire
+ * except the values these closures resolved to, plus the reserved `_url`
+ * row key beside `_key`.
+ */
+function recordUrlMembersTable(): Table
+{
+    return Table::make('members')
+        ->columns([
+            TextColumn::make('name')->label('Name'),
+            TextColumn::make('role')->label('Role')
+                ->formatStateUsing(static fn (string $state): string => strtoupper($state)),
+        ])
+        ->recordUrl(static fn (array $record): string => '/members/'.$record['_key'])
+        ->openRecordUrlInNewTab(static fn (): bool => true)
+        ->emptyStateHeading('No members yet')
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'owner'],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'admin'],
         ]);
 }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Fields;
 
+use Closure;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 
 /**
@@ -17,16 +18,17 @@ final class Select extends Field
 
     /**
      * Accepts either a Filament-style associative map of value to label
-     * (['sales' => 'Sales'], the common case), or an explicit list of
+     * (['sales' => 'Sales'], the common case), an explicit list of
      * ['value' => ..., 'label' => ...] arrays when a value must keep a
-     * specific numeric or string type that an associative key would coerce.
-     * Both normalize to the ordered value/label array.
+     * specific numeric or string type that an associative key would coerce,
+     * or a Closure returning either shape, normalized after it resolves at
+     * serialization (ADR-0017 D2).
      *
-     * @param  array<array-key, mixed>  $options
+     * @param  array<array-key, mixed>|Closure  $options
      */
-    public function options(array $options): static
+    public function options(array|Closure $options): static
     {
-        return $this->prop('options', self::normalizeOptions($options));
+        return $this->prop('options', $options);
     }
 
     /**
@@ -34,7 +36,7 @@ final class Select extends Field
      * (this method never called) means no initial selection, so the
      * placeholder shows.
      */
-    public function default(string|int|float $default): static
+    public function default(string|int|float|Closure $default): static
     {
         return $this->prop('default', $default);
     }
@@ -42,6 +44,24 @@ final class Select extends Field
     protected function type(): string
     {
         return 'select';
+    }
+
+    /**
+     * Normalizes the resolved options value in place, in the same key
+     * position parent::resolveProps() (which has already evaluated a Closure
+     * into its plain array) produced it in.
+     *
+     * @return array<string, mixed>
+     */
+    protected function resolveProps(): array
+    {
+        $props = parent::resolveProps();
+
+        if (array_key_exists('options', $props) && is_array($props['options'])) {
+            $props['options'] = self::normalizeOptions($props['options']);
+        }
+
+        return $props;
     }
 
     /**

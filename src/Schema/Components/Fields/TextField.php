@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Fields;
 
+use Closure;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 
 /**
@@ -16,8 +17,8 @@ abstract class TextField extends Field
 {
     use HasPlaceholder;
 
-    public function default(string $default): static
+    public function default(string|Closure $default): static
     {
-        return $default === '' ? $this : $this->prop('default', $default);
+        return $this->propUnlessResolved('default', $default, '');
     }
 }
