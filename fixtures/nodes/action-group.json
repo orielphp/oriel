@@ -1,0 +1,38 @@
+{
+    "type": "action-group",
+    "props": {
+        "translations": {
+            "openMenu": "Open menu"
+        }
+    },
+    "children": [
+        {
+            "type": "action",
+            "props": {
+                "label": "Send reminder",
+                "action": "/oriel-users/remind"
+            }
+        },
+        {
+            "type": "action-group",
+            "props": {
+                "label": "Danger zone"
+            },
+            "children": [
+                {
+                    "type": "action",
+                    "props": {
+                        "label": "Deactivate",
+                        "action": "/oriel-users/deactivate",
+                        "color": "danger",
+                        "confirm": {
+                            "heading": "Are you sure?",
+                            "submitLabel": "Confirm",
+                            "cancelLabel": "Cancel"
+                        }
+                    }
+                }
+            ]
+        }
+    ]
+}
