@@ -16,6 +16,7 @@ use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Envelope;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
  * One builder per fixture, keyed by path relative to fixtures/.
@@ -202,6 +203,9 @@ function interactiveMembersTable(): Table
             TextColumn::make('name')->label('Name')->sortable()->searchable(),
             TextColumn::make('email')->label('Email')->searchable(),
             TextColumn::make('role')->label('Role'),
+        ])
+        ->filters([
+            SelectFilter::make('role')->options(['owner' => 'Owner', 'admin' => 'Admin', 'member' => 'Member']),
         ])
         ->defaultSort('name')
         ->emptyStateHeading('No members yet')

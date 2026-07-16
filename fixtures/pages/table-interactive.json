@@ -37,6 +37,26 @@
                     "search": {
                         "enabled": true
                     },
+                    "filters": [
+                        {
+                            "name": "role",
+                            "label": "Role",
+                            "options": [
+                                {
+                                    "value": "owner",
+                                    "label": "Owner"
+                                },
+                                {
+                                    "value": "admin",
+                                    "label": "Admin"
+                                },
+                                {
+                                    "value": "member",
+                                    "label": "Member"
+                                }
+                            ]
+                        }
+                    ],
                     "rows": [
                         {
                             "_key": "1",

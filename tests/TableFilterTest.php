@@ -1,0 +1,70 @@
+<?php
+
+use Illuminate\Http\Request;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+it('builds a select filter with a humanized label default and ordered options', function () {
+    expect(SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member'])->toArray())
+        ->toBe([
+            'name' => 'role',
+            'label' => 'Role',
+            'options' => [
+                ['value' => 'admin', 'label' => 'Admin'],
+                ['value' => 'member', 'label' => 'Member'],
+            ],
+        ]);
+});
+
+it('humanizes a snake case name into the default label', function () {
+    expect(SelectFilter::make('access_level')->options(['a' => 'A'])->toArray()['label'])
+        ->toBe('Access Level');
+});
+
+it('overrides the humanized label', function () {
+    expect(SelectFilter::make('role')->label('Access level')->options(['admin' => 'Admin'])->toArray()['label'])
+        ->toBe('Access level');
+});
+
+it('emits the filters prop from the declared filters', function () {
+    $node = Table::make('members')
+        ->columns([TextColumn::make('role')])
+        ->filters([SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member'])])
+        ->records([['_key' => '1', 'role' => 'admin']])
+        ->toNode();
+
+    expect($node['props']['filters'])->toBe([
+        [
+            'name' => 'role',
+            'label' => 'Role',
+            'options' => [
+                ['value' => 'admin', 'label' => 'Admin'],
+                ['value' => 'member', 'label' => 'Member'],
+            ],
+        ],
+    ]);
+});
+
+it('omits the filters prop when no filter is declared', function () {
+    $node = Table::make('members')
+        ->columns([TextColumn::make('name')])
+        ->records([])
+        ->toNode();
+
+    expect($node['props'])->not->toHaveKey('filters');
+});
+
+it('does not consult the request for a records based filter value', function () {
+    $request = Request::create('/members', 'GET', ['filter' => ['role' => 'admin']]);
+    app()->instance('request', $request);
+
+    $node = Table::make('members')
+        ->columns([TextColumn::make('role')])
+        ->filters([SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member'])])
+        ->records([['_key' => '1', 'role' => 'admin'], ['_key' => '2', 'role' => 'member']])
+        ->toNode();
+
+    expect($node['props']['filters'][0])->not->toHaveKey('value')
+        ->and(array_column($node['props']['rows'], 'role'))->toBe(['admin', 'member']);
+});
