@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components;
 
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Concerns\HasLabel;
 
 /**
  * A group node (ADR-0015): it collects actions behind one dropdown trigger and
@@ -20,9 +21,15 @@ use Oriel\Oriel\Schema\Component;
  * further group. Emptiness is author misuse and fails fast: an empty group and
  * an empty section both throw at construction, in the same spirit as the
  * action's url()/action() guard.
+ *
+ * Its label() sets the visible trigger text on a top level group and names the
+ * section header on a nested one, its text also becoming the accessible name;
+ * position, not a second method, decides the role.
  */
 final class ActionGroup extends Component
 {
+    use HasLabel;
+
     /**
      * The group's own entries. The base tree stores them as children too, but a
      * typed reference here lets a parent group inspect a section's contents to
@@ -52,17 +59,6 @@ final class ActionGroup extends Component
         $group->configure();
 
         return $group;
-    }
-
-    /**
-     * The trigger text, rendering a visible ghost text trigger instead of the
-     * default ellipsis icon, its text also becoming the accessible name. On a
-     * nested group the same setter names the section header, since a section has
-     * no trigger of its own; position, not a second method, decides the role.
-     */
-    public function label(string $label): static
-    {
-        return $this->prop('label', $label);
     }
 
     /**
