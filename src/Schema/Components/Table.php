@@ -38,6 +38,9 @@ final class Table extends Component
     /** @var list<SelectFilter> */
     private array $filters = [];
 
+    /** @var list<Action> */
+    private array $recordActions = [];
+
     /** @var Builder<covariant Model>|null */
     private ?Builder $query = null;
 
@@ -93,6 +96,27 @@ final class Table extends Component
     public function filters(array $filters): static
     {
         $this->filters = array_values($filters);
+
+        return $this;
+    }
+
+    /**
+     * The per row actions (ADR-0012 D4), following Filament's v4 recordActions
+     * name. Each action is an ordinary ADR-0008 Action defined once for the
+     * table; its url() or action() may carry the {key} placeholder, which the
+     * renderer substitutes for each row's key. Only {key} is allowed, so any
+     * other placeholder is rejected here at construction rather than left to
+     * produce a broken link at render.
+     *
+     * @param  array<Action>  $actions
+     */
+    public function recordActions(array $actions): static
+    {
+        foreach ($actions as $action) {
+            $this->assertOnlyKeyPlaceholder($action);
+        }
+
+        $this->recordActions = array_values($actions);
 
         return $this;
     }
@@ -233,6 +257,13 @@ final class Table extends Component
                     return $wire;
                 },
                 $this->filters,
+            );
+        }
+
+        if ($this->recordActions !== []) {
+            $props['recordActions'] = array_map(
+                static fn (Action $action): array => $action->toNode(),
+                $this->recordActions,
             );
         }
 
@@ -555,6 +586,36 @@ final class Table extends Component
         foreach ($this->filters as $filter) {
             if (array_key_exists($filter->name(), $applied)) {
                 $query->where($filter->column(), $applied[$filter->name()]);
+            }
+        }
+    }
+
+    /**
+     * Rejects a row action whose url or action carries any placeholder other
+     * than {key} (ADR-0012 D4). The placeholder vocabulary is fixed to the
+     * reserved row key, so an unknown placeholder is a construction time error.
+     */
+    private function assertOnlyKeyPlaceholder(Action $action): void
+    {
+        $props = $action->toNode()['props'] ?? [];
+
+        foreach (['url', 'action'] as $key) {
+            $value = $props[$key] ?? null;
+
+            if (! is_string($value)) {
+                continue;
+            }
+
+            preg_match_all('/\{(\w+)\}/', $value, $matches);
+
+            foreach ($matches[1] as $token) {
+                if ($token !== 'key') {
+                    throw new InvalidArgumentException(sprintf(
+                        'A row action may only use the {key} placeholder, but "%s" uses {%s}.',
+                        $value,
+                        $token,
+                    ));
+                }
             }
         }
     }

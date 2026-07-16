@@ -116,4 +116,4 @@ Action::make('Reset demo data')
 
 Design rationale: [ADR-0008 Actions](adr/0008-actions.md).
 
-Related pages: [Notifications](07-notifications.md), [Forms getting started](05-forms/01-getting-started.md).
+Related pages: [Row actions](10-tables/04-row-actions.md), [Notifications](07-notifications.md), [Forms getting started](05-forms/01-getting-started.md).
