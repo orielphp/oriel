@@ -126,3 +126,31 @@ Whole row navigation through `recordUrl()`, column value placeholders beyond the
 A per table configurable filtered empty message, and the empty state icon that ADR-0011 D7 carried forward.
 
 Exporting the table state composable as public renderer API.
+
+## Amendment 2026-07-16: Toolbar layout, active filter chips, and row action treatment
+
+Status: accepted
+
+This amendment records three renderer default changes to the v2 table. None of them adds an author facing API, and none of them changes the wire in a breaking way. They refine how the already serialized table state is presented, so they are recorded as a dated amendment to D5 through D7 rather than as a new record. The chip and clear all strings named here are node owned and localized, which is the seam this amendment shares with ADR-0014.
+
+### A1: Toolbar layout
+
+The toolbar now places the search input on the left and gathers the remaining controls into a right aligned group. In v2 as first shipped the search input and the filters trigger sat in one wrapping flex row with no alignment intent, so the filters button floated immediately after the search box. The search input takes the leading space, and the filters trigger, keeping its active count badge, moves into a group pinned to the trailing edge. That trailing group is the declared home for the column visibility and bulk action controls that this record deferred, so their later arrival is a placement already reserved rather than another layout change. The change is verified by role and label in the browser suite, not by pixel geometry.
+
+The layout follows the references checked live for this amendment. Filament keeps the filter trigger and its count on the trailing edge of the table header, and the InertiaUI table demo places search on the left with filters, columns, and bulk actions grouped on the right. The active count badge stays on the trigger, matching Filament, where a filter that carries an indicator contributes to the count.
+
+### A2: Active filter chips
+
+When at least one filter is active the renderer shows a row of chips directly below the toolbar, one chip per active filter, and hides the row when none is active. Each chip reads as the filter label followed by the selected option label, for example Role: Admin, both taken from the filter object already on the wire, so no new wire prop is introduced for the chip itself. Each chip carries a remove control that clears just that filter and returns to page 1 through the existing setFilter path, and the chip row carries a clear all control that clears every filter at once. The search term is deliberately not a chip. It stays visible in the search input, because the input is its own persistent and editable surface, and folding it into a removable chip would duplicate that surface and blur the search and filter vocabularies.
+
+This mirrors Filament's active filter indicators, verified live for this amendment. Filament renders active filters as indicators in a bar above the table, separate from the popover where filters are set, each individually removable, with a remove all filters action, while the trigger keeps a count. The popover remains the place to set a filter here too. The chips are a visibility and removal surface layered on top of the popover, not a replacement for it.
+
+The clear all control on the chip row clears filters only and leaves the search term in place, which is the direct consequence of keeping search out of the chip vocabulary. The composable already carried a reset that clears the search and every filter together, which backs the filtered empty state reset from D6, and that reset is unchanged. A second and narrower operation is added for the chip row that clears the filters and leaves the search term, so the two affordances match their two contexts. The filtered empty state offers the broad reset because either input can be the cause of no results, while the chip row, which represents filters alone, clears filters alone. The universal page reset rule holds for both, and it must hold on a single chip removal as well, so removing one chip returns the table to page 1.
+
+The chips reuse the vendored badge for their surface and add an accessible remove button whose label is translatable. The chip clear all label and the per chip remove label are node owned strings resolved on the server through the translations bag that ADR-0014 introduces, not renderer literals.
+
+### A3: Row action treatment
+
+Row actions rendered inside table cells default to a lighter treatment than a standalone action. In v2 as first shipped a row action rendered as the ordinary action button, a solid primary surface made compact through the class override that D4 introduced. It now defaults to a ghost surface for an uncolored action, so a row of actions reads as a set of quiet controls rather than a row of solid buttons, while an explicit color is still honored. A danger action keeps a destructive reading but a soft one, a destructive tint rather than a solid destructive fill, so a deactivate or delete action still signals its weight without dominating the row.
+
+This stays within the D4 boundary that ruled out an action size and variant author API. The treatment is a renderer default applied through the existing class override on the action trigger, computed from the wire color the action already carries, and it changes no wire prop and adds no author facing setter. The vendored button variant vocabulary is untouched. An action that sets its own color receives that color, and only the default and the danger cases carry the new ghost and soft destructive defaults, because those are the two the playground demonstrates and the two a row action set most commonly uses. The playground View and Deactivate actions become the demonstration, View as the ghost default and Deactivate as the soft destructive.
