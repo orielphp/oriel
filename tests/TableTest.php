@@ -88,7 +88,10 @@ it('serializes only declared column keys plus the row key', function () {
     ])->and($node['props']['rows'][0])->not->toHaveKey('secret');
 });
 
-it('omits rows, sort, and empty state when they carry no information', function () {
+it('omits rows and sort when empty but always carries the translated defaults', function () {
+    // Rows, sort, and the empty-state description stay minimized when empty, but
+    // the empty-state heading and the per-page label are always-present
+    // translated defaults (ADR-0014).
     $node = Table::make('members')
         ->columns([TextColumn::make('name')])
         ->records([])
@@ -106,6 +109,8 @@ it('omits rows, sort, and empty state when they carry no information', function 
                 'lastPage' => 1,
                 'perPageOptions' => [10, 25, 50],
             ],
+            'emptyStateHeading' => 'No records',
+            'translations' => ['perPage' => 'Rows per page'],
         ],
     ]);
 });

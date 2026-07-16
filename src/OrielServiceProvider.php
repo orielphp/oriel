@@ -19,6 +19,7 @@ class OrielServiceProvider extends PackageServiceProvider
          */
         $package
             ->name('oriel')
+            ->hasTranslations()
             ->hasConfigFile()
             ->hasViews()
             ->hasMigration('create_oriel_table')

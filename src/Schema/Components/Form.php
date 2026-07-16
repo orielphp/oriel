@@ -14,9 +14,15 @@ final class Form extends Component
      */
     public static function make(?string $action = null): static
     {
-        $form = parent::make();
+        $form = self::instantiate();
 
-        return $action === null ? $form : $form->action($action);
+        if ($action !== null) {
+            $form->action($action);
+        }
+
+        $form->configure();
+
+        return $form;
     }
 
     public function action(string $action): static
@@ -54,6 +60,22 @@ final class Form extends Component
     public function resetOnSuccess(bool $condition = true): static
     {
         return $condition ? $this->prop('resetOnSuccess', true) : $this;
+    }
+
+    /**
+     * The submit label is a node owned translatable default (ADR-0014): it is
+     * always present on the wire, resolved to the author's value when set and to
+     * the localized default otherwise, so the renderer never has to supply an
+     * English literal of its own.
+     *
+     * @return array<string, mixed>
+     */
+    protected function resolveProps(): array
+    {
+        $props = parent::resolveProps();
+        $props['submitLabel'] ??= (string) trans('oriel::forms.submit');
+
+        return $props;
     }
 
     protected function type(): string

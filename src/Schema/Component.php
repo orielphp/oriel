@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema;
 
 use InvalidArgumentException;
 use LogicException;
+use Oriel\Oriel\Schema\Concerns\Configurable;
 
 /**
  * Base schema builder emitting the ADR-0002 node shape.
@@ -15,6 +16,8 @@ use LogicException;
  */
 abstract class Component
 {
+    use Configurable;
+
     /**
      * The protocol schema's slotName pattern: kebab-case, same shape as an
      * unnamespaced type name.
@@ -34,9 +37,25 @@ abstract class Component
 
     final private function __construct() {}
 
-    public static function make(): static
+    /**
+     * Constructs an instance without applying global configuration. A type with
+     * construction sugar in its own make() builds through this, applies the
+     * sugar, then calls configure(), so a global default (ADR-0013) sees the
+     * fully constructed instance. Only this base may reach the private
+     * constructor, so a subclass make() constructs through here rather than
+     * `new static`.
+     */
+    protected static function instantiate(): static
     {
         return new static;
+    }
+
+    public static function make(): static
+    {
+        $component = static::instantiate();
+        $component->configure();
+
+        return $component;
     }
 
     /**

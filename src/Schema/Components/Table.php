@@ -70,8 +70,9 @@ final class Table extends Component
             throw new InvalidArgumentException('A table requires a non-empty id.');
         }
 
-        $table = parent::make();
+        $table = self::instantiate();
         $table->id = $id;
+        $table->configure();
 
         return $table;
     }
@@ -277,15 +278,58 @@ final class Table extends Component
 
         $props['pagination'] = $state['pagination'];
 
-        if ($this->emptyStateHeading !== null) {
-            $props['emptyStateHeading'] = $this->emptyStateHeading;
-        }
+        // The empty state heading is a node owned translatable default
+        // (ADR-0014): always present, the author's value when set and the
+        // localized default otherwise. The optional description stays minimized.
+        $props['emptyStateHeading'] = $this->emptyStateHeading ?? (string) trans('oriel::tables.empty_heading');
 
         if ($this->emptyStateDescription !== null) {
             $props['emptyStateDescription'] = $this->emptyStateDescription;
         }
 
+        $props['translations'] = $this->translations();
+
         return $props;
+    }
+
+    /**
+     * The node owned chrome strings, resolved through trans() at serialization
+     * and always present per active feature (ADR-0014). Only the strings a
+     * feature actually renders are emitted: the per page label is the one a
+     * plain table always shows, search rides a searchable column, the filter and
+     * chip strings ride declared filters, the filtered empty copy rides either,
+     * and the actions header rides record actions. The renderer keeps English
+     * literals only as tolerance fallbacks for a missing key.
+     *
+     * @return array<string, string>
+     */
+    private function translations(): array
+    {
+        $translations = ['perPage' => (string) trans('oriel::tables.per_page')];
+
+        if ($this->hasSearchableColumn()) {
+            $translations['search'] = (string) trans('oriel::tables.search');
+        }
+
+        if ($this->filters !== []) {
+            $translations['filters'] = (string) trans('oriel::tables.filters');
+            $translations['filterAny'] = (string) trans('oriel::tables.filter_any');
+            $translations['filtersReset'] = (string) trans('oriel::tables.filters_reset');
+            $translations['clearFilters'] = (string) trans('oriel::tables.clear_filters');
+            $translations['removeFilter'] = (string) trans('oriel::tables.remove_filter');
+        }
+
+        if ($this->hasSearchableColumn() || $this->filters !== []) {
+            $translations['filteredEmptyHeading'] = (string) trans('oriel::tables.filtered_empty_heading');
+            $translations['filteredEmptyDescription'] = (string) trans('oriel::tables.filtered_empty_description');
+            $translations['filteredEmptyReset'] = (string) trans('oriel::tables.filtered_empty_reset');
+        }
+
+        if ($this->recordActions !== []) {
+            $translations['actions'] = (string) trans('oriel::tables.actions');
+        }
+
+        return $translations;
     }
 
     /**

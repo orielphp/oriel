@@ -23,9 +23,15 @@ abstract class Field extends Component
      */
     public static function make(?string $name = null): static
     {
-        $field = parent::make();
+        $field = static::instantiate();
 
-        return $name === null ? $field : $field->name($name);
+        if ($name !== null) {
+            $field->name($name);
+        }
+
+        $field->configure();
+
+        return $field;
     }
 
     public function name(string $name): static

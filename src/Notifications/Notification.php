@@ -4,14 +4,21 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Notifications;
 
+use Oriel\Oriel\Schema\Concerns\Configurable;
+
 /**
  * A transient status notification raised while handling a request and shown as
  * a toast on the client (ADR-0007). It is not a schema node: send() appends it
  * to a flashed session channel that the package auto-shares to Inertia, and the
  * client renders each one once.
+ *
+ * It shares the schema components' global configuration mechanism (ADR-0013),
+ * so an application can register a default status or duration once at boot.
  */
 final class Notification
 {
+    use Configurable;
+
     public const string FLASH_KEY = 'oriel::notifications';
 
     private ?string $id = null;
@@ -28,7 +35,10 @@ final class Notification
 
     public static function make(): self
     {
-        return new self;
+        $notification = new self;
+        $notification->configure();
+
+        return $notification;
     }
 
     public function id(string $id): self

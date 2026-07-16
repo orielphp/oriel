@@ -15,9 +15,15 @@ final class Badge extends Component
      */
     public static function make(?string $label = null): static
     {
-        $badge = parent::make();
+        $badge = self::instantiate();
 
-        return $label === null ? $badge : $badge->schema([Text::make($label)]);
+        if ($label !== null) {
+            $badge->schema([Text::make($label)]);
+        }
+
+        $badge->configure();
+
+        return $badge;
     }
 
     /**
