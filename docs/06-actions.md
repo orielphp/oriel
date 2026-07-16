@@ -114,6 +114,59 @@ Action::make('Reset demo data')
     ->modalCancelActionLabel('Keep data')
 ```
 
-Design rationale: [ADR-0008 Actions](adr/0008-actions.md).
+## Grouping actions
+
+When a row or a toolbar gathers more actions than read well side by side, an action group collects them behind one trigger and reveals them in a dropdown menu. A group is authored explicitly, so you decide which actions stay in the open and which move into the menu.
+
+`ActionGroup::make()` takes an array of the actions to collect. Each entry is an ordinary `Action`, so it keeps the whole action vocabulary: `url()`, `action()`, `color()`, `disabled()`, and `requiresConfirmation()` all behave inside the menu exactly as they do on a standalone button.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
+
+ActionGroup::make([
+    Action::make('Send reminder')->action(route('users.remind', $user, absolute: false)),
+    Action::make('Archive')->action(route('users.archive', $user, absolute: false)),
+])
+```
+
+### Labelling the trigger
+
+By default the trigger is a quiet icon button carrying a vertical ellipsis, the conventional "more" affordance. `label()` replaces it with a visible text trigger, whose text also names the menu for assistive technology.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
+
+ActionGroup::make([
+    Action::make('Send reminder')->action(route('users.remind', $user, absolute: false)),
+])
+    ->label('More actions')
+```
+
+### Grouping items into a section
+
+Nesting an `ActionGroup` inside another turns it into a labelled section: its `label()` becomes a heading and a divider fences it off from the surrounding items. A section is a good home for a destructive action, set apart from the everyday ones. Nesting stops there: a section holds actions only, not a further group, and an empty group or section is rejected as you build it.
+
+<!-- oriel:parity nodes/action-group.json -->
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
+
+ActionGroup::make([
+    Action::make('Send reminder')->action('/oriel-users/remind'),
+    ActionGroup::make([
+        Action::make('Deactivate')
+            ->action('/oriel-users/deactivate')
+            ->color('danger')
+            ->requiresConfirmation(),
+    ])
+        ->label('Danger zone'),
+])
+```
+
+A confirming action inside the menu opens its dialog after the menu closes, so the confirmation is never trapped inside a dropdown that has already dismissed. Cancelling makes no request, and confirming fires the action, the same gate an action has anywhere else.
+
+Design rationale: [ADR-0008 Actions](adr/0008-actions.md), and [ADR-0015 Action groups](adr/0015-action-groups.md).
 
 Related pages: [Row actions](10-tables/04-row-actions.md), [Notifications](07-notifications.md), [Forms getting started](05-forms/01-getting-started.md).
