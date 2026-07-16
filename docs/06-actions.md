@@ -47,6 +47,21 @@ Action::make('Send test notification')
 
 The route handles the request like any other. It carries out the work, flashes a notification to report the result, and redirects back. See [Notifications](07-notifications.md) for the feedback message. Authorization and validation live in your route, since Oriel adds no server side action layer.
 
+## Preserving table state
+
+Where the route redirects decides whether the page the action fired from keeps its state. When an action fires from a table, the active search, filters, sort, and page live in the URL query string, so redirecting to a bare route path drops them and returns the user to an unfiltered first page. Redirect with `back()` rather than `to_route()` or `redirect()->route()`, and the query string survives the round trip.
+
+```php
+public function deactivate(User $user): RedirectResponse
+{
+    // Do the work, then flash a notification to report the result.
+
+    return back();
+}
+```
+
+`back()` is reliable here because it resolves through the request's `Referer` header, which carries the full URL the action fired from, query string and all. It does not rely on the session's previous URL: Laravel skips updating that for the ajax GET navigations an Inertia table makes (see `StartSession::storeCurrentUrl`), so the session copy is stale by design and the `Referer` is the trustworthy source.
+
 ## Setting the request method
 
 `method()` sets the HTTP method used by an `action()`, one of `post`, `put`, `patch`, or `delete`. When you omit it, the action posts.

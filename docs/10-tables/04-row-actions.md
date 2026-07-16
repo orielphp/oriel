@@ -53,6 +53,10 @@ Action::make('Deactivate')
     ->modalSubmitActionLabel('Yes, deactivate')
 ```
 
+## Preserving table state
+
+A row action fires from a table that may be searched, filtered, sorted, and paginated, and all of that state lives in the page URL query string. Point `action()` at a route that redirects with `back()` rather than `to_route()`, so the redirect keeps the query string and the user stays on the same filtered page instead of landing on an unfiltered first one. `back()` reads the request `Referer`, which the table sends with every action, so it preserves the state even though Laravel leaves the session previous URL untouched for a table's ajax navigations. The [Preserving table state](../06-actions.md#preserving-table-state) note on the actions page shows the handler shape.
+
 ## Grouping row actions
 
 When a row carries more than a couple of actions, `recordActions()` accepts an [action group](../06-actions.md#grouping-actions) alongside plain actions, so you can keep the primary action in the open and collect the rest behind a kebab menu at the end of the row. The `{key}` placeholder works the same inside a group: the renderer substitutes each row's key through the grouped and sectioned actions, so a grouped action points at its row exactly as an inline one does.
