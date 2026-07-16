@@ -53,6 +53,40 @@ Action::make('Deactivate')
     ->modalSubmitActionLabel('Yes, deactivate')
 ```
 
-Design rationale: [ADR-0012 Table interaction v2](../adr/0012-tables-search-filters-row-actions.md), and [ADR-0008 Actions](../adr/0008-actions.md).
+## Grouping row actions
+
+When a row carries more than a couple of actions, `recordActions()` accepts an [action group](../06-actions.md#grouping-actions) alongside plain actions, so you can keep the primary action in the open and collect the rest behind a kebab menu at the end of the row. The `{key}` placeholder works the same inside a group: the renderer substitutes each row's key through the grouped and sectioned actions, so a grouped action points at its row exactly as an inline one does.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('users')
+    ->columns([
+        TextColumn::make('name')->label('Name'),
+    ])
+    ->recordActions([
+        Action::make('View')->url('/users/{key}'),
+        ActionGroup::make([
+            Action::make('Send reminder')->action('/users/{key}/remind'),
+            ActionGroup::make([
+                Action::make('Deactivate')
+                    ->action('/users/{key}/deactivate')
+                    ->color('danger')
+                    ->requiresConfirmation(),
+            ])
+                ->label('Danger zone'),
+        ]),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Ada Lovelace'],
+    ])
+```
+
+The same placeholder rule applies through the group: a grouped url or action carrying any placeholder other than `{key}` is rejected as you build the table, so a typo inside a menu is caught as early as one on an inline action.
+
+Design rationale: [ADR-0012 Table interaction v2](../adr/0012-tables-search-filters-row-actions.md), [ADR-0008 Actions](../adr/0008-actions.md), and [ADR-0015 Action groups](../adr/0015-action-groups.md).
 
 Related pages: [Actions](../06-actions.md), [Searching and filtering](03-searching-and-filtering.md), [Tables getting started](01-getting-started.md).
