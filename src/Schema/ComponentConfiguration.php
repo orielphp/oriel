@@ -18,6 +18,9 @@ final class ComponentConfiguration
     /** @var array<class-string, list<Closure>> */
     private static array $closures = [];
 
+    /**
+     * @param  class-string  $class
+     */
     public static function register(string $class, Closure $callback): void
     {
         self::$closures[$class][] = $callback;
@@ -26,6 +29,7 @@ final class ComponentConfiguration
     /**
      * The closures registered directly against a class, in registration order.
      *
+     * @param  class-string  $class
      * @return list<Closure>
      */
     public static function for(string $class): array

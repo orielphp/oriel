@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;

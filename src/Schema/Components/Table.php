@@ -233,7 +233,8 @@ final class Table extends Component
      */
     private function serializeRecordRow(array $record, int $index): array
     {
-        $row = ['_key' => (string) ($record['_key'] ?? $index)];
+        $rawKey = $record['_key'] ?? $index;
+        $row = ['_key' => is_scalar($rawKey) ? (string) $rawKey : (string) $index];
 
         foreach ($this->columns as $column) {
             $key = $column->key();
@@ -263,7 +264,7 @@ final class Table extends Component
         $sort = $this->resolveSort($request);
 
         if ($sort !== null) {
-            $query->orderBy($sort['column'], $sort['direction']);
+            $query->orderBy($sort['column'], $sort['direction'] === 'desc' ? 'desc' : 'asc');
         }
 
         $perPage = $this->resolvePerPage($request);
@@ -275,7 +276,7 @@ final class Table extends Component
             $paginator = $query->paginate(perPage: $perPage, pageName: 'page', page: $paginator->lastPage());
         }
 
-        $rows = array_map($this->serializeModelRow(...), $paginator->items());
+        $rows = array_values(array_map($this->serializeModelRow(...), $paginator->items()));
 
         $pagination = [
             'page' => $paginator->currentPage(),
@@ -299,7 +300,8 @@ final class Table extends Component
      */
     private function serializeModelRow(Model $model): array
     {
-        $row = ['_key' => (string) $model->getKey()];
+        $modelKey = $model->getKey();
+        $row = ['_key' => is_scalar($modelKey) ? (string) $modelKey : ''];
 
         foreach ($this->columns as $column) {
             $key = $column->key();

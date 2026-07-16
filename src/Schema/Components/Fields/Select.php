@@ -53,7 +53,7 @@ final class Select extends Field
         if (self::isExplicitPairs($options)) {
             return array_map(
                 static fn (array $option): array => ['value' => $option['value'], 'label' => $option['label']],
-                array_values($options),
+                $options,
             );
         }
 
@@ -79,6 +79,8 @@ final class Select extends Field
      * remaining form, handled by the final branch of normalizeOptions().
      *
      * @param  array<array-key, mixed>  $options
+     *
+     * @phpstan-assert-if-true list<array{value: mixed, label: mixed}>  $options
      */
     private static function isExplicitPairs(array $options): bool
     {

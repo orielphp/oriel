@@ -35,6 +35,9 @@ final readonly class Envelope implements Arrayable, JsonSerializable
         ];
     }
 
+    /**
+     * @return array{protocol: int, schema: array<string, mixed>}
+     */
     public function jsonSerialize(): array
     {
         return $this->toArray();

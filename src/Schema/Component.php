@@ -224,6 +224,6 @@ abstract class Component
      */
     private static function toNodes(array $components, array $ancestors): array
     {
-        return array_map(static fn (Component $component): array => $component->toNodeGuarded($ancestors), $components);
+        return array_values(array_map(static fn (Component $component): array => $component->toNodeGuarded($ancestors), $components));
     }
 }

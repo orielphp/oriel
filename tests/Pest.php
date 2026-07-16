@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Opis\JsonSchema\Errors\ErrorFormatter;
 use Opis\JsonSchema\ValidationResult;
 use Opis\JsonSchema\Validator;
