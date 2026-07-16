@@ -207,6 +207,13 @@ function interactiveMembersTable(): Table
         ->filters([
             SelectFilter::make('role')->options(['owner' => 'Owner', 'admin' => 'Admin', 'member' => 'Member']),
         ])
+        ->recordActions([
+            Action::make('View')->url('/members/{key}'),
+            Action::make('Deactivate')
+                ->action('/members/{key}/deactivate')
+                ->color('danger')
+                ->requiresConfirmation(),
+        ])
         ->defaultSort('name')
         ->emptyStateHeading('No members yet')
         ->emptyStateDescription('Members you add will appear here.')

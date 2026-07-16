@@ -42,6 +42,24 @@
                 ]
             }
         ],
+        "recordActions": [
+            {
+                "type": "action",
+                "props": {
+                    "label": "View",
+                    "url": "/members/{key}"
+                }
+            },
+            {
+                "type": "action",
+                "props": {
+                    "label": "Deactivate",
+                    "action": "/members/{key}/deactivate",
+                    "color": "danger",
+                    "confirm": {}
+                }
+            }
+        ],
         "rows": [
             {
                 "_key": "1",
