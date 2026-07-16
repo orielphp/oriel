@@ -3,6 +3,7 @@
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Badge;
 use Oriel\Oriel\Schema\Components\Card;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
@@ -40,6 +41,15 @@ function fixtureBuilders(): array
         'nodes/action-link.json' => fn (): Component => Action::make('View the docs')
             ->url('/docs')
             ->openUrlInNewTab(),
+        'nodes/action-group.json' => fn (): Component => ActionGroup::make([
+            Action::make('Send reminder')->action('/oriel-users/remind'),
+            ActionGroup::make([
+                Action::make('Deactivate')
+                    ->action('/oriel-users/deactivate')
+                    ->color('danger')
+                    ->requiresConfirmation(),
+            ])->label('Danger zone'),
+        ]),
         'nodes/badge.json' => fn (): Component => Badge::make('Rendered by @oriel/vue3'),
         'nodes/badge-color.json' => fn (): Component => Badge::make('Overdue')->color('danger'),
         'nodes/checkbox.json' => fn (): Component => Checkbox::make('subscribe')
@@ -59,6 +69,7 @@ function fixtureBuilders(): array
             ->options(['us' => 'United States', 'gb' => 'United Kingdom', 'de' => 'Germany']),
         'nodes/table.json' => fn (): Component => membersTable(),
         'nodes/table-interactive.json' => fn (): Component => interactiveMembersTable(),
+        'nodes/table-grouped-actions.json' => fn (): Component => groupedActionsMembersTable(),
         'nodes/text-color.json' => fn (): Component => Text::make('Last updated just now')->color('gray'),
         'nodes/text-input.json' => fn (): Component => TextInput::make('email')
             ->label('Email address')
@@ -213,6 +224,45 @@ function interactiveMembersTable(): Table
                 ->action('/members/{key}/deactivate')
                 ->color('danger')
                 ->requiresConfirmation(),
+        ])
+        ->defaultSort('name')
+        ->emptyStateHeading('No members yet')
+        ->emptyStateDescription('Members you add will appear here.')
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'Owner'],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'email' => 'grace@example.com', 'role' => 'Admin'],
+            ['_key' => '3', 'name' => 'Katherine Johnson', 'email' => 'katherine@example.com', 'role' => 'Member'],
+        ]);
+}
+
+/**
+ * The grouped counterpart of interactiveMembersTable() (ADR-0015): the same
+ * table with an inline View action beside an action group that collects a plain
+ * action and a "Danger zone" section, proving recordActions mixes actions and
+ * groups and that the {key} placeholder is substituted through a group.
+ */
+function groupedActionsMembersTable(): Table
+{
+    return Table::make('members')
+        ->columns([
+            TextColumn::make('name')->label('Name')->sortable()->searchable(),
+            TextColumn::make('email')->label('Email')->searchable(),
+            TextColumn::make('role')->label('Role'),
+        ])
+        ->filters([
+            SelectFilter::make('role')->options(['owner' => 'Owner', 'admin' => 'Admin', 'member' => 'Member']),
+        ])
+        ->recordActions([
+            Action::make('View')->url('/members/{key}'),
+            ActionGroup::make([
+                Action::make('Send reminder')->action('/members/{key}/remind'),
+                ActionGroup::make([
+                    Action::make('Deactivate')
+                        ->action('/members/{key}/deactivate')
+                        ->color('danger')
+                        ->requiresConfirmation(),
+                ])->label('Danger zone'),
+            ]),
         ])
         ->defaultSort('name')
         ->emptyStateHeading('No members yet')

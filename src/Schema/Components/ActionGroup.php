@@ -1,0 +1,167 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Oriel\Oriel\Schema\Components;
+
+use InvalidArgumentException;
+use Oriel\Oriel\Schema\Component;
+
+/**
+ * A group node (ADR-0015): it collects actions behind one dropdown trigger and
+ * may appear anywhere an action can, including inside a table's recordActions.
+ * Unlike an action it is not a leaf; it carries its actions in children, the
+ * ADR-0002 default slot, as a homogeneous array of Action and nested ActionGroup
+ * nodes.
+ *
+ * Nesting is a labelled section, never a submenu in v1 (D2). A nested group
+ * renders as a labelled section inside the same menu, so nesting is capped at a
+ * top level group plus one section level: a section carries actions only, not a
+ * further group. Emptiness is author misuse and fails fast: an empty group and
+ * an empty section both throw at construction, in the same spirit as the
+ * action's url()/action() guard.
+ */
+final class ActionGroup extends Component
+{
+    /**
+     * The group's own entries. The base tree stores them as children too, but a
+     * typed reference here lets a parent group inspect a section's contents to
+     * enforce the nesting cap.
+     *
+     * @var list<Action|ActionGroup>
+     */
+    private array $actions = [];
+
+    /**
+     * A section suppresses the trigger chrome bag, since a section has no
+     * trigger of its own; the parent group marks its section children.
+     */
+    private bool $isSection = false;
+
+    /**
+     * The array factory mirrors Filament's ActionGroup::make([...]). Each entry
+     * is an ordinary ADR-0008 Action or a nested ActionGroup section, so a group
+     * reuses the whole action vocabulary rather than a parallel one.
+     *
+     * @param  array<Action|ActionGroup>  $actions
+     */
+    public static function make(array $actions = []): static
+    {
+        $group = self::instantiate();
+        $group->schema($actions);
+        $group->configure();
+
+        return $group;
+    }
+
+    /**
+     * The trigger text, rendering a visible ghost text trigger instead of the
+     * default ellipsis icon, its text also becoming the accessible name. On a
+     * nested group the same setter names the section header, since a section has
+     * no trigger of its own; position, not a second method, decides the role.
+     */
+    public function label(string $label): static
+    {
+        return $this->prop('label', $label);
+    }
+
+    /**
+     * Actions travel in the default slot (children). Routing make() through the
+     * base schema() keeps one storage for the tree, and overriding it here means
+     * the group's construction guards run on every entry point rather than only
+     * on make(). Each nested group is a section, so it is marked to suppress its
+     * own trigger chrome.
+     *
+     * @param  array<Action|ActionGroup>  $components
+     */
+    public function schema(array $components): static
+    {
+        $this->assertValidActions($components);
+
+        $this->actions = array_values($components);
+
+        foreach ($this->actions as $component) {
+            if ($component instanceof self) {
+                $component->isSection = true;
+            }
+        }
+
+        return parent::schema($this->actions);
+    }
+
+    /**
+     * The trigger's accessible name is node owned chrome (ADR-0014): resolved
+     * through trans() at serialization and always present on a triggered group,
+     * travelling in a translations bag under openMenu, the same setterless chrome
+     * pattern the table uses. A section has no trigger, so it carries no bag; a
+     * visible text trigger still carries it so the icon and text cases share one
+     * serialization path, and the renderer prefers the visible label when set.
+     *
+     * @return array<string, mixed>
+     */
+    protected function resolveProps(): array
+    {
+        $props = parent::resolveProps();
+
+        if (! $this->isSection) {
+            $props['translations'] = ['openMenu' => (string) trans('oriel::actions.open_menu')];
+        }
+
+        return $props;
+    }
+
+    protected function type(): string
+    {
+        return 'action-group';
+    }
+
+    /**
+     * The construction guards for D2. A group holds at least one entry, each an
+     * Action or a nested ActionGroup section; a section holds actions only, so a
+     * nested group inside a section exceeds the one section level cap and throws.
+     * A section's own emptiness is caught by its own make(), so a group whose
+     * only children are sections always carries content. The element type is
+     * left open so the wrong-type guard below stays a real runtime check rather
+     * than dead code the declared type would rule out.
+     *
+     * @param  array<mixed>  $components
+     */
+    private function assertValidActions(array $components): void
+    {
+        if ($components === []) {
+            throw new InvalidArgumentException('An action group must contain at least one action.');
+        }
+
+        foreach ($components as $component) {
+            if ($component instanceof Action) {
+                continue;
+            }
+
+            if ($component instanceof self) {
+                $component->assertNoNestedGroup();
+
+                continue;
+            }
+
+            throw new InvalidArgumentException(sprintf(
+                'An action group contains only actions and nested groups, but got %s.',
+                get_debug_type($component),
+            ));
+        }
+    }
+
+    /**
+     * A section carries actions only. A group nested inside it would render a
+     * submenu, which v1 does not support, so it is rejected at the one section
+     * level cap. Reading the sibling section's own entries is legal here because
+     * PHP privacy is class scoped, not instance scoped.
+     */
+    private function assertNoNestedGroup(): void
+    {
+        foreach ($this->actions as $action) {
+            if ($action instanceof self) {
+                throw new InvalidArgumentException('An action group nests at most one section level; a section cannot contain another group.');
+            }
+        }
+    }
+}

@@ -38,7 +38,7 @@ final class Table extends Component
     /** @var list<SelectFilter> */
     private array $filters = [];
 
-    /** @var list<Action> */
+    /** @var list<Action|ActionGroup> */
     private array $recordActions = [];
 
     /** @var Builder<covariant Model>|null */
@@ -103,13 +103,14 @@ final class Table extends Component
 
     /**
      * The per row actions (ADR-0012 D4), following Filament's v4 recordActions
-     * name. Each action is an ordinary ADR-0008 Action defined once for the
-     * table; its url() or action() may carry the {key} placeholder, which the
-     * renderer substitutes for each row's key. Only {key} is allowed, so any
-     * other placeholder is rejected here at construction rather than left to
-     * produce a broken link at render.
+     * name. Each entry is an ordinary ADR-0008 Action or an ADR-0015 ActionGroup
+     * defined once for the table; a url() or action() may carry the {key}
+     * placeholder, which the renderer substitutes for each row's key. Only {key}
+     * is allowed, so any other placeholder is rejected here at construction
+     * rather than left to produce a broken link at render, and the check recurses
+     * through a group's children so a grouped action is validated identically.
      *
-     * @param  array<Action>  $actions
+     * @param  array<Action|ActionGroup>  $actions
      */
     public function recordActions(array $actions): static
     {
@@ -263,7 +264,7 @@ final class Table extends Component
 
         if ($this->recordActions !== []) {
             $props['recordActions'] = array_map(
-                static fn (Action $action): array => $action->toNode(),
+                static fn (Action|ActionGroup $action): array => $action->toNode(),
                 $this->recordActions,
             );
         }
@@ -639,9 +640,23 @@ final class Table extends Component
      * than {key} (ADR-0012 D4). The placeholder vocabulary is fixed to the
      * reserved row key, so an unknown placeholder is a construction time error.
      */
-    private function assertOnlyKeyPlaceholder(Action $action): void
+    private function assertOnlyKeyPlaceholder(Action|ActionGroup $action): void
     {
-        $props = $action->toNode()['props'] ?? [];
+        $this->assertNodeUsesOnlyKeyPlaceholder($action->toNode());
+    }
+
+    /**
+     * Walks a serialized action or group node, rejecting any placeholder other
+     * than {key} in a url or action. A group carries its actions in children, so
+     * the walk descends into children to reach a grouped or sectioned action,
+     * validating it identically to a flat one (ADR-0015 D5).
+     *
+     * @param  array<string, mixed>  $node
+     */
+    private function assertNodeUsesOnlyKeyPlaceholder(array $node): void
+    {
+        /** @var array<string, mixed> $props */
+        $props = $node['props'] ?? [];
 
         foreach (['url', 'action'] as $key) {
             $value = $props[$key] ?? null;
@@ -661,6 +676,13 @@ final class Table extends Component
                     ));
                 }
             }
+        }
+
+        /** @var list<array<string, mixed>> $children */
+        $children = $node['children'] ?? [];
+
+        foreach ($children as $child) {
+            $this->assertNodeUsesOnlyKeyPlaceholder($child);
         }
     }
 }
