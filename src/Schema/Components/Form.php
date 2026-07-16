@@ -36,7 +36,7 @@ final class Form extends Component
      */
     public function method(string $method): static
     {
-        return $method === 'post' ? $this : $this->prop('method', $method);
+        return $this->propUnless('method', $method, 'post');
     }
 
     public function id(string $id): static
@@ -73,7 +73,7 @@ final class Form extends Component
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();
-        $props['submitLabel'] ??= (string) trans('oriel::forms.submit');
+        $props['submitLabel'] ??= $this->chrome('forms.submit');
 
         return $props;
     }

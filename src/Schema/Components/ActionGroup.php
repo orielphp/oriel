@@ -100,7 +100,7 @@ final class ActionGroup extends Component
         $props = parent::resolveProps();
 
         if (! $this->isSection) {
-            $props['translations'] = ['openMenu' => (string) trans('oriel::actions.open_menu')];
+            $props['translations'] = ['openMenu' => $this->chrome('actions.open_menu')];
         }
 
         return $props;
