@@ -1,0 +1,380 @@
+# Oriel vs Filament v5: Feature Parity and API Similarity
+
+This document maps Oriel (a pre-1.0, single-maintainer server-driven-UI framework) against current stable Filament v5 (grounded against v5.1.1 and the live 5.x documentation as of 2026-07-17). Parity here is a design compass, not a 1:1 goal: Oriel deliberately trades Filament's Livewire and Blade panel-builder breadth for a decoupled architecture where PHP fluent builders serialize a canonical JSON node tree (wire protocol v1) that a separate Vue 3 renderer consumes over Inertia.js. The purpose of the comparison is to show where Oriel's API intentionally mirrors Filament, where it must diverge because of the SDUI plus Inertia plus Vue substrate, and whether each Filament-like capability is achievable in Oriel or genuinely blocked by that substrate.
+
+## Methodology
+
+Each domain was analyzed independently. Every Filament claim is grounded in Filament's live v5.x documentation (fetched via the context7 MCP against `/websites/filamentphp_5_x` and `/filamentphp/filament` at v5.1.1), not from memory. Where context7 lacked a detail, the official Filament v5 docs were consulted directly. Oriel's surface is drawn from its own inventory, ADRs, and protocol notes. The comparison is deliberately honest about gaps: Oriel's coverage is a thin, faithful slice of Filament in most domains, and the report does not inflate it. For each API the report also judges achievability (yes / partial / no) and names the blocker when one exists.
+
+A recurring root cause explains most divergences. Filament runs on Livewire, which keeps a stateful PHP component instance alive across requests, wired reactively to the DOM by Alpine. Oriel has no persistent server-side component: PHP builds one JSON tree per request, Inertia ships it, and the Vue renderer owns all subsequent client state. Wherever a Filament API assumes that live, request-spanning component (`$get`/`$set`, `$livewire`, `->action(Closure)`, `fillForm()`, lifecycle hooks, live reactivity), Oriel either reshapes the API around stateless round-trips or cannot offer it at all.
+
+## Scorecard
+
+| Domain | Parity | Headline |
+| --- | --- | --- |
+| Schema / layout | Early | Base component API near-identical; Grid, Tabs, Wizard, Fieldset, Flex all absent |
+| Tables: columns | Early | Only TextColumn exists; no Icon/Image/Color/editable/layout columns |
+| Tables: query (filters, sort, search, pagination) | Partial | SelectFilter, sort, global search, pagination present; only one filter type, no QueryBuilder/session persistence |
+| Tables: actions and selection | Strong | Close mirror of Filament naming; one real divergence (bulk actions cannot open a form modal) |
+| Actions and modals | Strong | Common path is near drop-in; closures become POST endpoints, prefill becomes a GET round-trip |
+| Forms: fields | Early | Minimal validated core (TextInput, Textarea, Select, Checkbox, Toggle); no advanced fields, no field-level validation |
+| Notifications | Partial | Flash/toast is a near 1:1 mirror; no database, broadcast, or interactive-action notifications |
+| Pages and panels | Early | Page primitive only; no Panel, Resource, navigation, widgets, tenancy, or global search |
+| API idioms (make/configureUsing/closures) | Strong | Fluent conventions closely ported; `$get`/`$set`/`$livewire` architecturally blocked |
+
+## Schema / layout
+
+| Feature | Filament v5 | Oriel | Status |
+| --- | --- | --- | --- |
+| Base component fluent API (make/schema/visible/hidden/key) | make(), schema()/components(), visible(bool\|Closure), hidden(bool\|Closure), key() on `Filament\Schemas` base Component | make(), schema(array), visible()/hidden(), key(string) on a shared base Component | full |
+| Named/extra slots (header, description, footer) | Typed setters per component (Section::heading()/description()) plus Blade slots | Generic `->slot(name, array)` on base Component; Card::header() as concrete example | partial |
+| Stack / vertical layout with gap | No direct Stack schema equivalent for forms; spacing via Tailwind classes | Stack node with gap(int) as first-class fluent method | oriel-only |
+| Section (bordered group with heading/description) | Section::make($heading)->description()->schema()->collapsible()->collapsed()->columns() | Card node with header(array) named slot only | partial |
+| Grid (responsive column grid) | Grid::make(['sm'=>2,'xl'=>4])->schema() | none | missing |
+| Fieldset (bordered labelled group with own columns) | Fieldset::make('Label')->columns()->schema() | none | missing |
+| Split / Flex (flexbox layout) | Flex::make($schema)->from('md')->grow(bool); Split in Tables\Columns\Layout | none | missing |
+| Tabs | Tabs::make()->tabs([Tab::make()->schema()->columns()]) | none | missing |
+| Wizard | Wizard::make([Step::make()->description()->schema()->columns()]) | none | missing |
+| columnSpan / columnSpanFull / columnOrder | Available on any component in a grid-context parent, supports responsive arrays and 'full' | none | missing |
+| Heading component | No standalone Heading node (Section heading() or a styled TextEntry) | Heading node: make(?content), content(), level(int) | oriel-only |
+| Text / Badge display components | TextEntry / Placeholder; Badge via TextEntry::badge() modifier | Standalone Text and Badge nodes | partial |
+| Collapsible layout state | Section::collapsible()/collapsed(bool\|Closure), can persist via Livewire | none | missing |
+| Component key() plus assertion/targeting | key() feeds assertSchemaComponentExists/Visible/Hidden, Livewire targeting | key(string) exists; no documented assertion helpers | partial |
+
+API similarity. Where Oriel has coverage, the shape is close to identical: `make()`, `schema()`, `visible()`, `hidden()`, and `key()` on a shared base Component mirror Filament's Schemas base component almost method for method. Oriel's generic `->slot(name, array)` is arguably a cleaner generalization of what Filament splits into ad hoc typed setters (`heading()`, `description()`) plus Blade slots, because every visual region the Vue renderer can draw must be pre-declared as a named JSON key at serialize time. The divergence is breadth, not shape: Filament's `columns()`, `columnSpan()`, `columnSpanFull()`, and `columnOrder()` responsive grid system has no counterpart in Oriel, and there is no Grid, Fieldset, Flex, Tabs, or Wizard node at all.
+
+Divergence rationale and achievability.
+
+- Named-slot method vs typed setters. Filament's Blade layer absorbs ad hoc slot content at render time, so its fluent builder gets away with per-component typed methods. Oriel needs a generic `slot()` because the Vue renderer only draws pre-declared named regions. Achievable: yes. Blockers: none. Adopting Filament's convenience methods (Card::heading()) as thin wrappers over the existing `slot()` is straightforward.
+- No Grid / columns() / columnSpan() responsive system. Filament resolves this as CSS-grid-class generation from a PHP config array via Blade and Tailwind. Oriel would need a Vue component consuming the same breakpoint-keyed config plus a columnSpan concern on the base Component. Achievable: yes. Blockers: none architectural, purely unimplemented (needs a Grid PHP node, a span concern, and a Vue grid component).
+- No Tabs / Wizard. Tabs is pure client-side UI state (active tab index) the Vue renderer can own trivially. Wizard's per-step validate-before-advance is the hard part: Filament calls server validation synchronously on the same Livewire instance, whereas every Oriel server validation is an Inertia visit. Achievable: partial. Blockers: Tabs none; Wizard needs either client-side rule duplication or a lightweight non-navigating validation callback Oriel does not yet define.
+- No Flex/Split. Same category as Grid, a pure CSS layout primitive. Achievable: yes. Blockers: none.
+- No collapsible Section state. A client-only collapse is trivial in a Vue SFC; persisting open/closed state across Inertia navigations needs localStorage or the existing effects channel. Achievable: yes. Blockers: none for client-only collapse.
+
+## Tables: columns
+
+| Feature | Filament v5 | Oriel | Status |
+| --- | --- | --- | --- |
+| TextColumn (basic text) | make() with formatStateUsing, date/dateTime/since/time, money/numeric, limit, wrap, tooltip, badge, color, icon, url, action, alignment, weight | make(key) with date(fmt), dateTime(fmt), numeric(decimals, locale) each installing a formatStateUsing closure | partial |
+| IconColumn | IconColumn::make()->boolean(), color-by-state | none | missing |
+| ImageColumn | ImageColumn::make()->circular()->size()->stacked() | none | missing |
+| ColorColumn | ColorColumn::make() color swatch | none | missing |
+| ToggleColumn (editable boolean) | inline switch, wire:model instant update | none | missing |
+| SelectColumn (editable select) | inline dropdown, instant update | none | missing |
+| TextInputColumn (editable text) | inline text input, instant update | none | missing |
+| sortable() | ->sortable(), optional sortable(query: closure) | ->sortable(bool) on Column base | full |
+| searchable() | global plus searchable(isIndividual: true) | ->searchable(bool) flag only | partial |
+| label() | ->label(string) | ->label(string) | full |
+| formatStateUsing() | composable alongside separate badge/color/icon slots | single last-write-wins slot across date/dateTime/numeric | partial |
+| date()/dateTime()/since()/time() | all four plus *Tooltip() variants | date(fmt), dateTime(fmt) only | partial |
+| numeric()/money() | numeric() and money() | numeric() only | partial |
+| limit()/wrap() | truncate and multi-line wrap | none | missing |
+| tooltip() | hover tooltip | none | missing |
+| badge()/color() | pill wrapper and color prop | none | missing |
+| url()/action() (clickable cell) | link or trigger an Action | none | missing |
+| alignment() | alignStart/Center/End | none | missing |
+| toggleable() (user visibility) | show/hide dropdown, persisted | none | missing |
+| summarizers / aggregates | summarize(Sum/Average/Count/Range) | none | missing |
+| Layout columns (Stack/Split/Panel) | responsive column grouping | none | missing |
+| Data source (query vs static records) | records(fn) as alternative to Eloquent | query(Builder) XOR records(array), exclusive-or | full |
+
+API similarity. The methods that do exist are near-identical to Filament: `Column::make(key)`, `->label()`, `->sortable()`, `->searchable()`, and TextColumn's `->date()`/`->dateTime()`/`->numeric()`. This confirms the maintainer is deliberately mirroring Filament naming where the capability is architecturally uncontested. The surface is thin: Oriel ships only TextColumn.
+
+Divergence rationale and achievability.
+
+- Only one column class. Icon/Image/Color are pure display concerns that fit the serialize-then-render model exactly like TextColumn. Achievable: yes. Blockers: none, pure additive work (new Column subclasses emitting a different `type` discriminator plus matching Vue components).
+- Editable columns (Toggle/Select/TextInput). This is the one genuine architectural divergence. Filament relies on `wire:model` pushing a debounced request straight to a live PHP object with no pre-declared action. Oriel has no persistent instance, so an editable cell must be modeled as an explicit action dispatch (onChange fires action X with {recordId, column, value}). Achievable: partial. Blockers: it will always be a discrete request-per-edit model built on the existing action/effects machinery, not true reactive two-way binding.
+- Layout columns (Stack/Split/Panel). Pure composition nodes, same shape as any Oriel node with children. Achievable: yes. Blockers: none.
+- Summarizers/aggregates. In query() mode, aggregate SQL is orthogonal to SDUI. In records() mode, needs a collection-based implementation. Achievable: yes. Blockers: none, just a second code path for records().
+- Per-cell url()/action(). Same primitive as the existing action-group/effects channel applied at finer grain. Achievable: yes. Blockers: none beyond a design decision.
+- toggleable() visibility. UI chrome plus a per-user preference store, comparable to the selection/pagination chrome already shipped. Achievable: yes. Blockers: none.
+- formatStateUsing composability. Filament separates value transform from decoration (badge/color/icon are independent props). Oriel folds date/dateTime/numeric into one last-write-wins slot, a design smell independent of SDUI. Achievable: yes. Blockers: none, a straightforward refactor to separate format from display slots.
+
+## Tables: query (filters, sort, search, pagination)
+
+| Feature | Filament v5 | Oriel | Status |
+| --- | --- | --- | --- |
+| Basic select filter | SelectFilter::make()->options(), optional multiple() | SelectFilter::make()->options()->attribute()->label(), strict equality only | partial |
+| SelectFilter with relationship binding | relationship('author','name')->searchable()->preload() | none (attribute() maps a same-table column only) | missing |
+| Custom Filter with arbitrary query closure | Filter::make()->query(fn (Builder $q) => ...) | none | missing |
+| TernaryFilter (true/false/blank) | nullable()->trueLabel()->falseLabel()->placeholder() | none | missing |
+| QueryBuilder (composable constraint groups) | QueryBuilder::make()->constraints([...]) | none | missing |
+| Filter form layout (columns/schema/placement) | filtersFormColumns(), filtersFormSchema(fn), above/below/dropdown | none, fixed layout | missing |
+| Persist filters/search/sort/page in session | persistFiltersInSession() etc. | none (state lives in the URL query string by design) | missing |
+| Deferred filter application (Apply button) | deferFilters() | none | missing |
+| Column sortable() flag | ->sortable(), optional sortable(query: closure) | ->sortable() consumed by CanSortRecords for ?sort= | partial |
+| Default sort | defaultSort('col', direction:'desc') or closure | defaultSort(column, dir) two-arg form | partial |
+| Global search across searchable columns | any searchable() plus table-level searchable([...]) extra targets | auto-enabled once any column searchable(); ?search= across those columns, no dot-path | partial |
+| Individual per-column search box | searchable(isIndividual: true) | none | missing |
+| Pagination page-size options | paginated([10,25,50,'all'])->defaultPaginationPageOption(25) | perPageOptions([10,25,50])->defaultPerPage(10) via ?per_page= | partial |
+| Pagination request contract | internal Livewire state, not a public query-string API | explicit {page,perPage,total,lastPage} shape via ?page=/?per_page= | oriel-only |
+| Select-all-matching across pages | 'select all' switches to tracking deselected keys | matchingKeys(Request) plus filteredQuery(Request) endpoints | partial |
+
+API similarity. Oriel covers the load-bearing portion with near-identical shapes: `SelectFilter::make()->options()`, `defaultSort(col, dir)`, and `searchable()`. The gap is filter expressiveness: Oriel has exactly one filter type (SelectFilter, strict equality) versus Filament's four families (SelectFilter, TernaryFilter, arbitrary `Filter::query()` closures, and the composable QueryBuilder). Oriel's most fundamental structural divergence here is correct and necessary: because there is no persistent Livewire component to hold live query state, table state must be fully encoded in the request, so `?sort=`, `?search=`, and `?per_page=` are the public wire contract, and select-all-matching is split into explicit `filteredQuery()` and `matchingKeys()` endpoints.
+
+Divergence rationale and achievability.
+
+- Custom Filter::query(closure). Filament's closure captures a live Eloquent builder inside the same request. Oriel serializes only the filter declaration; application happens in a later stateless request. The closure never needs to cross the JSON boundary, only the filter name/value does. Achievable: yes. Blockers: none, pure feature scope.
+- TernaryFilter. A near-superset of SelectFilter with a null/blank sentinel. Achievable: yes. Blockers: none.
+- QueryBuilder. A large self-contained subsystem (recursive constraint tree, operator classes, nested AND/OR UI). Achievable: partial. Blockers: no hard blocker, but a multi-week feature (recursive JSON shape, a Vue editor tree, a PHP constraint library) disproportionate to current bandwidth.
+- Session persistence. Filament serializes component properties into the session via Livewire's lifecycle. Oriel's state is the URL by design, which is the SDUI equivalent (shareable, bookmarkable). Achievable: partial. Blockers: true session persistence is possible as opt-in middleware but cuts against the 'URL is the state' principle.
+- deferFilters(). Livewire already buffers client-side. In Oriel this is a client-side Vue buffering concern (hold pending values, fire one visit on Apply). Achievable: yes. Blockers: none architectural.
+- Relationship-aware filtering/search. Nothing in SDUI forbids whereHas joins; SelectFilter simply supports only same-table attribute() today. Achievable: yes. Blockers: none, additive query-builder work.
+
+## Tables: actions and selection
+
+| Feature | Filament v5 | Oriel | Status |
+| --- | --- | --- | --- |
+| Row-level actions (recordActions) | recordActions([Action\|ActionGroup]) | recordActions([]) with {key} placeholder in url()/action() | full |
+| Toolbar/table-level actions | toolbarActions() and headerActions(), two slots | toolbarActions() only, one slot | partial |
+| Bulk action plus simple action() callback | BulkAction::make()->action(fn(Collection $records)) | BulkAction::make()->action(), post-only | full |
+| Bulk action with modal form (bulk-edit) | ->schema([...])->fillForm()->action(fn($data,$records)) | schema() throws on BulkAction, not supported | missing |
+| Bulk action requiresConfirmation | ->requiresConfirmation() | supported | full |
+| ActionGroup for row actions | ActionGroup::make([...]) inside recordActions() | supported | full |
+| Grouped bulk actions (dropdown/sections) | BulkActionGroup::make([...]) or groupedBulkActions() | render as labelled menu sections | full |
+| Selection enabled by presence of a bulk action | automatic | automatic, implicit from BulkAction presence | full |
+| Force selection without any bulk action | selectable() plus accessSelectedRecords() | none | missing |
+| Selection persists across pagination | internal key tracking | persists by design (ADR-0022) | full |
+| Selection clears on search/filter change | not documented as automatic | clears by explicit design | oriel-only |
+| Select-all-matching across all pages | switches to tracking deselected keys | {mode:'all', deselected:[]} | full |
+| Prevent cross-page select-all | selectCurrentPageOnly() | none | missing |
+| Per-row selectability predicate | checkIfRecordIsSelectableUsing(fn) | none | missing |
+| Deselect records after completion | deselectRecordsAfterCompletion() | none | missing |
+| Per-record authorization in bulk action | authorizeIndividualRecords('ability') | none (write it manually in action()) | missing |
+| Chunked processing of large selections | chunkSelectedRecords(250) plus LazyCollection | none (use Eloquent chunk() manually) | missing |
+
+API similarity. This domain is a close structural mirror. `recordActions()`, `toolbarActions()`, `ActionGroup`, `BulkAction`, and `requiresConfirmation()` match Filament v5 almost verbatim (all three action slots confirmed live in the v5.x docs). Notably, Oriel's select-all-matching wire format (a `mode` plus a deselected-keys list) independently converges on the same efficient design Filament uses internally, which flips from tracking selected keys to tracking deselected keys once 'select all' is clicked.
+
+Divergence rationale and achievability.
+
+- BulkAction cannot open a modal form (url()/schema() throw). This is the single largest functional gap and the one real architectural divergence. Filament's bulk form is a Livewire-rendered schema scoped to the just-selected records. Oriel would have to either bake the schema in before selection exists (impossible if it must read the records) or add a new round-trip request type ('bulk action opened' returns a schema for the current selection) that wire protocol v1 does not define. Achievable: partial. Blockers: no live component to re-render a schema mid-selection.
+- No headerActions() distinct slot. Filament renders two chrome regions; Oriel has one. Achievable: yes. Blockers: none, just a second named slot plus a second Vue render region.
+- authorizeIndividualRecords / chunkSelectedRecords / selectCurrentPageOnly / checkIfRecordIsSelectableUsing / deselectRecordsAfterCompletion. All are convenience sugar over primitives Oriel already has (controller-side authorization, Eloquent chunk(), a client selection store, per-row serialized booleans, a clearSelection response flag). Achievable: yes for all. Blockers: none, additive.
+
+## Actions and modals
+
+| Feature | Filament v5 | Oriel | Status |
+| --- | --- | --- | --- |
+| Basic clickable action (label, url, action, color, disabled) | Action::make()->label()->url()/->action(Closure)->color()->disabled() | Action::make($label)->url() XOR ->action($endpoint)->color()->disabled()->method() | full |
+| Confirmation modal (forbidden with url()) | ->requiresConfirmation() | ->requiresConfirmation(), same restriction | full |
+| Modal heading/description/submit-cancel labels | modalHeading()/modalDescription()/modalSubmitActionLabel()/modalCancelActionLabel() | same four, folded into one 'modal' prop | full |
+| Inline form fields inside the modal | ->schema([...]) backed by a persistent Livewire component | ->schema(array) requires ->action(POST endpoint), submitted as a fresh POST | partial |
+| Modal width via shared tokens | ->modalWidth(Width::FiveExtraLarge) | ->modalWidth(Width enum), same token set | full |
+| Slide-over dialog | ->slideOver() | none | missing |
+| Arbitrary custom modal body | ->modalContent(view(...)) | none, schema()-driven forms only | missing |
+| Extra modal footer actions | ->extraModalFooterActions([...]) | none | missing |
+| Close ancestor modal on nested action | ->cancelParentActions() | not a fluent method (Effect::closeModal/closeAllModals exists to build it) | partial |
+| Disable close-on-backdrop | ->closeModalByClickingAway(false) | none | missing |
+| Group actions into a dropdown | ActionGroup::make([...]) with arbitrary nesting | ActionGroup with one level of nested group-as-section | partial |
+| Prefill form before opening | ->fillForm([...]) / ->mountUsing() in-process | ->prefill(bool\|string\|Closure) triggers a real GET round-trip | partial |
+| Keep-modal-open after submit | CreateAction::createAnother() only | ->keepOpen() generic on any action | oriel-only |
+| Action lifecycle hooks | beforeFormFilled()/afterFormValidated()/before()/after() | none (the handler IS the action) | missing |
+| Automatic success/failure notification | ->successNotification()/successNotificationTitle() | Effect::flashed() called explicitly | partial |
+| Server-instructed client commands | Livewire dispatch plus Notification::send() | Effect channel (openModal/closeModal/closeAllModals/send) on the Inertia response | partial |
+| Open link in a new tab | ->openUrlInNewTab | ->openUrlInNewTab | full |
+
+API similarity. The common path reads as a near drop-in port: `Action::make()`, `requiresConfirmation()`, the four modal-text methods, `modalWidth()` against the identical Width token set, `url()`, `openUrlInNewTab`, `color()`, `disabled()`, and `ActionGroup` as a dropdown container. Two shapes diverge for one root reason. Filament's `Action::action(Closure)` runs against a live component sharing its state; Oriel's `action($endpoint)` is a POST URL to a stateless controller. Likewise `fillForm()`/`mountUsing()` run in-process, while Oriel's `prefill()` is an actual GET fetch. Oriel also separates action identity from label less than Filament: `Action::make($label)` appears to take the label directly, where Filament's `make($name)` is a stable programmatic name and `label()` overrides display.
+
+Divergence rationale and achievability.
+
+- action() as a closure vs a POST endpoint. Filament's closure closes over live component state. Oriel has none, so the handler must be an addressable stateless endpoint. Achievable: partial. Blockers: you can auto-register a route for ergonomics but never close over arbitrary in-request PHP state.
+- fillForm()/mountUsing() vs prefill() GET round-trip. Removing the round-trip would mean embedding every possible prefill payload in the initial load (defeats lazy loading) or a persistent channel Oriel lacks. Achievable: partial. Blockers: the GET fetch is the correct SDUI-shaped answer, just slower.
+- modalContent() arbitrary body. The Vue renderer only knows finite node types; arbitrary server HTML means v-html (styling/SSR/XSS problems) or a purpose-built sanitized-content node. Achievable: partial. Blockers: needs a security-reviewed escape-hatch node.
+- Lifecycle hooks. Filament's hooks exist so multiple things can tap one shared component's mount/validate/save cycle. Oriel's `action()` already is the handler, so before/after are just earlier/later lines. Achievable: no. Blockers: the abstraction has no architectural need in a stateless-endpoint model.
+- Effect channel vs Livewire dispatch. Oriel collapses Filament's several dispatch mechanisms into one typed envelope on the Inertia response. Achievable: yes (already built). Blockers: none; arguably cleaner than Filament's three dispatch variants.
+- ActionGroup nesting depth, slideOver(), extraModalFooterActions(), cancelParentActions() as a method, closeModalByClickingAway(). All not-yet-built on top of existing primitives (the modal prop, the Effect channel, the action-group node). Achievable: yes. Blockers: none.
+
+## Forms: fields
+
+| Feature | Filament v5 | Oriel | Status |
+| --- | --- | --- | --- |
+| TextInput | type variants, prefix/suffix, prefixIcon/suffixIcon, mask(), maxLength/minLength | make(name), name(), helperText, disabled, required, live | partial |
+| Textarea | rows(), cols(), autosize() | Textarea(rows) only | partial |
+| Select (static options) | options(array\|Closure), default() | options(map\|list\|pairs), default() | full |
+| Select searchable/async | searchable(), getSearchResultsUsing(), getOptionLabelUsing() | none | missing |
+| Select multiple() | multiple() array state | none | missing |
+| Select relationship() | relationship(name, titleAttribute, modifyQueryUsing) | none | missing |
+| Select createOptionForm() | nested sub-form modal to create a related record | none | missing |
+| Checkbox | inline(), accepted() | Checkbox (basic) | partial |
+| Toggle | onIcon/offIcon, onColor/offColor | Toggle (basic) | partial |
+| Radio | options(), descriptions(), boolean(), inline() | none | missing |
+| CheckboxList | options(), searchable(), bulkToggleable() | none | missing |
+| DatePicker/DateTimePicker/TimePicker | format(), minDate/maxDate, native() | none | missing |
+| FileUpload | disk(), directory(), multiple(), image(), direct-to-S3 | none | missing |
+| RichEditor | Tiptap WYSIWYG, toolbarButtons() | none | missing |
+| MarkdownEditor | markdown WYSIWYG | none | missing |
+| Repeater | addAction(), reorderable(), collapsible(), min/maxItems | none | missing |
+| Builder | block-based repeater | none | missing |
+| TagsInput | suggestions(), separator() | none | missing |
+| KeyValue | editable key-value pairs | none | missing |
+| ColorPicker | HEX/RGB/HSL with alpha | none | missing |
+| Hidden | dehydrated value with no UI | none | missing |
+| live()/reactive updates | live(onBlur) plus afterStateUpdated with $set/$get, full re-render | live() = Inertia Precognition on-blur validation only | partial |
+| disabled() | disabled(bool\|Closure) | disabled(bool\|Closure) | partial |
+| required() | also auto-derives a Laravel validation rule | UI-only asterisk; requirement enforced in FormRequest | partial |
+| helperText() | helperText(string\|Closure) | helperText | full |
+| default() | default(mixed\|Closure) | Select has default(); not confirmed on all fields | partial |
+| rules()/validationAttribute() | attaches Laravel Rule objects to the field | none, validation lives in FormRequest | missing |
+| dehydrated()/dehydrateStateUsing() | controls state at save time | none, handled controller-side | missing |
+| visible()/hidden() | conditional via bool or Closure with $get | none | missing |
+| columnSpan()/layout grouping | columnSpan(), columnSpanFull(), Grid/Section | none | missing |
+| Form container | Schema bound to a Livewire $data, wire:submit | Form::make(action) with action/method/id/submitLabel/resetOnSuccess | partial |
+
+API similarity. Oriel covers a genuinely minimal slice (TextInput, Textarea, Select with static options, Checkbox, Toggle), sharing Filament's exact static-factory fluent-builder convention (`::make(name)` then chained methods). Beyond that shape the two diverge sharply, for one root reason: Filament's fields are live objects inside a persistent Livewire component that can be interrogated and mutated across unlimited round-trips, so it layers cross-field reactivity (`afterStateUpdated`, `$get`/`$set`, `visible(Closure)`), validation ownership (`rules()`, `dehydrateStateUsing()`), and relationship-aware options (`relationship()`, `createOptionForm()`) directly onto the field. Oriel's fields are serialized once per visit and deliberately keep the Laravel FormRequest as the sole validation authority, so `live()` is consciously scoped to an on-blur Precognition check, not a general reactivity primitive.
+
+Divergence rationale and achievability.
+
+- live() semantics. Exact Filament semantics (PHP closures with server access at typing time) cannot be replicated without a persistent component. A declarative 'when X changes patch Y' rules engine evaluated client-side is architecturally consistent but unbuilt. Achievable: partial. Blockers: a live server object to consult, or a new Vue rules engine.
+- Select relationship()/createOptionForm(). Async/searchable options are achievable (a searchable() flag serializing an endpoint, Vue firing debounced requests). createOptionForm() needs new modal-to-field wiring to merge a created record's id back into parent state. Achievable: partial. Blockers: none for async options; createOptionForm is a nontrivial net-new feature.
+- Field-level rules()/dehydrateStateUsing(). A deliberate design choice, not a blocker: Oriel treats FormRequest as the single source of truth to avoid two sources of truth. Achievable: yes. Blockers: none architectural; full rules() parity is declined by design to avoid duplication.
+- visible()/hidden() conditional fields. Static visible(bool) is trivial; dynamic visible(fn ($get)) needs a serializable expression the Vue side can evaluate (no PHP closures cross Inertia) or a per-keystroke round-trip. Achievable: partial. Blockers: the declarative-expression path is buildable, the round-trip path conflicts with low-chatter design.
+- Advanced field types. Most (DatePicker, TagsInput, KeyValue, Radio, CheckboxList, ColorPicker) are a new Vue leaf plus a PHP builder. FileUpload needs binary-transport plumbing the JSON protocol does not carry. Repeater/Builder need a recursive, variable-length node representation with index-stable validation-error mapping. Achievable: yes for leaves, partial-to-hard for FileUpload and Repeater. Blockers: none for leaves; new upload plumbing and a recursive node shape respectively.
+
+## Notifications
+
+| Feature | Filament v5 | Oriel | Status |
+| --- | --- | --- | --- |
+| Flash/toast (title, body, status, duration) | Notification::make()->title()->body()->success()/danger()/warning()/info()->duration()->send() | same fluent chain, flashed to oriel::notifications, shared via Inertia prop, rendered by vue-sonner | full |
+| Persistent / non-dismissing | ->persistent() | duration() only, no first-class persistent() | partial |
+| Custom icon | ->icon('heroicon-o-...') | none, implicit status-driven icon | missing |
+| Icon color | ->iconColor() | none | missing |
+| Custom/predictable ID | Notification::make('greeting') | id generated, in toArray(), no close-by-id API back to PHP | partial |
+| Notification actions (buttons) | ->actions([Action::make()->button()->url()/->markAsRead()]) | none | missing |
+| Database notifications (bell, unread, mark read) | sendToDatabase(), Panel::databaseNotifications() | none, ephemeral flash only | missing |
+| Real-time / broadcast (websockets) | broadcast(), Echo plus Pusher/Reverb | none | missing |
+| Global default configuration | not surfaced at Notification::make() level | configureUsing() macro for app-wide defaults | oriel-only |
+| Delivery independent of request lifecycle | full Laravel Notification integration (via(), toMail(), queueable, Notifiable) | none, standalone value object, send() to current session only | missing |
+
+API similarity. For basic flash/toast, Oriel is a near 1:1 mirror. `Notification::make()->title()->body()->success()/warning()/danger()/info()->duration()->send()` reads almost identically in both, and both use a session-flash transport under the hood (Filament for Livewire/Alpine to render, Oriel flashed to a named channel that the service provider shares as an Inertia prop for vue-sonner). The shapes diverge where Oriel exposes an explicit public `toArray()` wire contract (`{id, title, body?, status?, duration?}`) that Filament does not surface at this level, and where Filament integrates with Laravel's broader Notification ecosystem (channels, Notifiable) that Oriel has no counterpart for.
+
+Divergence rationale and achievability.
+
+- No notification actions. Filament's actions reuse the same Action class and trigger via wire:click. A flashed Oriel notification is a bare session value, not a schema node, so it has no slot to embed an action node or channel to re-invoke a PHP action. Achievable: partial. Blockers: needs deliberate new plumbing to let a non-schema-node value participate in the action-dispatch protocol.
+- No database notifications. Filament leans on Laravel's notifications table plus Livewire polling/Echo for a live bell. Oriel would need a table, a sendToDatabase()-style writer, and a bell Vue component fetching via Inertia partial-reload poll or a JSON endpoint. Achievable: yes. Blockers: none, purely unbuilt.
+- No broadcast/real-time. Filament assumes a long-lived Livewire component on an Echo channel. Oriel's Vue app is hydrated fresh per visit, so a server-pushed event needs an independent, page-lifecycle-agnostic websocket client. Achievable: partial. Blockers: real ongoing architectural surface (connection/auth/reconnection across route changes) rather than a field addition.
+- No icon()/iconColor() and no persistent(). Not architectural. icon/iconColor are just missing toArray() fields, and persistent() is a duration sentinel. Achievable: yes for both. Blockers: none.
+
+## Pages and panels
+
+| Feature | Filament v5 | Oriel | Status |
+| --- | --- | --- | --- |
+| Basic page definition | extends Pages\Page; content(Schema): Schema wraps form/infolist | abstract Page; content(): array, auto-wrapped in Stack::make()->gap(6) | partial |
+| Page title convention | static $title / getTitle() humanized fallback | static $title / getTitle() falls back to Str::headline(class_basename) | full |
+| Routing/binding | owned by Panel, pages auto-registered via getPages() | plain Route::get('/x', XPage::class) invokable controller | partial |
+| Custom Blade/view escape hatch | $view override to raw Blade | extraProps() adds Inertia data; no template escape hatch (no Blade layer) | partial |
+| Resources (List/Create/Edit/View scaffolding) | abstract Resource with form()/table()/infolist()/getPages() | none, hand-built per screen | missing |
+| RelationManagers | nested relation CRUD tables on a parent page | none | missing |
+| Panel builder (multi-panel) | Panel::make()->id()->path()->resources()->pages()->widgets() | none | missing |
+| Navigation/sidebar | $navigationLabel/$navigationIcon/$navigationSort plus NavigationBuilder | none | missing |
+| Dashboard + Widgets | Dashboard page plus StatsOverview/Chart/Table widgets | none | missing |
+| Multi-tenancy | Panel::tenant() plus FilamentUser/HasTenants | none | missing |
+| Authorization / roles | FilamentUser::canAccessPanel() plus auto-detected Laravel Model Policies per Resource (and Action::authorize('ability') for individual actions) | none, standard Laravel middleware/policies | missing |
+| Global search | cross-Resource command palette | none | missing |
+| User menu / plugins | Panel::userMenuItems(), plugins([...]) | none | missing |
+
+API similarity. Oriel and Filament agree only at the atomic level: both define a page as a class exposing a `content()`-style method that declaratively composes children, and both fall back to a humanized class name for the title. Everything Filament builds above that atom (the Panel builder, Resources plus RelationManagers, navigation, Dashboard plus Widgets, global search, the user-menu and plugin ecosystem) is absent from Oriel today. Oriel binds a page as a plain invokable controller on a normal Laravel route (`__invoke(Request)`), then calls `Inertia::render()` with the serialized node tree; there is no Panel that owns a URL namespace, auth guard, or app shell.
+
+Divergence rationale and achievability.
+
+- Panel builder / app shell. Filament's Panel gives Livewire and Blade a PHP-owned stateful shell (layout, sidebar, auth context) across full-page component swaps. Inertia's persistent Vue layout and client router already own that job on the frontend, so a faithful Panel port would duplicate responsibility across the PHP/Vue boundary. Achievable: partial. Blockers: a thin routing-sugar registry is fine; replicating Filament's full Panel grows a competing app-shell the SDUI split is designed to avoid.
+- Resources plus RelationManagers. Not architectural, just unbuilt. A ResourceBuilder generating four Page subclasses wired to routes and backed by existing Table/Form builders is pure PHP composition. RelationManagers need a nested-table node type (additive). Achievable: yes. Blockers: none specific to SDUI.
+- Dashboard plus Widgets. A widget is a reusable component subtree; a WidgetPage plus stat/chart/table node types is additive. Achievable: yes. Blockers: none.
+- Navigation/sidebar. Genuinely in tension with the split: sidebar chrome is persistent shell state that naturally lives in the Vue layout, not in PHP nodes re-sent per request. Achievable: partial. Blockers: adding a NavigationItem node re-introduces a PHP-owned global shell the minimalist Page design has avoided.
+- Multi-tenancy. Filament's one-line ->tenant() requires a Panel that owns a URL namespace to retroactively scope every route. Oriel has plain routes, so tenancy is achievable per app with standard Laravel (route-model-binding, global scopes, middleware) but not with Filament's framework-owned ergonomics. Achievable: partial. Blockers: no Panel to own routing.
+- Authorization. Filament v5 does not use a per-Resource authorize() builder; it auto-detects standard Laravel Model Policies (viewAny, view, create, update, delete, and so on) and scopes the fluent authorize('ability') to individual Actions. Oriel reaches the same outcome with those same policies plus route middleware on the developer's routes, so this is a naming and wiring difference, not a capability gap. Achievable: yes. Blockers: none.
+- Global search. Needs a Resource-like registry of searchable models before it can enumerate anything. Achievable: partial. Blockers: an upstream dependency on building the Resource abstraction first.
+
+## API idioms (make / configureUsing / closures)
+
+| Feature | Filament v5 | Oriel | Status |
+| --- | --- | --- | --- |
+| Fluent ::make() static factory | universal across Actions, Forms, Tables, Schemas, Widgets | Component::make(), same idiom | full |
+| configureUsing() global per-type defaults | static configureUsing(Closure) per class in a provider boot() | Configurable trait: configureUsing(Closure)/flushConfiguration() | full |
+| visible()/hidden() with Closures | visible(fn) / hidden(bool\|Closure) plus hiddenOn/visibleOn(Operation) | visible()/hidden() with Closures; Operation-enum sugar not confirmed | partial |
+| Closure utility injection (reflection param resolution) | named/typed params ($get, $set, $record, $livewire, $state) resolved by reflection | EvaluatesClosures::evaluate(): named arg -> type -> container -> default -> null | partial |
+| $get/$set live reactive field access | Get/Set objects backed by persistent Livewire state | none, no persistent server component to back it | missing |
+| $livewire full component injection | injects the entire stateful component instance | none, architecturally blocked | missing |
+| Serialization-time / build-time closure evaluation | implicit in Livewire's render cycle, possibly many times per page | ADR-0017: explicit serialization-time evaluation, once per build | full |
+| Localization of chrome/labels | trans()/__() throughout | chrome() -> trans('oriel::...') with English fallback | full |
+| Theming / design tokens | Tailwind theming, CSS custom properties, palette config | single-import CSS entry, palette (ADR-0010) | full |
+| mountUsing / before-after lifecycle hooks | fire across a continuous Livewire lifecycle | only build-time and round-trip hook points exist | partial |
+| Trait composition (HasLabel etc.) | trait-based mixins across component classes | HasLabel/HasPlaceholder traits explicitly composed | full |
+
+API similarity. On the surface this is a close, deliberate port of Filament's most portable conventions: the `::make()` fluent factory, the `configureUsing()` global-default pattern, `visible()`/`hidden()` closures, and, most notably, Filament's reflection-based utility injection, which Oriel reproduces almost verbatim in `EvaluatesClosures::evaluate()` (named arg, then type match, then container, then declared default, then null). ADR-0017's explicit serialization-time evaluation is arguably a more disciplined version of what Filament does implicitly during Blade's render cycle.
+
+Divergence rationale and achievability.
+
+- $get/$set live reactive field access. Filament's Get/Set are backed by a persistent Livewire instance queried and mutated mid-request. Oriel could offer a build-time Get-like helper that reads already-serialized sibling values from the current tree, but a true $set that pushes into a rendered Vue tree without a round-trip is blocked. Achievable: partial. Blockers: no live server object per session; a real $set must go through a fresh Inertia request or a client-only Vue store, a different mechanism.
+- $livewire full-component injection. Requires a durable, request-spanning server object (Livewire's core mechanism). Achievable: no. Blockers: Oriel is stateless-per-request on the PHP side by design; providing this would mean adopting Livewire itself.
+- Operation-enum sugar (hiddenOn/visibleOn) and continuous-lifecycle hooks. Convenience wrappers, not blockers. Oriel could add an Operation enum plus hiddenOn()/visibleOn() over the existing evaluate() machinery, and it already supports build-time and post-round-trip hook points. Achievable: yes for the sugar. Blockers: none; only mid-stream in-page lifecycle hooks are impossible because no continuous page load exists server-side.
+
+## Intentional divergences and why
+
+The following are deliberate architectural choices, not backlog gaps. They follow from Oriel being SDUI plus Inertia plus Vue rather than Livewire plus Blade, and in several cases Oriel's answer is arguably cleaner than Filament's.
+
+- State lives in the URL, not a session-bound component. Because there is no persistent Livewire instance, table state is fully encoded in `?sort=`, `?search=`, and `?per_page=`, which are the public wire contract. This yields shareable, bookmarkable links for free and is the SDUI equivalent of Filament's session persistence. The trade-off (a bare URL resets to defaults) is accepted by design.
+- `action()` is a POST endpoint, not a closure. With no live component to close over, running server code on click means pointing at an addressable stateless handler. The handler is the single point of control, so `before`/`after` lifecycle hooks are just sequential code rather than framework hooks.
+- `prefill()` is an explicit GET round-trip, not in-process `fillForm()`. Getting server data into a modal before it opens requires a network fetch when the trigger lives in a separately rendered Vue tree. Embedding all prefill payloads up front would defeat lazy loading.
+- The Effect channel unifies Filament's several dispatch mechanisms. `openModal`/`closeModal`/`closeAllModals`/`flashed`/`send` ride along as one typed envelope on the Inertia response, replacing Livewire's dispatch, dispatchSelf, dispatchTo, and Notification::send() with a single primitive.
+- Validation lives in the FormRequest, not on the field. Keeping the field builder purely presentational avoids two competing sources of truth. `required()` and `live()` are documented as UI-only affordances with the FormRequest as the authority.
+- Serialization-time closure evaluation (ADR-0017). Closures are evaluated exactly once per PHP build into the JSON tree, a deliberate, documented contract rather than Blade's implicit, potentially-repeated render-time evaluation.
+- No PHP-side Panel or navigation shell. The persistent app shell (layout, router, sidebar state) is owned by the Vue layer via Inertia's persistent layouts, so mirroring Filament's Panel would duplicate responsibility across the boundary.
+- `slot()` as a generic named-region primitive. Rather than per-component typed setters plus Blade slots, Oriel exposes one generic `slot(name, array)` because every drawable region must be a pre-declared JSON key.
+- Oriel ahead of Filament in two small places: `keepOpen()` generalizes Filament's CreateAction-only 'create another' to any action, and `Notification::make()` applies a global `configureUsing()` default hook Filament does not document at that level.
+
+## Achievable Filament-like APIs (roadmap candidates)
+
+These have no SDUI/Inertia blocker. They are additive PHP and Vue work, gated by single-maintainer bandwidth.
+
+| API | Domain | Achievability | Note |
+| --- | --- | --- | --- |
+| Grid, Fieldset, Flex/Split nodes plus columnSpan/columnSpanFull/columnOrder | schema-layout | yes | Vue resolves a breakpoint config the way Blade resolves Tailwind classes |
+| Tabs node | schema-layout | yes | Pure client-side active-tab state |
+| Collapsible Section state | schema-layout | yes | Client-only trivial; cross-visit persistence via localStorage or effects channel |
+| Typed slot convenience wrappers (Card::heading/description) | schema-layout | yes | Thin wrappers over existing slot() |
+| IconColumn, ImageColumn, ColorColumn | tables-columns | yes | New Column subclasses plus Vue components |
+| Layout columns (Stack/Split/Panel) | tables-columns | yes | Container nodes, same shape as existing children |
+| Summarizers/aggregates | tables-columns | yes | SQL in query() mode; collection path for records() |
+| Per-cell url()/action() | tables-columns | yes | Reuse action-group/effects machinery |
+| toggleable() column visibility | tables-columns | yes | Preference store plus dropdown, like existing chrome |
+| Separate format vs badge/color/icon slots | tables-columns | yes | Refactor of the single formatStateUsing slot |
+| Custom Filter::query(), TernaryFilter | tables-query | yes | Only name/value cross the JSON boundary |
+| deferFilters() Apply button | tables-query | yes | Client-side buffering |
+| Relationship-aware filter/search | tables-query | yes | whereHas in filteredQuery() |
+| headerActions() second slot | tables-actions | yes | Second named slot plus render region |
+| selectCurrentPageOnly / checkIfRecordIsSelectableUsing / deselectRecordsAfterCompletion / authorizeIndividualRecords / chunkSelectedRecords | tables-actions | yes | Sugar over existing primitives |
+| slideOver(), extraModalFooterActions(), cancelParentActions(), closeModalByClickingAway(), deeper ActionGroup nesting | actions-modals | yes | Built on the modal prop and Effect channel |
+| Searchable/async Select options | forms-fields | yes | searchable() flag serializing an endpoint |
+| Static visible()/hidden() on fields; most leaf field types (DatePicker, TagsInput, KeyValue, Radio, CheckboxList, ColorPicker) | forms-fields | yes | New Vue leaf plus PHP builder |
+| Database notifications, icon()/iconColor(), persistent() | notifications | yes | Table plus writer plus bell component; toArray() fields |
+| Resources (List/Create/Edit/View), Dashboard + Widgets, authorization sugar | pages-panels | yes | Pure PHP composition over existing Table/Form builders |
+| Operation-enum sugar (hiddenOn/visibleOn) | api-idioms | yes | Over the existing evaluate() machinery |
+
+## Technically constrained by SDUI
+
+These either cannot be ported faithfully or require materially different mechanisms and trade-offs.
+
+| API | Domain | Achievability | Constraint |
+| --- | --- | --- | --- |
+| Editable columns (Toggle/Select/TextInput) | tables-columns | partial | No wire:model two-way binding; must be a discrete request-per-edit action dispatch |
+| Bulk action with modal form | tables-actions | partial | Needs a new 'bulk action opened' round-trip type to fetch a schema for the current selection |
+| Wizard per-step validate-before-advance | schema-layout | partial | No synchronous same-instance validation; either client-side rule duplication or an Inertia round-trip per step |
+| QueryBuilder constraint trees | tables-query | partial | No blocker, but a large recursive PHP+Vue subsystem, out of proportion to current scope |
+| Session-persisted filters/search/sort/page | tables-query | partial | Possible as opt-in middleware but cuts against the 'URL is the state' design |
+| action() as a closure; fillForm()/mountUsing() in-process | actions-modals | partial | No live component to close over; becomes a POST endpoint and a GET prefill fetch |
+| modalContent() arbitrary body | actions-modals | partial | Needs a security-reviewed sanitized-content node; the Vue renderer knows only finite node types |
+| Action lifecycle hooks (before/after/beforeFormFilled) | actions-modals | no | No shared component lifecycle to tap; the handler already is the single control point |
+| live() cross-field reactivity ($get/$set on fields, afterStateUpdated) | forms-fields | partial | Needs a client-side declarative rules engine (buildable) or a stateful server component (contradicts SDUI) |
+| Select createOptionForm() | forms-fields | partial | Needs new modal-to-field wiring to merge a created record id back into parent state |
+| FileUpload | forms-fields | partial | Needs binary-transport plumbing the JSON-node protocol does not carry |
+| Repeater / Builder | forms-fields | partial | Needs a recursive, variable-length node shape with index-stable validation-error mapping |
+| Notification actions (interactive buttons) | notifications | partial | A flashed non-schema-node value has no slot in the action-dispatch protocol |
+| Broadcast / real-time notifications | notifications | partial | Needs a persistent websocket client living outside the Inertia page lifecycle |
+| Panel builder / navigation shell / multi-tenancy | pages-panels | partial | Re-introduces a PHP-owned app shell that Inertia's persistent Vue layout already owns |
+| Global search | pages-panels | partial | Upstream dependency: needs a Resource-like registry of searchable models first |
+| $get/$set live handles | api-idioms | partial | A build-time read helper is possible; a live $set requires a round-trip or a client store |
+| $livewire full-component injection | api-idioms | no | Requires a durable request-spanning server object, i.e. adopting Livewire |
+
+## Closing: the biggest gaps as roadmap
+
+Three gaps dominate, and all three are roadmap items rather than architectural dead ends. First, the entire panel layer (Panels, Resources, RelationManagers, navigation, Dashboard/Widgets, global search) is absent; Oriel ships only the lean Page primitive and leaves everything above the single-page level to plain Laravel. Most of this is pure PHP composition over the Table/Form/Action builders Oriel already has, with only navigation and multi-tenancy touching the PHP/Vue ownership boundary in a way that warrants a deliberate design decision. Second, form field breadth is minimal: five field types today versus Filament's full catalogue, with DatePicker, TagsInput, KeyValue, Radio, CheckboxList, and ColorPicker being straightforward Vue-leaf additions, and FileUpload and Repeater the only entries that need genuinely new protocol plumbing. Third, column type breadth is similarly thin: only TextColumn exists, so Icon, Image, Color, editable, and layout columns are the obvious next wave, all additive except editable columns, which must take the request-per-edit shape rather than Filament's live binding. Read together, Oriel is best understood as an intentionally small, validated core that mirrors Filament's API where the substrate allows and reshapes it where SDUI forces a different mechanism, not as a stalled parity attempt.

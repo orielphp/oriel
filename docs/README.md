@@ -60,6 +60,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 ## About these docs
 
 - [Documentation style guide](STYLE.md)
+- [Filament parity and API comparison](filament-parity.md)
 - [Architecture decision records](adr/README.md)
 
 The architecture decision records explain why Oriel is built the way it is. These pages explain how to use what those decisions produced, and each links the record behind it.
