@@ -115,6 +115,10 @@ The table's sort, page, and page size live in the URL query string, following th
 
 Only a column marked `sortable()` may be sorted, and a sort naming any other column is ignored rather than applied, so a hand edited URL can never sort by a column you did not offer. The page and the page size are held within the bounds the table declares.
 
+## Acting on rows
+
+A table can carry actions as well as columns. A row action sits on each row and acts on that one record; see [Row actions](04-row-actions.md). A toolbar action sits above the table: a bulk action acts on the rows a reader selects, and a plain action, such as a create button, is always available. Both are registered with `toolbarActions()`; see [Bulk actions](05-bulk-actions.md).
+
 Design rationale: [ADR-0011 Tables](../adr/0011-tables.md), [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md), and [ADR-0002 Wire protocol](../adr/0002-wire-protocol-v1.md).
 
-Related pages: [Columns](02-columns.md), [Rendering schemas](../03-rendering-schemas.md).
+Related pages: [Columns](02-columns.md), [Row actions](04-row-actions.md), [Bulk actions](05-bulk-actions.md), [Rendering schemas](../03-rendering-schemas.md).
