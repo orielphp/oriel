@@ -67,6 +67,15 @@ it('rejects a {key} placeholder in a grouped toolbar action', function () {
     ]);
 })->throws(InvalidArgumentException::class, 'cannot use the {key} placeholder');
 
+it('rejects a placeholder in a toolbar action modal prefill url', function () {
+    bulkActionsTableNode([
+        Action::make('Edit')
+            ->action('/users/edit')
+            ->schema([TextInput::make('name')])
+            ->prefill('/users/{key}/edit'),
+    ]);
+})->throws(InvalidArgumentException::class, 'cannot use the {key} placeholder');
+
 it('pulls the selection chrome into translations when a bulk action exists', function () {
     $node = bulkActionsTableNode([BulkAction::make('Deactivate')->action('/users/deactivate')]);
 

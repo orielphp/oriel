@@ -52,9 +52,9 @@ trait HasRecordActions
 
     /**
      * Walks a serialized action or group node, rejecting any placeholder other
-     * than {key} in a url or action. A group carries its actions in children, so
-     * the walk descends into children to reach a grouped or sectioned action,
-     * validating it identically to a flat one (ADR-0015 D5).
+     * than {key} in a url, action, or modal prefill. A group carries its actions
+     * in children, so the walk descends into children to reach a grouped or
+     * sectioned action, validating it identically to a flat one (ADR-0015 D5).
      *
      * @param  array<string, mixed>  $node
      */
@@ -63,13 +63,25 @@ trait HasRecordActions
         /** @var array<string, mixed> $props */
         $props = $node['props'] ?? [];
 
+        $candidates = [];
+
         foreach (['url', 'action'] as $key) {
-            $value = $props[$key] ?? null;
-
-            if (! is_string($value)) {
-                continue;
+            if (is_string($props[$key] ?? null)) {
+                $candidates[] = $props[$key];
             }
+        }
 
+        $modal = $props['modal'] ?? null;
+
+        if (is_object($modal)) {
+            $prefill = ((array) $modal)['prefill'] ?? null;
+
+            if (is_string($prefill)) {
+                $candidates[] = $prefill;
+            }
+        }
+
+        foreach ($candidates as $value) {
             preg_match_all('/\{(\w+)\}/', $value, $matches);
 
             foreach ($matches[1] as $token) {

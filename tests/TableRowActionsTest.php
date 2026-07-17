@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Table;
 
 it('emits record actions as serialized action nodes carrying the key placeholder', function () {
@@ -29,6 +30,32 @@ it('rejects a row action placeholder other than key at registration', function (
     Table::make('members')
         ->columns([TextColumn::make('name')])
         ->recordActions([Action::make('View')->url('/members/{id}')]);
+})->throws(InvalidArgumentException::class);
+
+it('accepts a {key} placeholder in a record action modal prefill url', function () {
+    $node = Table::make('members')
+        ->columns([TextColumn::make('name')])
+        ->recordActions([
+            Action::make('Edit')
+                ->action('/members/{key}/edit')
+                ->schema([TextInput::make('name')])
+                ->prefill('/members/{key}/edit'),
+        ])
+        ->records([['_key' => '1', 'name' => 'Ada']])
+        ->toNode();
+
+    expect($node['props']['recordActions'][0]['props']['modal']->prefill)->toBe('/members/{key}/edit');
+});
+
+it('rejects a non-key placeholder in a record action modal prefill url', function () {
+    Table::make('members')
+        ->columns([TextColumn::make('name')])
+        ->recordActions([
+            Action::make('Edit')
+                ->action('/members/{key}/edit')
+                ->schema([TextInput::make('name')])
+                ->prefill('/members/{id}/edit'),
+        ]);
 })->throws(InvalidArgumentException::class);
 
 it('accepts a row action url with no placeholder', function () {
