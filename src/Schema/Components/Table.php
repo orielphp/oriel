@@ -18,6 +18,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasFilters;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasQuery;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordActions;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordUrl;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasToolbarActions;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
@@ -52,6 +53,7 @@ final class Table extends Component
     use HasQuery;
     use HasRecordActions;
     use HasRecordUrl;
+    use HasToolbarActions;
 
     private string $id = '';
 
@@ -138,6 +140,24 @@ final class Table extends Component
             }
         }
 
+        // The toolbar actions (ADR-0019): a mix of plain actions, bulk actions,
+        // and groups, serialized in document order like recordActions. The
+        // renderer tells a bulk-action node from an action node by its type and
+        // injects the selection column when it finds a bulk one.
+        if ($this->toolbarActions !== []) {
+            $visibleToolbarActions = array_values(array_filter(
+                $this->toolbarActions,
+                static fn (Action|ActionGroup $action): bool => $action->isVisible(),
+            ));
+
+            if ($visibleToolbarActions !== []) {
+                $props['toolbarActions'] = array_map(
+                    static fn (Action|ActionGroup $action): array => $action->toNode(),
+                    $visibleToolbarActions,
+                );
+            }
+        }
+
         // Evaluated once, table level, with no record: an ordinary additive
         // prop, not part of the reserved row-level _key/_url pair (ADR-0017 D5).
         if ((bool) $this->evaluate($this->openRecordUrlInNewTab)) {
@@ -208,6 +228,16 @@ final class Table extends Component
 
         if ($this->recordActions !== []) {
             $translations['actions'] = $this->chrome('tables.actions');
+        }
+
+        // The selection chrome rides a bulk action (ADR-0019 D6): the count
+        // template is interpolated client side, since the server cannot see a
+        // count that exists only after a client selection.
+        if ($this->hasBulkAction()) {
+            $translations['selectedCount'] = $this->chrome('tables.selected_count');
+            $translations['clearSelection'] = $this->chrome('tables.clear_selection');
+            $translations['selectRow'] = $this->chrome('tables.select_row');
+            $translations['selectPage'] = $this->chrome('tables.select_page');
         }
 
         return $translations;

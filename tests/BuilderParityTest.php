@@ -7,6 +7,7 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Badge;
+use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Card;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -83,6 +84,7 @@ function fixtureBuilders(): array
         'nodes/table-interactive.json' => fn (): Component => interactiveMembersTable(),
         'nodes/table-grouped-actions.json' => fn (): Component => groupedActionsMembersTable(),
         'nodes/table-record-url.json' => fn (): Component => recordUrlMembersTable(),
+        'nodes/table-bulk-actions.json' => fn (): Component => bulkActionsMembersTable(),
         'nodes/text-color.json' => fn (): Component => Text::make('Last updated just now')->color('gray'),
         'nodes/text-input.json' => fn (): Component => TextInput::make('email')
             ->label('Email address')
@@ -310,6 +312,50 @@ function recordUrlMembersTable(): Table
         ->records([
             ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'owner'],
             ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'admin'],
+        ]);
+}
+
+/**
+ * The bulk actions counterpart (ADR-0019): the members table with a toolbar that
+ * mixes a plain "New member" modal-form action, always visible in the right
+ * slot, with a "Deactivate selected" bulk action that posts the selected keys.
+ * The bulk action pulls the selection chrome (the count template, clear, and the
+ * checkbox aria labels) into the translations bag. It stays records-based so it
+ * serializes deterministically.
+ */
+function bulkActionsMembersTable(): Table
+{
+    return Table::make('members')
+        ->columns([
+            TextColumn::make('name')->label('Name')->sortable(),
+            TextColumn::make('email')->label('Email'),
+            TextColumn::make('role')->label('Role'),
+        ])
+        ->toolbarActions([
+            Action::make('New member')
+                ->action('/members')
+                ->modalHeading('New member')
+                ->schema([
+                    TextInput::make('name')->label('Name')->required(),
+                    TextInput::make('email')->label('Email')->required(),
+                    Select::make('role')->label('Role')->options(['member' => 'Member', 'admin' => 'Admin']),
+                ]),
+            BulkAction::make('Deactivate selected')
+                ->action('/members/deactivate')
+                ->color('danger')
+                ->requiresConfirmation()
+                ->modalHeading('Deactivate selected members?')
+                ->modalDescription('This deactivates the :count selected members and cannot be undone.')
+                ->modalSubmitActionLabel('Deactivate')
+                ->modalCancelActionLabel('Keep active'),
+        ])
+        ->defaultSort('name')
+        ->emptyStateHeading('No members yet')
+        ->emptyStateDescription('Members you add will appear here.')
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'Owner'],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'email' => 'grace@example.com', 'role' => 'Admin'],
+            ['_key' => '3', 'name' => 'Katherine Johnson', 'email' => 'katherine@example.com', 'role' => 'Member'],
         ]);
 }
 
