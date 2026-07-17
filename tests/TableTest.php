@@ -112,7 +112,13 @@ it('omits rows and sort when empty but always carries the translated defaults', 
                 'perPageOptions' => [10, 25, 50],
             ],
             'emptyStateHeading' => 'No records',
-            'translations' => ['perPage' => 'Rows per page'],
+            'translations' => [
+                'perPage' => 'Rows per page',
+                'paginationPrevious' => 'Previous page',
+                'paginationNext' => 'Next page',
+                'paginationMore' => 'More pages',
+                'paginationSummary' => 'Showing :first to :last of :total results',
+            ],
         ],
     ]);
 });

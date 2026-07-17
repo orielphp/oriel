@@ -75,3 +75,7 @@ Localizing the vendored pagination labels, First, Previous, Next, Last, and More
 Client side locale switching, where the renderer changes locale without a new request.
 
 A per table configurable filtered empty message, still deferred from ADR-0012 D6, which when it lands becomes another author facing string that resolves through the same mechanism.
+
+## Amendment (2026-07-17, ADR-0020)
+
+The D6 vendored pagination limitation is resolved by ADR-0020 for the chrome that renders. `pagination_previous`, `pagination_next`, and `pagination_more` ship and are supplied to the vendored pagination component through its own slots, and a `pagination_summary` record template ships, all keeping the vendored files byte identical. `pagination_first` and `pagination_last` stay reserved under the same `oriel::tables.pagination_*` pattern, because the numbered pager no longer renders those controls.

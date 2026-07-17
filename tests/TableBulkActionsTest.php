@@ -72,8 +72,9 @@ it('pulls the selection chrome into translations when a bulk action exists', fun
 
     $translations = $node['props']['translations'];
 
-    expect($translations)->toHaveKeys(['selectedCount', 'clearSelection', 'selectRow', 'selectPage'])
-        ->and($translations['selectedCount'])->toBe(':count selected');
+    expect($translations)->toHaveKeys(['selectedCount', 'clearSelection', 'selectRow', 'selectPage', 'bulkActions'])
+        ->and($translations['selectedCount'])->toBe(':count selected')
+        ->and($translations['bulkActions'])->toBe('Bulk actions');
 });
 
 it('omits the selection chrome when the toolbar has only plain actions', function () {

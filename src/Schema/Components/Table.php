@@ -195,18 +195,27 @@ final class Table extends Component
 
     /**
      * The node owned chrome strings, resolved through trans() at serialization
-     * and always present per active feature (ADR-0014). Only the strings a
-     * feature actually renders are emitted: the per page label is the one a
-     * plain table always shows, search rides a searchable column, the filter and
-     * chip strings ride declared filters, the filtered empty copy rides either,
-     * and the actions header rides record actions. The renderer keeps English
-     * literals only as tolerance fallbacks for a missing key.
+     * and always present per active feature (ADR-0014, ADR-0020). Only the
+     * strings a feature actually renders are emitted: the per page label and the
+     * pagination controls (previous, next, the more pages announcement, and the
+     * record summary) are the chrome a plain table always shows, search rides a
+     * searchable column, the filter and chip strings ride declared filters, the
+     * filtered empty copy rides either, the actions header rides record actions,
+     * and the selection chrome including the bulk actions label rides a bulk
+     * action. The renderer keeps English literals only as tolerance fallbacks for
+     * a missing key.
      *
      * @return array<string, string>
      */
     private function translations(): array
     {
-        $translations = ['perPage' => $this->chrome('tables.per_page')];
+        $translations = [
+            'perPage' => $this->chrome('tables.per_page'),
+            'paginationPrevious' => $this->chrome('tables.pagination_previous'),
+            'paginationNext' => $this->chrome('tables.pagination_next'),
+            'paginationMore' => $this->chrome('tables.pagination_more'),
+            'paginationSummary' => $this->chrome('tables.pagination_summary'),
+        ];
 
         if ($this->hasSearchableColumn()) {
             $translations['search'] = $this->chrome('tables.search');
@@ -238,6 +247,7 @@ final class Table extends Component
             $translations['clearSelection'] = $this->chrome('tables.clear_selection');
             $translations['selectRow'] = $this->chrome('tables.select_row');
             $translations['selectPage'] = $this->chrome('tables.select_page');
+            $translations['bulkActions'] = $this->chrome('tables.bulk_actions');
         }
 
         return $translations;

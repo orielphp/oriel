@@ -1,6 +1,6 @@
 # Tables getting started
 
-A table renders a sortable, paginated list of records. You describe its columns in PHP and give it a data source, and the renderer draws the header, the rows, a per page selector, and the pagination controls. The table's state, meaning its sort column, its page, and its page size, lives in the page URL, so a sorted, paged view is a link you can share.
+A table renders a sortable, paginated list of records. You describe its columns in PHP and give it a data source, and the renderer draws the header, the rows, and a pagination bar beneath them. The table's state, meaning its sort column, its page, and its page size, lives in the page URL, so a sorted, paged view is a link you can share.
 
 ```php
 use App\Models\User;
@@ -91,6 +91,8 @@ Table::make('members')
         ['name' => 'Ada Lovelace'],
     ])
 ```
+
+The pagination bar sits beneath the table. A record summary reads on the leading edge, such as Showing 1 to 10 of 57 results, the per page selector sits in the middle, and a numbered pager with its previous and next controls sits on the trailing edge. The summary and the control labels are chrome Oriel owns and localizes; see [Localization](../12-localization.md).
 
 ## Writing the empty state
 

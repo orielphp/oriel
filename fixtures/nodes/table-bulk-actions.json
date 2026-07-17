@@ -118,10 +118,15 @@
         "emptyStateDescription": "Members you add will appear here.",
         "translations": {
             "perPage": "Rows per page",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
             "selectedCount": ":count selected",
             "clearSelection": "Clear selection",
             "selectRow": "Select row",
-            "selectPage": "Select all on this page"
+            "selectPage": "Select all on this page",
+            "bulkActions": "Bulk actions"
         }
     }
 }

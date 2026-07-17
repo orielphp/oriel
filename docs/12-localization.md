@@ -40,6 +40,10 @@ These are the keys Oriel owns, grouped by file, with their English defaults.
 | `oriel::actions.confirm_cancel` | Cancel |
 | `oriel::tables.empty_heading` | No records |
 | `oriel::tables.per_page` | Rows per page |
+| `oriel::tables.pagination_previous` | Previous page |
+| `oriel::tables.pagination_next` | Next page |
+| `oriel::tables.pagination_more` | More pages |
+| `oriel::tables.pagination_summary` | Showing :first to :last of :total results |
 | `oriel::tables.search` | Search |
 | `oriel::tables.filters` | Filters |
 | `oriel::tables.filter_any` | Any |
@@ -50,16 +54,21 @@ These are the keys Oriel owns, grouped by file, with their English defaults.
 | `oriel::tables.filtered_empty_heading` | No records match |
 | `oriel::tables.filtered_empty_description` | No records match your search or filters. Reset them to see every record. |
 | `oriel::tables.filtered_empty_reset` | Reset |
+| `oriel::tables.selected_count` | :count selected |
+| `oriel::tables.clear_selection` | Clear selection |
+| `oriel::tables.select_row` | Select row |
+| `oriel::tables.select_page` | Select all on this page |
+| `oriel::tables.bulk_actions` | Bulk actions |
 
-The `remove_filter` string carries a `:label` placeholder that the renderer fills with the chip's text, so its translation keeps the placeholder where the word order needs it.
+The `remove_filter`, `pagination_summary`, and `selected_count` strings carry placeholders the renderer fills at render time: `:label` with the filter chip's text, `:first`, `:last`, and `:total` with the current pagination window, and `:count` with the live selection count. A translation keeps each placeholder where its own word order needs it.
 
 ## How the locale is chosen
 
 Strings resolve at serialization, using the locale in effect for the request. Set the locale the way you set it anywhere else in Laravel, with `App::setLocale` in middleware or a route, and the serialized strings follow. There is no locale switching on the client in this version: the renderer shows the text it was given, and moving to another locale means a new request under that locale, which reserializes the strings. This keeps the server the single authority for what a request renders.
 
-## A known limitation
+## The pagination controls
 
-Five strings are not yet localizable: the First, Previous, Next, and Last labels and the More pages announcement of the pagination control. They live inside vendored files the renderer keeps byte identical, so this version leaves them in English rather than editing those files, and a later version can reach them. Every other string Oriel owns is covered by the keys above.
+The pagination controls the renderer draws are localized through the keys above. The previous and next controls and the more pages announcement resolve `pagination_previous`, `pagination_next`, and `pagination_more`, supplied to the vendored pagination component through its own slots so the vendored files stay byte identical, and the record summary resolves `pagination_summary`. This closes the v1 limitation ADR-0014 recorded for those vendored strings. First and last page jump controls are the one part still reserved under `oriel::tables.pagination_*`: the numbered pager does not render them, so their keys ship with the release that reintroduces the controls.
 
 Design rationale: [ADR-0014 Localization](adr/0014-localization.md).
 
