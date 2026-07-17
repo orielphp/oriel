@@ -1,0 +1,107 @@
+# ADR-0018: Effects and modals
+
+Status: accepted
+
+Date: 2026-07-17
+
+## Context
+
+ADR-0008 closed its execution model with a deferred line: there is no dedicated effects payload in v1, no component or partial refresh directive, no modal chaining, and no client side effect language, and a dedicated effects payload is deferred. The index has carried that as the next planned record ever since. This record fulfils it, scoped to two joined capabilities: a general effects channel that lets the server drive client transitions beyond the flash and the redirect, and a modal action mode that lets an action collect input in a dialog before it mutates.
+
+The forcing problem is the edit gesture. A row action that edits a record needs to present a form, validate it, mutate on submit, and return the user to a fresh page, all without leaving the table. ADR-0008 actions either navigate or post immediately, and ADR-0015 confirmation is a yes or no gate with no input. Neither can carry a form. The second forcing problem is that once a modal exists, the server needs a way to close it and to open the next one, which is a client side effect the flash and redirect cannot express.
+
+Filament v5 is the naming and behaviour oracle, verified live against v5.6.8 (packages/actions/src/Concerns/CanOpenModal.php, HasSchema.php, CanBeMounted.php and the modals guide at filamentphp.com/docs/5.x/actions/modals). In Filament an action declares its modal form inline with `->schema([...])`, prefills it with `->fillForm(fn (Model $record) => [...])`, and handles the submission in `->action(function (array $data, Model $record) {...})`, so `schema()` and `action()` coexist on one action: the schema defines the form and the action is the submit handler that receives the submitted `$data`. Modal chrome is `modalHeading()`, `modalDescription()`, and `modalWidth(Width::...)`. Crucially, opening a modal is not a separate flag most of the time: an action opens a modal whenever it has a heading, a description, custom content, or a non empty schema, and a confirmation is just a modal whose description defaults to a confirmation sentence. Confirmation and a form are two configurations of one modal system, not two systems.
+
+The reference renderer is Vue 3 on Inertia v3, verified against v3.0.0. Inertia v3 ships a real `useHttp` composable for non visit HTTP that returns JSON without touching the page lifecycle, which is the sanctioned primitive for a read only fetch. A useForm instance whose fields were populated from a fetched source still receives a 422 the same way a static form does: Laravel redirects back with the errors, Inertia's adapter shares them as the `errors` page prop, and the useForm instance that made the request maps them onto its own `errors` by field name, with no awareness of where the fields came from. The one rule is that the same useForm instance must both hold the data and perform the submit.
+
+This record was decided at a single batched checkpoint under the protocol recorded in the ADR-0016 amendment of 2026-07-17. The eight decisions below are the locked sheet. One of them, D8, is a checkpoint approved breaking change to the ADR-0015 confirmation shape, taken because Filament's unified modal chrome is the superior design and the migration is cheapest now.
+
+## Decision
+
+### D1 Effects channel
+
+The `oriel` Inertia prop is formalised as a merged bag with two keys, `notifications` and `effects`, assembled in the one share closure the provider already owns. An effect is a session flash backed, one shot object of the shape `{id, type, ...payload}`, delivered on exactly the next response like a notification and read back in send order. The client keeps its own seen id set, independent of the notification set, and processes each effect id exactly once so a partial reload or a re render never re fires it. An effect whose `type` the renderer does not recognise is warned about in development and otherwise ignored, extending the ADR-0002 tolerance doctrine from nodes to effects.
+
+The server builder mirrors the Notification builder's fluent shape. `Effect::openModal($action)` reuses an already built `Action` as the modal to open, so a chained modal is authored with the same schema and chrome vocabulary as a clicked one; `Effect::closeModal()` closes the top modal, `Effect::closeModal($id)` closes a specific one, and `Effect::closeAllModals()` clears the stack. Each terminates in `->send()`, which appends to the `oriel::effects` session flash array, the same append not replace discipline notifications use so several effects in one request stack in order. Each effect is assigned a random id on serialization unless the author sets one, exactly as a notification is.
+
+This resolves the namespace merge question parked since ADR-0007: the shared prop is a bag whose keys are added to the single share closure, never a second `Inertia::share('oriel', ...)` call, because sharing by that key replaces rather than deep merges.
+
+### D2 Modal action mode
+
+An action gains a modal form the Filament way, by declaring an inline schema. `Action::make('Edit')->schema([...])->action('/users/{key}')` opens a modal containing the schema's fields and submits them to the action route. `schema()` and `action()` coexist: the schema is the form, the action is the submit target, mirroring Filament exactly. This is not a third exclusive mode beside `url()` and `action()`; it is an additive modifier on an `action()` action. The exclusivity guard widens accordingly: a schema requires an action and forbids a url, since a form has nowhere to submit without an action and cannot also navigate. The `{key}` placeholder continues to apply to the `action` route in a record action, substituted per row on the client, and the guard that rejects any placeholder other than `key` now also walks the modal's field children.
+
+The form's fields serialize as the action node's `children`, through the ordinary node pipeline, so field visibility and closures resolve exactly as they do anywhere else. The modal chrome, its heading, description, and width, serialises under a `modal` prop, described in D8. The submit method is the action's existing `method` prop.
+
+There is no heading precedence to resolve, a question that rested on a false premise. Verified against Filament: the modal chrome heading and a heading on a schema component inside the modal body render in different places, the dialog title bar and an in body section header, and never compete for one slot. Oriel models them the same way. The chrome heading comes from `modalHeading()`, defaulting to the action's label when unset; a section inside the fetched or inline schema carries its own heading as body content.
+
+### D3 Modal content and data
+
+The modal's structure is always inline, built with PHP builders and serialised into the action node, never fetched as a schema protocol. Only per row data is fetched. A record action is serialised once as a template and reused for every row through `{key}` substitution, so the specific row's field values are not known when the table serialises. On open, the renderer fetches those values from the action route with a GET, using Inertia v3's `useHttp`, and seeds the form with them; the same route accepts the submit with the action's method. A controller therefore reuses one form builder for both verbs: GET returns the row's values, the mutating verb validates and mutates. When the form's fields are already present in the row the table loaded, the renderer may seed from that row client side and skip the fetch entirely, a data path with no server round trip at all.
+
+This is the project's first sanctioned non visit HTTP call. Its containment is explicit: it is a read only GET that fetches field values, nothing more. Every mutation remains an Inertia visit. The fetched payload is version checked and shape tolerated like any envelope, and the fetch carries designed, localised loading and error states.
+
+A generic endpoint that would let an author write only a `fillForm` closure and have Oriel resolve and run it server side on open, with no author route, is the eventual path to full Filament parity. It needs its own server side action resolution and security boundary, so it is deferred. Until then the author writes the prefill as a reusable builder method that a small route calls, which is the same closure Filament authors write, run in a route rather than magically on open.
+
+### D4 Modal lifecycle and host
+
+A host component, `OrielModalHost`, is mounted once by the host application beside `OrielRenderer`, exactly as `OrielToaster` is. It owns a modal stack, so a chain can push a second modal over the first, and it is the single owner of open modal state so a server `closeModal` effect can reach and close the right one. It has two entry points into that stack: a clicked action opens a modal locally through an imperative host API, and an `open-modal` effect opens one from the server. Both render the same dialog. The v1 stack supports depth for one chained step; deeper nesting is allowed by the structure but only exercised to depth two.
+
+The dialog is the CLI vendored shadcn-vue `dialog`, vendored byte identical at the same reka-nova pin the other primitives use, and kept separate from the `alert-dialog` that ADR-0015 confirmation still uses. The vendored `DialogContent` ships a hardcoded English close label, so its built in close button is disabled and the host renders its own close control with a localised accessible name, keeping the vendored file untouched. The dialog is modal: focus is trapped, Escape and an outside click close it, and closing this way fires no effect, since a discarded fetch has no server consequence. Width is expressed with a `Width` enum carrying Filament's member names, serialised to a size token on `modal.width`, with a single sensible default when unset; the fuller width vocabulary is a nicety that may be descoped.
+
+### D5 Form in modal success contract
+
+The submit handler validates, mutates, then sends a notification, sends a `closeModal` effect, and redirects back. The redirect back refreshes the page props, so the row behind the modal is fresh by construction, without any explicit refresh directive. A validation failure takes Laravel's ordinary path, a redirect back with the error bag and no effect, so the modal stays open and the errors rehydrate in the form: the modal's form is an ordinary `OrielForm` that owns its useForm instance and both holds the data and performs the submit, which is the single condition Inertia's error mapping requires.
+
+A dedicated `refresh` effect is explicitly deferred with this reasoning. It would be redundant today because the redirect back already refreshes the props the modal sat over. It becomes worth revisiting only alongside partial reloads or a server page abstraction, where a targeted refresh could avoid a full prop reload.
+
+### D6 Chains
+
+A chain is expressed as an `open-modal` effect consumed after a visit resolves. A submit handler that finishes one step and wants to present the next sends `Effect::openModal($nextAction)` alongside or instead of `closeModal`, and the host opens the next modal once the redirect back completes and the flashed effect is read. Because the effect carries the next modal's schema and data inline, built server side with the record already in hand, a chained step needs no content fetch. The demo scope is one two step chain, which is enough to prove the mechanism and is the first thing to descope under pressure.
+
+### D7 Localization and accessibility
+
+The modal host's chrome strings live in a new `resources/lang/en/modals.php` group under the `oriel::` namespace, alongside the existing `actions.php` and `forms.php` groups: `close`, `loading`, `fetch_error`, and `fetch_retry`. These are host level strings, not attached to any one node, so they are resolved with `trans()` at share time and shared under the `oriel.modals` key of the bag, which `OrielModalHost` reads the same way `OrielToaster` reads its data. This follows ADR-0014's serialization time locale resolution; the strings are always present while the host is mounted, the same minimisation exception owned chrome already takes.
+
+Accessibility is gated with the dialog open, in both colour modes, at the serious axe level. A true modal reka Dialog is expected to pass where the ADR-0015 dropdown menu had to be made non modal: the menu's `aria-hidden-focus` failure came from a non modal, non dialog role portal that could leave a focusable element under an aria hidden ancestor, whereas a modal Dialog ties its focus trap and its background aria hidden to one atomic open and close. This is expected, not assumed, so the dialog stays modal and the `:modal="false"` workaround is not pre applied; an axe test with the dialog open is the proof.
+
+### D8 Unified modal chrome, a breaking change to confirmation
+
+Filament uses `modalHeading()`, `modalDescription()`, and `modalWidth()` for any modal an action opens, because a confirmation is just a modal with a default description. Oriel until now wired those setters into a `confirm` object emitted only under `requiresConfirmation()`, which was correct when confirmation was the only modal but is wrong once a form modal exists: an author writing `->schema([...])->modalHeading('Edit user')` would expect the heading on the form modal, and under the old shape it would go nowhere.
+
+The chrome is unified. A `modal` prop object carries `heading`, `description`, and `width`, plus `submitLabel` and `cancelLabel` for a confirmation's two buttons, and is emitted whenever an action opens any modal. The `confirm` prop narrows to a marker: its presence means the modal is a confirmation, rendered through the `alert-dialog` with its two labelled buttons, rather than a form. A form modal carries `modal` chrome and field children and no `confirm`; a confirmation carries `modal` chrome and `confirm` and no children.
+
+This breaks the confirmation wire shape. Before, a confirming action serialised `confirm: {heading, description, submitLabel, cancelLabel}`. After, it serialises `modal: {heading, description, submitLabel, cancelLabel}` and `confirm: true`. The migration in this workspace touches the confirmation fixtures (`nodes/action-confirm.json`, `nodes/action-group.json`, `nodes/table-grouped-actions.json`, and the pages that embed them), the builder's chrome setters and its `resolveProps` default fill, the renderer's `OrielConfirmDialog` binding source (the dialog's own props are unchanged, only the prop the parent reads them from moves from `confirm` to `modal`), and the confirmation section of the actions guide. It is additive at the protocol schema level, since the props object admits new keys without a version bump, so no protocol version changes. The fixtures are rewritten as a matched pair with their builders, the intended fail then pass of the parity guard.
+
+## Alternatives considered
+
+A schema fetched from a URL, the original sketch, where the action carried a content URL and the client fetched the whole form envelope on open. It was set aside because the form structure is authored in PHP and there is no reason to invent a schema over HTTP protocol to move it: building the model inline keeps one authoring vocabulary, and only the per row data, which genuinely is not known at serialization, is fetched. A URL route that needs the same form still reuses the one builder.
+
+A third exclusive action mode, `modalUrl()`, beside `url()` and `action()`. It was rejected once the Filament model was verified: Filament's `schema()` and `action()` coexist, the schema is the form and the action is its submit handler, so a modal form is an additive modifier on an action, not a rival to it. Modelling it as a third mode would have diverged from Filament for no gain.
+
+Keeping the confirmation chrome additive, leaving `modalHeading()` bound to `confirm` and giving the form modal a separate chrome source. It was rejected under the breaking change policy: Filament's shape is the tiebreaker, a single modal chrome vocabulary is the superior design, and unifying now is cheaper than after more confirmation fixtures entrench the split. The additive path would have left two parallel chrome vocabularies and `modalHeading()` silently inert on a form modal.
+
+A dedicated `refresh` effect shipped in v1. It was deferred because the redirect back already refreshes the props behind the modal, so a refresh directive would be redundant until partial reloads or a page abstraction exist.
+
+The generic no route closure endpoint for prefill, option C at the checkpoint. It is the nicest developer experience and the eventual parity target, but it needs server side action resolution and a security boundary of its own, so it is deferred to a later record rather than rushed into this one.
+
+## Consequences
+
+An action can now carry a form, so the edit gesture lives in the table instead of a separate page, and the server can drive the client to open, close, and chain modals through a channel that reuses the notification delivery model. The effects channel is general: it is introduced for modals but its shape admits future effect types under the same tolerance and dedupe contract.
+
+Confirmation's wire shape changes, a break confined to this workspace's own fixtures and one renderer binding, taken deliberately so the modal chrome vocabulary is unified from the first release that has more than one kind of modal. The renderer gains a mounted host beside the toaster, a second thing the host application wires once, and a second vendored overlay primitive.
+
+The first non visit HTTP call enters the codebase, contained to a read only data fetch with every mutation still an Inertia visit, so the single mutation path the framework has relied on is unchanged.
+
+## Deferred to later records
+
+The generic prefill endpoint that resolves and runs a `fillForm` closure server side on open with no author route, the full Filament parity path for prefill.
+
+A dedicated refresh effect for targeted prop refresh, revisited with partial reloads or a server page abstraction.
+
+Modal footer action customisation beyond the form's own submit, Filament's `modalSubmitAction` and `extraModalFooterActions`, and slide over presentation, all of which port in name but are not needed for the edit gesture v1 serves.
+
+Combining a form modal with a confirmation step, a form whose submit itself confirms, which Filament allows and v1 keeps mutually exclusive.
+
+## References
+
+Filament v5 modal APIs verified live against `filamentphp/filament` at v5.6.8 and the modals guide at filamentphp.com/docs/5.x/actions/modals. Inertia v3 `useHttp` and error bag behaviour verified against inertiajs.com/docs/v3. Builds on ADR-0002 (node shape and tolerance), ADR-0007 (the notification channel and client seen id dedupe this extends), ADR-0008 (the deferred effects payload this fulfils), ADR-0014 (localization), ADR-0015 (confirmation and its hoisting, whose shape D8 supersedes), and ADR-0017 (closures and visibility). Decided under the checkpoint protocol recorded in the ADR-0016 amendment of 2026-07-17.
