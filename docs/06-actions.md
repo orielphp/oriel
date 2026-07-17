@@ -47,6 +47,10 @@ Action::make('Send test notification')
 
 The route handles the request like any other. It carries out the work, flashes a notification to report the result, and redirects back. See [Notifications](07-notifications.md) for the feedback message. Authorization and validation live in your route, since Oriel adds no server side action layer.
 
+## Prefer path URLs for same-app endpoints
+
+When an `action()` points at a route in this same app, pass a path rather than a full URL, which is what `route(..., absolute: false)` emits. A path keeps the serialized wire output environment agnostic, so the same tree works in local, staging, and production without embedding a host that a reverse proxy or a scheme mismatch could break, and it keeps the payload leaner. A form modal's `prefill()` fetch reuses the action path, so the same guidance covers it. Reserve a full, absolute URL for a `url()` link to somewhere external, where naming the host is the whole point.
+
 ## Preserving table state
 
 Where the route redirects decides whether the page the action fired from keeps its state. When an action fires from a table, the active search, filters, sort, and page live in the URL query string, so redirecting to a bare route path drops them and returns the user to an unfiltered first page. Redirect with `back()` rather than `to_route()` or `redirect()->route()`, and the query string survives the round trip.
