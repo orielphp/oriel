@@ -38,6 +38,8 @@ Action::make('Deactivate')
 
 `{key}` is the only placeholder a row action may use. A url or action carrying any other placeholder is rejected as you build the table, rather than producing a broken link at render, so a typo is caught early.
 
+A record action's [form modal](../06-actions.md#collecting-input-in-a-modal) `prefill()` url may carry `{key}` too, substituted per row exactly like `url()` and `action()`.
+
 ## Navigating and acting
 
 A row action reuses the [action](../06-actions.md) vocabulary unchanged. `url()` navigates to the row's page, and `action()` posts to a route, which pairs naturally with `requiresConfirmation()` for a destructive action and raises its result through the notification channel a host toaster shows. The confirmation modal and its wording are the same ones an action uses anywhere else.

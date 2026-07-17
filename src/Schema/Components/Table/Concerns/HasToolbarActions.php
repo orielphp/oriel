@@ -77,10 +77,10 @@ trait HasToolbarActions
     }
 
     /**
-     * Rejects a placeholder in a toolbar action's url or action (ADR-0019 D1),
-     * recursing through a group's children (ADR-0015 D5). A toolbar action has
-     * no single row, so any {token} is a construction time error rather than a
-     * broken link at render.
+     * Rejects a placeholder in a toolbar action's url, action, or modal prefill
+     * (ADR-0019 D1), recursing through a group's children (ADR-0015 D5). A
+     * toolbar action has no single row, so any {token} is a construction time
+     * error rather than a broken link at render.
      *
      * @param  array<string, mixed>  $node
      */
@@ -89,13 +89,25 @@ trait HasToolbarActions
         /** @var array<string, mixed> $props */
         $props = $node['props'] ?? [];
 
+        $candidates = [];
+
         foreach (['url', 'action'] as $key) {
-            $value = $props[$key] ?? null;
-
-            if (! is_string($value)) {
-                continue;
+            if (is_string($props[$key] ?? null)) {
+                $candidates[] = $props[$key];
             }
+        }
 
+        $modal = $props['modal'] ?? null;
+
+        if (is_object($modal)) {
+            $prefill = ((array) $modal)['prefill'] ?? null;
+
+            if (is_string($prefill)) {
+                $candidates[] = $prefill;
+            }
+        }
+
+        foreach ($candidates as $value) {
             if (preg_match('/\{(\w+)\}/', $value, $matches) === 1) {
                 throw new InvalidArgumentException(sprintf(
                     'A toolbar action acts on the whole table or a selection, not a single row, so it cannot use the {%s} placeholder in "%s".',
