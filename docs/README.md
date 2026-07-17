@@ -39,6 +39,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 
 - [Actions](06-actions.md)
 - [Notifications](07-notifications.md)
+- [Modals and effects](14-modals-and-effects.md)
 
 ## Appearance and extension
 

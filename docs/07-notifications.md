@@ -95,6 +95,10 @@ const { resolvedAppearance } = useAppearance();
 
 The `useAppearance` composable above is the Laravel starter kit's helper for the app's light or dark preference, not part of Oriel. Any equivalent works, since the toaster only needs `"light"`, `"dark"`, or `"system"` as its `theme`.
 
+## The shared channel
+
+The toaster reads notifications from a shared `oriel` prop that Inertia delivers on every response. That one prop is a channel the framework reuses: alongside notifications it carries the effects that drive modals, so the same flash then show once delivery you rely on here also powers [modals and effects](14-modals-and-effects.md).
+
 Design rationale: [ADR-0007 Notifications](adr/0007-notifications.md).
 
 Related pages: [Actions](06-actions.md), [Forms getting started](05-forms/01-getting-started.md), [Theming](08-theming.md).
