@@ -63,15 +63,46 @@ trait HasFilters
     }
 
     /**
+     * The (mutated) builder is returned so rendering and the ADR-0022 resolution
+     * API share one applier without a by-reference parameter.
+     *
      * @param  Builder<covariant Model>  $query
      * @param  array<string, string>  $applied
+     * @return Builder<covariant Model>
      */
-    private function applyFilters(Builder $query, array $applied): void
+    private function applyFilters(Builder $query, array $applied): Builder
     {
         foreach ($this->filters as $filter) {
             if (array_key_exists($filter->name(), $applied)) {
                 $query->where($filter->column(), $applied[$filter->name()]);
             }
         }
+
+        return $query;
+    }
+
+    /**
+     * The in-memory twin of applyFilters for a records() array source (ADR-0022
+     * D2): a row matches when every applied filter's column equals its value,
+     * the strict equality the query path applies as a WHERE.
+     *
+     * @param  array<string, mixed>  $record
+     * @param  array<string, string>  $applied
+     */
+    private function recordMatchesFilters(array $record, array $applied): bool
+    {
+        foreach ($this->filters as $filter) {
+            if (! array_key_exists($filter->name(), $applied)) {
+                continue;
+            }
+
+            $value = $record[$filter->column()] ?? null;
+
+            if (! is_scalar($value) || (string) $value !== $applied[$filter->name()]) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

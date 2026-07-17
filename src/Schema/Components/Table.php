@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
@@ -248,9 +249,101 @@ final class Table extends Component
             $translations['selectRow'] = $this->chrome('tables.select_row');
             $translations['selectPage'] = $this->chrome('tables.select_page');
             $translations['bulkActions'] = $this->chrome('tables.bulk_actions');
+            // The select-all-matching cluster (ADR-0022 D6): the offer, the
+            // all-selected banner text, and the exit control. Interpolated
+            // client side with :total, the grand total, per the :count precedent.
+            $translations['selectAllMatching'] = $this->chrome('tables.select_all_matching');
+            $translations['allSelected'] = $this->chrome('tables.all_selected');
+            $translations['deselectAll'] = $this->chrome('tables.deselect_all');
         }
 
         return $translations;
+    }
+
+    /**
+     * The table's own query with the current search and filters applied, and the
+     * sort and pagination deliberately excluded (ADR-0022 D2). This is the query
+     * a "select all matching" bulk action re-resolves at submit time: the app's
+     * route rebuilds the same table (through its shared factory) and calls this
+     * with the request, whose ride-along query string carries the search and
+     * filter state (D1). Returns a chunk-friendly builder so a large result can
+     * chunkById rather than materialize, and null for a records() source, which
+     * has no query to re-run (mirroring Filament's getFilteredTableQuery). The
+     * builder is a clone, so calling this never mutates the stored query.
+     *
+     * @return Builder<covariant Model>|null
+     */
+    public function filteredQuery(Request $request): ?Builder
+    {
+        if ($this->query === null) {
+            return null;
+        }
+
+        $query = clone $this->query;
+        $query = $this->applySearch($query, $this->resolveSearchTerm($request));
+
+        return $this->applyFilters($query, $this->resolveFilters($request));
+    }
+
+    /**
+     * The reserved _key values of every record matching the current search and
+     * filters, across every page, with sort and pagination ignored (ADR-0022
+     * D2). The query path plucks the key column from filteredQuery(); the array
+     * path applies the same search and filter logic in memory. This is the keys
+     * convenience beside filteredQuery(): use it for a count or a modest set,
+     * and chunkById over filteredQuery() for a large one.
+     *
+     * @return list<string>
+     */
+    public function matchingKeys(Request $request): array
+    {
+        if ($this->records !== null) {
+            return $this->matchingRecordKeys($request);
+        }
+
+        $query = $this->filteredQuery($request);
+
+        if ($query === null) {
+            return [];
+        }
+
+        return array_values(
+            $query
+                ->pluck($query->getModel()->getKeyName())
+                ->map(static fn (mixed $key): string => is_scalar($key) ? (string) $key : '')
+                ->all(),
+        );
+    }
+
+    /**
+     * The array-source twin of the query path in matchingKeys() (ADR-0022 D2):
+     * the same in-memory search and filter matchers the concerns own, returning
+     * the reserved _key of each matching row in document order.
+     *
+     * @return list<string>
+     */
+    private function matchingRecordKeys(Request $request): array
+    {
+        $records = $this->records ?? [];
+        $term = $this->resolveSearchTerm($request);
+        $filters = $this->resolveFilters($request);
+
+        $keys = [];
+
+        foreach ($records as $index => $record) {
+            if (! $this->recordMatchesSearch($record, $term)) {
+                continue;
+            }
+
+            if (! $this->recordMatchesFilters($record, $filters)) {
+                continue;
+            }
+
+            $rawKey = $record['_key'] ?? $index;
+            $keys[] = is_scalar($rawKey) ? (string) $rawKey : (string) $index;
+        }
+
+        return $keys;
     }
 
     /**
@@ -333,17 +426,18 @@ final class Table extends Component
      */
     private function serializeQuery(Request $request): array
     {
-        $query = $this->query;
+        // The filtered builder is the ADR-0022 D2 resolution path, shared with
+        // filteredQuery() so rendering and a select-all resolution apply search
+        // and filters through the one applier. serializeQuery adds the sort and
+        // pagination that resolution deliberately omits.
+        $query = $this->filteredQuery($request);
 
         if ($query === null) {
             throw new InvalidArgumentException('A table needs a data source: call query() or records().');
         }
 
         $search = $this->resolveSearchTerm($request);
-        $this->applySearch($query, $search);
-
         $filters = $this->resolveFilters($request);
-        $this->applyFilters($query, $filters);
 
         $sort = $this->resolveSort($request);
 

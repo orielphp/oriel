@@ -86,6 +86,19 @@ it('pulls the selection chrome into translations when a bulk action exists', fun
         ->and($translations['bulkActions'])->toBe('Bulk actions');
 });
 
+it('pulls the select-all-matching chrome into translations when a bulk action exists', function () {
+    // The ADR-0022 D6 cluster rides the same hasBulkAction() gate, interpolated
+    // client side with :total (the grand total).
+    $node = bulkActionsTableNode([BulkAction::make('Deactivate')->action('/users/deactivate')]);
+
+    $translations = $node['props']['translations'];
+
+    expect($translations)->toHaveKeys(['selectAllMatching', 'allSelected', 'deselectAll'])
+        ->and($translations['selectAllMatching'])->toBe('Select all :total')
+        ->and($translations['allSelected'])->toBe('All :total selected')
+        ->and($translations['deselectAll'])->toBe('Deselect all');
+});
+
 it('omits the selection chrome when the toolbar has only plain actions', function () {
     $node = bulkActionsTableNode([Action::make('New user')->action('/users')]);
 
