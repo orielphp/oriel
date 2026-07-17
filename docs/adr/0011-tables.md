@@ -141,3 +141,7 @@ Column visibility, column reordering, and sticky columns and headers, and saved 
 Closure based cell formatting, which waits on the reactivity record.
 
 Multi table URL namespacing, and per prop Inertia partial reloads, which wait on a server page abstraction.
+
+## Amendment (2026-07-17, ADR-0020)
+
+The pagination bar composition is superseded by ADR-0020, which aligns the table chrome to Filament: the footer gains a record summary on the leading edge, centers the per page selector, and keeps a numbered previous and next pager while dropping the First and Last jump controls. The URL state contract and the paginator behavior recorded here are unchanged; only the bar's composition moves.

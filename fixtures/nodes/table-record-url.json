@@ -40,7 +40,11 @@
         },
         "emptyStateHeading": "No members yet",
         "translations": {
-            "perPage": "Rows per page"
+            "perPage": "Rows per page",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results"
         }
     }
 }
