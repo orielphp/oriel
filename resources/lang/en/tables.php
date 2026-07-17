@@ -15,4 +15,8 @@ return [
     'filtered_empty_reset' => 'Reset',
     'per_page' => 'Rows per page',
     'empty_heading' => 'No records',
+    'selected_count' => ':count selected',
+    'clear_selection' => 'Clear selection',
+    'select_row' => 'Select row',
+    'select_page' => 'Select all on this page',
 ];

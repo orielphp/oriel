@@ -20,7 +20,7 @@ use Oriel\Oriel\Schema\Enums\Width;
  * prop whether the modal is a confirmation or a form (ADR-0018 D8); "confirm"
  * is then a marker selecting the confirmation treatment.
  */
-final class Action extends Component
+class Action extends Component
 {
     use HasLabel;
 
