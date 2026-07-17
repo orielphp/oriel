@@ -50,6 +50,8 @@ public function __invoke(): Response
 }
 ```
 
+This hand wiring stays fully supported, and it is exactly what a [Page](15-pages.md) automates: a page owns the envelope, the Inertia render, and the client wiring, so a screen becomes a class that returns its content.
+
 ## Rendering it in Vue
 
 On the page, accept the `envelope` prop and hand it to `OrielRenderer`. That is the whole client side: the renderer walks the tree and renders each node.
@@ -122,4 +124,4 @@ When the renderer meets a type it does not know, it does not guess. In developme
 
 Design rationale: [ADR-0002 Wire protocol](adr/0002-wire-protocol-v1.md).
 
-Related pages: [Installation](02-installation.md), [Components](04-components/01-stack.md), [Extending Oriel](09-extending.md).
+Related pages: [Pages](15-pages.md), [Installation](02-installation.md), [Components](04-components/01-stack.md), [Extending Oriel](09-extending.md).
