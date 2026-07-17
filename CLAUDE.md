@@ -29,3 +29,7 @@ Group design decisions that need the maintainer by dependency and resolve them i
 - PHP 8.5 only. Use Herd's `php85` for any direct PHP invocation.
 - The parity and coverage guards in `tests/BuilderParityTest.php` fail until a new fixture has a matching builder. That fail then pass is the intended signal, not a regression.
 - A core change that affects rendered output (a builder or serialisation change the renderer consumes) requires the playground browser suite green before the session ends: in `../oriel-playground`, `composer test:browser`. The testing layers are recorded in `docs/adr/0009-testing-strategy.md`.
+
+## Continuous integration
+
+CI mirrors the local green bar. A local green that fails CI is a CI bug to fix, not a gate to skip. `run-tests.yml` runs Pest across the full declared support matrix (PHP 8.5 with Laravel 11, 12, and 13, plus a prefer-lowest floor on Laravel 11), `phpstan.yml` runs Larastan at level 9, and `fix-php-code-style-issues.yml` applies Pint. This is the core package, so its CI is self-contained and needs no cross-repo checkout, unlike the renderer and playground, which recreate the sibling layout to resolve their links.
