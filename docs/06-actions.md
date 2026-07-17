@@ -129,6 +129,25 @@ Action::make('Reset demo data')
     ->modalCancelActionLabel('Keep data')
 ```
 
+## Collecting input in a modal
+
+An action can carry a `schema()` to collect input in a modal before it runs. The schema is the form and `action()` is where it submits, so the two coexist, and the same `modalHeading()` and `modalDescription()` set the modal's chrome whether it confirms or holds a form.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Action::make('Edit')
+    ->action('/users/{key}')
+    ->method('put')
+    ->modalHeading('Edit user')
+    ->schema([
+        TextInput::make('name')->label('Name')->required(),
+    ])
+```
+
+A form modal submits through its action, so it forbids `url()`, and an action opens either a confirmation or a form, not both. See [Modals and effects](14-modals-and-effects.md) for the route that prefills and handles the form, and the effects that close and chain modals.
+
 ## Grouping actions
 
 When a row or a toolbar gathers more actions than read well side by side, an action group collects them behind one trigger and reveals them in a dropdown menu. A group is authored explicitly, so you decide which actions stay in the open and which move into the menu.
