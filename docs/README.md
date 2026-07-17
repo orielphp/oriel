@@ -34,6 +34,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Columns](10-tables/02-columns.md)
 - [Searching and filtering](10-tables/03-searching-and-filtering.md)
 - [Row actions](10-tables/04-row-actions.md)
+- [Bulk actions](10-tables/05-bulk-actions.md)
 
 ## Interaction
 
