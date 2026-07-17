@@ -8,12 +8,17 @@ use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
+use Oriel\Oriel\Schema\Enums\Width;
 
 /**
- * A button node (ADR-0008). It declares one of two mutually exclusive
- * behaviours: url() navigation or action() effectful POST. Its effects reuse
- * the notification channel and a redirect (ADR-0007), so the node carries no
- * effects payload of its own.
+ * A button node (ADR-0008, ADR-0018). On click it either navigates with url()
+ * or submits with action(), and those two stay mutually exclusive. An action()
+ * button additionally opens a modal when it declares a confirmation
+ * (requiresConfirmation()) or an inline form (schema()), following Filament,
+ * where schema() defines the form and action() is the submit target. Modal
+ * chrome, its heading, description, and width, is unified under one "modal"
+ * prop whether the modal is a confirmation or a form (ADR-0018 D8); "confirm"
+ * is then a marker selecting the confirmation treatment.
  */
 final class Action extends Component
 {
@@ -23,6 +28,8 @@ final class Action extends Component
     private array $modal = [];
 
     private bool $requiresConfirmation = false;
+
+    private bool $hasForm = false;
 
     /**
      * The label is the visible button text and comes first, following Heading
@@ -44,12 +51,16 @@ final class Action extends Component
 
     /**
      * Navigation: the button performs a GET to this url. Mutually exclusive
-     * with action(); setting both is author misuse and fails fast, in the
-     * same spirit as the slot, key, and cycle guards.
+     * with action(), and with a modal form, since a form submits through
+     * action() rather than navigating.
      */
     public function url(string|Closure $url): static
     {
         $this->guardExclusive('action');
+
+        if ($this->hasForm) {
+            throw new InvalidArgumentException('An action with a modal form submits through action(), so it cannot also navigate with url().');
+        }
 
         return $this->prop('url', $url);
     }
@@ -65,8 +76,8 @@ final class Action extends Component
 
     /**
      * The effectful path: the button posts to this url and the server route
-     * does the work. Mutually exclusive with url(); setting both is author
-     * misuse and fails fast. Mirrors Form::action().
+     * does the work. Mutually exclusive with url(). When the action also
+     * declares a schema(), this is the route its modal form submits to.
      */
     public function action(string|Closure $url): static
     {
@@ -76,9 +87,34 @@ final class Action extends Component
     }
 
     /**
+     * An inline modal form, following Filament: the schema is the form and
+     * action() is where it submits, so the two coexist. A form submits through
+     * action(), so it forbids url(), and an action opens either a confirmation
+     * or a form in v1, not both. The fields serialize as the node's children,
+     * through the ordinary pipeline, so field visibility and closures resolve
+     * exactly as they do anywhere else.
+     *
+     * @param  array<Component>  $components
+     */
+    public function schema(array $components): static
+    {
+        if ($this->hasProp('url')) {
+            throw new InvalidArgumentException('An action with a modal form submits through action(), so it cannot also navigate with url().');
+        }
+
+        if ($this->requiresConfirmation) {
+            throw new InvalidArgumentException('An action opens either a confirmation or a form modal, not both.');
+        }
+
+        $this->hasForm = $components !== [];
+
+        return parent::schema($components);
+    }
+
+    /**
      * Guards the url()/action() exclusivity: an action carries exactly one
-     * behaviour, so setting the second when the first is present is author
-     * misuse and fails fast.
+     * click behaviour, so setting the second when the first is present is
+     * author misuse and fails fast.
      */
     private function guardExclusive(string $conflicting): void
     {
@@ -88,8 +124,8 @@ final class Action extends Component
     }
 
     /**
-     * "post" is the wire default, so only a non-default verb is emitted.
-     * Mirrors Form::method().
+     * "post" is the wire default, so only a non-default verb is emitted. For a
+     * modal form this is the verb it submits with. Mirrors Form::method().
      */
     public function method(string $method): static
     {
@@ -115,14 +151,20 @@ final class Action extends Component
     }
 
     /**
-     * Opt-in confirmation gate. On the wire, confirmation is the nested
-     * "confirm" object whose presence is the requirement.
+     * Opt-in confirmation gate. On the wire the modal chrome travels in the
+     * "modal" prop and "confirm" is the marker whose presence requires
+     * confirmation (ADR-0018 D8). An action opens either a confirmation or a
+     * form modal in v1, not both.
      */
     public function requiresConfirmation(bool $condition = true): static
     {
+        if ($condition && $this->hasForm) {
+            throw new InvalidArgumentException('An action opens either a confirmation or a form modal, not both.');
+        }
+
         $this->requiresConfirmation = $condition;
 
-        return $this->syncConfirm();
+        return $this;
     }
 
     public function modalHeading(string $heading): static
@@ -133,6 +175,11 @@ final class Action extends Component
     public function modalDescription(string $description): static
     {
         return $this->setModal('description', $description);
+    }
+
+    public function modalWidth(Width $width): static
+    {
+        return $this->setModal('width', $width->value);
     }
 
     public function modalSubmitActionLabel(string $label): static
@@ -149,29 +196,18 @@ final class Action extends Component
     {
         $this->modal[$key] = $value;
 
-        return $this->syncConfirm();
+        return $this;
     }
 
     /**
-     * The confirm object is emitted only when confirmation is required, carrying
-     * the author's modal overrides and always a JSON object so its presence
-     * carries the requirement. Its heading and submit and cancel labels are
-     * completed at serialization with localized defaults (ADR-0014), so a bare
-     * confirmation is no longer {} but the three translated defaults; the
-     * optional description stays minimized when unset.
-     */
-    private function syncConfirm(): static
-    {
-        return $this->requiresConfirmation ? $this->prop('confirm', (object) $this->modal) : $this;
-    }
-
-    /**
-     * When confirmation is required, the confirm object's heading and its
-     * submit and cancel labels are node owned translatable defaults (ADR-0014):
-     * always present, resolved to the author's modal override when set and to
-     * the localized default otherwise. The author's optional description is left
-     * as it is; the screen-reader-only fallback used when no description is set
-     * stays a renderer literal, recorded as a v1 localization limitation.
+     * Assembles the modal chrome and the confirm marker (ADR-0018 D8). The
+     * "modal" prop is emitted whenever the action opens a modal that carries
+     * chrome. For a confirmation its heading and its submit and cancel labels
+     * are node owned translatable defaults (ADR-0014), always present and
+     * resolved to the author's override when set; a form modal carries only the
+     * chrome the author set and defaults its heading to the button label in the
+     * renderer. "confirm" is a bare marker. A form modal declares the action()
+     * it submits to.
      *
      * @return array<string, mixed>
      */
@@ -179,13 +215,24 @@ final class Action extends Component
     {
         $props = parent::resolveProps();
 
-        if (array_key_exists('confirm', $props)) {
-            /** @var array<string, string> $confirm */
-            $confirm = (array) $props['confirm'];
-            $confirm['heading'] ??= $this->chrome('actions.confirm_heading');
-            $confirm['submitLabel'] ??= $this->chrome('actions.confirm_submit');
-            $confirm['cancelLabel'] ??= $this->chrome('actions.confirm_cancel');
-            $props['confirm'] = (object) $confirm;
+        if ($this->hasForm && ! array_key_exists('action', $props)) {
+            throw new InvalidArgumentException('An action with a modal form declares the action() it submits to.');
+        }
+
+        $chrome = $this->modal;
+
+        if ($this->requiresConfirmation) {
+            $chrome['heading'] ??= $this->chrome('actions.confirm_heading');
+            $chrome['submitLabel'] ??= $this->chrome('actions.confirm_submit');
+            $chrome['cancelLabel'] ??= $this->chrome('actions.confirm_cancel');
+        }
+
+        if ($chrome !== []) {
+            $props['modal'] = (object) $chrome;
+        }
+
+        if ($this->requiresConfirmation) {
+            $props['confirm'] = true;
         }
 
         return $props;

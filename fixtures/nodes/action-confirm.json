@@ -4,11 +4,12 @@
         "label": "Reset demo data",
         "action": "/oriel-actions/reset",
         "color": "danger",
-        "confirm": {
+        "modal": {
             "heading": "Reset demo data?",
             "description": "This permanently clears the demo records and cannot be undone.",
             "submitLabel": "Reset",
             "cancelLabel": "Keep data"
-        }
+        },
+        "confirm": true
     }
 }

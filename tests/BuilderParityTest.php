@@ -18,6 +18,7 @@ use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
@@ -43,6 +44,15 @@ function fixtureBuilders(): array
         'nodes/action-link.json' => fn (): Component => Action::make('View the docs')
             ->url('/docs')
             ->openUrlInNewTab(),
+        'nodes/action-modal.json' => fn (): Component => Action::make('Edit')
+            ->action('/oriel-users/{key}')
+            ->method('put')
+            ->modalHeading('Edit user')
+            ->modalWidth(Width::Large)
+            ->schema([
+                TextInput::make('name')->label('Name')->required(),
+                Select::make('role')->label('Role')->options(['member' => 'Member', 'admin' => 'Admin']),
+            ]),
         'nodes/action-group.json' => fn (): Component => ActionGroup::make([
             Action::make('Send reminder')->action('/oriel-users/remind'),
             ActionGroup::make([
