@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel;
 
 use Inertia\Inertia;
+use Oriel\Oriel\Effects\Effect;
 use Oriel\Oriel\Notifications\Notification;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
@@ -27,9 +28,12 @@ class OrielServiceProvider extends PackageServiceProvider
     }
 
     /**
-     * Auto-shares flashed notifications to Inertia when the host application
-     * uses it (ADR-0007). Guarded by a class-existence check, so it is a no-op
-     * when Inertia is absent and the notification API is simply unused.
+     * Auto-shares the flashed oriel side channels to Inertia when the host
+     * application uses it: notifications (ADR-0007) and effects (ADR-0018), plus
+     * the modal host's localized chrome. Guarded by a class-existence check, so
+     * it is a no-op when Inertia is absent and the APIs are simply unused. The
+     * shared prop is one merged bag; new channels are added here rather than in a
+     * second share() call, which would replace this one by key.
      */
     public function packageBooted(): void
     {
@@ -39,6 +43,13 @@ class OrielServiceProvider extends PackageServiceProvider
 
         Inertia::share('oriel', fn (): array => [
             'notifications' => Notification::flashed(),
+            'effects' => Effect::flashed(),
+            'modals' => [
+                'close' => trans('oriel::modals.close'),
+                'loading' => trans('oriel::modals.loading'),
+                'fetchError' => trans('oriel::modals.fetch_error'),
+                'fetchRetry' => trans('oriel::modals.fetch_retry'),
+            ],
         ]);
     }
 }
