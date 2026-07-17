@@ -139,7 +139,7 @@ abstract class Component
         return $this;
     }
 
-    private function isVisible(): bool
+    protected function isVisible(): bool
     {
         return (bool) $this->evaluate($this->visibleCondition) && ! (bool) $this->evaluate($this->hiddenCondition);
     }

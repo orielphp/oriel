@@ -125,10 +125,17 @@ final class Table extends Component
         }
 
         if ($this->recordActions !== []) {
-            $props['recordActions'] = array_map(
-                static fn (Action|ActionGroup $action): array => $action->toNode(),
+            $visibleRecordActions = array_values(array_filter(
                 $this->recordActions,
-            );
+                static fn (Action|ActionGroup $action): bool => $action->isVisible(),
+            ));
+
+            if ($visibleRecordActions !== []) {
+                $props['recordActions'] = array_map(
+                    static fn (Action|ActionGroup $action): array => $action->toNode(),
+                    $visibleRecordActions,
+                );
+            }
         }
 
         // Evaluated once, table level, with no record: an ordinary additive

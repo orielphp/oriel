@@ -182,6 +182,8 @@ ActionGroup::make([
 
 A confirming action inside the menu opens its dialog after the menu closes, so the confirmation is never trapped inside a dropdown that has already dismissed. Cancelling makes no request, and confirming fires the action, the same gate an action has anywhere else.
 
+When every action inside a group or section is hidden through `visible()` or `hidden()`, the group leaves the wire instead of rendering an empty trigger, and an emptied section drops its heading and divider while its visible siblings stay.
+
 ## Deferring the label, URL, or operation with a closure
 
 `label()`, `url()`, and `action()` each accept a closure in place of a plain string, resolved once as the action serializes. This is for a value that genuinely is not known until then, such as one read from configuration; it is not needed just because the action is built inside a controller method that already has a record in scope. `Action::make('View invoice')->url(route('invoices.show', $invoice, absolute: false))` at the top of this page needs no closure at all: `$invoice` is already known when that line runs, so the plain string is exactly as current as a closure would be. Reach for a closure when the value depends on something that is not yet decided at that point, such as a feature flag.
