@@ -51,6 +51,8 @@ Table::make('users')
 
 The selection checkbox column appears automatically as soon as the toolbar carries a bulk action. You never add it yourself.
 
+Bulk actions can also be gathered into a group. An `ActionGroup` of bulk actions collects behind the same "Bulk actions" menu, and a group nested one level inside it becomes a labelled section, the same section mapping that [grouped actions](../06-actions.md#grouping-items-into-a-section) use.
+
 ## Handling the submission
 
 A bulk action posts to its route as an ordinary form submission carrying two fields: `records`, the array of selected row keys, and `mode`, which is always `explicit` in this release. Your route validates every key and never trusts the client: only keys travel, never row data, so each key is checked against a real, authorized record exactly as you would treat any request parameter.
