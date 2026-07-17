@@ -83,7 +83,74 @@ The count you report comes from the validated keys, not from a number the client
 
 The header checkbox selects every row on the current page and shows an indeterminate state when only some are selected. The selection is a set of row keys, so it survives paging: a reader can select rows on one page, move to another, select more, and act on all of them at once. Changing the search term or a filter clears the selection, matching Filament, while sorting and paging leave it intact. After a bulk action completes the selection is kept, so a reader can run a second action on the same rows.
 
-Selecting every matching record across all pages, beyond the ones loaded, is not in this release. It needs the server to resolve the selection against the filtered query, which a later record adds; the submission already carries the `mode` field so that arrives without a change to the request shape.
+## Selecting all matching records
+
+Selecting the current page has a companion for the whole result set. Once a selection exists and more records match than are selected, the banner offers "Select all N", where N is every record matching the active search and filters across every page. Taking it switches the selection to all mode, where the banner reads "All N selected" and a "Deselect all" control replaces the clear. In all mode every row reads selected, and unticking one keeps all mode while excluding just that row, so acting on all but a handful is a click each rather than ticking thousands by hand. This mirrors Filament's tracking selection.
+
+The count in the banner and the confirmation is the client's effective count, the matching total minus the excluded rows, shown without a round trip. The server never trusts it. At submit time the route re-resolves the matching set and reports its own count, so the number that reaches your notification is the server's, not the client's, and a divergence caused by data changing between the render and the submit resolves in the server's favor.
+
+### The submission contract
+
+The body is mode discriminated. Explicit mode is unchanged, `{ records: [keys], mode: 'explicit' }`. All mode carries the exclude list instead of the keys, `{ mode: 'all', deselected: [keys] }`, and the table's current search, filter, sort, and page ride along on the request's query string. Your route reads that query string to resolve the set, and it validates the shape so the two modes cannot be smuggled together: `records` is required for explicit and prohibited for all.
+
+### Sharing the table with the route
+
+The route resolves the same set the page rendered, so both build the table from one place. Put the definition in a plain factory and call it from the page and the route. There is no registry and no discovery, just one method both consumers share:
+
+```php
+namespace App\Tables;
+
+use App\Models\User;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+final class UsersTable
+{
+    public static function make(): Table
+    {
+        return Table::make('users')
+            ->query(User::query())
+            ->columns([TextColumn::make('name')->searchable()])
+            ->filters([SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member'])])
+            ->toolbarActions([
+                BulkAction::make('Deactivate selected')->action(route('users.deactivate')),
+            ]);
+    }
+}
+```
+
+The page returns the factory's table from its `content()`, and the route resolves against it. See [Pages](../15-pages.md) for the page side.
+
+### Resolving the set
+
+`Table` exposes the matching set with the search and filters applied and the sort and pagination excluded. `filteredQuery(Request $request): ?Builder` returns a builder you can chunk over, and `matchingKeys(Request $request): array` is the keys convenience. Because it is a builder, a large action streams rather than loading every matching row at once:
+
+```php
+public function deactivate(Request $request)
+{
+    $validated = $request->validate([
+        'mode' => ['required', 'in:explicit,all'],
+        'records' => ['required_if:mode,explicit', 'prohibited_if:mode,all', 'array', 'min:1'],
+        'records.*' => ['string', 'exists:users,id'],
+        'deselected' => ['array'],
+    ]);
+
+    $query = UsersTable::make()->filteredQuery($request);
+
+    if ($validated['mode'] === 'all') {
+        $query->when($validated['deselected'] ?? [], fn ($q, $keys) => $q->whereKeyNot($keys))
+            ->chunkById(500, fn ($users) => $users->each->deactivate());
+    } else {
+        User::whereKey($validated['records'])->each->deactivate();
+    }
+
+    return back();
+}
+```
+
+A non-whitelisted filter parameter or an undeclared option value on the ride-along is ignored by the resolution, the same whitelist the rendered table applies, so it cannot widen or narrow the set. The exclude keys are applied as a `whereKeyNot`, which can only shrink the set, so a fabricated one excludes nothing and needs no existence check.
 
 ## Plain actions and the create modal
 
