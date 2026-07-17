@@ -1,6 +1,6 @@
 # Modals and effects
 
-An action can open a modal to collect input before it runs, and the server can drive that modal from the route that handles the submit. A modal action carries an inline form, the same field vocabulary a page form uses, and submits it to a route that validates, mutates, and closes the modal. This page covers the modal action, the route it talks to, and the effects channel that closes and chains modals.
+An action can open a modal to collect input before it runs, and the server can drive that modal from the route that handles the submit. A modal action carries an inline form, the same field vocabulary a page form uses, and submits it to a route that validates and mutates; the modal closes itself on a successful submit. This page covers the modal action, the route it talks to, the prefill it can opt into, and the effects channel that closes and chains modals.
 
 ## Opening a form in a modal
 
@@ -44,9 +44,22 @@ Action::make('Edit')
 
 ## Prefilling the form from the record
 
-The form's structure is built here in PHP, but a per row edit form also needs the row's current values, which are not known when the table serializes its one action template. So the renderer fetches them when the modal opens, with a read only GET to the action route, and seeds the form with what it returns. This is Oriel's one non visit request: it fetches values only, and every mutation still travels as an ordinary Inertia visit.
+The form's structure is built here in PHP, but a per row edit form also needs the row's current values, which are not known when the table serializes its one action template. Opt in with `prefill()` and the renderer fetches them when the modal opens, with a read only GET to the action route, and seeds the form with what it returns. Leave `prefill()` off and the modal opens instantly on the schema's field defaults with no request at all, which is what a create form wants. This fetch is Oriel's one non visit request: it fetches values only, and every mutation still travels as an ordinary Inertia visit.
 
-Serve both the prefill and the submit from the one route. Return the field values as JSON when the request asks for JSON, which is what the modal fetch does, and handle the mutating verb for the submit.
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Action::make('Edit')
+    ->action('/users/{key}')
+    ->method('put')
+    ->prefill()
+    ->schema([
+        TextInput::make('name')->label('Name')->required(),
+    ])
+```
+
+The bare `prefill()` fetches the action's own url, the one route that also takes the submit. Pass a string, or a closure that returns one, to fetch a different url instead. Serve the values as JSON when the request asks for JSON, which is what the modal fetch does, and handle the mutating verb for the submit on the same route.
 
 ```php
 use App\Models\User;
@@ -66,14 +79,15 @@ public function show(Request $request, User $user)
 }
 ```
 
+The verb is `prefill()`, not Filament's `fillForm()`. Filament's `fillForm()` takes inline data the server already holds, while Oriel's marker is a fetch instruction for data the table does not carry when it serializes, so the name states what it does.
+
 ## Handling the submit
 
-The submit route validates, mutates, then flashes a success notification and a close effect and redirects back. The redirect back refreshes the page props, so the row behind the modal shows the new value on its own, with no separate refresh step. A validation failure takes Laravel's ordinary redirect back with its error bag and flashes no effect, so the modal stays open and shows the errors against their fields.
+The submit route validates, mutates, flashes a success notification, and redirects back. It sends no close effect: the client closes the modal on a successful submit by default. The redirect back refreshes the page props, so the row behind the modal shows the new value on its own, with no separate refresh step. A validation failure takes Laravel's ordinary redirect back with its error bag, which Inertia surfaces as an error rather than a success, so the modal stays open and shows the errors against their fields.
 
 ```php
 use App\Models\User;
 use Illuminate\Http\Request;
-use Oriel\Oriel\Effects\Effect;
 use Oriel\Oriel\Notifications\Notification;
 
 public function update(Request $request, User $user)
@@ -87,21 +101,40 @@ public function update(Request $request, User $user)
     $user->update($data);
 
     Notification::make()->title('User updated')->success()->send();
-    Effect::closeModal()->send();
 
     return back();
 }
 ```
 
+Because the client closes the modal from its own context, this handler carries no modal specific code. The same route and the same form serve a page form and a dialog with no branching, which is the presentation agnostic handler: the server does not learn whether its form was a page or a modal.
+
 This example leaves out authorization for brevity. A real handler gates the route so only a permitted user reaches it, and never trusts a privileged field such as `role` from an untrusted actor, the same care every mutating route needs; a modal form changes none of that.
 
 Because the redirect back already refreshes the props the modal sat over, there is no dedicated refresh effect: the fresh row is a property of the round trip, not a directive you send.
 
+## Keeping the modal open after a submit
+
+The default is to close on success. To hold the modal open instead, for a create another flow that keeps the dialog up for the next entry, set `keepOpen()` on the action. Pair it with a form that resets on success so the fields clear between entries.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Action::make('New user')
+    ->action('/users')
+    ->keepOpen()
+    ->schema([
+        TextInput::make('name')->label('Name')->required(),
+    ])
+```
+
+Filament has no keep open after a successful submit; its create another is an extra footer button whose handler aborts the close. `keepOpen()` is Oriel's extension for it, named for the behaviour, and it applies only to a form modal.
+
 ## Closing and chaining modals with effects
 
-Effects are how the server drives the client beyond the flash and the redirect. `Effect::closeModal()` closes the modal that submitted, and `Effect::closeAllModals()` clears the whole stack. Each ends in `send()`, the same terminal call a notification uses, and rides the next response. An effect is delivered once, so a redirect or a re render never replays it.
+The client closes the submitting modal on success, so most handlers need no close effect. For the cases the default cannot express, the effects channel still drives the client directly. `Effect::closeModal($id)` closes a named modal and `Effect::closeModal()` the top one, for a handler that did not itself come from a modal, or one that closes a modal other than the one that submitted; `Effect::closeAllModals()` clears the whole stack. Each ends in `send()`, the same terminal call a notification uses, and rides the next response once, so a redirect or a re render never replays it.
 
-To chain a step, open the next modal from the route that finished the previous one. `Effect::openModal()` takes a built action, so the next modal is authored with the same schema and chrome vocabulary as a clicked one, and it carries its data inline as field defaults since the record is already in hand.
+To chain a step, open the next modal from the route that finished the previous one. The client closes the step that submitted, so the handler only flashes the next modal; the flashed open and the default close net one open modal, whichever settles first. `Effect::openModal()` takes a built action, so the next modal is authored with the same schema and chrome vocabulary as a clicked one, and it carries its data inline as field defaults since the record is already in hand.
 
 ```php
 use App\Models\User;
@@ -112,7 +145,8 @@ use Oriel\Oriel\Schema\Components\Fields\Textarea;
 
 public function update(Request $request, User $user)
 {
-    // Validate and save the first step, then open the next one.
+    // Validate and save the step, then open the next one; the client closes this
+    // one on success, so no closeModal effect is sent.
 
     Effect::openModal(
         Action::make('Add a note')

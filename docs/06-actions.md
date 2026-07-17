@@ -146,7 +146,23 @@ Action::make('Edit')
     ])
 ```
 
-A form modal submits through its action, so it forbids `url()`, and an action opens either a confirmation or a form, not both. See [Modals and effects](14-modals-and-effects.md) for the route that prefills and handles the form, and the effects that close and chain modals.
+A form modal submits through its action, so it forbids `url()`, and an action opens either a confirmation or a form, not both. On a successful submit the modal closes on its own; a validation failure keeps it open with the errors against their fields. Opt into seeding the form from the record with `prefill()`, and keep the modal open after a successful submit with `keepOpen()` for a create another flow; both apply only to a form modal.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Action::make('Edit')
+    ->action('/users/{key}')
+    ->method('put')
+    ->modalHeading('Edit user')
+    ->prefill()
+    ->schema([
+        TextInput::make('name')->label('Name')->required(),
+    ])
+```
+
+See [Modals and effects](14-modals-and-effects.md) for the route that prefills and handles the form, the close on success contract, and the effects that close and chain modals.
 
 ## Grouping actions
 
