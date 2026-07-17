@@ -31,6 +31,10 @@ class Action extends Component
 
     private bool $hasForm = false;
 
+    private bool|string|Closure|null $prefill = null;
+
+    private bool $keepOpen = false;
+
     /**
      * The label is the visible button text and comes first, following Heading
      * and Badge where the make() argument is display content, not a separate
@@ -192,6 +196,37 @@ class Action extends Component
         return $this->setModal('cancelLabel', $label);
     }
 
+    /**
+     * Opt in prefill for a form modal (ADR-0018 amendment A2/A4). Left unset the
+     * modal opens instantly on the schema's field defaults with no fetch. The
+     * bare marker fetches the action's own url with a content negotiated GET, the
+     * one-route edit pattern; a string, or a closure that returns one, fetches
+     * that url instead. The verb is prefill(), not Filament's fillForm(), because
+     * this is a fetch instruction rather than the inline data fillForm() carries.
+     * Meaningful only on a form modal; guarded in resolveProps() so it may be
+     * declared before schema() in the chain.
+     */
+    public function prefill(bool|string|Closure $prefill = true): static
+    {
+        $this->prefill = $prefill;
+
+        return $this;
+    }
+
+    /**
+     * Keep a form modal open after a successful submit, for a create-another
+     * flow (ADR-0018 amendment A1/A3). The default is to close on success, so
+     * this is the opt-out; it is Oriel's extension for the keep-open Filament has
+     * no setter for, named under the modalSubmitActionLabel precedent. Meaningful
+     * only on a form modal. Omitted when false per canonical form.
+     */
+    public function keepOpen(bool $condition = true): static
+    {
+        $this->keepOpen = $condition;
+
+        return $this;
+    }
+
     private function setModal(string $key, string $value): static
     {
         $this->modal[$key] = $value;
@@ -219,12 +254,31 @@ class Action extends Component
             throw new InvalidArgumentException('An action with a modal form declares the action() it submits to.');
         }
 
+        if (($this->prefill !== null || $this->keepOpen) && ! $this->hasForm) {
+            throw new InvalidArgumentException('prefill() and keepOpen() apply only to a form modal, so declare a schema().');
+        }
+
+        /** @var array<string, mixed> $chrome */
         $chrome = $this->modal;
 
         if ($this->requiresConfirmation) {
             $chrome['heading'] ??= $this->chrome('actions.confirm_heading');
             $chrome['submitLabel'] ??= $this->chrome('actions.confirm_submit');
             $chrome['cancelLabel'] ??= $this->chrome('actions.confirm_cancel');
+        }
+
+        if ($this->prefill !== null) {
+            $prefill = $this->evaluate($this->prefill);
+
+            if ($prefill === true) {
+                $chrome['prefill'] = true;
+            } elseif (is_string($prefill) && $prefill !== '') {
+                $chrome['prefill'] = $prefill;
+            }
+        }
+
+        if ($this->keepOpen) {
+            $chrome['keepOpen'] = true;
         }
 
         if ($chrome !== []) {

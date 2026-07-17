@@ -50,6 +50,7 @@ function fixtureBuilders(): array
             ->method('put')
             ->modalHeading('Edit user')
             ->modalWidth(Width::Large)
+            ->prefill()
             ->schema([
                 TextInput::make('name')->label('Name')->required(),
                 Select::make('role')->label('Role')->options(['member' => 'Member', 'admin' => 'Admin']),
