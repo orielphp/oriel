@@ -9,6 +9,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Introduction](01-introduction.md)
 - [Installation](02-installation.md)
 - [Rendering schemas](03-rendering-schemas.md)
+- [Pages](15-pages.md)
 
 ## Components
 
