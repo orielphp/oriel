@@ -70,6 +70,14 @@ From the effects and modals work (ADR-0018) onward, design decisions that need t
 
 Additive change stays the default before 1.0, but a superior design is no longer contorted to preserve additivity in silence. When live verified Filament v5 practice or a demonstrably better shape conflicts with an existing ADR, the wire protocol, or a shipped API, the conflict is surfaced at the checkpoint as a labelled breaking option carrying three things: exactly what breaks, the migration cost in this workspace (fixtures, tests, docs, playground), and the ADR supersession or amendment plan. It is never executed silently, and Filament's shape is the default tiebreaker between two otherwise equal designs. Frozen fixtures stay byte identical unless a checkpoint approved breaking option says otherwise.
 
+## Amendment 2026-07-17 (protocol v3): dependency grouped checkpoint rounds
+
+This supersedes the single sheet rule of the checkpoint amendment above. Presenting every open decision at once, as ADR-0018 did, forces the maintainer to answer questions whose right answer depends on a decision still unmade elsewhere on the same sheet, and to hold those dependencies in their own head. Protocol v3 groups decisions by dependency and resolves them in rounds instead.
+
+A checkpoint opens with the round plan, stating how many rounds there are and which decisions fall in each (for example "Round 1: D1 . Round 2: D2 to D3 . Round 3: D4 to D7"), so the maintainer sees the full decision surface and how many touches remain before answering anything. Within a round, every decision that does not depend on an unanswered decision is batched into that round's single message. Across rounds the checkpoint asks serially: a later round is sent only once the earlier round's verdict is in, and its questions are adapted to that verdict, dropping an option an earlier answer mooted and adding one it newly unlocked.
+
+Each decision is still a question with two or three labelled options, a one line trade off each, and a recommendation for the maintainer to elect. If a verdict leaves a sub question of a decision unanswered, that sub question is restated once in the next round; if it is still unanswered after that, the checkpoint proceeds with its recommendation and records the chosen default in the governing ADR. Everything else from the superseded amendment stands unchanged: the breaking change policy, Filament v5 as the default tiebreaker, and byte frozen fixtures unless a checkpoint approved breaking option says otherwise.
+
 ## References
 
 Filament v5 concern topology verified live against `filamentphp/filament` at `ref=5.x`. Builds on ADR-0002 (canonical form), ADR-0009 (the test layers that are the behavior freeze oracle), ADR-0011 and ADR-0012 (the table and its security boundary), ADR-0013 (global configuration timing), ADR-0014 (node owned chrome), and ADR-0015 (the `useOrielAction` internal refactor precedent).

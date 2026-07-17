@@ -12,9 +12,9 @@ Server-driven UI for Laravel. PHP schema builders serialise to a canonical JSON 
 
 (Rules 2 CLI-vendoring and 3 visual self-verify live in the renderer and playground repos; they do not apply here.)
 
-## Checkpoint protocol and breaking changes (2026-07-17)
+## Checkpoint protocol and breaking changes (2026-07-17, protocol v3)
 
-Batch design decisions that need the maintainer into one numbered sheet per checkpoint (each item: the question, two or three labelled options with one line trade offs, a recommendation, and any cross dependency stated). The maintainer replies once; ask any follow ups together, never serially. Additive stays the default before 1.0, but present a superior conflicting design as a labelled BREAKING option (what breaks, migration cost, ADR plan) rather than contorting the design or breaking silently, with Filament v5 shape as the tiebreaker. Full policy in `docs/adr/0016-internal-architecture-conventions.md` (amendment 2026-07-17).
+Group design decisions that need the maintainer by dependency and resolve them in rounds. Open the checkpoint with the round plan (how many rounds, which decisions in each) so the full decision surface is visible up front. Within a round, batch every decision that does not depend on an unanswered one; across rounds, ask serially and adapt each later round to the earlier verdicts. Each decision is a question with two or three labelled options, a one line trade off each, and a recommendation to elect. A sub question a verdict leaves open is restated once next round, then defaulted to the recommendation and recorded in the ADR. Additive stays the default before 1.0; a superior conflicting design is presented as a labelled BREAKING option (what breaks, migration cost, ADR plan) with Filament v5 shape as the tiebreaker, never executed silently. Full policy in `docs/adr/0016-internal-architecture-conventions.md` (amendment 2026-07-17, protocol v3).
 
 ## Core conventions
 - Canonical minimisation is mandatory. A builder omits empty `props`/`children`/`slots` and every default or false valued prop (`method` when `post`, booleans when false, unset strings). Mirror the ternary setter pattern in existing components.
