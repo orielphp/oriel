@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
 
@@ -121,3 +122,61 @@ it('rejects an illegal placeholder nested inside a section', function () {
             ]),
         ]);
 })->throws(InvalidArgumentException::class, 'may only use the {key} placeholder');
+
+it('omits a group in a page whose actions are all hidden', function () {
+    $node = Stack::make()->schema([
+        Text::make('kept'),
+        ActionGroup::make([
+            Action::make('Archive')->action('/archive')->hidden(),
+            Action::make('Delete')->action('/delete')->visible(false),
+        ]),
+    ])->toNode();
+
+    expect($node['children'])->toHaveCount(1)
+        ->and($node['children'][0]['type'])->toBe('text');
+});
+
+it('omits a group in record actions when every action is hidden, keeping visible siblings', function () {
+    $node = Table::make('members')
+        ->columns([TextColumn::make('name')])
+        ->recordActions([
+            Action::make('View')->url('/members/{key}'),
+            ActionGroup::make([
+                Action::make('Archive')->action('/members/{key}/archive')->hidden(),
+            ]),
+        ])
+        ->records([['_key' => '1', 'name' => 'Ada']])
+        ->toNode();
+
+    $actions = $node['props']['recordActions'];
+
+    expect($actions)->toHaveCount(1)
+        ->and($actions[0]['type'])->toBe('action')
+        ->and($actions[0]['props']['label'])->toBe('View');
+});
+
+it('omits a section whose actions are all hidden while its visible siblings remain', function () {
+    $node = ActionGroup::make([
+        Action::make('Edit')->action('/edit'),
+        ActionGroup::make([
+            Action::make('Delete')->action('/delete')->hidden(),
+        ])->label('Danger zone'),
+    ])->toNode();
+
+    expect($node['children'])->toHaveCount(1)
+        ->and($node['children'][0]['props']['label'])->toBe('Edit');
+});
+
+it('omits the record actions prop when every record action is hidden', function () {
+    $node = Table::make('members')
+        ->columns([TextColumn::make('name')])
+        ->recordActions([
+            ActionGroup::make([
+                Action::make('Archive')->action('/members/{key}/archive')->hidden(),
+            ]),
+        ])
+        ->records([['_key' => '1', 'name' => 'Ada']])
+        ->toNode();
+
+    expect($node['props'])->not->toHaveKey('recordActions');
+});

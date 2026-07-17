@@ -112,6 +112,28 @@ final class ActionGroup extends Component
     }
 
     /**
+     * A group whose children are all hidden by ADR-0017 visibility filtering
+     * contributes nothing, so it omits its own node instead of rendering an
+     * empty trigger. The same rule collapses an all hidden section, dropping
+     * its label and separator while its visible siblings remain.
+     */
+    protected function isVisible(): bool
+    {
+        return parent::isVisible() && $this->hasVisibleAction();
+    }
+
+    private function hasVisibleAction(): bool
+    {
+        foreach ($this->actions as $action) {
+            if ($action->isVisible()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The construction guards for D2. A group holds at least one entry, each an
      * Action or a nested ActionGroup section; a section holds actions only, so a
      * nested group inside a section exceeds the one section level cap and throws.
