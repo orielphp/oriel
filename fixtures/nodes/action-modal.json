@@ -6,7 +6,8 @@
         "method": "put",
         "modal": {
             "heading": "Edit user",
-            "width": "lg"
+            "width": "lg",
+            "prefill": true
         }
     },
     "children": [
