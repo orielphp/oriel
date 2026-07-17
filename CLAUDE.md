@@ -6,6 +6,9 @@ Server-driven UI for Laravel. PHP schema builders serialise to a canonical JSON 
 - `docs/adr/README.md`, then every ADR (0001 onward) including amendments. The ADRs are normative.
 - `protocol/oriel-protocol.schema.json` and `fixtures/**`. Fixtures are the spec. Never adjust a fixture or the protocol schema to make code pass. If code cannot match a fixture, stop and ask.
 
+## Tools
+Use the context7 MCP first for library documentation (Filament, shadcn-vue, reka-ui, Inertia, vue-sonner, spatie). Use the web only for what context7 cannot serve, such as GitHub source trees and live demo sites.
+
 ## Standing rules (project brief)
 1. PHP-facing builder APIs follow Filament naming wherever an equivalent exists (`make()`, `label()`, `->danger()`, and so on), verified live against the current stable Filament (5.x).
 4. Work directly on `main`. Never create branches. Commit in logical units. Never push.
