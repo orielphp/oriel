@@ -55,27 +55,64 @@ trait CanSearchRecords
      * across columns marked searchable() (ADR-0012 D2 and D3). A column that is
      * not searchable is never consulted, which is the search side of the
      * serializer whitelist. The group keeps the OR from leaking past any sort or
-     * pagination scope already on the builder.
+     * pagination scope already on the builder. The (mutated) builder is returned
+     * so rendering and the ADR-0022 resolution API share one applier without a
+     * by-reference parameter.
      *
      * @param  Builder<covariant Model>  $query
+     * @return Builder<covariant Model>
      */
-    private function applySearch(Builder $query, ?string $term): void
+    private function applySearch(Builder $query, ?string $term): Builder
     {
         if ($term === null) {
-            return;
+            return $query;
         }
 
         $columns = $this->searchableColumnKeys();
 
         if ($columns === []) {
-            return;
+            return $query;
         }
 
-        $query->where(function (Builder $builder) use ($columns, $term): void {
+        return $query->where(function (Builder $builder) use ($columns, $term): void {
             foreach ($columns as $column) {
                 $builder->orWhere($column, 'like', '%'.$term.'%');
             }
         });
+    }
+
+    /**
+     * The in-memory twin of applySearch for a records() array source (ADR-0022
+     * D2): a row matches when any searchable column value contains the term,
+     * case insensitively, matching the SQL LIKE. A blank term or no searchable
+     * column does not constrain, exactly as the query path returns the builder
+     * unchanged.
+     *
+     * @param  array<string, mixed>  $record
+     */
+    private function recordMatchesSearch(array $record, ?string $term): bool
+    {
+        if ($term === null) {
+            return true;
+        }
+
+        $columns = $this->searchableColumnKeys();
+
+        if ($columns === []) {
+            return true;
+        }
+
+        $needle = mb_strtolower($term);
+
+        foreach ($columns as $column) {
+            $value = $record[$column] ?? null;
+
+            if (is_scalar($value) && str_contains(mb_strtolower((string) $value), $needle)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

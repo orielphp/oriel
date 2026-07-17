@@ -24,4 +24,7 @@ return [
     'select_row' => 'Select row',
     'select_page' => 'Select all on this page',
     'bulk_actions' => 'Bulk actions',
+    'select_all_matching' => 'Select all :total',
+    'all_selected' => 'All :total selected',
+    'deselect_all' => 'Deselect all',
 ];
