@@ -64,6 +64,12 @@ Adding a new table capability or column type now touches a focused concern trait
 
 `Table`'s column collection, `HasColumns`, and the docblocks referencing it widen from `list<TextColumn>` to `list<Column>`. This is additive API widening only: every call site that constructs a `TextColumn` today continues to; nothing observes the difference until a second concrete column type exists. `TextColumn::toArray()`'s output, and therefore every column-bearing fixture, is byte identical. PHPStan stays at level 9 with a zero baseline; Pest and Pint stay green.
 
+## Amendment 2026-07-17: Checkpoint protocol and breaking change policy
+
+From the effects and modals work (ADR-0018) onward, design decisions that need the maintainer's input are batched. A checkpoint presents every open decision in one message as a numbered sheet: each item states the question, two or three labelled options with a one line trade off each, a recommendation with its reasoning, and any cross dependency stated outright, so that if one answer moots another the sheet says so. The maintainer replies once with a batched verdict. If an answer is ambiguous or two answers conflict, every follow up is asked together in one message rather than one at a time. The locked sheet is recorded in the ADR the checkpoint belongs to. This keeps the decision surface legible and the round trips few.
+
+Additive change stays the default before 1.0, but a superior design is no longer contorted to preserve additivity in silence. When live verified Filament v5 practice or a demonstrably better shape conflicts with an existing ADR, the wire protocol, or a shipped API, the conflict is surfaced at the checkpoint as a labelled breaking option carrying three things: exactly what breaks, the migration cost in this workspace (fixtures, tests, docs, playground), and the ADR supersession or amendment plan. It is never executed silently, and Filament's shape is the default tiebreaker between two otherwise equal designs. Frozen fixtures stay byte identical unless a checkpoint approved breaking option says otherwise.
+
 ## References
 
 Filament v5 concern topology verified live against `filamentphp/filament` at `ref=5.x`. Builds on ADR-0002 (canonical form), ADR-0009 (the test layers that are the behavior freeze oracle), ADR-0011 and ADR-0012 (the table and its security boundary), ADR-0013 (global configuration timing), ADR-0014 (node owned chrome), and ADR-0015 (the `useOrielAction` internal refactor precedent).

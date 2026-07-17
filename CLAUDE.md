@@ -12,6 +12,10 @@ Server-driven UI for Laravel. PHP schema builders serialise to a canonical JSON 
 
 (Rules 2 CLI-vendoring and 3 visual self-verify live in the renderer and playground repos; they do not apply here.)
 
+## Checkpoint protocol and breaking changes (2026-07-17)
+
+Batch design decisions that need the maintainer into one numbered sheet per checkpoint (each item: the question, two or three labelled options with one line trade offs, a recommendation, and any cross dependency stated). The maintainer replies once; ask any follow ups together, never serially. Additive stays the default before 1.0, but present a superior conflicting design as a labelled BREAKING option (what breaks, migration cost, ADR plan) rather than contorting the design or breaking silently, with Filament v5 shape as the tiebreaker. Full policy in `docs/adr/0016-internal-architecture-conventions.md` (amendment 2026-07-17).
+
 ## Core conventions
 - Canonical minimisation is mandatory. A builder omits empty `props`/`children`/`slots` and every default or false valued prop (`method` when `post`, booleans when false, unset strings). Mirror the ternary setter pattern in existing components.
 - No component registry. Components are plain `final` classes created via `make()`, mutated through fluent setters that call the protected `prop()` helper, and wrapped by `Envelope::make($root)`.
