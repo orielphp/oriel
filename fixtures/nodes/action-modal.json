@@ -1,0 +1,39 @@
+{
+    "type": "action",
+    "props": {
+        "label": "Edit",
+        "action": "/oriel-users/{key}",
+        "method": "put",
+        "modal": {
+            "heading": "Edit user",
+            "width": "lg"
+        }
+    },
+    "children": [
+        {
+            "type": "text-input",
+            "props": {
+                "name": "name",
+                "label": "Name",
+                "required": true
+            }
+        },
+        {
+            "type": "select",
+            "props": {
+                "name": "role",
+                "label": "Role",
+                "options": [
+                    {
+                        "value": "member",
+                        "label": "Member"
+                    },
+                    {
+                        "value": "admin",
+                        "label": "Admin"
+                    }
+                ]
+            }
+        }
+    ]
+}

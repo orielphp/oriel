@@ -77,11 +77,12 @@
                                     "label": "Deactivate",
                                     "action": "/members/{key}/deactivate",
                                     "color": "danger",
-                                    "confirm": {
+                                    "modal": {
                                         "heading": "Are you sure?",
                                         "submitLabel": "Confirm",
                                         "cancelLabel": "Cancel"
-                                    }
+                                    },
+                                    "confirm": true
                                 }
                             }
                         ]
