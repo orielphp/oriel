@@ -237,16 +237,17 @@ function interactiveMembersTable(): Table
 
     return Table::make('members')
         ->columns([
-            TextColumn::make('name')->label('Name')->sortable()->searchable(),
-            TextColumn::make('email')->label('Email')->searchable()->limit(30),
+            TextColumn::make('name')->label('Name')->sortable()->searchable()->reorderable(),
+            TextColumn::make('email')->label('Email')->searchable()->limit(30)->reorderable(),
             TextColumn::make('role')->label('Role')
                 ->badge()
                 ->color(fn (mixed $state): string => match ($state) {
                     'Owner' => 'success',
                     'Admin' => 'warning',
                     default => 'gray',
-                }),
-            IconColumn::make('subscribed')->label('Subscribed'),
+                })
+                ->toggleable(),
+            IconColumn::make('subscribed')->label('Subscribed')->toggleable(isToggledHiddenByDefault: true),
             ImageColumn::make('avatar')->label('Avatar')->circular()
                 ->alt(fn (array $record): mixed => $record['name']),
         ])

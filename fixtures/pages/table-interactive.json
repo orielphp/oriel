@@ -22,23 +22,28 @@
                             "key": "name",
                             "label": "Name",
                             "sortable": true,
-                            "searchable": true
+                            "searchable": true,
+                            "reorderable": true
                         },
                         {
                             "key": "email",
                             "label": "Email",
                             "searchable": true,
-                            "limit": 30
+                            "limit": 30,
+                            "reorderable": true
                         },
                         {
                             "key": "role",
                             "label": "Role",
-                            "badge": true
+                            "badge": true,
+                            "toggleable": true
                         },
                         {
                             "key": "subscribed",
                             "label": "Subscribed",
-                            "type": "icon"
+                            "type": "icon",
+                            "toggleable": true,
+                            "toggledHiddenByDefault": true
                         },
                         {
                             "key": "avatar",
@@ -181,7 +186,11 @@
                         "filteredEmptyHeading": "No records match",
                         "filteredEmptyDescription": "No records match your search or filters. Reset them to see every record.",
                         "filteredEmptyReset": "Reset",
-                        "actions": "Actions"
+                        "actions": "Actions",
+                        "columnManager": "Columns",
+                        "columnManagerReset": "Reset to default",
+                        "toggleColumn": "Toggle :label",
+                        "reorderColumn": "Reorder :label"
                     }
                 }
             }
