@@ -28,6 +28,11 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Checkbox](05-forms/05-checkbox.md)
 - [Toggle](05-forms/06-toggle.md)
 - [Validation](05-forms/07-validation.md)
+- [Date picker](05-forms/08-date-picker.md)
+- [Radio](05-forms/09-radio.md)
+- [Checkbox list](05-forms/10-checkbox-list.md)
+- [Tags input](05-forms/11-tags-input.md)
+- [Key value](05-forms/12-key-value.md)
 
 ## Tables
 

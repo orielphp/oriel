@@ -69,6 +69,31 @@ Route::post('contact', [ContactController::class, 'store'])
 
 Without this middleware the fields still submit and validate normally; they simply do not validate live as the user types.
 
+## Validating compound fields
+
+An array or object field, [Checkbox list](10-checkbox-list.md), [Tags input](11-tags-input.md), or [Key value](12-key-value.md), produces both a parent error key such as `skills` and dotted child keys such as `skills.1` or `metadata.role` once a `FormRequest` rule targets its items with Laravel's wildcard and nested rule syntax. The renderer aggregates every matching child error under the one field, so a rejected item still surfaces next to the field the user is looking at rather than at a path with no field to attach to. Highlighting which specific item failed is deferred; the field shows that something in it is wrong, not which row or entry.
+
+```php
+use Illuminate\Foundation\Http\FormRequest;
+
+class ProfileFormRequest extends FormRequest
+{
+    public function rules(): array
+    {
+        return [
+            'skills' => ['array', 'max:5'],
+            'skills.*' => ['string', 'distinct', 'max:30'],
+            'interests' => ['array'],
+            'interests.*' => ['in:news,offers'],
+            'metadata' => ['array'],
+            'metadata.*' => ['string'],
+        ];
+    }
+}
+```
+
+Marking a compound field ([Checkbox list](10-checkbox-list.md), [Tags input](11-tags-input.md), or [Key value](12-key-value.md)) as `live()` validates only that field's parent level rules, such as `array` and `max:5` on `skills` above, through Precognition, because Precognition scopes a live check to the named key it was asked about. The child level rules, such as `skills.*` being `distinct`, only run once the form is fully submitted.
+
 Design rationale: [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md).
 
 Related pages: [Forms getting started](01-getting-started.md), [Notifications](../07-notifications.md), [Text input](02-text-input.md).
