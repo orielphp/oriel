@@ -1,0 +1,22 @@
+{
+    "type": "radio",
+    "props": {
+        "name": "plan",
+        "label": "Plan",
+        "options": [
+            {
+                "value": "free",
+                "label": "Free"
+            },
+            {
+                "value": "pro",
+                "label": "Pro"
+            }
+        ],
+        "descriptions": {
+            "pro": "For power users"
+        },
+        "inline": true,
+        "default": "free"
+    }
+}

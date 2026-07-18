@@ -12,7 +12,12 @@ use Oriel\Oriel\Schema\Components\Badge;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Card;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
+use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Components\Fields\KeyValue;
+use Oriel\Oriel\Schema\Components\Fields\Radio;
 use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
@@ -71,6 +76,35 @@ function fixtureBuilders(): array
         'nodes/checkbox.json' => fn (): Component => Checkbox::make('subscribe')
             ->label('Subscribe to the newsletter')
             ->default(),
+        'nodes/date-picker.json' => fn (): Component => DatePicker::make('birthday')
+            ->label('Birthday')
+            ->placeholder('Select a date')
+            ->native(false)
+            ->minDate('1900-01-01')
+            ->maxDate('2025-12-31')
+            ->displayFormat('d/m/Y'),
+        'nodes/radio.json' => fn (): Component => Radio::make('plan')
+            ->label('Plan')
+            ->options(['free' => 'Free', 'pro' => 'Pro'])
+            ->descriptions(['pro' => 'For power users'])
+            ->inline()
+            ->default('free'),
+        'nodes/checkbox-list.json' => fn (): Component => CheckboxList::make('interests')
+            ->label('Interests')
+            ->options(['news' => 'News', 'offers' => 'Offers', 'updates' => 'Updates'])
+            ->columns(2)
+            ->default(['news']),
+        'nodes/tags-input.json' => fn (): Component => TagsInput::make('skills')
+            ->label('Skills')
+            ->placeholder('Add a skill')
+            ->suggestions(['PHP', 'Vue', 'Laravel']),
+        'nodes/key-value.json' => fn (): Component => KeyValue::make('metadata')
+            ->label('Metadata')
+            ->keyLabel('Property')
+            ->valueLabel('Detail')
+            ->addActionLabel('Add property')
+            ->reorderable()
+            ->default(['role' => 'admin']),
         'nodes/form.json' => fn (): Component => Form::make('/newsletter')
             ->id('newsletter')
             ->submitLabel('Subscribe')
@@ -152,6 +186,46 @@ function fixtureBuilders(): array
                                         ->required(),
                                     Checkbox::make('subscribe')
                                         ->label('Keep me posted about product news'),
+                                ]),
+                        ]),
+                ]),
+        ),
+        'pages/profile-form.json' => fn (): Envelope => Envelope::make(
+            Stack::make()
+                ->gap(6)
+                ->schema([
+                    Card::make()
+                        ->header([
+                            Heading::make('Your profile')->level(1),
+                        ])
+                        ->schema([
+                            Form::make('/profile')
+                                ->submitLabel('Save profile')
+                                ->schema([
+                                    DatePicker::make('birthday')
+                                        ->label('Birthday')
+                                        ->minDate('1900-01-01')
+                                        ->maxDate('2025-12-31')
+                                        ->required(),
+                                    Radio::make('contact_preference')
+                                        ->label('Preferred contact')
+                                        ->options(['email' => 'Email', 'phone' => 'Phone', 'none' => 'Do not contact'])
+                                        ->default('email')
+                                        ->inline(),
+                                    CheckboxList::make('interests')
+                                        ->label('Interests')
+                                        ->options(['news' => 'Product news', 'offers' => 'Offers', 'research' => 'Research invites'])
+                                        ->columns(2),
+                                    TagsInput::make('skills')
+                                        ->label('Skills')
+                                        ->placeholder('Add a skill and press Enter')
+                                        ->suggestions(['PHP', 'Vue', 'Laravel', 'TypeScript'])
+                                        ->live(),
+                                    KeyValue::make('metadata')
+                                        ->label('Metadata')
+                                        ->keyLabel('Property')
+                                        ->valueLabel('Detail')
+                                        ->reorderable(),
                                 ]),
                         ]),
                 ]),

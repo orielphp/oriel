@@ -1,0 +1,16 @@
+{
+    "type": "tags-input",
+    "props": {
+        "name": "skills",
+        "label": "Skills",
+        "placeholder": "Add a skill",
+        "suggestions": [
+            "PHP",
+            "Vue",
+            "Laravel"
+        ],
+        "translations": {
+            "remove": "Remove :label"
+        }
+    }
+}
