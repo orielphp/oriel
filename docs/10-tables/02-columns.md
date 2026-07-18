@@ -105,6 +105,17 @@ TextColumn::make('total')
     ->alignEnd()
 ```
 
+`alignment()` also accepts the `Alignment` enum, whose members mirror Filament (`Start`, `Left`, `Center`, `End`, `Right`, `Justify`, `Between`). A bare string and the matching enum case produce the identical wire value, so the enum is a typed convenience and a plain string still works. The renderer applies `start`, `center`, and `end` today; the other members ride the wire for a renderer that maps them. Colors stay plain strings rather than an enum, because a color vocabulary is open and renderer mapped where alignment is a small closed set.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Enums\Alignment;
+
+TextColumn::make('total')
+    ->label('Total')
+    ->alignment(Alignment::End)
+```
+
 `limit()` truncates a long value to a character count with an ellipsis, and `wrap()` lets the content wrap onto more than one line. Truncation is applied in the renderer, so the full value stays on the wire for a tooltip and for honest sorting.
 
 ```php
@@ -128,7 +139,7 @@ TextColumn::make('email')
 
 ## Icon columns
 
-`IconColumn` renders an icon per row. By default it is a boolean column: a truthy value renders a check icon in the success color and a falsy value a cross icon in the danger color, matching Filament's defaults. Every icon cell also carries an accessible label the renderer exposes to a screen reader, so the state is announced rather than conveyed by the icon alone.
+`IconColumn` renders an icon per row. By default it is a boolean column: a truthy value renders a check icon in the success color and a falsy value a cross icon in the danger color, matching Filament's defaults. Every icon cell also carries an accessible label the renderer exposes to a screen reader, so the state is announced rather than conveyed by the icon alone. For a boolean column that label defaults to a localized Yes or No, resolved from the `oriel::tables.boolean_true` and `boolean_false` keys at serialization, so a non-English locale announces the state in its own language.
 
 ```php
 use Oriel\Oriel\Schema\Columns\IconColumn;
