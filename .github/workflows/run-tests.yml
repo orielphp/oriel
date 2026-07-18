@@ -32,11 +32,9 @@ jobs:
       matrix:
         os: [ubuntu-latest]
         php: ['8.5']
-        laravel: ['11.*', '12.*', '13.*']
+        laravel: ['12.*', '13.*']
         stability: [prefer-stable]
         include:
-          - laravel: '11.*'
-            testbench: '9.*'
           - laravel: '12.*'
             testbench: '10.*'
           - laravel: '13.*'
@@ -45,8 +43,8 @@ jobs:
           # composer lower bounds are proven to resolve and pass. Deprecation
           # notices are expected here (old transitive deps) and do not fail the
           # suite: phpunit.xml.dist sets failOnWarning but not failOnDeprecation.
-          - laravel: '11.*'
-            testbench: '9.*'
+          - laravel: '12.*'
+            testbench: '10.*'
             stability: prefer-lowest
             php: '8.5'
             os: ubuntu-latest

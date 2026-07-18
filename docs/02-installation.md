@@ -7,7 +7,7 @@ Oriel comes in two packages: `oriel/oriel`, the PHP builders you compose schemas
 Oriel targets a current Laravel and Inertia stack. Before you start, make sure your app has:
 
 - PHP 8.5 or newer.
-- Laravel with Inertia version 3 and the Vue 3 adapter.
+- Laravel 12 or 13 with Inertia version 3 and the Vue 3 adapter.
 - Vue 3.5 or newer.
 - Tailwind CSS version 4, with the shadcn token set defined by your app. If your app does not use shadcn tokens, read [Theming](08-theming.md) for the alternative stylesheet.
 
