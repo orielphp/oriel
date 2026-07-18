@@ -17,7 +17,7 @@ A recurring root cause explains most divergences. Filament runs on Livewire, whi
 | Tables: query (filters, sort, search, pagination) | Partial | SelectFilter, sort, global search, pagination present; only one filter type, no QueryBuilder/session persistence |
 | Tables: actions and selection | Strong | Close mirror of Filament naming and behaviour; bulk actions can now open a form modal (ADR-0026), closing the last divergence in this domain |
 | Actions and modals | Strong | Common path is near drop-in; closures become POST endpoints, prefill becomes a GET round-trip |
-| Forms: fields | Early | Minimal validated core (TextInput, Textarea, Select, Checkbox, Toggle); no advanced fields, no field-level validation |
+| Forms: fields | Partial | Ten field types shipped (TextInput, Textarea, Select, Checkbox, Toggle, plus DatePicker, Radio, CheckboxList, TagsInput, KeyValue from ADR-0027); no FileUpload, Repeater/Builder, RichEditor, ColorPicker, or field-level validation |
 | Notifications | Partial | Flash/toast is a near 1:1 mirror; no database, broadcast, or interactive-action notifications |
 | Pages and panels | Early | Page primitive only; no Panel, Resource, navigation, widgets, tenancy, or global search |
 | API idioms (make/configureUsing/closures) | Strong | Fluent conventions closely ported; `$get`/`$set`/`$livewire` architecturally blocked |
@@ -198,16 +198,17 @@ Divergence rationale and achievability.
 | Select createOptionForm() | nested sub-form modal to create a related record | none | missing |
 | Checkbox | inline(), accepted() | Checkbox (basic) | partial |
 | Toggle | onIcon/offIcon, onColor/offColor | Toggle (basic) | partial |
-| Radio | options(), descriptions(), boolean(), inline() | none | missing |
-| CheckboxList | options(), searchable(), bulkToggleable() | none | missing |
-| DatePicker/DateTimePicker/TimePicker | format(), minDate/maxDate, native() | none | missing |
+| Radio | options(), descriptions(), boolean(), inline() | options(map\|list\|pairs\|Closure) via the shared normalizer, descriptions(), inline(), boolean() (Yes/No sugar emitting the integer options 1 and 0) | full |
+| CheckboxList | options(), searchable(), bulkToggleable() | options() (same shapes as Radio), columns(); searchable() and bulkToggleable() deferred | partial |
+| DatePicker | format(), minDate/maxDate, native() | native() flag (true renders a native `<input type=date>`, false a vendored calendar), minDate()/maxDate(), displayFormat() (calendar only, inert on native); wire value always an ISO Y-m-d string regardless of rendering; format() storage-format deferred | partial |
+| DateTimePicker/TimePicker | format(), minDate/maxDate, native() | none | missing |
 | FileUpload | disk(), directory(), multiple(), image(), direct-to-S3 | none | missing |
 | RichEditor | Tiptap WYSIWYG, toolbarButtons() | none | missing |
 | MarkdownEditor | markdown WYSIWYG | none | missing |
 | Repeater | addAction(), reorderable(), collapsible(), min/maxItems | none | missing |
 | Builder | block-based repeater | none | missing |
-| TagsInput | suggestions(), separator() | none | missing |
-| KeyValue | editable key-value pairs | none | missing |
+| TagsInput | suggestions(), separator() | suggestions(), always an array-of-strings wire value, a tag added on Enter or a comma; separator() string storage deferred | partial |
+| KeyValue | editable key-value pairs | keyLabel()/valueLabel()/addActionLabel() with translated fallbacks, reorderable(), a client-side duplicate-key block; editableKeys(), addable(), and deletable() deferred | partial |
 | ColorPicker | HEX/RGB/HSL with alpha | none | missing |
 | Hidden | dehydrated value with no UI | none | missing |
 | live()/reactive updates | live(onBlur) plus afterStateUpdated with $set/$get, full re-render | live() = Inertia Precognition on-blur validation only | partial |
@@ -221,7 +222,7 @@ Divergence rationale and achievability.
 | columnSpan()/layout grouping | columnSpan(), columnSpanFull(), Grid/Section | none | missing |
 | Form container | Schema bound to a Livewire $data, wire:submit | Form::make(action) with action/method/id/submitLabel/resetOnSuccess | partial |
 
-API similarity. Oriel covers a genuinely minimal slice (TextInput, Textarea, Select with static options, Checkbox, Toggle), sharing Filament's exact static-factory fluent-builder convention (`::make(name)` then chained methods). Beyond that shape the two diverge sharply, for one root reason: Filament's fields are live objects inside a persistent Livewire component that can be interrogated and mutated across unlimited round-trips, so it layers cross-field reactivity (`afterStateUpdated`, `$get`/`$set`, `visible(Closure)`), validation ownership (`rules()`, `dehydrateStateUsing()`), and relationship-aware options (`relationship()`, `createOptionForm()`) directly onto the field. Oriel's fields are serialized once per visit and deliberately keep the Laravel FormRequest as the sole validation authority, so `live()` is consciously scoped to an on-blur Precognition check, not a general reactivity primitive.
+API similarity. Oriel covers a genuinely minimal slice (TextInput, Textarea, Select with static options, Checkbox, Toggle, plus DatePicker, Radio, CheckboxList, TagsInput, and KeyValue shipped in ADR-0027), sharing Filament's exact static-factory fluent-builder convention (`::make(name)` then chained methods). Beyond that shape the two diverge sharply, for one root reason: Filament's fields are live objects inside a persistent Livewire component that can be interrogated and mutated across unlimited round-trips, so it layers cross-field reactivity (`afterStateUpdated`, `$get`/`$set`, `visible(Closure)`), validation ownership (`rules()`, `dehydrateStateUsing()`), and relationship-aware options (`relationship()`, `createOptionForm()`) directly onto the field. Oriel's fields are serialized once per visit and deliberately keep the Laravel FormRequest as the sole validation authority, so `live()` is consciously scoped to an on-blur Precognition check, not a general reactivity primitive.
 
 Divergence rationale and achievability.
 
@@ -229,7 +230,7 @@ Divergence rationale and achievability.
 - Select relationship()/createOptionForm(). Async/searchable options are achievable (a searchable() flag serializing an endpoint, Vue firing debounced requests). createOptionForm() needs new modal-to-field wiring to merge a created record's id back into parent state. Achievable: partial. Blockers: none for async options; createOptionForm is a nontrivial net-new feature.
 - Field-level rules()/dehydrateStateUsing(). A deliberate design choice, not a blocker: Oriel treats FormRequest as the single source of truth to avoid two sources of truth. Achievable: yes. Blockers: none architectural; full rules() parity is declined by design to avoid duplication.
 - visible()/hidden() conditional fields. Static visible(bool) is trivial; dynamic visible(fn ($get)) needs a serializable expression the Vue side can evaluate (no PHP closures cross Inertia) or a per-keystroke round-trip. Achievable: partial. Blockers: the declarative-expression path is buildable, the round-trip path conflicts with low-chatter design.
-- Advanced field types. Most (DatePicker, TagsInput, KeyValue, Radio, CheckboxList, ColorPicker) are a new Vue leaf plus a PHP builder. FileUpload needs binary-transport plumbing the JSON protocol does not carry. Repeater/Builder need a recursive, variable-length node representation with index-stable validation-error mapping. Achievable: yes for leaves, partial-to-hard for FileUpload and Repeater. Blockers: none for leaves; new upload plumbing and a recursive node shape respectively.
+- Advanced field types. DatePicker, Radio, CheckboxList, TagsInput, and KeyValue shipped in ADR-0027, each a new Vue leaf plus a PHP builder, the same serialize-then-render model TextColumn uses. ColorPicker is the one pure-display leaf left in the same shape. FileUpload needs binary-transport plumbing the JSON protocol does not carry. Repeater/Builder need a recursive, variable-length node representation with index-stable validation-error mapping. Achievable: yes, done for the five ADR-0027 leaves and the same for ColorPicker; partial-to-hard for FileUpload and Repeater. Blockers: none for leaves; new upload plumbing and a recursive node shape respectively.
 
 ## Notifications
 
@@ -345,7 +346,7 @@ These have no SDUI/Inertia blocker. They are additive PHP and Vue work, gated by
 | selectCurrentPageOnly / checkIfRecordIsSelectableUsing / deselectRecordsAfterCompletion / authorizeIndividualRecords / chunkSelectedRecords | tables-actions | yes | Sugar over existing primitives |
 | slideOver(), extraModalFooterActions(), cancelParentActions(), closeModalByClickingAway(), deeper ActionGroup nesting | actions-modals | yes | Built on the modal prop and Effect channel |
 | Searchable/async Select options | forms-fields | yes | searchable() flag serializing an endpoint |
-| Static visible()/hidden() on fields; most leaf field types (DatePicker, TagsInput, KeyValue, Radio, CheckboxList, ColorPicker) | forms-fields | yes | New Vue leaf plus PHP builder |
+| Static visible()/hidden() on fields; ColorPicker leaf | forms-fields | yes | DatePicker, Radio, CheckboxList, TagsInput, and KeyValue shipped in ADR-0027; ColorPicker is the remaining leaf, the same new-Vue-leaf-plus-PHP-builder shape |
 | Database notifications, icon()/iconColor(), persistent() | notifications | yes | Table plus writer plus bell component; toArray() fields |
 | Resources (List/Create/Edit/View), Dashboard + Widgets, authorization sugar | pages-panels | yes | Pure PHP composition over existing Table/Form builders |
 | Operation-enum sugar (hiddenOn/visibleOn) | api-idioms | yes | Over the existing evaluate() machinery |
@@ -377,4 +378,4 @@ These either cannot be ported faithfully or require materially different mechani
 
 ## Closing: the biggest gaps as roadmap
 
-Three gaps dominate, and all three are roadmap items rather than architectural dead ends. First, the entire panel layer (Panels, Resources, RelationManagers, navigation, Dashboard/Widgets, global search) is absent; Oriel ships only the lean Page primitive and leaves everything above the single-page level to plain Laravel. Most of this is pure PHP composition over the Table/Form/Action builders Oriel already has, with only navigation and multi-tenancy touching the PHP/Vue ownership boundary in a way that warrants a deliberate design decision. Second, form field breadth is minimal: five field types today versus Filament's full catalogue, with DatePicker, TagsInput, KeyValue, Radio, CheckboxList, and ColorPicker being straightforward Vue-leaf additions, and FileUpload and Repeater the only entries that need genuinely new protocol plumbing. Third, column type breadth is similarly thin: only TextColumn exists, so Icon, Image, Color, editable, and layout columns are the obvious next wave, all additive except editable columns, which must take the request-per-edit shape rather than Filament's live binding. Read together, Oriel is best understood as an intentionally small, validated core that mirrors Filament's API where the substrate allows and reshapes it where SDUI forces a different mechanism, not as a stalled parity attempt.
+Three gaps dominate, and all three are roadmap items rather than architectural dead ends. First, the entire panel layer (Panels, Resources, RelationManagers, navigation, Dashboard/Widgets, global search) is absent; Oriel ships only the lean Page primitive and leaves everything above the single-page level to plain Laravel. Most of this is pure PHP composition over the Table/Form/Action builders Oriel already has, with only navigation and multi-tenancy touching the PHP/Vue ownership boundary in a way that warrants a deliberate design decision. Second, form field breadth has grown from five field types to ten (ADR-0027 added DatePicker, Radio, CheckboxList, TagsInput, and KeyValue), with ColorPicker the remaining straightforward Vue-leaf addition versus Filament's full catalogue, and FileUpload and Repeater the only entries that need genuinely new protocol plumbing. Third, column type breadth is similarly thin: only TextColumn exists, so Icon, Image, Color, editable, and layout columns are the obvious next wave, all additive except editable columns, which must take the request-per-edit shape rather than Filament's live binding. Read together, Oriel is best understood as an intentionally small, validated core that mirrors Filament's API where the substrate allows and reshapes it where SDUI forces a different mechanism, not as a stalled parity attempt.

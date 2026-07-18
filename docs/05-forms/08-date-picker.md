@@ -1,0 +1,138 @@
+# Date picker
+
+A date picker collects a single calendar date, such as a birthday or a booking day. The value that reaches form state and your server is always an ISO `Y-m-d` string, with no time component and no timezone, whichever way the field renders.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+
+DatePicker::make('birthday')
+    ->label('Birthday')
+```
+
+The first argument to `make()` is the field `name`. It is the single key that ties the value in form state, the rule key in your `FormRequest`, and the Inertia error bag entry together, so it should match the attribute you validate against.
+
+## Setting a label
+
+By default the field shows no label. Set one with `label()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+
+DatePicker::make('birthday')
+    ->label('Birthday')
+```
+
+## Adding placeholder text
+
+`placeholder()` sets the prompt shown while no date is chosen.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+
+DatePicker::make('birthday')
+    ->placeholder('Select a date')
+```
+
+## Adding helper text
+
+`helperText()` renders a short line of guidance beneath the field.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+
+DatePicker::make('birthday')
+    ->helperText('We use this to send you a card.')
+```
+
+## Choosing a native input or a calendar
+
+By default a date picker renders the browser's own `<input type="date">`, so the picker, its formatting, and its locale behavior all come from the user's browser. Call `native(false)` to render a bundled calendar instead. The value sent to the server is always an ISO `Y-m-d` string either way, so switching between the two never changes what your `FormRequest` receives.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+
+DatePicker::make('birthday')
+    ->native(false)
+```
+
+## Restricting the selectable range
+
+`minDate()` and `maxDate()` bound the selectable dates, each an ISO `Y-m-d` string. On a native input they become its `min` and `max` attributes, and on a calendar they gray out the dates outside the range.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+
+DatePicker::make('birthday')
+    ->minDate('1900-01-01')
+    ->maxDate('2025-12-31')
+```
+
+## Formatting the calendar's display
+
+`displayFormat()` sets how the calendar shows a picked date, using PHP date tokens such as `d/m/Y`. It applies to the calendar only. The native input's display is owned by the browser, so `displayFormat()` has no effect unless you also call `native(false)`.
+
+Putting a label, a placeholder, a calendar, a range, and a display format together looks like this.
+
+<!-- oriel:parity nodes/date-picker.json -->
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+
+DatePicker::make('birthday')
+    ->label('Birthday')
+    ->placeholder('Select a date')
+    ->native(false)
+    ->minDate('1900-01-01')
+    ->maxDate('2025-12-31')
+    ->displayFormat('d/m/Y')
+```
+
+## Setting an initial date
+
+`default()` sets the initial date, an ISO `Y-m-d` string. When you omit it, the field starts empty.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+
+DatePicker::make('birthday')
+    ->default('1990-01-01')
+```
+
+## Marking the field as required
+
+`required()` renders an asterisk next to the label to signal that a date is expected.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+
+DatePicker::make('birthday')
+    ->required()
+```
+
+This is a visual indicator only. The rule that actually rejects an empty submission lives in your `FormRequest`. See [Validation](07-validation.md).
+
+## Validating as the user chooses
+
+`live()` validates the field the moment the user picks a date, rather than waiting for submission. Live validation runs through Laravel Precognition, so the route that receives the form needs the `HandlePrecognitiveRequests` middleware. See [Validation](07-validation.md).
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+
+DatePicker::make('birthday')
+    ->required()
+    ->live()
+```
+
+## Disabling the field
+
+`disabled()` prevents interaction and stops the field from contributing a value.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+
+DatePicker::make('birthday')
+    ->disabled()
+```
+
+Design rationale: [ADR-0027 Form field wave](../adr/0027-form-field-wave.md) and [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md).
+
+Related pages: [Forms getting started](01-getting-started.md), [Validation](07-validation.md), [Select](04-select.md).
