@@ -55,3 +55,15 @@ The push policy, the CI topology, and the token verdict now have a single citabl
 - ADR-0016 Internal architecture conventions (the rigor levels each repo's CI enforces).
 - The live `.github/workflows` of `orielphp/oriel`, `orielphp/vue3`, and `orielphp/playground`, verified 2026-07-18.
 - The `orielphp/oriel` branch ruleset `Main` and root `SECURITY.md` and `.github/CODEOWNERS`, the D5 hardening surfaces, applied 2026-07-18.
+
+## Amendment (2026-07-18): cross repo push ordering and the stale sibling hazard
+
+D2 records that the renderer and the playground recreate the sibling layout on the runner by checking out the other repositories at run time. This amendment records a failure class that seam introduces, the interim policy that contains it, and one open question it leaves.
+
+The failure class. The playground's `lint.yml` and `tests.yml` and the renderer's `ci.yml` check out `orielphp/oriel` and `orielphp/vue3` at their current `main` when the run starts, so a consuming run compiles against whatever the sibling's `main` happens to be at that moment, not against the sibling commit the consumer was developed against. A local green can therefore red on CI purely because a sibling `main` moved: the consumer pushes a commit that depends on a core or renderer change that is committed locally but not yet pushed, and the runner checks out the stale sibling. The reverse also bites, where a sibling `main` that advanced past what the consumer expects reds a consumer whose code was correct against the older sibling.
+
+The interim policy. Push in dependency order, `oriel` first, then `oriel-vue3`, then `oriel-playground`, so a consumer's run never checks out a sibling that lags the code the consumer needs. When a playground or renderer run reds soon after a sibling push, first read the SHAs the run actually checked out (the checkout step logs them) and compare them against the expected sibling `main`, then re-run the job once the siblings are consistent before treating the failure as a real regression. This is process discipline, not a workflow change.
+
+Matrix note. D2's support matrix description (PHP 8.5 on Laravel 11, 12, and 13, plus a prefer lowest floor on Laravel 11) predates the ADR-0016 M1 drop of end of life Laravel 11. The live `run-tests.yml` matrix, verified 2026-07-18, is PHP 8.5 on Laravel 12 and 13 with a prefer lowest floor on Laravel 12. The consuming repositories' CLAUDE.md CI sections also still carry the pre D3 stale text that the sibling checkouts cannot pass while the repositories are private; the repositories are public and the runs pass, so that text is noted here for a separate cleanup.
+
+Open question, deferred. Pinning the sibling checkout to a recorded SHA, whether a lockfile of sibling commits or a checkout ref pinned per consumer commit, would remove the hazard structurally rather than by push discipline. The mechanism (where the pin lives, how it advances, how it interacts with the Dependabot bumps) is not decided here and is left to a future record, alongside the D4 release semantics it naturally pairs with.
