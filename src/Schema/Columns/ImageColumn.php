@@ -32,7 +32,10 @@ final class ImageColumn extends Column
 
     public static function make(string $key): self
     {
-        return new self($key);
+        $column = new self($key);
+        $column->configure();
+
+        return $column;
     }
 
     /**

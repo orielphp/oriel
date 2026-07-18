@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Columns;
 
 use Closure;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Concerns\Configurable;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 use Oriel\Oriel\Schema\Enums\Alignment;
 
@@ -23,13 +24,14 @@ use Oriel\Oriel\Schema\Enums\Alignment;
  */
 abstract class Column
 {
+    use Configurable;
     use EvaluatesClosures;
 
     protected ?string $label = null;
 
     /**
      * Whether the column is a permitted sort target. Public to read, but only
-     * the fluent sortable() setter may write it: the ADR-0016 M3 convention is
+     * the fluent sortable() setter may write it: the ADR-0016 M2 convention is
      * that fluent setters stay the sole mutation API, expressed here through
      * asymmetric visibility rather than a retired isSortable() getter.
      */
@@ -45,6 +47,30 @@ abstract class Column
     protected bool|Closure $wrap = false;
 
     protected string|Closure|null $tooltip = null;
+
+    protected bool|Closure $toggleable = false;
+
+    protected bool|Closure $toggledHiddenByDefault = false;
+
+    protected bool|Closure $reorderable = false;
+
+    /**
+     * Whether the user may hide or show the column from the column manager
+     * (ADR-0025). A computed public read: the raw state may be a Closure, this
+     * is the evaluated column level answer the Table gates the manager on.
+     */
+    public bool $isToggleable {
+        get => (bool) $this->evaluate($this->toggleable);
+    }
+
+    /**
+     * Whether the column may be dragged to a new position (ADR-0025). Fixed
+     * (immovable) by default; opt in per column with reorderable(), or flip the
+     * default for a whole app through configureUsing().
+     */
+    public bool $isReorderable {
+        get => (bool) $this->evaluate($this->reorderable);
+    }
 
     /**
      * The wire `type` discriminator (ADR-0024 D6): a computed public read, so it
@@ -150,6 +176,55 @@ abstract class Column
     }
 
     /**
+     * Lets the user hide or show this column from the column manager (ADR-0025),
+     * mirroring Filament: the optional second argument also sets whether the
+     * column starts hidden. Omitted from the wire when false.
+     */
+    public function toggleable(bool|Closure $condition = true, bool|Closure $isToggledHiddenByDefault = false): static
+    {
+        $this->toggleable = $condition;
+        $this->toggledHiddenByDefault = $isToggledHiddenByDefault;
+
+        return $this;
+    }
+
+    /**
+     * Makes a toggleable column start hidden, revealed from the manager
+     * (ADR-0025). Meaningful only alongside toggleable(); omitted otherwise.
+     */
+    public function toggledHiddenByDefault(bool|Closure $condition = true): static
+    {
+        $this->toggledHiddenByDefault = $condition;
+
+        return $this;
+    }
+
+    /**
+     * Lets the user drag this column to a new position (ADR-0025). Fixed by
+     * default, so this opts a single column in; flip the default for every
+     * column of a type through configureUsing(). Omitted from the wire when
+     * false (the fixed default).
+     */
+    public function reorderable(bool|Closure $condition = true): static
+    {
+        $this->reorderable = $condition;
+
+        return $this;
+    }
+
+    /**
+     * Pins the column so it cannot be dragged (ADR-0025), the inverse of
+     * reorderable(). The explicit default, and the way to keep a column fixed
+     * when a configureUsing() default made columns reorderable.
+     */
+    public function fixed(bool $condition = true): static
+    {
+        $this->reorderable = ! $condition;
+
+        return $this;
+    }
+
+    /**
      * The column's wire object in canonical form: label is omitted when unset,
      * sortable and searchable when false, type when text, and each display key
      * when unset or at its default (ADR-0024 D2). Subclasses call parent then
@@ -193,6 +268,18 @@ abstract class Column
 
         if (! ($this->tooltip instanceof Closure) && $this->tooltip !== null) {
             $column['tooltip'] = $this->tooltip;
+        }
+
+        if ($this->isToggleable) {
+            $column['toggleable'] = true;
+
+            if ((bool) $this->evaluate($this->toggledHiddenByDefault)) {
+                $column['toggledHiddenByDefault'] = true;
+            }
+        }
+
+        if ($this->isReorderable) {
+            $column['reorderable'] = true;
         }
 
         return $column;

@@ -240,6 +240,17 @@ final class Table extends Component
             $translations['actions'] = $this->chrome('tables.actions');
         }
 
+        // The column manager chrome (ADR-0025) rides any toggleable or
+        // reorderable column: the dropdown label, its reset action, and the
+        // per column toggle and reorder arias (interpolated client side with
+        // :label, the column's own label).
+        if ($this->hasManageableColumn()) {
+            $translations['columnManager'] = $this->chrome('tables.column_manager');
+            $translations['columnManagerReset'] = $this->chrome('tables.column_manager_reset');
+            $translations['toggleColumn'] = $this->chrome('tables.toggle_column');
+            $translations['reorderColumn'] = $this->chrome('tables.reorder_column');
+        }
+
         // The selection chrome rides a bulk action (ADR-0019 D6): the count
         // template is interpolated client side, since the server cannot see a
         // count that exists only after a client selection.
