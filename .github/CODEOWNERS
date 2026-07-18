@@ -1,0 +1,5 @@
+# Code owners for orielphp/oriel.
+# Required by the branch ruleset (require_code_owner_review) so changes to any
+# path are reviewed by a maintainer before merge. See docs/adr/0023-ci-and-release-policy.md.
+
+* @pktharindu
