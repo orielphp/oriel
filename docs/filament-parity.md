@@ -55,9 +55,9 @@ Divergence rationale and achievability.
 
 | Feature | Filament v5 | Oriel | Status |
 | --- | --- | --- | --- |
-| TextColumn (basic text) | make() with formatStateUsing, date/dateTime/since/time, money/numeric, limit, wrap, tooltip, badge, color, icon, url, action, alignment, weight | make(key) with date(fmt), dateTime(fmt), numeric(decimals, locale) each installing a formatStateUsing closure | partial |
-| IconColumn | IconColumn::make()->boolean(), color-by-state | none | missing |
-| ImageColumn | ImageColumn::make()->circular()->size()->stacked() | none | missing |
+| TextColumn (basic text) | make() with formatStateUsing, date/dateTime/since/time, money/numeric, limit, wrap, tooltip, badge, color, icon, url, action, alignment, weight | make(key) with date/dateTime/numeric formatting plus badge(), color(), alignment(), limit(), wrap(), and tooltip() decorations; no per-cell url/action, weight, or icon beside text | partial |
+| IconColumn | IconColumn::make()->boolean(), color-by-state | IconColumn::make()->boolean() with overridable true/false icon and color, icon()/color() by state, size(), and a required accessible label | full |
+| ImageColumn | ImageColumn::make()->circular()->size()->stacked() | ImageColumn::make()->circular()->size() as a plain img with required alt() (label default or per-record closure); no stacked() | partial |
 | ColorColumn | ColorColumn::make() color swatch | none | missing |
 | ToggleColumn (editable boolean) | inline switch, wire:model instant update | none | missing |
 | SelectColumn (editable select) | inline dropdown, instant update | none | missing |
@@ -65,30 +65,30 @@ Divergence rationale and achievability.
 | sortable() | ->sortable(), optional sortable(query: closure) | ->sortable(bool) on Column base | full |
 | searchable() | global plus searchable(isIndividual: true) | ->searchable(bool) flag only | partial |
 | label() | ->label(string) | ->label(string) | full |
-| formatStateUsing() | composable alongside separate badge/color/icon slots | single last-write-wins slot across date/dateTime/numeric | partial |
+| formatStateUsing() | composable alongside separate badge/color/icon slots | single last-write-wins slot (verified v5 parity) with decoration kept in separate wire keys, never folded into the value | full |
 | date()/dateTime()/since()/time() | all four plus *Tooltip() variants | date(fmt), dateTime(fmt) only | partial |
 | numeric()/money() | numeric() and money() | numeric() only | partial |
-| limit()/wrap() | truncate and multi-line wrap | none | missing |
-| tooltip() | hover tooltip | none | missing |
-| badge()/color() | pill wrapper and color prop | none | missing |
+| limit()/wrap() | truncate and multi-line wrap | limit() truncate (renderer side) and wrap() | full |
+| tooltip() | hover tooltip | tooltip() through the native title attribute; a styled tooltip is deferred | partial |
+| badge()/color() | pill wrapper and color prop | badge() pill and color() over the shared color vocabulary | full |
 | url()/action() (clickable cell) | link or trigger an Action | none | missing |
-| alignment() | alignStart/Center/End | none | missing |
+| alignment() | alignStart/Center/End | alignment() with alignStart()/alignCenter()/alignEnd() | full |
 | toggleable() (user visibility) | show/hide dropdown, persisted | none | missing |
 | summarizers / aggregates | summarize(Sum/Average/Count/Range) | none | missing |
 | Layout columns (Stack/Split/Panel) | responsive column grouping | none | missing |
 | Data source (query vs static records) | records(fn) as alternative to Eloquent | query(Builder) XOR records(array), exclusive-or | full |
 
-API similarity. The methods that do exist are near-identical to Filament: `Column::make(key)`, `->label()`, `->sortable()`, `->searchable()`, and TextColumn's `->date()`/`->dateTime()`/`->numeric()`. This confirms the maintainer is deliberately mirroring Filament naming where the capability is architecturally uncontested. The surface is thin: Oriel ships only TextColumn.
+API similarity. The methods that do exist are near-identical to Filament: `Column::make(key)`, `->label()`, `->sortable()`, `->searchable()`, TextColumn's `->date()`/`->dateTime()`/`->numeric()`, and the ADR-0024 decorations `->badge()`/`->color()`/`->alignment()`/`->limit()`/`->wrap()`/`->tooltip()`. This confirms the maintainer is deliberately mirroring Filament naming where the capability is architecturally uncontested. The surface now spans TextColumn with value formatting and decoration, IconColumn, and ImageColumn; ColorColumn and the editable columns are the notable remaining gaps.
 
 Divergence rationale and achievability.
 
-- Only one column class. Icon/Image/Color are pure display concerns that fit the serialize-then-render model exactly like TextColumn. Achievable: yes. Blockers: none, pure additive work (new Column subclasses emitting a different `type` discriminator plus matching Vue components).
+- Icon and Image columns. Shipped in ADR-0024 as new Column subclasses emitting a `type` discriminator with matching Vue cell renderers, exactly the serialize-then-render model TextColumn uses. ColorColumn is the one remaining pure-display column, deferred only for scope, and remains pure additive work.
 - Editable columns (Toggle/Select/TextInput). This is the one genuine architectural divergence. Filament relies on `wire:model` pushing a debounced request straight to a live PHP object with no pre-declared action. Oriel has no persistent instance, so an editable cell must be modeled as an explicit action dispatch (onChange fires action X with {recordId, column, value}). Achievable: partial. Blockers: it will always be a discrete request-per-edit model built on the existing action/effects machinery, not true reactive two-way binding.
 - Layout columns (Stack/Split/Panel). Pure composition nodes, same shape as any Oriel node with children. Achievable: yes. Blockers: none.
 - Summarizers/aggregates. In query() mode, aggregate SQL is orthogonal to SDUI. In records() mode, needs a collection-based implementation. Achievable: yes. Blockers: none, just a second code path for records().
 - Per-cell url()/action(). Same primitive as the existing action-group/effects channel applied at finer grain. Achievable: yes. Blockers: none beyond a design decision.
 - toggleable() visibility. UI chrome plus a per-user preference store, comparable to the selection/pagination chrome already shipped. Achievable: yes. Blockers: none.
-- formatStateUsing composability. Filament separates value transform from decoration (badge/color/icon are independent props). Oriel folds date/dateTime/numeric into one last-write-wins slot, a design smell independent of SDUI. Achievable: yes. Blockers: none, a straightforward refactor to separate format from display slots.
+- formatStateUsing composability. Resolved in ADR-0024. Value formatting is confirmed as the single last-write-wins slot, verified against Filament v5 source rather than assumed, and decoration (badge, color, alignment, limit, wrap, tooltip) now rides its own wire keys and never folds into the value, so the value transform and the display are separate as they are in Filament.
 
 ## Tables: query (filters, sort, search, pagination)
 
