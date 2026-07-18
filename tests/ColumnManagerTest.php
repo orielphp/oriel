@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
 
 // ADR-0025: the column manager wire. toggleable, toggledHiddenByDefault, and
 // reorderable ride the column definition and are omitted when at their default,
@@ -64,4 +65,29 @@ it('flips the reorderable default globally through configureUsing, still overrid
 
     expect(TextColumn::make('name')->toArray())->toHaveKey('reorderable', true)
         ->and(TextColumn::make('pinned')->fixed()->toArray())->not->toHaveKey('reorderable');
+});
+
+it('emits the keyboard reorder announcement chrome for a manageable table (ADR-0025 D5)', function () {
+    // The live-region strings the renderer interpolates client side with the
+    // column :label and its :position of :total, so the grab-and-move path is
+    // announced without a mouse and the axe gate stays green.
+    $translations = Table::make('users')
+        ->columns([TextColumn::make('name')->reorderable()])
+        ->records([['_key' => '1', 'name' => 'Ada Lovelace']])
+        ->toNode()['props']['translations'];
+
+    expect($translations)
+        ->toHaveKey('reorderGrabbed', 'Grabbed :label. Position :position of :total. Use arrow keys to move, space to drop, escape to cancel.')
+        ->toHaveKey('reorderMoved', 'Moved :label to position :position of :total.')
+        ->toHaveKey('reorderDropped', 'Dropped :label at position :position of :total.')
+        ->toHaveKey('reorderCancelled', 'Reordering cancelled. :label returned to position :position of :total.');
+});
+
+it('omits the reorder announcement chrome when no column is manageable', function () {
+    $translations = Table::make('users')
+        ->columns([TextColumn::make('name')])
+        ->records([['_key' => '1', 'name' => 'Ada Lovelace']])
+        ->toNode()['props']['translations'];
+
+    expect($translations)->not->toHaveKey('reorderGrabbed');
 });
