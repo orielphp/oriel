@@ -152,10 +152,58 @@ public function deactivate(Request $request)
 
 A non-whitelisted filter parameter or an undeclared option value on the ride-along is ignored by the resolution, the same whitelist the rendered table applies, so it cannot widen or narrow the set. The exclude keys are applied as a `whereKeyNot`, which can only shrink the set, so a fabricated one excludes nothing and needs no existence check.
 
+## Collecting input with a bulk form modal
+
+A bulk action can open a form modal to collect input before it runs, the same modal action mode a row or toolbar action uses. Give the bulk action a `schema()` of fields alongside its `action()`, and selecting it opens the modal instead of firing straight away.
+
+```php
+use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+BulkAction::make('Change role')
+    ->action(route('users.change-role'))
+    ->modalHeading('Change role')
+    ->modalDescription('Set the role of the :count selected users.')
+    ->modalSubmitActionLabel('Change role')
+    ->schema([
+        Select::make('role')->label('Role')->options(['admin' => 'Admin', 'member' => 'Member']),
+    ])
+```
+
+The modal opens instantly on the schema's defaults with no round trip, and the `:count` token stays available in the modal copy, filled in on the client against the live selection. On submit, the field values are merged with the selection envelope into one request body, so your route receives the form input beside `records`, `mode`, and `deselected` and validates them together.
+
+Because the form and the selection travel in one body, a field cannot be named `records`, `mode`, or `deselected`: that name would shadow a selection key, so it is rejected as you build the action.
+
+```php
+public function changeRole(Request $request)
+{
+    $validated = $request->validate([
+        'role' => ['required', 'in:admin,member'],
+        'mode' => ['required', 'in:explicit,all'],
+        'records' => ['required_if:mode,explicit', 'prohibited_if:mode,all', 'array', 'min:1'],
+        'records.*' => ['string', 'exists:users,id'],
+        'deselected' => ['array'],
+    ]);
+
+    $query = UsersTable::make()->filteredQuery($request);
+
+    if ($validated['mode'] === 'all') {
+        $query->when($validated['deselected'] ?? [], fn ($q, $keys) => $q->whereKeyNot($keys))
+            ->update(['role' => $validated['role']]);
+    } else {
+        User::whereKey($validated['records'])->update(['role' => $validated['role']]);
+    }
+
+    return back();
+}
+```
+
+A validation failure keeps the modal open with its errors, exactly as a single record form modal does, and a success closes the modal and leaves the selection in place, so a reader can run another action on the same rows. Selection aware prefill, where the form opens pre-filled from the selected records, is not offered yet: the modal opens on the schema's defaults. See [ADR-0026](../adr/0026-bulk-form-modals.md) for the decision record.
+
 ## Plain actions and the create modal
 
 Because the toolbar takes plain actions too, a create form can live there. A plain action with an inline `->schema([...])` opens as a modal form, so a "New user" button in the toolbar completes the create, edit, and act loop without leaving the table. See [Modals and effects](../14-modals-and-effects.md) for the modal action mode.
 
-Design rationale: [ADR-0019 Bulk actions](../adr/0019-bulk-actions.md), building on [ADR-0011 Tables](../adr/0011-tables.md), [ADR-0012 Table interaction](../adr/0012-tables-search-filters-row-actions.md), and [ADR-0018 Effects and modals](../adr/0018-effects-and-modals.md).
+Design rationale: [ADR-0019 Bulk actions](../adr/0019-bulk-actions.md) and [ADR-0026 Bulk form modals](../adr/0026-bulk-form-modals.md), building on [ADR-0011 Tables](../adr/0011-tables.md), [ADR-0012 Table interaction](../adr/0012-tables-search-filters-row-actions.md), and [ADR-0018 Effects and modals](../adr/0018-effects-and-modals.md).
 
 Related pages: [Row actions](04-row-actions.md), [Searching and filtering](03-searching-and-filtering.md), [Modals and effects](../14-modals-and-effects.md).
