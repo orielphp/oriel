@@ -26,14 +26,13 @@ final class ImageColumn extends Column
 
     protected string|Closure|null $alt = null;
 
+    public string $type {
+        get => 'image';
+    }
+
     public static function make(string $key): self
     {
         return new self($key);
-    }
-
-    public function type(): string
-    {
-        return 'image';
     }
 
     /**
@@ -111,6 +110,6 @@ final class ImageColumn extends Column
 
         // The alt is required by design, so a missing or unusable closure value
         // falls back to the label or key rather than emitting an empty alt.
-        return $this->label ?? $this->key();
+        return $this->label ?? $this->key;
     }
 }

@@ -25,7 +25,7 @@ trait CanSearchRecords
     private function hasSearchableColumn(): bool
     {
         foreach ($this->columns as $column) {
-            if ($column->isSearchable()) {
+            if ($column->searchable) {
                 return true;
             }
         }
@@ -123,8 +123,8 @@ trait CanSearchRecords
         $keys = [];
 
         foreach ($this->columns as $column) {
-            if ($column->isSearchable()) {
-                $keys[] = $column->key();
+            if ($column->searchable) {
+                $keys[] = $column->key;
             }
         }
 

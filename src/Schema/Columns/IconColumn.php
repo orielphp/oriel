@@ -34,14 +34,13 @@ final class IconColumn extends Column
 
     protected string $falseColor = 'danger';
 
+    public string $type {
+        get => 'icon';
+    }
+
     public static function make(string $key): self
     {
         return new self($key);
-    }
-
-    public function type(): string
-    {
-        return 'icon';
     }
 
     /**
@@ -145,7 +144,7 @@ final class IconColumn extends Column
             $truthy = (bool) $value;
             $icon = $truthy ? $this->trueIcon : $this->falseIcon;
             $color = $truthy ? $this->trueColor : $this->falseColor;
-            $label = $truthy ? 'Yes' : 'No';
+            $label = $this->booleanLabel($truthy);
         }
 
         $cell = ['icon' => $icon];
@@ -179,9 +178,21 @@ final class IconColumn extends Column
         }
 
         if (is_bool($value)) {
-            return $value ? 'Yes' : 'No';
+            return $this->booleanLabel($value);
         }
 
         return '';
+    }
+
+    /**
+     * The accessible boolean label, resolved through the package translation
+     * namespace at serialization (ADR-0014). Emitted on the wire even at its
+     * English default so a non-English locale carries its own copy; the English
+     * keys resolve to the same `Yes`/`No` the cell carried before, so the
+     * fixtures stay byte identical.
+     */
+    private function booleanLabel(bool $truthy): string
+    {
+        return (string) trans('oriel::tables.'.($truthy ? 'boolean_true' : 'boolean_false'));
     }
 }
