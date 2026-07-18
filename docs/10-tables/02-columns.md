@@ -182,4 +182,6 @@ This is a deliberate divergence from Filament, whose first party icon set is Her
 
 Design rationale: [ADR-0011 Tables](../adr/0011-tables.md), [ADR-0017 Serialization-time closures](../adr/0017-serialization-time-closures.md), and [ADR-0024 Column display breadth](../adr/0024-column-display-breadth.md).
 
-Related pages: [Tables getting started](01-getting-started.md), [Rendering schemas](../03-rendering-schemas.md), [Closures](../13-closures.md).
+A reader can be given control over which columns show and in what order through the [column manager](06-column-manager.md), which layers `toggleable()`, `toggledHiddenByDefault()`, `reorderable()`, and `fixed()` on top of the definitions here.
+
+Related pages: [Tables getting started](01-getting-started.md), [Column manager](06-column-manager.md), [Rendering schemas](../03-rendering-schemas.md), [Closures](../13-closures.md).

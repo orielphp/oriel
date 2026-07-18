@@ -13,9 +13,9 @@ A recurring root cause explains most divergences. Filament runs on Livewire, whi
 | Domain | Parity | Headline |
 | --- | --- | --- |
 | Schema / layout | Early | Base component API near-identical; Grid, Tabs, Wizard, Fieldset, Flex all absent |
-| Tables: columns | Partial | TextColumn decorations, IconColumn, ImageColumn shipped (ADR-0024); column manager toggleable/reorderable defined at the protocol (ADR-0025) with the renderer manager pending; ColorColumn, editable, and layout columns still absent |
+| Tables: columns | Partial | TextColumn decorations, IconColumn, ImageColumn shipped (ADR-0024); the column manager (toggleable and reorderable columns, a dropdown, header drag and keyboard reorder, localStorage persistence) shipped (ADR-0025); ColorColumn, editable, and layout columns still absent |
 | Tables: query (filters, sort, search, pagination) | Partial | SelectFilter, sort, global search, pagination present; only one filter type, no QueryBuilder/session persistence |
-| Tables: actions and selection | Strong | Close mirror of Filament naming; one real divergence (bulk actions cannot open a form modal) |
+| Tables: actions and selection | Strong | Close mirror of Filament naming and behaviour; bulk actions can now open a form modal (ADR-0026), closing the last divergence in this domain |
 | Actions and modals | Strong | Common path is near drop-in; closures become POST endpoints, prefill becomes a GET round-trip |
 | Forms: fields | Early | Minimal validated core (TextInput, Textarea, Select, Checkbox, Toggle); no advanced fields, no field-level validation |
 | Notifications | Partial | Flash/toast is a near 1:1 mirror; no database, broadcast, or interactive-action notifications |
@@ -73,8 +73,8 @@ Divergence rationale and achievability.
 | badge()/color() | pill wrapper and color prop | badge() pill and color() over the shared color vocabulary | full |
 | url()/action() (clickable cell) | link or trigger an Action | none | missing |
 | alignment() | alignStart/Center/End | alignment() with alignStart()/alignCenter()/alignEnd() | full |
-| toggleable() (user visibility) | show/hide dropdown, persisted | toggleable()/toggledHiddenByDefault() protocol and wire flags (ADR-0025); renderer manager and localStorage persistence pending | partial |
-| reorderable() (column order) | reorderableColumns() table flag | per-column reorderable()/fixed() protocol and wire (ADR-0025), fixed by default with a Configurable global default; renderer drag plus keyboard reorder pending | partial |
+| toggleable() (user visibility) | show/hide dropdown, persisted | toggleable()/toggledHiddenByDefault() with a manager dropdown and persistence (ADR-0025), persisted to the reader's localStorage rather than the server session | full |
+| reorderable() (column order) | reorderableColumns() table flag | per-column reorderable()/fixed() (ADR-0025), fixed by default with a Configurable global default, header drag plus an accessible keyboard reorder, persisted client side; per column by design rather than Filament's single table-level flag | full |
 | summarizers / aggregates | summarize(Sum/Average/Count/Range) | none | missing |
 | Layout columns (Stack/Split/Panel) | responsive column grouping | none | missing |
 | Data source (query vs static records) | records(fn) as alternative to Eloquent | query(Builder) XOR records(array), exclusive-or | full |
@@ -88,7 +88,7 @@ Divergence rationale and achievability.
 - Layout columns (Stack/Split/Panel). Pure composition nodes, same shape as any Oriel node with children. Achievable: yes. Blockers: none.
 - Summarizers/aggregates. In query() mode, aggregate SQL is orthogonal to SDUI. In records() mode, needs a collection-based implementation. Achievable: yes. Blockers: none, just a second code path for records().
 - Per-cell url()/action(). Same primitive as the existing action-group/effects channel applied at finer grain. Achievable: yes. Blockers: none beyond a design decision.
-- toggleable() visibility and reorderable() ordering. The column manager, recorded in ADR-0025. The core protocol, builder API (toggleable/toggledHiddenByDefault, per-column reorderable/fixed with a Configurable global default), and the manager chrome shipped in the 8.5 baseline session; the renderer dropdown, the header drag plus keyboard reorder, and the localStorage persistence are the remaining half. Achievable: yes, in progress. Blockers: none.
+- toggleable() visibility and reorderable() ordering. The column manager, recorded in ADR-0025, is shipped. The core protocol and builder API (toggleable/toggledHiddenByDefault, per-column reorderable/fixed with a Configurable global default) and the manager chrome landed in the 8.5 baseline session, and the renderer dropdown, the header drag plus an accessible keyboard reorder, and the localStorage persistence landed this session. Two divergences from Filament stand by design: reordering is per column rather than one table-level reorderableColumns() flag, and the preference persists to the reader's localStorage rather than the server session, because Oriel's wire is stateless. Achievable: yes, done. Blockers: none.
 - formatStateUsing composability. Resolved in ADR-0024. Value formatting is confirmed as the single last-write-wins slot, verified against Filament v5 source rather than assumed, and decoration (badge, color, alignment, limit, wrap, tooltip) now rides its own wire keys and never folds into the value, so the value transform and the display are separate as they are in Filament.
 
 ## Tables: query (filters, sort, search, pagination)
@@ -129,7 +129,7 @@ Divergence rationale and achievability.
 | Row-level actions (recordActions) | recordActions([Action\|ActionGroup]) | recordActions([]) with {key} placeholder in url()/action() | full |
 | Toolbar/table-level actions | toolbarActions() and headerActions(), two slots | toolbarActions() only, one slot | partial |
 | Bulk action plus simple action() callback | BulkAction::make()->action(fn(Collection $records)) | BulkAction::make()->action(), post-only | full |
-| Bulk action with modal form (bulk-edit) | ->schema([...])->fillForm()->action(fn($data,$records)) | schema() throws on BulkAction, not supported | missing |
+| Bulk action with modal form (bulk-edit) | ->schema([...])->fillForm()->action(fn($data,$records)) | ->schema([...])->action(), form data merged with the selection envelope (ADR-0026); fillForm() prefill from the selection deferred | partial |
 | Bulk action requiresConfirmation | ->requiresConfirmation() | supported | full |
 | ActionGroup for row actions | ActionGroup::make([...]) inside recordActions() | supported | full |
 | Grouped bulk actions (dropdown/sections) | BulkActionGroup::make([...]) or groupedBulkActions() | render as labelled menu sections | full |
@@ -148,7 +148,7 @@ API similarity. This domain is a close structural mirror. `recordActions()`, `to
 
 Divergence rationale and achievability.
 
-- BulkAction cannot open a modal form (url()/schema() throw). This is the single largest functional gap and the one real architectural divergence. Filament's bulk form is a Livewire-rendered schema scoped to the just-selected records. Oriel would have to either bake the schema in before selection exists (impossible if it must read the records) or add a new round-trip request type ('bulk action opened' returns a schema for the current selection) that wire protocol v1 does not define. Achievable: partial. Blockers: no live component to re-render a schema mid-selection.
+- BulkAction form modal. Shipped in ADR-0026. schema() no longer throws: a BulkAction inherits the Action modal rules, so a schema'd bulk action opens the modal on its defaults with no round trip, and on submit the form data merges with the selection envelope in one body, guarded at construction so a field cannot shadow records, mode, or deselected. The one piece still deferred is fillForm() prefill from the selected records: Filament re-renders the schema against the live selection, which Oriel's stateless wire would resolve through a new selection-carrying GET, so for now the bulk form opens on its schema defaults. Achievable: yes, shipped; selection-aware prefill is a scoped follow-up. Blockers: none for the form modal itself.
 - No headerActions() distinct slot. Filament renders two chrome regions; Oriel has one. Achievable: yes. Blockers: none, just a second named slot plus a second Vue render region.
 - authorizeIndividualRecords / chunkSelectedRecords / selectCurrentPageOnly / checkIfRecordIsSelectableUsing / deselectRecordsAfterCompletion. All are convenience sugar over primitives Oriel already has (controller-side authorization, Eloquent chunk(), a client selection store, per-row serialized booleans, a clearSelection response flag). Achievable: yes for all. Blockers: none, additive.
 
@@ -337,7 +337,6 @@ These have no SDUI/Inertia blocker. They are additive PHP and Vue work, gated by
 | Layout columns (Stack/Split/Panel) | tables-columns | yes | Container nodes, same shape as existing children |
 | Summarizers/aggregates | tables-columns | yes | SQL in query() mode; collection path for records() |
 | Per-cell url()/action() | tables-columns | yes | Reuse action-group/effects machinery |
-| toggleable() column visibility | tables-columns | yes | Preference store plus dropdown, like existing chrome |
 | Separate format vs badge/color/icon slots | tables-columns | yes | Refactor of the single formatStateUsing slot |
 | Custom Filter::query(), TernaryFilter | tables-query | yes | Only name/value cross the JSON boundary |
 | deferFilters() Apply button | tables-query | yes | Client-side buffering |
@@ -358,7 +357,7 @@ These either cannot be ported faithfully or require materially different mechani
 | API | Domain | Achievability | Constraint |
 | --- | --- | --- | --- |
 | Editable columns (Toggle/Select/TextInput) | tables-columns | partial | No wire:model two-way binding; must be a discrete request-per-edit action dispatch |
-| Bulk action with modal form | tables-actions | partial | Needs a new 'bulk action opened' round-trip type to fetch a schema for the current selection |
+| Bulk action fillForm() prefill from the selection | tables-actions | partial | The form modal itself shipped (ADR-0026), opening on schema defaults; prefilling it from the selected records needs a new selection-carrying GET, deferred |
 | Wizard per-step validate-before-advance | schema-layout | partial | No synchronous same-instance validation; either client-side rule duplication or an Inertia round-trip per step |
 | QueryBuilder constraint trees | tables-query | partial | No blocker, but a large recursive PHP+Vue subsystem, out of proportion to current scope |
 | Session-persisted filters/search/sort/page | tables-query | partial | Possible as opt-in middleware but cuts against the 'URL is the state' design |
