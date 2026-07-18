@@ -46,7 +46,7 @@ TagsInput::make('skills')
 
 ## Offering suggestions
 
-`suggestions()` offers a list of candidate tags the user can pick from as they type, in addition to typing a tag of their own. A tag is added the moment the user presses enter or types a comma.
+`suggestions()` offers a set of candidate tags beneath the field, in addition to the user typing a tag of their own. Clicking a suggestion (or focusing it and pressing enter) adds it as a tag right away, clears the input, and leaves focus in the field, so no separator is ever typed. A suggestion already chosen drops off the list. Typing a tag and pressing enter or a comma still works as usual.
 
 <!-- oriel:parity nodes/tags-input.json -->
 ```php
