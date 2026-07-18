@@ -88,7 +88,7 @@ When you omit `default()`, the field starts with no rows.
 
 ## Preventing duplicate keys
 
-A key can appear only once. If the user types a key that already exists in another row, the field blocks it and shows an inline message rather than letting the submission carry two rows for the same key. This check runs entirely in the browser, so nothing needs to be configured on the builder for it.
+A key can appear only once. If the user types a key that already exists in another row, the field blocks it rather than letting the submission carry two rows for the same key. Only that offending row is marked: its key input alone shows the invalid treatment and the duplicate message sits inline beneath it, while the other rows and the rest of the field stay normal. This check runs entirely in the browser, so nothing needs to be configured on the builder for it.
 
 ## Validating as the user edits
 
