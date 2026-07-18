@@ -1,0 +1,51 @@
+# ADR-0025: Column manager
+
+Status: accepted
+
+Date: 2026-07-18
+
+## Context
+
+Filament lets a user hide, show, and reorder a table's columns from a "column manager" dropdown, with the choice remembered across visits. Oriel had none of this: every declared column always rendered, in declaration order, for every user. The Filament parity report recorded the gap under table chrome. This is a per user view preference layered on top of the existing column definitions, so like the rest of ADR-0024's display breadth it fits the serialize then render model without an architectural fight: the column definitions gain opt in flags on the wire, and the renderer owns the dropdown, the drag interaction, and the persistence.
+
+The names and behaviour were verified live against Filament v5.1.1 source before electing anything. Filament exposes `toggleable(bool | Closure $condition = true, bool | Closure $isToggledHiddenByDefault = false)` and `toggledHiddenByDefault()` on a column (`CanBeToggled`), a table level `reorderableColumns()` for drag reordering (distinct from the row level `reorderable()`), and a `HasColumnManager` concern that persists column state to the user's session by default. Oriel mirrors the toggle names exactly and diverges deliberately on reordering and persistence, recorded in the decisions below.
+
+The decisions were taken at the protocol v3 checkpoint (Round 2, T1 to T4). This record captures the locked round.
+
+## Decision
+
+### D1: Toggle names mirror Filament exactly
+
+`Column` gains `toggleable(bool|Closure $condition = true, bool|Closure $isToggledHiddenByDefault = false)` and `toggledHiddenByDefault(bool|Closure $condition = true)`, matching the verified v5 signatures. A column is fixed in the layout and always visible until it opts in. `toggleable()` also sets the hidden by default flag through its second argument, so `toggleable(isToggledHiddenByDefault: true)` is the one call idiom, and `toggledHiddenByDefault()` stays callable on its own after `toggleable()`.
+
+### D2: Reordering is per column, drag on the header, not a table flag
+
+Filament's `reorderableColumns()` is a single table level switch. Oriel diverges: reordering is expressed per column inside the existing `columns([...])` array through `reorderable(bool|Closure $condition = true)` and its inverse `fixed(bool $condition = true)`, with no separate table level method (the maintainer's steer). A column is `fixed` (immovable) by default and opts in with `reorderable()`; `fixed()` is the explicit default, and the way to pin a single column back when an app has flipped the default. The bare name `reorderable()` is free because Oriel has no row reordering feature to collide with, unlike Filament where the bare name means row reordering. The interaction is a drag handle that appears on the column header on hover, so dragging a column to a new position rewrites the order, rather than the up and down buttons the first sketch proposed.
+
+### D3: A global default through the existing Configurable concern
+
+Some applications prefer columns reorderable by default. Rather than a new surface, the `Column` family adopts the ADR-0013 `Configurable` concern, so `TextColumn::configureUsing(fn (TextColumn $column) => $column->reorderable())` flips the default for every column of a type, applied inside `make()` before the fluent chain, so a per column `fixed()` still overrides it. With no configuration registered the default is fixed, and `configure()` is a no op, so the wire and every fixture stay byte identical.
+
+### D4: Persistence is per user localStorage, a carve out from URL is state
+
+Oriel's rule is that table state (sort, search, filters, page) lives in the URL so a link reproduces a view. Column visibility and order are deliberately excluded: they are a personal chrome preference, not shareable view state, so putting them in the URL would bloat a shared link and collide with the query parameters that carry data state. They persist instead to `localStorage` under `oriel:columns:{tableId}`, accessed SSR safely (guarded for a missing `window`), with the reset action clearing the key. This diverges from Filament's server session persistence because Oriel's wire is stateless; the divergence is recorded. Browser tests get a clean storage context by default so a persisted state never leaks between scenarios.
+
+### D5: Accessible reorder, so the axe gate stays green
+
+A pointer only drag interaction has no keyboard path and fails the ADR-0009 axe gate at the serious level. The reorder affordance therefore ships with both a pointer drag (the header handle) and a keyboard path (arrow key movement on the focused header, announced through an aria live region), so the same capability is reachable without a mouse. This is why the first sketch's HTML5 drag was not simply adopted; the accessible keyboard path is a hard requirement, not an enhancement.
+
+### D6: Wire shape and the manager gate
+
+Each column definition carries `toggleable`, `toggledHiddenByDefault`, and `reorderable` as booleans, each omitted at its default (false), and `toggledHiddenByDefault` nests under `toggleable` since it is meaningless without it. The table emits the column manager chrome strings (`columnManager`, `columnManagerReset`, `toggleColumn`, `reorderColumn`, the arias interpolated client side with `:label`) through the ADR-0014 translation bag, and only when at least one column is toggleable or reorderable, so a table that opts into neither carries none of the chrome and the renderer shows no manager affordance. Selection checkbox and row action cells are outside the column set and are never toggleable or movable.
+
+## Consequences
+
+The core protocol, the builder API (D1 to D3), the wire flags and chrome (D6), and the `Configurable` default (D3) ship in this session with unit coverage and a byte checked, additively extended `table-interactive` fixture. The renderer (the dropdown, the drag and keyboard reorder, the localStorage persistence and reset, and applying visibility and order to header, cells, and the manager itself), the playground demo, and the browser suite are the remaining half and are recorded as the next step; the reorder half (D2, D5) is the descope candidate ahead of persistence if time forces a cut, in which case toggle only ships and reorder is deferred.
+
+## Rejected
+
+A table level `reorderableColumns()` flag mirroring Filament, rejected in favour of the per column D2 model at the maintainer's direction. A URL encoded column state, rejected per D4. Up and down buttons as the only reorder affordance, kept as the descope fallback but not the primary design per D5.
+
+## References
+
+Filament v5.1.1 verified live: `CanBeToggled` (`toggleable`, `toggledHiddenByDefault`), `HasColumnManager`, table `reorderableColumns()`. Builds on ADR-0011 and ADR-0012 (the table and its A1 toolbar right slot), ADR-0013 (`Configurable` timing), ADR-0014 (node owned chrome), ADR-0016 (the protocol v3 checkpoint this round ran under), and ADR-0024 (the column display breadth this extends).
