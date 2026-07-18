@@ -249,12 +249,13 @@ final class Table extends Component
             $translations['selectRow'] = $this->chrome('tables.select_row');
             $translations['selectPage'] = $this->chrome('tables.select_page');
             $translations['bulkActions'] = $this->chrome('tables.bulk_actions');
-            // The select-all-matching cluster (ADR-0022 D6): the offer, the
-            // all-selected banner text, and the exit control. Interpolated
-            // client side with :total, the grand total, per the :count precedent.
+            // The select-all-matching cluster (ADR-0022 D6, amended by ADR-0024):
+            // the offer and the all-selected banner text. Interpolated client
+            // side with :total, the grand total, per the :count precedent. The
+            // exit control reuses the single clear-selection label, so the
+            // deselect_all string is retired (ADR-0022 amendment 2026-07-18).
             $translations['selectAllMatching'] = $this->chrome('tables.select_all_matching');
             $translations['allSelected'] = $this->chrome('tables.all_selected');
-            $translations['deselectAll'] = $this->chrome('tables.deselect_all');
         }
 
         return $translations;
@@ -391,7 +392,7 @@ final class Table extends Component
 
         foreach ($this->columns as $column) {
             $key = $column->key();
-            $row[$key] = $column->format($record[$key] ?? null, $record);
+            $row[$key] = $column->serializeCell($record[$key] ?? null, $record);
         }
 
         return $this->withRecordUrl($row, $record);
@@ -483,7 +484,7 @@ final class Table extends Component
 
         foreach ($this->columns as $column) {
             $key = $column->key();
-            $row[$key] = $column->format($model->getAttribute($key), $model);
+            $row[$key] = $column->serializeCell($model->getAttribute($key), $model);
         }
 
         return $this->withRecordUrl($row, $model);

@@ -27,11 +27,24 @@
                         {
                             "key": "email",
                             "label": "Email",
-                            "searchable": true
+                            "searchable": true,
+                            "limit": 30
                         },
                         {
                             "key": "role",
-                            "label": "Role"
+                            "label": "Role",
+                            "badge": true
+                        },
+                        {
+                            "key": "subscribed",
+                            "label": "Subscribed",
+                            "type": "icon"
+                        },
+                        {
+                            "key": "avatar",
+                            "label": "Avatar",
+                            "type": "image",
+                            "circular": true
                         }
                     ],
                     "search": {
@@ -85,19 +98,55 @@
                             "_key": "1",
                             "name": "Ada Lovelace",
                             "email": "ada@example.com",
-                            "role": "Owner"
+                            "role": {
+                                "value": "Owner",
+                                "color": "success"
+                            },
+                            "subscribed": {
+                                "icon": "circle-check",
+                                "color": "success",
+                                "label": "Yes"
+                            },
+                            "avatar": {
+                                "value": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+                                "alt": "Ada Lovelace"
+                            }
                         },
                         {
                             "_key": "2",
                             "name": "Grace Hopper",
                             "email": "grace@example.com",
-                            "role": "Admin"
+                            "role": {
+                                "value": "Admin",
+                                "color": "warning"
+                            },
+                            "subscribed": {
+                                "icon": "circle-check",
+                                "color": "success",
+                                "label": "Yes"
+                            },
+                            "avatar": {
+                                "value": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+                                "alt": "Grace Hopper"
+                            }
                         },
                         {
                             "_key": "3",
                             "name": "Katherine Johnson",
                             "email": "katherine@example.com",
-                            "role": "Member"
+                            "role": {
+                                "value": "Member",
+                                "color": "gray"
+                            },
+                            "subscribed": {
+                                "icon": "circle-x",
+                                "color": "danger",
+                                "label": "No"
+                            },
+                            "avatar": {
+                                "value": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+                                "alt": "Katherine Johnson"
+                            }
                         }
                     ],
                     "sort": {

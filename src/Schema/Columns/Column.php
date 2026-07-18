@@ -5,17 +5,27 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Columns;
 
 use Closure;
+use InvalidArgumentException;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 
 /**
  * The shared contract for a table column (ADR-0011, widened by the
- * ADR-0016 amendment for ADR-0017): a column is not a node, it serializes
- * into the table node's `columns` array and formats one cell value at
- * serialization time.
+ * ADR-0016 amendment for ADR-0017, and by ADR-0024 for display breadth): a
+ * column is not a node, it serializes into the table node's `columns` array
+ * and turns one raw cell value into its wire cell at serialization time.
+ *
+ * Value formatting (formatStateUsing and its sugar) stays a single slot with
+ * last call wins (ADR-0017 D4, the verified Filament v5 semantics). Decoration
+ * is separate (ADR-0024 D1) and never folds into the formatted string: a cell
+ * stays a scalar by default and becomes a structured object only when the
+ * column resolves a per record decoration or is a non text type (ADR-0024 D2).
  */
 abstract class Column
 {
     use EvaluatesClosures;
+
+    /** The alignment vocabulary carried on the wire (ADR-0024 D4). */
+    private const ALIGNMENTS = ['start', 'center', 'end'];
 
     protected ?string $label = null;
 
@@ -24,6 +34,12 @@ abstract class Column
     protected bool $searchable = false;
 
     protected ?Closure $formatStateUsing = null;
+
+    protected string|Closure|null $alignment = null;
+
+    protected bool|Closure $wrap = false;
+
+    protected string|Closure|null $tooltip = null;
 
     protected function __construct(protected readonly string $key) {}
 
@@ -59,6 +75,66 @@ abstract class Column
         return $this;
     }
 
+    /**
+     * Aligns the cell content (ADR-0024 D4). A column wide presentation the
+     * renderer applies to every cell, resolved once at serialization with no
+     * record, so a closure here is column level rather than per row. `start`
+     * is the default and is omitted from the wire.
+     */
+    public function alignment(string|Closure $alignment): static
+    {
+        if (is_string($alignment) && ! in_array($alignment, self::ALIGNMENTS, true)) {
+            throw new InvalidArgumentException(sprintf(
+                'Column alignment must be one of %s, got "%s".',
+                implode(', ', self::ALIGNMENTS),
+                $alignment,
+            ));
+        }
+
+        $this->alignment = $alignment;
+
+        return $this;
+    }
+
+    public function alignStart(): static
+    {
+        return $this->alignment('start');
+    }
+
+    public function alignCenter(): static
+    {
+        return $this->alignment('center');
+    }
+
+    public function alignEnd(): static
+    {
+        return $this->alignment('end');
+    }
+
+    /**
+     * Lets the cell content wrap onto multiple lines instead of the default
+     * single line (ADR-0024 D4). Column wide, omitted from the wire when false.
+     */
+    public function wrap(bool|Closure $condition = true): static
+    {
+        $this->wrap = $condition;
+
+        return $this;
+    }
+
+    /**
+     * A hover tooltip on the cell (ADR-0024 D4). A static string is column wide
+     * and rides the column definition; a closure is per record and rides the
+     * cell, evaluated with `state`, `record`, and `column`. Rendered through
+     * the native title attribute in v1.
+     */
+    public function tooltip(string|Closure|null $tooltip): static
+    {
+        $this->tooltip = $tooltip;
+
+        return $this;
+    }
+
     public function key(): string
     {
         return $this->key;
@@ -75,8 +151,19 @@ abstract class Column
     }
 
     /**
+     * The wire `type` discriminator (ADR-0024 D6). Defaults to `text` and is
+     * omitted from the wire; a non text column overrides it.
+     */
+    public function type(): string
+    {
+        return 'text';
+    }
+
+    /**
      * The column's wire object in canonical form: label is omitted when unset,
-     * and sortable and searchable are omitted when false.
+     * sortable and searchable when false, type when text, and each display key
+     * when unset or at its default (ADR-0024 D2). Subclasses call parent then
+     * append their own static display config.
      *
      * @return array<string, mixed>
      */
@@ -94,6 +181,24 @@ abstract class Column
 
         if ($this->searchable) {
             $column['searchable'] = true;
+        }
+
+        if ($this->type() !== 'text') {
+            $column['type'] = $this->type();
+        }
+
+        $alignment = $this->alignment === null ? null : $this->evaluate($this->alignment);
+
+        if (is_string($alignment) && $alignment !== 'start') {
+            $column['align'] = $alignment;
+        }
+
+        if ((bool) $this->evaluate($this->wrap)) {
+            $column['wrap'] = true;
+        }
+
+        if (! ($this->tooltip instanceof Closure) && $this->tooltip !== null) {
+            $column['tooltip'] = $this->tooltip;
         }
 
         return $column;
@@ -129,5 +234,75 @@ abstract class Column
             'record' => $record,
             'column' => $this,
         ]);
+    }
+
+    /**
+     * The column's cell on the wire (ADR-0024 D2). The default is the formatted
+     * value as a scalar; when the column resolves a per record decoration the
+     * cell becomes `{ value, ...decoration }`, the decoration keys omitted when
+     * they resolve to null. A non text column overrides this to emit its own
+     * shape.
+     */
+    public function serializeCell(mixed $value, mixed $record = null): mixed
+    {
+        $formatted = $this->format($value, $record);
+        $decoration = $this->cellDecoration($value, $record);
+
+        if ($decoration === []) {
+            return $formatted;
+        }
+
+        return ['value' => $formatted] + $decoration;
+    }
+
+    /**
+     * The per record decoration for a cell, evaluated from the raw state. The
+     * base contributes a closure tooltip; a subclass appends its own record
+     * aware keys. A static decoration is not here, it rides the column
+     * definition instead (toArray), so the cell stays a scalar.
+     *
+     * @return array<string, mixed>
+     */
+    protected function cellDecoration(mixed $value, mixed $record): array
+    {
+        $decoration = [];
+
+        if ($this->tooltip instanceof Closure) {
+            $tooltip = $this->stringOrNull($this->evaluateForRecord($this->tooltip, $value, $record));
+
+            if ($tooltip !== null) {
+                $decoration['tooltip'] = $tooltip;
+            }
+        }
+
+        return $decoration;
+    }
+
+    /**
+     * Evaluates a per record closure with the standard column injection set
+     * (ADR-0017): `state` (the raw cell value), `record`, and `column`.
+     */
+    protected function evaluateForRecord(Closure $callback, mixed $value, mixed $record): mixed
+    {
+        return $this->evaluate($callback, [
+            'state' => $value,
+            'record' => $record,
+            'column' => $this,
+        ]);
+    }
+
+    /**
+     * Narrows a resolved decoration value to a string or null. A decoration
+     * (color, tooltip, icon, alt) is expected to resolve to a string; a scalar
+     * number is stringified, and anything else (array, object, bool) is treated
+     * as absent rather than cast blindly.
+     */
+    protected function stringOrNull(mixed $value): ?string
+    {
+        return match (true) {
+            is_string($value) => $value,
+            is_int($value), is_float($value) => (string) $value,
+            default => null,
+        };
     }
 }

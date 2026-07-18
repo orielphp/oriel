@@ -93,10 +93,9 @@ it('pulls the select-all-matching chrome into translations when a bulk action ex
 
     $translations = $node['props']['translations'];
 
-    expect($translations)->toHaveKeys(['selectAllMatching', 'allSelected', 'deselectAll'])
+    expect($translations)->toHaveKeys(['selectAllMatching', 'allSelected'])
         ->and($translations['selectAllMatching'])->toBe('Select all :total')
-        ->and($translations['allSelected'])->toBe('All :total selected')
-        ->and($translations['deselectAll'])->toBe('Deselect all');
+        ->and($translations['allSelected'])->toBe('All :total selected');
 });
 
 it('omits the selection chrome when the toolbar has only plain actions', function () {

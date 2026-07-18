@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Oriel\Oriel\Schema\Columns\IconColumn;
+use Oriel\Oriel\Schema\Columns\ImageColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
@@ -225,11 +227,28 @@ function membersTable(): Table
  */
 function interactiveMembersTable(): Table
 {
+    // ADR-0024 D7: the interactive members table also exercises column display
+    // breadth. role is a badge with a per-record color map, subscribed is a
+    // boolean IconColumn, avatar is an ImageColumn with per-record alt, and
+    // email carries a limit(). The name and email cells stay scalar (limit is
+    // column wide), so only the decorated and non text columns emit structured
+    // cells (ADR-0024 D2).
+    $avatar = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
     return Table::make('members')
         ->columns([
             TextColumn::make('name')->label('Name')->sortable()->searchable(),
-            TextColumn::make('email')->label('Email')->searchable(),
-            TextColumn::make('role')->label('Role'),
+            TextColumn::make('email')->label('Email')->searchable()->limit(30),
+            TextColumn::make('role')->label('Role')
+                ->badge()
+                ->color(fn (mixed $state): string => match ($state) {
+                    'Owner' => 'success',
+                    'Admin' => 'warning',
+                    default => 'gray',
+                }),
+            IconColumn::make('subscribed')->label('Subscribed'),
+            ImageColumn::make('avatar')->label('Avatar')->circular()
+                ->alt(fn (array $record): mixed => $record['name']),
         ])
         ->filters([
             SelectFilter::make('role')->options(['owner' => 'Owner', 'admin' => 'Admin', 'member' => 'Member']),
@@ -245,9 +264,9 @@ function interactiveMembersTable(): Table
         ->emptyStateHeading('No members yet')
         ->emptyStateDescription('Members you add will appear here.')
         ->records([
-            ['_key' => '1', 'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'Owner'],
-            ['_key' => '2', 'name' => 'Grace Hopper', 'email' => 'grace@example.com', 'role' => 'Admin'],
-            ['_key' => '3', 'name' => 'Katherine Johnson', 'email' => 'katherine@example.com', 'role' => 'Member'],
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'Owner', 'subscribed' => true, 'avatar' => $avatar],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'email' => 'grace@example.com', 'role' => 'Admin', 'subscribed' => true, 'avatar' => $avatar],
+            ['_key' => '3', 'name' => 'Katherine Johnson', 'email' => 'katherine@example.com', 'role' => 'Member', 'subscribed' => false, 'avatar' => $avatar],
         ]);
 }
 

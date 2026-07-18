@@ -1,6 +1,6 @@
 # Columns
 
-A column describes one field of a table row. In this release every column is a `TextColumn`, which shows its value as text and, when you ask, formats it as a date or a number. You pass columns to a table through `columns()`, and each one names the row key it reads.
+A column describes one field of a table row. Oriel ships three column types: `TextColumn`, which shows a value as text and can format and decorate it; `IconColumn`, which shows an icon per row; and `ImageColumn`, which shows an image per row. You pass columns to a table through `columns()`, and each one names the row key it reads.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -33,7 +33,9 @@ TextColumn::make('name')
     ->sortable()
 ```
 
-## Formatting a date
+## Formatting the value
+
+Value formatting turns the raw cell value into the string the column displays. It is a single slot: `date()`, `dateTime()`, `numeric()`, and `formatStateUsing()` all write the same slot, so whichever you call last wins, matching Filament. Formatting is separate from decoration (see below): a badge, a color, or a tooltip never folds into the formatted string, it rides its own place on the wire, so the renderer can style a cell without parsing its text.
 
 `date()` formats the value as a date using a PHP date format string, so a timestamp reads as a plain date. The formatting happens on the server as the table serializes, so the browser receives the finished string.
 
@@ -45,8 +47,6 @@ TextColumn::make('published_at')
     ->date('M j, Y')
 ```
 
-## Formatting a date and time
-
 `dateTime()` formats the value as a date and a time, for when the hour matters as well as the day.
 
 ```php
@@ -56,8 +56,6 @@ TextColumn::make('created_at')
     ->label('Registered')
     ->dateTime('M j, Y H:i')
 ```
-
-## Formatting a number
 
 `numeric()` formats the value as a number. Pass the number of decimal places you want, and optionally a locale, and the value reads with the grouping and the decimals of that locale.
 
@@ -69,9 +67,7 @@ TextColumn::make('balance')
     ->numeric(2)
 ```
 
-## Formatting with a closure
-
-`formatStateUsing()` formats the value with your own closure instead of a declarative formatter, for a display no built in formatter covers. It receives the raw `state`, the row's own `record` (a model on a query source, an array on a records source), and the `column` itself, resolved once per row as the table serializes. `date()`, `dateTime()`, and `numeric()` are themselves built on `formatStateUsing()`, so whichever formatter you call most recently on a column wins.
+`formatStateUsing()` formats the value with your own closure instead of a declarative formatter, for a display no built in formatter covers. It receives the raw `state`, the row's own `record` (a model on a query source, an array on a records source), and the `column` itself, resolved once per row as the table serializes. Because `date()`, `dateTime()`, and `numeric()` are built on `formatStateUsing()`, whichever formatter you call most recently on a column wins.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -83,6 +79,96 @@ TextColumn::make('created_at')
 
 Because every formatter, including a closure one, runs on the server, the wire carries the finished display string and the renderer stays a plain display of text. Sorting still orders by the underlying value, since the query sorts the rows before their cells are formatted, so a date column sorts by the real timestamp rather than by the formatted text.
 
-Design rationale: [ADR-0011 Tables](../adr/0011-tables.md) and [ADR-0017 Serialization-time closures](../adr/0017-serialization-time-closures.md).
+## Decorating a text column
+
+Decoration is display that sits beside the value rather than transforming it. Each decoration accepts either a static value, which applies to every cell in the column, or a closure resolved per row with the same `state`, `record`, and `column` a formatter gets. A static decoration rides the column definition and the cell stays a plain string; a per record closure makes that column's cells carry the resolved decoration alongside the value.
+
+`badge()` renders the value inside a pill, and `color()` colors it. The color names are the shared vocabulary (`primary`, `danger`, `gray`, `success`, `warning`, `info`), the same names an action uses, so a role that maps to a color reads consistently across the app.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('role')
+    ->label('Role')
+    ->badge()
+    ->color(fn ($state) => $state === 'admin' ? 'success' : 'gray')
+```
+
+`alignment()` aligns the cell content, with `alignStart()`, `alignCenter()`, and `alignEnd()` as shorthands. Start is the default and is omitted from the wire.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('total')
+    ->label('Total')
+    ->numeric(2)
+    ->alignEnd()
+```
+
+`limit()` truncates a long value to a character count with an ellipsis, and `wrap()` lets the content wrap onto more than one line. Truncation is applied in the renderer, so the full value stays on the wire for a tooltip and for honest sorting.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('email')
+    ->label('Email')
+    ->limit(30)
+```
+
+`tooltip()` adds a hover tooltip, shown through the native title attribute. A static string is the same for every row; a closure resolves the tooltip per row, which pairs well with `limit()` to reveal the full value on hover.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('email')
+    ->label('Email')
+    ->limit(30)
+    ->tooltip(fn ($state) => $state)
+```
+
+## Icon columns
+
+`IconColumn` renders an icon per row. By default it is a boolean column: a truthy value renders a check icon in the success color and a falsy value a cross icon in the danger color, matching Filament's defaults. Every icon cell also carries an accessible label the renderer exposes to a screen reader, so the state is announced rather than conveyed by the icon alone.
+
+```php
+use Oriel\Oriel\Schema\Columns\IconColumn;
+
+IconColumn::make('subscribed')
+    ->label('Subscribed')
+```
+
+Override the boolean icons and colors with `trueIcon()`, `falseIcon()`, `trueColor()`, and `falseColor()`. To drive the icon and color from the row state instead of a boolean, pass a closure to `icon()` and `color()`; setting `icon()` switches the column out of boolean mode.
+
+```php
+use Oriel\Oriel\Schema\Columns\IconColumn;
+
+IconColumn::make('status')
+    ->label('Status')
+    ->icon(fn ($state) => $state === 'active' ? 'circle-check' : 'circle-alert')
+    ->color(fn ($state) => $state === 'active' ? 'success' : 'warning')
+```
+
+## Image columns
+
+`ImageColumn` renders an image per row from a source the column reads (a URL or a data URI). `circular()` renders it in a circle and `size()` sets its dimensions. Alternative text is required by design, a deliberate divergence from Filament, which never emits it: the alt defaults to the column label so it is never empty, and `alt()` overrides it with a static string or a per record closure for meaningful text.
+
+```php
+use Oriel\Oriel\Schema\Columns\ImageColumn;
+
+ImageColumn::make('avatar')
+    ->label('Avatar')
+    ->circular()
+    ->alt(fn ($record) => $record->name)
+```
+
+## Icon names and the Heroicon divergence
+
+An icon, whether a boolean default or an `icon()` result, travels on the wire as a lucide icon name, for example `circle-check` or `circle-x`. The renderer resolves the name through a curated registry of lucide components and renders nothing (with a development warning) for a name it does not know, so an unknown icon degrades rather than breaks. A host renderer registers its own names to extend the set.
+
+This is a deliberate divergence from Filament, whose first party icon set is Heroicons, resolved through its own icon registry. Heroicons ships an outline and a solid variant of each icon; lucide ships a single stroke style, so the nearest lucide name is used (`circle-check` and `circle-x` for the boolean defaults) and the outline and solid distinction does not carry across. Any icon name you pass is a lucide name, not a Heroicon one.
+
+## Notes
+
+Design rationale: [ADR-0011 Tables](../adr/0011-tables.md), [ADR-0017 Serialization-time closures](../adr/0017-serialization-time-closures.md), and [ADR-0024 Column display breadth](../adr/0024-column-display-breadth.md).
 
 Related pages: [Tables getting started](01-getting-started.md), [Rendering schemas](../03-rendering-schemas.md), [Closures](../13-closures.md).
