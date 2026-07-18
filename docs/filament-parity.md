@@ -13,7 +13,7 @@ A recurring root cause explains most divergences. Filament runs on Livewire, whi
 | Domain | Parity | Headline |
 | --- | --- | --- |
 | Schema / layout | Early | Base component API near-identical; Grid, Tabs, Wizard, Fieldset, Flex all absent |
-| Tables: columns | Early | Only TextColumn exists; no Icon/Image/Color/editable/layout columns |
+| Tables: columns | Partial | TextColumn decorations, IconColumn, ImageColumn shipped (ADR-0024); column manager toggleable/reorderable defined at the protocol (ADR-0025) with the renderer manager pending; ColorColumn, editable, and layout columns still absent |
 | Tables: query (filters, sort, search, pagination) | Partial | SelectFilter, sort, global search, pagination present; only one filter type, no QueryBuilder/session persistence |
 | Tables: actions and selection | Strong | Close mirror of Filament naming; one real divergence (bulk actions cannot open a form modal) |
 | Actions and modals | Strong | Common path is near drop-in; closures become POST endpoints, prefill becomes a GET round-trip |
@@ -73,7 +73,8 @@ Divergence rationale and achievability.
 | badge()/color() | pill wrapper and color prop | badge() pill and color() over the shared color vocabulary | full |
 | url()/action() (clickable cell) | link or trigger an Action | none | missing |
 | alignment() | alignStart/Center/End | alignment() with alignStart()/alignCenter()/alignEnd() | full |
-| toggleable() (user visibility) | show/hide dropdown, persisted | none | missing |
+| toggleable() (user visibility) | show/hide dropdown, persisted | toggleable()/toggledHiddenByDefault() protocol and wire flags (ADR-0025); renderer manager and localStorage persistence pending | partial |
+| reorderable() (column order) | reorderableColumns() table flag | per-column reorderable()/fixed() protocol and wire (ADR-0025), fixed by default with a Configurable global default; renderer drag plus keyboard reorder pending | partial |
 | summarizers / aggregates | summarize(Sum/Average/Count/Range) | none | missing |
 | Layout columns (Stack/Split/Panel) | responsive column grouping | none | missing |
 | Data source (query vs static records) | records(fn) as alternative to Eloquent | query(Builder) XOR records(array), exclusive-or | full |
@@ -87,7 +88,7 @@ Divergence rationale and achievability.
 - Layout columns (Stack/Split/Panel). Pure composition nodes, same shape as any Oriel node with children. Achievable: yes. Blockers: none.
 - Summarizers/aggregates. In query() mode, aggregate SQL is orthogonal to SDUI. In records() mode, needs a collection-based implementation. Achievable: yes. Blockers: none, just a second code path for records().
 - Per-cell url()/action(). Same primitive as the existing action-group/effects channel applied at finer grain. Achievable: yes. Blockers: none beyond a design decision.
-- toggleable() visibility. UI chrome plus a per-user preference store, comparable to the selection/pagination chrome already shipped. Achievable: yes. Blockers: none.
+- toggleable() visibility and reorderable() ordering. The column manager, recorded in ADR-0025. The core protocol, builder API (toggleable/toggledHiddenByDefault, per-column reorderable/fixed with a Configurable global default), and the manager chrome shipped in the 8.5 baseline session; the renderer dropdown, the header drag plus keyboard reorder, and the localStorage persistence are the remaining half. Achievable: yes, in progress. Blockers: none.
 - formatStateUsing composability. Resolved in ADR-0024. Value formatting is confirmed as the single last-write-wins slot, verified against Filament v5 source rather than assumed, and decoration (badge, color, alignment, limit, wrap, tooltip) now rides its own wire keys and never folds into the value, so the value transform and the display are separate as they are in Filament.
 
 ## Tables: query (filters, sort, search, pagination)
