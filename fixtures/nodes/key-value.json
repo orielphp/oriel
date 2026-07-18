@@ -1,0 +1,19 @@
+{
+    "type": "key-value",
+    "props": {
+        "name": "metadata",
+        "label": "Metadata",
+        "default": {
+            "role": "admin"
+        },
+        "reorderable": true,
+        "keyLabel": "Property",
+        "valueLabel": "Detail",
+        "addActionLabel": "Add property",
+        "translations": {
+            "remove": "Remove row",
+            "duplicate": "Keys must be unique.",
+            "reorder": "Reorder row"
+        }
+    }
+}

@@ -1,0 +1,125 @@
+{
+    "protocol": 1,
+    "schema": {
+        "type": "stack",
+        "props": {
+            "gap": 6
+        },
+        "children": [
+            {
+                "type": "card",
+                "slots": {
+                    "header": [
+                        {
+                            "type": "heading",
+                            "props": {
+                                "level": 1,
+                                "content": "Your profile"
+                            }
+                        }
+                    ]
+                },
+                "children": [
+                    {
+                        "type": "form",
+                        "props": {
+                            "action": "/profile",
+                            "submitLabel": "Save profile"
+                        },
+                        "children": [
+                            {
+                                "type": "date-picker",
+                                "props": {
+                                    "name": "birthday",
+                                    "label": "Birthday",
+                                    "minDate": "1900-01-01",
+                                    "maxDate": "2025-12-31",
+                                    "required": true
+                                }
+                            },
+                            {
+                                "type": "radio",
+                                "props": {
+                                    "name": "contact_preference",
+                                    "label": "Preferred contact",
+                                    "options": [
+                                        {
+                                            "value": "email",
+                                            "label": "Email"
+                                        },
+                                        {
+                                            "value": "phone",
+                                            "label": "Phone"
+                                        },
+                                        {
+                                            "value": "none",
+                                            "label": "Do not contact"
+                                        }
+                                    ],
+                                    "default": "email",
+                                    "inline": true
+                                }
+                            },
+                            {
+                                "type": "checkbox-list",
+                                "props": {
+                                    "name": "interests",
+                                    "label": "Interests",
+                                    "options": [
+                                        {
+                                            "value": "news",
+                                            "label": "Product news"
+                                        },
+                                        {
+                                            "value": "offers",
+                                            "label": "Offers"
+                                        },
+                                        {
+                                            "value": "research",
+                                            "label": "Research invites"
+                                        }
+                                    ],
+                                    "columns": 2
+                                }
+                            },
+                            {
+                                "type": "tags-input",
+                                "props": {
+                                    "name": "skills",
+                                    "label": "Skills",
+                                    "placeholder": "Add a skill and press Enter",
+                                    "suggestions": [
+                                        "PHP",
+                                        "Vue",
+                                        "Laravel",
+                                        "TypeScript"
+                                    ],
+                                    "live": true,
+                                    "translations": {
+                                        "remove": "Remove :label"
+                                    }
+                                }
+                            },
+                            {
+                                "type": "key-value",
+                                "props": {
+                                    "name": "metadata",
+                                    "label": "Metadata",
+                                    "reorderable": true,
+                                    "keyLabel": "Property",
+                                    "valueLabel": "Detail",
+                                    "addActionLabel": "Add row",
+                                    "translations": {
+                                        "remove": "Remove row",
+                                        "duplicate": "Keys must be unique.",
+                                        "reorder": "Reorder row"
+                                    }
+                                }
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+}

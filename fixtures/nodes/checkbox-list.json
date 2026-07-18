@@ -1,0 +1,25 @@
+{
+    "type": "checkbox-list",
+    "props": {
+        "name": "interests",
+        "label": "Interests",
+        "options": [
+            {
+                "value": "news",
+                "label": "News"
+            },
+            {
+                "value": "offers",
+                "label": "Offers"
+            },
+            {
+                "value": "updates",
+                "label": "Updates"
+            }
+        ],
+        "columns": 2,
+        "default": [
+            "news"
+        ]
+    }
+}
