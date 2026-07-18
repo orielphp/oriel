@@ -77,6 +77,37 @@
                     },
                     "confirm": true
                 }
+            },
+            {
+                "type": "bulk-action",
+                "props": {
+                    "label": "Change role",
+                    "action": "/members/change-role",
+                    "modal": {
+                        "heading": "Change role",
+                        "description": "Change the role of the :count selected members.",
+                        "submitLabel": "Change role"
+                    }
+                },
+                "children": [
+                    {
+                        "type": "select",
+                        "props": {
+                            "name": "role",
+                            "label": "Role",
+                            "options": [
+                                {
+                                    "value": "member",
+                                    "label": "Member"
+                                },
+                                {
+                                    "value": "admin",
+                                    "label": "Admin"
+                                }
+                            ]
+                        }
+                    }
+                ]
             }
         ],
         "rows": [

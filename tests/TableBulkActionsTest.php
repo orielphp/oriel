@@ -6,7 +6,9 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
 
 /**
@@ -37,9 +39,42 @@ it('rejects url() on a bulk action, since a selection cannot navigate', function
     BulkAction::make('Deactivate selected')->url('/users');
 })->throws(InvalidArgumentException::class, 'cannot navigate with url()');
 
-it('rejects a form modal on a bulk action in v1', function () {
-    BulkAction::make('Deactivate selected')->schema([TextInput::make('reason')]);
-})->throws(InvalidArgumentException::class, 'does not open a form modal');
+it('serializes a bulk action with a form modal schema (ADR-0026 D1)', function () {
+    $node = BulkAction::make('Change role')
+        ->action('/members/change-role')
+        ->modalHeading('Change role')
+        ->modalSubmitActionLabel('Change role')
+        ->schema([
+            Select::make('role')->label('Role')->options(['member' => 'Member', 'admin' => 'Admin']),
+        ])
+        ->toNode();
+
+    expect($node['type'])->toBe('bulk-action')
+        ->and($node['props']['action'])->toBe('/members/change-role')
+        ->and($node['props']['modal']->heading)->toBe('Change role')
+        ->and($node['children'])->toHaveCount(1)
+        ->and($node['children'][0]['type'])->toBe('select')
+        ->and($node['children'][0]['props']['name'])->toBe('role');
+});
+
+it('rejects a bulk action form field that collides with a selection key (ADR-0026 D2)', function (string $reserved) {
+    BulkAction::make('Change')->action('/x')->schema([TextInput::make($reserved)]);
+})->throws(InvalidArgumentException::class, 'collides with the selection payload')
+    ->with(['records', 'mode', 'deselected']);
+
+it('rejects a reserved field name nested inside a layout in a bulk action schema', function () {
+    BulkAction::make('Change')->action('/x')->schema([
+        Stack::make()->schema([TextInput::make('mode')]),
+    ]);
+})->throws(InvalidArgumentException::class, 'collides with the selection payload');
+
+it('requires an action on a bulk action form modal, inheriting the Action rule', function () {
+    BulkAction::make('Change')->schema([TextInput::make('reason')])->toNode();
+})->throws(InvalidArgumentException::class, 'declares the action() it submits to');
+
+it('rejects combining a confirmation and a form modal on a bulk action', function () {
+    BulkAction::make('Change')->action('/x')->requiresConfirmation()->schema([TextInput::make('reason')]);
+})->throws(InvalidArgumentException::class, 'either a confirmation or a form modal');
 
 it('accepts a plain action, a bulk action, and a group in one toolbar', function () {
     $node = bulkActionsTableNode([

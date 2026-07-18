@@ -369,6 +369,14 @@ function bulkActionsMembersTable(): Table
                 ->modalDescription('This deactivates the :count selected members and cannot be undone.')
                 ->modalSubmitActionLabel('Deactivate')
                 ->modalCancelActionLabel('Keep active'),
+            BulkAction::make('Change role')
+                ->action('/members/change-role')
+                ->modalHeading('Change role')
+                ->modalDescription('Change the role of the :count selected members.')
+                ->modalSubmitActionLabel('Change role')
+                ->schema([
+                    Select::make('role')->label('Role')->options(['member' => 'Member', 'admin' => 'Admin']),
+                ]),
         ])
         ->defaultSort('name')
         ->emptyStateHeading('No members yet')
