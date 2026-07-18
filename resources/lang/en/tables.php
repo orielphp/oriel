@@ -10,6 +10,8 @@ return [
     'clear_filters' => 'Clear filters',
     'remove_filter' => 'Remove :label filter',
     'actions' => 'Actions',
+    'boolean_true' => 'Yes',
+    'boolean_false' => 'No',
     'filtered_empty_heading' => 'No records match',
     'filtered_empty_description' => 'No records match your search or filters. Reset them to see every record.',
     'filtered_empty_reset' => 'Reset',

@@ -391,7 +391,7 @@ final class Table extends Component
         $row = ['_key' => is_scalar($rawKey) ? (string) $rawKey : (string) $index];
 
         foreach ($this->columns as $column) {
-            $key = $column->key();
+            $key = $column->key;
             $row[$key] = $column->serializeCell($record[$key] ?? null, $record);
         }
 
@@ -483,7 +483,7 @@ final class Table extends Component
         $row = ['_key' => is_scalar($modelKey) ? (string) $modelKey : ''];
 
         foreach ($this->columns as $column) {
-            $key = $column->key();
+            $key = $column->key;
             $row[$key] = $column->serializeCell($model->getAttribute($key), $model);
         }
 

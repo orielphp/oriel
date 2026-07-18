@@ -28,7 +28,7 @@ trait HasColumns
     private function hasColumn(string $key): bool
     {
         foreach ($this->columns as $column) {
-            if ($column->key() === $key) {
+            if ($column->key === $key) {
                 return true;
             }
         }

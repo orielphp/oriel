@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Columns;
 use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
+use Oriel\Oriel\Schema\Enums\Alignment;
 
 /**
  * The shared contract for a table column (ADR-0011, widened by the
@@ -24,24 +25,37 @@ abstract class Column
 {
     use EvaluatesClosures;
 
-    /** The alignment vocabulary carried on the wire (ADR-0024 D4). */
-    private const ALIGNMENTS = ['start', 'center', 'end'];
-
     protected ?string $label = null;
 
-    protected bool $sortable = false;
+    /**
+     * Whether the column is a permitted sort target. Public to read, but only
+     * the fluent sortable() setter may write it: the ADR-0016 M3 convention is
+     * that fluent setters stay the sole mutation API, expressed here through
+     * asymmetric visibility rather than a retired isSortable() getter.
+     */
+    public protected(set) bool $sortable = false;
 
-    protected bool $searchable = false;
+    /** Whether the column is part of the table's global search (ADR-0012 D2). */
+    public protected(set) bool $searchable = false;
 
     protected ?Closure $formatStateUsing = null;
 
-    protected string|Closure|null $alignment = null;
+    protected Alignment|Closure|null $alignment = null;
 
     protected bool|Closure $wrap = false;
 
     protected string|Closure|null $tooltip = null;
 
-    protected function __construct(protected readonly string $key) {}
+    /**
+     * The wire `type` discriminator (ADR-0024 D6): a computed public read, so it
+     * is a get-only virtual property rather than stored state. Defaults to
+     * `text` (omitted from the wire); a non text column overrides the hook.
+     */
+    public string $type {
+        get => 'text';
+    }
+
+    protected function __construct(public readonly string $key) {}
 
     public function label(string $label): static
     {
@@ -81,12 +95,12 @@ abstract class Column
      * record, so a closure here is column level rather than per row. `start`
      * is the default and is omitted from the wire.
      */
-    public function alignment(string|Closure $alignment): static
+    public function alignment(Alignment|string|Closure|null $alignment): static
     {
-        if (is_string($alignment) && ! in_array($alignment, self::ALIGNMENTS, true)) {
-            throw new InvalidArgumentException(sprintf(
+        if (is_string($alignment)) {
+            $alignment = Alignment::tryFrom($alignment) ?? throw new InvalidArgumentException(sprintf(
                 'Column alignment must be one of %s, got "%s".',
-                implode(', ', self::ALIGNMENTS),
+                implode(', ', array_map(static fn (Alignment $case): string => $case->value, Alignment::cases())),
                 $alignment,
             ));
         }
@@ -98,17 +112,17 @@ abstract class Column
 
     public function alignStart(): static
     {
-        return $this->alignment('start');
+        return $this->alignment(Alignment::Start);
     }
 
     public function alignCenter(): static
     {
-        return $this->alignment('center');
+        return $this->alignment(Alignment::Center);
     }
 
     public function alignEnd(): static
     {
-        return $this->alignment('end');
+        return $this->alignment(Alignment::End);
     }
 
     /**
@@ -135,30 +149,6 @@ abstract class Column
         return $this;
     }
 
-    public function key(): string
-    {
-        return $this->key;
-    }
-
-    public function isSortable(): bool
-    {
-        return $this->sortable;
-    }
-
-    public function isSearchable(): bool
-    {
-        return $this->searchable;
-    }
-
-    /**
-     * The wire `type` discriminator (ADR-0024 D6). Defaults to `text` and is
-     * omitted from the wire; a non text column overrides it.
-     */
-    public function type(): string
-    {
-        return 'text';
-    }
-
     /**
      * The column's wire object in canonical form: label is omitted when unset,
      * sortable and searchable when false, type when text, and each display key
@@ -183,11 +173,15 @@ abstract class Column
             $column['searchable'] = true;
         }
 
-        if ($this->type() !== 'text') {
-            $column['type'] = $this->type();
+        if ($this->type !== 'text') {
+            $column['type'] = $this->type;
         }
 
-        $alignment = $this->alignment === null ? null : $this->evaluate($this->alignment);
+        $alignment = $this->alignment instanceof Closure ? $this->evaluate($this->alignment) : $this->alignment;
+
+        if ($alignment instanceof Alignment) {
+            $alignment = $alignment->value;
+        }
 
         if (is_string($alignment) && $alignment !== 'start') {
             $column['align'] = $alignment;
