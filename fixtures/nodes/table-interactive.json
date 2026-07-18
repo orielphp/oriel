@@ -175,7 +175,11 @@
             "columnManager": "Columns",
             "columnManagerReset": "Reset to default",
             "toggleColumn": "Toggle :label",
-            "reorderColumn": "Reorder :label"
+            "reorderColumn": "Reorder :label",
+            "reorderGrabbed": "Grabbed :label. Position :position of :total. Use arrow keys to move, space to drop, escape to cancel.",
+            "reorderMoved": "Moved :label to position :position of :total.",
+            "reorderDropped": "Dropped :label at position :position of :total.",
+            "reorderCancelled": "Reordering cancelled. :label returned to position :position of :total."
         }
     }
 }

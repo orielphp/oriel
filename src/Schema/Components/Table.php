@@ -249,6 +249,13 @@ final class Table extends Component
             $translations['columnManagerReset'] = $this->chrome('tables.column_manager_reset');
             $translations['toggleColumn'] = $this->chrome('tables.toggle_column');
             $translations['reorderColumn'] = $this->chrome('tables.reorder_column');
+            // The keyboard grab-and-move announcements (ADR-0025 D5), spoken
+            // through an aria-live region, interpolated client side with the
+            // column :label and its :position of :total.
+            $translations['reorderGrabbed'] = $this->chrome('tables.reorder_grabbed');
+            $translations['reorderMoved'] = $this->chrome('tables.reorder_moved');
+            $translations['reorderDropped'] = $this->chrome('tables.reorder_dropped');
+            $translations['reorderCancelled'] = $this->chrome('tables.reorder_cancelled');
         }
 
         // The selection chrome rides a bulk action (ADR-0019 D6): the count
