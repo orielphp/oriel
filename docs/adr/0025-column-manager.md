@@ -49,3 +49,11 @@ A table level `reorderableColumns()` flag mirroring Filament, rejected in favour
 ## References
 
 Filament v5.1.1 verified live: `CanBeToggled` (`toggleable`, `toggledHiddenByDefault`), `HasColumnManager`, table `reorderableColumns()`. Builds on ADR-0011 and ADR-0012 (the table and its A1 toolbar right slot), ADR-0013 (`Configurable` timing), ADR-0014 (node owned chrome), ADR-0016 (the protocol v3 checkpoint this round ran under), and ADR-0024 (the column display breadth this extends).
+
+## Amendment (2026-07-18): always-visible grips and the accepted reorder accessible-name verbosity
+
+Two questions the renderer half left open are settled here and removed from the open-questions backlog.
+
+Always-visible grips, promoted into the decision. D2's prose described the drag handle as appearing "on the column header on hover". The shipped renderer instead renders the grip unconditionally for every reorderable column (`v-if="column.reorderable"`, with only the button background responding to hover), and that behaviour is promoted from an implementation detail to the decision. A persistent grip is the touch discoverability affordance, since a hover-reveal control has no touch equivalent, and it is the keyboard focus target the D5 accessible path tabs to, so it must exist before any interaction. A hover-reveal grip is rejected on both counts, and the "on hover" wording in D2 is superseded by this amendment.
+
+The reorder accessible name, accepted as v1. The reorder handle carries `aria-label="Reorder :label"` (the `reorderColumn` chrome string with `:label` interpolated to the column label), and the same column label also labels the adjacent sort or label control, so traversing a reorderable and sortable header voices the label twice ("Reorder Name", then "Name"). This verbosity is accepted for v1 rather than restructured (for example by making the grip label the whole header cell and dropping the redundant announcement), because the doubled name is unambiguous and correct while the restructure would couple the reorder control to the sort control's markup. Recorded as accepted, not deferred.
