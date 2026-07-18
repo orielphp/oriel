@@ -46,14 +46,27 @@ DatePicker::make('birthday')
 
 ## Choosing a native input or a calendar
 
-By default a date picker renders the browser's own `<input type="date">`, so the picker, its formatting, and its locale behavior all come from the user's browser. Call `native(false)` to render a bundled calendar instead. The value sent to the server is always an ISO `Y-m-d` string either way, so switching between the two never changes what your `FormRequest` receives.
+The render mode is a deliberate polarity. With no call at all, a date picker renders the browser's own `<input type="date">`, so the picker, its formatting, and its locale behavior all come from the user's browser. This is the default.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 
+// Default (no native call): the browser's native date input.
 DatePicker::make('birthday')
+    ->label('Birthday')
+```
+
+Calling `native(false)` is the single opt-in that swaps to a bundled calendar instead. (`native()` and `native(true)` are both the same as the default and stay on the native input, so `native(false)` is the only call that changes the render.)
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+
+// native(false): the bundled calendar.
+DatePicker::make('reminder')
     ->native(false)
 ```
+
+The value sent to the server is always an ISO `Y-m-d` string either way, so switching between the two never changes what your `FormRequest` receives.
 
 ## Restricting the selectable range
 
