@@ -46,7 +46,7 @@ TagsInput::make('skills')
 
 ## Offering suggestions
 
-`suggestions()` offers a set of candidate tags beneath the field, in addition to the user typing a tag of their own. Clicking a suggestion (or focusing it and pressing enter) adds it as a tag right away, clears the input, and leaves focus in the field, so no separator is ever typed. A suggestion already chosen drops off the list. Typing a tag and pressing enter or a comma still works as usual.
+`suggestions()` offers a set of candidate tags in a listbox anchored to the input, alongside the user typing a tag of their own. The list filters as you type. The arrow keys move a highlight through it and enter adds the highlighted suggestion; a plain enter or a comma adds whatever you typed as a free tag instead, so a value outside the list is never lost; and a pointer click adds one directly. However a suggestion is chosen, its pill appears at once, the input clears, and focus stays in the field so the next tag follows immediately. A suggestion already chosen drops off the list, and the list scrolls past roughly eight candidates rather than stretching the form.
 
 <!-- oriel:parity nodes/tags-input.json -->
 ```php
@@ -56,6 +56,18 @@ TagsInput::make('skills')
     ->label('Skills')
     ->placeholder('Add a skill')
     ->suggestions(['PHP', 'Vue', 'Laravel'])
+```
+
+## Showing suggestions before the user types
+
+By default the listbox opens with the whole set of candidates as soon as the field is focused, so the options can be browsed without typing anything. Pass `false` to `showSuggestionsWhenEmpty()` to keep it closed until the user types at least one character, which suits a long list where showing every option up front is noise.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TagsInput;
+
+TagsInput::make('skills')
+    ->suggestions(['PHP', 'Vue', 'Laravel'])
+    ->showSuggestionsWhenEmpty(false)
 ```
 
 ## Setting initial tags

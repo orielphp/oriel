@@ -207,7 +207,7 @@ Divergence rationale and achievability.
 | MarkdownEditor | markdown WYSIWYG | none | missing |
 | Repeater | addAction(), reorderable(), collapsible(), min/maxItems | none | missing |
 | Builder | block-based repeater | none | missing |
-| TagsInput | suggestions(), separator() | suggestions(), always an array-of-strings wire value, a tag added on Enter or a comma; separator() string storage deferred | partial |
+| TagsInput | suggestions(), separator() | suggestions() rendered as a filtered listbox anchored to the input (arrow-key roving, free text preserved on a plain Enter or comma), plus the Oriel showSuggestionsWhenEmpty() extension; always an array-of-strings wire value; separator() string storage deferred | partial |
 | KeyValue | editable key-value pairs | keyLabel()/valueLabel()/addActionLabel() with translated fallbacks, reorderable(), a client-side duplicate-key block; editableKeys(), addable(), and deletable() deferred | partial |
 | ColorPicker | HEX/RGB/HSL with alpha | none | missing |
 | Hidden | dehydrated value with no UI | none | missing |
