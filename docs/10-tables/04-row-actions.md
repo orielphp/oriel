@@ -95,7 +95,7 @@ The same placeholder rule applies through the group: a grouped url or action car
 
 ## Making the whole row navigate
 
-`recordUrl()` makes an entire row navigable to its own detail page, rather than only a dedicated row action. Pass a closure that receives the row's `record` and returns the url; it runs once per row, so it can vary the destination however the record demands. Clicking anywhere in the row navigates, and the row's first cell renders as a real link, so the destination is reachable by keyboard and announced by assistive technology exactly as any other link on the page. `openRecordUrlInNewTab()` opens that link in a new tab instead, evaluated once for the whole table since it is not something a single row varies.
+`recordUrl()` makes an entire row navigable to its own detail page, rather than only a dedicated row action. Pass a closure that receives the row's `record` and returns the url; it runs once per row, so it can vary the destination however the record demands. Clicking anywhere in the row navigates, and the row's first visible text column renders as a real link, so the destination is reachable by keyboard and announced by assistive technology exactly as any other link on the page. A pinned image column such as an avatar is skipped, since a text link is announced far more usefully than an image one. `openRecordUrlInNewTab()` opens that link in a new tab instead, evaluated once for the whole table since it is not something a single row varies.
 
 <!-- oriel:parity nodes/table-record-url.json -->
 ```php
