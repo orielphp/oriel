@@ -96,7 +96,9 @@
                                     ],
                                     "live": true,
                                     "translations": {
-                                        "remove": "Remove :label"
+                                        "remove": "Remove :label",
+                                        "suggestions": "Suggestions",
+                                        "no_suggestions": "No matching suggestions"
                                     }
                                 }
                             },

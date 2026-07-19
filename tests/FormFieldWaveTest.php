@@ -135,15 +135,28 @@ it('builds a tags input with the remove aria in the translations bag', function 
     ]);
 });
 
-it('carries tag suggestions and omits an empty list', function () {
+it('carries tag suggestions and the listbox chrome, omitting both when empty', function () {
     expect(TagsInput::make('skills')->suggestions(['PHP', 'Vue'])->toNode()['props'])
         ->toBe([
             'name' => 'skills',
             'suggestions' => ['PHP', 'Vue'],
-            'translations' => ['remove' => 'Remove :label'],
+            'translations' => [
+                'remove' => 'Remove :label',
+                'suggestions' => 'Suggestions',
+                'no_suggestions' => 'No matching suggestions',
+            ],
         ])
         ->and(TagsInput::make('skills')->suggestions([])->toNode()['props'])
         ->toBe(['name' => 'skills', 'translations' => ['remove' => 'Remove :label']]);
+});
+
+it('emits showSuggestionsWhenEmpty false only when opted out, omitting it at the true default', function () {
+    expect(TagsInput::make('skills')->suggestions(['PHP'])->showSuggestionsWhenEmpty(false)->toNode()['props']['showSuggestionsWhenEmpty'])
+        ->toBeFalse()
+        ->and(TagsInput::make('skills')->suggestions(['PHP'])->showSuggestionsWhenEmpty()->toNode()['props'])
+        ->not->toHaveKey('showSuggestionsWhenEmpty')
+        ->and(TagsInput::make('skills')->suggestions(['PHP'])->toNode()['props'])
+        ->not->toHaveKey('showSuggestionsWhenEmpty');
 });
 
 it('omits an empty tags default and emits a non-empty one as an array', function () {
