@@ -68,6 +68,8 @@ DatePicker::make('reminder')
 
 The value sent to the server is always an ISO `Y-m-d` string either way, so switching between the two never changes what your `FormRequest` receives.
 
+The native input's own picker follows your application's light or dark theme with no host CSS. The field scopes the CSS `color-scheme` onto the input, so the operating system paints the popup calendar and the little calendar glyph to match the current theme, dark chrome in dark mode and light chrome in light mode. The bundled calendar (`native(false)`) is themed by the shipped styles the same way.
+
 ## Restricting the selectable range
 
 `minDate()` and `maxDate()` bound the selectable dates, each an ISO `Y-m-d` string. On a native input they become its `min` and `max` attributes, and on a calendar they gray out the dates outside the range.
@@ -98,6 +100,20 @@ DatePicker::make('birthday')
     ->maxDate('2025-12-31')
     ->displayFormat('d/m/Y')
 ```
+
+## Reaching a far-off date quickly
+
+By default the calendar's caption is a plain month and year label with previous and next arrows, so a distant date such as a 1990 birthday sits many taps away. `captionLayout()` turns the month and year into dropdown selectors, so any date is a couple of clicks off. Pass `month-and-year` (the bare call's default), `month-only`, or `year-only`.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+
+DatePicker::make('birthday')
+    ->native(false)
+    ->captionLayout('month-and-year')
+```
+
+The browser owns the native input's own calendar, so `captionLayout()` is inert unless you also call `native(false)`.
 
 ## Setting an initial date
 
