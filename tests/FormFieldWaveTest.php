@@ -41,6 +41,19 @@ it('omits an empty date default and emits a set one', function () {
         ->toBe(['name' => 'birthday', 'default' => '1990-05-01']);
 });
 
+it('opts the calendar caption into month and year dropdowns, omitted until chosen', function () {
+    expect(DatePicker::make('birthday')->native(false)->toNode()['props'])
+        ->not->toHaveKey('captionLayout')
+        ->and(DatePicker::make('birthday')->native(false)->captionLayout()->toNode()['props'])
+        ->toBe(['name' => 'birthday', 'native' => false, 'captionLayout' => 'month-and-year'])
+        ->and(DatePicker::make('birthday')->captionLayout('year-only')->toNode()['props']['captionLayout'])
+        ->toBe('year-only');
+});
+
+it('rejects an unknown caption layout', function () {
+    DatePicker::make('birthday')->captionLayout('decade');
+})->throws(InvalidArgumentException::class);
+
 // Radio (ADR-0027 D5)
 
 it('builds a radio from an associative options map through the shared normaliser', function () {

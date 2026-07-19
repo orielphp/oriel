@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
+use InvalidArgumentException;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 
 /**
@@ -17,6 +18,9 @@ use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 final class DatePicker extends Field
 {
     use HasPlaceholder;
+
+    /** The caption layouts the vendored calendar understands (ADR-0027 date amendment). */
+    private const array CAPTION_LAYOUTS = ['month-and-year', 'month-only', 'year-only'];
 
     /**
      * The initial date, an ISO Y-m-d string. An unset default (this method
@@ -66,6 +70,28 @@ final class DatePicker extends Field
     public function displayFormat(string|Closure $format): static
     {
         return $this->prop('displayFormat', $format);
+    }
+
+    /**
+     * Opts the calendar caption into month and year dropdown selectors (ADR-0027
+     * date amendment), so a far-off date such as a birthday is reachable in a
+     * couple of clicks instead of many prev/next presses. One of
+     * `month-and-year`, `month-only`, or `year-only`; the bare call chooses the
+     * month-and-year pair. The browser owns the native input's own calendar, so
+     * this is inert unless native(false) elects the vendored calendar. Omitted
+     * from the wire when never called (the plain prev/next heading).
+     */
+    public function captionLayout(string|Closure $layout = 'month-and-year'): static
+    {
+        if (is_string($layout) && ! in_array($layout, self::CAPTION_LAYOUTS, true)) {
+            throw new InvalidArgumentException(sprintf(
+                'DatePicker caption layout must be one of %s, got "%s".',
+                implode(', ', self::CAPTION_LAYOUTS),
+                $layout,
+            ));
+        }
+
+        return $this->prop('captionLayout', $layout);
     }
 
     protected function type(): string
