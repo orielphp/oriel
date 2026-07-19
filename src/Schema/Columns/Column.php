@@ -52,7 +52,7 @@ abstract class Column
 
     protected bool|Closure $toggledHiddenByDefault = false;
 
-    protected bool|Closure $reorderable = false;
+    protected bool|Closure $fixed = false;
 
     /**
      * Whether the user may hide or show the column from the column manager
@@ -64,12 +64,14 @@ abstract class Column
     }
 
     /**
-     * Whether the column may be dragged to a new position (ADR-0025). Fixed
-     * (immovable) by default; opt in per column with reorderable(), or flip the
-     * default for a whole app through configureUsing().
+     * Whether the column is pinned to the fixed block at the logical start edge
+     * so it cannot be dragged (ADR-0025, table-level reorder amendment). A
+     * computed public read: the raw state may be a Closure; this is the
+     * evaluated answer the renderer pins on. Only meaningful once the table opts
+     * into reorderableColumns(), where every column is reorderable unless fixed.
      */
-    public bool $isReorderable {
-        get => (bool) $this->evaluate($this->reorderable);
+    public bool $isFixed {
+        get => (bool) $this->evaluate($this->fixed);
     }
 
     /**
@@ -200,26 +202,16 @@ abstract class Column
     }
 
     /**
-     * Lets the user drag this column to a new position (ADR-0025). Fixed by
-     * default, so this opts a single column in; flip the default for every
-     * column of a type through configureUsing(). Omitted from the wire when
-     * false (the fixed default).
+     * Pins the column to the fixed block at the logical start edge so it cannot
+     * be dragged once the table opts into reorderableColumns() (ADR-0025,
+     * table-level reorder amendment). Columns are reorderable by default when the
+     * table is reorderable; this is the per column opt out. A whole app can pin a
+     * column type through configureUsing(). Omitted from the wire when false (the
+     * reorderable default).
      */
-    public function reorderable(bool|Closure $condition = true): static
+    public function fixed(bool|Closure $condition = true): static
     {
-        $this->reorderable = $condition;
-
-        return $this;
-    }
-
-    /**
-     * Pins the column so it cannot be dragged (ADR-0025), the inverse of
-     * reorderable(). The explicit default, and the way to keep a column fixed
-     * when a configureUsing() default made columns reorderable.
-     */
-    public function fixed(bool $condition = true): static
-    {
-        $this->reorderable = ! $condition;
+        $this->fixed = $condition;
 
         return $this;
     }
@@ -278,8 +270,8 @@ abstract class Column
             }
         }
 
-        if ($this->isReorderable) {
-            $column['reorderable'] = true;
+        if ($this->isFixed) {
+            $column['fixed'] = true;
         }
 
         return $column;

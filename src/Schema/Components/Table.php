@@ -102,6 +102,10 @@ final class Table extends Component
             'columns' => array_map(static fn (Column $column): array => $column->toArray(), $this->columns),
         ];
 
+        if ($this->hasReorderableColumns()) {
+            $props['reorderableColumns'] = true;
+        }
+
         if ($this->hasSearchableColumn()) {
             $search = ['enabled' => true];
 
@@ -240,18 +244,22 @@ final class Table extends Component
             $translations['actions'] = $this->chrome('tables.actions');
         }
 
-        // The column manager chrome (ADR-0025) rides any toggleable or
-        // reorderable column: the dropdown label, its reset action, and the
-        // per column toggle and reorder arias (interpolated client side with
-        // :label, the column's own label).
-        if ($this->hasManageableColumn()) {
+        // The column manager chrome (ADR-0025) rides a toggleable column: the
+        // dropdown label, its reset action, and the per column toggle aria
+        // (interpolated client side with :label, the column's own label).
+        if ($this->hasToggleableColumn()) {
             $translations['columnManager'] = $this->chrome('tables.column_manager');
             $translations['columnManagerReset'] = $this->chrome('tables.column_manager_reset');
             $translations['toggleColumn'] = $this->chrome('tables.toggle_column');
+        }
+
+        // The reorder chrome (ADR-0025 table-level amendment) rides the
+        // table-level reorderableColumns() flag, independent of toggling: the
+        // header grip aria and the keyboard grab-and-move announcements, spoken
+        // through an aria-live region, interpolated client side with the column
+        // :label and its :position of :total.
+        if ($this->hasReorderableColumns()) {
             $translations['reorderColumn'] = $this->chrome('tables.reorder_column');
-            // The keyboard grab-and-move announcements (ADR-0025 D5), spoken
-            // through an aria-live region, interpolated client side with the
-            // column :label and its :position of :total.
             $translations['reorderGrabbed'] = $this->chrome('tables.reorder_grabbed');
             $translations['reorderMoved'] = $this->chrome('tables.reorder_moved');
             $translations['reorderDropped'] = $this->chrome('tables.reorder_dropped');

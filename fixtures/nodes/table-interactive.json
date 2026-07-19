@@ -7,15 +7,13 @@
                 "key": "name",
                 "label": "Name",
                 "sortable": true,
-                "searchable": true,
-                "reorderable": true
+                "searchable": true
             },
             {
                 "key": "email",
                 "label": "Email",
                 "searchable": true,
-                "limit": 30,
-                "reorderable": true
+                "limit": 30
             },
             {
                 "key": "role",
@@ -34,9 +32,11 @@
                 "key": "avatar",
                 "label": "Avatar",
                 "type": "image",
-                "circular": true
+                "circular": true,
+                "fixed": true
             }
         ],
+        "reorderableColumns": true,
         "search": {
             "enabled": true
         },
