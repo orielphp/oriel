@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
+use Closure;
 use Oriel\Oriel\Schema\Columns\Column;
 
 /**
@@ -15,12 +16,28 @@ trait HasColumns
     /** @var list<Column> */
     private array $columns = [];
 
+    private bool|Closure $reorderableColumns = false;
+
     /**
      * @param  array<Column>  $columns
      */
     public function columns(array $columns): static
     {
         $this->columns = array_values($columns);
+
+        return $this;
+    }
+
+    /**
+     * Lets the user reorder the table's columns by dragging a header grip or the
+     * keyboard (ADR-0025, table-level reorder amendment). The single table-level
+     * switch, mirroring Filament v5's reorderableColumns(): every column becomes
+     * reorderable except those pinned with fixed(), and the fixed block sits at
+     * the logical start edge. Omitted from the wire when false.
+     */
+    public function reorderableColumns(bool|Closure $condition = true): static
+    {
+        $this->reorderableColumns = $condition;
 
         return $this;
     }
@@ -37,19 +54,30 @@ trait HasColumns
     }
 
     /**
-     * Whether any column opts into the column manager (ADR-0025): a column the
-     * user may hide or reorder. Gates the manager chrome so a table with no
-     * toggleable or reorderable column emits none of it and the renderer shows
-     * no manager affordance.
+     * Whether any column is toggleable (ADR-0025): a column the user may hide or
+     * show. Gates the column manager chrome (the dropdown label, its reset, and
+     * the toggle aria) independently of reordering, so a toggle-only table emits
+     * no reorder strings and a reorder-only table emits no manager dropdown
+     * chrome (ADR-0025 table-level amendment gate split).
      */
-    private function hasManageableColumn(): bool
+    private function hasToggleableColumn(): bool
     {
         foreach ($this->columns as $column) {
-            if ($column->isToggleable || $column->isReorderable) {
+            if ($column->isToggleable) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * Whether the table opts into column reordering (ADR-0025 table-level
+     * amendment). Gates the reorder chrome and the wire flag; the raw state may
+     * be a Closure, so it resolves at serialization.
+     */
+    private function hasReorderableColumns(): bool
+    {
+        return (bool) $this->evaluate($this->reorderableColumns);
     }
 }

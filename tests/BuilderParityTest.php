@@ -306,13 +306,17 @@ function interactiveMembersTable(): Table
     // boolean IconColumn, avatar is an ImageColumn with per-record alt, and
     // email carries a limit(). The name and email cells stay scalar (limit is
     // column wide), so only the decorated and non text columns emit structured
-    // cells (ADR-0024 D2).
+    // cells (ADR-0024 D2). It also exercises the table-level reorder amendment
+    // (ADR-0025): reorderableColumns() opts the whole table in and avatar is
+    // fixed(), so avatar pins to the logical start edge and every other column
+    // joins the contiguous reorderable region.
     $avatar = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
     return Table::make('members')
+        ->reorderableColumns()
         ->columns([
-            TextColumn::make('name')->label('Name')->sortable()->searchable()->reorderable(),
-            TextColumn::make('email')->label('Email')->searchable()->limit(30)->reorderable(),
+            TextColumn::make('name')->label('Name')->sortable()->searchable(),
+            TextColumn::make('email')->label('Email')->searchable()->limit(30),
             TextColumn::make('role')->label('Role')
                 ->badge()
                 ->color(fn (mixed $state): string => match ($state) {
@@ -322,7 +326,7 @@ function interactiveMembersTable(): Table
                 })
                 ->toggleable(),
             IconColumn::make('subscribed')->label('Subscribed')->toggleable(isToggledHiddenByDefault: true),
-            ImageColumn::make('avatar')->label('Avatar')->circular()
+            ImageColumn::make('avatar')->label('Avatar')->circular()->fixed()
                 ->alt(fn (array $record): mixed => $record['name']),
         ])
         ->filters([
