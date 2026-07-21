@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
+use Stringable;
 
 /**
  * Base for the free-text field builders (text input and textarea): they
@@ -20,5 +21,21 @@ abstract class TextField extends Field
     public function default(string|Closure $default): static
     {
         return $this->propUnlessResolved('default', $default, '');
+    }
+
+    /**
+     * ADR-0029 fill: numbers stringify (a numeric column feeding a text
+     * input), Stringables resolve; a boolean or compound value does not fit a
+     * text control and is ignored.
+     */
+    protected function fillDefault(mixed $value): void
+    {
+        if ($value instanceof Stringable) {
+            $value = (string) $value;
+        }
+
+        if (is_string($value) || is_int($value) || is_float($value)) {
+            $this->default((string) $value);
+        }
     }
 }

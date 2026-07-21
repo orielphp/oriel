@@ -18,11 +18,14 @@ trait HasRecordUrl
 {
     private string|Closure|null $recordUrl = null;
 
+    private bool $recordUrlWasSet = false;
+
     private bool|Closure|null $openRecordUrlInNewTab = null;
 
     public function recordUrl(string|Closure|null $url, bool|Closure|null $shouldOpenInNewTab = null): static
     {
         $this->recordUrl = $url;
+        $this->recordUrlWasSet = true;
 
         if ($shouldOpenInNewTab !== null) {
             $this->openRecordUrlInNewTab = $shouldOpenInNewTab;
@@ -36,5 +39,15 @@ trait HasRecordUrl
         $this->openRecordUrlInNewTab = $condition;
 
         return $this;
+    }
+
+    /**
+     * Applies only when recordUrl() was never called (ADR-0029 R5): the
+     * resource List page routes rows to the edit page through this, and an
+     * author suppresses that default with an explicit recordUrl(null).
+     */
+    public function defaultRecordUrl(string|Closure $url): static
+    {
+        return $this->recordUrlWasSet ? $this : $this->recordUrl($url);
     }
 }

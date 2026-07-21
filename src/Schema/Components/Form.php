@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\Field;
 
 final class Form extends Component
 {
@@ -61,6 +62,55 @@ final class Form extends Component
     public function resetOnSuccess(bool $condition = true): static
     {
         return $condition ? $this->prop('resetOnSuccess', true) : $this;
+    }
+
+    /**
+     * Maps record state onto field defaults by name (ADR-0029 R4), eagerly:
+     * the built tree is walked immediately, so fill() must be called after
+     * the form's schema is complete. Each matching field routes the value
+     * through its own fillDefault(), so canonical minimisation still applies
+     * and the mapping stays compound-aware per the ADR-0027 shapes. A null
+     * value is skipped (the renderer seeds the field's empty shape), a state
+     * key matching no field is ignored, and a value whose shape does not fit
+     * its field is ignored by that field, because record state legitimately
+     * carries ids, timestamps, and columns the form does not show. fill()
+     * overrides an existing default, including a closure default: on an edit
+     * screen the record's state wins; a closure default on an unfilled field
+     * still evaluates at serialization, unchanged.
+     *
+     * @param  array<string, mixed>  $state
+     */
+    public function fill(array $state): static
+    {
+        $state = array_filter($state, static fn (mixed $value): bool => $value !== null);
+
+        if ($state !== []) {
+            $this->fillComponents($this->componentChildren(), $state);
+        }
+
+        return $this;
+    }
+
+    /**
+     * @param  list<Component>  $components
+     * @param  array<string, mixed>  $state
+     */
+    private function fillComponents(array $components, array $state): void
+    {
+        foreach ($components as $component) {
+            if ($component instanceof Field) {
+                $name = $component->propValue('name');
+
+                if (is_string($name) && array_key_exists($name, $state)) {
+                    $component->fillDefault($state[$name]);
+                }
+
+                continue;
+            }
+
+            $this->fillComponents($component->componentChildren(), $state);
+            $this->fillComponents($component->slotComponents(), $state);
+        }
     }
 
     /**

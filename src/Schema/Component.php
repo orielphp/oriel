@@ -179,6 +179,47 @@ abstract class Component
     }
 
     /**
+     * A prop's current raw value, or null when unset. Hierarchy-internal
+     * (ADR-0029): Form::fill() reads a field's name through this to match
+     * state keys against fields without widening any public surface.
+     */
+    protected function propValue(string $name): mixed
+    {
+        return $this->props[$name] ?? null;
+    }
+
+    /**
+     * The default-slot children, hierarchy-internal (ADR-0029): Form::fill()
+     * traverses the built tree through this and slotComponents() to reach
+     * fields nested inside layout containers.
+     *
+     * @return list<Component>
+     */
+    protected function componentChildren(): array
+    {
+        return $this->children;
+    }
+
+    /**
+     * The named-slot components, flattened. See componentChildren().
+     *
+     * @return list<Component>
+     */
+    protected function slotComponents(): array
+    {
+        return array_merge(...array_values($this->slots) ?: [[]]);
+    }
+
+    /**
+     * The internal hook Form::fill() writes record state through (ADR-0029).
+     * The base is a no-op; Field and its subtypes override it to route a
+     * loosely-typed record value into their own default() semantics. Declared
+     * here rather than on Field because PHP protected visibility resolves
+     * against the declaring class, and the caller is Form.
+     */
+    protected function fillDefault(mixed $value): void {}
+
+    /**
      * A node owned chrome string (ADR-0014), resolved through the package
      * translation namespace at serialization. Its call sites emit it even when
      * it equals the English default, so the wire carries the active locale's

@@ -34,6 +34,17 @@ final class TagsInput extends Field
     }
 
     /**
+     * ADR-0029 fill: only a list fits the array-of-strings wire shape; an
+     * associative array or scalar is ignored.
+     */
+    protected function fillDefault(mixed $value): void
+    {
+        if (is_array($value) && array_is_list($value)) {
+            $this->default($value);
+        }
+    }
+
+    /**
      * Autocomplete candidate tags (Filament's suggestions()), a list of
      * strings. Omitted when empty per ADR-0002 canonical form.
      *

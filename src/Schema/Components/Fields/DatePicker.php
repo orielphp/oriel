@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
+use DateTimeInterface;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 
@@ -30,6 +31,24 @@ final class DatePicker extends Field
     public function default(string|Closure $default): static
     {
         return $this->propUnlessResolved('default', $default, '');
+    }
+
+    /**
+     * ADR-0029 fill: a date instance (an Eloquent date cast or accessor)
+     * formats to the ISO wire shape; a string passes through as-is; anything
+     * else is ignored.
+     */
+    protected function fillDefault(mixed $value): void
+    {
+        if ($value instanceof DateTimeInterface) {
+            $this->default($value->format('Y-m-d'));
+
+            return;
+        }
+
+        if (is_string($value)) {
+            $this->default($value);
+        }
     }
 
     /**
