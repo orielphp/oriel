@@ -12,7 +12,7 @@ A recurring root cause explains most divergences. Filament runs on Livewire, whi
 
 | Domain | Parity | Headline |
 | --- | --- | --- |
-| Schema / layout | Early | Base component API near-identical; Grid, Tabs, Wizard, Fieldset, Flex all absent |
+| Schema / layout | Partial | Grid, Section, Fieldset, columnSpan/columnSpanFull, and client-only collapsible shipped (ADR-0028); Tabs, Wizard, Flex/Split, columnOrder still absent |
 | Tables: columns | Partial | TextColumn decorations, IconColumn, ImageColumn shipped (ADR-0024); the column manager (toggleable and reorderable columns, a dropdown, header drag and keyboard reorder, localStorage persistence) shipped (ADR-0025); ColorColumn, editable, and layout columns still absent |
 | Tables: query (filters, sort, search, pagination) | Partial | SelectFilter, sort, global search, pagination present; only one filter type, no QueryBuilder/session persistence |
 | Tables: actions and selection | Strong | Close mirror of Filament naming and behaviour; bulk actions can now open a form modal (ADR-0026), closing the last divergence in this domain |
@@ -27,29 +27,29 @@ A recurring root cause explains most divergences. Filament runs on Livewire, whi
 | Feature | Filament v5 | Oriel | Status |
 | --- | --- | --- | --- |
 | Base component fluent API (make/schema/visible/hidden/key) | make(), schema()/components(), visible(bool\|Closure), hidden(bool\|Closure), key() on `Filament\Schemas` base Component | make(), schema(array), visible()/hidden(), key(string) on a shared base Component | full |
-| Named/extra slots (header, description, footer) | Typed setters per component (Section::heading()/description()) plus Blade slots | Generic `->slot(name, array)` on base Component; Card::header() as concrete example | partial |
+| Named/extra slots (header, description, footer) | Typed setters per component (Section::heading()/description()) plus Blade slots | Generic `->slot(name, array)` on base Component plus Section's typed heading()/description(); no core component currently declares a named region (the card retired, ADR-0028) | partial |
 | Stack / vertical layout with gap | No direct Stack schema equivalent for forms; spacing via Tailwind classes | Stack node with gap(int) as first-class fluent method | oriel-only |
-| Section (bordered group with heading/description) | Section::make($heading)->description()->schema()->collapsible()->collapsed()->columns() | Card node with header(array) named slot only | partial |
-| Grid (responsive column grid) | Grid::make(['sm'=>2,'xl'=>4])->schema() | none | missing |
-| Fieldset (bordered labelled group with own columns) | Fieldset::make('Label')->columns()->schema() | none | missing |
+| Section (bordered group with heading/description) | Section::make($heading)->description()->schema()->collapsible()->collapsed()->columns() | Section::make($heading)->description()->columns()->collapsible()/collapsed()->schema(), superseding the retired Card (ADR-0028); collapse persistence deferred | full |
+| Grid (responsive column grid) | Grid::make(['sm'=>2,'xl'=>4])->schema() | Grid::make(int\|array = 2)->columns()->schema(), bounded 1-12 x default/sm/md/lg/xl/2xl vocabulary (ADR-0028) | full |
+| Fieldset (bordered labelled group with own columns) | Fieldset::make('Label')->columns()->schema() | Fieldset::make(?label)->columns()->schema(), a real fieldset/legend with Filament's two-column default (ADR-0028) | full |
 | Split / Flex (flexbox layout) | Flex::make($schema)->from('md')->grow(bool); Split in Tables\Columns\Layout | none | missing |
-| Tabs | Tabs::make()->tabs([Tab::make()->schema()->columns()]) | none | missing |
-| Wizard | Wizard::make([Step::make()->description()->schema()->columns()]) | none | missing |
-| columnSpan / columnSpanFull / columnOrder | Available on any component in a grid-context parent, supports responsive arrays and 'full' | none | missing |
+| Tabs | Tabs::make()->tabs([Tab::make()->schema()->columns()]) | none (deferred: pure client-side active-tab state, no SDUI blocker) | missing |
+| Wizard | Wizard::make([Step::make()->description()->schema()->columns()]) | none (deferred: blocked on per-step validation without a Livewire round-trip) | missing |
+| columnSpan / columnSpanFull / columnOrder | Available on any component in a grid-context parent, supports responsive arrays and 'full' | columnSpan()/columnSpanFull() on the base Component, int \| breakpoint array \| 'full', bounded 1-12 (ADR-0028); columnOrder absent | partial |
 | Heading component | No standalone Heading node (Section heading() or a styled TextEntry) | Heading node: make(?content), content(), level(int) | oriel-only |
 | Text / Badge display components | TextEntry / Placeholder; Badge via TextEntry::badge() modifier | Standalone Text and Badge nodes | partial |
-| Collapsible layout state | Section::collapsible()/collapsed(bool\|Closure), can persist via Livewire | none | missing |
+| Collapsible layout state | Section::collapsible()/collapsed(bool\|Closure), can persist via Livewire | collapsible()/collapsed(bool\|Closure) shipped client-only (ADR-0028); cross-visit persistence deferred | partial |
 | Component key() plus assertion/targeting | key() feeds assertSchemaComponentExists/Visible/Hidden, Livewire targeting | key(string) exists; no documented assertion helpers | partial |
 
-API similarity. Where Oriel has coverage, the shape is close to identical: `make()`, `schema()`, `visible()`, `hidden()`, and `key()` on a shared base Component mirror Filament's Schemas base component almost method for method. Oriel's generic `->slot(name, array)` is arguably a cleaner generalization of what Filament splits into ad hoc typed setters (`heading()`, `description()`) plus Blade slots, because every visual region the Vue renderer can draw must be pre-declared as a named JSON key at serialize time. The divergence is breadth, not shape: Filament's `columns()`, `columnSpan()`, `columnSpanFull()`, and `columnOrder()` responsive grid system has no counterpart in Oriel, and there is no Grid, Fieldset, Flex, Tabs, or Wizard node at all.
+API similarity. Where Oriel has coverage, the shape is close to identical: `make()`, `schema()`, `visible()`, `hidden()`, and `key()` on a shared base Component mirror Filament's Schemas base component almost method for method. Oriel's generic `->slot(name, array)` is arguably a cleaner generalization of what Filament splits into ad hoc typed setters (`heading()`, `description()`) plus Blade slots, because every visual region the Vue renderer can draw must be pre-declared as a named JSON key at serialize time. The remaining divergence narrowed with ADR-0028: `columns()`, `columnSpan()`, and `columnSpanFull()` now ship on a bounded 1-12 vocabulary alongside Grid, Section, and Fieldset nodes, leaving `columnOrder()`, Flex/Split, Tabs, and Wizard as the open gaps.
 
 Divergence rationale and achievability.
 
-- Named-slot method vs typed setters. Filament's Blade layer absorbs ad hoc slot content at render time, so its fluent builder gets away with per-component typed methods. Oriel needs a generic `slot()` because the Vue renderer only draws pre-declared named regions. Achievable: yes. Blockers: none. Adopting Filament's convenience methods (Card::heading()) as thin wrappers over the existing `slot()` is straightforward.
-- No Grid / columns() / columnSpan() responsive system. Filament resolves this as CSS-grid-class generation from a PHP config array via Blade and Tailwind. Oriel would need a Vue component consuming the same breakpoint-keyed config plus a columnSpan concern on the base Component. Achievable: yes. Blockers: none architectural, purely unimplemented (needs a Grid PHP node, a span concern, and a Vue grid component).
+- Named-slot method vs typed setters. Filament's Blade layer absorbs ad hoc slot content at render time, so its fluent builder gets away with per-component typed methods. Oriel needs a generic `slot()` because the Vue renderer only draws pre-declared named regions. ADR-0028's Section took the typed-setter route (heading()/description() as plain string props), and no core component currently declares a named region; the generic `slot()` machinery stays for third-party nodes.
+- Grid / columns() / columnSpan() responsive system: SHIPPED (ADR-0028). The Vue renderer maps a breakpoint-keyed config through literal Tailwind class tables in dist (the host cannot mint classes from runtime JSON), so the vocabulary is bounded at construction: columns 1-12, spans 1-12 or 'full', breakpoints default/sm/md/lg/xl/2xl. `columnOrder()` remains open and would ride the same mechanism.
 - No Tabs / Wizard. Tabs is pure client-side UI state (active tab index) the Vue renderer can own trivially. Wizard's per-step validate-before-advance is the hard part: Filament calls server validation synchronously on the same Livewire instance, whereas every Oriel server validation is an Inertia visit. Achievable: partial. Blockers: Tabs none; Wizard needs either client-side rule duplication or a lightweight non-navigating validation callback Oriel does not yet define.
 - No Flex/Split. Same category as Grid, a pure CSS layout primitive. Achievable: yes. Blockers: none.
-- No collapsible Section state. A client-only collapse is trivial in a Vue SFC; persisting open/closed state across Inertia navigations needs localStorage or the existing effects channel. Achievable: yes. Blockers: none for client-only collapse.
+- Collapsible Section state: client-only collapse SHIPPED (ADR-0028), the heading as the trigger with aria-expanded and a chevron. Persisting open/closed across visits stays deferred (the ADR-0025 localStorage carve-out is the natural home once demand exists).
 
 ## Tables: columns
 
@@ -219,7 +219,7 @@ Divergence rationale and achievability.
 | rules()/validationAttribute() | attaches Laravel Rule objects to the field | none, validation lives in FormRequest | missing |
 | dehydrated()/dehydrateStateUsing() | controls state at save time | none, handled controller-side | missing |
 | visible()/hidden() | conditional via bool or Closure with $get | none | missing |
-| columnSpan()/layout grouping | columnSpan(), columnSpanFull(), Grid/Section | none | missing |
+| columnSpan()/layout grouping | columnSpan(), columnSpanFull(), Grid/Section | columnSpan()/columnSpanFull() plus Grid/Section/Fieldset shipped (ADR-0028); columnOrder absent | partial |
 | Form container | Schema bound to a Livewire $data, wire:submit | Form::make(action) with action/method/id/submitLabel/resetOnSuccess | partial |
 
 API similarity. Oriel covers a genuinely minimal slice (TextInput, Textarea, Select with static options, Checkbox, Toggle, plus DatePicker, Radio, CheckboxList, TagsInput, and KeyValue shipped in ADR-0027), sharing Filament's exact static-factory fluent-builder convention (`::make(name)` then chained methods). Beyond that shape the two diverge sharply, for one root reason: Filament's fields are live objects inside a persistent Livewire component that can be interrogated and mutated across unlimited round-trips, so it layers cross-field reactivity (`afterStateUpdated`, `$get`/`$set`, `visible(Closure)`), validation ownership (`rules()`, `dehydrateStateUsing()`), and relationship-aware options (`relationship()`, `createOptionForm()`) directly onto the field. Oriel's fields are serialized once per visit and deliberately keep the Laravel FormRequest as the sole validation authority, so `live()` is consciously scoped to an on-blur Precognition check, not a general reactivity primitive.
@@ -330,10 +330,10 @@ These have no SDUI/Inertia blocker. They are additive PHP and Vue work, gated by
 
 | API | Domain | Achievability | Note |
 | --- | --- | --- | --- |
-| Grid, Fieldset, Flex/Split nodes plus columnSpan/columnSpanFull/columnOrder | schema-layout | yes | Vue resolves a breakpoint config the way Blade resolves Tailwind classes |
+| Flex/Split nodes plus columnOrder | schema-layout | yes | Grid/Fieldset/columnSpan shipped (ADR-0028); the rest rides the same literal class-table mechanism |
 | Tabs node | schema-layout | yes | Pure client-side active-tab state |
-| Collapsible Section state | schema-layout | yes | Client-only trivial; cross-visit persistence via localStorage or effects channel |
-| Typed slot convenience wrappers (Card::heading/description) | schema-layout | yes | Thin wrappers over existing slot() |
+| Collapsible Section persistence | schema-layout | yes | Client-only collapse shipped (ADR-0028); cross-visit persistence via the ADR-0025 localStorage carve-out |
+| Typed slot convenience wrappers | schema-layout | yes | Section::heading()/description() shipped as string props (ADR-0028); footer/aside regions open |
 | IconColumn, ImageColumn, ColorColumn | tables-columns | yes | New Column subclasses plus Vue components |
 | Layout columns (Stack/Split/Panel) | tables-columns | yes | Container nodes, same shape as existing children |
 | Summarizers/aggregates | tables-columns | yes | SQL in query() mode; collection path for records() |
