@@ -1,0 +1,37 @@
+{
+    "type": "grid",
+    "props": {
+        "columns": {
+            "md": 2,
+            "xl": 4
+        }
+    },
+    "children": [
+        {
+            "type": "text",
+            "props": {
+                "content": "Spans two columns from lg up",
+                "columnSpan": 2
+            }
+        },
+        {
+            "type": "text",
+            "props": {
+                "content": "Spans per breakpoint",
+                "columnSpan": {
+                    "md": 2,
+                    "xl": 3
+                }
+            }
+        },
+        {
+            "type": "text",
+            "props": {
+                "content": "Full width everywhere",
+                "columnSpan": {
+                    "default": "full"
+                }
+            }
+        }
+    ]
+}

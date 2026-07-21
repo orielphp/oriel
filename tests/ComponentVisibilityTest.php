@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
-use Oriel\Oriel\Schema\Components\Card;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Text;
 
@@ -66,11 +65,11 @@ it('does not gate the root component\'s own visibility', function () {
 });
 
 it('omits an invisible slot entry', function () {
-    $node = Card::make()
-        ->header([Text::make('hidden')->hidden()])
+    $node = Stack::make()
+        ->slot('header', [Text::make('hidden')->hidden()])
         ->toNode();
 
-    expect($node)->toBe(['type' => 'card']);
+    expect($node)->toBe(['type' => 'stack']);
 });
 
 it('still emits an action group node whose every child resolves invisible', function () {

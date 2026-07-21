@@ -9,8 +9,7 @@ Compose your components and wrap the root in an `Envelope`. The envelope is the 
 <!-- oriel:parity pages/basic-page.json -->
 ```php
 use Oriel\Oriel\Schema\Components\Badge;
-use Oriel\Oriel\Schema\Components\Card;
-use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Envelope;
@@ -19,10 +18,7 @@ $envelope = Envelope::make(
     Stack::make()
         ->gap(6)
         ->schema([
-            Card::make()
-                ->header([
-                    Heading::make('Oriel link check')->level(1),
-                ])
+            Section::make('Oriel link check')
                 ->schema([
                     Text::make('Core (oriel/oriel): dev-main')->key('core-version'),
                     Text::make('Renderer (@oriel/vue3): 0.0.0')->key('renderer-version'),
@@ -83,12 +79,8 @@ The envelope is a small JSON document. It has exactly two keys: `protocol`, the 
         "props": { "gap": 6 },
         "children": [
             {
-                "type": "card",
-                "slots": {
-                    "header": [
-                        { "type": "heading", "props": { "level": 1, "content": "Oriel link check" } }
-                    ]
-                },
+                "type": "section",
+                "props": { "heading": "Oriel link check" },
                 "children": [
                     { "type": "text", "key": "core-version", "props": { "content": "Core (oriel/oriel): dev-main" } },
                     { "type": "text", "key": "renderer-version", "props": { "content": "Renderer (@oriel/vue3): 0.0.0" } },
@@ -111,7 +103,7 @@ Every node has a `type`, a kebab-case string such as `stack` or `text-input` tha
 
 - `props` holds the component's data, such as a heading's `content`.
 - `children` holds the node's default content, an array of child nodes.
-- `slots` holds named regions, a map from a region name such as `header` to an array of nodes. A card puts its header in the `header` slot and its body in `children`.
+- `slots` holds named regions, a map from a region name such as `header` to an array of nodes, for components with more than one content region. Default content always travels in `children`.
 - `key` gives the renderer a stable identity for a node in a list, so it can update rather than rebuild it.
 
 The wire is written in canonical form, which omits anything empty or default. You will not see an empty `props`, an empty `children`, or a prop left at its default value, which is why the badge above has no `props`.

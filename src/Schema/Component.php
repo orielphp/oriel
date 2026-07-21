@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema;
 use Closure;
 use InvalidArgumentException;
 use LogicException;
+use Oriel\Oriel\Schema\Concerns\CanSpanColumns;
 use Oriel\Oriel\Schema\Concerns\Configurable;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 
@@ -18,6 +19,7 @@ use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
  */
 abstract class Component
 {
+    use CanSpanColumns;
     use Configurable;
     use EvaluatesClosures;
 

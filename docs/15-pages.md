@@ -8,8 +8,7 @@ Extend `Page` and return your content from `content()`. The content is a flat li
 
 ```php
 use Oriel\Oriel\Page;
-use Oriel\Oriel\Schema\Components\Card;
-use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Text;
 
 class UsersPage extends Page
@@ -19,10 +18,7 @@ class UsersPage extends Page
     protected function content(): array
     {
         return [
-            Card::make()
-                ->header([
-                    Heading::make('Users')->level(1),
-                ])
+            Section::make('Users')
                 ->schema([
                     Text::make('Everyone with an account.'),
                 ]),

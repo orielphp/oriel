@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Illuminate\Contracts\Support\Arrayable;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Badge;
-use Oriel\Oriel\Schema\Components\Card;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Text;
@@ -20,15 +19,15 @@ it('omits empty children per canonical form', function () {
 });
 
 it('omits empty slots per canonical form', function () {
-    expect(Card::make()->header([])->toNode())->toBe(['type' => 'card']);
+    expect(Stack::make()->slot('header', [])->toNode())->toBe(['type' => 'stack']);
 });
 
 it('rejects the default slot name', function () {
-    Card::make()->slot('default', [Text::make('nope')]);
+    Stack::make()->slot('default', [Text::make('nope')]);
 })->throws(InvalidArgumentException::class);
 
 it('rejects slot names that are not kebab-case', function (string $name) {
-    Card::make()->slot($name, [Text::make('nope')]);
+    Stack::make()->slot($name, [Text::make('nope')]);
 })->with(['Header', 'DEFAULT', '', '0', 'has space', '-leading'])->throws(InvalidArgumentException::class);
 
 it('rejects an empty key', function () {
@@ -49,10 +48,10 @@ it('serializes the same instance reused as siblings', function () {
 });
 
 it('emits node keys in canonical order', function () {
-    $node = Card::make()
+    $node = Stack::make()
         ->schema([Text::make('body')])
-        ->header([Heading::make('title')->level(2)])
-        ->key('card')
+        ->slot('header', [Heading::make('title')->level(2)])
+        ->key('stack')
         ->toNode();
 
     expect(array_keys($node))->toBe(['type', 'key', 'slots', 'children']);

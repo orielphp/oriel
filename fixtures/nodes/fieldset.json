@@ -1,0 +1,24 @@
+{
+    "type": "fieldset",
+    "props": {
+        "label": "Address",
+        "columns": 3
+    },
+    "children": [
+        {
+            "type": "text-input",
+            "props": {
+                "name": "street",
+                "label": "Street",
+                "columnSpan": 2
+            }
+        },
+        {
+            "type": "text-input",
+            "props": {
+                "name": "city",
+                "label": "City"
+            }
+        }
+    ]
+}
