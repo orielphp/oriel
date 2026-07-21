@@ -34,4 +34,4 @@ Heading::make('Overview')
 
 Design rationale: [ADR-0003 Component sourcing and styling](../adr/0003-component-sourcing-and-styling.md).
 
-Related pages: [Text](04-text.md), [Card](02-card.md).
+Related pages: [Text](04-text.md), [Section](02-section.md).

@@ -14,10 +14,12 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 ## Components
 
 - [Stack](04-components/01-stack.md)
-- [Card](04-components/02-card.md)
+- [Section](04-components/02-section.md)
 - [Heading](04-components/03-heading.md)
 - [Text](04-components/04-text.md)
 - [Badge](04-components/05-badge.md)
+- [Grid](04-components/06-grid.md)
+- [Fieldset](04-components/07-fieldset.md)
 
 ## Forms
 

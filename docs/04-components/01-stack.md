@@ -44,8 +44,8 @@ Stack::make()
     ])
 ```
 
-Stacking is a property of the container, not of its children, so a stacked item stays unaware that it is inside a stack. Horizontal layouts (rows, grids, and splits) are not part of this release.
+Stacking is a property of the container, not of its children, so a stacked item stays unaware that it is inside a stack. For horizontal composition, place children in a [Grid](06-grid.md) instead.
 
 Design rationale: [ADR-0004 Container layout defaults](../adr/0004-container-layout-defaults.md).
 
-Related pages: [Card](02-card.md), [Rendering schemas](../03-rendering-schemas.md).
+Related pages: [Section](02-section.md), [Grid](06-grid.md), [Rendering schemas](../03-rendering-schemas.md).

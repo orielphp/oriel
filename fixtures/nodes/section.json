@@ -1,0 +1,17 @@
+{
+    "type": "section",
+    "props": {
+        "heading": "Rate limiting",
+        "description": "Prevent abuse by limiting the number of requests per period",
+        "collapsible": true,
+        "collapsed": true
+    },
+    "children": [
+        {
+            "type": "text",
+            "props": {
+                "content": "Requests are limited to 60 per minute."
+            }
+        }
+    ]
+}

@@ -7,17 +7,9 @@
         },
         "children": [
             {
-                "type": "card",
-                "slots": {
-                    "header": [
-                        {
-                            "type": "heading",
-                            "props": {
-                                "level": 1,
-                                "content": "Contact us"
-                            }
-                        }
-                    ]
+                "type": "section",
+                "props": {
+                    "heading": "Contact us"
                 },
                 "children": [
                     {

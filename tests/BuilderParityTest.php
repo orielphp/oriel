@@ -10,7 +10,6 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Badge;
 use Oriel\Oriel\Schema\Components\BulkAction;
-use Oriel\Oriel\Schema\Components\Card;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
@@ -21,8 +20,11 @@ use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
+use Oriel\Oriel\Schema\Components\Fieldset;
 use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
@@ -113,6 +115,24 @@ function fixtureBuilders(): array
                 Checkbox::make('terms')->label('I accept the terms'),
             ]),
         'nodes/heading.json' => fn (): Component => Heading::make('Oriel link check')->level(1),
+        'nodes/grid.json' => fn (): Component => Grid::make(['md' => 2, 'xl' => 4])
+            ->schema([
+                Text::make('Spans two columns from lg up')->columnSpan(2),
+                Text::make('Spans per breakpoint')->columnSpan(['md' => 2, 'xl' => 3]),
+                Text::make('Full width everywhere')->columnSpanFull(),
+            ]),
+        'nodes/section.json' => fn (): Component => Section::make('Rate limiting')
+            ->description('Prevent abuse by limiting the number of requests per period')
+            ->collapsed()
+            ->schema([
+                Text::make('Requests are limited to 60 per minute.'),
+            ]),
+        'nodes/fieldset.json' => fn (): Component => Fieldset::make('Address')
+            ->columns(3)
+            ->schema([
+                TextInput::make('street')->label('Street')->columnSpan(2),
+                TextInput::make('city')->label('City'),
+            ]),
         'nodes/select.json' => fn (): Component => Select::make('country')
             ->label('Country')
             ->placeholder('Select a country')
@@ -140,10 +160,7 @@ function fixtureBuilders(): array
             Stack::make()
                 ->gap(6)
                 ->schema([
-                    Card::make()
-                        ->header([
-                            Heading::make('Oriel link check')->level(1),
-                        ])
+                    Section::make('Oriel link check')
                         ->schema([
                             Text::make('Core (oriel/oriel): dev-main')->key('core-version'),
                             Text::make('Renderer (@oriel/vue3): 0.0.0')->key('renderer-version'),
@@ -155,10 +172,7 @@ function fixtureBuilders(): array
             Stack::make()
                 ->gap(6)
                 ->schema([
-                    Card::make()
-                        ->header([
-                            Heading::make('Contact us')->level(1),
-                        ])
+                    Section::make('Contact us')
                         ->schema([
                             Form::make('/contact')
                                 ->submitLabel('Send message')
@@ -194,10 +208,7 @@ function fixtureBuilders(): array
             Stack::make()
                 ->gap(6)
                 ->schema([
-                    Card::make()
-                        ->header([
-                            Heading::make('Your profile')->level(1),
-                        ])
+                    Section::make('Your profile')
                         ->schema([
                             Form::make('/profile')
                                 ->submitLabel('Save profile')
@@ -234,10 +245,7 @@ function fixtureBuilders(): array
             Stack::make()
                 ->gap(6)
                 ->schema([
-                    Card::make()
-                        ->header([
-                            Heading::make('Actions')->level(1),
-                        ])
+                    Section::make('Actions')
                         ->schema([
                             Text::make('Each button posts to a route that flashes a notification and redirects back.'),
                             Action::make('Send test notification')->action('/oriel-actions/notify'),
@@ -249,6 +257,29 @@ function fixtureBuilders(): array
                                 ->modalDescription('This permanently clears the demo records and cannot be undone.')
                                 ->modalSubmitActionLabel('Reset')
                                 ->modalCancelActionLabel('Keep data'),
+                        ]),
+                ]),
+        ),
+        'pages/layout.json' => fn (): Envelope => Envelope::make(
+            Stack::make()
+                ->gap(6)
+                ->schema([
+                    Section::make('Layout demo')
+                        ->description('A grid with spans and a nested fieldset')
+                        ->schema([
+                            Grid::make()
+                                ->schema([
+                                    TextInput::make('first_name')->label('First name'),
+                                    TextInput::make('last_name')->label('Last name'),
+                                    Fieldset::make('Address')
+                                        ->columnSpanFull()
+                                        ->schema([
+                                            TextInput::make('street')->label('Street'),
+                                            TextInput::make('city')->label('City'),
+                                        ]),
+                                    Text::make('Spans ride any component inside a grid context.')
+                                        ->columnSpanFull(),
+                                ]),
                         ]),
                 ]),
         ),

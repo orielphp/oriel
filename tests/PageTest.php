@@ -5,8 +5,7 @@ declare(strict_types=1);
 use Illuminate\Http\Request;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Components\Badge;
-use Oriel\Oriel\Schema\Components\Card;
-use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Text;
 
 /** No $title override: exercises the class-basename headline fallback. */
@@ -60,10 +59,7 @@ it('reproduces the basic-page fixture byte-structurally through the full Page ->
         protected function content(): array
         {
             return [
-                Card::make()
-                    ->header([
-                        Heading::make('Oriel link check')->level(1),
-                    ])
+                Section::make('Oriel link check')
                     ->schema([
                         Text::make('Core (oriel/oriel): dev-main')->key('core-version'),
                         Text::make('Renderer (@oriel/vue3): 0.0.0')->key('renderer-version'),

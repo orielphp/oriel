@@ -25,6 +25,8 @@ A closure's parameters are filled in this order: first by an exact match on the 
 | `label()` | `ActionGroup` | none |
 | `emptyStateHeading()`, `emptyStateDescription()` | `Table` | none |
 | `content()` | `Heading`, `Text` | none |
+| `heading()`, `description()`, `collapsible()`, `collapsed()` | `Section` | none |
+| `columnSpan()` | every schema component | none |
 | `visible()`, `hidden()` | every schema component | none, except once with no `record` inside `recordActions()` (see below) |
 | `formatStateUsing()` | every column (`TextColumn`) | `state`, `record`, `column` |
 | `recordUrl()` | `Table` | `record` |
