@@ -1,0 +1,169 @@
+# Resources
+
+A resource serves a model's List, Create, and Edit screens from one class. You declare the model, the form, the table, and the two FormRequest classes that validate mutations, and the package provides the routes, the pages, the record binding, the prefilled edit form, and the redirect and notification ceremony around store, update, and destroy. A resource is pure composition over the builders you already know: it emits only existing nodes, so nothing changes on the wire and nothing changes in the renderer. A [page](15-pages.md) is a screen as a class; a resource is pages, composed.
+
+## Anatomy
+
+```php
+namespace App\Resources;
+
+use App\Http\Requests\StoreProjectRequest;
+use App\Http\Requests\UpdateProjectRequest;
+use App\Models\Project;
+use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Table;
+
+class ProjectResource extends Resource
+{
+    protected static ?string $model = Project::class;
+
+    protected static ?string $storeRequest = StoreProjectRequest::class;
+
+    protected static ?string $updateRequest = UpdateProjectRequest::class;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            TextInput::make('name')->label('Name')->required(),
+            Select::make('status')->options(['planned' => 'Planned', 'active' => 'Active'])->default('planned'),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->query(Project::query())
+            ->columns([
+                TextColumn::make('name')->searchable()->sortable(),
+                TextColumn::make('status')->badge(),
+            ]);
+    }
+}
+```
+
+`$model` is required. The `form()` and `table()` methods receive a builder the page has already configured (the form arrives with its action, method, and submit label set; the table arrives as `Table::make()` with the resource slug as its id), and your job is only to declare fields, layout, and columns. The one authored `form()` serves both Create and Edit, which is the point: the Edit page fills it from the record afterwards, so there is no second form to keep in sync.
+
+## Routes and URLs
+
+Register the routes from a routes file, inside whatever middleware group should own these screens. Middleware, authorization, and everything else route level stays plain Laravel on your side.
+
+```php
+// routes/web.php
+use App\Resources\ProjectResource;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth'])->group(function () {
+    ProjectResource::routes();
+});
+```
+
+This registers six named routes, `{slug}.{index,create,store,edit,update,destroy}`, with paths under the slug (pass a prefix to change the path without changing the names, for example `ProjectResource::routes('admin/projects')`). The slug derives from the class name (`ProjectResource` becomes `projects`) and is overridable with `protected static ?string $slug`. Registration must run when `route:cache` does, which a routes file satisfies; registering from a service provider's `boot()` would be silently skipped once the route cache is active. The parameter names `record` and `resource` are reserved on resource routes.
+
+Pages link to each other through `getUrl()`, so nothing hardcodes a path:
+
+```php
+use App\Resources\ProjectResource;
+
+$index = ProjectResource::getUrl();
+$create = ProjectResource::getUrl('create');
+$edit = ProjectResource::getUrl('edit', ['record' => $project]);
+
+return redirect($edit);
+```
+
+## The FormRequest contract
+
+Validation stays yours, in ordinary FormRequest classes, exactly as on a hand wired form (see [Forms](05-forms/01-getting-started.md)). Filament has no FormRequest concept, so `$storeRequest` and `$updateRequest` are Oriel naming: one class per mutation route, named for the route it guards. The store and update handlers resolve your class through the container, which runs `authorize()` and `rules()` exactly as controller injection does. A failure takes Laravel's standard redirect back with the error bag, and errors land under each field by name, the same single key contract every Oriel form uses. `routes()` throws at registration when a mutation route would ship without its request class, so a missing class fails at boot rather than at first submit.
+
+## Hooks
+
+The mutation handlers wrap your data in overridable hooks on the resource, with Filament v5's names and default behavior:
+
+```php
+class ProjectResource extends Resource
+{
+    public static function mutateFormDataBeforeCreate(array $data): array
+    {
+        $data['owner_id'] = auth()->id();
+
+        return $data;
+    }
+}
+```
+
+On store, `mutateFormDataBeforeCreate(array $data): array` runs on the validated data, then `handleRecordCreation(array $data): Model` creates the record (the default is `::create($data)`). On update, `mutateFormDataBeforeSave(array $data): array` runs, then `handleRecordUpdate(Model $record, array $data): Model` persists (the default is `$record->update($data)`). On success the handler flashes a notification (the v5 literals `Created`, `Saved`, and `Deleted`) and redirects: create lands on the new record's edit page, update and destroy land on the index. A validation failure never reaches the hooks.
+
+Record resolution has its own hook: `resolveRecord(int|string $key): Model` resolves the `{record}` route parameter, defaulting to `findOrFail` on the model, so a missing record 404s exactly like implicit binding. Override it for a custom key column, a scoped query, or soft delete handling.
+
+## Filling the form from the record
+
+The Edit page prefills the authored form with `Form::fill(array $state)`, mapping state onto field defaults by name. The state is the record's `attributesToArray()` (so model casts apply) passed through the overridable `mutateFormDataBeforeFill(array $data): array`. The mapping is compound aware per the field shapes: scalars fill text, select, radio, and boolean fields, a date instance formats to the ISO wire shape, a list fills a tags or checkbox list field, and an associative array fills a key value field. A `null` value is skipped, a key matching no field is ignored, and a value whose shape does not fit its field is ignored, because record state legitimately carries ids, timestamps, and columns the form does not show. Give date columns an explicit format cast so the state arrives in the wire shape:
+
+```php
+class Project extends Model
+{
+    protected function casts(): array
+    {
+        return [
+            'due_date' => 'date:Y-m-d',
+            'tags' => 'array',
+        ];
+    }
+}
+```
+
+`fill()` is also callable directly on any `Form` you build by hand. It walks the built tree eagerly, so call it after the schema is complete; it overrides an existing default, including a closure default, while a closure default on a field the state does not mention still evaluates at serialization.
+
+## List page defaults
+
+The list page serves your `table()` as is, with two suppressible defaults. When you never call `recordUrl()`, rows link to each record's edit page (suppress with an explicit `->recordUrl(null)`). When the table declares no toolbar actions at all, a Create action labelled `New {label}` linking to the create page is appended (declaring any toolbar actions, including an explicit empty array, suppresses it). The auto record URL applies to the Eloquent `query()` path; a table on the array `records()` path sets its own.
+
+A Delete row action is deliberately not automatic. When you want one, it is the existing action machinery against the destroy route:
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Delete')
+    ->action('/projects/{key}')
+    ->method('delete')
+    ->color('danger')
+    ->requiresConfirmation()
+```
+
+## Labels and titles
+
+Everything textual derives from `$model` and is overridable. `getModelLabel()` is the lowercased headline of the model basename (`Project` becomes `project`), `getPluralModelLabel()` pluralizes it, and the page titles follow: the list page is the title cased plural, create is `Create {label}`, edit is `Edit {label}`. Override with `protected static ?string $modelLabel`, `$pluralModelLabel`, or `$slug`. The submit labels are `Create` and `Save changes`, and a `submitLabel()` call in your `form()` overrides them.
+
+## Customizing the pages
+
+`getPages()` names the page class serving each screen. The shipped generic pages (`ListRecords`, `CreateRecord`, `EditRecord` under `Oriel\Oriel\Resources\Pages`) serve any resource; subclass one and repoint `getPages()` when you need a different `getRedirectUrl()` or a reshaped `content()`:
+
+```php
+use App\Resources\Pages\CreateProject;
+use Oriel\Oriel\Resources\Pages\EditRecord;
+use Oriel\Oriel\Resources\Pages\ListRecords;
+
+class ProjectResource extends Resource
+{
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListRecords::class,
+            'create' => CreateProject::class,
+            'edit' => EditRecord::class,
+        ];
+    }
+}
+```
+
+## What a resource is not yet
+
+A resource is List, Create, and Edit, and deliberately nothing more today. Not included, each awaiting its own design pass: a View page and the infolist vocabulary it needs, RelationManagers (which need a nested table node), panels and navigation, global search, soft delete resolution beyond a `resolveRecord()` override, and authorization sugar (standard Laravel middleware and policies on your route group cover this, and that is the intended path, matching how Filament v5 leans on model policies rather than a per resource authorize builder). Record titles in the edit heading (Filament's record title attribute) are also deferred; the edit title uses the model label.
+
+Design rationale: [ADR-0029 Resources](adr/0029-resources.md).
+
+Related pages: [Pages](15-pages.md), [Forms](05-forms/01-getting-started.md), [Tables getting started](10-tables/01-getting-started.md).
