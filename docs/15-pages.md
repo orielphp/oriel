@@ -142,6 +142,8 @@ The `envelope` prop name is a fixed convention. The package's `OrielPage` provid
 
 A page removes the render boilerplate and nothing more. It does not yet provide navigation, menus, panels, breadcrumbs beyond a raw extra prop, or page level header actions. Each of those is its own future addition, and until one lands you compose it in your own layout or reach for a hand wired controller (see [Rendering schemas](03-rendering-schemas.md)), which stays a fully supported path.
 
+When the screens you are wiring are a model's List, Create, and Edit, reach for a [Resource](16-resources.md) instead of three hand built pages: a Resource is pages, composed, and it closes the record binding gap a bare page has (a page's `__invoke(Request)` leaves no room for a bound model, so a Resource's edit page resolves its record from the route parameter for you).
+
 Design rationale: [ADR-0021 Pages and partial reloads](adr/0021-pages.md).
 
-Related pages: [Rendering schemas](03-rendering-schemas.md), [Tables getting started](10-tables/01-getting-started.md), [Modals and effects](14-modals-and-effects.md).
+Related pages: [Rendering schemas](03-rendering-schemas.md), [Resources](16-resources.md), [Tables getting started](10-tables/01-getting-started.md), [Modals and effects](14-modals-and-effects.md).

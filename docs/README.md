@@ -10,6 +10,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Installation](02-installation.md)
 - [Rendering schemas](03-rendering-schemas.md)
 - [Pages](15-pages.md)
+- [Resources](16-resources.md)
 
 ## Components
 
