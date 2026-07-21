@@ -18,4 +18,21 @@ abstract class BooleanField extends Field
     {
         return $this->propUnlessResolved('default', $default, false);
     }
+
+    /**
+     * ADR-0029 fill: booleans pass through, and the integer 0/1 a raw
+     * database column carries maps onto them; anything else is ignored.
+     */
+    protected function fillDefault(mixed $value): void
+    {
+        if (is_bool($value)) {
+            $this->default($value);
+
+            return;
+        }
+
+        if ($value === 0 || $value === 1) {
+            $this->default($value === 1);
+        }
+    }
 }

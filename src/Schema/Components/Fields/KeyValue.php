@@ -29,6 +29,17 @@ final class KeyValue extends Field
     }
 
     /**
+     * ADR-0029 fill: any array fits the associative wire shape (an empty one
+     * minimises away); a scalar is ignored.
+     */
+    protected function fillDefault(mixed $value): void
+    {
+        if (is_array($value)) {
+            $this->default($value);
+        }
+    }
+
+    /**
      * The label above the key column (Filament's keyLabel()), defaulting to the
      * localized chrome.
      */

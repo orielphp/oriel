@@ -73,4 +73,24 @@ abstract class Field extends Component
     {
         return $live ? $this->prop('live', true) : $this;
     }
+
+    /**
+     * ADR-0029 fill: the base mapping serves the always-stored scalar
+     * defaults (Select, Radio). A boolean maps to int 1/0, matching Radio's
+     * boolean() sugar; any other scalar passes through; a value that does not
+     * fit is ignored per the fill tolerance contract, because record state is
+     * looser than an author-supplied default.
+     */
+    protected function fillDefault(mixed $value): void
+    {
+        if (is_bool($value)) {
+            $this->prop('default', (int) $value);
+
+            return;
+        }
+
+        if (is_int($value) || is_float($value) || is_string($value)) {
+            $this->prop('default', $value);
+        }
+    }
 }

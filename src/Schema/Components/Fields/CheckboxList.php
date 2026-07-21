@@ -31,6 +31,17 @@ final class CheckboxList extends Field
     }
 
     /**
+     * ADR-0029 fill: only a list fits a multi-select value; an associative
+     * array or scalar is ignored.
+     */
+    protected function fillDefault(mixed $value): void
+    {
+        if (is_array($value) && array_is_list($value)) {
+            $this->default($value);
+        }
+    }
+
+    /**
      * The number of grid columns the options lay out in (Filament's columns()).
      * Omitted at its single-column default per ADR-0002 canonical form.
      */
