@@ -8,8 +8,10 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -139,6 +141,39 @@ class ResourceTestNoRequestsResource extends Resource
     public static function table(Table $table): Table
     {
         return $table;
+    }
+}
+
+/**
+ * ADR-0029 amendment (M1): an index-only "modal editing" resource. getPages()
+ * keeps only index, so routes() registers a single route and requires no
+ * FormRequest classes; its mutations are the app's own routes. The table
+ * declares its own recordUrl and toolbarActions, so the list defaults defer
+ * (M2).
+ */
+class ResourceTestModalResource extends Resource
+{
+    protected static ?string $model = ResourceTestProject::class;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('name')]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->query(ResourceTestProject::query())
+            ->columns([TextColumn::make('name')])
+            ->recordUrl(fn (ResourceTestProject $record): string => "/audit/{$record->id}")
+            ->toolbarActions([
+                Action::make('New thing')->action('/things'),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ListRecords::class];
     }
 }
 
@@ -341,6 +376,71 @@ it('destroys the record and redirects to index', function () {
     $response->assertSessionHas('oriel::notifications');
 
     expect(ResourceTestProject::query()->count())->toBe(0);
+});
+
+it('registers only the index route for an index-only resource and skips the FormRequest guard', function () {
+    // No $storeRequest/$updateRequest on the class: registration must not
+    // demand them when no mutation route is being bound (M1 guard scoping).
+    ResourceTestModalResource::routes('modal-things');
+    Route::getRoutes()->refreshNameLookups();
+
+    expect(Route::has('resource-test-modals.index'))->toBeTrue();
+
+    foreach (['create', 'store', 'edit', 'update', 'destroy'] as $name) {
+        expect(Route::has("resource-test-modals.{$name}"))->toBeFalse();
+    }
+});
+
+it('rejects getUrl for a page the resource suppressed', function () {
+    ResourceTestModalResource::routes('modal-things');
+    Route::getRoutes()->refreshNameLookups();
+
+    expect(ResourceTestModalResource::getUrl())->toBe('/modal-things');
+
+    expect(fn () => ResourceTestModalResource::getUrl('edit'))
+        ->toThrow(InvalidArgumentException::class, 'known pages are "index"');
+});
+
+it('refuses to register a resource whose getPages() dropped index', function () {
+    $resource = new class extends Resource
+    {
+        public static function form(Form $form): Form
+        {
+            return $form;
+        }
+
+        public static function table(Table $table): Table
+        {
+            return $table;
+        }
+
+        public static function getPages(): array
+        {
+            return [];
+        }
+    };
+
+    expect(fn () => $resource::routes())
+        ->toThrow(RuntimeException::class, 'must keep an "index" page');
+});
+
+it('defers the list defaults to an explicit recordUrl and declared toolbar actions (M2)', function () {
+    ResourceTestModalResource::routes('modal-things');
+    $record = ResourceTestProject::create(['name' => 'Alpha']);
+
+    $page = resourcePage('/modal-things');
+    $table = resourceFindNode($page['props']['envelope']['schema'], 'table');
+
+    expect($table['props']['rows'][0]['_url'])->toBe("/audit/{$record->id}")
+        ->and($table['props']['toolbarActions'])->toHaveCount(1)
+        ->and($table['props']['toolbarActions'][0]['props']['label'])->toBe('New thing');
+});
+
+it('exposes the configured list table through getTable for the shared-table pattern (M3)', function () {
+    $node = ResourceTestModalResource::getTable()->toNode();
+
+    expect($node['props']['id'])->toBe('resource-test-modals')
+        ->and($node['props']['columns'][0])->toBe(['key' => 'name', 'label' => 'Name']);
 });
 
 it('lets an author suppress the list defaults explicitly', function () {

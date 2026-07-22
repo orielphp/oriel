@@ -72,6 +72,29 @@ abstract class Resource
     }
 
     /**
+     * Whether the resource declares the named page (the v5 name). The list
+     * page gates its create-action default on this, since an index-only
+     * resource has no create page to link.
+     */
+    public static function hasPage(string $page): bool
+    {
+        return array_key_exists($page, static::getPages());
+    }
+
+    /**
+     * The configured list table (ADR-0029 amendment, M3): table() applied to
+     * a fresh Table::make(slug). THE blessed accessor for the ADR-0022
+     * shared-table pattern: a bulk route resolves "select all matching"
+     * through YourResource::getTable()->filteredQuery($request), the same
+     * definition the list page renders, so the two cannot drift. ListRecords
+     * itself builds through this accessor.
+     */
+    public static function getTable(): Table
+    {
+        return static::table(Table::make(static::getSlug()));
+    }
+
+    /**
      * The kebab-cased plural of the class basename minus the "Resource"
      * suffix, the Filament v5 derivation: ProjectResource resolves to
      * "projects". The slug names both the route names and the default path
@@ -127,9 +150,13 @@ abstract class Resource
 
     /**
      * The generic shipped pages. An app overrides this to point a page name
-     * at its own subclass (the hook and getRedirectUrl() override path).
+     * at its own subclass (the hook and getRedirectUrl() override path), or
+     * to OMIT a page entirely (ADR-0029 amendment, the v5 "simple resource"
+     * shape): a resource that edits in modals keeps only 'index', and
+     * routes() then registers neither the omitted pages nor their mutation
+     * routes. 'index' is required.
      *
-     * @return array{index: class-string<ListRecords>, create: class-string<CreateRecord>, edit: class-string<EditRecord>}
+     * @return array{index?: class-string<ListRecords>, create?: class-string<CreateRecord>, edit?: class-string<EditRecord>}
      */
     public static function getPages(): array
     {
@@ -154,22 +181,40 @@ abstract class Resource
      */
     public static function routes(?string $prefix = null): void
     {
-        // Fail fast at registration, not at first submit: the mutation routes
-        // are about to be bound, so their FormRequest classes must exist.
-        static::getStoreRequest();
-        static::getUpdateRequest();
-
         $slug = static::getSlug();
         $pages = static::getPages();
         $resource = static::class;
 
-        Route::prefix($prefix ?? $slug)->group(static function () use ($slug, $pages, $resource): void {
-            Route::get('/', $pages['index'])->name("{$slug}.index")->defaults('resource', $resource);
-            Route::get('/create', $pages['create'])->name("{$slug}.create")->defaults('resource', $resource);
-            Route::post('/', [$pages['create'], 'store'])->name("{$slug}.store")->defaults('resource', $resource);
-            Route::get('/{record}/edit', $pages['edit'])->name("{$slug}.edit")->defaults('resource', $resource);
-            Route::put('/{record}', [$pages['edit'], 'update'])->name("{$slug}.update")->defaults('resource', $resource);
-            Route::delete('/{record}', [$pages['edit'], 'destroy'])->name("{$slug}.destroy")->defaults('resource', $resource);
+        $index = $pages['index'] ?? throw new RuntimeException(sprintf(
+            '%s::getPages() must keep an "index" page; a resource without a list page has nothing to register.',
+            static::class,
+        ));
+
+        // Fail fast at registration, not at first submit, but only for the
+        // mutation routes actually being bound (ADR-0029 amendment): store
+        // rides the create page, update rides the edit page. An index-only
+        // resource, whose mutations are the app's own routes, needs neither.
+        if (isset($pages['create'])) {
+            static::getStoreRequest();
+        }
+
+        if (isset($pages['edit'])) {
+            static::getUpdateRequest();
+        }
+
+        Route::prefix($prefix ?? $slug)->group(static function () use ($slug, $index, $pages, $resource): void {
+            Route::get('/', $index)->name("{$slug}.index")->defaults('resource', $resource);
+
+            if (isset($pages['create'])) {
+                Route::get('/create', $pages['create'])->name("{$slug}.create")->defaults('resource', $resource);
+                Route::post('/', [$pages['create'], 'store'])->name("{$slug}.store")->defaults('resource', $resource);
+            }
+
+            if (isset($pages['edit'])) {
+                Route::get('/{record}/edit', $pages['edit'])->name("{$slug}.edit")->defaults('resource', $resource);
+                Route::put('/{record}', [$pages['edit'], 'update'])->name("{$slug}.update")->defaults('resource', $resource);
+                Route::delete('/{record}', [$pages['edit'], 'destroy'])->name("{$slug}.destroy")->defaults('resource', $resource);
+            }
         });
     }
 
@@ -182,11 +227,16 @@ abstract class Resource
      */
     public static function getUrl(string $page = 'index', array $parameters = []): string
     {
-        if (! in_array($page, self::PAGE_NAMES, true)) {
+        // Validate against the pages this resource actually declares, so a
+        // suppressed page (an index-only resource) fails here with the known
+        // list rather than as a RouteNotFoundException at route().
+        $pages = array_values(array_intersect(self::PAGE_NAMES, array_keys(static::getPages())));
+
+        if (! in_array($page, $pages, true)) {
             throw new InvalidArgumentException(sprintf(
                 'Unknown resource page "%s"; known pages are "%s".',
                 $page,
-                implode('", "', self::PAGE_NAMES),
+                implode('", "', $pages),
             ));
         }
 

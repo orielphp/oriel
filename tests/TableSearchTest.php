@@ -8,17 +8,17 @@ use Oriel\Oriel\Schema\Components\Table;
 
 it('marks a column searchable on the wire', function () {
     expect(TextColumn::make('name')->searchable()->toArray())
-        ->toBe(['key' => 'name', 'searchable' => true]);
+        ->toBe(['key' => 'name', 'label' => 'Name', 'searchable' => true]);
 });
 
 it('omits searchable from the wire when false', function () {
     expect(TextColumn::make('name')->searchable(false)->toArray())
-        ->toBe(['key' => 'name']);
+        ->toBe(['key' => 'name', 'label' => 'Name']);
 });
 
 it('keeps sortable and searchable independent on the wire', function () {
     expect(TextColumn::make('name')->sortable()->searchable()->toArray())
-        ->toBe(['key' => 'name', 'sortable' => true, 'searchable' => true]);
+        ->toBe(['key' => 'name', 'label' => 'Name', 'sortable' => true, 'searchable' => true]);
 });
 
 it('emits the search prop as enabled when a column is searchable', function () {

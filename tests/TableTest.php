@@ -10,7 +10,24 @@ use Oriel\Oriel\Schema\Components\Table;
 class TableTestModel extends Model {}
 
 it('builds a minimal text column with only its key', function () {
-    expect(TextColumn::make('name')->toArray())->toBe(['key' => 'name']);
+    expect(TextColumn::make('name')->toArray())->toBe(['key' => 'name', 'label' => 'Name']);
+});
+
+// ADR-0024 amendment: an unlabeled column derives its header from the key via
+// the exact Filament v5 column transform (sentence case; the v5 dot-segment
+// chain keeps the FIRST segment of a two-segment key). label() always wins.
+it('derives a sentence-case label from the key when label() was never called', function (string $key, string $label) {
+    expect(TextColumn::make($key)->toArray())->toBe(['key' => $key, 'label' => $label]);
+})->with([
+    ['email_verified_at', 'Email verified at'],
+    ['createdAt', 'Created at'],
+    ['is-admin', 'Is admin'],
+    ['author.name', 'Author'],
+]);
+
+it('prefers an explicit label() over the derived one', function () {
+    expect(TextColumn::make('created_at')->label('Registered')->toArray())
+        ->toBe(['key' => 'created_at', 'label' => 'Registered']);
 });
 
 it('adds the label and omits sortable when false', function () {
@@ -20,7 +37,7 @@ it('adds the label and omits sortable when false', function () {
 
 it('marks a column sortable on the wire', function () {
     expect(TextColumn::make('name')->sortable()->toArray())
-        ->toBe(['key' => 'name', 'sortable' => true]);
+        ->toBe(['key' => 'name', 'label' => 'Name', 'sortable' => true]);
 });
 
 it('formats a date, a datetime, and a number at serialization', function () {
@@ -103,7 +120,7 @@ it('omits rows and sort when empty but always carries the translated defaults', 
         'type' => 'table',
         'props' => [
             'id' => 'members',
-            'columns' => [['key' => 'name']],
+            'columns' => [['key' => 'name', 'label' => 'Name']],
             'pagination' => [
                 'page' => 1,
                 'perPage' => 10,

@@ -10,7 +10,6 @@ use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Heading;
-use Oriel\Oriel\Schema\Components\Table;
 
 /**
  * ADR-0029 R5: the resource list page. The resource's table() is served
@@ -33,16 +32,28 @@ class ListRecords extends Page
     {
         $resource = $this->resource($this->request());
 
-        $table = $resource::table(Table::make($resource::getSlug()));
+        $table = $resource::getTable();
 
-        $table->defaultRecordUrl(
-            static fn (Model $record): string => $resource::getUrl('edit', ['record' => $record]),
-        );
+        // Only when the resource declares an edit page (ADR-0029 amendment):
+        // without one there is nothing to auto-link, and the closure would
+        // throw per row at serialization for a table with no explicit
+        // recordUrl.
+        if ($resource::hasPage('edit')) {
+            $table->defaultRecordUrl(
+                static fn (Model $record): string => $resource::getUrl('edit', ['record' => $record]),
+            );
+        }
 
-        $table->defaultToolbarActions([
-            Action::make((string) trans('oriel::resources.create', ['label' => $resource::getModelLabel()]))
-                ->url($resource::getUrl('create')),
-        ]);
+        // Only when the resource declares a create page (ADR-0029 amendment):
+        // an index-only resource has nothing to link, and building the action
+        // eagerly would throw inside getUrl('create') before the was-called
+        // deferral could even apply.
+        if ($resource::hasPage('create')) {
+            $table->defaultToolbarActions([
+                Action::make((string) trans('oriel::resources.create', ['label' => $resource::getModelLabel()]))
+                    ->url($resource::getUrl('create')),
+            ]);
+        }
 
         return [
             Heading::make($this->getTitle())->level(1),
