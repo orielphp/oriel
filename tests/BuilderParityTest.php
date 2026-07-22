@@ -138,6 +138,18 @@ function fixtureBuilders(): array
             ->placeholder('Select a country')
             ->options(['us' => 'United States', 'gb' => 'United Kingdom', 'de' => 'Germany']),
         'nodes/table.json' => fn (): Component => membersTable(),
+        // ADR-0024 amendment: columns without label() derive their header from
+        // the key server-side (the exact Filament v5 column transform), so the
+        // wire always carries a label.
+        'nodes/table-derived-labels.json' => fn (): Component => Table::make('audit-log')
+            ->columns([
+                TextColumn::make('email_verified_at'),
+                TextColumn::make('createdAt'),
+                TextColumn::make('is-admin'),
+            ])
+            ->records([
+                ['_key' => '1', 'email_verified_at' => 'Jul 1, 2026', 'createdAt' => 'Jul 1, 2026', 'is-admin' => 'Yes'],
+            ]),
         'nodes/table-interactive.json' => fn (): Component => interactiveMembersTable(),
         'nodes/table-grouped-actions.json' => fn (): Component => groupedActionsMembersTable(),
         'nodes/table-record-url.json' => fn (): Component => recordUrlMembersTable(),

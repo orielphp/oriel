@@ -1,0 +1,47 @@
+{
+    "type": "table",
+    "props": {
+        "id": "audit-log",
+        "columns": [
+            {
+                "key": "email_verified_at",
+                "label": "Email verified at"
+            },
+            {
+                "key": "createdAt",
+                "label": "Created at"
+            },
+            {
+                "key": "is-admin",
+                "label": "Is admin"
+            }
+        ],
+        "rows": [
+            {
+                "_key": "1",
+                "email_verified_at": "Jul 1, 2026",
+                "createdAt": "Jul 1, 2026",
+                "is-admin": "Yes"
+            }
+        ],
+        "emptyStateHeading": "No records",
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 1,
+            "lastPage": 1,
+            "perPageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "translations": {
+            "perPage": "Rows per page",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results"
+        }
+    }
+}

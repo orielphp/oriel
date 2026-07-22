@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Columns;
 
 use Closure;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Concerns\Configurable;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
@@ -90,6 +91,23 @@ abstract class Column
         $this->label = $label;
 
         return $this;
+    }
+
+    /**
+     * The header label, derived from the key when label() was never called
+     * (ADR-0024 amendment): the exact Filament v5 column transform, sentence
+     * case with the v5 dot-segment chain, so an unlabeled column headers as a
+     * Filament user would see it. Always present on the wire, per the
+     * ADR-0014 always-present-derived-defaults precedent.
+     */
+    public function getLabel(): string
+    {
+        return $this->label ?? (string) Str::of($this->key)
+            ->beforeLast('.')
+            ->afterLast('.')
+            ->kebab()
+            ->replace(['-', '_'], ' ')
+            ->ucfirst();
     }
 
     /**
@@ -217,8 +235,9 @@ abstract class Column
     }
 
     /**
-     * The column's wire object in canonical form: label is omitted when unset,
-     * sortable and searchable when false, type when text, and each display key
+     * The column's wire object in canonical form: label is always present
+     * (derived from the key when unset, the ADR-0014 precedent), sortable and
+     * searchable are omitted when false, type when text, and each display key
      * when unset or at its default (ADR-0024 D2). Subclasses call parent then
      * append their own static display config.
      *
@@ -226,11 +245,7 @@ abstract class Column
      */
     public function toArray(): array
     {
-        $column = ['key' => $this->key];
-
-        if ($this->label !== null) {
-            $column['label'] = $this->label;
-        }
+        $column = ['key' => $this->key, 'label' => $this->getLabel()];
 
         if ($this->sortable) {
             $column['sortable'] = true;
