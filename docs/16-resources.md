@@ -61,7 +61,7 @@ Route::middleware(['auth'])->group(function () {
 });
 ```
 
-This registers six named routes, `{slug}.{index,create,store,edit,update,destroy}`, with paths under the slug (pass a prefix to change the path without changing the names, for example `ProjectResource::routes('admin/projects')`). The slug derives from the class name (`ProjectResource` becomes `projects`) and is overridable with `protected static ?string $slug`. Registration must run when `route:cache` does, which a routes file satisfies; registering from a service provider's `boot()` would be silently skipped once the route cache is active. The parameter names `record` and `resource` are reserved on resource routes.
+This registers the named routes `{slug}.{index,create,store,edit,update,destroy}`, one set per declared page (see "Resources with modal editing" below for the index-only shape), with paths under the slug (pass a prefix to change the path without changing the names, for example `ProjectResource::routes('admin/projects')`). The slug derives from the class name (`ProjectResource` becomes `projects`) and is overridable with `protected static ?string $slug`. Registration must run when `route:cache` does, which a routes file satisfies; registering from a service provider's `boot()` would be silently skipped once the route cache is active. The parameter names `record` and `resource` are reserved on resource routes.
 
 Pages link to each other through `getUrl()`, so nothing hardcodes a path:
 
@@ -77,7 +77,7 @@ return redirect($edit);
 
 ## The FormRequest contract
 
-Validation stays yours, in ordinary FormRequest classes, exactly as on a hand wired form (see [Forms](05-forms/01-getting-started.md)). Filament has no FormRequest concept, so `$storeRequest` and `$updateRequest` are Oriel naming: one class per mutation route, named for the route it guards. The store and update handlers resolve your class through the container, which runs `authorize()` and `rules()` exactly as controller injection does. A failure takes Laravel's standard redirect back with the error bag, and errors land under each field by name, the same single key contract every Oriel form uses. `routes()` throws at registration when a mutation route would ship without its request class, so a missing class fails at boot rather than at first submit.
+Validation stays yours, in ordinary FormRequest classes, exactly as on a hand wired form (see [Forms](05-forms/01-getting-started.md)). Filament has no FormRequest concept, so `$storeRequest` and `$updateRequest` are Oriel naming: one class per mutation route, named for the route it guards. The store and update handlers resolve your class through the container, which runs `authorize()` and `rules()` exactly as controller injection does. A failure takes Laravel's standard redirect back with the error bag, and errors land under each field by name, the same single key contract every Oriel form uses. `routes()` throws at registration when a mutation route would ship without its request class, so a missing class fails at boot rather than at first submit. The guard is scoped to the routes actually registered: an index-only resource (below) requires neither request class.
 
 ## Hooks
 
@@ -159,6 +159,42 @@ class ProjectResource extends Resource
     }
 }
 ```
+
+## Resources with modal editing
+
+A resource that edits in modals on the list page, instead of navigating to Create and Edit screens, keeps only the index page. This is the Oriel spelling of Filament v5's "simple" resources, where `getPages()` omitting a page is the supported way to drop it:
+
+```php
+use Oriel\Oriel\Resources\Pages\ListRecords;
+
+class UserResource extends Resource
+{
+    public static function getPages(): array
+    {
+        return ['index' => ListRecords::class];
+    }
+}
+```
+
+`routes()` then registers only `{slug}.index`, requires neither `$storeRequest` nor `$updateRequest` (the guard is scoped to the mutation routes actually bound), and the list page skips both of its defaults, since there is no edit page for rows to link and no create page for a toolbar action to reach. Your `table()` declares its own `recordUrl()`, row actions, and toolbar actions, and their modal forms post to routes you register yourself, ordinary Laravel routes with ordinary handlers, exactly as on a hand wired page. `hasPage('edit')` answers whether a page was declared, `getUrl()` rejects a page the resource suppressed, and `getPages()` must keep `index`, a resource without a list page has nothing to register.
+
+## Sharing the table with bulk routes
+
+`getTable()` returns the configured list table, `table()` applied to a fresh builder, and is the blessed accessor for the shared table pattern: a bulk endpoint re-resolves "select all matching" through the same definition the page rendered, so the two cannot drift (see [Bulk actions](10-tables/06-bulk-actions.md)).
+
+```php
+use App\Resources\UserResource;
+use Illuminate\Http\Request;
+
+public function deactivateBulk(Request $request)
+{
+    $query = UserResource::getTable()->filteredQuery($request);
+
+    // subtract the exclude list, act on the resolved set...
+}
+```
+
+The list page itself builds through `getTable()`, so a bulk route and the rendered page always see one table.
 
 ## What a resource is not yet
 

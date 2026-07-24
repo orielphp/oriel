@@ -64,7 +64,7 @@ Divergence rationale and achievability.
 | TextInputColumn (editable text) | inline text input, instant update | none | missing |
 | sortable() | ->sortable(), optional sortable(query: closure) | ->sortable(bool) on Column base | full |
 | searchable() | global plus searchable(isIndividual: true) | ->searchable(bool) flag only | partial |
-| label() | ->label(string) | ->label(string) | full |
+| label() | ->label(string), key-derived default (kebab, spaces, ucfirst) | ->label(string), same key-derived default applied at serialization, always on the wire | full |
 | formatStateUsing() | composable alongside separate badge/color/icon slots | single last-write-wins slot (verified v5 parity) with decoration kept in separate wire keys, never folded into the value | full |
 | date()/dateTime()/since()/time() | all four plus *Tooltip() variants | date(fmt), dateTime(fmt) only | partial |
 | numeric()/money() | numeric() and money() | numeric() only | partial |
@@ -264,7 +264,7 @@ Divergence rationale and achievability.
 | Page title convention | static $title / getTitle() humanized fallback | static $title / getTitle() falls back to Str::headline(class_basename) | full |
 | Routing/binding | owned by Panel, pages auto-registered via getPages() | plain Route::get('/x', XPage::class) invokable controller; a Resource registers its six named routes via Resource::routes() from the app's routes file, with getUrl() for page links (ADR-0029) | partial |
 | Custom Blade/view escape hatch | $view override to raw Blade | extraProps() adds Inertia data; no template escape hatch (no Blade layer) | partial |
-| Resources (List/Create/Edit/View scaffolding) | abstract Resource with form()/table()/infolist()/getPages() | abstract Resource ($model, form(Form): Form, table(Table): Table, getPages(), getUrl(), v5 label/slug/title derivations, resolveRecord(), mutateFormDataBefore Fill/Create/Save + handleRecordCreation/Update hooks, Form::fill from the record); validation via app FormRequests ($storeRequest/$updateRequest, an Oriel extension); deferred: View page + infolist, RelationManagers, soft-delete resolution sugar, record-title attributes, scaffolding command (ADR-0029) | partial |
+| Resources (List/Create/Edit/View scaffolding) | abstract Resource with form()/table()/infolist()/getPages() | abstract Resource ($model, form(Form): Form, table(Table): Table, getPages(), getUrl(), v5 label/slug/title derivations, resolveRecord(), mutateFormDataBefore Fill/Create/Save + handleRecordCreation/Update hooks, Form::fill from the record); index-only "simple" resources by omitting getPages() entries, with the FormRequest guard and list defaults scoped to the declared pages, and getTable() as the shared-table accessor for bulk routes (ADR-0029 amendment); validation via app FormRequests ($storeRequest/$updateRequest, an Oriel extension); deferred: View page + infolist, RelationManagers, soft-delete resolution sugar, record-title attributes, scaffolding command (ADR-0029) | partial |
 | RelationManagers | nested relation CRUD tables on a parent page | none | missing |
 | Panel builder (multi-panel) | Panel::make()->id()->path()->resources()->pages()->widgets() | none | missing |
 | Navigation/sidebar | $navigationLabel/$navigationIcon/$navigationSort plus NavigationBuilder | none | missing |
