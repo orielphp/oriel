@@ -1,0 +1,33 @@
+{
+    "type": "select",
+    "props": {
+        "name": "roles",
+        "label": "Roles",
+        "placeholder": "Pick roles",
+        "options": [
+            {
+                "value": "admin",
+                "label": "Admin"
+            },
+            {
+                "value": "editor",
+                "label": "Editor"
+            },
+            {
+                "value": "viewer",
+                "label": "Viewer"
+            }
+        ],
+        "default": [
+            "editor"
+        ],
+        "multiple": true,
+        "translations": {
+            "search_prompt": "Start typing to search…",
+            "loading": "Loading…",
+            "no_results": "No results found",
+            "no_options": "No options",
+            "remove": "Remove :label"
+        }
+    }
+}

@@ -5,11 +5,16 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
 
 final class Form extends Component
 {
+    use FindsSelectFields;
+
     /**
      * The action is the submit URL; passing it to make() mirrors the
      * Filament-style entrypoint where the essential argument comes first.
@@ -111,6 +116,47 @@ final class Form extends Component
             $this->fillComponents($component->componentChildren(), $state);
             $this->fillComponents($component->slotComponents(), $state);
         }
+    }
+
+    /**
+     * The model context the form's relationship selects resolve against
+     * (ADR-0031 D6), following Filament's model() naming. Eager like fill():
+     * the built tree is walked immediately, so call it after the schema is
+     * complete. The Resource pages call it automatically with the resource's
+     * model.
+     *
+     * @param  class-string<Model>  $model
+     */
+    public function model(string $model): static
+    {
+        foreach ($this->selectFieldsIn($this->componentChildren()) as $select) {
+            $select->resolveUsingModel($model);
+        }
+
+        return $this;
+    }
+
+    /**
+     * Injects the resource options route URL (ADR-0031 D2) into every
+     * async-search select that carries no explicit optionsUrl. Called by the
+     * Resource pages; an app wiring its own route uses optionsUrl() directly.
+     *
+     * @param  callable(string): string  $urlFor
+     */
+    public function prepareAsyncOptionUrls(callable $urlFor): static
+    {
+        $this->injectAsyncOptionUrls($this->selectFieldsIn($this->componentChildren()), $urlFor);
+
+        return $this;
+    }
+
+    /**
+     * The async-search select the resource options route was asked for
+     * (ADR-0031 D2), or null so the route 404s.
+     */
+    public function findAsyncSelect(string $name): ?Select
+    {
+        return $this->asyncSelectNamed($this->selectFieldsIn($this->componentChildren()), $name);
     }
 
     /**

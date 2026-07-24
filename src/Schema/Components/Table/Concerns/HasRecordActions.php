@@ -41,47 +41,16 @@ trait HasRecordActions
     }
 
     /**
-     * Rejects a row action whose url or action carries any placeholder other
-     * than {key} (ADR-0012 D4). The placeholder vocabulary is fixed to the
-     * reserved row key, so an unknown placeholder is a construction time error.
+     * Rejects a row action whose url, action, or string prefill carries any
+     * placeholder other than {key} (ADR-0012 D4), recursing through a group's
+     * actions (ADR-0015 D5). The candidates are read from the builders rather
+     * than a serialized node, so registering an action never forces its modal
+     * schema to serialize (ADR-0031 D6: a relationship select has no model
+     * context at registration).
      */
     private function assertOnlyKeyPlaceholder(Action|ActionGroup $action): void
     {
-        $this->assertNodeUsesOnlyKeyPlaceholder($action->toNode());
-    }
-
-    /**
-     * Walks a serialized action or group node, rejecting any placeholder other
-     * than {key} in a url, action, or modal prefill. A group carries its actions
-     * in children, so the walk descends into children to reach a grouped or
-     * sectioned action, validating it identically to a flat one (ADR-0015 D5).
-     *
-     * @param  array<string, mixed>  $node
-     */
-    private function assertNodeUsesOnlyKeyPlaceholder(array $node): void
-    {
-        /** @var array<string, mixed> $props */
-        $props = $node['props'] ?? [];
-
-        $candidates = [];
-
-        foreach (['url', 'action'] as $key) {
-            if (is_string($props[$key] ?? null)) {
-                $candidates[] = $props[$key];
-            }
-        }
-
-        $modal = $props['modal'] ?? null;
-
-        if (is_object($modal)) {
-            $prefill = ((array) $modal)['prefill'] ?? null;
-
-            if (is_string($prefill)) {
-                $candidates[] = $prefill;
-            }
-        }
-
-        foreach ($candidates as $value) {
+        foreach ($action->placeholderCandidates() as $value) {
             preg_match_all('/\{(\w+)\}/', $value, $matches);
 
             foreach ($matches[1] as $token) {
@@ -93,13 +62,6 @@ trait HasRecordActions
                     ));
                 }
             }
-        }
-
-        /** @var list<array<string, mixed>> $children */
-        $children = $node['children'] ?? [];
-
-        foreach ($children as $child) {
-            $this->assertNodeUsesOnlyKeyPlaceholder($child);
         }
     }
 }

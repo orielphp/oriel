@@ -140,6 +140,29 @@ function fixtureBuilders(): array
             ->label('Country')
             ->placeholder('Select a country')
             ->options(['us' => 'United States', 'gb' => 'United Kingdom', 'de' => 'Germany']),
+        // ADR-0031 D4: multiple() is array state and a combobox with chips, so
+        // the chrome bag (including the per-chip remove template) rides along.
+        'nodes/select-multiple.json' => fn (): Component => Select::make('roles')
+            ->label('Roles')
+            ->placeholder('Pick roles')
+            ->options(['admin' => 'Admin', 'editor' => 'Editor', 'viewer' => 'Viewer'])
+            ->multiple()
+            ->default(['editor']),
+        // ADR-0031 D1/D5: the async options contract and the edit-value
+        // guarantee. The static options show while the query is empty, the
+        // optionsUrl serves typed searches, and the current value's pair rides
+        // selectedOptions because it is absent from the options.
+        'nodes/select-searchable.json' => fn (): Component => Select::make('owner')
+            ->label('Owner')
+            ->placeholder('Search people')
+            ->options([
+                ['value' => 1, 'label' => 'Ada Lovelace'],
+                ['value' => 2, 'label' => 'Grace Hopper'],
+            ])
+            ->default(7)
+            ->searchable()
+            ->optionsUrl('/oriel-projects/options/owner')
+            ->getOptionLabelUsing(fn (int $value): string => 'Amara Okafor'),
         'nodes/table.json' => fn (): Component => membersTable(),
         // ADR-0024 amendment: columns without label() derive their header from
         // the key server-side (the exact Filament v5 column transform), so the
@@ -155,6 +178,7 @@ function fixtureBuilders(): array
             ]),
         'nodes/table-interactive.json' => fn (): Component => interactiveMembersTable(),
         'nodes/table-filters.json' => fn (): Component => filteredMembersTable(),
+        'nodes/table-filter-searchable.json' => fn (): Component => searchableFilterMembersTable(),
         'nodes/table-grouped-actions.json' => fn (): Component => groupedActionsMembersTable(),
         'nodes/table-record-url.json' => fn (): Component => recordUrlMembersTable(),
         'nodes/table-bulk-actions.json' => fn (): Component => bulkActionsMembersTable(),
@@ -347,6 +371,31 @@ function filteredMembersTable(): Table
                 ->options(['owner' => 'Owner', 'admin' => 'Admin', 'member' => 'Member'])
                 ->multiple()
                 ->default(['admin']),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'owner'],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'admin'],
+        ]);
+}
+
+// ADR-0031 D7: a searchable() filter renders the popover combobox over its
+// declared options, and an optionsUrl filter has no complete whitelist by
+// design (its declared options are empty). Both gate the filter combobox
+// chrome into the table's translations bag.
+function searchableFilterMembersTable(): Table
+{
+    return Table::make('searchable-filter-members')
+        ->columns([
+            TextColumn::make('name')->label('Name'),
+            TextColumn::make('role')->label('Role'),
+        ])
+        ->filters([
+            SelectFilter::make('role')
+                ->options(['owner' => 'Owner', 'admin' => 'Admin', 'member' => 'Member'])
+                ->searchable(),
+            SelectFilter::make('team')
+                ->searchable()
+                ->optionsUrl('/teams/options'),
         ])
         ->records([
             ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'owner'],

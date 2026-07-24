@@ -1,0 +1,33 @@
+{
+    "type": "select",
+    "props": {
+        "name": "owner",
+        "label": "Owner",
+        "placeholder": "Search people",
+        "options": [
+            {
+                "value": 1,
+                "label": "Ada Lovelace"
+            },
+            {
+                "value": 2,
+                "label": "Grace Hopper"
+            }
+        ],
+        "default": 7,
+        "searchable": true,
+        "optionsUrl": "/oriel-projects/options/owner",
+        "selectedOptions": [
+            {
+                "value": 7,
+                "label": "Amara Okafor"
+            }
+        ],
+        "translations": {
+            "search_prompt": "Start typing to search…",
+            "loading": "Loading…",
+            "no_results": "No results found",
+            "no_options": "No options"
+        }
+    }
+}

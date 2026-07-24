@@ -49,6 +49,10 @@ class EditRecord extends Page
 
         $form->fill($resource::mutateFormDataBeforeFill($record->attributesToArray()));
 
+        // Model context and async option URLs (ADR-0031 D6, D2), after fill so
+        // the filled value participates in the edit-value resolution.
+        $resource::prepareForm($form);
+
         return [
             Heading::make($this->getTitle())->level(1),
             $form,

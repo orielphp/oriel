@@ -86,6 +86,44 @@ final class ActionGroup extends Component
     }
 
     /**
+     * The group's actions' placeholder candidates, recursing through sections
+     * (ADR-0015 D5), for the table registration guards. Read from the builders
+     * so registration never serializes a schema (ADR-0031 D6).
+     *
+     * @return list<string>
+     */
+    public function placeholderCandidates(): array
+    {
+        $candidates = [];
+
+        foreach ($this->actions as $action) {
+            $candidates = [...$candidates, ...$action->placeholderCandidates()];
+        }
+
+        return $candidates;
+    }
+
+    /**
+     * Whether the group carries a bulk action, at any section depth. What makes
+     * a table selectable (ADR-0019 D2), detected on the builders so detection
+     * never serializes a schema.
+     */
+    public function containsBulkAction(): bool
+    {
+        foreach ($this->actions as $action) {
+            if ($action instanceof BulkAction) {
+                return true;
+            }
+
+            if ($action instanceof self && $action->containsBulkAction()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The trigger's accessible name is node owned chrome (ADR-0014): resolved
      * through trans() at serialization and always present on a triggered group,
      * travelling in a translations bag under openMenu, the same setterless chrome
