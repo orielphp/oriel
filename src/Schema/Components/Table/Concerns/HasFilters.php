@@ -7,54 +7,143 @@ namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use InvalidArgumentException;
+use Oriel\Oriel\Schema\Filters\BaseFilter;
+use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * The declarative filter vocabulary (ADR-0012 D3): the filter collection, plus
- * the request resolution and query application. Only a declared filter key
- * carrying a declared option value is ever applied.
+ * The filter vocabulary (ADR-0012 D3, broadened by ADR-0030): the filter
+ * collection, the registration guards, and the request resolution and query
+ * application. Only a declared filter key carrying a per-type whitelisted
+ * value is ever applied; everything else is ignored rather than thrown.
  */
 trait HasFilters
 {
-    /** @var list<SelectFilter> */
+    /** @var list<BaseFilter> */
     private array $filters = [];
 
     /**
-     * The declarative filter vocabulary (ADR-0012 D3). Each filter is applied as
-     * strict equality on a real column, and only a declared filter key with a
-     * declared option value is ever applied.
+     * Filters apply deferred behind an Apply button by default (ADR-0030 D5,
+     * matching Filament v5); deferFilters(false) opts a table back into live
+     * application.
+     */
+    private bool $deferFilters = true;
+
+    /**
+     * The filter vocabulary. Each filter's application is its own (ADR-0030):
+     * select equality or whereIn, ternary column mappings, a base filter's
+     * request-time query closure. Registration validates each filter's
+     * construction invariants (ADR-0016).
      *
-     * @param  array<SelectFilter>  $filters
+     * @param  array<BaseFilter>  $filters
      */
     public function filters(array $filters): static
     {
+        foreach ($filters as $filter) {
+            $this->assertValidFilter($filter);
+        }
+
         $this->filters = array_values($filters);
 
         return $this;
     }
 
+    public function deferFilters(bool $condition = true): static
+    {
+        $this->deferFilters = $condition;
+
+        return $this;
+    }
+
+    private function isDeferredFilters(): bool
+    {
+        return $this->deferFilters;
+    }
+
+    /**
+     * The registration-time guards (ADR-0030): a base filter requires its query
+     * closure, a multiple() select rejects option values containing the comma
+     * the URL convention reserves, and relationship() excludes declared
+     * options.
+     */
+    private function assertValidFilter(BaseFilter $filter): void
+    {
+        if ($filter instanceof Filter && ! $filter->hasQueryCallback()) {
+            throw new InvalidArgumentException(sprintf('The filter "%s" requires a query() closure.', $filter->name()));
+        }
+
+        if (! $filter instanceof SelectFilter) {
+            return;
+        }
+
+        if ($filter->hasRelationship() && $filter->hasDeclaredOptions()) {
+            throw new InvalidArgumentException(sprintf('The filter "%s" takes either relationship() or options(), never both.', $filter->name()));
+        }
+
+        if ($filter->isMultiple()) {
+            foreach ($filter->optionValues() as $value) {
+                if (str_contains($value, ',')) {
+                    throw new InvalidArgumentException(sprintf('The filter "%s" is multiple(), so its option values cannot contain a comma; "%s" does. The comma is reserved by the URL convention.', $filter->name(), $value));
+                }
+            }
+        }
+    }
+
+    /**
+     * Resolves relationship-backed options from the table's model, once, before
+     * any filter serializes or resolves a request value (ADR-0030 D4). A
+     * relationship filter on a records() table is an authoring bug and fails
+     * loudly, since there is no model to resolve against.
+     */
+    private function prepareFilters(): void
+    {
+        foreach ($this->filters as $filter) {
+            if (! $filter instanceof SelectFilter || ! $filter->hasRelationship()) {
+                continue;
+            }
+
+            if ($this->query === null) {
+                throw new InvalidArgumentException(sprintf('The relationship filter "%s" requires a query() data source.', $filter->name()));
+            }
+
+            $filter->resolveRelationshipOptions($this->query->getModel());
+        }
+    }
+
     /**
      * The applied filter values, keyed by filter name. A `filter[key]` parameter
-     * is honored only when the key names a declared filter and the value is one
-     * of that filter's declared options (ADR-0012 D3): both whitelists live
-     * here, and anything else is dropped rather than passed to the query.
+     * is honored only when the key names a declared filter and the value passes
+     * that filter's own vocabulary (ADR-0012 D3, ADR-0030 D2): both whitelists
+     * live here, and anything else is dropped rather than passed to the query.
+     * Absence falls back to the filter's default; a present-but-empty parameter
+     * reads as explicitly cleared and overrides it (the explicit-clear dialect).
      *
-     * @return array<string, string>
+     * @return array<string, mixed>
      */
     private function resolveFilters(Request $request): array
     {
+        $this->prepareFilters();
+
         $raw = $request->query('filter');
 
         if (! is_array($raw)) {
-            return [];
+            $raw = [];
         }
 
         $applied = [];
 
         foreach ($this->filters as $filter) {
-            $value = $raw[$filter->name()] ?? null;
+            $parameter = $raw[$filter->name()] ?? null;
 
-            if (is_string($value) && $filter->hasOption($value)) {
+            if ($parameter === '') {
+                continue;
+            }
+
+            $value = is_string($parameter) ? $filter->parseValue($parameter) : null;
+            $value ??= $filter->defaultValue();
+
+            if ($value !== null) {
                 $applied[$filter->name()] = $value;
             }
         }
@@ -64,17 +153,20 @@ trait HasFilters
 
     /**
      * The (mutated) builder is returned so rendering and the ADR-0022 resolution
-     * API share one applier without a by-reference parameter.
+     * API share one applier without a by-reference parameter. A ternary with a
+     * custom blank branch participates even when unset (ADR-0030 D3).
      *
      * @param  Builder<covariant Model>  $query
-     * @param  array<string, string>  $applied
+     * @param  array<string, mixed>  $applied
      * @return Builder<covariant Model>
      */
     private function applyFilters(Builder $query, array $applied): Builder
     {
         foreach ($this->filters as $filter) {
             if (array_key_exists($filter->name(), $applied)) {
-                $query->where($filter->column(), $applied[$filter->name()]);
+                $query = $filter->apply($query, $applied[$filter->name()]);
+            } elseif ($filter->appliesWhenAbsent()) {
+                $query = $filter->apply($query, null);
             }
         }
 
@@ -83,22 +175,25 @@ trait HasFilters
 
     /**
      * The in-memory twin of applyFilters for a records() array source (ADR-0022
-     * D2): a row matches when every applied filter's column equals its value,
-     * the strict equality the query path applies as a WHERE.
+     * D2, per-type per ADR-0030 D7). A closure-backed or relationship-backed
+     * filter is Builder-bound, so an array table that declares one fails loudly
+     * at resolution rather than silently over-matching.
      *
      * @param  array<string, mixed>  $record
-     * @param  array<string, string>  $applied
+     * @param  array<string, mixed>  $applied
      */
     private function recordMatchesFilters(array $record, array $applied): bool
     {
         foreach ($this->filters as $filter) {
+            if (! $filter->supportsInMemory()) {
+                throw new InvalidArgumentException(sprintf('The filter "%s" cannot resolve in memory: a query-closure or relationship filter requires a query() data source.', $filter->name()));
+            }
+
             if (! array_key_exists($filter->name(), $applied)) {
                 continue;
             }
 
-            $value = $record[$filter->column()] ?? null;
-
-            if (! is_scalar($value) || (string) $value !== $applied[$filter->name()]) {
+            if (! $filter->matchesRecord($record, $applied[$filter->name()])) {
                 return false;
             }
         }

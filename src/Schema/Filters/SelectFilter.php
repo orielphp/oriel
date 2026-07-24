@@ -4,30 +4,37 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Filters;
 
-use Illuminate\Support\Str;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use InvalidArgumentException;
 
 /**
- * A select filter (ADR-0012 D3). Like a column it is not a node: it serializes
- * into the table node's `filters` array and expresses strict equality on a real
- * column. It is closure free, so the only query it can express is
- * `where(attribute, value)`, and the value must be one of the declared options
- * or it is ignored.
+ * A select filter (ADR-0012 D3, broadened by ADR-0030 D4). Like a column it is
+ * not a node: it serializes into the table node's `filters` array. A single
+ * select expresses strict equality on a real column; multiple() widens the
+ * application to whereIn with the spatie comma URL convention; relationship()
+ * resolves its options from a related model at serialization (preload by
+ * construction) and applies as whereHas on the related key. The value must be
+ * among the declared options or it is ignored.
  */
-final class SelectFilter
+final class SelectFilter extends BaseFilter
 {
     /** @var array<array-key, string> */
     private array $options = [];
 
     private ?string $attribute = null;
 
-    private ?string $label = null;
+    private bool $multiple = false;
 
-    private function __construct(private readonly string $name) {}
+    private ?string $relationshipName = null;
 
-    public static function make(string $name): self
-    {
-        return new self($name);
-    }
+    private ?string $relationshipTitleAttribute = null;
+
+    private ?Closure $modifyRelationshipQueryUsing = null;
+
+    private bool $relationshipOptionsResolved = false;
 
     /**
      * The selectable options as a map of the stored value to its human label,
@@ -54,21 +61,57 @@ final class SelectFilter
         return $this;
     }
 
-    public function label(?string $label): self
+    /**
+     * Widens the application from where to whereIn (ADR-0030 D4). The URL
+     * carries the spatie comma convention, so Table::filters() rejects option
+     * values containing a comma when this is on.
+     */
+    public function multiple(bool $condition = true): self
     {
-        $this->label = $label;
+        $this->multiple = $condition;
 
         return $this;
     }
 
-    public function name(): string
+    /**
+     * Resolves the options from an Eloquent relationship on the table's model
+     * (ADR-0030 D4): the related titleAttribute plucked keyed by the related
+     * primary key, at serialization (preload by construction; searchable and
+     * async loading are deferred to bundle 2). Application is whereHas on the
+     * related key. modifyQueryUsing is a request-time closure injected with
+     * `query`, applied to the options query and the application query alike.
+     */
+    public function relationship(string $name, string $titleAttribute, ?Closure $modifyQueryUsing = null): self
     {
-        return $this->name;
+        if ($name === '' || $titleAttribute === '') {
+            throw new InvalidArgumentException('A relationship filter requires a non-empty relationship name and title attribute.');
+        }
+
+        $this->relationshipName = $name;
+        $this->relationshipTitleAttribute = $titleAttribute;
+        $this->modifyRelationshipQueryUsing = $modifyQueryUsing;
+
+        return $this;
     }
 
     public function column(): string
     {
         return $this->attribute ?? $this->name;
+    }
+
+    public function isMultiple(): bool
+    {
+        return $this->multiple;
+    }
+
+    public function hasRelationship(): bool
+    {
+        return $this->relationshipName !== null;
+    }
+
+    public function hasDeclaredOptions(): bool
+    {
+        return $this->options !== [];
     }
 
     /**
@@ -81,13 +124,152 @@ final class SelectFilter
         return array_key_exists($value, $this->options);
     }
 
+    /** @return list<string> */
+    public function optionValues(): array
+    {
+        return array_map(static fn (int|string $value): string => (string) $value, array_keys($this->options));
+    }
+
     /**
-     * The filter's wire object: its name, its label (the humanized name unless
-     * overridden), and its options as an ordered array so the select renders in
-     * declared order. The applied value is added by the table.
-     *
-     * @return array<string, mixed>
+     * Resolves relationship options from the table's model, once, before the
+     * filter serializes or resolves a request value (ADR-0030 D4). Idempotent;
+     * a misdeclared relation fails loudly because it is an authoring bug.
      */
+    public function resolveRelationshipOptions(Model $model): void
+    {
+        if ($this->relationshipName === null || $this->relationshipOptionsResolved) {
+            return;
+        }
+
+        $related = $this->relation($model)->getRelated();
+
+        $query = $related->newQuery();
+
+        if ($this->modifyRelationshipQueryUsing !== null) {
+            $result = $this->evaluate($this->modifyRelationshipQueryUsing, ['query' => $query]);
+            $query = $result instanceof Builder ? $result : $query;
+        }
+
+        $options = [];
+
+        foreach ($query->pluck($this->relationshipTitleAttribute ?? '', $related->getKeyName()) as $key => $title) {
+            $options[(string) $key] = is_scalar($title) ? (string) $title : '';
+        }
+
+        $this->options = $options;
+        $this->relationshipOptionsResolved = true;
+    }
+
+    /**
+     * @return Relation<covariant Model, covariant Model, mixed>
+     */
+    private function relation(Model $model): Relation
+    {
+        $name = (string) $this->relationshipName;
+
+        if (! method_exists($model, $name)) {
+            throw new InvalidArgumentException(sprintf('The filter "%s" names an unknown relationship "%s" on %s.', $this->name, $name, $model::class));
+        }
+
+        $relation = $model->{$name}();
+
+        if (! $relation instanceof Relation) {
+            throw new InvalidArgumentException(sprintf('The filter "%s" expects "%s" on %s to be an Eloquent relationship.', $this->name, $name, $model::class));
+        }
+
+        return $relation;
+    }
+
+    public function parseValue(string $raw): mixed
+    {
+        if (! $this->multiple) {
+            return $this->hasOption($raw) ? $raw : null;
+        }
+
+        // The spatie comma convention (ADR-0030 D2): unknown members drop, the
+        // valid remainder applies, an empty remainder reads as absent.
+        $members = [];
+
+        foreach (explode(',', $raw) as $member) {
+            if ($member !== '' && $this->hasOption($member) && ! in_array($member, $members, true)) {
+                $members[] = $member;
+            }
+        }
+
+        return $members === [] ? null : $members;
+    }
+
+    public function defaultValue(): mixed
+    {
+        if ($this->multiple) {
+            $members = [];
+
+            foreach (is_array($this->default) ? $this->default : [] as $member) {
+                if (is_scalar($member) && $this->hasOption((string) $member)) {
+                    $members[] = (string) $member;
+                }
+            }
+
+            return $members === [] ? null : $members;
+        }
+
+        return is_scalar($this->default) && $this->hasOption((string) $this->default)
+            ? (string) $this->default
+            : null;
+    }
+
+    public function apply(Builder $query, mixed $value): Builder
+    {
+        $values = is_array($value) ? $value : [$value];
+
+        if ($this->relationshipName !== null) {
+            return $this->applyRelationship($query, $values);
+        }
+
+        return $this->multiple
+            ? $query->whereIn($this->column(), $values)
+            : $query->where($this->column(), $values[0] ?? null);
+    }
+
+    /**
+     * @param  Builder<covariant Model>  $query
+     * @param  array<int, mixed>  $values
+     * @return Builder<covariant Model>
+     */
+    private function applyRelationship(Builder $query, array $values): Builder
+    {
+        $name = (string) $this->relationshipName;
+
+        return $query->whereHas($name, function (Builder $related) use ($values): void {
+            if ($this->modifyRelationshipQueryUsing !== null) {
+                $result = $this->evaluate($this->modifyRelationshipQueryUsing, ['query' => $related]);
+                $related = $result instanceof Builder ? $result : $related;
+            }
+
+            $related->whereIn($related->qualifyColumn($related->getModel()->getKeyName()), $values);
+        });
+    }
+
+    public function supportsInMemory(): bool
+    {
+        return $this->relationshipName === null;
+    }
+
+    public function matchesRecord(array $record, mixed $value): bool
+    {
+        $cell = $record[$this->column()] ?? null;
+
+        if (! is_scalar($cell)) {
+            return false;
+        }
+
+        if (is_array($value)) {
+            return in_array((string) $cell, array_map(static fn (mixed $member): string => is_scalar($member) ? (string) $member : '', $value), true);
+        }
+
+        return (string) $cell === $value;
+    }
+
     public function toArray(): array
     {
         $options = [];
@@ -96,10 +278,16 @@ final class SelectFilter
             $options[] = ['value' => (string) $value, 'label' => $label];
         }
 
-        return [
+        $wire = [
             'name' => $this->name,
-            'label' => $this->label ?? Str::headline($this->name),
+            'label' => $this->resolvedLabel(),
             'options' => $options,
         ];
+
+        if ($this->multiple) {
+            $wire['multiple'] = true;
+        }
+
+        return $this->withDefaultMarker($wire);
     }
 }

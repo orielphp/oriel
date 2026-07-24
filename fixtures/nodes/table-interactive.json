@@ -168,6 +168,7 @@
             "filtersReset": "Reset filters",
             "clearFilters": "Clear filters",
             "removeFilter": "Remove :label filter",
+            "filtersApply": "Apply",
             "filteredEmptyHeading": "No records match",
             "filteredEmptyDescription": "No records match your search or filters. Reset them to see every record.",
             "filteredEmptyReset": "Reset",
