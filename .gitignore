@@ -24,6 +24,9 @@ _ide_helper_models.php
 /.fleet
 /.vscode
 
+# Generated parity dashboard (composer parity:html)
+docs/filament-parity.html
+
 # Misc
 phpunit.xml
 phpstan.neon
