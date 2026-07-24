@@ -12,7 +12,7 @@ The argument to `make()` is the key the column reads from each row, following Fi
 
 ## Setting a header label
 
-`label()` sets the text shown in the column header. When you leave it unset the renderer falls back to the column key.
+`label()` sets the text shown in the column header. When you leave it unset the label is derived from the key at serialization using the exact Filament v5 column transform, sentence case with dashes and underscores as spaces (`email_verified_at` renders "Email verified at", `createdAt` renders "Created at"), so the wire always carries a label.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
