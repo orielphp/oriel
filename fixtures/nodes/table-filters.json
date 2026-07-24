@@ -1,0 +1,92 @@
+{
+    "type": "table",
+    "props": {
+        "id": "filtered-members",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name"
+            },
+            {
+                "key": "role",
+                "label": "Role"
+            }
+        ],
+        "filters": [
+            {
+                "name": "recent",
+                "label": "Recent signups",
+                "type": "base",
+                "toggle": true
+            },
+            {
+                "name": "verified",
+                "label": "Verified",
+                "type": "ternary",
+                "trueLabel": "Yes",
+                "falseLabel": "No",
+                "placeholder": "Any"
+            },
+            {
+                "name": "role",
+                "label": "Role",
+                "options": [
+                    {
+                        "value": "owner",
+                        "label": "Owner"
+                    },
+                    {
+                        "value": "admin",
+                        "label": "Admin"
+                    },
+                    {
+                        "value": "member",
+                        "label": "Member"
+                    }
+                ],
+                "multiple": true,
+                "hasDefault": true
+            }
+        ],
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Ada Lovelace",
+                "role": "owner"
+            },
+            {
+                "_key": "2",
+                "name": "Grace Hopper",
+                "role": "admin"
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 2,
+            "lastPage": 1,
+            "perPageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "filters": "Filters",
+            "filterAny": "Any",
+            "filtersReset": "Reset filters",
+            "clearFilters": "Clear filters",
+            "removeFilter": "Remove :label filter",
+            "filtersApply": "Apply",
+            "filteredEmptyHeading": "No records match",
+            "filteredEmptyDescription": "No records match your search or filters. Reset them to see every record.",
+            "filteredEmptyReset": "Reset"
+        }
+    }
+}

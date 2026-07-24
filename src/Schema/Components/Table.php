@@ -20,7 +20,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasQuery;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordActions;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordUrl;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasToolbarActions;
-use Oriel\Oriel\Schema\Filters\SelectFilter;
+use Oriel\Oriel\Schema\Filters\BaseFilter;
 
 /**
  * A table node (ADR-0011). It is a v1 leaf: it carries no children, slots, or
@@ -117,8 +117,13 @@ final class Table extends Component
         }
 
         if ($this->filters !== []) {
+            // Relationship-backed options resolve before serialization
+            // (ADR-0030 D4); the query path already did so inside
+            // resolveFilters, and a records() table fails loudly here.
+            $this->prepareFilters();
+
             $props['filters'] = array_map(
-                function (SelectFilter $filter) use ($state): array {
+                function (BaseFilter $filter) use ($state): array {
                     $wire = $filter->toArray();
 
                     if (array_key_exists($filter->name(), $state['filters'])) {
@@ -129,6 +134,12 @@ final class Table extends Component
                 },
                 $this->filters,
             );
+
+            // Deferred application is the default (ADR-0030 D5); the wire
+            // carries the opt-out so the omitted state reads deferred.
+            if (! $this->isDeferredFilters()) {
+                $props['liveFilters'] = true;
+            }
         }
 
         if ($this->recordActions !== []) {
@@ -232,6 +243,12 @@ final class Table extends Component
             $translations['filtersReset'] = $this->chrome('tables.filters_reset');
             $translations['clearFilters'] = $this->chrome('tables.clear_filters');
             $translations['removeFilter'] = $this->chrome('tables.remove_filter');
+
+            // The Apply button rides deferred application only (ADR-0030 D5);
+            // a deferFilters(false) table renders no Apply and omits the key.
+            if ($this->isDeferredFilters()) {
+                $translations['filtersApply'] = $this->chrome('tables.filters_apply');
+            }
         }
 
         if ($this->hasSearchableColumn() || $this->filters !== []) {
@@ -378,7 +395,7 @@ final class Table extends Component
      * carries a search value or an applied filter, which keeps a records based
      * table deterministic.
      *
-     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, pagination: array<string, mixed>, search: string|null, filters: array<string, string>}
+     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, pagination: array<string, mixed>, search: string|null, filters: array<string, mixed>}
      */
     private function serializeRecords(): array
     {
@@ -449,7 +466,7 @@ final class Table extends Component
     }
 
     /**
-     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, pagination: array<string, mixed>, search: string|null, filters: array<string, string>}
+     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, pagination: array<string, mixed>, search: string|null, filters: array<string, mixed>}
      */
     private function serializeQuery(Request $request): array
     {

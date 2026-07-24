@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Builder;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -30,7 +31,9 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Envelope;
+use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
+use Oriel\Oriel\Schema\Filters\TernaryFilter;
 
 /**
  * One builder per fixture, keyed by path relative to fixtures/.
@@ -151,6 +154,7 @@ function fixtureBuilders(): array
                 ['_key' => '1', 'email_verified_at' => 'Jul 1, 2026', 'createdAt' => 'Jul 1, 2026', 'is-admin' => 'Yes'],
             ]),
         'nodes/table-interactive.json' => fn (): Component => interactiveMembersTable(),
+        'nodes/table-filters.json' => fn (): Component => filteredMembersTable(),
         'nodes/table-grouped-actions.json' => fn (): Component => groupedActionsMembersTable(),
         'nodes/table-record-url.json' => fn (): Component => recordUrlMembersTable(),
         'nodes/table-bulk-actions.json' => fn (): Component => bulkActionsMembersTable(),
@@ -318,6 +322,38 @@ function fixtureBuilders(): array
  * Shared by the node and page table fixtures: a records-based members table
  * that needs no request, so it serializes deterministically.
  */
+/**
+ * ADR-0030: the filters-breadth shapes a deterministic records() fixture can
+ * express: a base filter with toggle(), a ternary on a nullable column, and a
+ * multiple select with a default. A relationship filter resolves its options
+ * from a live model, so it cannot appear in a fixture and is covered by unit
+ * tests and the playground. The records path never consults the request, so
+ * the base filter's query closure is declared but never evaluated here.
+ */
+function filteredMembersTable(): Table
+{
+    return Table::make('filtered-members')
+        ->columns([
+            TextColumn::make('name')->label('Name'),
+            TextColumn::make('role')->label('Role'),
+        ])
+        ->filters([
+            Filter::make('recent')
+                ->label('Recent signups')
+                ->query(fn (Builder $query) => $query->where('created_at', '>=', '2026-01-01'))
+                ->toggle(),
+            TernaryFilter::make('verified')->attribute('email_verified_at')->nullable(),
+            SelectFilter::make('role')
+                ->options(['owner' => 'Owner', 'admin' => 'Admin', 'member' => 'Member'])
+                ->multiple()
+                ->default(['admin']),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'owner'],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'admin'],
+        ]);
+}
+
 function membersTable(): Table
 {
     return Table::make('members')

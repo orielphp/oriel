@@ -6,6 +6,8 @@ return [
     'search' => 'Search',
     'filters' => 'Filters',
     'filter_any' => 'Any',
+    'ternary_placeholder' => 'Any',
+    'filters_apply' => 'Apply',
     'filters_reset' => 'Reset filters',
     'clear_filters' => 'Clear filters',
     'remove_filter' => 'Remove :label filter',
