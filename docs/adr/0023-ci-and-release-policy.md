@@ -32,6 +32,8 @@ The workflows keep the `token: ${{ secrets.ORIEL_CHECKOUT_TOKEN || github.token 
 
 What a release entails is not yet decided and is not decided here. The versioning scheme, the changelog automation already wired on the core repo (`update-changelog.yml` on a published release), the publish targets (Packagist for the two PHP packages, npm for the renderer, under the `@oriel` or `@orielphp` scope per ADR-0001), and the publish faithful `dist` consumer contract the renderer already follows all wait on a release record. The project is not releasing yet: the maintainer wants more feature surface and real documentation first. This record only pins that the deferral is intentional and names the surfaces a release record will have to settle.
 
+2026-07-24: the maintainer elects continued private development toward parity; release semantics remain deferred until explicitly reopened.
+
 ### D5: Supply chain and repository hardening
 
 Public repositories draw automated supply chain scanning, and the core repo failed four controls on 2026-07-18. This decision records the fixes as standing posture so a future session neither reintroduces the gaps nor rediscovers the rationale.
