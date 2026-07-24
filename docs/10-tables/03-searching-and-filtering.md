@@ -89,20 +89,154 @@ SelectFilter::make('role')
 
 ## How a filter reaches the query
 
-A select filter is strict equality on a real column: it keeps the rows whose column equals the chosen value, and nothing more. It is closure free, so a filter expresses only that equality.
+A single select filter is strict equality on a real column: it keeps the rows whose column equals the chosen value. The other filter shapes widen what a filter can say, each on the same guarded path: `multiple()` matches any of several values, a ternary maps its three states onto a boolean or nullable column, and the base filter runs your own query closure.
 
-Two guards protect the query, and both live in the serializer. A `filter[key]=value` parameter is honored only when the key names a filter you declared, so an unknown key is ignored rather than applied. The value is honored only when it is one of the options you offered, so a value you never listed is ignored as well. Either way the filter is simply not applied, rather than raising an error, which mirrors how an unlisted sort falls back rather than throwing.
+Two guards protect the query, and both live in the serializer. A `filter[key]=value` parameter is honored only when the key names a filter you declared, so an unknown key is ignored rather than applied. The value is honored only when it passes that filter's own vocabulary: an option you offered for a select, a member by member check for a multiple select (unknown members drop while the valid rest applies), `1` or `0` for a ternary, and only `1` for a base filter. Either way an out of vocabulary value is simply not applied, rather than raising an error, which mirrors how an unlisted sort falls back rather than throwing.
 
 A filter travels in the spatie bracket parameter, so `?filter[role]=admin` reproduces the filtered view, and applying or clearing a filter returns the table to the first page. The filter button shows how many filters are active, and the reset in its panel clears every filter and the search at once, which is also what the no results state offers when a search or a filter leaves the table empty.
+
+## Filtering with several values at once
+
+`multiple()` lets the reader pick more than one option, and the table keeps the rows matching any of them. The values travel comma joined in the one parameter, so `?filter[role]=admin,member` reproduces the view.
+
+```php
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+SelectFilter::make('role')
+    ->options([
+        'admin' => 'Admin',
+        'member' => 'Member',
+    ])
+    ->multiple()
+```
+
+The panel shows a checkbox per option instead of a select, and each chosen value gets its own chip, so removing one value narrows the filter to the rest rather than clearing it. Because the comma separates values on the URL, an option value itself cannot contain a comma when `multiple()` is on, and the table tells you so when you register one.
+
+A hand edited URL keeps the same guarantee the single select has: a value you never declared is dropped from the list while the valid remainder still applies, and a list with nothing valid left is treated as no filter at all.
+
+## True, false, or either
+
+A `TernaryFilter` offers three states: true, false, and a blank state that means either. It suits a boolean column, and with `nullable()` a column whose truth is whether a value is present at all.
+
+```php
+use Oriel\Oriel\Schema\Filters\TernaryFilter;
+
+TernaryFilter::make('verified')
+    ->label('Verified')
+    ->attribute('email_verified_at')
+    ->nullable()
+    ->trueLabel('Verified users')
+    ->falseLabel('Not verified users')
+    ->placeholder('All users')
+```
+
+Without `nullable()` the filter compares the column itself: true keeps the rows where the column is true and false the rows where it is false. With `nullable()` true keeps the rows where the column is not null and false the rows where it is null, which is what the verified example above wants, since a verified user is one whose `email_verified_at` carries a timestamp.
+
+The three labels have sensible defaults (Yes, No, and Any, all localized), so you set them only when the column reads better with its own words. On the URL the filter is `?filter[verified]=1` for true, `?filter[verified]=0` for false, and absent for the blank state, and any other value is ignored.
+
+When the two column mappings are not what the filter means, `queries()` replaces them with your own, one closure per state. The blank closure is optional and runs when the filter is unset, so leave it out unless the blank state should itself narrow the query.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Filters\TernaryFilter;
+
+TernaryFilter::make('trial')
+    ->label('Trial period')
+    ->queries(
+        true: fn (Builder $query) => $query->whereNotNull('trial_ends_at'),
+        false: fn (Builder $query) => $query->whereNull('trial_ends_at'),
+        blank: fn (Builder $query) => $query,
+    )
+```
+
+## Filtering with your own query
+
+When a filter is a yes or no question that no column comparison expresses, the base `Filter` takes an arbitrary query closure. The panel shows it as a checkbox, or a switch with `toggle()`, and ticking it applies your closure.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Filters\Filter;
+
+Filter::make('recent')
+    ->label('Recent signups')
+    ->query(fn (Builder $query) => $query->where('created_at', '>=', now()->subDays(30)))
+    ->toggle()
+```
+
+The closure is required, and it receives the query builder as `$query` plus the filter's state as `$data` (with `$state` as an alias), so a Filament closure ports verbatim. It runs only when the filter is active, and on the URL only `?filter[recent]=1` activates it.
+
+The closure never travels to the browser. The wire carries only the filter's name, label, and shape, and the closure runs on the server each time your application rebuilds the table for a request, which happens at render and again when a bulk action re-resolves its matching set. That is why a "select all matching" bulk action respects a custom filter with no extra work: both paths run the same table definition, so they cannot disagree about what matches.
+
+## Filtering by a relationship
+
+`relationship()` points a select filter at a related model instead of a fixed options array: the options are the related records, labelled by the attribute you name, and choosing one keeps the rows related to it.
+
+```php
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+SelectFilter::make('team')->relationship('team', 'name')
+```
+
+The first argument is the Eloquent relationship on the table's model and the second is the related column shown as the option label. The options load when the table serializes, so the whole related set becomes the select, which fits a modest set like teams or categories. Searchable and lazily loaded options for large sets are planned alongside the select field's own async options.
+
+An optional third closure adjusts the related query, for both the options and the filtering itself.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+SelectFilter::make('team')->relationship('team', 'name', fn (Builder $query) => $query->where('active', true))
+```
+
+A relationship filter needs the table's `query()` data source, since the options and the match both come from real models, and it combines with `multiple()` for a "any of these teams" filter.
+
+## Starting with a filter applied
+
+`default()` gives a filter a starting value that applies whenever the URL carries no verdict for it. A select takes an option value (or a list of them with `multiple()`), and the base filter and the ternary take a boolean.
+
+```php
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+SelectFilter::make('role')
+    ->options(['admin' => 'Admin', 'member' => 'Member'])
+    ->default('member')
+```
+
+A defaulted filter renders as applied, chip and all, and the reader can still clear it. Clearing writes the parameter as present but empty (`?filter[role]=`), which is how a shared URL says "cleared on purpose" rather than "never touched, apply the default". A default that is not one of the declared options is dropped rather than applied, the same whitelist every request value passes.
+
+## Applying filters
+
+Filter changes buffer in the panel and apply together when the reader clicks Apply, as one navigation. This is the default because every filter change is a full request in Oriel, so composing a role, a verification state, and a team into one Apply costs one reload where applying each change live would cost one per click.
+
+Chips are the exception, deliberately: removing a chip, clearing them all, and the no results reset each express one complete intent, so they apply immediately without an Apply step.
+
+A table can opt back into live application, where each change navigates as soon as it is made and the panel shows no Apply button.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+Table::make('users')
+    ->query(User::query())
+    ->columns([
+        TextColumn::make('name')->label('Name'),
+    ])
+    ->filters([
+        SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member']),
+    ])
+    ->deferFilters(false)
+```
 
 ## Seeing and removing active filters
 
 The toolbar keeps the search box on the left and gathers the filter controls into a group on the right. That group is where column and bulk controls will join the filter button later, so the layout already reserves their place.
 
-When a filter is active the table shows a row of chips just below the toolbar, one chip per active filter, reading as the filter label followed by the option you chose, for example Role: Admin. Each chip carries a remove control that clears only that filter, and the row offers a clear all that removes every filter at once. The search term is not a chip. It stays in the search box, which is its own place to change or clear it, so clearing the chips leaves a running search untouched. Removing one chip or clearing them all returns the table to the first page, the rule every narrowing change follows.
+When a filter is active the table shows a row of chips just below the toolbar, reading as the filter label followed by the option you chose, for example Role: Admin. A multiple select shows one chip per chosen value, whose remove narrows the filter to the remaining values, a ternary chip shows its true or false label, and a base filter's chip is its label alone. Each chip carries a remove control, and the row offers a clear all that removes every filter at once. Chip removal applies immediately even while the panel defers, because removing one filter is a complete intent of its own. The search term is not a chip. It stays in the search box, which is its own place to change or clear it, so clearing the chips leaves a running search untouched. Removing one chip or clearing them all returns the table to the first page, the rule every narrowing change follows.
 
 The chips are for seeing and removing filters, not for setting them. You still choose a filter in the panel behind the filter button, and the panel's reset clears the search and every filter together, which is also what the no results state offers when nothing matches.
 
-Design rationale: [ADR-0012 Table interaction v2](../adr/0012-tables-search-filters-row-actions.md), and [ADR-0011 Tables](../adr/0011-tables.md).
+Design rationale: [ADR-0030 Filters breadth](../adr/0030-filters-breadth.md), [ADR-0012 Table interaction v2](../adr/0012-tables-search-filters-row-actions.md), and [ADR-0011 Tables](../adr/0011-tables.md).
 
 Related pages: [Columns](02-columns.md), [Tables getting started](01-getting-started.md).

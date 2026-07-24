@@ -95,14 +95,14 @@ Divergence rationale and achievability.
 
 | Feature | Filament v5 | Oriel | Status |
 | --- | --- | --- | --- |
-| Basic select filter | SelectFilter::make()->options(), optional multiple() | SelectFilter::make()->options()->attribute()->label(), strict equality only | partial |
-| SelectFilter with relationship binding | relationship('author','name')->searchable()->preload() | none (attribute() maps a same-table column only) | missing |
-| Custom Filter with arbitrary query closure | Filter::make()->query(fn (Builder $q) => ...) | none | missing |
-| TernaryFilter (true/false/blank) | nullable()->trueLabel()->falseLabel()->placeholder() | none | missing |
+| Basic select filter | SelectFilter::make()->options(), optional multiple() | SelectFilter::make()->options()->attribute()->label()->multiple()->default(), whereIn over comma-joined URL values with a per-member whitelist | full |
+| SelectFilter with relationship binding | relationship('author','name')->searchable()->preload() | relationship(name, titleAttribute, ?modifyQueryUsing), options preloaded at serialization and applied as whereHas; searchable()/async options deferred to the Select-breadth bundle | partial |
+| Custom Filter with arbitrary query closure | Filter::make()->query(fn (Builder $q) => ...) | Filter::make()->query(Closure)->toggle()->default(), the request-time closure evaluated at render and bulk resolution alike with the v5 injections (query, data, state) | full |
+| TernaryFilter (true/false/blank) | nullable()->trueLabel()->falseLabel()->placeholder() | nullable(), trueLabel/falseLabel/placeholder with localized defaults, queries(true:/false:/blank:) customization, '1'/'0'/absent URL vocabulary | full |
 | QueryBuilder (composable constraint groups) | QueryBuilder::make()->constraints([...]) | none | missing |
 | Filter form layout (columns/schema/placement) | filtersFormColumns(), filtersFormSchema(fn), above/below/dropdown | none, fixed layout | missing |
 | Persist filters/search/sort/page in session | persistFiltersInSession() etc. | none (state lives in the URL query string by design) | missing |
-| Deferred filter application (Apply button) | deferFilters() | none | missing |
+| Deferred filter application (Apply button) | deferFilters() | deferred by default with a localized Apply button, deferFilters(false) opts into live, chip removal stays immediate (matches the v5 deferred default) | full |
 | Column sortable() flag | ->sortable(), optional sortable(query: closure) | ->sortable() consumed by CanSortRecords for ?sort= | partial |
 | Default sort | defaultSort('col', direction:'desc') or closure | defaultSort(column, dir) two-arg form | partial |
 | Global search across searchable columns | any searchable() plus table-level searchable([...]) extra targets | auto-enabled once any column searchable(); ?search= across those columns, no dot-path | partial |
@@ -111,16 +111,16 @@ Divergence rationale and achievability.
 | Pagination request contract | internal Livewire state, not a public query-string API | explicit {page,perPage,total,lastPage} shape via ?page=/?per_page= | oriel-only |
 | Select-all-matching across pages | 'select all' switches to tracking deselected keys | matchingKeys(Request) plus filteredQuery(Request) endpoints | partial |
 
-API similarity. Oriel covers the load-bearing portion with near-identical shapes: `SelectFilter::make()->options()`, `defaultSort(col, dir)`, and `searchable()`. The gap is filter expressiveness: Oriel has exactly one filter type (SelectFilter, strict equality) versus Filament's four families (SelectFilter, TernaryFilter, arbitrary `Filter::query()` closures, and the composable QueryBuilder). Oriel's most fundamental structural divergence here is correct and necessary: because there is no persistent Livewire component to hold live query state, table state must be fully encoded in the request, so `?sort=`, `?search=`, and `?per_page=` are the public wire contract, and select-all-matching is split into explicit `filteredQuery()` and `matchingKeys()` endpoints.
+API similarity. Oriel covers the load-bearing portion with near-identical shapes: `SelectFilter::make()->options()->multiple()`, `TernaryFilter`, `Filter::query()`, `defaultSort(col, dir)`, and `searchable()`. Three of Filament's four filter families ship (ADR-0030); the remaining gap is the composable QueryBuilder, plus filter form layout and async relationship options. Oriel's most fundamental structural divergence here is correct and necessary: because there is no persistent Livewire component to hold live query state, table state must be fully encoded in the request, so `?sort=`, `?search=`, and `?per_page=` are the public wire contract, and select-all-matching is split into explicit `filteredQuery()` and `matchingKeys()` endpoints.
 
 Divergence rationale and achievability.
 
-- Custom Filter::query(closure). Filament's closure captures a live Eloquent builder inside the same request. Oriel serializes only the filter declaration; application happens in a later stateless request. The closure never needs to cross the JSON boundary, only the filter name/value does. Achievable: yes. Blockers: none, pure feature scope.
-- TernaryFilter. A near-superset of SelectFilter with a null/blank sentinel. Achievable: yes. Blockers: none.
+- Custom Filter::query(closure). Shipped (ADR-0030): the closure is a request-time closure that runs when the application reconstructs the table, at render and at bulk mode=all resolution, so it never crosses the JSON boundary.
+- TernaryFilter. Shipped (ADR-0030), including the nullable mapping and queries() customization.
 - QueryBuilder. A large self-contained subsystem (recursive constraint tree, operator classes, nested AND/OR UI). Achievable: partial. Blockers: no hard blocker, but a multi-week feature (recursive JSON shape, a Vue editor tree, a PHP constraint library) disproportionate to current bandwidth.
 - Session persistence. Filament serializes component properties into the session via Livewire's lifecycle. Oriel's state is the URL by design, which is the SDUI equivalent (shareable, bookmarkable). Achievable: partial. Blockers: true session persistence is possible as opt-in middleware but cuts against the 'URL is the state' principle.
-- deferFilters(). Livewire already buffers client-side. In Oriel this is a client-side Vue buffering concern (hold pending values, fire one visit on Apply). Achievable: yes. Blockers: none architectural.
-- Relationship-aware filtering/search. Nothing in SDUI forbids whereHas joins; SelectFilter simply supports only same-table attribute() today. Achievable: yes. Blockers: none, additive query-builder work.
+- deferFilters(). Shipped (ADR-0030) as the default, matching v5's own deferred default; deferFilters(false) opts into live application.
+- Relationship-aware filtering. Shipped (ADR-0030) as serialization-preloaded options applied as whereHas; searchable()/async option loading waits on the Select-breadth endpoint contract. Relationship-aware search remains open.
 
 ## Tables: actions and selection
 
