@@ -68,6 +68,8 @@ DatePicker::make('reminder')
 
 The value sent to the server is always an ISO `Y-m-d` string either way, so switching between the two never changes what your `FormRequest` receives.
 
+The calendar's trigger button always carries a small calendar icon, so an empty field without a `placeholder()` still reads as a date field rather than a blank button. The icon is decorative. The button's accessible name is always the field's label, never the icon or the placeholder.
+
 The native input's own picker follows your application's light or dark theme with no host CSS. The field scopes the CSS `color-scheme` onto the input, so the operating system paints the popup calendar and the little calendar glyph to match the current theme, dark chrome in dark mode and light chrome in light mode. The bundled calendar (`native(false)`) is themed by the shipped styles the same way.
 
 ## Restricting the selectable range
