@@ -29,7 +29,7 @@ use Oriel\Oriel\Schema\Envelope;
  */
 function snippetSkipTokens(): array
 {
-    return ['namespace ', 'class ', 'public function', 'Route::', 'Inertia::', 'redirect(', '$request', '::query('];
+    return ['namespace ', 'class ', 'public function', 'public static function', 'Route::', 'Inertia::', 'redirect(', '$request', '::query('];
 }
 
 function isExecutableSnippet(string $code): bool

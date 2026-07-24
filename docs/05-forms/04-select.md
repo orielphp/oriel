@@ -162,6 +162,157 @@ Select::make('topic')
     ->disabled()
 ```
 
-Design rationale: [ADR-0006 Choice fields](../adr/0006-choice-fields.md) and [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md).
+## Selecting multiple values
 
-Related pages: [Forms getting started](01-getting-started.md), [Validation](07-validation.md), [Checkbox](05-checkbox.md), [Toggle](06-toggle.md).
+`multiple()` switches the field to array state: the value in form state, the FormRequest, and the wire is a list of option values. The control becomes a combobox with one removable chip per selected value, a filter input, and a suggestion list; Backspace on an empty input removes the last chip, the arrow keys move through the list, and Enter commits the highlighted option. A multiple select is searchable by construction, matching Filament.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('roles')
+    ->label('Roles')
+    ->options(['admin' => 'Admin', 'editor' => 'Editor', 'viewer' => 'Viewer'])
+    ->multiple()
+    ->default(['editor'])
+```
+
+A list `default()` requires `multiple()`, and a multiple select rejects a scalar default, both checked loudly at serialization. Validate the array shape in your `FormRequest` (`roles` as `array`, `roles.*` with an `in:` rule).
+
+## Making a single select searchable
+
+`searchable()` swaps the plain listbox for a combobox with a filter input. Static options filter client-side as the user types, with no server traffic.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('country')
+    ->options(['us' => 'United States', 'gb' => 'United Kingdom', 'de' => 'Germany'])
+    ->searchable()
+```
+
+## Loading options from the server
+
+When the option set is too large to serialize, give the field an endpoint with `optionsUrl()`. The renderer issues a read-only GET to that URL with a `search` query parameter once the user has typed at least one character, debounced (1000ms by default, `searchDebounce()` to change). The response is the same pairs encoding the `options` prop uses: a JSON array of `{value, label}` objects. While the input is empty, any static `options()` show instead, so a popular subset can be browsable with zero fetches and the endpoint only serves typed searches.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('stack')
+    ->label('Stack')
+    ->options(['laravel' => 'Laravel', 'vue' => 'Vue'])
+    ->multiple()
+    ->optionsUrl('/stack-options')
+    ->searchDebounce(300)
+```
+
+The endpoint is an ordinary route your application owns and authorizes:
+
+```php
+Route::get('stack-options', function (Request $request) {
+    $search = (string) $request->query('search', '');
+
+    return response()->json(
+        Technology::query()
+            ->where('name', 'like', "%{$search}%")
+            ->limit(50)
+            ->get()
+            ->map(fn (Technology $tech) => ['value' => $tech->id, 'label' => $tech->name])
+            ->values(),
+    );
+});
+```
+
+This is the project's contained async surface: the fetch is read-only and returns option pairs, nothing more, and every mutation remains an ordinary form submit. **An async select never creates trust.** The options an endpoint offers are presentation; what the server accepts is decided by your `FormRequest` — pair an async select with an `exists:` or `in:` rule, exactly as you would validate any other input. A malformed endpoint response never breaks the form: invalid entries are dropped (with a dev-build warning) and the valid remainder renders.
+
+## Searching with a closure on a resource
+
+On a [Resource](../16-resources.md) form or a resource table's action schema, `getSearchResultsUsing()` gives you the Filament-shaped closure surface without writing a route. The resource registers one read-only options route (`GET {prefix}/options/{field}`), which reconstructs your schema per request, finds the field, and runs the closure with the typed `search` term. The field's `optionsUrl` is filled in automatically at serialization.
+
+```php
+public static function form(Form $form): Form
+{
+    return $form->schema([
+        Select::make('mentor_id')
+            ->label('Mentor')
+            ->getSearchResultsUsing(fn (string $search): array => User::query()
+                ->where('name', 'like', "%{$search}%")
+                ->limit(50)
+                ->pluck('name', 'id')
+                ->all()),
+    ]);
+}
+```
+
+Outside a resource there is no route to serve the closure, so serialization fails loudly and points you at `optionsUrl()`.
+
+## Options from an Eloquent relationship
+
+`relationship(name, titleAttribute)` resolves the options from a relation on the schema's model: the related `titleAttribute` plucked keyed by its primary key, capped at `optionsLimit()` (50 by default). An optional third closure customizes the query. The resolution needs to know which model the relation lives on: a Resource supplies its own model automatically (both on page forms and inside table action schemas), and a standalone form declares it with `model()` after the schema is complete.
+
+```php
+public static function form(Form $form): Form
+{
+    return $form->schema([
+        Select::make('owner_id')
+            ->label('Owner')
+            ->relationship('owner', 'name')
+            ->searchable()
+            ->optionsLimit(5),
+    ]);
+}
+```
+
+With `searchable()` on a resource, the relationship select also gets the async path for free: the resource options route serves a `titleAttribute` search with your `modifyQueryUsing` applied. On a standalone form:
+
+```php
+use App\Models\Project;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Form;
+
+$form = Form::make('/projects')->schema([
+    Select::make('owner_id')->relationship('owner', 'name'),
+]);
+
+$form->model(Project::class);
+```
+
+## The edit value always renders its label
+
+A prefilled select renders its current value's label with zero fetches, even when that value is missing from the serialized options — an `optionsLimit()`-truncated relationship preload, or an async select whose options only arrive on search. The missing pair rides a dedicated `selectedOptions` wire prop, resolved at serialization: a relationship select resolves it with one targeted query, and an async select uses `getOptionLabelUsing()` (or `getOptionLabelsUsing()` under `multiple()`), the Filament names:
+
+```php
+public static function form(Form $form): Form
+{
+    return $form->schema([
+        Select::make('mentor_id')
+            ->optionsUrl('/mentor-options')
+            ->getOptionLabelUsing(fn (int $value): ?string => User::find($value)?->name),
+    ]);
+}
+```
+
+With neither surface available the prop is omitted and the renderer falls back to showing the raw value.
+
+## Customizing the combobox messages
+
+The search prompt, loading, no-results, and no-options copy are localized chrome, emitted only when a combobox mode renders. Override any of them with the Filament-named setters:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('owner')
+    ->options(['1' => 'Ada'])
+    ->searchable()
+    ->searchPrompt('Type a name')
+    ->loadingMessage('Finding people…')
+    ->noSearchResultsMessage('Nobody matches')
+    ->noOptionsMessage('Nobody yet')
+```
+
+## Deferred capabilities
+
+`createOptionForm()` (creating a related record from a nested modal) is deferred: it needs its own record-creation endpoint and modal-in-modal machinery. Filament's `native()` flag has no equivalent here: Oriel's select has always been a JS listbox (the wire names intent, not mechanism), and in Filament itself `searchable()` or `multiple()` force the JS select regardless of the flag. Multi-column relationship search (`searchable(['name', 'email'])`), option groups, and `disableOptionWhen()` are also deferred.
+
+Design rationale: [ADR-0006 Choice fields](../adr/0006-choice-fields.md), [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md), and [ADR-0031 Select breadth](../adr/0031-select-breadth.md).
+
+Related pages: [Forms getting started](01-getting-started.md), [Validation](07-validation.md), [Checkbox](05-checkbox.md), [Toggle](06-toggle.md), [Resources](../16-resources.md), [Searching and filtering](../10-tables/03-searching-and-filtering.md).
