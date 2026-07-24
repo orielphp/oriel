@@ -177,7 +177,7 @@ use Oriel\Oriel\Schema\Filters\SelectFilter;
 SelectFilter::make('team')->relationship('team', 'name')
 ```
 
-The first argument is the Eloquent relationship on the table's model and the second is the related column shown as the option label. The options load when the table serializes, so the whole related set becomes the select, which fits a modest set like teams or categories. Searchable and lazily loaded options for large sets are planned alongside the select field's own async options.
+The first argument is the Eloquent relationship on the table's model and the second is the related column shown as the option label. The options load when the table serializes, so the whole related set becomes the select, which fits a modest set like teams or categories.
 
 An optional third closure adjusts the related query, for both the options and the filtering itself.
 
@@ -189,6 +189,27 @@ SelectFilter::make('team')->relationship('team', 'name', fn (Builder $query) => 
 ```
 
 A relationship filter needs the table's `query()` data source, since the options and the match both come from real models, and it combines with `multiple()` for a "any of these teams" filter.
+
+## Searching a filter's options
+
+`searchable()` turns the filter's control in the panel into a combobox: a small search box above the option list, narrowing the options as the reader types. The declared or relationship loaded options filter in the browser with no server traffic, which suits a list long enough to scan but short enough to serialize.
+
+```php
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+SelectFilter::make('team')->relationship('team', 'name')->searchable()
+```
+
+For a set too large to serialize at all, give the filter an endpoint with `optionsUrl()`, the same async options contract the [select field](../05-forms/04-select.md) uses: the browser issues a read-only GET to the URL with a `search` query parameter once the reader has typed at least one character, and the response is a JSON array of `{value, label}` pairs. An async filter's declared options are incomplete by design, so its applied values skip the usual declared options check and apply as bound query parameters. For a relationship filter that stays safe by construction (an unknown key simply matches nothing), and for a column filter the binding keeps the query safe while the match decides the rest. The endpoint is your route to authorize, exactly as on the form side.
+
+```php
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+SelectFilter::make('team')
+    ->relationship('team', 'name')
+    ->searchable()
+    ->optionsUrl('/team-filter-options')
+```
 
 ## Starting with a filter applied
 

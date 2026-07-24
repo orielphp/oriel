@@ -17,7 +17,7 @@ A recurring root cause explains most divergences. Filament runs on Livewire, whi
 | Tables: query (filters, sort, search, pagination) | Partial | SelectFilter, sort, global search, pagination present; only one filter type, no QueryBuilder/session persistence |
 | Tables: actions and selection | Strong | Close mirror of Filament naming and behaviour; bulk actions can now open a form modal (ADR-0026), closing the last divergence in this domain |
 | Actions and modals | Strong | Common path is near drop-in; closures become POST endpoints, prefill becomes a GET round-trip |
-| Forms: fields | Partial | Ten field types shipped (TextInput, Textarea, Select, Checkbox, Toggle, plus DatePicker, Radio, CheckboxList, TagsInput, KeyValue from ADR-0027); no FileUpload, Repeater/Builder, RichEditor, ColorPicker, or field-level validation |
+| Forms: fields | Partial | Ten field types shipped (TextInput, Textarea, Select, Checkbox, Toggle, plus DatePicker, Radio, CheckboxList, TagsInput, KeyValue from ADR-0027), the Select now with multiple/searchable/async/relationship breadth (ADR-0031); no FileUpload, Repeater/Builder, RichEditor, ColorPicker, or field-level validation |
 | Notifications | Partial | Flash/toast is a near 1:1 mirror; no database, broadcast, or interactive-action notifications |
 | Pages and panels | Partial | Page primitive plus Resources (List/Create/Edit from one class, ADR-0029); no Panel, View/infolist, RelationManagers, navigation, widgets, tenancy, or global search |
 | API idioms (make/configureUsing/closures) | Strong | Fluent conventions closely ported; `$get`/`$set`/`$livewire` architecturally blocked |
@@ -96,7 +96,7 @@ Divergence rationale and achievability.
 | Feature | Filament v5 | Oriel | Status |
 | --- | --- | --- | --- |
 | Basic select filter | SelectFilter::make()->options(), optional multiple() | SelectFilter::make()->options()->attribute()->label()->multiple()->default(), whereIn over comma-joined URL values with a per-member whitelist | full |
-| SelectFilter with relationship binding | relationship('author','name')->searchable()->preload() | relationship(name, titleAttribute, ?modifyQueryUsing), options preloaded at serialization and applied as whereHas; searchable()/async options deferred to the Select-breadth bundle | partial |
+| SelectFilter with relationship binding | relationship('author','name')->searchable()->preload() | relationship(name, titleAttribute, ?modifyQueryUsing), options preloaded at serialization and applied as whereHas; searchable() popover combobox (client-side) and optionsUrl() async options (applied as bound parameters without the membership whitelist); preload() satisfied by construction (options always preload) | full |
 | Custom Filter with arbitrary query closure | Filter::make()->query(fn (Builder $q) => ...) | Filter::make()->query(Closure)->toggle()->default(), the request-time closure evaluated at render and bulk resolution alike with the v5 injections (query, data, state) | full |
 | TernaryFilter (true/false/blank) | nullable()->trueLabel()->falseLabel()->placeholder() | nullable(), trueLabel/falseLabel/placeholder with localized defaults, queries(true:/false:/blank:) customization, '1'/'0'/absent URL vocabulary | full |
 | QueryBuilder (composable constraint groups) | QueryBuilder::make()->constraints([...]) | none | missing |
@@ -192,9 +192,9 @@ Divergence rationale and achievability.
 | TextInput | type variants, prefix/suffix, prefixIcon/suffixIcon, mask(), maxLength/minLength | make(name), name(), helperText, disabled, required, live | partial |
 | Textarea | rows(), cols(), autosize() | Textarea(rows) only | partial |
 | Select (static options) | options(array\|Closure), default() | options(map\|list\|pairs), default() | full |
-| Select searchable/async | searchable(), getSearchResultsUsing(), getOptionLabelUsing() | none | missing |
-| Select multiple() | multiple() array state | none | missing |
-| Select relationship() | relationship(name, titleAttribute, modifyQueryUsing) | none | missing |
+| Select searchable/async | searchable(), getSearchResultsUsing(), getOptionLabelUsing() | searchable() combobox with client-side filtering; optionsUrl() async contract (read-only ?search= GET returning {value,label} pairs, min-chars 1, searchDebounce() 1000ms default, optionsLimit() 50 default); getSearchResultsUsing()/getOptionLabelUsing()/getOptionLabelsUsing() on resource-owned schemas via the resource options route; searchable(['cols']) multi-column search, searchLabels()/searchValues(), allowHtml() deferred | partial |
+| Select multiple() | multiple() array state | multiple() array state per the ADR-0027 compound contract, chips combobox (per-chip remove, Backspace, suggestion-only Enter), list default guarded | full |
+| Select relationship() | relationship(name, titleAttribute, modifyQueryUsing) | relationship(name, titleAttribute, ?modifyQueryUsing) preloaded at serialization through Form::model()/table model context, optionsLimit() cap with the selectedOptions edit-value guarantee, auto async endpoint when searchable on a resource; preload() as a lazy/eager switch not shipped (preload is by construction) | partial |
 | Select createOptionForm() | nested sub-form modal to create a related record | none | missing |
 | Checkbox | inline(), accepted() | Checkbox (basic) | partial |
 | Toggle | onIcon/offIcon, onColor/offColor | Toggle (basic) | partial |

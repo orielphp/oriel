@@ -20,7 +20,7 @@ final class SelectOptionsController
 {
     public function __invoke(Request $request): JsonResponse
     {
-        /** @var class-string<resource>|null $resource */
+        /** @var class-string<\Oriel\Oriel\Resources\Resource>|null $resource */
         $resource = $request->route('resource');
 
         abort_unless(is_string($resource) && is_subclass_of($resource, Resource::class), 404);
