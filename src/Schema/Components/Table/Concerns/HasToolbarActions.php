@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\BulkAction;
 
 /**
  * The toolbar actions (ADR-0019 D1), following Filament v5's toolbarActions
@@ -31,7 +32,7 @@ trait HasToolbarActions
     public function toolbarActions(array $actions): static
     {
         foreach ($actions as $action) {
-            $this->assertNoPlaceholder($action->toNode());
+            $this->assertNoPlaceholder($action);
         }
 
         $this->toolbarActions = array_values($actions);
@@ -56,14 +57,18 @@ trait HasToolbarActions
     /**
      * Whether the toolbar carries at least one bulk action, at the top level or
      * inside a group. This is what makes the table selectable and pulls the
-     * selection chrome onto the wire (ADR-0019 D2), so it is detected on the
-     * serialized node, where a grouped bulk action reads identically to a flat
-     * one.
+     * selection chrome onto the wire (ADR-0019 D2). Detected on the builders
+     * rather than serialized nodes, so detection never forces a modal schema to
+     * serialize (ADR-0031 D6).
      */
     private function hasBulkAction(): bool
     {
         foreach ($this->toolbarActions as $action) {
-            if ($this->nodeHasBulkAction($action->toNode())) {
+            if ($action instanceof BulkAction) {
+                return true;
+            }
+
+            if ($action instanceof ActionGroup && $action->containsBulkAction()) {
                 return true;
             }
         }
@@ -72,58 +77,16 @@ trait HasToolbarActions
     }
 
     /**
-     * @param  array<string, mixed>  $node
+     * Rejects a placeholder in a toolbar action's url, action, or string
+     * prefill (ADR-0019 D1), recursing through a group's actions (ADR-0015
+     * D5). A toolbar action has no single row, so any {token} is a
+     * construction time error rather than a broken link at render. The
+     * candidates are read from the builders rather than a serialized node
+     * (ADR-0031 D6).
      */
-    private function nodeHasBulkAction(array $node): bool
+    private function assertNoPlaceholder(Action|ActionGroup $action): void
     {
-        if (($node['type'] ?? null) === 'bulk-action') {
-            return true;
-        }
-
-        /** @var list<array<string, mixed>> $children */
-        $children = $node['children'] ?? [];
-
-        foreach ($children as $child) {
-            if ($this->nodeHasBulkAction($child)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Rejects a placeholder in a toolbar action's url, action, or modal prefill
-     * (ADR-0019 D1), recursing through a group's children (ADR-0015 D5). A
-     * toolbar action has no single row, so any {token} is a construction time
-     * error rather than a broken link at render.
-     *
-     * @param  array<string, mixed>  $node
-     */
-    private function assertNoPlaceholder(array $node): void
-    {
-        /** @var array<string, mixed> $props */
-        $props = $node['props'] ?? [];
-
-        $candidates = [];
-
-        foreach (['url', 'action'] as $key) {
-            if (is_string($props[$key] ?? null)) {
-                $candidates[] = $props[$key];
-            }
-        }
-
-        $modal = $props['modal'] ?? null;
-
-        if (is_object($modal)) {
-            $prefill = ((array) $modal)['prefill'] ?? null;
-
-            if (is_string($prefill)) {
-                $candidates[] = $prefill;
-            }
-        }
-
-        foreach ($candidates as $value) {
+        foreach ($action->placeholderCandidates() as $value) {
             if (preg_match('/\{(\w+)\}/', $value, $matches) === 1) {
                 throw new InvalidArgumentException(sprintf(
                     'A toolbar action acts on the whole table or a selection, not a single row, so it cannot use the {%s} placeholder in "%s".',
@@ -131,13 +94,6 @@ trait HasToolbarActions
                     $value,
                 ));
             }
-        }
-
-        /** @var list<array<string, mixed>> $children */
-        $children = $node['children'] ?? [];
-
-        foreach ($children as $child) {
-            $this->assertNoPlaceholder($child);
         }
     }
 }

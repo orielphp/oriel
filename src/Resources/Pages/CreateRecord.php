@@ -43,6 +43,9 @@ class CreateRecord extends Page
                 ->submitLabel((string) trans('oriel::resources.create_submit')),
         );
 
+        // Model context and async option URLs (ADR-0031 D6, D2).
+        $resource::prepareForm($form);
+
         return [
             Heading::make($this->getTitle())->level(1),
             $form,

@@ -62,6 +62,21 @@ trait HasFilters
     }
 
     /**
+     * Whether any filter renders the combobox control (ADR-0031 D7), which is
+     * what gates the filter combobox chrome in the translations bag.
+     */
+    private function hasSearchableFilter(): bool
+    {
+        foreach ($this->filters as $filter) {
+            if ($filter instanceof SelectFilter && $filter->isSearchable()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The registration-time guards (ADR-0030): a base filter requires its query
      * closure, a multiple() select rejects option values containing the comma
      * the URL convention reserves, and relationship() excludes declared

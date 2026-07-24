@@ -235,6 +235,35 @@ class Action extends Component
     }
 
     /**
+     * The raw string values the table registration guards scan for {token}
+     * placeholders (ADR-0012 D4, ADR-0019 D1): url, action, and a string
+     * prefill. Read from the builder rather than a serialized node so
+     * registering an action never forces its schema to serialize (a
+     * relationship select has no model context yet, ADR-0031 D6). A closure
+     * value resolves once at serialization per ADR-0017 and is not scanned.
+     *
+     * @return list<string>
+     */
+    public function placeholderCandidates(): array
+    {
+        $candidates = [];
+
+        foreach (['url', 'action'] as $key) {
+            $value = $this->propValue($key);
+
+            if (is_string($value)) {
+                $candidates[] = $value;
+            }
+        }
+
+        if (is_string($this->prefill)) {
+            $candidates[] = $this->prefill;
+        }
+
+        return $candidates;
+    }
+
+    /**
      * Assembles the modal chrome and the confirm marker (ADR-0018 D8). The
      * "modal" prop is emitted whenever the action opens a modal that carries
      * chrome. For a confirmation its heading and its submit and cancel labels

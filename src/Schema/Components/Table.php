@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanPaginateRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanSearchRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanSortRecords;
@@ -20,6 +21,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasQuery;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordActions;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordUrl;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasToolbarActions;
+use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
 use Oriel\Oriel\Schema\Filters\BaseFilter;
 
 /**
@@ -48,6 +50,7 @@ final class Table extends Component
     use CanPaginateRecords;
     use CanSearchRecords;
     use CanSortRecords;
+    use FindsSelectFields;
     use HasColumns;
     use HasEmptyState;
     use HasFilters;
@@ -87,6 +90,16 @@ final class Table extends Component
     {
         if ($this->columns === []) {
             throw new InvalidArgumentException('A table requires at least one column.');
+        }
+
+        // Relationship selects inside action schemas resolve against the
+        // table's query model (ADR-0031 D6), exactly as prepareFilters() hands
+        // the model to relationship filters. A records() table offers no
+        // model, so such a field fails loudly inside its own resolution.
+        if ($this->query !== null) {
+            foreach ($this->actionSchemaSelects() as $select) {
+                $select->resolveUsingModel($this->query->getModel()::class);
+            }
         }
 
         if ($this->defaultSortColumn !== null && ! $this->hasColumn($this->defaultSortColumn)) {
@@ -248,6 +261,16 @@ final class Table extends Component
             // a deferFilters(false) table renders no Apply and omits the key.
             if ($this->isDeferredFilters()) {
                 $translations['filtersApply'] = $this->chrome('tables.filters_apply');
+            }
+
+            // The combobox chrome rides a searchable or async filter only
+            // (ADR-0031 D7/D8), reusing the form-side keys, so a table without
+            // one stays byte-identical.
+            if ($this->hasSearchableFilter()) {
+                $translations['filterSearchPrompt'] = $this->chrome('forms.select_search_prompt');
+                $translations['filterLoading'] = $this->chrome('forms.select_loading');
+                $translations['filterNoResults'] = $this->chrome('forms.select_no_results');
+                $translations['filterNoOptions'] = $this->chrome('forms.select_no_options');
             }
         }
 
@@ -531,5 +554,47 @@ final class Table extends Component
         }
 
         return $this->withRecordUrl($row, $model);
+    }
+
+    /**
+     * Every Select inside the table's action schemas (record and toolbar
+     * alike, groups included), the surface the ADR-0031 async plumbing walks.
+     *
+     * @return list<Select>
+     */
+    private function actionSchemaSelects(): array
+    {
+        return $this->selectFieldsIn([...$this->recordActions, ...$this->toolbarActions]);
+    }
+
+    /**
+     * Injects the resource options route URL (ADR-0031 D2) into every
+     * async-search select in an action schema that carries no explicit
+     * optionsUrl. Resource::getTable() calls this; an app wiring its own
+     * route uses optionsUrl() directly.
+     *
+     * @param  callable(string): string  $urlFor
+     */
+    public function prepareAsyncOptionUrls(callable $urlFor): static
+    {
+        $this->injectAsyncOptionUrls($this->actionSchemaSelects(), $urlFor);
+
+        return $this;
+    }
+
+    /**
+     * The async-search select the resource options route was asked for
+     * (ADR-0031 D2), or null so the route 404s. Hands the table's query model
+     * to the field first, since the built-in relationship search needs it.
+     */
+    public function findAsyncSelect(string $name): ?Select
+    {
+        if ($this->query !== null) {
+            foreach ($this->actionSchemaSelects() as $select) {
+                $select->resolveUsingModel($this->query->getModel()::class);
+            }
+        }
+
+        return $this->asyncSelectNamed($this->actionSchemaSelects(), $name);
     }
 }

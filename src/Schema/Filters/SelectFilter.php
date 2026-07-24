@@ -28,6 +28,10 @@ final class SelectFilter extends BaseFilter
 
     private bool $multiple = false;
 
+    private bool $searchable = false;
+
+    private string|Closure|null $optionsUrl = null;
+
     private ?string $relationshipName = null;
 
     private ?string $relationshipTitleAttribute = null;
@@ -92,6 +96,43 @@ final class SelectFilter extends BaseFilter
         $this->modifyRelationshipQueryUsing = $modifyQueryUsing;
 
         return $this;
+    }
+
+    /**
+     * Renders the popover control as a combobox with a filter input
+     * (ADR-0031 D7, cashing the ADR-0030 deferral): the declared or
+     * relationship-preloaded options filter client-side.
+     */
+    public function searchable(bool $condition = true): self
+    {
+        $this->searchable = $condition;
+
+        return $this;
+    }
+
+    /**
+     * The async options contract on the filter (ADR-0031 D7): the same
+     * read-only GET returning pairs the form-side select uses. A filter with
+     * an endpoint has no complete declared-options whitelist, so its values
+     * apply as bound query parameters without the membership check — SQL-safe
+     * by binding, and semantically safe for a relationship filter, where an
+     * unknown key matches nothing through whereHas.
+     */
+    public function optionsUrl(string|Closure $url): self
+    {
+        $this->optionsUrl = $url;
+
+        return $this;
+    }
+
+    public function hasAsyncOptions(): bool
+    {
+        return $this->optionsUrl !== null;
+    }
+
+    public function isSearchable(): bool
+    {
+        return $this->searchable || $this->optionsUrl !== null;
     }
 
     public function column(): string
@@ -182,8 +223,15 @@ final class SelectFilter extends BaseFilter
 
     public function parseValue(string $raw): mixed
     {
+        // An async filter opted out of the membership whitelist (ADR-0031
+        // D7): its declared options are incomplete by design, so values apply
+        // as bound parameters.
+        $accepts = $this->optionsUrl !== null
+            ? fn (string $value): bool => true
+            : fn (string $value): bool => $this->hasOption($value);
+
         if (! $this->multiple) {
-            return $this->hasOption($raw) ? $raw : null;
+            return $accepts($raw) ? $raw : null;
         }
 
         // The spatie comma convention (ADR-0030 D2): unknown members drop, the
@@ -191,7 +239,7 @@ final class SelectFilter extends BaseFilter
         $members = [];
 
         foreach (explode(',', $raw) as $member) {
-            if ($member !== '' && $this->hasOption($member) && ! in_array($member, $members, true)) {
+            if ($member !== '' && $accepts($member) && ! in_array($member, $members, true)) {
                 $members[] = $member;
             }
         }
@@ -201,11 +249,17 @@ final class SelectFilter extends BaseFilter
 
     public function defaultValue(): mixed
     {
+        // The async whitelist opt-out (ADR-0031 D7) applies to a declared
+        // default exactly as it does to a request value.
+        $accepts = $this->optionsUrl !== null
+            ? static fn (string $value): bool => true
+            : fn (string $value): bool => $this->hasOption($value);
+
         if ($this->multiple) {
             $members = [];
 
             foreach (is_array($this->default) ? $this->default : [] as $member) {
-                if (is_scalar($member) && $this->hasOption((string) $member)) {
+                if (is_scalar($member) && $accepts((string) $member)) {
                     $members[] = (string) $member;
                 }
             }
@@ -213,7 +267,7 @@ final class SelectFilter extends BaseFilter
             return $members === [] ? null : $members;
         }
 
-        return is_scalar($this->default) && $this->hasOption((string) $this->default)
+        return is_scalar($this->default) && $accepts((string) $this->default)
             ? (string) $this->default
             : null;
     }
@@ -252,7 +306,7 @@ final class SelectFilter extends BaseFilter
 
     public function supportsInMemory(): bool
     {
-        return $this->relationshipName === null;
+        return $this->relationshipName === null && $this->optionsUrl === null;
     }
 
     public function matchesRecord(array $record, mixed $value): bool
@@ -286,6 +340,15 @@ final class SelectFilter extends BaseFilter
 
         if ($this->multiple) {
             $wire['multiple'] = true;
+        }
+
+        if ($this->isSearchable()) {
+            $wire['searchable'] = true;
+        }
+
+        if ($this->optionsUrl !== null) {
+            $resolved = $this->evaluate($this->optionsUrl);
+            $wire['optionsUrl'] = is_string($resolved) ? $resolved : '';
         }
 
         return $this->withDefaultMarker($wire);

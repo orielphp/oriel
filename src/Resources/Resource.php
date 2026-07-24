@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Resources;
 
+use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Route;
@@ -91,7 +92,48 @@ abstract class Resource
      */
     public static function getTable(): Table
     {
-        return static::table(Table::make(static::getSlug()));
+        return static::table(Table::make(static::getSlug()))
+            ->prepareAsyncOptionUrls(static::asyncOptionsUrlResolver());
+    }
+
+    /**
+     * Prepares an authored form for serialization (ADR-0031 D6, D2): hands
+     * every relationship select the resource's model, and injects the options
+     * route URL into every async-search select without an explicit
+     * optionsUrl. The Resource pages call this after form() returns.
+     */
+    public static function prepareForm(Form $form): Form
+    {
+        return $form
+            ->model(static::getModel())
+            ->prepareAsyncOptionUrls(static::asyncOptionsUrlResolver());
+    }
+
+    /**
+     * Executes the server-side search for the options route (ADR-0031 D2):
+     * the form's fields first, then the table's action schemas. Null when no
+     * async-search select carries the name, so the route 404s.
+     *
+     * @return list<array{value: mixed, label: mixed}>|null
+     */
+    public static function searchOptions(string $field, string $search): ?array
+    {
+        $form = static::form(Form::make());
+        $form->model(static::getModel());
+
+        $select = $form->findAsyncSelect($field) ?? static::getTable()->findAsyncSelect($field);
+
+        return $select?->searchResults($search);
+    }
+
+    /**
+     * @return Closure(string): string
+     */
+    protected static function asyncOptionsUrlResolver(): Closure
+    {
+        $slug = static::getSlug();
+
+        return static fn (string $field): string => route("{$slug}.options", ['field' => $field], absolute: false);
     }
 
     /**
@@ -204,6 +246,12 @@ abstract class Resource
 
         Route::prefix($prefix ?? $slug)->group(static function () use ($slug, $index, $pages, $resource): void {
             Route::get('/', $index)->name("{$slug}.index")->defaults('resource', $resource);
+
+            // The generic options route (ADR-0031 D2): a read-only GET that
+            // reconstructs the resource's schemas per request and serves an
+            // async select's search results as the ADR-0006 pairs encoding.
+            // Registered before {record}/edit so the literal segment wins.
+            Route::get('/options/{field}', SelectOptionsController::class)->name("{$slug}.options")->defaults('resource', $resource);
 
             if (isset($pages['create'])) {
                 Route::get('/create', $pages['create'])->name("{$slug}.create")->defaults('resource', $resource);
