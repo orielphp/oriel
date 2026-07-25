@@ -14,6 +14,8 @@ Use the context7 MCP first for library documentation (Filament, shadcn-vue, reka
 4. Work directly on `main`. Never create branches. Commit in logical units. Never push.
 5. Features ship with their docs, and doc code snippets stay verified (`tests/DocsSnippetsTest.php`). Any change that closes or moves a Filament parity gap updates the matching row(s) in `docs/filament-parity.md` in the same session. Parity edits are checked by the parser guard (`tests/ParityDashboardTest.php` over `dev/ParityParser.php`): extend the status vocabulary consciously, never accidentally.
 
+6. A feature that depends on middleware Laravel disables under the testing environment (CSRF is the archetype: `PreventRequestForgery::runningUnitTests()`, and Pest's browser server runs the kernel in-process, so BOTH Pest layers are inside the exemption) cannot be proven by either Pest layer. It requires live verification, and the gap is recorded with the feature. Precedent: the ADR-0033 cell edit shipped green while 419ing on every real click, alongside the presence-versus-geometry precedent in rule 3.
+
 (Rules 2 CLI-vendoring and 3 visual self-verify live in the renderer and playground repos; they do not apply here.)
 
 ## Checkpoint protocol and breaking changes (2026-07-17, protocol v3)

@@ -217,6 +217,16 @@ The `oriel` key carries notifications and effects **inline**. A notification nor
 
 **What this costs.** Nothing else on the page refreshes. A column derived from the edited value, or an `updated_at`, stays as it was until the next real navigation. That is the trade for not re-running the table's query on every keystroke-sized change; when you need the whole row to move, use a row action, which is an ordinary visit.
 
+### The endpoint is an ordinary web route
+
+Not navigating is not the same as not being Inertia. The edit route is a plain route in your `web` group, and the renderer sends it exactly what an Inertia visit sends: session cookies, `X-Requested-With`, and the CSRF credential (Inertia's HTTP client reads the `XSRF-TOKEN` cookie, URL-decodes it, and sends it as `X-XSRF-TOKEN`). Because the request goes through `http.getClient()`, a host that reconfigures the client, whether with different XSRF names or a custom adapter, reconfigures the cell edit with it.
+
+So the endpoint needs nothing special from you. It does **not** need a `csrf-token` meta tag in your layout, and it does not need any renderer-specific host setup.
+
+> **Do not add the route to CSRF's `$except` (or `validateCsrfTokens(except: ...)`).** If an edit ever answers 419, the token is missing or stale; exempting the route makes the symptom disappear by removing the protection, and this is the wrong route to remove it from. It mutates a record from an authenticated session, which is precisely the shape CSRF exists to protect: any page on the internet could then flip your users' switches for them. Fix the credential instead. Check that the session cookie is reaching the request (same origin, not a blocked third-party context) and that the `XSRF-TOKEN` cookie exists on the response that rendered the page.
+
+A 419 is treated as its own outcome, distinct from a rejected value: the cell rolls back and the reader is told the session expired and to reload, rather than being shown a validation message for a value that was never examined. The string is the `tables.edit_expired` translation.
+
 ### Commit and revert
 
 A toggle and a select commit the moment they change. A text input commits **on blur and on Enter**, with no debounce, which is exactly what Filament does (its input is bound with Alpine's `x-model.lazy`, so its state only moves on the native change event). Pressing **Escape** abandons an uncommitted edit and restores the previous value.

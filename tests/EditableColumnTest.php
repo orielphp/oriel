@@ -145,6 +145,24 @@ it('keeps formatStateUsing governing what a text input cell shows', function ():
     expect($column->serializeCell('ada'))->toBe(['value' => 'ADA']);
 });
 
+// ---- C1: the editable chrome, including the 419 message ----
+
+it('emits the editable chrome, expiry message included, only for an editable table', function (): void {
+    $plain = Table::make('tasks')
+        ->columns([TextColumn::make('name')])
+        ->records([])
+        ->toNode()['props']['translations'];
+
+    $editable = Table::make('tasks')
+        ->columns([ToggleColumn::make('done')->updateStateUsing('/cell')])
+        ->records([])
+        ->toNode()['props']['translations'];
+
+    expect($plain)->not->toHaveKey('editExpired')
+        ->and($editable['editExpired'])->toBe('Your session has expired. Reload the page and try again.')
+        ->and($editable)->toHaveKeys(['editCell', 'editSaving', 'editFailed']);
+});
+
 // ---- D2b: validation authority, server side only ----
 
 it('never serializes the declared rules', function (): void {
