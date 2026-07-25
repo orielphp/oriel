@@ -34,6 +34,16 @@ class OrielServiceProvider extends PackageServiceProvider
      * it is a no-op when Inertia is absent and the APIs are simply unused. The
      * shared prop is one merged bag; new channels are added here rather than in a
      * second share() call, which would replace this one by key.
+     *
+     * The bag is wrapped in Inertia::always() (ADR-0035 N2a), which corrects
+     * ADR-0021 D5. A partial reload filters shared props exactly like page props,
+     * so on an only:['envelope'] visit this prop was dropped AND the flash aged
+     * out on that same request: a notification raised just before a sort or a
+     * filter was destroyed, not delayed. D5 reasoned the loss window away rather
+     * than testing it. always() bypasses partial filtering, so the bag rides
+     * every response and a notification can never be eaten by a scoped visit.
+     * The cost is this closure on every table state change: reading two session
+     * keys and resolving a handful of translations, with no queries.
      */
     public function packageBooted(): void
     {
@@ -41,7 +51,7 @@ class OrielServiceProvider extends PackageServiceProvider
             return;
         }
 
-        Inertia::share('oriel', fn (): array => [
+        Inertia::share('oriel', Inertia::always(fn (): array => [
             'notifications' => Notification::flashed(),
             'effects' => Effect::flashed(),
             'modals' => [
@@ -50,6 +60,15 @@ class OrielServiceProvider extends PackageServiceProvider
                 'fetchError' => trans('oriel::modals.fetch_error'),
                 'fetchRetry' => trans('oriel::modals.fetch_retry'),
             ],
-        ]);
+            'toasts' => [
+                'container' => trans('oriel::notifications.container'),
+            ],
+            // The Part B non-visit failure vocabulary, shared once and read by
+            // all three non-visit calls rather than restated per surface.
+            'errors' => [
+                'expired' => trans('oriel::notifications.expired'),
+                'throttled' => trans('oriel::notifications.throttled'),
+            ],
+        ]));
     }
 }

@@ -37,6 +37,10 @@ class TestCase extends Orchestra
     {
         config()->set('database.default', 'testing');
 
+        // The flash-channel tests (ADR-0035 N2) drive real requests through the
+        // web middleware group, which encrypts cookies, so Testbench needs a key.
+        config()->set('app.key', 'base64:'.base64_encode(random_bytes(32)));
+
         /*
          foreach (\Illuminate\Support\Facades\File::allFiles(__DIR__ . '/../database/migrations') as $migration) {
             (include $migration->getRealPath())->up();

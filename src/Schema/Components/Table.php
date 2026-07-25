@@ -324,6 +324,13 @@ final class Table extends Component
             $translations['editCell'] = $this->chrome('tables.edit_cell');
             $translations['editSaving'] = $this->chrome('tables.edit_saving');
             $translations['editFailed'] = $this->chrome('tables.edit_failed');
+            // editExpired stays table-scoped, and ADR-0035 Part B records why.
+            // The expired message is one contract across all three non-visit
+            // calls, and the shared bag now carries it for the prefill fetch and
+            // the options fetch; moving the cell edit's copy would mutate a
+            // frozen fixture and break a shipped translation key for a purely
+            // cosmetic gain, so the surface keeps its own string, with the same
+            // wording, and the shared pair is the contract from here on.
             $translations['editExpired'] = $this->chrome('tables.edit_expired');
         }
 

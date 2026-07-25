@@ -49,7 +49,10 @@ return [
     'edit_failed' => 'Could not save :label',
     // The 419 message (ADR-0033 amendment, 2026-07-25). An expired session is
     // not a rejected value: the edit never reached the application, so there
-    // is nothing to correct and repeating it cannot help.
+    // is nothing to correct and repeating it cannot help. This stays
+    // table-scoped while the shared oriel.errors pair (ADR-0035 Part B) serves
+    // the other two non-visit calls; the wording is the same, and Part B
+    // records the residue.
     'edit_expired' => 'Your session has expired. Reload the page and try again.',
     // The ADR-0034 footer summary region. summary names the region itself; the
     // two headings label the rows and are resolved server side onto the wire,

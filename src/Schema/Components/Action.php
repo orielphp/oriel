@@ -36,6 +36,8 @@ class Action extends Component
 
     private bool $keepOpen = false;
 
+    private ?string $variant = null;
+
     private ?PlaceholderScope $placeholderScope = null;
 
     /**
@@ -230,6 +232,60 @@ class Action extends Component
         return $this;
     }
 
+    /**
+     * Renders as a solid button, Filament's `button()` (ADR-0035 N3c). The wire
+     * key is emitted only when an author is explicit, so every action that has
+     * ever shipped keeps its context's own default: a button on a page or a row,
+     * a link inside a toast, which is where v5 applies its own LINK default.
+     */
+    public function button(): static
+    {
+        $this->variant = 'button';
+
+        return $this;
+    }
+
+    /**
+     * Renders as a text link, Filament's `link()`.
+     */
+    public function link(): static
+    {
+        $this->variant = 'link';
+
+        return $this;
+    }
+
+    /**
+     * Whether this action opens a modal form, which a notification refuses to
+     * carry (ADR-0035 N3a). Read from the builder rather than a serialized node
+     * so the guard never forces a schema to serialize early.
+     */
+    public function opensFormModal(): bool
+    {
+        return $this->hasForm;
+    }
+
+    /**
+     * The node as a notification carries it: the ordinary node, plus the
+     * variant resolved to a concrete value rather than left to context. A toast
+     * is the context that has no button default, so the default is applied here
+     * exactly as v5's HasActions::getActions() stamps defaultView(LINK_VIEW)
+     * on its way out (ADR-0035 N3c).
+     *
+     * @return array<string, mixed>
+     */
+    public function toNotificationNode(): array
+    {
+        $node = $this->toNode();
+
+        /** @var array<string, mixed> $props */
+        $props = $node['props'] ?? [];
+        $props['variant'] = $this->variant ?? 'link';
+        $node['props'] = $props;
+
+        return $node;
+    }
+
     private function setModal(string $key, string $value): static
     {
         $this->modal[$key] = $value;
@@ -350,6 +406,10 @@ class Action extends Component
 
         if ($this->keepOpen) {
             $chrome['keepOpen'] = true;
+        }
+
+        if ($this->variant !== null) {
+            $props['variant'] = $this->variant;
         }
 
         $this->assertResolvedPlaceholders($props, $chrome);
