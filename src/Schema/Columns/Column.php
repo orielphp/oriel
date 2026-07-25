@@ -316,7 +316,7 @@ abstract class Column
      * combination at construction rather than discarding something the author
      * explicitly wrote.
      */
-    private function guardExclusiveCellBehaviour(): void
+    protected function guardExclusiveCellBehaviour(): void
     {
         if ($this->url !== null && $this->action !== null) {
             throw new InvalidArgumentException(sprintf(

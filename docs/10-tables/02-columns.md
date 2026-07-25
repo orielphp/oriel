@@ -172,6 +172,28 @@ ImageColumn::make('avatar')
     ->alt(fn ($record) => $record->name)
 ```
 
+## Colour columns
+
+`ColorColumn` renders a colour value as a swatch. It is the one column whose whole content is non textual, which makes its accessible name load bearing rather than decorative.
+
+```php
+use Oriel\Oriel\Schema\Columns\ColorColumn;
+
+ColorColumn::make('colour')
+    ->label('Colour')
+    ->alt(fn ($state) => 'Brand colour, '.$state)
+    ->copyable()
+    ->copyMessage('Copied the colour')
+```
+
+Two things here differ from Filament on purpose, and both are corrections rather than additions.
+
+The swatch always has an accessible name. Filament's colour swatch is a bare coloured element with no `aria-label`, no `title`, and no visually hidden text, so assistive technology has nothing to announce. Oriel's cell always carries a name: the colour value by default, or whatever `alt()` resolves, as a static string or a per record closure. `alt()` is the same method name `ImageColumn` uses, because it is the same idea.
+
+The swatch always has a ring. Filament draws none, which means a white swatch is invisible on a light table and a near black one is invisible in dark. The renderer outlines every swatch with the border token so it reads in both modes.
+
+`copyable()` makes the swatch a button that copies the colour value, with `copyMessage()` setting the confirmation. Two consequences worth knowing. The clipboard needs a secure context, so over plain `http` the copy cannot succeed; the renderer reports that rather than doing nothing, because a click that silently fails is worse than one that says why. And a copyable swatch is interactive, so it stops being eligible to carry the table's `recordUrl()` row link, exactly as a column with its own `url()` does; declaring both `copyable()` and `url()` on one column is refused at construction.
+
 ## Editable columns
 
 Three column types let a reader change a value without leaving the table: `ToggleColumn`, `SelectColumn`, and `TextInputColumn`. All three follow Filament's names.
@@ -220,6 +242,12 @@ The `oriel` key carries notifications and effects **inline**. A notification nor
 ### The endpoint is an ordinary web route
 
 Not navigating is not the same as not being Inertia. The edit route is a plain route in your `web` group, and the renderer sends it exactly what an Inertia visit sends: session cookies, `X-Requested-With`, and the CSRF credential (Inertia's HTTP client reads the `XSRF-TOKEN` cookie, URL-decodes it, and sends it as `X-XSRF-TOKEN`). Because the request goes through `http.getClient()`, a host that reconfigures the client, whether with different XSRF names or a custom adapter, reconfigures the cell edit with it.
+
+Two things follow from that, both worth knowing before you debug a 419.
+
+The renderer sends the token regardless of whether the host needs it. Laravel's forgery middleware can satisfy itself from the request's origin instead of the token (a same-origin `Sec-Fetch-Site` short-circuits the check on hosts where that applies), which means an edit can succeed on one deployment through the origin check and fail on another through a missing token, with nothing in the application differing between them. Oriel does not rely on the origin check ever being there, and neither should you: the token is what makes the request valid.
+
+And `http.getClient()` governs more than this one endpoint. ALL THREE of Oriel's non-visit calls ride it: the modal prefill GET, the async select options GET, and this cell edit PATCH. A host that reconfigures Inertia's HTTP client, its XSRF cookie and header names, its adapter, its base URL, its interceptors, reconfigures all three at once. If one of them breaks in a way that smells like transport rather than logic, check the other two before suspecting the feature.
 
 So the endpoint needs nothing special from you. It does **not** need a `csrf-token` meta tag in your layout, and it does not need any renderer-specific host setup.
 

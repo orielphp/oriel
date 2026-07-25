@@ -97,3 +97,10 @@ it('stops being record-link eligible once it is copyable', function () {
     // inside the row's navigating anchor makes both unusable.
     expect(ColorColumn::make('hex')->copyable()->isRecordLinkEligible())->toBeFalse();
 });
+
+it('refuses a copyable swatch that also links or acts, in either order', function () {
+    expect(fn () => ColorColumn::make('hex')->copyable()->url('/palette/{key}'))
+        ->toThrow(InvalidArgumentException::class, 'already the cell\'s click target')
+        ->and(fn () => ColorColumn::make('hex')->url('/palette/{key}')->copyable())
+        ->toThrow(InvalidArgumentException::class, 'already the cell\'s click target');
+});
