@@ -47,6 +47,10 @@ return [
     'edit_cell' => ':label for :record',
     'edit_saving' => 'Saving',
     'edit_failed' => 'Could not save :label',
+    // The 419 message (ADR-0033 amendment, 2026-07-25). An expired session is
+    // not a rejected value: the edit never reached the application, so there
+    // is nothing to correct and repeating it cannot help.
+    'edit_expired' => 'Your session has expired. Reload the page and try again.',
     'edit_column_not_editable' => 'The column ":column" is not editable.',
     'edit_value_not_allowed' => 'That value is not one of the available options.',
 ];

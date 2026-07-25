@@ -125,7 +125,8 @@
             "paginationSummary": "Showing :first to :last of :total results",
             "editCell": ":label for :record",
             "editSaving": "Saving",
-            "editFailed": "Could not save :label"
+            "editFailed": "Could not save :label",
+            "editExpired": "Your session has expired. Reload the page and try again."
         }
     }
 }

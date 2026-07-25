@@ -295,6 +295,7 @@ final class Table extends Component
             $translations['editCell'] = $this->chrome('tables.edit_cell');
             $translations['editSaving'] = $this->chrome('tables.edit_saving');
             $translations['editFailed'] = $this->chrome('tables.edit_failed');
+            $translations['editExpired'] = $this->chrome('tables.edit_expired');
         }
 
         // The column manager chrome (ADR-0025) rides a toggleable column: the
