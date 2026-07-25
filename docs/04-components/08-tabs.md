@@ -76,7 +76,7 @@ Icon names come from the renderer's registry. An unregistered name renders nothi
 
 ## Presentation
 
-`contained(false)` drops the bordered surface the panels sit on. `vertical()` puts the tab list beside the panels instead of above them, which also switches the keyboard navigation to the up and down arrows. `scrollable(false)` lets an overflowing tab list wrap onto a second line instead of scrolling sideways. A scrolling list carries no visible scrollbar, because the list is a single row of fixed height and a scrollbar would take half of it; it scrolls with the wheel, the trackpad, and the arrow keys, which move between tabs and bring each one into view.
+`contained(false)` drops the bordered surface the panels sit on. `vertical()` puts the tab list beside the panels instead of above them, which also switches the keyboard navigation to the up and down arrows. `scrollable(false)` lets an overflowing tab list wrap onto a second line instead of scrolling sideways. This is where Oriel diverges from Filament: v5's `scrollable(false)` measures each tab and collapses the ones that overflow into an ellipsis "more" dropdown, rather than wrapping. Both keep every tab reachable, and the scrolling default behaves identically in both; only the non-scrolling overflow treatment differs. A scrolling list carries no visible scrollbar, because the list is a single row of fixed height and a scrollbar would take half of it; it scrolls with the wheel, the trackpad, and the arrow keys, which move between tabs and bring each one into view.
 
 ```php
 use Oriel\Oriel\Schema\Components\Tabs;

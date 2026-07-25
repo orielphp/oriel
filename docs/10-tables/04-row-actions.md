@@ -117,8 +117,10 @@ Table::make('members')
     ])
 ```
 
-A row's own `recordUrl()` and its row actions coexist: clicking a row action button, including opening the kebab menu, fires that action rather than navigating the row, so the two never conflict. A row this is set on gains a reserved `_url` key alongside its `_key` on the wire; a row it resolved to nothing for carries neither more nor less than it always did.
+A row's own `recordUrl()` and its row actions coexist: clicking a row action button, including opening the kebab menu, fires that action rather than navigating the row, so the two never conflict. The same guard covers an [editable cell](02-columns.md#editable-columns): clicking a switch, a select, or an input never navigates the row. A row this is set on gains a reserved `_url` key alongside its `_key` on the wire; a row it resolved to nothing for carries neither more nor less than it always did.
 
-Design rationale: [ADR-0012 Table interaction v2](../adr/0012-tables-search-filters-row-actions.md), [ADR-0008 Actions](../adr/0008-actions.md), [ADR-0015 Action groups](../adr/0015-action-groups.md), and [ADR-0017 Serialization-time closures](../adr/0017-serialization-time-closures.md).
+Which cell carries the row's actual link is decided by [anchor precedence](02-columns.md#anchor-precedence). A column with its own `url()` or `action()`, and any editable column, is skipped, because a link or a control nested inside the row's own link is invalid markup.
 
-Related pages: [Actions](../06-actions.md), [Searching and filtering](03-searching-and-filtering.md), [Tables getting started](01-getting-started.md), [Closures](../13-closures.md).
+Design rationale: [ADR-0012 Table interaction v2](../adr/0012-tables-search-filters-row-actions.md), [ADR-0008 Actions](../adr/0008-actions.md), [ADR-0015 Action groups](../adr/0015-action-groups.md), [ADR-0017 Serialization-time closures](../adr/0017-serialization-time-closures.md), and [ADR-0033 Editable columns and cell links](../adr/0033-editable-columns-and-cell-links.md).
+
+Related pages: [Actions](../06-actions.md), [Columns](02-columns.md), [Searching and filtering](03-searching-and-filtering.md), [Tables getting started](01-getting-started.md), [Closures](../13-closures.md).
