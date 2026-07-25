@@ -146,7 +146,7 @@ function fixtureBuilders(): array
             ->contained(false)
             ->tabs([
                 Tab::make('Profile')
-                    ->icon('user')
+                    ->icon('circle-check')
                     ->schema([
                         Text::make('Your name and how we contact you.'),
                     ]),
@@ -154,12 +154,12 @@ function fixtureBuilders(): array
                     ->columns(1)
                     ->badge(3)
                     ->badgeColor('warning')
-                    ->badgeIcon('bell')
+                    ->badgeIcon('circle-alert')
                     ->schema([
                         Toggle::make('weekly_digest')->label('Weekly digest'),
                     ]),
                 Tab::make('Danger zone')
-                    ->icon('triangle-alert')
+                    ->icon('circle-x')
                     ->iconPosition('after')
                     ->schema([
                         Text::make('Deleting your account cannot be undone.'),

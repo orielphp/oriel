@@ -14,7 +14,7 @@
             "key": "profile",
             "props": {
                 "label": "Profile",
-                "icon": "user"
+                "icon": "circle-check"
             },
             "children": [
                 {
@@ -34,7 +34,7 @@
                 "badge": {
                     "label": "3",
                     "color": "warning",
-                    "icon": "bell"
+                    "icon": "circle-alert"
                 }
             },
             "children": [
@@ -52,7 +52,7 @@
             "key": "danger-zone",
             "props": {
                 "label": "Danger zone",
-                "icon": "triangle-alert",
+                "icon": "circle-x",
                 "iconPosition": "after"
             },
             "children": [
