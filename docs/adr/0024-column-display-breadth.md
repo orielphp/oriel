@@ -66,6 +66,14 @@ The table gains the display breadth that separated Oriel from Filament on every 
 
 The residue is the set of divergences from Filament, each recorded: truncation and tooltip are presentation concerns owned by the renderer rather than the serializer; the icon set is lucide rather than Heroicons, losing the outline and solid distinction; and alternative text is required rather than optional, which is stricter than Filament by design because the axe gate demands it. The parity report rows move from missing and partial to full and partial as shipped.
 
+## Amendment (2026-07-25): a column header follows its column's alignment
+
+D4 put `alignment()` on the body cells and stopped there, which was wrong and stayed invisible until the ADR-0034 footer landed underneath. An `alignEnd()` column then painted a right-aligned number in every row and a right-aligned total in the footer, under a header label still hanging off the left edge: the one element in the column pointing the other way. Presence assertions and axe both pass on that, which is the rule 3(c) defect class exactly.
+
+Filament v5 aligns the header with the column, verified live in `packages/tables/resources/css/header-cell.css`: `fi-align-end` sets `text-end` on the header cell and `justify-end` on its sort button, `fi-align-center` sets `text-center` and `justify-center`, and the same pairs exist for every member of the alignment vocabulary. The renderer now does the same. The header cell takes the column's alignment classes, its content row switches from `inline-flex` to a full-width `flex` with `justify-end` or `justify-center` for a non-start alignment so the sort button's own justification decides where the label sits, and the sort button's `-ml-1` becomes `-mx-2`, cancelling its `px-2` on both sides so the label's text box lands on the cell's padding edge whichever direction the column is aligned. That last part also corrects a smaller pre-existing 4px inset on every start-aligned sortable header.
+
+Nothing changes on the wire: `alignment()` already emitted `align`, and the parity row for it was already full, because the gap was in the renderer rather than the vocabulary. The regression net is two computed-geometry browser assertions on the projects table (rule 3(c)): for `budget`, the painted text boxes of the header, the body cell, and the summary cell share a right edge, and that edge is the cell's own padding edge; for `is_featured`, whose header label nearly fills its narrow column so a painted centre cannot discriminate, the header cell's resolved `text-align` must match its body cell's, with the painted centres confirming the label and the switch line up.
+
 ## Deferred
 
 - `ColorColumn`, a color swatch cell, a small additive column deferred only for scope.
