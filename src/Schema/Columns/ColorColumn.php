@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Columns;
 
 use Closure;
+use InvalidArgumentException;
 
 /**
  * A column that renders a colour value as a swatch (ADR-0034 C1).
@@ -77,7 +78,32 @@ final class ColorColumn extends Column
     {
         $this->copyable = $condition;
 
+        $this->guardExclusiveCellBehaviour();
+
         return $this;
+    }
+
+    /**
+     * A cell does one thing when clicked (ADR-0033 L2), and a copyable swatch is
+     * that one thing. Rejected in either declaration order, because the base
+     * setters call this hook too, so copyable()->url() and url()->copyable() both
+     * fail rather than one of them silently winning.
+     *
+     * This guard is now load bearing for the L1 no-nested-anchor guarantee: the
+     * predicate keeps a copyable swatch off the row anchor, the single wrapper
+     * site in OrielTable keeps the cell's own wrappers exclusive, and this stops
+     * a copy button being nested inside a cell link.
+     */
+    protected function guardExclusiveCellBehaviour(): void
+    {
+        parent::guardExclusiveCellBehaviour();
+
+        if ((bool) $this->evaluate($this->copyable) && ($this->hasCellUrl() || $this->hasCellAction())) {
+            throw new InvalidArgumentException(sprintf(
+                'The column "%s" is copyable and also sets url() or action(); a copyable swatch is already the cell\'s click target.',
+                $this->key,
+            ));
+        }
     }
 
     /** The confirmation announced after a successful copy. */

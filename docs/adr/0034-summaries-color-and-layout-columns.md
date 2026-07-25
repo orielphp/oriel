@@ -41,7 +41,7 @@ A summarized table emits two rows. "This page" covers the current pagination win
 
 - An uncommitted cell edit. An ADR-0033 editable cell commits to the server and patches its own cell back; it does not re-serialize the table, so the footer keeps the value it was rendered with until the next navigation.
 - A stale table generally, per ADR-0033 D5. The footer is as fresh as the envelope that carried it, no fresher.
-- Anything a `records()` table's request could have narrowed. ADR-0011 D2 keeps the static source deterministic and request-blind, so a `records()` summary covers the declared rows as filtered by in-memory matchers only.
+- Anything a `records()` table's request could have narrowed. ADR-0011 D2 keeps the static source deterministic and request-blind, so its ROWS are unfiltered, and its summary therefore covers every declared row. That is the invariant holding, not an exception to it: filtering the footer where the rows are unfiltered would make the two disagree, which is precisely what the invariant forbids.
 
 ### S2a — One combined aggregate select
 
@@ -51,7 +51,9 @@ The cost is real and per-render, and it is recorded here rather than buried: a t
 
 ### S2b — `records()` mode ships
 
-The collection path computes over the **same in-memory search and filter matchers** the ADR-0030 `supportsInMemory` precedent established, so the S1 invariant holds identically in both modes rather than being a query-mode property. v5 supports neither array summaries nor array-source parity, so this is Oriel ahead rather than behind.
+The collection path computes in memory over exactly the rows the table serializes. Note what that means and does NOT mean: because ADR-0011 D2 makes a static source request-blind, those rows are the full declared set, so the summary is unfiltered too. The ADR-0030 `supportsInMemory` matchers are therefore deliberately NOT applied here — running them would filter the footer while the rows above it stayed whole, breaking the S1 invariant in the name of honouring it. The invariant is "footer and rows come from one set", not "footer is filtered", and on this path the one set happens to be everything.
+
+A `records()` table is also always a single page, so only the total row is ever emitted there. v5 supports array summaries not at all, so this is Oriel ahead rather than behind.
 
 It is also not optional. Every table fixture in this repo is built with `records()` (`tests/BuilderParityTest.php`), so without this path there is no representable summaries fixture, and the fixture layer — the declared spec — would have been silent on the whole feature.
 
@@ -111,6 +113,17 @@ This makes ColorColumn the site of Oriel's first clipboard interaction, and it b
 
 ### L1 — Mirror v5: layout columns are a second rendering mode
 
+> **IMPLEMENTATION STATUS: DECIDED, NOT YET SHIPPED (2026-07-25).** Summaries and
+> ColorColumn shipped in this session. Layout columns did not: L1's verdict turns
+> them into a second complete table rendering mode, which is a materially larger
+> piece of work than the additive containers the session was scoped around, and
+> the descope policy nominates it first. Every verdict in L1 and L2 below is
+> final and was reached at the checkpoint, so the follow-up session executes
+> without re-deciding anything. The `Tables: columns` parity row for layout
+> columns therefore stays `missing`, and `nodes/table-layout-columns.json` is
+> deliberately NOT created, because a fixture with no builder fails the parity
+> coverage guard by design.
+
 A table declaring any layout column enters columns-layout mode. There is no header row. Rows render as content blocks composed from the layout tree. The column manager and column reordering are not initialised, exactly as v5's `initTableColumnManager()` early return dictates.
 
 Two consequences follow and are recorded loudly, because they are surprising and neither is a bug:
@@ -130,7 +143,7 @@ Anchor precedence descends. `recordUrl()`'s anchor rides the first eligible **te
 
 ### D1 — Three fixtures, no existing fixture touched
 
-`nodes/table-summaries.json`, `nodes/table-layout-columns.json`, `nodes/color-column.json`, kept separate because each is a distinct failure surface — a footer region, a container column shape, a cell shape — and the parity suite diffs them independently.
+`nodes/table-summaries.json`, `nodes/color-column.json`, and (once L1 ships) `nodes/table-layout-columns.json`, kept separate because each is a distinct failure surface — a footer region, a cell shape, a container column shape — and the parity suite diffs them independently. The first two shipped; the third waits with L1, since the coverage guard fails a fixture that has no builder.
 
 No existing fixture changes. Summaries are a new table prop, ColorColumn a new `type` discriminator value, containers a new column shape; every one is additive, so all pre-existing fixtures stay byte-identical and are byte-checked. **No breaking change in this ADR.**
 
@@ -138,6 +151,6 @@ No existing fixture changes. Summaries are a new table prop, ColorColumn a new `
 
 A summarized table costs two extra aggregate queries per render, plus one per custom summarizer. That is the price of a footer that cannot disagree with its rows, and it is opt-in per table.
 
-Oriel now has two table rendering modes rather than one, and a feature matrix where declaring a layout column switches three other features off. That is v5's design faithfully reproduced, including its awkwardness. If it proves to be the wrong trade in practice, L1's rejected alternative is fully specified above and reversing it is additive.
+Once L1 lands, Oriel will have two table rendering modes rather than one, and a feature matrix where declaring a layout column switches three other features off. That is v5's design faithfully reproduced, including its awkwardness, and it is the single reason L1 was the piece that slipped: it is not additive to the existing renderer the way the rest of this record is. If it proves the wrong trade in practice, L1's rejected alternative is fully specified above and reversing it is additive.
 
 ColorColumn brings a secure-context dependency into the renderer for the first time, which is a rule-6 class of defect: invisible to both Pest layers, provable only live.
