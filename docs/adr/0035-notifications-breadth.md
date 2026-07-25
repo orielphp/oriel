@@ -1,0 +1,193 @@
+# ADR-0035: Notifications breadth, and non-visit failure semantics
+
+Status: accepted
+
+Date: 2026-07-25
+
+## Context
+
+ADR-0007 shipped notifications as a title, a body, a status, and a duration, delivered through Laravel's session flash, auto-shared as an Inertia prop, and rendered as a toast. It deferred, explicitly: persistent notifications, database-backed notifications, broadcast notifications, actions on a notification, and per-notification presentation beyond status (icon, colour). This record closes the first, the fourth, and the fifth, decides the second in full without building it, and records the third as out of reach for a reason rather than for lack of time.
+
+It also closes two gaps an audit found in the channel itself, which have nothing to do with breadth and everything to do with honesty. The first is that ADR-0021 D5 reasoned about how the shared prop behaves on a partial reload and got it wrong; the second is that two of the project's three non-visit calls swallowed every failure into one silent branch, so an expired session was indistinguishable from an empty result. Part B of this record is that fix, and it is the part with the most user-visible consequence.
+
+The decisions were locked at a maintainer checkpoint under the ADR-0016 protocol v3, three rounds as announced: Round 1 the scalar field breadth and the channel (N1, N2), Round 2 the notification actions (N3, N4), Round 3 database notifications and the fixture/demo/scan questions (N5, N6). Every decision elected the recommendation. One sub-question (session-driver coverage) was carried from Round 1 and resolved in Round 3.
+
+## The verified Filament v5 behaviour
+
+Every shape below was read from the v5 source, not from memory.
+
+- `Notification::make(?string $id = null)` takes the id as its make() argument and defaults it to `Str::orderedUuid()`. The docs recommend random ids and warn about "potential side effects when multiple notifications share the same ID"; a chosen id exists so a `close-notification` browser event can target one.
+- `HasDuration` defaults `$duration` to the integer `6000`. `persistent()` is literally `duration('persistent')`, and the Alpine component checks `notification.duration && notification.duration !== 'persistent'` before setting its dismissal timer. Persistence is a **sentinel in the duration field**, not a second flag. `seconds(float)` multiplies by 1000.
+- `HasIcon::getIcon()` returns a status-derived Heroicon when no icon is set: `danger` to `OutlinedXCircle`, `info` to `OutlinedInformationCircle`, `success` to `OutlinedCheckCircle`, `warning` to `OutlinedExclamationCircle`, and null for no status. `HasIconColor::getIconColor()` is `getBaseIconColor() ?? getStatus()`.
+- `HasActions::getActions()` maps each entry through `defaultView(Action::LINK_VIEW)->defaultSize(Size::Small)`, so a notification action renders as a small **link** unless promoted with `->button()`. `Notification::toArray()` embeds `$action->toArray()`: a real Action, serialized whole.
+- `Action` carries `shouldClose`, `shouldMarkAsRead`, and `shouldMarkAsUnread` on the wire, and its click handler resolves to `close()`, `markAsRead()`, or `markAsUnread()` in that precedence.
+- Database notifications ride Laravel's own `notifications` table (`php artisan make:notifications-table`: `uuid id` primary, `string type`, `morphs notifiable`, `text data`, nullable `timestamp read_at`, timestamps) through `$user->notify($this->toDatabase())`. `getDatabaseMessage()` forces `duration => 'persistent'`, stamps `format => 'filament'`, and unsets the id, since the row's key becomes the id. The reader is a Livewire modal that **polls every 30 seconds** by default (`databaseNotificationsPolling('30s')`, `null` to disable).
+- Broadcast is `$user->notify($this->toBroadcast())` over Echo, with the same array plus `format => 'filament'`.
+
+Laravel's own shapes, also read from source: `ThrottleRequests` throws `ThrottleRequestsException('Too Many Attempts.')` with `Retry-After` in **seconds** plus the `X-RateLimit-*` trio. `Notifiable` provides `notifications()`, `readNotifications()`, and `unreadNotifications()`; `DatabaseNotification` provides `markAsRead()`, `markAsUnread()`, `read()`, and `unread()`.
+
+## Decisions
+
+### N1a: persistence is a sentinel in the duration field
+
+`persistent()` sets the duration field to the string `'persistent'`, exactly as v5 encodes it, and the wire carries `duration: 'persistent'`. `persistent(false)` clears it back to unset, so the client default applies and the key is omitted.
+
+One field answers "how long does this toast live", so `duration(3000)->persistent()` cannot produce a contradiction the renderer has to arbitrate. The alternative, a boolean `persistent` prop beside an integer duration, keeps the types narrower at the cost of exactly that arbitration; the sentinel was elected on the v5 tiebreaker and on the single-source-of-truth argument. The cost is a `int|string|null` field in PHP and a `number | string` on the client, both of which the renderer narrows in one place: the sentinel maps to `Infinity`, which is what vue-sonner treats as "no timer".
+
+`seconds(float)` ships alongside, for Filament naming parity.
+
+### N1b: a repeated id updates its toast, and this is BREAKING
+
+ADR-0007's seen-id set skipped any id it had already shown. That made a predictable id useful for deduping and useless for anything else: `Notification::make('greeting')` twice in a session said nothing the second time, silently.
+
+The client now keeps a map of id to payload signature rather than a set of ids. A repeat whose payload differs re-publishes under the same id, which vue-sonner treats as an update in place, so the toast on screen changes rather than a second one stacking. An **identical** repeat is still skipped, because a resurfaced shared prop or a re-render must not restart a toast's dismissal timer.
+
+This is labelled BREAKING under the ADR-0016 policy: an application that sent the same id twice with different content got one toast and now gets one *updated* toast. The migration cost is nil for anyone using generated ids (the overwhelming default, and what both Filament and this record recommend) and is a behaviour improvement for anyone who chose an id deliberately. There is no wire change.
+
+### N1c: icons come from the curated registry, and a status keeps its own
+
+`icon(string)` and `iconColor(string)` are additive props, omitted when unset. Icon names resolve through the ADR-0024 D3 curated lucide registry, so `registerIcons()` governs which names exist and an unknown name renders nothing with a development warning, per the ADR-0002 tolerant runtime. The divergence from Filament's Heroicons is the one ADR-0024 already recorded and is not relitigated here.
+
+A status with no explicit icon keeps the icon it already had: the vendored toaster's own per-status glyph. That matches v5, where the status implies a Heroicon, and it avoids a silent visual regression on every status toast in existence.
+
+`iconColor` defaults to the status colour, mirroring v5's `getBaseIconColor() ?? getStatus()`. One implementation detail is worth recording because it is a real limitation: the vendored toaster's status glyph is supplied by a slot and cannot be recoloured from a toast payload, so `iconColor()` with no `icon()` resolves the status's own name out of the registry instead (`success` to `circle-check`, `warning` to `triangle-alert`, `danger` to `octagon-x`, `info` to `info`, chosen to match the glyphs the toaster already paints). The three new names were added to the registry for it.
+
+### N2a: the shared bag is always sent, correcting ADR-0021 D5
+
+ADR-0021 D5 stated that a scoped `only: ['envelope']` visit drops the shared `oriel` prop, and then argued the loss away: state changes flash nothing, mutations 303-redirect to a full visit, "and Laravel flash data bypasses the `only` and `except` filter entirely in any case."
+
+That last clause is true of the flash bag and irrelevant to the outcome. Tested here rather than reasoned about: a notification flashed by request N, followed by a scoped visit as request N+1, is **destroyed**. The prop that carries it is filtered out of the response, and the flash ages out on that same request, so it is not merely absent from the scoped visit, it is gone from the next one too.
+
+The shared bag is therefore wrapped in `Inertia::always()`, verified against the installed inertia-laravel to bypass partial filtering. A notification now arrives on the scoped visit itself and cannot be eaten by one. The cost, stated plainly, is that the share closure runs on every table sort, filter, search, and page change: it reads two session keys and resolves a handful of translations, with no queries. D5 rejected `always()` for defeating the point of a lean partial; it did so without the knowledge that the alternative destroys notifications, which is the new information that reverses it.
+
+The channel is pinned by tests in both repos, including the scoped-reload case, so the claim is now held by something other than prose.
+
+### N2b: driver coverage is a test, not a sentence
+
+The flash channel requires a session driver that persists across requests. The suite's `array` driver only appears to satisfy that because a single process serves every request in a test; in production it would drop every notification silently. That asymmetry is precisely the rule 6 blind-spot class, so the channel's feature tests run under both `array` and `file`, and the requirement is documented. `cookie`, `database`, and `redis` all satisfy the same property and are not separately tested, which would add runtime without adding information.
+
+### N2c: both delivery paths share one dedupe
+
+ADR-0033 D4 added a second delivery path: a non-navigating cell edit returns its bag inline, because a flash would surface later on an unrelated page. Confirmed and pinned on both sides. On the client, the shared prop and the inline bag are concatenated into one computed and pass through one signature map, so the N1b semantics are identical whichever transport carried the payload. On the server, an inline bag never *also* flashes, which is the half no client-side dedupe could rescue: the same notification arriving twice under two different ids would be indistinguishable from two notifications.
+
+### N3a: an action on a notification is a real Action node
+
+`actions(array<Action>)` embeds each action as a full node, the same shape `Action::toNode()` produces anywhere else and the same choice v5 makes with `$action->toArray()`. Navigation, posting, colour, disabled state, and confirmation all arrive with no second vocabulary and no second dispatch path; the renderer reuses `OrielAction`, so a confirming in-toast action opens the identical hoisted ADR-0015 dialog a row action opens.
+
+The alternative, a flat `{label, url, method}` record, is smaller and forks immediately: the first thing anyone asks for is an undo that confirms, which the record cannot express.
+
+A modal **form** is refused at construction, because a toast is not a place to host one and the effects channel already opens a modal from a handler when that is what is wanted.
+
+### N3b: a toast closes when its action dispatches
+
+Firing an in-toast action dismisses that toast at once. The handler's own flashed notification then lands as the only toast on screen, which is the whole point: leaving the original up produces "Undone" stacked under a live "Undo".
+
+Dismissal is keyed on **dispatch**, not on the trigger click. That distinction is load-bearing rather than pedantic: a confirming action's dialog is a child of its toast, so dismissing on the trigger click would tear the dialog down before it could be answered. `OrielAction` therefore emits a `dispatched` signal at the one place both its plain and confirmed paths converge.
+
+v5 makes this opt-in through `->close()`. Oriel makes it the default and does not ship the flag, because no consumer for the off state has appeared and the ADR-0016 anti-ceremony rule forbids speculative surface.
+
+### N3c: two actions, and the link treatment is the toast's default
+
+A toast carries at most two actions, refused at construction past that. Two is what the reference toast library structurally supports and what v5's own examples show; a third has nowhere to render.
+
+`Action` gains `button()` and `link()`, Filament's names. The `variant` prop is emitted **only** when an author is explicit, so every action node that has ever shipped is byte-identical and the solid button remains the default everywhere. A notification stamps `variant` on its embedded actions on the way out, defaulting them to `link`, which is exactly where v5 applies its own `defaultView(LINK_VIEW)`.
+
+`markAsRead()` and `markAsUnread()` are **not** ported. They are meaningless without database notifications, and a method that silently does nothing is worse than an absent one. `close()` is subsumed by N3b.
+
+### N4b: the ARIA reality decides the focus question
+
+The reference toaster renders `<section aria-label="… altKey+T" tabindex="-1" aria-live="polite" aria-relevant="additions text" aria-atomic="false">`, and its own source comments the intent: *"Remove item from normal navigation flow, only available via hotkey"*. Toast content is deliberately outside the tab order and reachable through the container hotkey.
+
+That design is kept. The container's accessible name becomes a translated Oriel string, since the library appends the hotkey hint to it and an untranslatable label would announce half in English. Two alternatives were weighed and rejected: making an action-bearing toast tab-reachable inserts a moving target into the tab order mid-task and needs a vendored edit under rule 2; treating a persistent action-bearing toast as `role="alertdialog"` with a focus trap is simply wrong for something non-modal that stacks and may auto-dismiss.
+
+The consequence is documented rather than papered over: **an action in a toast must never be the only route to an operation.** It is an accelerator for what is reachable elsewhere.
+
+One thing axe found rather than reasoning: the link treatment paints `text-primary`, which on a solid status surface (a warning toast) fails contrast outright. An in-toast action therefore inherits the toast's own foreground and keeps a permanent underline. The colour is redundant on an already status-coloured surface, and a hover-only underline is not an affordance a keyboard or touch reader has.
+
+### N5: database notifications are decided in full and built next
+
+The shape is settled here so the next session executes rather than re-designs, and this session ships whole rather than half.
+
+**The writer.** A `sendToDatabase($recipients)` equivalent over Laravel's own `notifications` table through `Notifiable`, with a `toDatabase()` that returns the same payload `toArray()` produces, forced to `duration: 'persistent'` (a stored notification has no auto-dismissal to speak of) and with the id dropped, since the row's uuid becomes the id. Oriel ships no migration of its own: `php artisan make:notifications-table` is Laravel's, and duplicating it would be a second source of truth for a table Oriel does not own.
+
+**The reader is composed from what already exists, and is documented as THE pattern.** A `Table` over the notifications query, with `read_at` as a filterable column; mark-as-read as a **bulk action**; mark-all as a toolbar action; the unread count as a page prop. This invents no protocol surface, no node type, and no panel chrome, and it is consistent with how Resources already work. The application owns every route, because Oriel does not register routes and this is not the feature to start with.
+
+The rejected alternative is a dedicated bell node with unread polling. It is closer to v5's UX and it drags in a genuinely new placement concept: the bell lives in the application **shell**, outside any envelope, so its data cannot come from the envelope at all. It would need the shared prop or an ADR-0033-style non-navigating fetch plus a poll interval, and Oriel has deliberately never had a shell, panels, or navigation. If that changes, the bell is revisited then, with the placement question answered first.
+
+Mark-as-read semantics follow Laravel exactly: `markAsRead()` stamps `read_at`, `markAsUnread()` nulls it, and "unread" is `read_at IS NULL`. Nothing is invented.
+
+**Broadcast stays out**, and the reason is architectural rather than scheduling: Oriel's client is hydrated per visit, so a server-pushed event needs a connection that outlives the page lifecycle, with its own auth and reconnection story. That is a project, not a field.
+
+### N6: no fixture applies, and the payload gets tests instead
+
+A notification is not a node. It has no `type`, `props`, or `children`, it never appears inside an `Envelope`, and `protocol/oriel-protocol.schema.json` cannot validate it. Adding one to `fixtures/` would make the fixture tree mean two different things and would sit outside `BuilderParityTest` and the schema guard, which are what make a fixture meaningful in the first place.
+
+So: **no fixture, and the wire contract is pinned by explicit payload tests** — every field's presence and omission, the embedded action node, the persistent sentinel, the construction guards. Every existing frozen fixture is byte-identical, verified by the parity suite; the one fixture that came close to changing was the editable-table fixture, and the change was reverted rather than made (see below).
+
+**The residue on the expired message.** Part B introduces one shared `expired`/`throttled` pair in the shared bag, read by the prefill fetch and the options fetch. The cell edit's own expired message predates it as `tables.edit_expired`, emitted into a table's translations block, which appears in a frozen fixture. Moving it would mutate that fixture and break a shipped translation key for a purely cosmetic gain, so the surface keeps its own string with identical wording. One contract, three surfaces, two string homes: recorded here rather than tidied away, and the shared pair is the contract from here on.
+
+## Part B: non-visit failure semantics
+
+Oriel has exactly three requests that are not Inertia visits: a modal's prefill fetch (ADR-0018 D3), an async options fetch (ADR-0031 D1), and an inline cell edit (ADR-0033 D1). A visit gets failure handling free, because Inertia's router owns the response. A bare fetch owns none of it, and the first two caught **everything** into one branch, so an expired session rendered as "This form could not be loaded" or as "no matches" and the reader retried forever.
+
+One shared classification now serves all three:
+
+| Status | Kind | Why it is its own case |
+| --- | --- | --- |
+| 422 | `validation` | The server looked at the payload and rejected it. Only this one has a message worth showing beside a field. |
+| 401, 419 | `expired` | The request was never seen. No validation ran, nothing came back, and only a reload helps. 401 is the realistic status for the two GETs, because Inertia's client sends `X-Requested-With`, so Laravel answers an unauthenticated read with JSON rather than a login redirect; 419 is what a mutating call gets from the CSRF middleware. |
+| 429 | `throttled` | Refused for asking too often. Only waiting helps. `Retry-After` is parsed in both RFC 9110 forms (Laravel sends seconds; a proxy may send a date). |
+| any other | `fatal` | A 500, a 403, a 404. The surface shows its own error state and says nothing more. |
+| no response | `offline` | The network died or the request aborted. Deliberately unchanged and quiet. |
+
+Per surface:
+
+- **Prefill fetch.** Keeps its fetch-error state, because the form genuinely has no values, and *additionally* raises the expired or throttled notification. Both, deliberately: the error state is what is true about the form, the toast is what is true about why.
+- **Options fetch.** Stays usable: the remote list clears, the static options come back when the query does, and the combobox is never wedged. On a 429 it backs off until `Retry-After` elapses, because this endpoint fires per keystroke and hammering it would hold the limiter's own window shut. The retry happens on the reader's next keystroke past the cool-off, not on a timer of ours.
+- **Cell edit.** Already treated 419 specially (the ADR-0033 amendment); now widened to the shared classification, so a 401 says the same thing and a 429 tells the reader to wait instead of blaming the value they picked. The cell rolls back in every case, as before.
+
+**Nothing auto-retries**, anywhere. A caller that could not get an answer has no reason to believe an immediate identical request is more welcome.
+
+**Throttling itself is the application's job, and that is not a hedge.** Oriel ships no rate limiter and should not: the options endpoint, the prefill route, and the cell endpoint are all application-owned routes (ADR-0018 D3, ADR-0031 D1, ADR-0033 D2), and only the application knows what its limits are. What Oriel owes is defined behaviour when a limiter says no, which is what this part is. The documentation says so where each call is documented.
+
+## Consequences
+
+- A notification can now hold a decision: persistent, icon'd, and carrying up to two real actions with confirmation. The machinery is entirely reused; the only toast-specific code is a description-region component, because the reference library's own action slot stringifies its label and cannot host a component.
+- The flash channel is no longer able to eat a notification, and the claim is held by a test rather than by an ADR paragraph that turned out to be wrong.
+- The three non-visit calls speak one failure language, so the next non-visit call inherits it instead of inventing a fourth silence.
+- Database notifications are a decided design with a known writer, a known reader pattern, and no protocol surface. The next session builds; it does not re-argue.
+- The parity rows for persistent, icon, iconColor, predictable id, and notification actions move to full or partial. Database and broadcast stay missing, annotated with their status: one decided-and-unbuilt, one architecturally out of scope.
+
+## Deferred
+
+- The database-notification writer and the documented reader pattern, decided above (N5), to be built next.
+- Broadcast notifications, blocked on a persistent client that outlives the Inertia page lifecycle.
+- A bell node and any shell-level placement, blocked on Oriel having a shell at all.
+- `close()` as an explicit per-action flag, until an author wants a toast to survive its own action.
+- Anything that would make a toast action tab-reachable, unless the reference library's own design changes.
+
+## Rejected
+
+- A boolean `persistent` prop beside an integer duration (N1a): two props that can contradict each other, where v5 has one that cannot.
+- Suppressing a repeated id (N1b): it makes a chosen id useful only for deduping, and silently drops the second thing an application tried to say.
+- Dropping the status glyph when no `icon()` is set (N1c): one mechanism for icons, at the cost of silently stripping the icon from every status toast that ships today.
+- A flat `url`+`method` action record (N3a): smaller, and it forks the action vocabulary at the first request for a confirmation.
+- Holding a toast open until its action's visit lands (N3b): honest about in-flight state, and it produces the double-toast the decision exists to avoid.
+- Porting `markAsRead()` as a no-op placeholder (N3c): speculative surface that lies about what it does.
+- Making a toast tab-reachable, or treating one as a dialog (N4b): both fight the library's explicit design, and the second is wrong about what a toast is.
+- A dedicated bell node with polling (N5): the closest to v5, and it needs a shell concept Oriel does not have.
+- A notifications fixture directory (N6): it would sit outside every guard that makes a fixture mean anything.
+
+## References
+
+- ADR-0007 Notifications v1 (the channel this extends: flash, the auto-shared prop, the seen-id dedupe, the status vocabulary).
+- ADR-0010 Theming (the toast palette through the Oriel tokens rather than the library's rich colours).
+- ADR-0013 Global configuration (`configureUsing()` on `Notification`, unchanged).
+- ADR-0014 Localization (the new chrome keys, and why the toast container's label is one).
+- ADR-0018 Effects and modals (the sibling channel in the same shared bag; the prefill fetch Part B fixes).
+- ADR-0021 Pages and partial reloads (D5, corrected by N2a).
+- ADR-0024 Column display breadth (D3, the curated icon registry this reuses, and the recorded Heroicon divergence).
+- ADR-0031 Select breadth (D1, the options fetch Part B fixes).
+- ADR-0033 Editable columns (D1/D4, the inline bag as the second delivery path; L2, the optional Action slot; the amendment's 419 treatment Part B generalizes).
+- Filament v5, read from source: `packages/notifications/src/Notification.php`, `Concerns/HasDuration.php`, `Concerns/HasIcon.php`, `Concerns/HasIconColor.php`, `Concerns/HasActions.php`, `resources/js/components/notification.js`, `docs/02-database-notifications.md`; `packages/actions/src/Action.php`.
+- Laravel, read from source: `Illuminate/Notifications/Console/stubs/notifications.stub`, `Illuminate/Notifications/DatabaseNotification.php`, `Illuminate/Notifications/HasDatabaseNotifications.php`, `Illuminate/Routing/Middleware/ThrottleRequests.php`.
