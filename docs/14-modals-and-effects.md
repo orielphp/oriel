@@ -79,6 +79,16 @@ public function show(Request $request, User $user)
 }
 ```
 
+### When the prefill fetch fails
+
+The fetch can fail, and the modal is honest about which way. It always shows its own "could not be loaded" state, because the form genuinely has no values to show, and on two of those failures it also raises a [notification](07-notifications.md) saying which failure it was:
+
+- **An expired session** (401 or 419) means the request never reached your application, so the reader is told to reload. Retrying the fetch cannot help.
+- **Being throttled** (429) means your application refused it for now, so the reader is told to wait.
+- A server error and a dead network show the error state and nothing more, since there is nothing useful to add.
+
+This is one contract shared by all three of Oriel's non-visit requests: this fetch, the [async options fetch](05-forms/04-select.md), and the [inline cell edit](10-tables/02-columns.md). Rate limiting the prefill route is your decision, since it is your route.
+
 The verb is `prefill()`, not Filament's `fillForm()`. Filament's `fillForm()` takes inline data the server already holds, while Oriel's marker is a fetch instruction for data the table does not carry when it serializes, so the name states what it does.
 
 ## Handling the submit
@@ -178,6 +188,8 @@ const { resolvedAppearance } = useAppearance();
     <OrielToaster :theme="resolvedAppearance" />
 </template>
 ```
+
+Notifications and effects share one channel, so the [notifications guide](07-notifications.md) covers what that channel guarantees, what it needs from your session driver, and what every non-visit request does when it fails.
 
 Design rationale: [ADR-0018 Effects and modals](adr/0018-effects-and-modals.md).
 

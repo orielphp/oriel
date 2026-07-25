@@ -224,6 +224,16 @@ Route::get('stack-options', function (Request $request) {
 
 This is the project's contained async surface: the fetch is read-only and returns option pairs, nothing more, and every mutation remains an ordinary form submit. **An async select never creates trust.** The options an endpoint offers are presentation; what the server accepts is decided by your `FormRequest` — pair an async select with an `exists:` or `in:` rule, exactly as you would validate any other input. A malformed endpoint response never breaks the form: invalid entries are dropped (with a dev-build warning) and the valid remainder renders.
 
+### When the options fetch fails
+
+The endpoint can fail, and the list stays usable either way: the remote results clear, the static `options()` come back when the query does, and the combobox is never left stuck on a spinner. Two failures also raise a [notification](../07-notifications.md), because they are things the reader can act on and would otherwise be indistinguishable from "no matches":
+
+- **An expired session** (401 or 419) means the request never reached your application, so the reader is told to reload.
+- **Being throttled** (429) means your application refused it for now, so the reader is told to wait. This is the one non-visit request Oriel makes that fires per keystroke, so it is the one a rate limiter realistically catches: on a 429 the field stops asking until the `Retry-After` your response carries has elapsed, rather than hammering a window that is already shut. Nothing retries on a timer; the next attempt is the reader's next keystroke after the wait.
+- A server error and a dead network clear the list quietly, since the empty list already says all there is to say.
+
+Rate limiting this endpoint is your decision, since it is your route, and it is a reasonable one to limit. What is guaranteed is what the field does when your limiter says no. The same contract covers the [modal prefill fetch](../14-modals-and-effects.md) and the [inline cell edit](../10-tables/02-columns.md).
+
 ## Searching with a closure on a resource
 
 On a [Resource](../16-resources.md) form or a resource table's action schema, `getSearchResultsUsing()` gives you the Filament-shaped closure surface without writing a route. The resource registers one read-only options route (`GET {prefix}/options/{field}`), which reconstructs your schema per request, finds the field, and runs the closure with the typed `search` term. The field's `optionsUrl` is filled in automatically at serialization.

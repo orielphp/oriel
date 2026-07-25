@@ -253,7 +253,9 @@ So the endpoint needs nothing special from you. It does **not** need a `csrf-tok
 
 > **Do not add the route to CSRF's `$except` (or `validateCsrfTokens(except: ...)`).** If an edit ever answers 419, the token is missing or stale; exempting the route makes the symptom disappear by removing the protection, and this is the wrong route to remove it from. It mutates a record from an authenticated session, which is precisely the shape CSRF exists to protect: any page on the internet could then flip your users' switches for them. Fix the credential instead. Check that the session cookie is reaching the request (same origin, not a blocked third-party context) and that the `XSRF-TOKEN` cookie exists on the response that rendered the page.
 
-A 419 is treated as its own outcome, distinct from a rejected value: the cell rolls back and the reader is told the session expired and to reload, rather than being shown a validation message for a value that was never examined. The string is the `tables.edit_expired` translation.
+An expired session (a 419 from the CSRF middleware, or a 401 from an auth middleware) is treated as its own outcome, distinct from a rejected value: the cell rolls back and the reader is told the session expired and to reload, rather than being shown a validation message for a value that was never examined. The string is the `tables.edit_expired` translation.
+
+A 429 is its own outcome too. Your application refused to look at the edit yet, so the cell rolls back and the reader is told to wait rather than told the value was wrong, and nothing retries on its own. Rate limiting the cell route is your decision, since it is your route; what is guaranteed is what the cell does when your limiter says no. This is the same contract the [modal prefill fetch](../14-modals-and-effects.md) and the [async options fetch](../05-forms/04-select.md) follow, described once in [Notifications](../07-notifications.md).
 
 ### Commit and revert
 

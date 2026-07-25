@@ -18,7 +18,7 @@ A recurring root cause explains most divergences. Filament runs on Livewire, whi
 | Tables: actions and selection | Strong | Close mirror of Filament naming and behaviour; bulk actions can now open a form modal (ADR-0026), closing the last divergence in this domain |
 | Actions and modals | Strong | Common path is near drop-in; closures become POST endpoints, prefill becomes a GET round-trip |
 | Forms: fields | Partial | Ten field types shipped (TextInput, Textarea, Select, Checkbox, Toggle, plus DatePicker, Radio, CheckboxList, TagsInput, KeyValue from ADR-0027), the Select now with multiple/searchable/async/relationship breadth (ADR-0031); no FileUpload, Repeater/Builder, RichEditor, ColorPicker, or field-level validation |
-| Notifications | Partial | Flash/toast is a near 1:1 mirror; no database, broadcast, or interactive-action notifications |
+| Notifications | Partial | Flash/toast now covers persistent, icon, iconColor, a predictable id, and interactive actions (ADR-0035); no database or broadcast notifications |
 | Pages and panels | Partial | Page primitive plus Resources (List/Create/Edit from one class, ADR-0029); no Panel, View/infolist, RelationManagers, navigation, widgets, tenancy, or global search |
 | API idioms (make/configureUsing/closures) | Strong | Fluent conventions closely ported; `$get`/`$set`/`$livewire` architecturally blocked |
 
@@ -238,13 +238,13 @@ Divergence rationale and achievability.
 | Feature | Filament v5 | Oriel | Status |
 | --- | --- | --- | --- |
 | Flash/toast (title, body, status, duration) | Notification::make()->title()->body()->success()/danger()/warning()/info()->duration()->send() | same fluent chain, flashed to oriel::notifications, shared via Inertia prop, rendered by vue-sonner | full |
-| Persistent / non-dismissing | ->persistent() | duration() only, no first-class persistent() | partial |
-| Custom icon | ->icon('heroicon-o-...') | none, implicit status-driven icon | missing |
-| Icon color | ->iconColor() | none | missing |
-| Custom/predictable ID | Notification::make('greeting') | id generated, in toArray(), no close-by-id API back to PHP | partial |
-| Notification actions (buttons) | ->actions([Action::make()->button()->url()/->markAsRead()]) | none | missing |
-| Database notifications (bell, unread, mark read) | sendToDatabase(), Panel::databaseNotifications() | none, ephemeral flash only | missing |
-| Real-time / broadcast (websockets) | broadcast(), Echo plus Pusher/Reverb | none | missing |
+| Persistent / non-dismissing | ->persistent() | persistent() riding the duration field as the same 'persistent' sentinel v5 uses, plus seconds() (ADR-0035 N1a) | full |
+| Custom icon | ->icon('heroicon-o-...') | icon() resolved through the ADR-0024 curated lucide registry, unknown names tolerated; a status still implies its own icon as in v5 (ADR-0035 N1c) | partial |
+| Icon color | ->iconColor() | iconColor(), defaulting to the status colour exactly as v5's getBaseIconColor() ?? getStatus(); with no icon() it resolves the status's own registered glyph, since the toaster's built-in glyph cannot be recoloured | full |
+| Custom/predictable ID | Notification::make('greeting') | Notification::make(?string $id) as in v5; a repeat of an id UPDATES its toast in place (ADR-0035 N1b, labelled BREAKING) and an identical repeat is skipped; no close-by-id API back to PHP | partial |
+| Notification actions (buttons) | ->actions([Action::make()->button()->url()/->markAsRead()]) | actions() embedding real Action nodes, capped at two, refusing a modal form; url/action/color/confirm all inherited from OrielAction, button()/link() added, the toast stamping v5's link default; dismisses on dispatch; markAsRead()/markAsUnread() skipped as meaningless without database notifications (ADR-0035 N3) | partial |
+| Database notifications (bell, unread, mark read) | sendToDatabase(), Panel::databaseNotifications() | none yet; DECIDED IN FULL in ADR-0035 N5 (writer over Laravel's own notifications table; reader composed from a Table plus a mark-as-read bulk action, documented as the pattern; no bell node, which would need a shell Oriel does not have) and awaiting execution | missing |
+| Real-time / broadcast (websockets) | broadcast(), Echo plus Pusher/Reverb | none, and out of scope for an architectural reason recorded in ADR-0035 N5: the client is hydrated per visit, so a pushed event needs a connection outliving the page lifecycle | missing |
 | Global default configuration | not surfaced at Notification::make() level | configureUsing() macro for app-wide defaults | oriel-only |
 | Delivery independent of request lifecycle | full Laravel Notification integration (via(), toMail(), queueable, Notifiable) | none, standalone value object, send() to current session only | missing |
 
@@ -252,10 +252,10 @@ API similarity. For basic flash/toast, Oriel is a near 1:1 mirror. `Notification
 
 Divergence rationale and achievability.
 
-- No notification actions. Filament's actions reuse the same Action class and trigger via wire:click. A flashed Oriel notification is a bare session value, not a schema node, so it has no slot to embed an action node or channel to re-invoke a PHP action. Achievable: partial. Blockers: needs deliberate new plumbing to let a non-schema-node value participate in the action-dispatch protocol.
-- No database notifications. Filament leans on Laravel's notifications table plus Livewire polling/Echo for a live bell. Oriel would need a table, a sendToDatabase()-style writer, and a bell Vue component fetching via Inertia partial-reload poll or a JSON endpoint. Achievable: yes. Blockers: none, purely unbuilt.
+- Notification actions: SHIPPED in ADR-0035 N3. The earlier assessment ("a flashed value has no slot to embed an action node") was wrong about the difficulty: the payload simply carries the node, and the renderer reuses OrielAction, so confirmation hoisting, colour, disabled state, and the Inertia dispatch all arrived unchanged. What remains unported is markAsRead()/markAsUnread(), which are meaningless without database notifications.
+- No database notifications. Filament leans on Laravel's notifications table plus Livewire polling for a live bell. DECIDED IN FULL in ADR-0035 N5 and unbuilt: a sendToDatabase()-equivalent writer over Laravel's own notifications table (no Oriel migration, since Laravel owns that table), and a reader composed from existing builders rather than invented chrome (a Table over the notifications query, mark-as-read as a bulk action, the unread count as a page prop). A bell node was rejected rather than deferred: it lives in the application shell, outside any envelope, and Oriel has no shell. Achievable: yes. Blockers: none, purely unbuilt.
 - No broadcast/real-time. Filament assumes a long-lived Livewire component on an Echo channel. Oriel's Vue app is hydrated fresh per visit, so a server-pushed event needs an independent, page-lifecycle-agnostic websocket client. Achievable: partial. Blockers: real ongoing architectural surface (connection/auth/reconnection across route changes) rather than a field addition.
-- No icon()/iconColor() and no persistent(). Not architectural. icon/iconColor are just missing toArray() fields, and persistent() is a duration sentinel. Achievable: yes for both. Blockers: none.
+- icon()/iconColor() and persistent(): SHIPPED in ADR-0035 N1. The assessment held up exactly: they were missing payload fields, and persistent() is the duration sentinel v5 uses.
 
 ## Pages and panels
 
@@ -348,7 +348,7 @@ These have no SDUI/Inertia blocker. They are additive PHP and Vue work, gated by
 | slideOver(), extraModalFooterActions(), cancelParentActions(), closeModalByClickingAway(), deeper ActionGroup nesting | actions-modals | yes | Built on the modal prop and Effect channel |
 | Searchable/async Select options | forms-fields | yes | searchable() flag serializing an endpoint |
 | Static visible()/hidden() on fields; ColorPicker leaf | forms-fields | yes | DatePicker, Radio, CheckboxList, TagsInput, and KeyValue shipped in ADR-0027; ColorPicker is the remaining leaf, the same new-Vue-leaf-plus-PHP-builder shape |
-| Database notifications, icon()/iconColor(), persistent() | notifications | yes | Table plus writer plus bell component; toArray() fields |
+| Database notifications | notifications | yes | Writer over Laravel's notifications table plus the documented Table reader; fully decided in ADR-0035 N5, unbuilt |
 | View page + infolist, RelationManagers, Dashboard + Widgets, authorization sugar | pages-panels | yes | List/Create/Edit shipped in ADR-0029 as pure PHP composition; View needs the infolist vocabulary, RelationManagers a nested-table node |
 | Operation-enum sugar (hiddenOn/visibleOn) | api-idioms | yes | Over the existing evaluate() machinery |
 
@@ -370,7 +370,7 @@ These either cannot be ported faithfully or require materially different mechani
 | Select createOptionForm() | forms-fields | partial | Needs new modal-to-field wiring to merge a created record id back into parent state |
 | FileUpload | forms-fields | partial | Needs binary-transport plumbing the JSON-node protocol does not carry |
 | Repeater / Builder | forms-fields | partial | Needs a recursive, variable-length node shape with index-stable validation-error mapping |
-| Notification actions (interactive buttons) | notifications | partial | A flashed non-schema-node value has no slot in the action-dispatch protocol |
+| Notification actions (interactive buttons) | notifications | yes | SHIPPED in ADR-0035 N3: the payload carries real Action nodes and the renderer reuses OrielAction |
 | Broadcast / real-time notifications | notifications | partial | Needs a persistent websocket client living outside the Inertia page lifecycle |
 | Panel builder / navigation shell / multi-tenancy | pages-panels | partial | Re-introduces a PHP-owned app shell that Inertia's persistent Vue layout already owns |
 | Global search | pages-panels | partial | Upstream dependency: needs a Resource-like registry of searchable models first |
