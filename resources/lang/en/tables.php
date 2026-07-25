@@ -51,6 +51,13 @@ return [
     // not a rejected value: the edit never reached the application, so there
     // is nothing to correct and repeating it cannot help.
     'edit_expired' => 'Your session has expired. Reload the page and try again.',
+    // The ADR-0034 footer summary region. summary names the region itself; the
+    // two headings label the rows and are resolved server side onto the wire,
+    // since which rows exist is a server decision (page row only when the
+    // filtered set spans more than one page).
+    'summary' => 'Summary',
+    'summary_page' => 'This page',
+    'summary_total' => 'Total',
     'edit_column_not_editable' => 'The column ":column" is not editable.',
     'edit_value_not_allowed' => 'That value is not one of the available options.',
 ];

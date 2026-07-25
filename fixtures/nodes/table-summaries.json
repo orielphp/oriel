@@ -1,0 +1,79 @@
+{
+    "type": "table",
+    "props": {
+        "id": "summarized-projects",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Project"
+            },
+            {
+                "key": "budget",
+                "label": "Budget",
+                "align": "end"
+            },
+            {
+                "key": "score",
+                "label": "Score"
+            }
+        ],
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Apollo",
+                "budget": "12000",
+                "score": 10
+            },
+            {
+                "_key": "2",
+                "name": "Borealis",
+                "budget": "8400",
+                "score": 20
+            },
+            {
+                "_key": "3",
+                "name": "Cassini",
+                "budget": "3600",
+                "score": 30
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 3,
+            "lastPage": 1,
+            "perPageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "summaries": [
+            {
+                "heading": "Total",
+                "values": {
+                    "budget": "$24,000.00",
+                    "score": [
+                        {
+                            "label": "Avg",
+                            "value": "20"
+                        },
+                        {
+                            "label": "Range",
+                            "value": "10 - 30"
+                        }
+                    ]
+                }
+            }
+        ],
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "summary": "Summary"
+        }
+    }
+}

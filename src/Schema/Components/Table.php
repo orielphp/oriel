@@ -21,6 +21,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasFilters;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasQuery;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordActions;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordUrl;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasSummaries;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasToolbarActions;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
 use Oriel\Oriel\Schema\Filters\BaseFilter;
@@ -59,6 +60,7 @@ final class Table extends Component
     use HasQuery;
     use HasRecordActions;
     use HasRecordUrl;
+    use HasSummaries;
     use HasToolbarActions;
 
     private string $id = '';
@@ -199,6 +201,16 @@ final class Table extends Component
             $props['rows'] = $state['rows'];
         }
 
+        // The footer summary region (ADR-0034 S4a): a table-level block of rows
+        // keyed by column, so hiding or reordering a column moves its summary
+        // client side with no server involvement, exactly as the ADR-0025
+        // manager already does for cells. Omitted entirely when no column
+        // declares a summarizer, so every pre-ADR-0034 table stays byte
+        // identical.
+        if ($state['summaries'] !== []) {
+            $props['summaries'] = $state['summaries'];
+        }
+
         if ($state['sort'] !== null) {
             $props['sort'] = $state['sort'];
         }
@@ -284,6 +296,14 @@ final class Table extends Component
 
         if ($this->recordActions !== []) {
             $translations['actions'] = $this->chrome('tables.actions');
+        }
+
+        // The footer summary chrome (ADR-0034 S4). The two headings are resolved
+        // server side and ride the rows themselves, so these keys exist only for
+        // the renderer's own accessible name for the region; a table with no
+        // summarizer emits neither and stays byte identical.
+        if ($this->hasSummarizedColumn()) {
+            $translations['summary'] = $this->chrome('tables.summary');
         }
 
         // The editable-cell chrome (ADR-0033 C1) rides a declared-editable
@@ -432,7 +452,7 @@ final class Table extends Component
      * carries a search value or an applied filter, which keeps a records based
      * table deterministic.
      *
-     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, pagination: array<string, mixed>, search: string|null, filters: array<string, mixed>}
+     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, pagination: array<string, mixed>, search: string|null, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
      */
     private function serializeRecords(): array
     {
@@ -458,6 +478,11 @@ final class Table extends Component
             'pagination' => $pagination,
             'search' => null,
             'filters' => [],
+            // The static source is request blind (ADR-0011 D2), so the rows are
+            // unfiltered and the summaries must be too: the ADR-0034 S1
+            // invariant is that the footer never disagrees with the rows above
+            // it. A single page also means a page row would duplicate the total.
+            'summaries' => $this->hasSummarizedColumn() ? $this->recordSummaryRows($records) : [],
         ];
     }
 
@@ -503,7 +528,7 @@ final class Table extends Component
     }
 
     /**
-     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, pagination: array<string, mixed>, search: string|null, filters: array<string, mixed>}
+     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, pagination: array<string, mixed>, search: string|null, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
      */
     private function serializeQuery(Request $request): array
     {
@@ -529,6 +554,12 @@ final class Table extends Component
         $perPage = $this->resolvePerPage($request);
         $page = max(1, $request->integer('page', 1));
 
+        // Snapshot the sorted, unpaginated builder BEFORE paginating. Eloquent's
+        // paginate() calls forPage() on the same instance rather than a clone, so
+        // $query carries this page's limit and offset afterwards; summarizing it
+        // then would report the page window everywhere the total was asked for.
+        $summaryQuery = clone $query;
+
         $paginator = $query->paginate(perPage: $perPage, pageName: 'page', page: $page);
 
         if ($page > $paginator->lastPage()) {
@@ -551,6 +582,12 @@ final class Table extends Component
             'pagination' => $pagination,
             'search' => $search,
             'filters' => $filters,
+            // $query already carries the search, the filters, and the sort, so
+            // both summary rows inherit the ADR-0034 S1 invariant structurally:
+            // they aggregate the very builder these rows were paginated out of.
+            'summaries' => $this->hasSummarizedColumn()
+                ? $this->querySummaryRows($summaryQuery, $paginator->currentPage(), $perPage, $paginator->hasPages())
+                : [],
         ];
     }
 

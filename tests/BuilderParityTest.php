@@ -6,6 +6,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
 use Oriel\Oriel\Schema\Columns\SelectColumn;
+use Oriel\Oriel\Schema\Columns\Summarizers\Average;
+use Oriel\Oriel\Schema\Columns\Summarizers\Range;
+use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Columns\TextInputColumn;
 use Oriel\Oriel\Schema\Columns\ToggleColumn;
@@ -227,6 +230,7 @@ function fixtureBuilders(): array
             ]),
         'nodes/table-interactive.json' => fn (): Component => interactiveMembersTable(),
         'nodes/table-filters.json' => fn (): Component => filteredMembersTable(),
+        'nodes/table-summaries.json' => fn (): Component => summarizedProjectsTable(),
         'nodes/table-filter-searchable.json' => fn (): Component => searchableFilterMembersTable(),
         'nodes/table-grouped-actions.json' => fn (): Component => groupedActionsMembersTable(),
         'nodes/table-record-url.json' => fn (): Component => recordUrlMembersTable(),
@@ -452,6 +456,36 @@ function fixtureBuilders(): array
  * Shared by the node and page table fixtures: a records-based members table
  * that needs no request, so it serializes deterministically.
  */
+/**
+ * ADR-0034: the footer summary region. A records() table is request blind
+ * (ADR-0011 D2) and single page, so exactly one summary row is emitted, the
+ * total, which is also why the S1 invariant is trivially satisfied here: the
+ * rows are unfiltered, so the footer is too.
+ *
+ * The three columns cover the whole S4a cell vocabulary in one fixture. `name`
+ * carries no summarizer because it is first and its footer cell renders the
+ * heading (the S4b guard). `budget` carries one unlabelled summarizer, so its
+ * cell is a bare scalar. `score` carries two labelled ones, so its cell is the
+ * stacked {label, value} list.
+ */
+function summarizedProjectsTable(): Table
+{
+    return Table::make('summarized-projects')
+        ->columns([
+            TextColumn::make('name')->label('Project'),
+            TextColumn::make('budget')->label('Budget')->alignEnd()->summarize(Sum::make()->money('USD')),
+            TextColumn::make('score')->label('Score')->summarize([
+                Average::make()->label('Avg'),
+                Range::make()->label('Range'),
+            ]),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Apollo', 'budget' => '12000', 'score' => 10],
+            ['_key' => '2', 'name' => 'Borealis', 'budget' => '8400', 'score' => 20],
+            ['_key' => '3', 'name' => 'Cassini', 'budget' => '3600', 'score' => 30],
+        ]);
+}
+
 /**
  * ADR-0030: the filters-breadth shapes a deterministic records() fixture can
  * express: a base filter with toggle(), a ternary on a nullable column, and a

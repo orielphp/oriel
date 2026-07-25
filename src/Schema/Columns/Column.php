@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Columns;
 use Closure;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Columns\Concerns\CanBeSummarized;
 use Oriel\Oriel\Schema\Columns\Contracts\Editable;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Concerns\Configurable;
@@ -28,6 +29,7 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
  */
 abstract class Column
 {
+    use CanBeSummarized;
     use Configurable;
     use EvaluatesClosures;
 
