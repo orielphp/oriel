@@ -5,7 +5,10 @@ declare(strict_types=1);
 use Illuminate\Database\Eloquent\Builder;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
+use Oriel\Oriel\Schema\Columns\SelectColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Columns\TextInputColumn;
+use Oriel\Oriel\Schema\Columns\ToggleColumn;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
@@ -227,6 +230,8 @@ function fixtureBuilders(): array
         'nodes/table-filter-searchable.json' => fn (): Component => searchableFilterMembersTable(),
         'nodes/table-grouped-actions.json' => fn (): Component => groupedActionsMembersTable(),
         'nodes/table-record-url.json' => fn (): Component => recordUrlMembersTable(),
+        'nodes/table-editable.json' => fn (): Component => editableTasksTable(),
+        'nodes/table-cell-links.json' => fn (): Component => cellLinksDocsTable(),
         'nodes/table-bulk-actions.json' => fn (): Component => bulkActionsMembersTable(),
         'nodes/text-color.json' => fn (): Component => Text::make('Last updated just now')->color('gray'),
         'nodes/text-input.json' => fn (): Component => TextInput::make('email')
@@ -640,6 +645,70 @@ function recordUrlMembersTable(): Table
         ->records([
             ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'owner'],
             ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'admin'],
+        ]);
+}
+
+/**
+ * The ADR-0033 editable-columns fixture: one table carrying all three editable
+ * types plus the two negative cases that pin the D2 security posture on the
+ * wire. `locked` is editable but disabled, and `archived` is a ToggleColumn
+ * that was never given an endpoint, so it emits no `editable` block at all and
+ * renders read-only. A column of an editable type is not, by itself, writable.
+ */
+function editableTasksTable(): Table
+{
+    return Table::make('tasks')
+        ->columns([
+            TextColumn::make('title')->label('Title'),
+            ToggleColumn::make('done')->label('Done')->updateStateUsing('/tasks/cell'),
+            SelectColumn::make('status')
+                ->label('Status')
+                ->updateStateUsing('/tasks/cell')
+                ->options(['todo' => 'To do', 'doing' => 'Doing', 'done' => 'Done'])
+                ->placeholder('No status')
+                ->selectablePlaceholder(false),
+            TextInputColumn::make('estimate')
+                ->label('Estimate')
+                ->updateStateUsing('/tasks/{key}/cell', 'patch')
+                ->type('number')
+                ->placeholder('Hours'),
+            ToggleColumn::make('locked')->label('Locked')->updateStateUsing('/tasks/cell')->disabled(),
+            ToggleColumn::make('archived')->label('Archived'),
+        ])
+        ->records([
+            ['_key' => '1', 'title' => 'Ship the wire', 'done' => true, 'status' => 'doing', 'estimate' => '3', 'locked' => false, 'archived' => false],
+            ['_key' => '2', 'title' => 'Write the guide', 'done' => false, 'status' => 'todo', 'estimate' => null, 'locked' => true, 'archived' => true],
+        ]);
+}
+
+/**
+ * The ADR-0033 cell links and actions fixture. `title` carries a static cell
+ * url and so gives up the row anchor; `summary` is the next eligible column and
+ * is where the renderer moves the recordUrl link to; `owner` carries a per
+ * record url, which emits only the `urlPerRecord` marker at column level and
+ * the resolved url on each cell (row 2 resolves to null and simply omits it);
+ * `archive` turns its cell into the trigger for a full confirmed Action.
+ */
+function cellLinksDocsTable(): Table
+{
+    return Table::make('docs')
+        ->columns([
+            TextColumn::make('title')->label('Title')->url('/docs/{key}', true),
+            TextColumn::make('summary')->label('Summary'),
+            TextColumn::make('owner')
+                ->label('Owner')
+                ->url(static fn (array $record): ?string => $record['_key'] === '1' ? '/people/1' : null),
+            TextColumn::make('archive')->label('Archive')->action(
+                Action::make('Archive this document')
+                    ->action('/docs/{key}/archive')
+                    ->color('danger')
+                    ->requiresConfirmation(),
+            ),
+        ])
+        ->recordUrl(static fn (array $record): string => '/docs/'.$record['_key'])
+        ->records([
+            ['_key' => '1', 'title' => 'Wire protocol', 'summary' => 'How a node serializes', 'owner' => 'Ada Lovelace', 'archive' => 'Archive'],
+            ['_key' => '2', 'title' => 'Theming', 'summary' => 'Tokens and palettes', 'owner' => 'Grace Hopper', 'archive' => 'Archive'],
         ]);
 }
 

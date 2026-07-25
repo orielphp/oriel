@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 
 use Closure;
+use Oriel\Oriel\Schema\Support\OptionList;
 
 /**
  * The option map normaliser shared by the choice fields (ADR-0006, ADR-0027 D3).
@@ -46,85 +47,9 @@ trait NormalizesOptions
     protected function withNormalizedOptions(array $props): array
     {
         if (array_key_exists('options', $props) && is_array($props['options'])) {
-            $props['options'] = self::normalizeOptions($props['options']);
+            $props['options'] = OptionList::normalize($props['options']);
         }
 
         return $props;
-    }
-
-    /**
-     * @param  array<array-key, mixed>  $options
-     * @return list<array{value: mixed, label: mixed}>
-     */
-    private static function normalizeOptions(array $options): array
-    {
-        if (self::isExplicitPairs($options)) {
-            return array_map(
-                static fn (array $option): array => ['value' => $option['value'], 'label' => $option['label']],
-                $options,
-            );
-        }
-
-        if (self::isScalarList($options)) {
-            return array_map(
-                static fn (mixed $option): array => ['value' => $option, 'label' => $option],
-                array_values($options),
-            );
-        }
-
-        $normalized = [];
-
-        foreach ($options as $value => $label) {
-            $normalized[] = ['value' => $value, 'label' => $label];
-        }
-
-        return $normalized;
-    }
-
-    /**
-     * Explicit pairs are a list whose every element is an array carrying both a
-     * value and a label key. An associative value-to-label map is the remaining
-     * form, handled by the final branch of normalizeOptions().
-     *
-     * @param  array<array-key, mixed>  $options
-     *
-     * @phpstan-assert-if-true list<array{value: mixed, label: mixed}>  $options
-     */
-    private static function isExplicitPairs(array $options): bool
-    {
-        if ($options === [] || ! array_is_list($options)) {
-            return false;
-        }
-
-        foreach ($options as $option) {
-            if (! is_array($option) || ! array_key_exists('value', $option) || ! array_key_exists('label', $option)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * A scalar list (a plain list of strings or numbers, no value/label keys)
-     * uses each entry as both its value and its label, so ['sales', 'support']
-     * stores 'sales'. This is a deliberate divergence from Filament, which would
-     * use the array index and store 0.
-     *
-     * @param  array<array-key, mixed>  $options
-     */
-    private static function isScalarList(array $options): bool
-    {
-        if ($options === [] || ! array_is_list($options)) {
-            return false;
-        }
-
-        foreach ($options as $option) {
-            if (! is_scalar($option)) {
-                return false;
-            }
-        }
-
-        return true;
     }
 }

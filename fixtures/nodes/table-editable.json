@@ -1,0 +1,131 @@
+{
+    "type": "table",
+    "props": {
+        "id": "tasks",
+        "columns": [
+            {
+                "key": "title",
+                "label": "Title"
+            },
+            {
+                "key": "done",
+                "label": "Done",
+                "type": "toggle",
+                "editable": {
+                    "url": "/tasks/cell"
+                }
+            },
+            {
+                "key": "status",
+                "label": "Status",
+                "type": "select",
+                "editable": {
+                    "url": "/tasks/cell"
+                },
+                "options": [
+                    {
+                        "value": "todo",
+                        "label": "To do"
+                    },
+                    {
+                        "value": "doing",
+                        "label": "Doing"
+                    },
+                    {
+                        "value": "done",
+                        "label": "Done"
+                    }
+                ],
+                "placeholder": "No status",
+                "selectablePlaceholder": false
+            },
+            {
+                "key": "estimate",
+                "label": "Estimate",
+                "type": "text-input",
+                "editable": {
+                    "url": "/tasks/{key}/cell",
+                    "method": "patch"
+                },
+                "inputType": "number",
+                "placeholder": "Hours"
+            },
+            {
+                "key": "locked",
+                "label": "Locked",
+                "type": "toggle",
+                "editable": {
+                    "url": "/tasks/cell",
+                    "disabled": true
+                }
+            },
+            {
+                "key": "archived",
+                "label": "Archived",
+                "type": "toggle"
+            }
+        ],
+        "rows": [
+            {
+                "_key": "1",
+                "title": "Ship the wire",
+                "done": {
+                    "value": true
+                },
+                "status": {
+                    "value": "doing"
+                },
+                "estimate": {
+                    "value": "3"
+                },
+                "locked": {
+                    "value": false
+                },
+                "archived": {
+                    "value": false
+                }
+            },
+            {
+                "_key": "2",
+                "title": "Write the guide",
+                "done": {
+                    "value": false
+                },
+                "status": {
+                    "value": "todo"
+                },
+                "estimate": {
+                    "value": null
+                },
+                "locked": {
+                    "value": true
+                },
+                "archived": {
+                    "value": true
+                }
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 2,
+            "lastPage": 1,
+            "perPageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "editCell": ":label for :record",
+            "editSaving": "Saving",
+            "editFailed": "Could not save :label"
+        }
+    }
+}

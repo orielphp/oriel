@@ -38,4 +38,15 @@ return [
     'bulk_actions' => 'Bulk actions',
     'select_all_matching' => 'Select all :total',
     'all_selected' => 'All :total selected',
+    // The ADR-0033 editable-cell chrome. edit_cell is the accessible name of
+    // an editable control, interpolated client side with the column :label and
+    // the row's :record identity, because a table of switches is unusable to a
+    // screen reader when every switch is announced identically (C1). The two
+    // refusal strings are server side only: they are the ADR-0033 D2 security
+    // messages, never emitted on the wire.
+    'edit_cell' => ':label for :record',
+    'edit_saving' => 'Saving',
+    'edit_failed' => 'Could not save :label',
+    'edit_column_not_editable' => 'The column ":column" is not editable.',
+    'edit_value_not_allowed' => 'That value is not one of the available options.',
 ];

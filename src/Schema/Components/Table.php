@@ -15,6 +15,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\CanPaginateRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanSearchRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanSortRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasColumns;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasEditableColumns;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasEmptyState;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasFilters;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasQuery;
@@ -52,6 +53,7 @@ final class Table extends Component
     use CanSortRecords;
     use FindsSelectFields;
     use HasColumns;
+    use HasEditableColumns;
     use HasEmptyState;
     use HasFilters;
     use HasQuery;
@@ -282,6 +284,17 @@ final class Table extends Component
 
         if ($this->recordActions !== []) {
             $translations['actions'] = $this->chrome('tables.actions');
+        }
+
+        // The editable-cell chrome (ADR-0033 C1) rides a declared-editable
+        // column: the composed accessible name for a control in a table of
+        // identical controls, the pending announcement, and the failure toast
+        // title. A table with no editable column emits none of it and stays
+        // byte-identical.
+        if ($this->hasEditableColumn()) {
+            $translations['editCell'] = $this->chrome('tables.edit_cell');
+            $translations['editSaving'] = $this->chrome('tables.edit_saving');
+            $translations['editFailed'] = $this->chrome('tables.edit_failed');
         }
 
         // The column manager chrome (ADR-0025) rides a toggleable column: the

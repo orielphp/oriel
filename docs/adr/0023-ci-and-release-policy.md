@@ -24,6 +24,8 @@ The renderer and the playground recreate the ADR-0001 sibling layout on the runn
 
 ### D3: Cross repo checkout token (C1)
 
+> Superseded, see the amendment of 2026-07-18 ("repositories re-privatized, the PAT path taken") below. The decision text here elected public repositories; the repositories are private again and the `ORIEL_CHECKOUT_TOKEN` PAT is provisioned and in use. This pointer is added so the current posture is reachable from the decision, rather than only from the amendment that supersedes it. The decision text itself is dated history and stays as written.
+
 The sibling checkouts need read access to the other repositories. The default `GITHUB_TOKEN` is scoped to its own repository and cannot read a different private one, so while the siblings were private the consuming workflows could not pass. Two ways forward were weighed: provision a fine grained read only PAT as `secrets.ORIEL_CHECKOUT_TOKEN` in the renderer and playground, or make the two source repositories public. The maintainer elected public (2026-07-18), so the default token now reads the siblings and no secret is required.
 
 The workflows keep the `token: ${{ secrets.ORIEL_CHECKOUT_TOKEN || github.token }}` form on every cross repo checkout even though the PAT is unused today. The fallback is inert while the repos are public, and it means a future re-privatization only needs the secret set in repository settings, with no workflow edit. If the repositories return to private before release, provisioning the PAT is the recorded path back.

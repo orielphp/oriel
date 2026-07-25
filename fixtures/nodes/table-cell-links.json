@@ -1,0 +1,81 @@
+{
+    "type": "table",
+    "props": {
+        "id": "docs",
+        "columns": [
+            {
+                "key": "title",
+                "label": "Title",
+                "url": "/docs/{key}",
+                "urlInNewTab": true
+            },
+            {
+                "key": "summary",
+                "label": "Summary"
+            },
+            {
+                "key": "owner",
+                "label": "Owner",
+                "urlPerRecord": true
+            },
+            {
+                "key": "archive",
+                "label": "Archive",
+                "action": {
+                    "type": "action",
+                    "props": {
+                        "label": "Archive this document",
+                        "action": "/docs/{key}/archive",
+                        "color": "danger",
+                        "modal": {
+                            "heading": "Are you sure?",
+                            "submitLabel": "Confirm",
+                            "cancelLabel": "Cancel"
+                        },
+                        "confirm": true
+                    }
+                }
+            }
+        ],
+        "rows": [
+            {
+                "_key": "1",
+                "title": "Wire protocol",
+                "summary": "How a node serializes",
+                "owner": {
+                    "value": "Ada Lovelace",
+                    "url": "/people/1"
+                },
+                "archive": "Archive",
+                "_url": "/docs/1"
+            },
+            {
+                "_key": "2",
+                "title": "Theming",
+                "summary": "Tokens and palettes",
+                "owner": "Grace Hopper",
+                "archive": "Archive",
+                "_url": "/docs/2"
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 2,
+            "lastPage": 1,
+            "perPageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results"
+        }
+    }
+}
