@@ -172,6 +172,129 @@ ImageColumn::make('avatar')
     ->alt(fn ($record) => $record->name)
 ```
 
+## Editable columns
+
+Three column types let a reader change a value without leaving the table: `ToggleColumn`, `SelectColumn`, and `TextInputColumn`. All three follow Filament's names.
+
+A column of an editable type is **read-only until you give it an endpoint**. `updateStateUsing()` is the only way to make one writable, and a column without it renders an inert control rather than a live one. This is deliberate: the type alone is never a grant of write access.
+
+```php
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+use Oriel\Oriel\Schema\Columns\TextInputColumn;
+use Oriel\Oriel\Schema\Columns\ToggleColumn;
+
+ToggleColumn::make('is_featured')
+    ->label('Featured')
+    ->updateStateUsing('/projects/{key}/cell', 'patch');
+
+SelectColumn::make('status')
+    ->options(['planned' => 'Planned', 'active' => 'Active', 'done' => 'Done'])
+    ->selectablePlaceholder(false)
+    ->updateStateUsing('/projects/{key}/cell', 'patch')
+    ->rules(['required']);
+
+TextInputColumn::make('code')
+    ->placeholder('AB-123')
+    ->type('number')
+    ->updateStateUsing('/projects/{key}/cell', 'patch')
+    ->rules(['nullable', 'string', 'max:8']);
+```
+
+`updateStateUsing()` carries Filament's method name with a different meaning. Filament passes it a closure that runs against a live Livewire component; Oriel has no such component, so the equivalent of "how this state gets updated" is an addressable endpoint. It is the same transform `Action::action()` already makes, one level down. The url may carry `{key}`, substituted per row, though the record key travels in the request body regardless.
+
+### The dispatch contract
+
+A committed edit is the one mutation in Oriel that does **not** navigate. It posts `{key, column, value}` on its own, and the response carries just the one re-serialized cell:
+
+```
+200  { "cell": <the column's serialized cell>, "oriel": { "notifications": [...] } }
+422  { "message": "...", "errors": { "code": ["..."] }, "oriel": { ... } }
+```
+
+Returning the cell rather than a bare acknowledgement is what keeps a decorated column correct. A per-record `tooltip()`, `color()`, or `formatStateUsing()` is produced by a closure that runs on the server, so the client cannot recompute it after an edit; the response carries the recomputed decoration with the new value.
+
+The `oriel` key carries notifications and effects **inline**. A notification normally rides Laravel's session flash and reaches the client on the next Inertia response, but an inline edit produces no such response, so a flashed notification would surface much later on an unrelated page. Returning it inline puts it through the same toaster and the same one-shot dedupe as any other notification.
+
+**What this costs.** Nothing else on the page refreshes. A column derived from the edited value, or an `updated_at`, stays as it was until the next real navigation. That is the trade for not re-running the table's query on every keystroke-sized change; when you need the whole row to move, use a row action, which is an ordinary visit.
+
+### Commit and revert
+
+A toggle and a select commit the moment they change. A text input commits **on blur and on Enter**, with no debounce, which is exactly what Filament does (its input is bound with Alpine's `x-model.lazy`, so its state only moves on the native change event). Pressing **Escape** abandons an uncommitted edit and restores the previous value.
+
+The update is optimistic: the cell shows the new value immediately. If the server rejects it, the cell returns to its previous value and a toast explains why. Two quick edits to the same cell settle on the second, whichever response arrives first.
+
+Filament surfaces a failed edit differently: it shows no toast, hangs the message off a tooltip beside the field, and leaves the rejected value in place. Oriel cannot show the message beside the field yet, because per-cell error routing is not built; and having chosen not to, leaving a rejected value in the cell as though it had been accepted would read as success. So the cell reverts and the toast speaks.
+
+### The security doctrine
+
+**The wire is never the authority on what may be written.** A client sends a column name and a value; the server decides whether either is acceptable, reading its own declarations rather than the request.
+
+`Table::validateEdit()` does that work, and your handler calls it before writing anything:
+
+```php
+$table = ProjectResource::getTable();
+
+try {
+    $value = $table->validateEdit($request->string('column')->toString(), $request->input('value'));
+} catch (ValidationException $exception) {
+    return response()->json(['errors' => $exception->errors()], 422);
+}
+
+$project->forceFill([$column => $value])->save();
+```
+
+It refuses, in order:
+
+1. a column name the table never declared;
+2. a declared column the author never made editable (both refusals look identical to a caller, because both mean "you may not write this");
+3. for a `SelectColumn`, a value outside the declared options, checked before any rule runs so a forged value cannot pass through a permissive rule set;
+4. anything the column's own rules reject.
+
+The record's existence and **who may write at all** stay yours. The package routes nothing and authorizes nothing; authorization is not a framework decision.
+
+### Validation rules
+
+`rules()`, `validationMessages()`, and `validationAttribute()` work as they do in Filament. They **never reach the wire**: they are resolved and enforced server side, and a failure comes back through the standard Laravel error bag keyed by the column name.
+
+This is a deliberate exception to the rule that [validation](../05-forms/07-validation.md) lives in the application's FormRequest. That rule was written for forms, where a field has no endpoint of its own to enforce anything against; an editable column does. Note the asymmetry it creates: a table column may declare its rules, a form field may not. What has **not** changed is that the client is never the authority — only where a table's rules may be *declared* moved, not where they are *enforced*.
+
+## Per-cell links and actions
+
+Any column's cell can be a link or a trigger. A column may have one or the other, never both; setting both raises at construction rather than silently dropping one.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+
+TextColumn::make('owner_id')
+    ->formatStateUsing(fn ($state, $record) => $record->owner?->name ?? '—')
+    ->url(fn ($record) => $record->owner ? "/users/{$record->owner->id}" : null);
+
+TextColumn::make('archived_at')
+    ->label('Archive')
+    ->formatStateUsing(fn ($state) => $state === null ? 'Archive' : 'Archived')
+    ->action(
+        Action::make('Archive this project')
+            ->action('/projects/{key}/archive')
+            ->color('danger')
+            ->requiresConfirmation(),
+    );
+```
+
+`url()` takes a string or a per-record closure, plus an optional second argument to open in a new tab. A closure that resolves to `null` for a row leaves that one cell unlinked.
+
+`action()` takes a whole [Action](../06-actions.md), so a cell action gets confirmation dialogs and modal forms for free. The cell shows its own value, not the action's label; the label becomes the button's accessible name, since a date or a count is rarely a usable name for a control. The cell renders a real `<button>`, so keyboard activation and the announced role come from the browser. A cell action is an ordinary visit, unlike an inline edit.
+
+### Anchor precedence
+
+When the table also has a [`recordUrl()`](04-row-actions.md), two links want the same cell. The rule:
+
+**An explicit cell `url()` wins for its column, and the row link moves to the next eligible column.** A column is eligible when nothing about it is interactive: not editable, no `url()` of its own, no `action()`. If no eligible column remains, the table renders no row anchor at all, and clicking elsewhere in the row still navigates.
+
+A non-text display column is still eligible. An image inside a link is valid and useful; only interactive content nests illegally.
+
+This differs from Filament, which renders both anchors and produces nested `<a>` elements that HTML forbids. Oriel makes that combination impossible to express rather than working around it afterwards.
+
 ## Icon names and the Heroicon divergence
 
 An icon, whether a boolean default or an `icon()` result, travels on the wire as a lucide icon name, for example `circle-check` or `circle-x`. The renderer resolves the name through a curated registry of lucide components and renders nothing (with a development warning) for a name it does not know, so an unknown icon degrades rather than breaks. A host renderer registers its own names to extend the set.
@@ -180,7 +303,7 @@ This is a deliberate divergence from Filament, whose first party icon set is Her
 
 ## Notes
 
-Design rationale: [ADR-0011 Tables](../adr/0011-tables.md), [ADR-0017 Serialization-time closures](../adr/0017-serialization-time-closures.md), and [ADR-0024 Column display breadth](../adr/0024-column-display-breadth.md).
+Design rationale: [ADR-0011 Tables](../adr/0011-tables.md), [ADR-0017 Serialization-time closures](../adr/0017-serialization-time-closures.md), [ADR-0024 Column display breadth](../adr/0024-column-display-breadth.md), and [ADR-0033 Editable columns and cell links](../adr/0033-editable-columns-and-cell-links.md).
 
 A reader can be given control over which columns show and in what order through the [column manager](06-column-manager.md), which layers the table's `reorderableColumns()` and the per column `toggleable()`, `toggledHiddenByDefault()`, and `fixed()` on top of the definitions here.
 
