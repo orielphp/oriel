@@ -7,6 +7,8 @@ namespace Oriel\Oriel\Schema;
 use Closure;
 use InvalidArgumentException;
 use LogicException;
+use Oriel\Oriel\Schema\Concerns\CanGrow;
+use Oriel\Oriel\Schema\Concerns\CanOrderColumns;
 use Oriel\Oriel\Schema\Concerns\CanSpanColumns;
 use Oriel\Oriel\Schema\Concerns\Configurable;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
@@ -19,6 +21,8 @@ use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
  */
 abstract class Component
 {
+    use CanGrow;
+    use CanOrderColumns;
     use CanSpanColumns;
     use Configurable;
     use EvaluatesClosures;
@@ -112,6 +116,15 @@ abstract class Component
         $this->key = $key;
 
         return $this;
+    }
+
+    /**
+     * Whether a key was set. Hierarchy-internal: a Tab derives a default key
+     * from its label (ADR-0032 T1) and must not overwrite an authored one.
+     */
+    protected function hasKey(): bool
+    {
+        return $this->key !== null;
     }
 
     /**

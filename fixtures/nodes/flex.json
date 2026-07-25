@@ -1,0 +1,45 @@
+{
+    "type": "flex",
+    "props": {
+        "from": "md",
+        "align": "between",
+        "verticalAlignment": "center"
+    },
+    "children": [
+        {
+            "type": "section",
+            "props": {
+                "heading": "Billing address"
+            },
+            "children": [
+                {
+                    "type": "text",
+                    "props": {
+                        "content": "Where invoices are sent."
+                    }
+                }
+            ]
+        },
+        {
+            "type": "section",
+            "props": {
+                "heading": "Plan",
+                "grow": false,
+                "columnOrder": "first"
+            },
+            "children": [
+                {
+                    "type": "badge",
+                    "children": [
+                        {
+                            "type": "text",
+                            "props": {
+                                "content": "Pro"
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
