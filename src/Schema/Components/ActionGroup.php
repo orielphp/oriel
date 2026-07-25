@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Components;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
+use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
  * A group node (ADR-0015): it collects actions behind one dropdown trigger and
@@ -101,6 +102,20 @@ final class ActionGroup extends Component
         }
 
         return $candidates;
+    }
+
+    /**
+     * Forwards the registration context's placeholder rules to every entry, at
+     * any section depth, so a grouped action's resolved Closure is scanned by
+     * the same rules as a flat one (ADR-0017 amendment 2026-07-25).
+     */
+    public function placeholderScope(PlaceholderScope $scope): static
+    {
+        foreach ($this->actions as $action) {
+            $action->placeholderScope($scope);
+        }
+
+        return $this;
     }
 
     /**
