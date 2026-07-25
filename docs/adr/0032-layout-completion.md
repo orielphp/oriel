@@ -103,6 +103,18 @@ Container-query breakpoints stay deferred: they need their own vocabulary, their
 
 **Breaking scan: none.** Every change is a new node type, a new prop, a new named region, or a new fixture. The wire stays additive within protocol v1 (the open `props` object), and an older renderer ignores the new props and the new types render through the ADR-0002 unknown-type path.
 
+## Amendment (2026-07-25): the geometry of T1's scroll container and P3's footer
+
+Two defects shipped with this record, both of which every presence assertion and every axe pass waved through because the DOM was correct and only the boxes were wrong.
+
+T1's `scrollable` made the tab list a horizontal scroll container. CSS Overflow §3 promotes an untouched `visible` axis to `auto` as soon as the other one scrolls, so the vertical axis became scrollable too, and the vendored trigger's line-variant underline (absolute, `bottom-[-5px]`) supplied a single pixel of overflow for it to scroll. The result was a full-height scrollbar drawn beside a tab list that fitted its container with room to spare. Measured on the playground profile at 1280: `scrollWidth` and `clientWidth` both 249, `scrollHeight` 33 against `clientHeight` 32, and a 15px scrollbar gutter. Three adapter-layer rules fix it, none of them touching the vendored tree: the underline is hidden (it is permanently invisible under `variant="default"`, the only variant Oriel renders, so exposing a line variant later means revisiting this along with the list's height), the vertical axis is pinned so nothing can reopen it, and the horizontal scrollbar chrome is suppressed. The chrome is not cosmetic: the list is a fixed 32px strip, so a classic 15px scrollbar takes half of it and crushes the triggers from 25px to 10px, measured at a 280px viewport. With the chrome gone the adapter scrolls the active trigger into view on every change, because the browser does not do it on focus here and a keyboard user would otherwise activate a tab sitting outside the box (WCAG 2.4.11).
+
+P3's footer region rides the vendored card's `has-data-[slot=card-footer]:pb-0`, which hands the card's bottom padding to the footer that is going to draw the bottom edge. `:has()` answers on DOM presence, and `v-show` leaves an element in the DOM at `display:none`, so a collapsed section kept a footer that contributed no height while the card kept no padding: the heading sat flush on the bottom edge, 16px of padding above it and none below. The footer now renders under `v-if`, so presence tracks visibility and the collapsed card is evenly padded whether or not the section has a footer. The content region deliberately stays on `v-show`, because its fields keep local state and their errors have to stay renderable for the T2 reveal; a footer holds supplementary chrome, so remounting it costs nothing.
+
+Both fixes are covered by computed-geometry browser assertions (scroll extents, resolved padding, painted trigger positions) rather than presence, and that requirement is now a standing testing rule in the renderer and playground briefs for any wire flag that changes layout.
+
+F1's reflow, recorded here as asserted but not visually confirmed, is confirmed: `agent-browser set viewport <w> <h>` applies the override that the top-level command name did not, and the row stacks at 390 and sits side by side at 1280.
+
 ## Alternatives considered
 
 - **T1**: a lean surface (label, schema, columns, activeTab), deferring icon, badge, contained, vertical, and scrollable. Recommended and not elected; the maintainer took the full surface, which doubled the ARIA matrix by admitting `vertical()`.
