@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
 use Closure;
+use InvalidArgumentException;
 use Oriel\Oriel\Schema\Columns\Column;
 
 /**
@@ -25,7 +26,33 @@ trait HasColumns
     {
         $this->columns = array_values($columns);
 
+        $this->guardFirstColumnIsNotSummarized();
+
         return $this;
+    }
+
+    /**
+     * The first column may not carry a summarizer (ADR-0034 S4b, the verified v5
+     * constraint): its footer cell renders the summary row's heading, and takes a
+     * colspan across the leading run of summary-less columns, so there is nowhere
+     * for a value to go.
+     *
+     * The guard's reach is honestly limited and the ADR records why. It sees the
+     * DECLARED order only. A reader can hide columns or drag a summarized column
+     * into first position through the ADR-0025 manager, and the server never
+     * learns that happened, so the renderer degrades in that case rather than
+     * dropping the author's value.
+     */
+    private function guardFirstColumnIsNotSummarized(): void
+    {
+        $first = $this->columns[0] ?? null;
+
+        if ($first !== null && $first->hasSummarizers()) {
+            throw new InvalidArgumentException(sprintf(
+                'The first column "%s" cannot carry a summarizer: its footer cell renders the summary heading.',
+                $first->key,
+            ));
+        }
     }
 
     /**
