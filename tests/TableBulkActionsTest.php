@@ -111,6 +111,24 @@ it('rejects a placeholder in a toolbar action modal prefill url', function () {
     ]);
 })->throws(InvalidArgumentException::class, 'cannot use the {key} placeholder');
 
+it('rejects a placeholder a toolbar action closure resolves to, at serialization', function () {
+    bulkActionsTableNode([Action::make('Edit')->action(fn (): string => '/users/{key}')]);
+})->throws(InvalidArgumentException::class, 'cannot use the {key} placeholder');
+
+it('rejects a placeholder a grouped toolbar action closure resolves to', function () {
+    bulkActionsTableNode([
+        ActionGroup::make([
+            BulkAction::make('Deactivate')->action(fn (): string => '/users/{id}/deactivate'),
+        ])->label('More'),
+    ]);
+})->throws(InvalidArgumentException::class, 'cannot use the {id} placeholder');
+
+it('accepts a toolbar action url a closure resolves to with no placeholder', function () {
+    $node = bulkActionsTableNode([Action::make('Export')->action(fn (): string => '/users/export')]);
+
+    expect($node['props']['toolbarActions'][0]['props']['action'])->toBe('/users/export');
+});
+
 it('pulls the selection chrome into translations when a bulk action exists', function () {
     $node = bulkActionsTableNode([BulkAction::make('Deactivate')->action('/users/deactivate')]);
 

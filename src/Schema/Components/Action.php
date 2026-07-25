@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Enums\Width;
+use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
  * A button node (ADR-0008, ADR-0018). On click it either navigates with url()
@@ -34,6 +35,8 @@ class Action extends Component
     private bool|string|Closure|null $prefill = null;
 
     private bool $keepOpen = false;
+
+    private ?PlaceholderScope $placeholderScope = null;
 
     /**
      * The label is the visible button text and comes first, following Heading
@@ -240,7 +243,8 @@ class Action extends Component
      * prefill. Read from the builder rather than a serialized node so
      * registering an action never forces its schema to serialize (a
      * relationship select has no model context yet, ADR-0031 D6). A closure
-     * value resolves once at serialization per ADR-0017 and is not scanned.
+     * value cannot be read here at all, so it is scanned once it resolves, in
+     * resolveProps(), under the scope placeholderScope() stamped.
      *
      * @return list<string>
      */
@@ -261,6 +265,44 @@ class Action extends Component
         }
 
         return $candidates;
+    }
+
+    /**
+     * Stamps the registration context's placeholder rules onto this action, so
+     * serialization can apply them to whatever a url(), action(), or prefill()
+     * Closure resolves to (ADR-0017 amendment 2026-07-25). Registration scans
+     * the literal strings itself; only the resolved value needs this. Set by
+     * the table concern that registers the action, and forwarded through a
+     * group; the last registration wins, since one action instance belongs to
+     * one context.
+     */
+    public function placeholderScope(PlaceholderScope $scope): static
+    {
+        $this->placeholderScope = $scope;
+
+        return $this;
+    }
+
+    /**
+     * Applies the stamped registration rules to the resolved url, action, and
+     * string prefill. A literal already failed at registration, so what this
+     * catches is the Closure case (ADR-0017 amendment 2026-07-25); rescanning
+     * the literal too costs nothing and keeps one rule with one call site.
+     *
+     * @param  array<string, mixed>  $props
+     * @param  array<string, mixed>  $chrome
+     */
+    private function assertResolvedPlaceholders(array $props, array $chrome): void
+    {
+        if ($this->placeholderScope === null) {
+            return;
+        }
+
+        foreach ([$props['url'] ?? null, $props['action'] ?? null, $chrome['prefill'] ?? null] as $value) {
+            if (is_string($value)) {
+                $this->placeholderScope->assert($value);
+            }
+        }
     }
 
     /**
@@ -309,6 +351,8 @@ class Action extends Component
         if ($this->keepOpen) {
             $chrome['keepOpen'] = true;
         }
+
+        $this->assertResolvedPlaceholders($props, $chrome);
 
         if ($chrome !== []) {
             $props['modal'] = (object) $chrome;

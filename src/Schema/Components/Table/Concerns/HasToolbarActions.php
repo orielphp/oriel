@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
-use InvalidArgumentException;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
  * The toolbar actions (ADR-0019 D1), following Filament v5's toolbarActions
@@ -33,6 +33,7 @@ trait HasToolbarActions
     {
         foreach ($actions as $action) {
             $this->assertNoPlaceholder($action);
+            $action->placeholderScope(PlaceholderScope::Toolbar);
         }
 
         $this->toolbarActions = array_values($actions);
@@ -82,18 +83,14 @@ trait HasToolbarActions
      * D5). A toolbar action has no single row, so any {token} is a
      * construction time error rather than a broken link at render. The
      * candidates are read from the builders rather than a serialized node
-     * (ADR-0031 D6).
+     * (ADR-0031 D6). A Closure valued url, action, or prefill has no candidate
+     * to read here; the same rules re-run on its resolved string at
+     * serialization, under the scope stamped alongside this call.
      */
     private function assertNoPlaceholder(Action|ActionGroup $action): void
     {
         foreach ($action->placeholderCandidates() as $value) {
-            if (preg_match('/\{(\w+)\}/', $value, $matches) === 1) {
-                throw new InvalidArgumentException(sprintf(
-                    'A toolbar action acts on the whole table or a selection, not a single row, so it cannot use the {%s} placeholder in "%s".',
-                    $matches[1],
-                    $value,
-                ));
-            }
+            PlaceholderScope::Toolbar->assert($value);
         }
     }
 }

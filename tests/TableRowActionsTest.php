@@ -58,6 +58,37 @@ it('rejects a non-key placeholder in a record action modal prefill url', functio
         ]);
 })->throws(InvalidArgumentException::class);
 
+it('rejects a non-key placeholder a record action closure resolves to, at serialization', function () {
+    Table::make('members')
+        ->columns([TextColumn::make('name')])
+        ->recordActions([Action::make('View')->url(fn (): string => '/members/{id}')])
+        ->records([['_key' => '1', 'name' => 'Ada']])
+        ->toNode();
+})->throws(InvalidArgumentException::class, 'may only use the {key} placeholder');
+
+it('accepts a {key} placeholder a record action closure resolves to', function () {
+    $node = Table::make('members')
+        ->columns([TextColumn::make('name')])
+        ->recordActions([Action::make('View')->url(fn (): string => '/members/{key}')])
+        ->records([['_key' => '1', 'name' => 'Ada']])
+        ->toNode();
+
+    expect($node['props']['recordActions'][0]['props']['url'])->toBe('/members/{key}');
+});
+
+it('rejects a non-key placeholder a record action prefill closure resolves to', function () {
+    Table::make('members')
+        ->columns([TextColumn::make('name')])
+        ->recordActions([
+            Action::make('Edit')
+                ->action('/members/{key}/edit')
+                ->schema([TextInput::make('name')])
+                ->prefill(fn (): string => '/members/{id}/edit'),
+        ])
+        ->records([['_key' => '1', 'name' => 'Ada']])
+        ->toNode();
+})->throws(InvalidArgumentException::class, 'may only use the {key} placeholder');
+
 it('accepts a row action url with no placeholder', function () {
     $node = Table::make('members')
         ->columns([TextColumn::make('name')])

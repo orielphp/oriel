@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
-use InvalidArgumentException;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
  * The per row actions (ADR-0012 D4), following Filament's v5 recordActions
@@ -33,6 +33,7 @@ trait HasRecordActions
     {
         foreach ($actions as $action) {
             $this->assertOnlyKeyPlaceholder($action);
+            $action->placeholderScope(PlaceholderScope::Row);
         }
 
         $this->recordActions = array_values($actions);
@@ -46,22 +47,14 @@ trait HasRecordActions
      * actions (ADR-0015 D5). The candidates are read from the builders rather
      * than a serialized node, so registering an action never forces its modal
      * schema to serialize (ADR-0031 D6: a relationship select has no model
-     * context at registration).
+     * context at registration). A Closure valued url, action, or prefill has no
+     * candidate to read here; the same rules re-run on its resolved string at
+     * serialization, under the scope stamped alongside this call.
      */
     private function assertOnlyKeyPlaceholder(Action|ActionGroup $action): void
     {
         foreach ($action->placeholderCandidates() as $value) {
-            preg_match_all('/\{(\w+)\}/', $value, $matches);
-
-            foreach ($matches[1] as $token) {
-                if ($token !== 'key') {
-                    throw new InvalidArgumentException(sprintf(
-                        'A row action may only use the {key} placeholder, but "%s" uses {%s}.',
-                        $value,
-                        $token,
-                    ));
-                }
-            }
+            PlaceholderScope::Row->assert($value);
         }
     }
 }
