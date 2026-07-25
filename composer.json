@@ -54,8 +54,8 @@
         "prepare": "@php vendor/bin/testbench package:discover --ansi",
         "analyse": "vendor/bin/phpstan analyse --memory-limit=1G",
         "parity:html": "@php bin/build-parity-dashboard.php",
-        "test": "vendor/bin/pest",
-        "test-coverage": "vendor/bin/pest --coverage",
+        "test": "vendor/bin/pest -p",
+        "test-coverage": "vendor/bin/pest -p --coverage",
         "format": "vendor/bin/pint"
     },
     "config": {
