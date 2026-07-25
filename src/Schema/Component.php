@@ -154,7 +154,15 @@ abstract class Component
         return $this;
     }
 
-    protected function isVisible(): bool
+    /**
+     * Public rather than protected since ADR-0033 L2. Table could always call
+     * this on an Action because both extend Component, and PHP lets a class
+     * reach a protected member on a sibling instance under a shared ancestor.
+     * A Column is not a Component, so a column holding a cell action cannot,
+     * and widening is the honest fix: toNode() and placeholderCandidates() on
+     * the same class are already public for exactly the same callers.
+     */
+    public function isVisible(): bool
     {
         return (bool) $this->evaluate($this->visibleCondition) && ! (bool) $this->evaluate($this->hiddenCondition);
     }

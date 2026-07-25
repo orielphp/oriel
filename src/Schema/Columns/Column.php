@@ -7,9 +7,12 @@ namespace Oriel\Oriel\Schema\Columns;
 use Closure;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Columns\Contracts\Editable;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Concerns\Configurable;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 use Oriel\Oriel\Schema\Enums\Alignment;
+use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
  * The shared contract for a table column (ADR-0011, widened by the
@@ -54,6 +57,12 @@ abstract class Column
     protected bool|Closure $toggledHiddenByDefault = false;
 
     protected bool|Closure $fixed = false;
+
+    protected string|Closure|null $url = null;
+
+    protected bool|Closure $openUrlInNewTab = false;
+
+    protected ?Action $action = null;
 
     /**
      * Whether the user may hide or show the column from the column manager
@@ -235,6 +244,118 @@ abstract class Column
     }
 
     /**
+     * A per-cell link (ADR-0033 L1), Filament v5's Column::url(). A static
+     * string is column wide; a Closure is per record, evaluated with `state`,
+     * `record`, and `column`, and rides the cell rather than the column
+     * definition. The url may carry the {key} placeholder, substituted per row
+     * exactly as a row action's is.
+     *
+     * ANCHOR PRECEDENCE (L1). A column carrying its own url() wins for its own
+     * cell, and the table's recordUrl() row link hops to the next eligible
+     * column: one that is visible, plain text, not editable, and carries no
+     * url() of its own. When no eligible column remains, no row anchor renders
+     * at all and the guarded row click still navigates. This is a deliberate
+     * divergence from Filament v5, which emits BOTH the row anchor and the
+     * cell anchor and so produces nested <a> elements, which HTML5 forbids;
+     * v5 mitigates the click handling rather than the nesting. Oriel makes the
+     * nesting structurally impossible instead.
+     */
+    public function url(string|Closure|null $url, bool|Closure $shouldOpenInNewTab = false): static
+    {
+        if (is_string($url)) {
+            PlaceholderScope::Row->assert($url);
+        }
+
+        $this->url = $url;
+        $this->openUrlInNewTab = $shouldOpenInNewTab;
+
+        $this->guardExclusiveCellBehaviour();
+
+        return $this;
+    }
+
+    public function openUrlInNewTab(bool|Closure $condition = true): static
+    {
+        $this->openUrlInNewTab = $condition;
+
+        return $this;
+    }
+
+    /**
+     * A per-cell action (ADR-0033 L2): the cell becomes the trigger for a full
+     * ADR-0008 Action node, so a cell action inherits confirmation hoisting
+     * (ADR-0015) and modal opening (ADR-0018) with no separate vocabulary. The
+     * action's url or action may carry only {key}, validated here at
+     * construction exactly as a row action's is.
+     *
+     * The action's label is not rendered in the cell (the cell's own value is);
+     * it becomes the trigger's accessible name, since a cell value alone is
+     * often not a usable name for a control.
+     */
+    public function action(Action $action): static
+    {
+        foreach ($action->placeholderCandidates() as $candidate) {
+            PlaceholderScope::Row->assert($candidate);
+        }
+
+        $action->placeholderScope(PlaceholderScope::Row);
+
+        $this->action = $action;
+
+        $this->guardExclusiveCellBehaviour();
+
+        return $this;
+    }
+
+    /**
+     * A cell does one thing when clicked (ADR-0033 L2). Filament v5 permits
+     * both url() and action() on a column and then silently drops the action,
+     * because its wrapper-tag match checks the url first; Oriel rejects the
+     * combination at construction rather than discarding something the author
+     * explicitly wrote.
+     */
+    private function guardExclusiveCellBehaviour(): void
+    {
+        if ($this->url !== null && $this->action !== null) {
+            throw new InvalidArgumentException(sprintf(
+                'The column "%s" sets both url() and action(); a cell does one or the other.',
+                $this->key,
+            ));
+        }
+    }
+
+    /** Whether the column declares its own cell link (ADR-0033 L1). */
+    public function hasCellUrl(): bool
+    {
+        return $this->url !== null;
+    }
+
+    /** Whether the column declares its own cell action (ADR-0033 L2). */
+    public function hasCellAction(): bool
+    {
+        return $this->action !== null;
+    }
+
+    /**
+     * Whether the column may carry the table's recordUrl() row anchor
+     * (ADR-0033 L1). One rule: nothing interactive may sit inside the row's
+     * <a>. A cell url would nest an anchor, a cell action would nest a button,
+     * and an editable column renders a control.
+     *
+     * A non-text DISPLAY column is deliberately still eligible. An image or an
+     * icon inside an anchor is valid HTML, and ADR-0017 D5's amendment already
+     * settled that such a column carries the link when a table declares no text
+     * column; only interactivity nests illegally. Which eligible column wins
+     * (text preferred, first otherwise) stays a renderer decision, because
+     * hiding or reordering a column through the column manager moves the
+     * anchor and the server never sees that.
+     */
+    public function isRecordLinkEligible(): bool
+    {
+        return ! $this->hasCellUrl() && ! $this->hasCellAction() && ! $this instanceof Editable;
+    }
+
+    /**
      * The column's wire object in canonical form: label is always present
      * (derived from the key when unset, the ADR-0014 precedent), sortable and
      * searchable are omitted when false, type when text, and each display key
@@ -287,6 +408,31 @@ abstract class Column
 
         if ($this->isFixed) {
             $column['fixed'] = true;
+        }
+
+        // A static cell url rides the column definition; a Closure one is per
+        // record and rides the cell instead (cellDecoration), the same split
+        // tooltip() uses. urlInNewTab is column wide either way.
+        if ($this->url instanceof Closure) {
+            // The renderer resolves anchor precedence client side, because
+            // hiding or reordering a column through the column manager moves
+            // the row anchor (ADR-0025 interplay). A per-record url emits
+            // nothing at column level, so without this marker the renderer
+            // could not tell the column claims its own anchor, and would hand
+            // it the row link on top of its own cell link: the nested anchor
+            // L1 exists to make impossible. The flag says "cells here may
+            // carry a url", never the url itself.
+            $column['urlPerRecord'] = true;
+        } elseif ($this->url !== null) {
+            $column['url'] = $this->url;
+        }
+
+        if ($this->url !== null && (bool) $this->evaluate($this->openUrlInNewTab)) {
+            $column['urlInNewTab'] = true;
+        }
+
+        if ($this->action !== null && $this->action->isVisible()) {
+            $column['action'] = $this->action->toNode();
         }
 
         return $column;
@@ -360,6 +506,17 @@ abstract class Column
 
             if ($tooltip !== null) {
                 $decoration['tooltip'] = $tooltip;
+            }
+        }
+
+        // A per-record cell url (ADR-0033 L1). A Closure resolving to null for
+        // this row simply omits the key, so that one cell renders unlinked
+        // while its siblings link, exactly as a Closure tooltip does.
+        if ($this->url instanceof Closure) {
+            $url = $this->stringOrNull($this->evaluateForRecord($this->url, $value, $record));
+
+            if ($url !== null) {
+                $decoration['url'] = $url;
             }
         }
 

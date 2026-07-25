@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
+use Oriel\Oriel\Schema\Support\OptionList;
 
 /**
  * A choice field (ADR-0006, broadened by ADR-0031). Options serialize as an
@@ -286,7 +287,7 @@ final class Select extends Field
         if ($this->getSearchResultsUsing !== null) {
             $results = $this->evaluate($this->getSearchResultsUsing, ['search' => $search]);
 
-            return is_array($results) ? self::normalizeOptions($results) : [];
+            return is_array($results) ? OptionList::normalize($results) : [];
         }
 
         $query = $this->relationshipQuery();

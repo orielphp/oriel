@@ -170,7 +170,7 @@ final class ActionGroup extends Component
      * empty trigger. The same rule collapses an all hidden section, dropping
      * its label and separator while its visible siblings remain.
      */
-    protected function isVisible(): bool
+    public function isVisible(): bool
     {
         return parent::isVisible() && $this->hasVisibleAction();
     }
