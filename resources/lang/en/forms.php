@@ -19,4 +19,5 @@ return [
     'key_value_remove' => 'Remove row',
     'key_value_reorder' => 'Reorder row',
     'key_value_duplicate' => 'Keys must be unique.',
+    'tab_has_errors' => 'Contains errors',
 ];

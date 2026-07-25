@@ -1,0 +1,68 @@
+{
+    "type": "tabs",
+    "props": {
+        "label": "Account settings",
+        "activeTab": 2,
+        "contained": false,
+        "translations": {
+            "hasErrors": "Contains errors"
+        }
+    },
+    "children": [
+        {
+            "type": "tab",
+            "key": "profile",
+            "props": {
+                "label": "Profile",
+                "icon": "user"
+            },
+            "children": [
+                {
+                    "type": "text",
+                    "props": {
+                        "content": "Your name and how we contact you."
+                    }
+                }
+            ]
+        },
+        {
+            "type": "tab",
+            "key": "notifications",
+            "props": {
+                "label": "Notifications",
+                "columns": 1,
+                "badge": {
+                    "label": "3",
+                    "color": "warning",
+                    "icon": "bell"
+                }
+            },
+            "children": [
+                {
+                    "type": "toggle",
+                    "props": {
+                        "name": "weekly_digest",
+                        "label": "Weekly digest"
+                    }
+                }
+            ]
+        },
+        {
+            "type": "tab",
+            "key": "danger-zone",
+            "props": {
+                "label": "Danger zone",
+                "icon": "triangle-alert",
+                "iconPosition": "after"
+            },
+            "children": [
+                {
+                    "type": "text",
+                    "props": {
+                        "content": "Deleting your account cannot be undone."
+                    }
+                }
+            ]
+        }
+    ]
+}

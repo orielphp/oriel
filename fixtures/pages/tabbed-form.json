@@ -1,0 +1,154 @@
+{
+    "protocol": 1,
+    "schema": {
+        "type": "section",
+        "props": {
+            "heading": "Team member",
+            "collapsible": true,
+            "persistCollapsed": true
+        },
+        "slots": {
+            "aside": [
+                {
+                    "type": "text",
+                    "props": {
+                        "content": "Changes apply the next time this member signs in."
+                    }
+                }
+            ],
+            "footer": [
+                {
+                    "type": "text",
+                    "props": {
+                        "content": "Last edited by Ada Lovelace."
+                    }
+                }
+            ]
+        },
+        "children": [
+            {
+                "type": "form",
+                "props": {
+                    "action": "/team/1",
+                    "method": "put",
+                    "submitLabel": "Save member"
+                },
+                "children": [
+                    {
+                        "type": "tabs",
+                        "props": {
+                            "label": "Member details",
+                            "tabQueryStringKey": "tab",
+                            "translations": {
+                                "hasErrors": "Contains errors"
+                            }
+                        },
+                        "children": [
+                            {
+                                "type": "tab",
+                                "key": "identity",
+                                "props": {
+                                    "label": "Identity"
+                                },
+                                "children": [
+                                    {
+                                        "type": "grid",
+                                        "props": {
+                                            "columns": {
+                                                "md": 12
+                                            }
+                                        },
+                                        "children": [
+                                            {
+                                                "type": "text-input",
+                                                "props": {
+                                                    "name": "last_name",
+                                                    "label": "Last name",
+                                                    "columnSpan": {
+                                                        "md": 6
+                                                    },
+                                                    "columnOrder": {
+                                                        "md": 2
+                                                    }
+                                                }
+                                            },
+                                            {
+                                                "type": "text-input",
+                                                "props": {
+                                                    "name": "first_name",
+                                                    "label": "First name",
+                                                    "columnSpan": {
+                                                        "md": 6
+                                                    },
+                                                    "columnOrder": {
+                                                        "md": 1
+                                                    }
+                                                }
+                                            },
+                                            {
+                                                "type": "text-input",
+                                                "props": {
+                                                    "name": "nickname",
+                                                    "label": "Nickname",
+                                                    "columnSpan": {
+                                                        "md": 4
+                                                    },
+                                                    "columnStart": {
+                                                        "md": 9
+                                                    }
+                                                }
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "tab",
+                                "key": "access",
+                                "props": {
+                                    "label": "Access",
+                                    "columns": 1
+                                },
+                                "children": [
+                                    {
+                                        "type": "flex",
+                                        "props": {
+                                            "from": "lg"
+                                        },
+                                        "children": [
+                                            {
+                                                "type": "select",
+                                                "props": {
+                                                    "name": "role",
+                                                    "label": "Role",
+                                                    "options": [
+                                                        {
+                                                            "value": "member",
+                                                            "label": "Member"
+                                                        },
+                                                        {
+                                                            "value": "admin",
+                                                            "label": "Admin"
+                                                        }
+                                                    ]
+                                                }
+                                            },
+                                            {
+                                                "type": "toggle",
+                                                "props": {
+                                                    "name": "active",
+                                                    "label": "Active",
+                                                    "grow": false
+                                                }
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+}

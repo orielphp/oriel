@@ -22,12 +22,15 @@ use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Fieldset;
+use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Tabs;
+use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Envelope;
@@ -136,6 +139,49 @@ function fixtureBuilders(): array
                 TextInput::make('street')->label('Street')->columnSpan(2),
                 TextInput::make('city')->label('City'),
             ]),
+        // ADR-0032 T1: the elected full Tabs surface. The tab keys are derived
+        // from the labels, so none is declared here.
+        'nodes/tabs.json' => fn (): Component => Tabs::make('Account settings')
+            ->activeTab(2)
+            ->contained(false)
+            ->tabs([
+                Tab::make('Profile')
+                    ->icon('user')
+                    ->schema([
+                        Text::make('Your name and how we contact you.'),
+                    ]),
+                Tab::make('Notifications')
+                    ->columns(1)
+                    ->badge(3)
+                    ->badgeColor('warning')
+                    ->badgeIcon('bell')
+                    ->schema([
+                        Toggle::make('weekly_digest')->label('Weekly digest'),
+                    ]),
+                Tab::make('Danger zone')
+                    ->icon('triangle-alert')
+                    ->iconPosition('after')
+                    ->schema([
+                        Text::make('Deleting your account cannot be undone.'),
+                    ]),
+            ]),
+        // ADR-0032 F1/F2: a flex row with an opted-out child, and columnOrder
+        // proving it works in a flex context where columnSpan would not.
+        'nodes/flex.json' => fn (): Component => Flex::make([
+            Section::make('Billing address')
+                ->schema([
+                    Text::make('Where invoices are sent.'),
+                ]),
+            Section::make('Plan')
+                ->grow(false)
+                ->columnOrder('first')
+                ->schema([
+                    Badge::make('Pro'),
+                ]),
+        ])
+            ->from('md')
+            ->align('between')
+            ->verticalAlignment('center'),
         'nodes/select.json' => fn (): Component => Select::make('country')
             ->label('Country')
             ->placeholder('Select a country')
@@ -319,6 +365,61 @@ function fixtureBuilders(): array
                                         ]),
                                     Text::make('Spans ride any component inside a grid context.')
                                         ->columnSpanFull(),
+                                ]),
+                        ]),
+                ]),
+        ),
+        // ADR-0032: tabs nesting a grid, order and start on its children, a flex
+        // row in the second tab, the URL persistence opt-in, and the section's
+        // persisted collapse with both new named regions.
+        'pages/tabbed-form.json' => fn (): Envelope => Envelope::make(
+            Section::make('Team member')
+                ->collapsible()
+                ->persistCollapsed()
+                ->aside([
+                    Text::make('Changes apply the next time this member signs in.'),
+                ])
+                ->footer([
+                    Text::make('Last edited by Ada Lovelace.'),
+                ])
+                ->schema([
+                    Form::make('/team/1')
+                        ->method('put')
+                        ->submitLabel('Save member')
+                        ->schema([
+                            Tabs::make('Member details')
+                                ->persistTabInQueryString()
+                                ->tabs([
+                                    Tab::make('Identity')
+                                        ->schema([
+                                            Grid::make(['md' => 12])
+                                                ->schema([
+                                                    TextInput::make('last_name')
+                                                        ->label('Last name')
+                                                        ->columnSpan(['md' => 6])
+                                                        ->columnOrder(['md' => 2]),
+                                                    TextInput::make('first_name')
+                                                        ->label('First name')
+                                                        ->columnSpan(['md' => 6])
+                                                        ->columnOrder(['md' => 1]),
+                                                    TextInput::make('nickname')
+                                                        ->label('Nickname')
+                                                        ->columnSpan(['md' => 4])
+                                                        ->columnStart(['md' => 9]),
+                                                ]),
+                                        ]),
+                                    Tab::make('Access')
+                                        ->columns(1)
+                                        ->schema([
+                                            Flex::make([
+                                                Select::make('role')
+                                                    ->label('Role')
+                                                    ->options(['member' => 'Member', 'admin' => 'Admin']),
+                                                Toggle::make('active')
+                                                    ->label('Active')
+                                                    ->grow(false),
+                                            ])->from('lg'),
+                                        ]),
                                 ]),
                         ]),
                 ]),
