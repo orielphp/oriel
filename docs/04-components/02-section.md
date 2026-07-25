@@ -123,6 +123,8 @@ Section::make('API access')
 
 The section's own `columns()` grid governs the content region only, so an aside never competes with it for the same space.
 
+Collapsing a section takes its footer away with its content, so a collapsed section is a header on its own, padded evenly. Anything a reader needs to see while the section is shut belongs in the description rather than the footer.
+
 Design rationale: [ADR-0028 Layout](../adr/0028-layout-grid-section-fieldset.md), [ADR-0032 Layout completion](../adr/0032-layout-completion.md), and [ADR-0004 Container layout defaults](../adr/0004-container-layout-defaults.md).
 
 Related pages: [Grid](06-grid.md), [Fieldset](07-fieldset.md), [Tabs](08-tabs.md), [Flex](09-flex.md), [Stack](01-stack.md), [Rendering schemas](../03-rendering-schemas.md).
