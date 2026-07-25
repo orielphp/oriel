@@ -306,6 +306,15 @@ final class Table extends Component
             $translations['summary'] = $this->chrome('tables.summary');
         }
 
+        // The clipboard chrome (ADR-0034 C1b) rides a copyable() column: the copy
+        // trigger's accessible name and the honest failure report for an
+        // unavailable clipboard. Absent otherwise, so every other table stays
+        // byte identical.
+        if ($this->hasCopyableColumn()) {
+            $translations['copy'] = $this->chrome('tables.copy');
+            $translations['copyFailed'] = $this->chrome('tables.copy_failed');
+        }
+
         // The editable-cell chrome (ADR-0033 C1) rides a declared-editable
         // column: the composed accessible name for a control in a table of
         // identical controls, the pending announcement, and the failure toast

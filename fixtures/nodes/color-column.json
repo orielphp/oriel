@@ -1,0 +1,71 @@
+{
+    "type": "table",
+    "props": {
+        "id": "palette",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name"
+            },
+            {
+                "key": "hex",
+                "label": "Swatch",
+                "type": "color",
+                "copyable": true,
+                "copyMessage": "Copied the hex"
+            },
+            {
+                "key": "accent",
+                "label": "Accent",
+                "type": "color"
+            }
+        ],
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Slate",
+                "hex": {
+                    "value": "#0f172a",
+                    "label": "Slate, #0f172a"
+                },
+                "accent": {
+                    "value": "#ffffff",
+                    "label": "#ffffff"
+                }
+            },
+            {
+                "_key": "2",
+                "name": "Amber",
+                "hex": {
+                    "value": "#f59e0b",
+                    "label": "Amber, #f59e0b"
+                },
+                "accent": {
+                    "value": "#0a0a0a",
+                    "label": "#0a0a0a"
+                }
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 2,
+            "lastPage": 1,
+            "perPageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "copy": "Copy :label",
+            "copyFailed": "Could not copy to the clipboard."
+        }
+    }
+}
