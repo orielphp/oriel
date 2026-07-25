@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
 use Oriel\Oriel\Schema\Columns\SelectColumn;
@@ -230,6 +231,7 @@ function fixtureBuilders(): array
             ]),
         'nodes/table-interactive.json' => fn (): Component => interactiveMembersTable(),
         'nodes/table-filters.json' => fn (): Component => filteredMembersTable(),
+        'nodes/color-column.json' => fn (): Component => paletteTable(),
         'nodes/table-summaries.json' => fn (): Component => summarizedProjectsTable(),
         'nodes/table-filter-searchable.json' => fn (): Component => searchableFilterMembersTable(),
         'nodes/table-grouped-actions.json' => fn (): Component => groupedActionsMembersTable(),
@@ -456,6 +458,33 @@ function fixtureBuilders(): array
  * Shared by the node and page table fixtures: a records-based members table
  * that needs no request, so it serializes deterministically.
  */
+/**
+ * ADR-0034 C1: the colour swatch column. `hex` carries a per-record alt() and
+ * copyable(), `accent` neither, so the fixture pins both the named and the
+ * default-named swatch plus the clipboard chrome gate.
+ *
+ * The accent values are chosen, not arbitrary: #ffffff is invisible on a light
+ * table and #0a0a0a is invisible in dark unless the renderer draws its ring, so
+ * this fixture is also the one the visual review reads.
+ */
+function paletteTable(): Table
+{
+    return Table::make('palette')
+        ->columns([
+            TextColumn::make('name')->label('Name'),
+            ColorColumn::make('hex')
+                ->label('Swatch')
+                ->alt(fn (mixed $state, array $record): string => $record['name'].', '.$state)
+                ->copyable()
+                ->copyMessage('Copied the hex'),
+            ColorColumn::make('accent')->label('Accent'),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Slate', 'hex' => '#0f172a', 'accent' => '#ffffff'],
+            ['_key' => '2', 'name' => 'Amber', 'hex' => '#f59e0b', 'accent' => '#0a0a0a'],
+        ]);
+}
+
 /**
  * ADR-0034: the footer summary region. A records() table is request blind
  * (ADR-0011 D2) and single page, so exactly one summary row is emitted, the

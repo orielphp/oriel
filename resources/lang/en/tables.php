@@ -55,6 +55,13 @@ return [
     // two headings label the rows and are resolved server side onto the wire,
     // since which rows exist is a server decision (page row only when the
     // filtered set spans more than one page).
+    // The ADR-0034 C1b clipboard chrome, riding a copyable() column. copy is the
+    // swatch trigger's accessible name (interpolated client side with the
+    // swatch's own :label, since a table of swatches is unusable when every copy
+    // control announces identically); copy_failed is the honest report when the
+    // clipboard is unavailable, which on plain http it always is.
+    'copy' => 'Copy :label',
+    'copy_failed' => 'Could not copy to the clipboard.',
     'summary' => 'Summary',
     'summary_page' => 'This page',
     'summary_total' => 'Total',

@@ -69,6 +69,22 @@ trait HasColumns
         return $this;
     }
 
+    /**
+     * Whether any column offers click-to-copy (ADR-0034 C1b). Gates the clipboard
+     * chrome, read off the serialized column rather than a type check so a future
+     * copyable column type is covered without touching this.
+     */
+    private function hasCopyableColumn(): bool
+    {
+        foreach ($this->columns as $column) {
+            if (($column->toArray()['copyable'] ?? false) === true) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function hasColumn(string $key): bool
     {
         foreach ($this->columns as $column) {
