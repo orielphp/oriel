@@ -68,6 +68,61 @@ Section::make('Danger zone')
     ])
 ```
 
-Design rationale: [ADR-0028 Layout](../adr/0028-layout-grid-section-fieldset.md) and [ADR-0004 Container layout defaults](../adr/0004-container-layout-defaults.md).
+## Remembering the collapsed state
 
-Related pages: [Grid](06-grid.md), [Fieldset](07-fieldset.md), [Stack](01-stack.md), [Rendering schemas](../03-rendering-schemas.md).
+`persistCollapsed()` remembers whether the reader left the section open or closed and restores it on their next visit. It implies `collapsible()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('Advanced settings')
+    ->persistCollapsed()
+    ->schema([
+        // ...
+    ])
+```
+
+The preference lives in the reader's browser, not on the server, so it is personal and never shared through a link. It is stored against the section's identity on that page, derived from the section's `key()` when you set one and from its heading otherwise. Set a key when the heading might be reworded and you want the preference to survive.
+
+```php
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('Advanced settings')
+    ->key('billing-advanced')
+    ->persistCollapsed()
+    ->schema([
+        // ...
+    ])
+```
+
+A section that is left in the state you declared stores nothing at all, so changing `collapsed()` later takes effect for readers who never touched it.
+
+A collapsed section never hides a validation failure: if a submit fails on a field inside it, the section expands itself. See [Errors in hidden tabs](../05-forms/07-validation.md).
+
+## Adding a footer and an aside
+
+`footer()` puts components below the section's content, typically actions. `aside()` puts them beside it, stacking underneath on narrow screens. Both take an array of components, and both disappear entirely when empty.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Text;
+
+Section::make('API access')
+    ->schema([
+        TextInput::make('token_name')->label('Token name'),
+    ])
+    ->aside([
+        Text::make('Tokens are shown once and cannot be recovered.'),
+    ])
+    ->footer([
+        Action::make('Revoke all tokens')->action('/tokens/revoke')->color('danger'),
+    ])
+```
+
+The section's own `columns()` grid governs the content region only, so an aside never competes with it for the same space.
+
+Design rationale: [ADR-0028 Layout](../adr/0028-layout-grid-section-fieldset.md), [ADR-0032 Layout completion](../adr/0032-layout-completion.md), and [ADR-0004 Container layout defaults](../adr/0004-container-layout-defaults.md).
+
+Related pages: [Grid](06-grid.md), [Fieldset](07-fieldset.md), [Tabs](08-tabs.md), [Flex](09-flex.md), [Stack](01-stack.md), [Rendering schemas](../03-rendering-schemas.md).
