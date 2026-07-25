@@ -21,6 +21,8 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Badge](04-components/05-badge.md)
 - [Grid](04-components/06-grid.md)
 - [Fieldset](04-components/07-fieldset.md)
+- [Tabs](04-components/08-tabs.md)
+- [Flex](04-components/09-flex.md)
 
 ## Forms
 

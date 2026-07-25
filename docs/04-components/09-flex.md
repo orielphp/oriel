@@ -1,0 +1,89 @@
+# Flex
+
+A flex row lays its children out side by side, sharing the available width between them. Reach for it when you want a row of panels of unequal width, which is the case a [Grid](06-grid.md)'s equal columns handle awkwardly.
+
+```php
+use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Text;
+
+Flex::make([
+    Section::make('Details')
+        ->schema([
+            Text::make('The main panel.'),
+        ]),
+    Section::make('Summary')
+        ->schema([
+            Text::make('The narrower panel beside it.'),
+        ]),
+])
+```
+
+## Stacking on narrow screens
+
+By default the row stays horizontal at every width. `from()` names the breakpoint at which it becomes horizontal, stacking below that.
+
+```php
+use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Text;
+
+Flex::make([
+    Text::make('Left'),
+    Text::make('Right'),
+])->from('md')
+```
+
+The breakpoints are `default`, `sm`, `md`, `lg`, `xl`, and `2xl`, the same set every other layout component uses. `from('default')` means horizontal everywhere, which is what leaving it unset already does.
+
+## Controlling which child takes the slack
+
+Every child grows to fill the free space. `grow(false)` opts one out, so it takes only the width its content needs and the others absorb the rest.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Flex;
+
+Flex::make([
+    TextInput::make('street')->label('Street'),
+    Select::make('country')
+        ->label('Country')
+        ->options(['us' => 'United States', 'gb' => 'United Kingdom'])
+        ->grow(false),
+])->from('md')
+```
+
+## Aligning the row
+
+`align()` distributes the children along the row and takes `start`, `center`, `end`, or `between`. `verticalAlignment()` aligns them across it and takes `start`, `center`, or `end`. Both default to `start`.
+
+```php
+use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Text;
+
+Flex::make([
+    Text::make('Left'),
+    Text::make('Right'),
+])
+    ->from('md')
+    ->align('between')
+    ->verticalAlignment('center')
+```
+
+## What does not apply inside a flex row
+
+A flex child is not a grid item, so `columnSpan()` and `columnStart()` have no meaning inside a flex row and are ignored. `columnOrder()` does work, because ordering applies to flex children as much as to grid ones.
+
+```php
+use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Text;
+
+Flex::make([
+    Text::make('Declared first, shown second')->columnOrder(2),
+    Text::make('Declared second, shown first')->columnOrder(1),
+])
+```
+
+Design rationale: [ADR-0032 Layout completion](../adr/0032-layout-completion.md).
+
+Related pages: [Grid](06-grid.md), [Tabs](08-tabs.md), [Section](02-section.md), [Stack](01-stack.md).

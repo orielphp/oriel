@@ -56,8 +56,60 @@ Grid::make()
     ])
 ```
 
-Column counts run from 1 to 12, spans from 1 to 12 or `full`, and only the six breakpoint keys above exist. Values outside this vocabulary throw at construction. The vocabulary is bounded on purpose: the renderer maps every value through a fixed table of Tailwind classes shipped with the package, and a class outside that table would not exist in the compiled stylesheet.
+## Reordering children
 
-Design rationale: [ADR-0028 Layout](../adr/0028-layout-grid-section-fieldset.md).
+`columnOrder()` changes where a child appears without moving it in your code, which is how you keep a sensible reading order for a screen reader while presenting the fields in a different visual order. It takes the same shapes as `columnSpan()`.
 
-Related pages: [Section](02-section.md), [Fieldset](07-fieldset.md), [Stack](01-stack.md).
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Grid;
+
+Grid::make()
+    ->schema([
+        TextInput::make('nickname')->label('Nickname')->columnOrder(['default' => 2]),
+        TextInput::make('name')->label('Name')->required()->columnOrder(['default' => 1]),
+    ])
+```
+
+Alongside the numbers 1 to 12 and their negatives, `columnOrder()` accepts `first` and `last`, which push a child to either end whatever the others declare.
+
+```php
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Text;
+
+Grid::make()
+    ->schema([
+        Text::make('Always last')->columnOrder('last'),
+    ])
+```
+
+Unlike a span, an order has no implicit base. A bare `columnOrder(3)` applies from the `lg` breakpoint upward and leaves everything below it alone, because an unset order is already the natural declaration order.
+
+## Starting on a specific column
+
+`columnStart()` places a child on a particular grid line, which is how you leave a deliberate gap or push a narrow field to the right edge.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Grid;
+
+Grid::make(['md' => 12])
+    ->schema([
+        TextInput::make('postcode')
+            ->label('Postcode')
+            ->columnSpan(['md' => 4])
+            ->columnStart(['md' => 9]),
+    ])
+```
+
+It accepts the numbers 1 to 12, their negatives (counting from the end), and `auto`. Like `columnOrder()`, it has no implicit base.
+
+`columnOrder()` also works inside a [Flex](09-flex.md) row, because ordering applies to flex children too. `columnSpan()` and `columnStart()` do not: they describe grid lines, so outside a grid they are ignored.
+
+## The bounded vocabulary
+
+Column counts run from 1 to 12, spans from 1 to 12 or `full`, orders and starts from 1 to 12 or -1 to -12 plus their keywords, and only the six breakpoint keys above exist. Values outside this vocabulary throw at construction. The vocabulary is bounded on purpose: the renderer maps every value through a fixed table of Tailwind classes shipped with the package, and a class outside that table would not exist in the compiled stylesheet.
+
+Design rationale: [ADR-0028 Layout](../adr/0028-layout-grid-section-fieldset.md) and [ADR-0032 Layout completion](../adr/0032-layout-completion.md).
+
+Related pages: [Section](02-section.md), [Fieldset](07-fieldset.md), [Flex](09-flex.md), [Tabs](08-tabs.md), [Stack](01-stack.md).

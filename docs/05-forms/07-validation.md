@@ -94,6 +94,44 @@ class ProfileFormRequest extends FormRequest
 
 Marking a compound field ([Checkbox list](10-checkbox-list.md), [Tags input](11-tags-input.md), or [Key value](12-key-value.md)) as `live()` validates only that field's parent level rules, such as `array` and `max:5` on `skills` above, through Precognition, because Precognition scopes a live check to the named key it was asked about. The child level rules, such as `skills.*` being `distinct`, only run once the form is fully submitted.
 
-Design rationale: [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md).
+## Errors in hidden tabs
 
-Related pages: [Forms getting started](01-getting-started.md), [Notifications](../07-notifications.md), [Text input](02-text-input.md).
+A form may never hide a validation failure. That is a contract, not a nicety: a user who submits a long form, sees it refuse to save, and finds no error anywhere on screen has no way forward.
+
+Two layout components can conceal part of a form. [Tabs](../04-components/08-tabs.md) shows one panel at a time, and a collapsed [Section](../04-components/02-section.md) folds its content away. Both handle a failed submit the same way.
+
+When a submit returns errors, the container looks at which of its own fields failed and then:
+
+- activates the first tab containing an error, or expands the collapsed section containing one, so the failure is on screen; and
+- marks every tab that contains an error, not only the one it activated, so a second failure elsewhere is visible immediately rather than surfacing after you fix the first and submit again.
+
+Compound fields are matched by the same rules described above, so a failure keyed `skills.1` reveals the tab holding the `skills` field. A field that failed inside a tab you never opened is therefore still found.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TagsInput;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Tabs;
+use Oriel\Oriel\Schema\Components\Tabs\Tab;
+
+Tabs::make('Profile sections')
+    ->tabs([
+        Tab::make('Identity')
+            ->schema([
+                TextInput::make('name')->label('Name')->required(),
+            ]),
+        // A failure here reveals and marks this tab even though it is not the
+        // one that opens first.
+        Tab::make('Expertise')
+            ->schema([
+                TagsInput::make('skills')->label('Skills'),
+            ]),
+    ])
+```
+
+Revealing happens when the set of failing regions changes, which means a submit or a live validation result. It does not happen on every render, so if you deliberately switch to another tab after a failed submit to check something, you stay where you put yourself. The markers remain until the errors clear.
+
+The marker is an icon plus text that assistive technology announces through the tab's description, never colour on its own. Nothing about any of this travels on the wire: the error bag is already on the client by the time a submit has failed, so this is entirely the renderer's work.
+
+Design rationale: [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md) and [ADR-0032 Layout completion](../adr/0032-layout-completion.md).
+
+Related pages: [Forms getting started](01-getting-started.md), [Tabs](../04-components/08-tabs.md), [Notifications](../07-notifications.md), [Text input](02-text-input.md).
