@@ -129,8 +129,13 @@ final class Table extends Component
             }
         }
 
-        if ($this->defaultSortColumn !== null && ! $this->hasColumn($this->defaultSortColumn)) {
-            throw new InvalidArgumentException(sprintf('The default sort column "%s" is not a declared column.', $this->defaultSortColumn));
+        // Every declared pair, not only the primary: a tiebreaker naming a column
+        // the table does not declare would order by something the reader cannot
+        // see, and would reach the database as a plain identifier.
+        foreach ($this->declaredSortColumns() as $column) {
+            if (! $this->hasColumn($column)) {
+                throw new InvalidArgumentException(sprintf('The default sort column "%s" is not a declared column.', $column));
+            }
         }
 
         $state = $this->records !== null
@@ -656,11 +661,14 @@ final class Table extends Component
         $search = $this->resolveSearchTerm($state);
         $filters = $this->resolveFilters($state);
 
-        $sort = $this->resolveSort($state);
+        // The ordering composition (ADR-0038 Q1): the resolved order's primary is
+        // the reader's sort and the only pair that reaches the wire, while the
+        // applier reorders away whatever the base query carried before stating
+        // it. A table that resolves no order leaves the base query's own alone.
+        $order = $this->resolveOrder($state);
+        $sort = $order[0] ?? null;
 
-        if ($sort !== null) {
-            $query->orderBy($this->qualifyPathForQuery($sort['column']), $sort['direction'] === 'desc' ? 'desc' : 'asc');
-        }
+        $query = $this->applyOrder($query, $order);
 
         $perPage = $this->resolvePerPage($state);
         $page = $this->resolvePage($state);

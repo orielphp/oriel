@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Columns;
 
 use Closure;
+use InvalidArgumentException;
 use Oriel\Oriel\Schema\Columns\Concerns\CanBeSummarized;
 use Oriel\Oriel\Schema\Columns\Contracts\Editable;
 use Oriel\Oriel\Schema\Concerns\Configurable;
@@ -55,6 +56,14 @@ abstract class Column
 
     /** Whether the column is part of the table's global search (ADR-0012 D2). */
     public protected(set) bool $searchable = false;
+
+    /**
+     * Whether the author has DECLARED this key's head to be a JSON column
+     * (ADR-0038 Q3). Public to read for the same reason as sortable(): the
+     * table's query half consults it. It never reaches the wire, because only
+     * the query cares which SQL a key compiles to.
+     */
+    public protected(set) bool $jsonPath = false;
 
     protected bool|Closure $toggleable = false;
 
@@ -128,6 +137,32 @@ abstract class Column
     public function searchable(bool $condition = true): static
     {
         $this->searchable = $condition;
+
+        return $this;
+    }
+
+    /**
+     * Declares that this dot path's head is a JSON column, so the path compiles
+     * to the arrow form for sorting and searching regardless of how the model
+     * casts it (ADR-0038 Q3). Contract over sniffing: the default stays the cast
+     * inference (ADR-0035 amendment DB2), which cannot see a class cast at all,
+     * because `Model::hasCast()` compares those by class string. `AsArrayObject`,
+     * `AsCollection`, and every application `Castable` were therefore refused
+     * while being perfectly good JSON, and no widening of the cast-name list
+     * could have changed that.
+     *
+     * It declares a CAST, not a shape: a relation path stays refused, because a
+     * relation needs a join strategy rather than a JSON path, and summarizing any
+     * path stays refused too. A plain bool rather than a Closure, because this is
+     * consulted while composing SQL rather than while serializing props.
+     */
+    public function jsonPath(bool $condition = true): static
+    {
+        if ($condition && ! str_contains($this->key, '.')) {
+            throw new InvalidArgumentException(sprintf('The column "%s" has no path, so jsonPath() has nothing to compile. It declares that a DOT PATH\'s head is a JSON column, as in TextColumn::make(\'%s.title\')->jsonPath().', $this->key, $this->key));
+        }
+
+        $this->jsonPath = $condition;
 
         return $this;
     }
