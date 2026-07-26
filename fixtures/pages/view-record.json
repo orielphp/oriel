@@ -1,0 +1,54 @@
+{
+    "protocol": 1,
+    "schema": {
+        "type": "stack",
+        "props": {
+            "gap": 6
+        },
+        "children": [
+            {
+                "type": "heading",
+                "props": {
+                    "content": "View project",
+                    "level": 1
+                }
+            },
+            {
+                "type": "action",
+                "props": {
+                    "label": "Edit",
+                    "url": "/projects/1/edit"
+                }
+            },
+            {
+                "type": "infolist",
+                "children": [
+                    {
+                        "type": "grid",
+                        "children": [
+                            {
+                                "type": "text-entry",
+                                "props": {
+                                    "label": "Name",
+                                    "value": "Wire protocol v2"
+                                }
+                            },
+                            {
+                                "type": "text-entry",
+                                "props": {
+                                    "columnSpan": {
+                                        "default": "full"
+                                    },
+                                    "label": "Status",
+                                    "badge": true,
+                                    "color": "success",
+                                    "value": "Active"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+}

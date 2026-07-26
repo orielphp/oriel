@@ -1,0 +1,62 @@
+{
+    "type": "infolist",
+    "children": [
+        {
+            "type": "text-entry",
+            "props": {
+                "label": "Name",
+                "value": "Ada Lovelace"
+            }
+        },
+        {
+            "type": "text-entry",
+            "props": {
+                "label": "Status",
+                "badge": true,
+                "color": "success",
+                "value": "Active"
+            }
+        },
+        {
+            "type": "text-entry",
+            "props": {
+                "label": "Notes",
+                "placeholder": "No notes yet",
+                "value": null
+            }
+        },
+        {
+            "type": "icon-entry",
+            "props": {
+                "label": "Featured",
+                "value": {
+                    "icon": "circle-check",
+                    "color": "success",
+                    "label": "Yes"
+                }
+            }
+        },
+        {
+            "type": "image-entry",
+            "props": {
+                "label": "Avatar",
+                "circular": true,
+                "size": "sm",
+                "value": {
+                    "value": "/avatars/ada.png",
+                    "alt": "avatar"
+                }
+            }
+        },
+        {
+            "type": "color-entry",
+            "props": {
+                "label": "Colour",
+                "value": {
+                    "value": "#3b82f6",
+                    "label": "#3b82f6"
+                }
+            }
+        }
+    ]
+}

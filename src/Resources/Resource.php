@@ -13,7 +13,9 @@ use InvalidArgumentException;
 use Oriel\Oriel\Resources\Pages\CreateRecord;
 use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Resources\Pages\ViewRecord;
 use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Table;
 use RuntimeException;
 
@@ -46,7 +48,7 @@ abstract class Resource
     protected static ?string $updateRequest = null;
 
     /** The page names getUrl() resolves; store/update/destroy are mutation routes, not pages. */
-    private const array PAGE_NAMES = ['index', 'create', 'edit'];
+    private const array PAGE_NAMES = ['index', 'create', 'view', 'edit'];
 
     /**
      * The one authored form, serving Create and Edit: the page hands in a
@@ -60,6 +62,21 @@ abstract class Resource
      * Filament v5's table(Table $table): Table shape.
      */
     abstract public static function table(Table $table): Table;
+
+    /**
+     * The resource's infolist, shown by the view page (ADR-0036 E4).
+     *
+     * OPTIONAL with a no-op default, matching Filament v5, whose
+     * Resource::infolist() is likewise concrete and returns the schema
+     * untouched. That is what keeps an index-only resource legal per the
+     * ADR-0029 amendment: a resource declaring neither an infolist nor a view
+     * page is unchanged in every respect, and one that registers a view page
+     * without overriding this renders an empty container rather than throwing.
+     */
+    public static function infolist(Infolist $infolist): Infolist
+    {
+        return $infolist;
+    }
 
     /**
      * @return class-string<Model>
@@ -198,13 +215,14 @@ abstract class Resource
      * routes() then registers neither the omitted pages nor their mutation
      * routes. 'index' is required.
      *
-     * @return array{index?: class-string<ListRecords>, create?: class-string<CreateRecord>, edit?: class-string<EditRecord>}
+     * @return array{index?: class-string<ListRecords>, create?: class-string<CreateRecord>, view?: class-string<ViewRecord>, edit?: class-string<EditRecord>}
      */
     public static function getPages(): array
     {
         return [
             'index' => ListRecords::class,
             'create' => CreateRecord::class,
+            'view' => ViewRecord::class,
             'edit' => EditRecord::class,
         ];
     }
@@ -262,6 +280,14 @@ abstract class Resource
                 Route::get('/{record}/edit', $pages['edit'])->name("{$slug}.edit")->defaults('resource', $resource);
                 Route::put('/{record}', [$pages['edit'], 'update'])->name("{$slug}.update")->defaults('resource', $resource);
                 Route::delete('/{record}', [$pages['edit'], 'destroy'])->name("{$slug}.destroy")->defaults('resource', $resource);
+            }
+
+            // Registered LAST, deliberately (ADR-0036 E4). Its path is a bare
+            // {record}, so it would otherwise swallow the literal segments
+            // above: /create would resolve as a record keyed "create", and
+            // /options/{field} would never be reached.
+            if (isset($pages['view'])) {
+                Route::get('/{record}', $pages['view'])->name("{$slug}.view")->defaults('resource', $resource);
             }
         });
     }

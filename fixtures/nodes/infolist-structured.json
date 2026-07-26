@@ -1,0 +1,69 @@
+{
+    "type": "infolist",
+    "children": [
+        {
+            "type": "key-value-entry",
+            "props": {
+                "label": "Meta",
+                "keyLabel": "Field",
+                "valueLabel": "Detail",
+                "value": [
+                    {
+                        "key": "Region",
+                        "value": "EU"
+                    },
+                    {
+                        "key": "Tier",
+                        "value": "Gold"
+                    }
+                ]
+            }
+        },
+        {
+            "type": "repeatable-entry",
+            "props": {
+                "label": "Milestones"
+            },
+            "children": [
+                {
+                    "type": "stack",
+                    "children": [
+                        {
+                            "type": "text-entry",
+                            "props": {
+                                "label": "Title",
+                                "value": "Spec"
+                            }
+                        },
+                        {
+                            "type": "text-entry",
+                            "props": {
+                                "label": "Owner",
+                                "value": "Ada"
+                            }
+                        }
+                    ]
+                },
+                {
+                    "type": "stack",
+                    "children": [
+                        {
+                            "type": "text-entry",
+                            "props": {
+                                "label": "Title",
+                                "value": "Build"
+                            }
+                        },
+                        {
+                            "type": "text-entry",
+                            "props": {
+                                "label": "Owner",
+                                "value": "Grace"
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

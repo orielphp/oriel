@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Columns;
 
-use Closure;
+use Oriel\Oriel\Schema\Concerns\Display\HasImageDisplay;
 
 /**
  * A column that renders an image per row as a plain img (ADR-0024 D5). Oriel
@@ -20,11 +20,7 @@ use Closure;
  */
 final class ImageColumn extends Column
 {
-    protected bool|Closure $circular = false;
-
-    protected ?string $size = null;
-
-    protected string|Closure|null $alt = null;
+    use HasImageDisplay;
 
     public string $type {
         get => 'image';
@@ -39,52 +35,11 @@ final class ImageColumn extends Column
     }
 
     /**
-     * Renders the image in a circle (a rounded class in the renderer). Column
-     * wide, resolved once at serialization.
-     */
-    public function circular(bool|Closure $condition = true): static
-    {
-        $this->circular = $condition;
-
-        return $this;
-    }
-
-    public function size(?string $size): static
-    {
-        $this->size = $size;
-
-        return $this;
-    }
-
-    /**
-     * The alternative text, a static string shown for every row or a per record
-     * closure evaluated with `state`, `record`, and `column`. When unset it
-     * defaults to the column label, or the column key when there is no label, so
-     * the alt is never empty.
-     */
-    public function alt(string|Closure $alt): static
-    {
-        $this->alt = $alt;
-
-        return $this;
-    }
-
-    /**
      * @return array<string, mixed>
      */
     public function toArray(): array
     {
-        $column = parent::toArray();
-
-        if ((bool) $this->evaluate($this->circular)) {
-            $column['circular'] = true;
-        }
-
-        if ($this->size !== null) {
-            $column['size'] = $this->size;
-        }
-
-        return $column;
+        return parent::toArray() + $this->imageDisplayProps();
     }
 
     /**
@@ -93,26 +48,6 @@ final class ImageColumn extends Column
      */
     public function serializeCell(mixed $value, mixed $record = null): mixed
     {
-        return [
-            'value' => $this->format($value, $record),
-            'alt' => $this->resolveAlt($value, $record),
-        ];
-    }
-
-    private function resolveAlt(mixed $value, mixed $record): string
-    {
-        if ($this->alt instanceof Closure) {
-            $alt = $this->stringOrNull($this->evaluateForRecord($this->alt, $value, $record));
-
-            if ($alt !== null && $alt !== '') {
-                return $alt;
-            }
-        } elseif (is_string($this->alt)) {
-            return $this->alt;
-        }
-
-        // The alt is required by design, so a missing or unusable closure value
-        // falls back to the label or key rather than emitting an empty alt.
-        return $this->label ?? $this->key;
+        return $this->serializeImageCell($value, $record);
     }
 }

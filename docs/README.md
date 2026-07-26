@@ -11,6 +11,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Rendering schemas](03-rendering-schemas.md)
 - [Pages](15-pages.md)
 - [Resources](16-resources.md)
+- [Infolists](17-infolists.md)
 
 ## Components
 
