@@ -118,6 +118,8 @@ A custom `Filter::query()` closure receives the table's builder directly, so an 
 
 **The inbox now says what it wanted.** `NotificationsTable::query()` hands over Laravel's relation untouched, `->latest()` and all, and the table declares `defaultSort(['read_at' => 'asc', 'created_at' => 'desc'])`. Both workarounds are gone from the demo readers copy from.
 
+**And what it still cannot say, found in the visual review.** A tiebreaker breaks a tie, so `created_at desc` reaches every unread row (they all tie on a null `read_at`) and never the read ones (their `read_at` values differ, so the primary is already total there). The read group therefore lists earliest-read first, not newest-received first. "Unread first, then newest received throughout" needs ordering by an EXPRESSION (`read_at IS NULL`), which no column-based sort can express — v5's cannot either — so it is filed as an open question rather than faked. The demo's comment, the docs, and a Feature pin all state the real semantics instead of the aspirational ones.
+
 **One applier, still.** Ordering lives beside search and filters as a returning applier, and stays deliberately outside `filteredQuery()` (ADR-0022 D2 excludes sort and pagination from resolution), so `matchingKeys()` and the summary rows inherit whatever ships without a parallel path to drift.
 
 **The renderer did not change.** No new prop, no changed prop, no fixture touched. Both halves of this record are query-side by construction, which is the same composition invariant ADR-0029 and ADR-0035 recorded.
