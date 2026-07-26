@@ -6,7 +6,6 @@ namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Http\Request;
 
 /**
  * Global search, derived from the columns (ADR-0012 D2): the search input
@@ -36,10 +35,12 @@ trait CanSearchRecords
     /**
      * The trimmed search term from the request, or null when it is absent or
      * blank. Only query() reaches this; records() never consults the request.
+     *
+     * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
      */
-    private function resolveSearchTerm(Request $request): ?string
+    private function resolveSearchTerm(array $state): ?string
     {
-        $param = $request->query('search');
+        $param = $state['search'] ?? null;
 
         if (! is_string($param)) {
             return null;

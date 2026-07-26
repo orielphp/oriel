@@ -6,7 +6,6 @@ namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Http\Request;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Filters\BaseFilter;
 use Oriel\Oriel\Schema\Filters\Filter;
@@ -134,13 +133,14 @@ trait HasFilters
      * Absence falls back to the filter's default; a present-but-empty parameter
      * reads as explicitly cleared and overrides it (the explicit-clear dialect).
      *
+     * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
      * @return array<string, mixed>
      */
-    private function resolveFilters(Request $request): array
+    private function resolveFilters(array $state): array
     {
         $this->prepareFilters();
 
-        $raw = $request->query('filter');
+        $raw = $state['filter'] ?? null;
 
         if (! is_array($raw)) {
             $raw = [];

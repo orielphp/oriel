@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
-use Illuminate\Http\Request;
 use InvalidArgumentException;
 
 /**
@@ -41,11 +40,12 @@ trait CanSortRecords
      * (sortable) column wins; a request sort naming any other column is ignored
      * and the default order applies, per ADR-0011 D3.
      *
+     * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
      * @return array{column: string, direction: string}|null
      */
-    private function resolveSort(Request $request): ?array
+    private function resolveSort(array $state): ?array
     {
-        $param = $request->query('sort');
+        $param = $state['sort'] ?? null;
 
         if (is_string($param) && $param !== '') {
             $first = explode(',', $param)[0];
