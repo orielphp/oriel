@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Entries\ColorEntry;
 use Oriel\Oriel\Schema\Entries\Entry;
@@ -185,4 +186,31 @@ it('emits no children at all for an empty collection', function () {
 
     expect($node['type'])->toBe('repeatable-entry')
         ->and($node)->not->toHaveKey('children');
+});
+
+// ADR-0036 E2: the record-provision failure mode. An entry with no record in
+// scope throws and names itself, rather than resolving null and rendering a
+// detail page of blanks that reads as a data problem and is a wiring problem.
+it('throws, naming the entry, when it serializes with no record in scope', function () {
+    expect(fn () => TextEntry::make('name')->toNode())
+        ->toThrow(RuntimeException::class, 'The entry "name" has no record to resolve against');
+});
+
+it('throws for an entry nested in a container that never received a record', function () {
+    // The container walk is what provides the record, so an Infolist built
+    // WITHOUT record() must fail the same way rather than silently emitting
+    // nulls for its whole subtree.
+    expect(fn () => Infolist::make()->schema([
+        Grid::make(2)->schema([TextEntry::make('email')]),
+    ])->toNode())
+        ->toThrow(RuntimeException::class, 'The entry "email" has no record to resolve against');
+});
+
+// The positive control for both suppression-shaped assertions above: the same
+// entry, given a record, resolves rather than throwing. Without this, the two
+// tests would pass just as happily against an Entry that always threw.
+it('resolves normally once a record is in scope', function () {
+    $node = Infolist::make()->record(['name' => 'Ada'])->schema([TextEntry::make('name')])->toNode();
+
+    expect($node['children'][0]['props']['value'])->toBe('Ada');
 });
