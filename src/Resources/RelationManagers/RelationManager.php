@@ -194,9 +194,15 @@ abstract class RelationManager
      * same mechanism that lets ADR-0029's generic page classes serve any
      * resource.
      *
+     * The prefix defaults to the resource's slug and is overridable for the
+     * same reason Resource::routes()'s is: an application may path a resource
+     * somewhere other than its slug, and the child routes have to follow the
+     * parent's actual path. Route NAMES stay keyed on the slug either way, so
+     * getUrl() resolves identically however the paths are prefixed.
+     *
      * @param  class-string<resource>  $resource
      */
-    public static function routes(string $resource): void
+    public static function routes(string $resource, ?string $prefix = null): void
     {
         // Fail fast at registration rather than at first submit, the ADR-0029
         // R3 rule. Both mutation routes always bind, so both requests are
@@ -209,7 +215,7 @@ abstract class RelationManager
         $manager = static::class;
         $name = "{$slug}.{$relation}";
 
-        Route::prefix("{$slug}/{record}/{$relation}")
+        Route::prefix(($prefix ?? $slug)."/{record}/{$relation}")
             ->group(static function () use ($name, $manager, $resource): void {
                 Route::post('/', [RelationManagerController::class, 'store'])
                     ->name("{$name}.store")->defaults('relationManager', $manager)->defaults('resource', $resource);
@@ -218,6 +224,15 @@ abstract class RelationManager
                 // child keyed "bulk-destroy" (the ADR-0036 E4 ordering lesson).
                 Route::post('/bulk-destroy', [RelationManagerController::class, 'bulkDestroy'])
                     ->name("{$name}.bulkDestroy")->defaults('relationManager', $manager)->defaults('resource', $resource);
+
+                // The ADR-0018 A2 prefill target: an edit modal whose
+                // prefill() reuses its action url content-negotiates that url
+                // to JSON, which means the PUT path needs a GET twin. It
+                // resolves the child through the parent exactly as the
+                // mutations do, so prefill cannot read across the boundary
+                // either.
+                Route::get('/{child}', [RelationManagerController::class, 'show'])
+                    ->name("{$name}.show")->defaults('relationManager', $manager)->defaults('resource', $resource);
 
                 Route::put('/{child}', [RelationManagerController::class, 'update'])
                     ->name("{$name}.update")->defaults('relationManager', $manager)->defaults('resource', $resource);
@@ -236,7 +251,7 @@ abstract class RelationManager
      */
     public static function getUrl(string $resource, string $action, Model $parent): string
     {
-        $known = ['store', 'update', 'destroy', 'bulkDestroy'];
+        $known = ['store', 'show', 'update', 'destroy', 'bulkDestroy'];
 
         if (! in_array($action, $known, true)) {
             throw new InvalidArgumentException(sprintf(
@@ -248,7 +263,7 @@ abstract class RelationManager
 
         $parameters = ['record' => $parent->getKey()];
 
-        if ($action === 'update' || $action === 'destroy') {
+        if ($action === 'show' || $action === 'update' || $action === 'destroy') {
             // The literal placeholder the row action substitutes per row, kept
             // unencoded so it survives route() (ADR-0033's {key} convention).
             $parameters['child'] = '__KEY__';
