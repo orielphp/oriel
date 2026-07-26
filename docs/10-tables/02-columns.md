@@ -21,6 +21,38 @@ TextColumn::make('email')
     ->label('Email address')
 ```
 
+## Reading a value from a path
+
+A key may address a path rather than a flat attribute. Separate the segments with dots, and the column reads through them.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('data.title')
+    ->label('Notification')
+```
+
+A path reaches two kinds of thing. The first is a JSON attribute your model casts to an array, which is what makes a table over a payload column possible at all. The second is a loaded relation, so `owner.name` shows the owner's name, provided the relation is eager loaded on the query you handed the table.
+
+A missing path is null, not an error, exactly like any other absent value.
+
+**Label a path column yourself.** The derived label is the path's first segment, so `data.title` headers as "Data". That is Filament's own behaviour rather than an Oriel quirk, and the fix is the same in both: call `label()`.
+
+**Sorting and searching work only over a JSON path.** Mark a path column `sortable()` or `searchable()` and the path compiles to the arrow form your database understands, so `data.title` becomes a `data->title` comparison that SQLite and MySQL both run natively.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('data.title')
+    ->label('Notification')
+    ->searchable()
+    ->sortable()
+```
+
+A path over a **relation** is display only. Sorting or searching one needs a join Oriel is not going to guess at, so marking it `sortable()` or `searchable()` throws when the table renders, naming the column and the reason. It fails on the page's first request rather than on the first reader who clicks the header.
+
+A path column can never carry a [summarizer](07-summaries.md). Summaries compose SQL rather than binding it, and aggregating a JSON-extracted value answers differently on different databases.
+
 ## Making a column sortable
 
 `sortable()` lets the reader sort by the column from its header, and it is the whitelist entry that allows that column as a URL sort. A column you do not mark sortable renders a plain header and can never be sorted, even by a hand edited URL.

@@ -191,13 +191,225 @@ Two delivery paths reach the toaster, and both end in the same place.
 
 **The shared prop.** `send()` appends the notification to Laravel's session flash, and Oriel shares that flash as part of one `oriel` prop on every Inertia response. Flash is one-shot, so a notification is delivered on exactly the response after you send it. That shared prop is marked as always included, so it survives a partial reload that asks only for a page's envelope; without that, a notification raised just before a table sort would be thrown away rather than delayed.
 
-**The inline bag.** A non-navigating request, such as an [inline cell edit](10-tables/07-editable-columns.md), produces no Inertia response for the shared prop to ride on, so its notifications come back in the response body instead. The toaster merges them with the shared ones and applies the same identity rules, so a notification cannot appear twice because it took a different road.
+**The inline bag.** A non-navigating request, such as an [inline cell edit](10-tables/02-columns.md), produces no Inertia response for the shared prop to ride on, so its notifications come back in the response body instead. The toaster merges them with the shared ones and applies the same identity rules, so a notification cannot appear twice because it took a different road.
 
 **What the session driver has to do.** The channel needs a session driver that persists between requests, which every real driver does: `file`, `cookie`, `database`, `redis`. The `array` driver does not. It appears to work in tests, where one process serves every request, and would silently drop every notification in production. If notifications vanish in a deployed application, check the driver first.
 
+## Database notifications
+
+A flashed notification lives for exactly one response. A database notification is stored, so it is still there tomorrow, and the reader decides when to look at it.
+
+### Storing one
+
+`sendToDatabase()` replaces `send()` and takes one or more recipients.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Notifications\Notification;
+
+$recipient = User::query()->findOrFail($id);
+
+Notification::make()
+    ->title('Nightly backup finished')
+    ->body('1,284 records archived to cold storage.')
+    ->success()
+    ->sendToDatabase($recipient);
+```
+
+The recipient is anything Laravel can notify: a model using the `Notifiable` trait, an array of them, or a collection.
+
+**Oriel ships no migration for this.** The table belongs to Laravel, so publish Laravel's own and nothing else:
+
+```bash
+php artisan make:notifications-table
+```
+
+That writes a migration for a `notifications` table with a `uuid` primary key, a `type`, a `notifiable` morph, a `text` column named `data`, a nullable `read_at`, and timestamps. If Oriel shipped a second copy, two packages would own one schema.
+
+Your recipient model needs Laravel's trait, which is the same trait every other Laravel notification uses:
+
+```php
+use Illuminate\Notifications\Notifiable;
+
+class User extends Authenticatable
+{
+    use Notifiable;
+}
+```
+
+### The stored payload
+
+This is a contract you can rely on. The `data` column holds the same payload a toast carries, with three differences:
+
+| Key | Present | Notes |
+| --- | --- | --- |
+| `title` | always | |
+| `body` | when set | |
+| `status` | when set | `success`, `warning`, `danger`, or `info` |
+| `icon` | when set | |
+| `iconColor` | when set | |
+| `duration` | always | always the string `persistent` |
+| `format` | always | always the string `oriel` |
+
+The `id` a toast carries is **not** stored, because the row's own uuid is the notification's id. The duration is forced to `persistent`, because a stored notification has no auto-dismissal to speak of. And `format` is stamped so you can tell Oriel's rows apart from everything else in the table, which matters more than it sounds: the `notifications` table holds every notification your application sends, including queued mail receipts and other packages' rows, and none of those have a title to show.
+
+Laravel fills the rest of the row. The `type` column is `Oriel\Oriel\Notifications\DatabaseNotification`, and `read_at` starts null.
+
+**A database notification cannot carry actions.** `sendToDatabase()` refuses one that does. The reader below is a table, and a table declares its actions on itself rather than reading them per row out of a payload, so storing them would write bytes nothing could render. Put the action on the reader instead.
+
+### Reading them: the pattern
+
+There is no reader component to install, and that is deliberate. A reader is a table over a query, and Oriel already has tables. Here is the whole thing.
+
+Start with the query. **Scope it to the notifiable, always.**
+
+```php
+namespace App\Tables;
+
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Notifications\Notification;
+
+final class NotificationsTable
+{
+    public static function query(): Builder
+    {
+        return auth()->user()
+            ->notifications()
+            ->getQuery()
+            ->reorder()
+            ->where('data->format', Notification::FORMAT);
+    }
+}
+```
+
+Three things are load-bearing in those five lines.
+
+`auth()->user()->notifications()` is the relation Laravel's `Notifiable` trait gives you. **Never start from `DatabaseNotification::query()`.** Every recipient's rows share one table, so a reader that queries the table instead of the relation shows one person another person's notifications, and the ids are uuids nobody has to guess at. Scoping at the source means no filter, no sort, and no bulk resolution can widen it later.
+
+`where('data->format', ...)` keeps foreign rows out, per the payload contract above.
+
+`reorder()` drops the `latest()` ordering the relation applies. A base query that carries an `ORDER BY` makes the table's own sort a tiebreaker rather than the sort, because the table appends its ordering to yours.
+
+Now the table:
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\TernaryFilter;
+
+Table::make('notifications')
+    ->defaultSort('read_at', 'asc')
+    ->columns([
+        TextColumn::make('data.title')->label('Notification')->searchable(),
+        TextColumn::make('data.body')->label('Detail')->limit(60),
+        TextColumn::make('read_at')
+            ->label('Read')
+            ->badge()
+            ->color(fn (mixed $state): string => $state === null ? 'warning' : 'gray')
+            ->formatStateUsing(fn (mixed $state): string => $state === null ? 'Unread' : 'Read')
+            ->sortable(),
+        TextColumn::make('created_at')
+            ->label('Received')
+            ->formatStateUsing(fn (mixed $state): string => $state->diffForHumans())
+            ->sortable(),
+    ])
+    ->filters([
+        TernaryFilter::make('read')
+            ->label('Read state')
+            ->attribute('read_at')
+            ->nullable()
+            ->trueLabel('Already read')
+            ->falseLabel('Still unread')
+            ->placeholder('All notifications'),
+    ])
+    ->toolbarActions([
+        Action::make('Mark all as read')->action('/notifications/read-all')->color('gray'),
+        BulkAction::make('Mark as read')->action('/notifications/read'),
+    ]);
+```
+
+`data.title` and `data.body` are [dot paths](10-tables/02-columns.md#reading-a-value-from-a-path), which reach into the JSON payload. `title` can be `searchable()` because `data` is a JSON cast, so the search compiles down to a `data->title` comparison the database runs.
+
+`defaultSort('read_at', 'asc')` puts unread first, and it is an ordinary sort rather than a trick: an unread row has a null `read_at`, and null sorts lowest ascending.
+
+The ternary filter needs no custom queries. Laravel defines unread as `read_at IS NULL`, and a nullable ternary over `read_at` is exactly that.
+
+Finally the two routes. Oriel registers none of these; they are yours.
+
+```php
+Route::post('notifications/read', [NotificationReadController::class, 'selected']);
+Route::post('notifications/read-all', [NotificationReadController::class, 'all']);
+```
+
+The bulk route receives the [bulk-action envelope](10-tables/05-bulk-actions.md): a `mode` of `explicit` with `records`, or a `mode` of `all` with a `deselected` exclude list. Resolve `all` through the same table definition the page rendered, so the client cannot widen the set:
+
+```php
+public function selected(Request $request): RedirectResponse
+{
+    $validated = $request->validate([
+        'mode' => ['required', 'in:explicit,all'],
+        'records' => ['required_if:mode,explicit', 'prohibited_if:mode,all', 'array', 'min:1'],
+        'records.*' => ['string'],
+        'deselected' => ['array'],
+        'deselected.*' => ['string'],
+    ]);
+
+    $query = $validated['mode'] === 'all'
+        ? NotificationsTable::make()->filteredQuery($request)->whereKeyNot($validated['deselected'] ?? [])
+        : NotificationsTable::query()->whereKey($validated['records']);
+
+    $query->whereNull('read_at')->update(['read_at' => now()]);
+
+    return back();
+}
+```
+
+Both branches start from the scoped query, so a posted uuid belonging to someone else matches nothing.
+
+The unread count is a plain server-side count on the same scoped query, handed to the page as a prop:
+
+```php
+protected function extraProps(): array
+{
+    return ['unreadCount' => NotificationsTable::query()->whereNull('read_at')->count()];
+}
+```
+
+Deriving it from the same query the rows come from is what keeps it from disagreeing with them.
+
+### There is no bell, and where yours goes
+
+Oriel ships no notification bell, and this is a decision rather than a gap. A bell lives in your application's shell, above and outside any page Oriel renders, and Oriel has no concept of a shell, a panel, or navigation. A component that had to be placed somewhere Oriel cannot see would be a component Oriel cannot honestly own.
+
+Build it in your own layout, in three ordinary pieces. Share the count on every response:
+
+```php
+public function share(Request $request): array
+{
+    return [
+        ...parent::share($request),
+        'unreadNotifications' => fn (): int => NotificationsTable::query()->whereNull('read_at')->count(),
+    ];
+}
+```
+
+Read it in your layout and paint a badge beside your notifications link. Because it is a shared prop, every Inertia visit refreshes it, so marking notifications read updates the badge with no polling and no websocket.
+
+The cost, stated plainly: one indexed count per request. If that matters at your traffic, cache it or move it behind an [optional prop](https://inertiajs.com/partial-reloads) that only the layout requests.
+
+### What is not supported
+
+**Broadcast.** There is no `sendToBroadcast()`. Oriel's client is hydrated fresh on every visit, so a server-pushed event needs a connection that outlives the page, with its own authentication and reconnection story. That is a subsystem, not a method. Use Laravel's own broadcast channel directly if you need it; it writes to the same table.
+
+**Actions replayed from a stored payload.** Covered above: `sendToDatabase()` refuses a notification carrying actions.
+
+**Polling.** The reader is an ordinary page. It shows what was there when it was rendered, and refreshes when the reader navigates or reloads.
+
 ## When a request that is not a visit fails
 
-Three Oriel requests are not Inertia visits: a modal's [prefill fetch](14-modals-and-effects.md), an [async options fetch](05-forms/04-select.md), and an [inline cell edit](10-tables/07-editable-columns.md). They all speak one failure language, and two of its cases raise a notification of their own:
+Three Oriel requests are not Inertia visits: a modal's [prefill fetch](14-modals-and-effects.md), an [async options fetch](05-forms/04-select.md), and an [inline cell edit](10-tables/02-columns.md). They all speak one failure language, and two of its cases raise a notification of their own:
 
 - **An expired session** (401 or 419) means the request was never seen by your application. No validation ran, and repeating it cannot help, so the reader is told to reload.
 - **Being throttled** (429) means your application refused to look at the request yet, so the reader is told to wait. Nothing retries automatically.
