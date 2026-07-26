@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Concerns\Display;
 
 use Closure;
+use InvalidArgumentException;
 
 /**
  * Rendering a value as a colour swatch (ADR-0034 C1, extracted by ADR-0036 E1),
@@ -129,5 +130,34 @@ trait HasColorSwatchDisplay
         };
 
         return ['value' => $colour, 'label' => $label] + $this->cellDecoration($value, $record);
+    }
+
+    /**
+     * A copyable swatch IS a button, so wrapping it in a link or another action
+     * nests two interactive controls (ADR-0034 C1b). The rule is about the
+     * swatch's own click target, NOT about a table's row anchor, so it holds
+     * identically for an entry: shared here rather than left on ColorColumn,
+     * where an entry would silently have escaped it.
+     */
+    protected function guardCopyableIsNotAlsoClickable(): void
+    {
+        if ((bool) $this->evaluate($this->copyable) && ($this->hasCellUrl() || $this->hasCellAction())) {
+            throw new InvalidArgumentException(sprintf(
+                'The %s "%s" is copyable and also sets url() or action(); a copyable swatch is already the %s\'s click target.',
+                $this->selfInjectionName(),
+                $this->stateKey(),
+                $this->copyTargetNoun(),
+            ));
+        }
+    }
+
+    /**
+     * What the swatch's click already belongs to, for the refusal message. A
+     * column says "cell", which is the wording that shipped and that its suite
+     * pins; anything else names itself.
+     */
+    protected function copyTargetNoun(): string
+    {
+        return $this->selfInjectionName();
     }
 }
