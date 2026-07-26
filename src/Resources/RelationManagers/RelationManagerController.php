@@ -41,6 +41,22 @@ final class RelationManagerController
         return $manager::redirectAfterMutation($resource, $parent);
     }
 
+    /**
+     * The prefill read (ADR-0018 A2). Returns the child's attributes as JSON so
+     * an edit modal can seed itself from the row, resolved through the parent
+     * like every other handler here.
+     *
+     * @return array<string, mixed>
+     */
+    public function show(Request $request): array
+    {
+        [$manager, $resource] = $this->context($request);
+
+        $parent = $manager::resolveParent($resource, $request);
+
+        return $manager::resolveRecord($parent, $this->childKey($request))->attributesToArray();
+    }
+
     public function update(Request $request): RedirectResponse
     {
         [$manager, $resource] = $this->context($request);

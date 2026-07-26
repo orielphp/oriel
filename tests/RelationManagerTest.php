@@ -277,6 +277,7 @@ it('registers parent-scoped routes with derived names', function () {
     expect($names)->toBe([
         'rm-projects.tasks.store' => 'POST rm-projects/{record}/tasks',
         'rm-projects.tasks.bulkDestroy' => 'POST rm-projects/{record}/tasks/bulk-destroy',
+        'rm-projects.tasks.show' => 'GET rm-projects/{record}/tasks/{child}',
         'rm-projects.tasks.update' => 'PUT rm-projects/{record}/tasks/{child}',
         'rm-projects.tasks.destroy' => 'DELETE rm-projects/{record}/tasks/{child}',
     ]);
@@ -330,4 +331,20 @@ it('refuses a manager that declares no relationship', function () {
 
     expect(fn () => $manager::getRelationshipName())
         ->toThrow(RuntimeException::class, 'must declare a $relationship');
+});
+
+it('paths child routes under an overridden prefix while naming them by the slug', function () {
+    // The resource is registered at /oriel-projects but its slug is
+    // rm-projects, so the child routes must follow the PATH and the names must
+    // follow the SLUG, exactly as Resource::routes() splits them.
+    TasksRelationManager::routes(RmProjectResource::class, 'oriel-projects');
+
+    // Routes accumulate across tests in one process and names are not unique
+    // across registrations, so match on the URI rather than the name lookup.
+    $uris = collect(Route::getRoutes()->getRoutes())
+        ->filter(fn ($route): bool => $route->getName() === 'rm-projects.tasks.store')
+        ->map(fn ($route): string => $route->uri())
+        ->all();
+
+    expect($uris)->toContain('oriel-projects/{record}/tasks');
 });
