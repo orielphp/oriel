@@ -187,8 +187,12 @@ final class SelectFilter extends BaseFilter
         $query = $related->newQuery();
 
         if ($this->modifyRelationshipQueryUsing !== null) {
-            $result = $this->evaluate($this->modifyRelationshipQueryUsing, ['query' => $query]);
-            $query = $result instanceof Builder ? $result : $query;
+            $query = $this->evaluateBuilder(
+                $this->modifyRelationshipQueryUsing,
+                ['query' => $query],
+                $query,
+                sprintf('modifyRelationshipQueryUsing() on filter "%s"', $this->name),
+            );
         }
 
         $options = [];
@@ -296,8 +300,12 @@ final class SelectFilter extends BaseFilter
 
         return $query->whereHas($name, function (Builder $related) use ($values): void {
             if ($this->modifyRelationshipQueryUsing !== null) {
-                $result = $this->evaluate($this->modifyRelationshipQueryUsing, ['query' => $related]);
-                $related = $result instanceof Builder ? $result : $related;
+                $related = $this->evaluateBuilder(
+                    $this->modifyRelationshipQueryUsing,
+                    ['query' => $related],
+                    $related,
+                    sprintf('modifyRelationshipQueryUsing() on filter "%s"', $this->name),
+                );
             }
 
             $related->whereIn($related->qualifyColumn($related->getModel()->getKeyName()), $values);
