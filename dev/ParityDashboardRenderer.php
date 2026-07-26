@@ -148,12 +148,42 @@ final readonly class ParityDashboardRenderer
             );
         }
 
+        // Derived from the vocabulary rather than spelled out, so extending
+        // ParityParser::ROW_STATUSES cannot leave the header disagreeing with
+        // the count cells beneath it.
+        $headings = implode('', array_map(
+            static fn (string $status): string => sprintf('<th class="count">%s</th>', $status),
+            ParityParser::ROW_STATUSES,
+        ));
+
+        $totals = array_fill_keys(ParityParser::ROW_STATUSES, 0);
+
+        foreach ($doc['domains'] as $domain) {
+            foreach ($domain['rows'] as $row) {
+                $totals[$row['status']]++;
+            }
+        }
+
+        $totalCells = implode('', array_map(
+            static fn (string $status): string => sprintf('<td class="count count-%s">%d</td>', $status, $totals[$status]),
+            ParityParser::ROW_STATUSES,
+        ));
+
+        $totalRow = sprintf(
+            '<tr class="totals"><td>Whole document</td><td></td>%s<td class="count">%d</td><td class="headline">%d rows across %d domains</td></tr>',
+            $totalCells,
+            array_sum($totals),
+            array_sum($totals),
+            count($doc['domains']),
+        );
+
         return <<<HTML
             <section id="scorecard">
             <h2>Scorecard</h2>
+            <p class="legend"><strong>missing</strong> is not built yet. <strong>rejected</strong> is a decision not to build, stated in the row: some of those Oriel could build and has chosen not to, so a rejected row may still read as achievable in the roadmap tables below.</p>
             <div class="table-wrap"><table>
-            <thead><tr><th>Domain</th><th>Parity</th><th>full</th><th>partial</th><th>missing</th><th>oriel-only</th><th>total</th><th>Headline</th></tr></thead>
-            <tbody>{$rows}</tbody>
+            <thead><tr><th>Domain</th><th>Parity</th>{$headings}<th class="count">total</th><th>Headline</th></tr></thead>
+            <tbody>{$rows}{$totalRow}</tbody>
             </table></div>
             </section>
             HTML;
@@ -280,6 +310,7 @@ final readonly class ParityDashboardRenderer
                 --amber-bg: #fef3c7; --amber-fg: #92400e;
                 --red-bg: #fee2e2; --red-fg: #991b1b;
                 --violet-bg: #ede9fe; --violet-fg: #5b21b6;
+                --slate-bg: #e7e5e4; --slate-fg: #44403c;
             }
             @media (prefers-color-scheme: dark) {
                 :root {
@@ -289,6 +320,7 @@ final readonly class ParityDashboardRenderer
                     --amber-bg: #713f12; --amber-fg: #fde68a;
                     --red-bg: #7f1d1d; --red-fg: #fecaca;
                     --violet-bg: #4c1d95; --violet-fg: #ddd6fe;
+                    --slate-bg: #3f3f46; --slate-fg: #e4e4e7;
                 }
             }
             * { box-sizing: border-box; }
@@ -336,6 +368,9 @@ final readonly class ParityDashboardRenderer
             .status-full, .achievability-yes, .parity-full, .parity-strong { background: var(--green-bg); color: var(--green-fg); }
             .status-partial, .achievability-partial, .parity-partial { background: var(--amber-bg); color: var(--amber-fg); }
             .status-missing, .achievability-no, .parity-missing { background: var(--red-bg); color: var(--red-fg); }
+            /* Neutral on purpose: a rejected row is a decision, not a defect,
+               so it must not wear the same alarm colour as a gap. */
+            .status-rejected { background: var(--slate-bg); color: var(--slate-fg); }
             .status-oriel-only { background: var(--violet-bg); color: var(--violet-fg); }
             /* overflow-x: clip, not auto: auto makes the wrap a scroll container,
                which captures the sticky thead so it pins inside the wrap instead
@@ -353,6 +388,9 @@ final readonly class ParityDashboardRenderer
             .count { text-align: right; font-variant-numeric: tabular-nums; }
             td.count-full { color: var(--green-fg); }
             td.count-missing { color: var(--red-fg); }
+            td.count-rejected { color: var(--muted); }
+            tr.totals td { border-top: 2px solid var(--border); font-weight: 600; }
+            .legend { color: var(--muted); font-size: 0.82rem; }
             .headline { color: var(--muted); font-size: 0.82rem; }
             .row-count { color: var(--muted); font-size: 0.8rem; font-weight: 400; }
             section.domain[hidden], section.domain tr[hidden] { display: none; }
