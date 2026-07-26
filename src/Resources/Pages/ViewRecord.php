@@ -10,6 +10,7 @@ use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Infolist;
 use RuntimeException;
@@ -47,8 +48,14 @@ class ViewRecord extends Page
         // rule): an index-only or view-only resource has nothing to link, and
         // getUrl('edit') would throw on an undeclared page.
         if ($resource::hasPage('edit')) {
-            $content[] = Action::make((string) trans('oriel::resources.edit'))
-                ->url($resource::getUrl('edit', ['record' => $record]));
+            // Wrapped in a Flex rather than dropped straight into the page's
+            // Stack: a Stack is flex-col, so a bare Action child stretches to
+            // the full content width and reads as a form submit rather than a
+            // page action. Found in the rule 3 visual pass.
+            $content[] = Flex::make([
+                Action::make((string) trans('oriel::resources.edit'))
+                    ->url($resource::getUrl('edit', ['record' => $record])),
+            ]);
         }
 
         // The record is provided to the container BEFORE the author's schema
