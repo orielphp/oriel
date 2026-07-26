@@ -337,6 +337,35 @@ it('matches a dot path in the in-memory search twin', function () {
     expect($table->matchingKeys($request))->toBe(['2']);
 });
 
+// jsonPath() is consumed only on the query branch (ResolvesRecordPaths), so a
+// records() array source never reaches the code that reads it: no model, no
+// SQL, nothing to compile a path against. Refused at serialization rather
+// than left a silent no-op, and checked there rather than in jsonPath()
+// itself because records() may be called on the table before or after
+// jsonPath() on the column (order independence).
+it('refuses jsonPath on a records() array source, at serialization', function () {
+    $table = Table::make('envelopes')
+        ->columns([TextColumn::make('data.title')->jsonPath()])
+        ->records([['_key' => '1', 'data' => ['title' => 'Backup finished']]]);
+
+    expect(fn () => $table->toNode())
+        ->toThrow(InvalidArgumentException::class, 'data.title');
+});
+
+// THE POSITIVE CONTROL: the same jsonPath() column serializes fine on a
+// query()-backed table, reusing the CastEnvelope fixture and the pathRows()
+// helper the declared-jsonPath tests above already exercise, so the refusal
+// above is proven targeted at records() rather than the feature being broken.
+it('still serializes a jsonPath column fine on a query()-source table', function () {
+    $rows = pathRows(
+        Table::make('casts')
+            ->query(CastEnvelope::query())
+            ->columns([TextColumn::make('payload.title')->jsonPath()])
+    );
+
+    expect(array_column($rows, 'payload.title'))->toBe(['Backup finished', 'Adapter drift']);
+});
+
 it('emits the path verbatim as the column key, and derives the v5 label from it', function () {
     // The key travels whole; the label does not. Filament v5's own chain is
     // beforeLast('.')->afterLast('.')->kebab()->replace(['-','_'],' ')->ucfirst()

@@ -119,6 +119,24 @@ final class Table extends Component
             );
         }
 
+        // jsonPath() is consumed only on the query branch (ResolvesRecordPaths):
+        // it declares that a dot path's head is a JSON-cast attribute so the
+        // path can compile to SQL. A records() array source has no model and no
+        // SQL to compile against, so the flag would otherwise be a silent no-op.
+        // Checked here rather than in jsonPath() itself, because records() may
+        // be called on the table before or after jsonPath() on the column, and
+        // only serialization sees both setters regardless of order.
+        if ($this->records !== null) {
+            foreach ($this->flatColumns as $column) {
+                if ($column->jsonPath) {
+                    throw new InvalidArgumentException(sprintf(
+                        'The column [%s] calls jsonPath(), but this table is fed by records(): an array source has no model and no SQL, so there is nothing for the flag to compile against. Feed the table with query() instead.',
+                        $column->key,
+                    ));
+                }
+            }
+        }
+
         // Relationship selects inside action schemas resolve against the
         // table's query model (ADR-0031 D6), exactly as prepareFilters() hands
         // the model to relationship filters. A records() table offers no
