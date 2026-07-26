@@ -65,6 +65,30 @@ TextColumn::make('name')
     ->sortable()
 ```
 
+### Sorting or searching a JSON path
+
+A column key may be a dot path (see below), and a path is sortable or searchable only when Oriel can compile it to SQL. That works when the path's head is an attribute the model casts as JSON, which Oriel infers from the cast: `data.title` over `protected $casts = ['data' => 'array']` compiles to `data->title` and reaches the database's own JSON extraction.
+
+The inference cannot see a **class** cast. `AsArrayObject`, `AsCollection`, and any cast an application writes itself are stored on the model as class names, so no list of cast names will ever recognise them, even though the column really is JSON. `jsonPath()` is how you say so:
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('metadata.region')
+    ->label('Region')
+    ->jsonPath()
+    ->sortable()
+    ->searchable()
+```
+
+`jsonPath()` declares one thing, that the head is a JSON column, and it relaxes nothing else:
+
+- A **relation** path stays refused. `owner.name` needs a join, not a JSON path, and compiling `owner->name` would send the database valid SQL about a column that does not exist. Declaring `jsonPath()` on a relation path fails with a message saying so.
+- **Summarizing** a path stays refused, because a JSON aggregate answers differently on each driver.
+- A key with **no path at all** refuses the flag, since there would be nothing to compile.
+
+Every driver Laravel ships supports the arrow form. Another one raises Laravel's own error about JSON operations rather than an Oriel guess made a layer above it.
+
 ## Formatting the value
 
 Value formatting turns the raw cell value into the string the column displays. It is a single slot: `date()`, `dateTime()`, `numeric()`, and `formatStateUsing()` all write the same slot, so whichever you call last wins, matching Filament. Formatting is separate from decoration (see below): a badge, a color, or a tooltip never folds into the formatted string, it rides its own place on the wire, so the renderer can style a cell without parsing its text.

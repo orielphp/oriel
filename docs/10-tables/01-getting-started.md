@@ -73,6 +73,57 @@ Table::make('members')
 
 Only a column marked `sortable()` can be sorted from its header, but `defaultSort()` may name any declared column.
 
+### Ordering more than one column
+
+`defaultSort()` also takes a map of column to direction, for an order that needs a tiebreaker. It is a map rather than a list because a column cannot be ordered twice.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('notifications')
+    ->columns([
+        TextColumn::make('read_at')->label('Read')->sortable(),
+        TextColumn::make('created_at')->label('Received')->sortable(),
+    ])
+    ->defaultSort(['read_at' => 'asc', 'created_at' => 'desc'])
+    ->records([
+        ['read_at' => null, 'created_at' => '2026-07-26 09:00:00'],
+    ])
+```
+
+That reads as "unread first, newest within": `read_at` groups the rows, and `created_at` orders them inside each group.
+
+When the reader clicks a header, the clicked column takes the primary slot and every declared pair it did not name stays behind it as a tiebreaker. So sorting the table above by `read_at` descending still lists the newest row first inside each group. A tiebreaker is a property of the table, not of the reader: it has no header control and never appears in the URL, so the `sort` parameter still carries one column.
+
+### What a base query's own order means
+
+A table's `query()` may already carry an `ORDER BY`, from a scope, from a relation, or from a plain `orderBy()` call. Laravel's `notifications()` relation applies `->latest()`, for instance.
+
+The rule is that the table owns the ordering whenever it has one to state:
+
+- If the table resolves a sort, whether from `defaultSort()` or from a reader clicking a header, it **replaces** the base query's ordering.
+- If the table resolves no sort at all, no `defaultSort()` and no request sort naming a `sortable()` column, the base query's ordering is left exactly as it is.
+
+So you can hand Oriel any ordered relation or scope. Declare a sort and the table's order wins; declare none and the query's own order shows through.
+
+```php
+use App\Models\Notification;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('notifications')
+    // Handed over with its own ->latest() intact: no reorder() needed.
+    ->query(Notification::query()->latest())
+    ->columns([
+        TextColumn::make('read_at')->label('Read')->sortable(),
+        TextColumn::make('created_at')->label('Received')->sortable(),
+    ])
+    ->defaultSort(['read_at' => 'asc', 'created_at' => 'desc'])
+```
+
+If you want a base order to act as a tiebreaker under the reader's sort, state it as one: `defaultSort(['read_at' => 'asc', 'created_at' => 'desc'])` says the same thing as a base `->latest()`, in a place the table can compose with.
+
 ## Choosing the page sizes
 
 By default the table shows ten rows a page and offers ten, twenty five, and fifty in the per page selector. `defaultPerPage()` sets the starting page size, and `perPageOptions()` sets the choices the selector offers.
