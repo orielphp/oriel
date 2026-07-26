@@ -32,6 +32,12 @@ Table::make('users')
     ])
 ```
 
+### Hidden columns are still searched
+
+Oriel searches every column you declared `searchable()`, whether or not the reader currently has it visible. Filament consults only visible columns, and this is a deliberate divergence rather than an oversight: matching it would mean sending the reader's hidden-column set along with every search request, and column visibility is a personal chrome preference that is deliberately kept out of the URL and off the wire (see [the column manager](06-column-manager.md)).
+
+The consequence is worth knowing rather than discovering: a row can match on a column the reader has hidden, so a result may appear with no visible reason for matching.
+
 ## How the search reaches the query
 
 The search is a partial, case insensitive match: the term matches anywhere inside a searchable column's value, so `ada` finds `Ada Lovelace`. When several columns are searchable the term matches any one of them. A column that is not searchable is never consulted, so a search can only ever reach the columns you offered.

@@ -218,4 +218,31 @@ Filament accepts any relationship name and lets an unsupported one fail deep ins
 
 Attach, detach, associate and dissociate, and with them the pivot relationship types. Reordering child records within a relation. A relation manager nested inside another relation manager, which nothing structurally forbids but nothing tests either.
 
-Related pages: [Resources](16-resources.md), [Tables getting started](10-tables/01-getting-started.md), [Bulk actions](10-tables/05-bulk-actions.md), [Modals and effects](14-modals-and-effects.md).
+## A relation manager is the canonical region
+
+A relation manager already carries a query string identity, which is exactly what a [region](15-pages.md#regions-reloading-one-part-of-a-page) is named after, so making one reload independently is a two-line change on the page that hosts it. Paging or filtering the child table then refetches that table alone, and the parent form above it keeps unsaved edits without being rebuilt on the server.
+
+```php
+protected function content(): array
+{
+    return [
+        ...parent::content(),
+        Section::make('Tasks')->schema([
+            Region::make(TasksRelationManager::getQueryStringIdentifier()),
+        ]),
+    ];
+}
+
+protected function regions(): array
+{
+    return [
+        TasksRelationManager::getQueryStringIdentifier() => fn (): array => [
+            TasksRelationManager::editableTable($this->project()),
+        ],
+    ];
+}
+```
+
+Naming the region through `getQueryStringIdentifier()` rather than the literal `'tasks'` is worth the extra characters: the region name and the table's state namespace must match, and deriving both from one method means they cannot drift.
+
+Related pages: [Resources](16-resources.md), [Pages](15-pages.md), [Tables getting started](10-tables/01-getting-started.md), [Bulk actions](10-tables/05-bulk-actions.md), [Modals and effects](14-modals-and-effects.md).

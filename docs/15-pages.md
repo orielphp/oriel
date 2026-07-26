@@ -136,7 +136,85 @@ That is the whole client side. The glob resolver finds the wrapper by its name, 
 
 When a page carries a table, a sort, filter, search, or pagination change refetches only the envelope rather than the whole prop set. The table's state visit scopes itself to an Inertia partial reload of the `envelope` prop, so a prop the change does not touch is neither serialized nor sent, and its server closure never runs.
 
-The `envelope` prop name is a fixed convention. The package's `OrielPage` provides it to the table so the table scopes its own visits without you naming the prop, and a table hand wired outside `OrielPage` falls back to a full reload unchanged. One thing rides with this: the shared `oriel` bag that carries notifications, effects, and modal chrome is not resent on a scoped visit, which is correct, since a state change flashes nothing and effects arrive on the full visit a server action redirects to.
+The `envelope` prop name is a fixed convention. The package's `OrielPage` provides it to the table so the table scopes its own visits without you naming the prop, and a table hand wired outside `OrielPage` falls back to a full reload unchanged. One thing rides with this: the shared `oriel` bag that carries notifications, effects, and modal chrome IS resent on a scoped visit, because it is shared through `Inertia::always()`. An earlier version of this page said the opposite and argued the loss away; a notification raised just before a sort was destroyed rather than delayed, which is why it now always rides along.
+
+When a table sits in a [region](#regions-reloading-one-part-of-a-page), its state visits narrow further still, to that region alone.
+
+## Regions: reloading one part of a page
+
+A region is a named part of a page that reloads on its own. Paging, sorting, or filtering a table inside a region refetches that region and nothing else, so the rest of the page is never rebuilt on the server and never re-rendered in the browser.
+
+Regions are opt-in. A page that declares none behaves exactly as it always has, and sends no extra props.
+
+Declare a region with `regions()`, returning the same flat list of components `content()` returns, and mark where it renders with `Region::make()`.
+
+```php
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Components\Region;
+use Oriel\Oriel\Schema\Components\Section;
+
+class EditProjectPage extends Page
+{
+    protected function content(): array
+    {
+        return [
+            Section::make('Tasks')->schema([
+                Region::make('tasks'),
+            ]),
+        ];
+    }
+
+    protected function regions(): array
+    {
+        return [
+            'tasks' => fn (): array => [TasksRelationManager::editableTable($this->project())],
+        ];
+    }
+}
+```
+
+The content is declared separately from `content()` on purpose, and that separation is the whole point. A region reload never calls `content()`, so the form above the table is not rebuilt, not refilled, and its queries never run. If the table were written inline in `content()`, reloading it would mean running `content()` again and the saving would disappear.
+
+### A region's name is its table's identity
+
+The region name must equal the `queryStringIdentifier()` of the table inside it, and this is checked when the page serializes. That keeps one name for two jobs: the table's state parameters nest under it, and its reloads address it. A relation manager already carries an identifier, so `Region::make(TasksRelationManager::getQueryStringIdentifier())` names the region without writing the string at all.
+
+### One wiring step for your wrapper page
+
+Your thin wrapper page forwards `regions` alongside the envelope. A page that declares no region sends no such prop, so adding this line is free and changes nothing until you use it. Without it, a region placeholder renders as a permanent blank.
+
+```vue
+<script setup lang="ts">
+import type { OrielEnvelope, OrielNode } from '@oriel/vue3';
+import { OrielPage } from '@oriel/vue3';
+
+defineProps<{
+    envelope: OrielEnvelope;
+    title?: string;
+    regions?: Record<string, OrielNode[]>;
+}>();
+</script>
+
+<template>
+    <OrielPage :envelope="envelope" :title="title" :regions="regions" />
+</template>
+```
+
+### What it costs and what it saves
+
+Measured on the playground's project edit page, one page change of its tasks table went from 7 queries and 6510 bytes to 5 queries and 3943 bytes. The queries that remain are the region's own work (resolving the parent to scope the relation, counting for pagination, fetching the page's rows, and computing the two summary rows); the ones that go are the parent form's record lookup and its fill. The payload saving is the larger of the two, because a serialized form is bigger than a table page.
+
+One cost is worth naming: the parent record is resolved twice on a full visit, once by the form and once by the region's own factory. That independence is exactly what makes the partial cheap.
+
+### Nothing else remounts
+
+A region reload replaces that region's subtree and leaves everything around it alone. A form beside it keeps unsaved edits, its DOM is patched rather than rebuilt, and a second region on the same page is untouched. A validation error already showing on a neighbouring form also survives, because a table's state visit preserves the error bag.
+
+### Outside a page
+
+Hand-wiring an envelope yourself stays supported, but a `Region` cannot go in one: a hand-wired envelope has no `regions` prop for the placeholder to resolve against, so it is refused rather than left to render blank. A table that is on a page but not in a region reloads the whole envelope, as it did before regions existed, and a table outside a page entirely does a full reload. Nothing you have already written changes behaviour.
+
+Design rationale: [ADR-0039 Per-region partial reloads](adr/0039-per-region-partial-reloads.md).
 
 ## What a page is not yet
 
@@ -146,4 +224,4 @@ When the screens you are wiring are a model's List, Create, and Edit, reach for 
 
 Design rationale: [ADR-0021 Pages and partial reloads](adr/0021-pages.md).
 
-Related pages: [Rendering schemas](03-rendering-schemas.md), [Resources](16-resources.md), [Tables getting started](10-tables/01-getting-started.md), [Modals and effects](14-modals-and-effects.md).
+Related pages: [Rendering schemas](03-rendering-schemas.md), [Resources](16-resources.md), [Relation managers](18-relation-managers.md), [Tables getting started](10-tables/01-getting-started.md), [Modals and effects](14-modals-and-effects.md).

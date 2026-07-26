@@ -29,7 +29,11 @@ use Oriel\Oriel\Schema\Envelope;
  */
 function snippetSkipTokens(): array
 {
-    return ['namespace ', 'class ', 'public function', 'public static function', 'Route::', 'Inertia::', 'redirect(', '$request', '::query('];
+    // 'protected function' joined the list in the ADR-0039 session: a bare
+    // method fragment (a page's content() or regions() shown without its class)
+    // is an app-integration fragment exactly as a public one is, and the list
+    // had only ever seen the public form.
+    return ['namespace ', 'class ', 'public function', 'protected function', 'public static function', 'Route::', 'Inertia::', 'redirect(', '$request', '::query('];
 }
 
 function isExecutableSnippet(string $code): bool

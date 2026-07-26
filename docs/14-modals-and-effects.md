@@ -169,6 +169,22 @@ public function update(Request $request, User $user)
 }
 ```
 
+## Refreshing one region
+
+`Effect::refresh($region)` reloads a single [region](15-pages.md#regions-reloading-one-part-of-a-page) and nothing else. It never navigates: the URL, the history entry, and the scroll position are untouched, and a form with unsaved edits elsewhere on the page is not disturbed.
+
+Reach for it when something changed and no visit is going to deliver the new state. The clear case is an [editable column](10-tables/02-columns.md), which posts on its own without navigating: the edited cell comes back fresh, but a summary row derived from the whole filtered query does not, because nothing recomputed it.
+
+```php
+use Oriel\Oriel\Effects\Effect;
+
+Effect::refresh('tasks')->send();
+```
+
+Pass an identity rather than a literal string wherever one exists, so a relation manager's region reads `Effect::refresh(TasksRelationManager::getQueryStringIdentifier())`. The name has to match the region the page declared, and deriving it from the same method the region was named with means a typo is impossible. A malformed name is refused when the effect is built; a name the current page does not declare is ignored with a development warning, since an effect can outlive the page shape that raised it.
+
+You do not need this after an ordinary action. A mutating action posts, redirects, and the follow-up visit already carries fresh props, so a refresh on top of it would repeat work the redirect just did.
+
 ## Mounting the modal host
 
 For modals to appear, mount `OrielModalHost` once, beside the toaster, in a layout that persists across navigations. It reads the effects from Inertia on its own and owns the open modal stack, so it takes no props.
