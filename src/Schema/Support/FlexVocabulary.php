@@ -27,6 +27,15 @@ final class FlexVocabulary
     public const array VERTICAL_ALIGNMENTS = ['start', 'center', 'end'];
 
     /**
+     * The vertical rhythm tiers a table layout Stack accepts (ADR-0034 L1),
+     * matching Filament v5's fi-gap-sm / fi-gap-md / fi-gap-lg. Bounded for the
+     * same reason as everything else in this class: the renderer resolves each
+     * tier through a literal class table, and v5's own passthrough of a fourth
+     * value emits a class name nothing defines.
+     */
+    public const array SPACES = [1, 2, 3];
+
+    /**
      * Filament's Alignment::Left and Alignment::Right, folded onto the logical
      * cases so both authorings serialize identically (ADR-0002). Tailwind's
      * justify-start and justify-end are already logical properties, so in a
@@ -59,7 +68,13 @@ final class FlexVocabulary
 
     public static function normalizeVerticalAlignment(string $alignment): string
     {
-        if (! in_array($alignment, self::VERTICAL_ALIGNMENTS, true)) {
+        // The same two writing-direction aliases the main axis folds, for the
+        // same reason: Filament's one Alignment enum reaches both axes, so an
+        // author may legitimately write alignLeft() on a stack, and both
+        // authorings must serialize identically (ADR-0002).
+        $canonical = self::ALIASES[$alignment] ?? $alignment;
+
+        if (! in_array($canonical, self::VERTICAL_ALIGNMENTS, true)) {
             throw new InvalidArgumentException(sprintf(
                 'Unknown flex vertical alignment "%s"; expected one of %s.',
                 $alignment,
@@ -67,6 +82,22 @@ final class FlexVocabulary
             ));
         }
 
-        return $alignment;
+        return $canonical;
+    }
+
+    /**
+     * @phpstan-assert 1|2|3 $space
+     */
+    public static function normalizeSpace(int $space): int
+    {
+        if (! in_array($space, self::SPACES, true)) {
+            throw new InvalidArgumentException(sprintf(
+                'Unknown stack space "%d"; expected one of %s.',
+                $space,
+                implode(', ', array_map(static fn (int $tier): string => (string) $tier, self::SPACES)),
+            ));
+        }
+
+        return $space;
     }
 }

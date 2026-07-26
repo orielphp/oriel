@@ -35,7 +35,7 @@ trait HasEditableColumns
      */
     private function hasEditableColumn(): bool
     {
-        foreach ($this->columns as $column) {
+        foreach ($this->flatColumns as $column) {
             if ($column instanceof Editable && $column->isEditable()) {
                 return true;
             }
@@ -51,7 +51,7 @@ trait HasEditableColumns
      */
     public function findColumn(string $name): ?Column
     {
-        foreach ($this->columns as $column) {
+        foreach ($this->flatColumns as $column) {
             if ($column->key === $name) {
                 return $column;
             }

@@ -53,7 +53,7 @@ trait HasSummaries
     /** Whether any declared column carries a summarizer. Gates the whole region. */
     private function hasSummarizedColumn(): bool
     {
-        foreach ($this->columns as $column) {
+        foreach ($this->flatColumns as $column) {
             if ($column->hasSummarizers()) {
                 return true;
             }
@@ -258,7 +258,7 @@ trait HasSummaries
     {
         $summarized = [];
 
-        foreach ($this->columns as $index => $column) {
+        foreach ($this->flatColumns as $index => $column) {
             if ($column->hasSummarizers()) {
                 $summarized[$index] = [$column, $column->summarizers()];
             }

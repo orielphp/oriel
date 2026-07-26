@@ -72,7 +72,7 @@ trait CanSortRecords
 
     private function isSortableColumn(string $key): bool
     {
-        foreach ($this->columns as $column) {
+        foreach ($this->flatColumns as $column) {
             if ($column->key === $key && $column->sortable) {
                 return true;
             }

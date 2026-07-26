@@ -1,0 +1,127 @@
+{
+    "type": "table",
+    "props": {
+        "id": "layout-inbox",
+        "columns": [
+            {
+                "type": "split",
+                "from": "md",
+                "children": [
+                    {
+                        "key": "avatar",
+                        "label": "Avatar",
+                        "type": "image",
+                        "grow": false,
+                        "circular": true
+                    },
+                    {
+                        "type": "stack",
+                        "space": 1,
+                        "children": [
+                            {
+                                "key": "data.title",
+                                "label": "Notification"
+                            },
+                            {
+                                "key": "data.body",
+                                "label": "Detail",
+                                "limit": 60
+                            }
+                        ]
+                    },
+                    {
+                        "type": "stack",
+                        "align": "end",
+                        "space": 2,
+                        "grow": false,
+                        "children": [
+                            {
+                                "key": "status",
+                                "label": "Status",
+                                "badge": true,
+                                "color": "warning"
+                            },
+                            {
+                                "key": "received",
+                                "label": "Received"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "type": "panel",
+                "collapsible": true,
+                "collapsed": true,
+                "children": [
+                    {
+                        "type": "grid",
+                        "columns": {
+                            "md": 2
+                        },
+                        "children": [
+                            {
+                                "key": "channel",
+                                "label": "Channel"
+                            },
+                            {
+                                "key": "reference",
+                                "label": "Reference"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ],
+        "columnsLayout": true,
+        "rows": [
+            {
+                "_key": "1",
+                "avatar": {
+                    "value": "https://example.test/avatar-1.png",
+                    "alt": "Sender avatar"
+                },
+                "data.title": "Nightly backup finished",
+                "data.body": "Every volume completed without error.",
+                "status": "success",
+                "received": "2 hours ago",
+                "channel": "database",
+                "reference": "BKP-1042",
+                "_url": "/inbox/1"
+            },
+            {
+                "_key": "2",
+                "avatar": {
+                    "value": "https://example.test/avatar-2.png",
+                    "alt": "Sender avatar"
+                },
+                "data.title": "Deployment failed",
+                "data.body": "The release was rolled back automatically.",
+                "status": "danger",
+                "received": "Yesterday",
+                "channel": "database",
+                "reference": "DPL-0097",
+                "_url": "/inbox/2"
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 2,
+            "lastPage": 1,
+            "perPageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results"
+        }
+    }
+}

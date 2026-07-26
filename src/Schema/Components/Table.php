@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Columns\Column;
+use Oriel\Oriel\Schema\Columns\Layout\Component as LayoutComponent;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanPaginateRecords;
@@ -98,6 +99,23 @@ final class Table extends Component
             throw new InvalidArgumentException('A table requires at least one column.');
         }
 
+        // Re-run at serialization as well as in columns(), because a column is
+        // an object the author may still be holding: chaining ->toggleable() on
+        // it after handing it to columns() would otherwise slip past the
+        // construction guard. Idempotent, and cheap enough to be worth closing.
+        $this->guardLayoutColumns();
+
+        // Refused rather than silently answered no. hasReorderableColumns()
+        // already reports false in columns-layout mode, but an author who wrote
+        // reorderableColumns() asked for something this mode cannot give, and
+        // ADR-0034 L1 is explicit that the mode switches features OFF: saying so
+        // is the difference between a documented consequence and a mystery.
+        if ($this->hasColumnsLayout() && (bool) $this->evaluate($this->reorderableColumns)) {
+            throw new InvalidArgumentException(
+                'This table calls reorderableColumns() and declares layout columns: columns-layout mode initialises no column manager, so there is no header grip to drag. Drop one or the other.',
+            );
+        }
+
         // Relationship selects inside action schemas resolve against the
         // table's query model (ADR-0031 D6), exactly as prepareFilters() hands
         // the model to relationship filters. A records() table offers no
@@ -118,8 +136,22 @@ final class Table extends Component
 
         $props = [
             'id' => $this->id,
-            'columns' => array_map(static fn (Column $column): array => $column->toArray(), $this->columns),
+            // The DECLARED tree, containers and all: this is the one consumer
+            // that renders the shape the author wrote rather than the flattened
+            // child list every lookup uses (ADR-0034 L2).
+            'columns' => array_map(
+                static fn (Column|LayoutComponent $column): array => $column->toArray(),
+                $this->columns,
+            ),
         ];
+
+        // Columns-layout mode (ADR-0034 L1). A second rendering mode rather than
+        // an additive shape, so the renderer is told once at table level and
+        // switches its whole body render, exactly as v5's hasColumnsLayout
+        // switches which branch of index.blade.php runs.
+        if ($this->hasColumnsLayout()) {
+            $props['columnsLayout'] = true;
+        }
 
         if ($this->hasReorderableColumns()) {
             $props['reorderableColumns'] = true;
@@ -513,7 +545,7 @@ final class Table extends Component
         $rawKey = $record['_key'] ?? $index;
         $row = ['_key' => is_scalar($rawKey) ? (string) $rawKey : (string) $index];
 
-        foreach ($this->columns as $column) {
+        foreach ($this->flatColumns as $column) {
             $key = $column->key;
             $row[$key] = $column->serializeCell($this->resolveArrayState($record, $key), $record);
         }
@@ -619,7 +651,7 @@ final class Table extends Component
         $modelKey = $model->getKey();
         $row = ['_key' => is_scalar($modelKey) ? (string) $modelKey : ''];
 
-        foreach ($this->columns as $column) {
+        foreach ($this->flatColumns as $column) {
             $key = $column->key;
             $row[$key] = $column->serializeCell($this->resolveRecordState($model, $key), $model);
         }
