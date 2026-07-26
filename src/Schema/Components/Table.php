@@ -23,6 +23,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordActions;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordUrl;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasSummaries;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasToolbarActions;
+use Oriel\Oriel\Schema\Components\Table\Concerns\ResolvesRecordPaths;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
 use Oriel\Oriel\Schema\Filters\BaseFilter;
 
@@ -62,6 +63,7 @@ final class Table extends Component
     use HasRecordUrl;
     use HasSummaries;
     use HasToolbarActions;
+    use ResolvesRecordPaths;
 
     private string $id = '';
 
@@ -513,7 +515,7 @@ final class Table extends Component
 
         foreach ($this->columns as $column) {
             $key = $column->key;
-            $row[$key] = $column->serializeCell($record[$key] ?? null, $record);
+            $row[$key] = $column->serializeCell($this->resolveArrayState($record, $key), $record);
         }
 
         return $this->withRecordUrl($row, $record);
@@ -552,6 +554,8 @@ final class Table extends Component
         // filteredQuery() so rendering and a select-all resolution apply search
         // and filters through the one applier. serializeQuery adds the sort and
         // pagination that resolution deliberately omits.
+        $this->assertPathColumnsAreQueryable();
+
         $query = $this->filteredQuery($request);
 
         if ($query === null) {
@@ -564,7 +568,7 @@ final class Table extends Component
         $sort = $this->resolveSort($request);
 
         if ($sort !== null) {
-            $query->orderBy($sort['column'], $sort['direction'] === 'desc' ? 'desc' : 'asc');
+            $query->orderBy($this->qualifyPathForQuery($sort['column']), $sort['direction'] === 'desc' ? 'desc' : 'asc');
         }
 
         $perPage = $this->resolvePerPage($request);
@@ -617,7 +621,7 @@ final class Table extends Component
 
         foreach ($this->columns as $column) {
             $key = $column->key;
-            $row[$key] = $column->serializeCell($model->getAttribute($key), $model);
+            $row[$key] = $column->serializeCell($this->resolveRecordState($model, $key), $model);
         }
 
         return $this->withRecordUrl($row, $model);

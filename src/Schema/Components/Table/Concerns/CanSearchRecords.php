@@ -76,7 +76,10 @@ trait CanSearchRecords
 
         return $query->where(function (Builder $builder) use ($columns, $term): void {
             foreach ($columns as $column) {
-                $builder->orWhere($column, 'like', '%'.$term.'%');
+                // A dot-path key compiles to the arrow form here (the ADR-0035
+                // amendment, DB2), so a searchable JSON path reaches
+                // json_extract rather than a two-part column name.
+                $builder->orWhere($this->qualifyPathForQuery($column), 'like', '%'.$term.'%');
             }
         });
     }
@@ -105,7 +108,7 @@ trait CanSearchRecords
         $needle = mb_strtolower($term);
 
         foreach ($columns as $column) {
-            $value = $record[$column] ?? null;
+            $value = $this->resolveArrayState($record, $column);
 
             if (is_scalar($value) && str_contains(mb_strtolower((string) $value), $needle)) {
                 return true;
