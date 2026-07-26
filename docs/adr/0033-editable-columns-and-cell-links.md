@@ -184,6 +184,18 @@ The shipped `lib/cellEdit.ts` sent its CSRF token by reading a `meta[name="csrf-
 
 **Non-visit HTTP audit (the ADR-0018 D3 containment claim, re-verified).** The renderer makes exactly three requests that are not `router` visits: the modal prefill (`OrielModal.vue`, GET), the async options fetch (`orielAsyncOptions.ts`, GET), and this cell edit (the only mutating one). Both GETs are CSRF-exempt by verb (`isReading()`), and all three now travel through the same Inertia client. No other mutating request bypasses that seam.
 
+## Amendment (2026-07-26): the server-side proof now names the branch it proves
+
+The two server-side tests above were a proof of the token path that did not say so, and the difference matters.
+
+Laravel 13's `PreventRequestForgery::handle()` admits a request when **any** of `isReading()`, `runningUnitTests()`, `inExceptArray()`, `hasValidOrigin()`, or `tokensMatch()` returns true, in that order. `hasValidOrigin()` returns true for a `Sec-Fetch-Site: same-origin` header, which is precisely what a browser sends on the cell edit's own same-origin request. So in a real browser the token is very often not the thing that admits the call at all; the origin header is, and the token check is never reached.
+
+Those tests reached `tokensMatch()` only because Laravel's test client sends no `Sec-Fetch-Site` header, so `hasValidOrigin()` fell through. That is an accident of the harness, not a property of the endpoint, and it meant a regression that broke token verification outright could still have shown green as long as the short-circuit stayed reachable in production.
+
+Two further tests close it. Both send `Sec-Fetch-Site: cross-site`, which cannot satisfy `hasValidOrigin()` under this application's configuration (the framework defaults `$allowSameSite` and `$originOnly` to false, and the playground calls neither `allowSameSite()` nor `useOriginOnly()`), so the short-circuit is provably out of the way and `tokensMatch()` alone decides: a tokenless edit is refused 419 and writes nothing, and the same edit carrying the encrypted, prefixed `X-XSRF-TOKEN` the renderer really sends succeeds.
+
+The limit that remains is the one the amendment above already recorded, unchanged: this proves the **endpoint's** requirement, not the renderer's compliance. Only live verification covers both halves at once. What is no longer true is that the branch being proven was left to chance.
+
 ## Known constraint
 
 An **open** reka `Select` cannot pass axe. `SelectContentImpl` calls `useHideOthers(content)` unconditionally, with no prop gating it, so the rest of the page is `aria-hidden` while the listbox is open, and `aria-hidden-focus` fires whenever that region holds focusable elements. `DropdownMenu` exposes `modal={false}`, which is how ADR-0015 fixed the identical finding for the action-group menu; `Select` exposes no equivalent, and the vendored tree stays byte-identical per rule 2. This is **upstream and pre-existing** — it applies to the ADR-0006 form `Select` in exactly the same way — and only surfaced now because no earlier test had axe-scanned an open reka listbox. The closed and focused states are scanned in both modes; the open-select scan is a documented skip.
