@@ -466,7 +466,59 @@ function fixtureBuilders(): array
                     interactiveMembersTable(),
                 ]),
         ),
+        'pages/nested-tables.json' => fn (): Envelope => Envelope::make(
+            Stack::make()
+                ->gap(6)
+                ->schema([
+                    Heading::make('Apollo')->level(1),
+                    // The PARENT table declares no identity, so its node carries
+                    // no queryStringIdentifier and it reads and writes the bare
+                    // spatie keys exactly as every table shipped before ADR-0037.
+                    // Its absence here IS the additivity proof.
+                    parentProjectsTable(),
+                    Section::make('Tasks')->schema([
+                        // The NESTED table declares one, so it namespaces its
+                        // whole state under `tasks[...]` and cannot collide with
+                        // the table above (ADR-0037 T1).
+                        nestedTasksTable(),
+                    ]),
+                ]),
+        ),
     ];
+}
+
+/**
+ * The unnamespaced half of the nested-tables fixture: an ordinary table that
+ * never calls queryStringIdentifier(). Records-based, because a fixture pins the
+ * WIRE and must serialize without a request (ADR-0011 D2); the request-reading
+ * half of namespacing is unit-tested in TableIdentityTest.
+ */
+function parentProjectsTable(): Table
+{
+    return Table::make('projects')
+        ->columns([
+            TextColumn::make('name')->sortable(),
+            TextColumn::make('status'),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Apollo', 'status' => 'Active'],
+            ['_key' => '2', 'name' => 'Zephyr', 'status' => 'Paused'],
+        ]);
+}
+
+/** The namespaced half: the same shape, plus the identity that separates it. */
+function nestedTasksTable(): Table
+{
+    return Table::make('tasks')
+        ->queryStringIdentifier('tasks')
+        ->columns([
+            TextColumn::make('title')->sortable(),
+            TextColumn::make('due_date')->label('Due'),
+        ])
+        ->records([
+            ['_key' => '10', 'title' => 'Draft the brief', 'due_date' => '2026-08-01'],
+            ['_key' => '11', 'title' => 'Review the brief', 'due_date' => '2026-08-05'],
+        ]);
 }
 
 /**
