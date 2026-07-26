@@ -193,6 +193,8 @@ Two delivery paths reach the toaster, and both end in the same place.
 
 **The inline bag.** A non-navigating request, such as an [inline cell edit](10-tables/02-columns.md), produces no Inertia response for the shared prop to ride on, so its notifications come back in the response body instead. The toaster merges them with the shared ones and applies the same identity rules, so a notification cannot appear twice because it took a different road.
 
+**Two posts without a redirect stack their flashes.** Flash is one-shot per response, not per `send()`. If a client makes two POSTs in a row and follows neither redirect, both handlers flash into the same session bag, and the next Inertia response the client does follow carries both notifications at once. That is Laravel's own flash lifecycle rather than anything Oriel adds, and it is worth naming because it surprises people: the second call does not overwrite the first, and the toaster is not dropping or duplicating anything when two toasts arrive together. A test that fires two mutations back to back and then asserts on the toasts has to expect the pair, which is exactly how one of ours is written.
+
 **What the session driver has to do.** The channel needs a session driver that persists between requests, which every real driver does: `file`, `cookie`, `database`, `redis`. The `array` driver does not. It appears to work in tests, where one process serves every request, and would silently drop every notification in production. If notifications vanish in a deployed application, check the driver first.
 
 ## Database notifications
