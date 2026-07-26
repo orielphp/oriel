@@ -48,6 +48,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Bulk actions](10-tables/05-bulk-actions.md)
 - [Column manager](10-tables/06-column-manager.md)
 - [Summaries](10-tables/07-summaries.md)
+- [Layout columns](10-tables/08-layout-columns.md)
 
 ## Interaction
 

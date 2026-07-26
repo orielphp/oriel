@@ -121,7 +121,8 @@
             "paginationPrevious": "Previous page",
             "paginationNext": "Next page",
             "paginationMore": "More pages",
-            "paginationSummary": "Showing :first to :last of :total results"
+            "paginationSummary": "Showing :first to :last of :total results",
+            "toggleRowDetails": "Details"
         }
     }
 }

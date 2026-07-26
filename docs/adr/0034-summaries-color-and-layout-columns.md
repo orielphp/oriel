@@ -113,23 +113,22 @@ This makes ColorColumn the site of Oriel's first clipboard interaction, and it b
 
 ### L1 — Mirror v5: layout columns are a second rendering mode
 
-> **IMPLEMENTATION STATUS: DECIDED, NOT YET SHIPPED (2026-07-25).** Summaries and
-> ColorColumn shipped in this session. Layout columns did not: L1's verdict turns
-> them into a second complete table rendering mode, which is a materially larger
-> piece of work than the additive containers the session was scoped around, and
-> the descope policy nominates it first. Every verdict in L1 and L2 below is
-> final and was reached at the checkpoint, so the follow-up session executes
-> without re-deciding anything. The `Tables: columns` parity row for layout
-> columns therefore stays `missing`, and `nodes/table-layout-columns.json` is
-> deliberately NOT created, because a fixture with no builder fails the parity
-> coverage guard by design.
+> **IMPLEMENTATION STATUS: SHIPPED 2026-07-26.** Summaries and ColorColumn
+> shipped 2026-07-25; layout columns followed in the next session, which executed
+> L1 and L2 without re-deciding anything. `nodes/table-layout-columns.json` now
+> exists with its builder, and the parity row moved from `missing` to `full`.
+>
+> **Read the 2026-07-26 amendment at the end of this record before trusting the
+> "verified Filament v5 behaviour" paragraph below.** Five of its claims about
+> layout mode were wrong, three of them materially, and the amendment corrects
+> them in place of this text.
 
 A table declaring any layout column enters columns-layout mode. There is no header row. Rows render as content blocks composed from the layout tree. The column manager and column reordering are not initialised, exactly as v5's `initTableColumnManager()` early return dictates.
 
 Two consequences follow and are recorded loudly, because they are surprising and neither is a bug:
 
 1. **Summaries and layout columns are mutually exclusive in one table.** A summary row aligns values under columns; columns-layout mode has no column geometry to align to. Declaring both is refused at construction rather than silently dropping one.
-2. **A columns-layout table has no sort affordance.** v5's sort control lives in the `<thead>` that this mode deletes. Sorting remains expressible in the URL and the ADR-0011 whitelist still governs it, but nothing in the UI offers it.
+2. ~~**A columns-layout table has no sort affordance.** v5's sort control lives in the `<thead>` that this mode deletes. Sorting remains expressible in the URL and the ADR-0011 whitelist still governs it, but nothing in the UI offers it.~~ **STRUCK by the 2026-07-26 amendment: this is factually wrong about v5, which renders a Sort by / direction select pair outside the `<thead>`. Oriel ships the equivalent.**
 
 The rejected alternative — containers as ordinary columns occupying one slot in a normal headed table — would have preserved the manager, reordering, `fixed()`, anchor precedence, and summaries, at the cost of diverging from v5's rendering mode. Fidelity won. The divergence-cost ledger is inverted from ADR-0032's Tabs decision, and deliberately so: Tabs diverged because v5 *malformed* something (a hidden tab's errors), whereas here v5 is merely opinionated, and an opinion is not a defect.
 
@@ -154,3 +153,31 @@ A summarized table costs two extra aggregate queries per render, plus one per cu
 Once L1 lands, Oriel will have two table rendering modes rather than one, and a feature matrix where declaring a layout column switches three other features off. That is v5's design faithfully reproduced, including its awkwardness, and it is the single reason L1 was the piece that slipped: it is not additive to the existing renderer the way the rest of this record is. If it proves the wrong trade in practice, L1's rejected alternative is fully specified above and reversing it is additive.
 
 ColorColumn brings a secure-context dependency into the renderer for the first time, which is a rule-6 class of defect: invisible to both Pest layers, provable only live.
+
+## Amendment, 2026-07-26 — L1/L2 as built
+
+L1 and L2 shipped. Every verdict recorded above held and none was re-decided. What did not hold is part of the **verified Filament v5 behaviour** this record based those verdicts on. Re-reading 5.1.1 before executing turned up five errors, and three of them changed what "mirror v5" means, so they are corrected here rather than quietly worked around.
+
+**1. v5 HAS a sort affordance in columns-layout mode.** L1's second consequence above says it does not. That is wrong. `index.blade.php:955-1046` renders a *"Sort by [column] / [direction]"* select pair inside `fi-ta-content-header`, gated only on `count($sortableColumns)` and entangled straight to `tableSort`, the same state a header click writes. The original reading found the deleted `<thead>` and concluded the affordance died with it; the affordance moved. Oriel ships the equivalent pair, which makes this parity rather than the Oriel-only feature it would have been under the wrong premise. **The sentence "a columns-layout table has no sort affordance" in L1 is struck.**
+
+**2. v5 leaves the `<table>` entirely, not just the `<thead>`.** L1 says "there is no header row. Rows render as content blocks." The stronger truth is that layout mode takes a different branch of `index.blade.php` altogether and emits `<div class="fi-ta-record" role="listitem">` with no `<tr>`, no `<td>`, and no colspan anywhere. Oriel mirrors this: a record list, not a headless table. It follows that there is no cell count to assert in this mode, so rule 3(c)'s computed-geometry assertions target the row's INTERNAL layout (a Split's painted axis, a Stack's resolved gap) instead of any relationship to a header.
+
+**3. The namespace holds five concrete classes, not three.** `Split`, `Stack`, **`Grid`**, **`Panel`**, and **`View`**. Four shipped. `View::make($blade)` renders a host Blade template and is REFUSED rather than deferred: a server-named Blade file has no honest representation on a JSON wire, and inventing one would be an Oriel-only escape hatch with no v5 meaning.
+
+**4. v5's column-manager trigger still renders in this mode.** L1 correctly says `initTableColumnManager()` early-returns, but `hasColumnManager()` never checks the mode, so the button appears and is clickable while the state it drives was never seeded. Oriel refuses `toggleable()` and `reorderableColumns()` at construction and suppresses the chrome outright. This is the accepted divergence class — v5 malforms something — not a fidelity break.
+
+**5. Collapsible layout rows exist and were unrecorded.** `Layout\Component::collapsible()` / `collapsed()` on the shared base, diverted by `pushColumns()` into a single `$collapsibleColumnsLayout` slot. One per table; a second silently overwrites the first. Shipped, with the second refused at construction. v5's `collapse-all-table-rows` / `expand-all-table-rows` Alpine listeners exist but nothing in the framework dispatches them, so no toggle-all ships here either.
+
+### Two additions the execution earned
+
+**A duplicate column key in a layout tree is refused.** A row is a map keyed by column, so two columns sharing a key silently overwrite each other and the loser's formatting vanishes. This is possible in a headed table too, but a header row makes it visible; a layout tree hides it, and the tree's shape encourages scattering one field across containers. Found by making the mistake while composing the demo.
+
+**The select-all checkbox carries a visible label, where v5's is bare.** Left bare it sits immediately before the words "Sort by" and reads as a checkbox labelled "Sort by". axe cannot see this, because the `aria-label` is already correct; it is purely what a sighted reader parses, and it was caught in the rule-3 visual review.
+
+### What L2 looks like as built
+
+Anchor descent works exactly as recorded and its proof grew rather than forked: `recordLinkColumnKey` is handed the FLATTENED tree, so ADR-0033's rule needs no nesting-aware logic at all — depth is flattened away before the key is chosen. One consequence worth naming: an UNKNOWN container's children are deliberately excluded from the flattened list, because including them would hand the anchor to a cell that is never rendered.
+
+The wrapper decision moved out of `OrielTable` into a shared module and component used by both modes. That was not tidying. ADR-0033's guarantee is "eligibility plus a SINGLE wrapper site makes nested anchors unrepresentable", and a second copy of those four branches for layout mode would have demoted a structural guarantee to a convention.
+
+**Parity effect.** `Tables: columns` reaches zero `missing` rows.
