@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema;
 use Illuminate\Contracts\Support\Arrayable;
 use JsonSerializable;
 use LogicException;
+use Oriel\Oriel\Schema\Concerns\WalksSerializedNodes;
 
 /**
  * The ADR-0002 page payload: a protocol version and the root node of the
@@ -16,13 +17,21 @@ use LogicException;
  */
 final readonly class Envelope implements Arrayable, JsonSerializable
 {
+    use WalksSerializedNodes;
+
     public const int PROTOCOL = 1;
 
-    private function __construct(private Component $schema) {}
+    /**
+     * @param  list<string>  $regions  The region names the surrounding page declares (ADR-0039).
+     */
+    private function __construct(private Component $schema, private array $regions = []) {}
 
-    public static function make(Component $schema): self
+    /**
+     * @param  list<string>  $regions
+     */
+    public static function make(Component $schema, array $regions = []): self
     {
-        return new self($schema);
+        return new self($schema, $regions);
     }
 
     /**
@@ -33,6 +42,7 @@ final readonly class Envelope implements Arrayable, JsonSerializable
         $schema = $this->schema->toNode();
 
         self::guardTableIdentities($schema);
+        self::guardRegionPlacement($schema, $this->regions);
 
         return [
             'protocol' => self::PROTOCOL,
@@ -63,14 +73,35 @@ final readonly class Envelope implements Arrayable, JsonSerializable
     private static function guardTableIdentities(array $schema): void
     {
         $bare = [];
+        $named = [];
 
-        foreach (self::tableProps($schema) as $props) {
-            if (array_key_exists('queryStringIdentifier', $props)) {
+        foreach (self::propsOfType($schema, 'table') as $props) {
+            $identifier = $props['queryStringIdentifier'] ?? null;
+
+            if (is_string($identifier)) {
+                $named[$identifier] = ($named[$identifier] ?? 0) + 1;
+
                 continue;
             }
 
             $id = $props['id'] ?? null;
             $bare[] = sprintf('"%s"', is_string($id) ? $id : 'unnamed');
+        }
+
+        // The second half of the collision, found while ADR-0039's region guard
+        // needed the identity to be unique rather than merely present: two
+        // tables SHARING an identifier collide exactly as two bare ones do,
+        // because they nest under the same prefix. The original guard counted
+        // only the absent case, so `queryStringIdentifier('tasks')` twice on one
+        // page passed and then moved together (ADR-0037 amendment, 2026-07-26).
+        foreach ($named as $identifier => $count) {
+            if ($count > 1) {
+                throw new LogicException(sprintf(
+                    'This page serializes %d tables with the query string identity "%s". They would share every table state key under that prefix, so sorting or paging one would move the others. Give each one its own queryStringIdentifier().',
+                    $count,
+                    $identifier,
+                ));
+            }
         }
 
         if (count($bare) < 2) {
@@ -88,52 +119,71 @@ final readonly class Envelope implements Arrayable, JsonSerializable
     }
 
     /**
-     * The props of every table node in a serialized tree, in document order.
+     * A region placeholder and a region declaration must agree (ADR-0039 R2).
+     * Both directions are errors, and both are silent without this check: a
+     * placeholder with no declaration renders nothing forever, and a declaration
+     * with no placeholder resolves a subtree on every full visit that nothing
+     * ever draws.
      *
-     * @param  array<string, mixed>  $node
-     * @return list<array<string, mixed>>
-     */
-    private static function tableProps(array $node): array
-    {
-        $found = [];
-
-        if (($node['type'] ?? null) === 'table') {
-            $props = $node['props'] ?? [];
-            $found[] = is_array($props) ? $props : [];
-        }
-
-        foreach (self::childNodes($node) as $child) {
-            $found = [...$found, ...self::tableProps($child)];
-        }
-
-        return $found;
-    }
-
-    /**
-     * A node's serialized children and named-slot contents as one list.
+     * This is also the guard for a region rendered OUTSIDE a Page. Hand wiring
+     * an envelope stays supported (ADR-0021), but a hand wired envelope has no
+     * `regions` prop for a placeholder to resolve against, so placing one there
+     * is refused rather than left to render as a permanent blank.
      *
-     * @param  array<string, mixed>  $node
-     * @return list<array<string, mixed>>
+     * The honest limit matches the sibling guard's: it is envelope-level, and it
+     * runs only when the envelope is serialized. A region-scoped partial reload
+     * does not serialize the envelope by design, so the cross check runs on the
+     * full visit that reached the page, not on every subsequent region reload.
+     *
+     * @param  array<string, mixed>  $schema
+     * @param  list<string>  $declared
      */
-    private static function childNodes(array $node): array
+    private static function guardRegionPlacement(array $schema, array $declared): void
     {
-        $candidates = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $placed = [];
 
-        foreach (is_array($node['slots'] ?? null) ? $node['slots'] : [] as $slot) {
-            if (is_array($slot)) {
-                $candidates = [...$candidates, ...$slot];
+        foreach (self::propsOfType($schema, 'region') as $props) {
+            $name = $props['name'] ?? null;
+
+            if (! is_string($name)) {
+                continue;
             }
+
+            if (in_array($name, $placed, true)) {
+                throw new LogicException(sprintf(
+                    'This page places the "%s" region twice. A region resolves to one subtree, so two placeholders would render the same content in two places and reload each other.',
+                    $name,
+                ));
+            }
+
+            $placed[] = $name;
+
+            if (in_array($name, $declared, true)) {
+                continue;
+            }
+
+            throw new LogicException($declared === []
+                ? sprintf(
+                    'This envelope places the "%s" region but declares none. A region\'s content travels in a page\'s "regions" prop, so a placeholder needs a Page whose regions() declares it; a hand wired envelope has no such prop.',
+                    $name,
+                )
+                : sprintf(
+                    'This page places the "%s" region but does not declare it. Declared regions: %s.',
+                    $name,
+                    implode(', ', $declared),
+                ));
         }
 
-        $children = [];
+        $unplaced = array_values(array_diff($declared, $placed));
 
-        foreach ($candidates as $child) {
-            if (is_array($child)) {
-                $children[] = $child;
-            }
+        if ($unplaced !== []) {
+            throw new LogicException(sprintf(
+                'This page declares the %s region%s but never places %s. Add Region::make() to content() where the content belongs.',
+                implode(', ', array_map(static fn (string $name): string => sprintf('"%s"', $name), $unplaced)),
+                count($unplaced) === 1 ? '' : 's',
+                count($unplaced) === 1 ? 'it' : 'them',
+            ));
         }
-
-        return $children;
     }
 
     /**

@@ -28,31 +28,6 @@ class PageTestTitledPage extends Page
     }
 }
 
-/**
- * Invokes a Page with a manufactured request carrying the X-Inertia header,
- * bypassing the router entirely, and decodes the resulting JSON page payload
- * ('component', 'props', 'url', ...). This is the response Inertia sends on
- * every real visit; the header only steers it away from the full HTML/root
- * view branch, which needs no view in this test app.
- *
- * @return array<string, mixed>
- */
-function invokePage(Page $page, Request $request): array
-{
-    $response = $page($request);
-
-    return json_decode(
-        $response->toResponse($request)->getContent(),
-        associative: true,
-        flags: JSON_THROW_ON_ERROR,
-    );
-}
-
-function inertiaRequest(string $uri = '/', array $query = []): Request
-{
-    return Request::create($uri, 'GET', $query, server: ['HTTP_X_INERTIA' => 'true']);
-}
-
 it('reproduces the basic-page fixture byte-structurally through the full Page -> envelope() -> Envelope::toArray() path', function (): void {
     $page = new class extends Page
     {

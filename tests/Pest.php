@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\Request;
 use Opis\JsonSchema\Errors\ErrorFormatter;
 use Opis\JsonSchema\ValidationResult;
 use Opis\JsonSchema\Validator;
+use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Tests\TestCase;
@@ -139,4 +141,36 @@ function canonicalJson(mixed $decoded): string
         canonicalize($decoded),
         JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
     );
+}
+
+/**
+ * Invokes a Page with a manufactured request carrying the X-Inertia header,
+ * bypassing the router entirely, and decodes the resulting JSON page payload
+ * ('component', 'props', 'url', ...). This is the response Inertia sends on
+ * every real visit; the header only steers it away from the full HTML/root
+ * view branch, which needs no view in this test app.
+ *
+ * Lives here rather than in PageTest.php because Pest loads test files
+ * independently: a second file using the helper found it undefined under the
+ * parallel runner while passing under a filter that happened to load both.
+ *
+ * @return array<string, mixed>
+ */
+function invokePage(Page $page, Request $request): array
+{
+    $response = $page($request);
+
+    return json_decode(
+        $response->toResponse($request)->getContent(),
+        associative: true,
+        flags: JSON_THROW_ON_ERROR,
+    );
+}
+
+/**
+ * @param  array<string, mixed>  $query
+ */
+function inertiaRequest(string $uri = '/', array $query = []): Request
+{
+    return Request::create($uri, 'GET', $query, server: ['HTTP_X_INERTIA' => 'true']);
 }
