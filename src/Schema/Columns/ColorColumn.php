@@ -32,23 +32,6 @@ final class ColorColumn extends Column
         return $column;
     }
 
-    /**
-     * A cell does one thing when clicked (ADR-0033 L2), and a copyable swatch is
-     * that one thing. Rejected in either declaration order, because the base
-     * setters call this hook too, so copyable()->url() and url()->copyable() both
-     * fail rather than one of them silently winning.
-     *
-     * This guard is now load bearing for the L1 no-nested-anchor guarantee: the
-     * predicate keeps a copyable swatch off the row anchor, the single wrapper
-     * site in OrielTable keeps the cell's own wrappers exclusive, and this stops
-     * a copy button being nested inside a cell link.
-     */
-    protected function guardExclusiveCellBehaviour(): void
-    {
-        parent::guardExclusiveCellBehaviour();
-        $this->guardCopyableIsNotAlsoClickable();
-    }
-
     /** A column's swatch belongs to its cell; the shipped wording, pinned by its suite. */
     protected function copyTargetNoun(): string
     {
@@ -61,19 +44,6 @@ final class ColorColumn extends Column
     public function toArray(): array
     {
         return parent::toArray() + $this->colorSwatchDisplayProps();
-    }
-
-    /**
-     * A copyable swatch is INTERACTIVE, so it cannot carry the table's row anchor
-     * (ADR-0033 L1). The rule there is one thing only: nothing interactive may
-     * sit inside the row's <a>. A plain swatch is as inert as an image and stays
-     * eligible; a copyable one is a click target, and nesting it inside a
-     * navigating anchor makes both unusable, so copyable() removes eligibility
-     * exactly as url() and action() do.
-     */
-    public function isRecordLinkEligible(): bool
-    {
-        return parent::isRecordLinkEligible() && ! (bool) $this->evaluate($this->copyable);
     }
 
     /**

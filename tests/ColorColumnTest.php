@@ -104,3 +104,11 @@ it('refuses a copyable swatch that also links or acts, in either order', functio
         ->and(fn () => ColorColumn::make('hex')->url('/palette/{key}')->copyable())
         ->toThrow(InvalidArgumentException::class, 'already the cell\'s click target');
 });
+
+it('reads copyability as a resolved value, so copyable(false) keeps the anchor', function () {
+    // The one rule consults isCopyableDisplay(), which resolves the flag rather
+    // than asking whether the type COULD copy. A swatch explicitly turned off is
+    // as inert as a plain one, and it may still carry the row anchor and a url.
+    expect(ColorColumn::make('hex')->copyable(false)->isRecordLinkEligible())->toBeTrue()
+        ->and(ColorColumn::make('hex')->copyable(false)->url('/palette/{key}')->hasCellUrl())->toBeTrue();
+});

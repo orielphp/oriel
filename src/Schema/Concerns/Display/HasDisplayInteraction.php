@@ -96,6 +96,14 @@ trait HasDisplayInteraction
      * and action() and then silently drops the action, because its wrapper-tag
      * match checks the url first; Oriel rejects the combination at construction
      * rather than discarding something the author explicitly wrote.
+     *
+     * Copyability is the same rule, not a second one, so it is enforced here
+     * rather than by each copyable type overriding this hook. A copyable
+     * element IS a click target, so pairing it with url() or action() nests two
+     * interactive controls; the refusal fires in either declaration order,
+     * because every setter that can create the pair calls back into this hook.
+     * A type that is not copyable answers false to the predicate below and is
+     * untouched.
      */
     protected function guardExclusiveCellBehaviour(): void
     {
@@ -106,6 +114,38 @@ trait HasDisplayInteraction
                 $this->stateKey(),
             ));
         }
+
+        if ($this->isCopyableDisplay() && ($this->hasCellUrl() || $this->hasCellAction())) {
+            throw new InvalidArgumentException(sprintf(
+                'The %s "%s" is copyable and also sets url() or action(); a copyable swatch is already the %s\'s click target.',
+                $this->selfInjectionName(),
+                $this->stateKey(),
+                $this->copyTargetNoun(),
+            ));
+        }
+    }
+
+    /**
+     * Whether this component's own value is a copy target. False here, so every
+     * display type answers the question and only the copyable ones override it.
+     * This is the single predicate both the construction refusal above and the
+     * table's row-anchor eligibility (Column::isRecordLinkEligible) consult, so
+     * a new copyable type is covered by declaring itself copyable and nothing
+     * else, mirroring how Table reads copyability off the serialized column.
+     */
+    protected function isCopyableDisplay(): bool
+    {
+        return false;
+    }
+
+    /**
+     * What the copy click already belongs to, for the refusal message. A column
+     * says "cell", which is the wording that shipped and that its suite pins;
+     * anything else names itself.
+     */
+    protected function copyTargetNoun(): string
+    {
+        return $this->selfInjectionName();
     }
 
     /**
