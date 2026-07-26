@@ -159,13 +159,12 @@ final class TernaryFilter extends BaseFilter
         }
 
         $data = ['value' => $bool];
-        $result = $this->evaluate($closure, [
+
+        return $this->evaluateBuilder($closure, [
             'query' => $query,
             'data' => $data,
             'state' => $data,
-        ]);
-
-        return $result instanceof Builder ? $result : $query;
+        ], $query, sprintf('ternary filter "%s"', $this->name));
     }
 
     public function appliesWhenAbsent(): bool

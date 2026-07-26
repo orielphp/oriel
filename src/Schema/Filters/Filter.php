@@ -67,13 +67,12 @@ final class Filter extends BaseFilter
         }
 
         $data = ['isActive' => true];
-        $result = $this->evaluate($this->queryCallback, [
+
+        return $this->evaluateBuilder($this->queryCallback, [
             'query' => $query,
             'data' => $data,
             'state' => $data,
-        ]);
-
-        return $result instanceof Builder ? $result : $query;
+        ], $query, sprintf('query() filter "%s"', $this->name));
     }
 
     public function supportsInMemory(): bool

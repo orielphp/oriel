@@ -497,8 +497,12 @@ final class Select extends Field
         $query = $relation->getRelated()->newQuery();
 
         if ($this->modifyRelationshipQueryUsing !== null) {
-            $result = $this->evaluate($this->modifyRelationshipQueryUsing, ['query' => $query]);
-            $query = $result instanceof Builder ? $result : $query;
+            $query = $this->evaluateBuilder(
+                $this->modifyRelationshipQueryUsing,
+                ['query' => $query],
+                $query,
+                sprintf('modifyRelationshipQueryUsing() on select "%s"', $this->fieldName()),
+            );
         }
 
         return $query;
