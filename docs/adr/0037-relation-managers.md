@@ -181,3 +181,17 @@ ADR-0011's scope table records v5's URL and state as "Livewire `#[Url]`, querySt
 The v5 column overstated what v5 does. Verified against v5.x source, v5 URL-encodes only the paginator page name, and only when a `queryStringIdentifier()` is set; sort, search, and filters are Livewire component properties with no URL binding, persisting at most to the session. Oriel's full-URL state model was a divergence from v5 from the day ADR-0011 was written, not a mirror of it, and it is a deliberate one: the substrate has no warm component, and bookmarkability is worth having.
 
 The multi-table namespacing deferral is closed by T1 above. D1's sentence reserving the table `id` as the namespacing hook is superseded: namespacing is opt-in through a separate `queryStringIdentifier()`, precisely so that the `id`-based scheme D1 imagined does not break every URL that shipped in the meantime.
+
+## Amendment (2026-07-26): the collision is guardable, and it is guarded
+
+R3 and the Deferred list above both rest on a claim this amendment retracts: that two identity-less tables on one page cannot be caught, because the server never sees a page as a unit. That is false for every table that reaches a browser. `Page::content()` is assembled into ONE `Envelope`, and `Envelope::toArray()` is the point where the whole tree exists as data: `Component::toNodeGuarded()` has always recursed through children and named slots alike, so a walk over the produced nodes sees every table and can read each one's `queryStringIdentifier` presence off its props. The claim was not tested when it was written; a one-line walk over this record's own `fixtures/pages/nested-tables.json` disproves it.
+
+So `Envelope::toArray()` now refuses to serialize a page carrying two or more tables with no query string identity, naming every one of them by its wire `id` and naming the fix. The reasoning for making it an error rather than a warning is that the failure it prevents is silent and looks like a renderer bug: sorting one table sorts the other, paging one pages the other, and nothing in the output says why.
+
+Three properties of the guard, each pinned by a test:
+
+- **It walks nodes, not builders**, which gets visibility for free. A `hidden()` table was already dropped during serialization, so it cannot collide with a rendered one: it is not on the wire to collide.
+- **It reaches any depth**, through containers and named slots, because a relation table's natural home is a Section or a Tab.
+- **One bare table beside an identified one stays legal**, which is the shipped ADR-0037 shape and the reason the identity is opt-in. Two identified tables are legal too.
+
+The honest limit, stated rather than papered over: the check is envelope-level. Two tables split across two separate envelopes in one Inertia response, or a bare `$table->toNode()` a host wires up itself (still supported per ADR-0021), are outside it. There is no page-level seam below the envelope to hang a broader check on, and inventing one would mean the framework owning response assembly it deliberately does not own.
