@@ -60,6 +60,8 @@ abstract class Column
 
     protected bool|Closure $fixed = false;
 
+    protected bool|Closure $grow = true;
+
     protected string|Closure|null $url = null;
 
     protected bool|Closure $openUrlInNewTab = false;
@@ -246,6 +248,25 @@ abstract class Column
     }
 
     /**
+     * Whether the column fills the free space beside its siblings inside a
+     * layout Split (ADR-0034 L1), Filament v5's Column-level CanGrow. Growing
+     * is the default, matching v5's canGrow(bool $default = true), so only
+     * grow(false) reaches the wire per canonical form and no pre-ADR-0034
+     * fixture changes.
+     *
+     * Outside a Split the flag is inert and the renderer emits no growth class
+     * for it. That is the documented inertness ADR-0028 L2 already established
+     * for columnSpan() inside a Flex, and it is why this can live on the base
+     * without meaning anything in a headed table.
+     */
+    public function grow(bool|Closure $condition = true): static
+    {
+        $this->grow = $condition;
+
+        return $this;
+    }
+
+    /**
      * A per-cell link (ADR-0033 L1), Filament v5's Column::url(). A static
      * string is column wide; a Closure is per record, evaluated with `state`,
      * `record`, and `column`, and rides the cell rather than the column
@@ -410,6 +431,12 @@ abstract class Column
 
         if ($this->isFixed) {
             $column['fixed'] = true;
+        }
+
+        // Growing is the default (ADR-0034 L1), so only the opt-out is worth a
+        // wire key and every pre-ADR-0034 fixture stays byte identical.
+        if (! (bool) $this->evaluate($this->grow)) {
+            $column['grow'] = false;
         }
 
         // A static cell url rides the column definition; a Closure one is per

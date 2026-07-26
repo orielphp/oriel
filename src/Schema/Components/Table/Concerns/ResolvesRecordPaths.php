@@ -109,7 +109,7 @@ trait ResolvesRecordPaths
      */
     private function assertPathColumnsAreQueryable(): void
     {
-        foreach ($this->columns as $column) {
+        foreach ($this->flatColumns as $column) {
             if (! $this->isPath($column->key)) {
                 continue;
             }

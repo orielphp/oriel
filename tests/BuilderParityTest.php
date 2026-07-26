@@ -6,6 +6,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
+use Oriel\Oriel\Schema\Columns\Layout\Grid as LayoutGrid;
+use Oriel\Oriel\Schema\Columns\Layout\Panel;
+use Oriel\Oriel\Schema\Columns\Layout\Split;
+use Oriel\Oriel\Schema\Columns\Layout\Stack as LayoutStack;
 use Oriel\Oriel\Schema\Columns\SelectColumn;
 use Oriel\Oriel\Schema\Columns\Summarizers\Average;
 use Oriel\Oriel\Schema\Columns\Summarizers\Range;
@@ -233,6 +237,7 @@ function fixtureBuilders(): array
         'nodes/table-filters.json' => fn (): Component => filteredMembersTable(),
         'nodes/color-column.json' => fn (): Component => paletteTable(),
         'nodes/table-summaries.json' => fn (): Component => summarizedProjectsTable(),
+        'nodes/table-layout-columns.json' => fn (): Component => layoutColumnsInboxTable(),
         'nodes/table-filter-searchable.json' => fn (): Component => searchableFilterMembersTable(),
         'nodes/table-grouped-actions.json' => fn (): Component => groupedActionsMembersTable(),
         'nodes/table-record-url.json' => fn (): Component => recordUrlMembersTable(),
@@ -512,6 +517,69 @@ function summarizedProjectsTable(): Table
             ['_key' => '1', 'name' => 'Apollo', 'budget' => '12000', 'score' => 10],
             ['_key' => '2', 'name' => 'Borealis', 'budget' => '8400', 'score' => 20],
             ['_key' => '3', 'name' => 'Cassini', 'budget' => '3600', 'score' => 30],
+        ]);
+}
+
+/**
+ * ADR-0034 L1/L2: columns-layout mode, the second table rendering mode.
+ *
+ * One fixture carries the whole container contract deliberately, because the
+ * contract IS the composition: a Split that reflows at a breakpoint, a Stack
+ * nested inside it with its own rhythm and alignment, a sibling Stack opting out
+ * of grow() so the timestamp block stays its natural width, a Grid, and a
+ * collapsible Panel. Splitting these across fixtures would have tested five
+ * containers and not one tree.
+ *
+ * It also pins the interplays that are easy to regress and invisible in a
+ * flat fixture: a dot-path key resolving inside a container, a decorated
+ * (structured) cell inside a container, and a recordUrl whose anchor has to
+ * DESCEND past the image to the first eligible text child.
+ */
+function layoutColumnsInboxTable(): Table
+{
+    return Table::make('layout-inbox')
+        // The closure form, which is the one that resolves per row. A static
+        // recordUrl('/inbox/{key}') would emit the literal placeholder, because
+        // unlike Column::url() the row url is never substituted client side.
+        ->recordUrl(static fn (array $record): string => '/inbox/'.$record['_key'])
+        ->columns([
+            Split::make([
+                ImageColumn::make('avatar')->circular()->alt('Sender avatar')->grow(false),
+                LayoutStack::make([
+                    TextColumn::make('data.title')->label('Notification'),
+                    TextColumn::make('data.body')->label('Detail')->limit(60),
+                ])->space(1),
+                LayoutStack::make([
+                    TextColumn::make('status')->label('Status')->badge()->color('warning'),
+                    TextColumn::make('received')->label('Received'),
+                ])->alignEnd()->space(2)->grow(false),
+            ])->from('md'),
+            Panel::make([
+                LayoutGrid::make(['default' => 1, 'md' => 2])->schema([
+                    TextColumn::make('channel')->label('Channel'),
+                    TextColumn::make('reference')->label('Reference'),
+                ]),
+            ])->collapsed(),
+        ])
+        ->records([
+            [
+                '_key' => '1',
+                'avatar' => 'https://example.test/avatar-1.png',
+                'data' => ['title' => 'Nightly backup finished', 'body' => 'Every volume completed without error.'],
+                'status' => 'success',
+                'received' => '2 hours ago',
+                'channel' => 'database',
+                'reference' => 'BKP-1042',
+            ],
+            [
+                '_key' => '2',
+                'avatar' => 'https://example.test/avatar-2.png',
+                'data' => ['title' => 'Deployment failed', 'body' => 'The release was rolled back automatically.'],
+                'status' => 'danger',
+                'received' => 'Yesterday',
+                'channel' => 'database',
+                'reference' => 'DPL-0097',
+            ],
         ]);
 }
 

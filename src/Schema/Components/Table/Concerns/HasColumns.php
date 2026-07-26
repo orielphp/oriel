@@ -7,28 +7,155 @@ namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Columns\Column;
+use Oriel\Oriel\Schema\Columns\Layout\Component as LayoutComponent;
 
 /**
  * The table's declared columns: the base collection every other capability
  * reads to resolve a sort, a search, or the serialized row shape (ADR-0011).
+ *
+ * Since ADR-0034 L1 the declared list may also hold LAYOUT CONTAINERS, and the
+ * distinction between the two lists here is load bearing:
+ *
+ *  - `$columns` is what the author DECLARED, containers and all. Only
+ *    serialization reads it, because only serialization renders the tree.
+ *  - `$flatColumns` is every real Column in document order, containers
+ *    flattened away. EVERY other capability reads this one, which is L2's
+ *    "children are the unit" made structural: a sort whitelist, a search
+ *    whitelist, the ADR-0011 D3 row-shape boundary, and ADR-0033 anchor
+ *    eligibility cannot accidentally see a container, because they are never
+ *    handed the list that has one in it.
+ *
+ * Declaring any container puts the table into columns-layout mode, a second
+ * rendering mode with no header row, no column manager, and no reordering.
  */
 trait HasColumns
 {
-    /** @var list<Column> */
+    /** @var list<Column|LayoutComponent> */
     private array $columns = [];
+
+    /** @var list<Column> */
+    private array $flatColumns = [];
+
+    private bool $hasColumnsLayout = false;
 
     private bool|Closure $reorderableColumns = false;
 
     /**
-     * @param  array<Column>  $columns
+     * @param  array<Column|LayoutComponent>  $columns
      */
     public function columns(array $columns): static
     {
         $this->columns = array_values($columns);
+        $this->hasColumnsLayout = false;
+        $this->flatColumns = [];
 
+        foreach ($this->columns as $column) {
+            if ($column instanceof LayoutComponent) {
+                $this->hasColumnsLayout = true;
+
+                foreach ($column->flatColumns() as $nested) {
+                    $this->flatColumns[] = $nested;
+                }
+
+                continue;
+            }
+
+            $this->flatColumns[] = $column;
+        }
+
+        $this->guardLayoutColumns();
         $this->guardFirstColumnIsNotSummarized();
 
         return $this;
+    }
+
+    /** Whether the table renders in columns-layout mode (ADR-0034 L1). */
+    private function hasColumnsLayout(): bool
+    {
+        return $this->hasColumnsLayout;
+    }
+
+    /**
+     * Every refusal columns-layout mode carries (ADR-0034 L1/L2). Each one is a
+     * combination v5 either silently drops or renders as a dead control, and
+     * each is refused at construction per the ADR-0016 convention rather than
+     * discarded at render time where nobody sees it.
+     */
+    private function guardLayoutColumns(): void
+    {
+        if (! $this->hasColumnsLayout) {
+            return;
+        }
+
+        // A summary row aligns values under columns. Columns-layout mode has no
+        // column geometry to align to, so the two cannot coexist in one table
+        // (L1 consequence 1). Refused rather than silently dropping whichever
+        // was declared second.
+        foreach ($this->flatColumns as $column) {
+            if ($column->hasSummarizers()) {
+                throw new InvalidArgumentException(sprintf(
+                    'The column "%s" carries a summarizer, but this table declares layout columns: a summary row aligns values under columns and columns-layout mode has no columns to align to. Use one or the other.',
+                    $column->key,
+                ));
+            }
+        }
+
+        // The column manager is never initialised in columns-layout mode, which
+        // is v5's own behaviour. v5 then still renders its trigger button, wired
+        // to state it never seeded; Oriel refuses the author's call instead, so
+        // nobody ships a control that silently does nothing.
+        foreach ($this->flatColumns as $column) {
+            if ($column->isToggleable) {
+                throw new InvalidArgumentException(sprintf(
+                    'The column "%s" is toggleable(), but this table declares layout columns: columns-layout mode initialises no column manager, so there is nothing to toggle it from.',
+                    $column->key,
+                ));
+            }
+
+            if ($column->isFixed) {
+                throw new InvalidArgumentException(sprintf(
+                    'The column "%s" is fixed(), but this table declares layout columns: columns-layout mode offers no reordering, so there is no drag for it to opt out of.',
+                    $column->key,
+                ));
+            }
+        }
+
+        // v5 supports exactly one collapsible container per table: pushColumns()
+        // assigns to a single slot, so a second ->collapsible() silently
+        // overwrites the first. Oriel refuses the second.
+        $collapsible = [];
+
+        foreach ($this->layoutContainers() as $container) {
+            if ($container->isCollapsible()) {
+                $collapsible[] = $container;
+            }
+        }
+
+        if (count($collapsible) > 1) {
+            throw new InvalidArgumentException(sprintf(
+                'A table supports one collapsible layout container; %d were declared. Filament silently keeps only the last, which loses the others without saying so.',
+                count($collapsible),
+            ));
+        }
+    }
+
+    /** Every container in the declared tree, nested ones included. */
+    /** @return list<LayoutComponent> */
+    private function layoutContainers(): array
+    {
+        $containers = [];
+
+        foreach ($this->columns as $column) {
+            if (! $column instanceof LayoutComponent) {
+                continue;
+            }
+
+            foreach ($column->flatContainers() as $container) {
+                $containers[] = $container;
+            }
+        }
+
+        return $containers;
     }
 
     /**
@@ -45,7 +172,7 @@ trait HasColumns
      */
     private function guardFirstColumnIsNotSummarized(): void
     {
-        $first = $this->columns[0] ?? null;
+        $first = $this->flatColumns[0] ?? null;
 
         if ($first !== null && $first->hasSummarizers()) {
             throw new InvalidArgumentException(sprintf(
@@ -76,7 +203,7 @@ trait HasColumns
      */
     private function hasCopyableColumn(): bool
     {
-        foreach ($this->columns as $column) {
+        foreach ($this->flatColumns as $column) {
             if (($column->toArray()['copyable'] ?? false) === true) {
                 return true;
             }
@@ -87,7 +214,7 @@ trait HasColumns
 
     private function hasColumn(string $key): bool
     {
-        foreach ($this->columns as $column) {
+        foreach ($this->flatColumns as $column) {
             if ($column->key === $key) {
                 return true;
             }
@@ -105,7 +232,7 @@ trait HasColumns
      */
     private function hasToggleableColumn(): bool
     {
-        foreach ($this->columns as $column) {
+        foreach ($this->flatColumns as $column) {
             if ($column->isToggleable) {
                 return true;
             }
@@ -118,9 +245,14 @@ trait HasColumns
      * Whether the table opts into column reordering (ADR-0025 table-level
      * amendment). Gates the reorder chrome and the wire flag; the raw state may
      * be a Closure, so it resolves at serialization.
+     *
+     * Columns-layout mode initialises no manager, so reordering is off there by
+     * construction and this reports false regardless of what the author asked
+     * for. The author's explicit call is refused at serialization rather than
+     * quietly answered no; see Table::resolveProps().
      */
     private function hasReorderableColumns(): bool
     {
-        return (bool) $this->evaluate($this->reorderableColumns);
+        return ! $this->hasColumnsLayout && (bool) $this->evaluate($this->reorderableColumns);
     }
 }
