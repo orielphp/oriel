@@ -153,6 +153,14 @@ it('builds a labelled fieldset through make sugar and setter equally', function 
     expect(Fieldset::make('Address')->toNode())->toBe(Fieldset::make()->label('Address')->toNode());
 });
 
+// hiddenLabel() reaches Fieldset through the shared HasLabel concern, but a
+// fieldset's label IS the visible grouping affordance: suppressing it server
+// side while the renderer keeps drawing it would put the wire and the render
+// out of step.
+it('rejects hiddenLabel on a fieldset, since its label is the visible grouping affordance', function () {
+    Fieldset::make('Address')->hiddenLabel();
+})->throws(InvalidArgumentException::class, 'grouping');
+
 it('nests grid context containers and spans', function () {
     $node = Section::make('Layout demo')
         ->schema([

@@ -102,6 +102,21 @@ it('rejects an empty tab query-string parameter name', function () {
     Tabs::make()->persistTabInQueryString('');
 })->throws(InvalidArgumentException::class, 'cannot be empty');
 
+// hiddenLabel() reaches Tabs through the shared HasLabel concern, but a tabs
+// container's label IS the tablist's visible grouping affordance: suppressing
+// it server side while the renderer keeps drawing it would put the wire and
+// the render out of step.
+it('rejects hiddenLabel on a tabs container, since its label is the visible grouping affordance', function () {
+    Tabs::make('Account settings')->hiddenLabel();
+})->throws(InvalidArgumentException::class, 'grouping');
+
+// A tab's label is its ONLY accessible name in the renderer today. Tab does
+// carry icon(), unlike Action, but the renderer does not yet read hiddenLabel
+// to render an icon-only tab, so this stays refused until it does.
+it('rejects hiddenLabel on a tab, since the renderer does not read the flag to render an icon-only tab', function () {
+    Tab::make('Profile')->hiddenLabel();
+})->throws(InvalidArgumentException::class, 'icon');
+
 it('containerises the tab badge so a colour never travels without its badge', function () {
     $decorated = Tab::make('Notifications')->badge(3)->badgeColor('warning')->badgeIcon('bell')->toNode();
     $bare = Tab::make('Notifications')->badgeColor('warning')->toNode();

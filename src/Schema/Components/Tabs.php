@@ -139,6 +139,18 @@ final class Tabs extends Component
      * looking at is navigational state, so it belongs in the URL rather than in
      * the localStorage carve-out ADR-0025 opened for view preferences.
      */
+    /**
+     * Refused: this label names the tablist itself, the visible grouping
+     * affordance for the whole tabbed container, unlike a form field's label
+     * which sits beside its own control. Suppressing it server side while the
+     * renderer keeps drawing it regardless would put the wire and the render
+     * out of step with each other.
+     */
+    public function hiddenLabel(bool|Closure $condition = true): static
+    {
+        throw new InvalidArgumentException('hiddenLabel() has no renderer support on a tabs container: its label is the visible grouping affordance for the tablist, and the renderer keeps drawing it regardless, so suppressing it server side would put the wire and the render out of step.');
+    }
+
     public function persistTabInQueryString(string|Closure|null $key = 'tab'): static
     {
         if (! $key instanceof Closure) {

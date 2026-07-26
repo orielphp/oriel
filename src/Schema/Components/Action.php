@@ -160,6 +160,18 @@ class Action extends Component
     }
 
     /**
+     * Refused: the renderer draws an action's button from label(), and Action
+     * carries no icon() API at all to fall back on, so a suppressed label
+     * would leave an invisible control. v5 renders an icon-only button from
+     * hiddenLabel(), which Oriel cannot express until an icon surface lands
+     * on Action; ActionGroup's trigger is refused for the same reason.
+     */
+    public function hiddenLabel(bool|Closure $condition = true): static
+    {
+        throw new InvalidArgumentException('hiddenLabel() has no renderer support on an action: the button is drawn from label() and Action has no icon() API to fall back on, so hiding the label would leave an invisible control. An icon surface on Action has to land first.');
+    }
+
+    /**
      * Opt-in confirmation gate. On the wire the modal chrome travels in the
      * "modal" prop and "confirm" is the marker whose presence requires
      * confirmation (ADR-0018 D8). An action opens either a confirmation or a
