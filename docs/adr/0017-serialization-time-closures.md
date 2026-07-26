@@ -140,3 +140,16 @@ Every curated prop in D2 widens from its literal type to `literal|Closure`; ever
 ## References
 
 Builds on ADR-0002 (the closure free wire boundary and its reactivity deferral), ADR-0005, ADR-0011, and ADR-0012 (each of which names a closure driven surface it left out, citing "the reactivity record"), ADR-0013 (the construction-time closure precedent this record's serialization-time model mirrors), ADR-0016 (concern trait placement, the rigor levels, and the Column base amendment this record builds directly on). Filament v5 closure evaluation semantics verified live against `filamentphp/filament` at `ref=5.x`: `packages/support/src/Concerns/EvaluatesClosures.php`, `packages/tables/src/Columns/Concerns/CanFormatState.php`, `packages/tables/src/Table/Concerns/HasRecordUrl.php`, `packages/schemas/src/Components/Concerns/CanBeHidden.php`, `packages/schemas/src/Concerns/HasState.php`.
+
+## Amendment, 2026-07-26 — `recordUrl()` substitutes `{key}`, and obeys the row placeholder scope
+
+D5 left one inconsistency, filed the same day it was found and resolved here. `Column::url('/x/{key}')` substitutes `{key}` client side, through the same `encodeURIComponent` path a row action and an editable cell endpoint use. `Table::recordUrl('/x/{key}')` did not: a row url resolves server side into `_url` and was emitted verbatim, so the literal `{key}` reached the `href` and the link 404d. Every working call site had quietly settled on the closure form instead.
+
+Two sibling APIs spelled the same way behaving differently is the defect, not the missing feature. The fix makes the string form of `recordUrl()` behave exactly as `Column::url()`'s does:
+
+- **The `PlaceholderScope::Row` contract applies.** `{key}` and nothing else, asserted twice as the 2026-07-25 amendment prescribes: once at registration for a literal, where failing fast is the better authoring signal, and once at serialization for the string a `Closure` resolves to, which registration cannot see. `recordUrl(fn () => '/x/{slug}')` now throws where the string first exists.
+- **Substitution happens server side**, in `withRecordUrl()`, rather than being deferred to the renderer as a column url's is. A row url is already resolved per row at that point and the row key is in hand, so shipping a placeholder to the client only to substitute it back would add a wire concept for nothing. The observable behaviour is what has to match, not the layer.
+- **The encoding matches too.** `rawurlencode()` and `encodeURIComponent()` agree except on the five sub-delimiters `!*'()`, which the JavaScript function leaves unreserved. `Table::encodeRowKey()` folds those five back, so a key containing one produces the same href through either API. A narrow divergence, deliberately closed: the whole point of this amendment is that the two spellings agree, and "agrees except in rare cases" is the same trap one size down.
+
+Additive for every existing call site, since a url with no `{key}` in it is untouched and no working call site could have contained one.
+

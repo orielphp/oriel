@@ -27,6 +27,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasToolbarActions;
 use Oriel\Oriel\Schema\Components\Table\Concerns\ResolvesRecordPaths;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
 use Oriel\Oriel\Schema\Filters\BaseFilter;
+use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
  * A table node (ADR-0011). It is a v1 leaf: it carries no children, slots, or
@@ -562,14 +563,15 @@ final class Table extends Component
     private function serializeRecordRow(array $record, int $index): array
     {
         $rawKey = $record['_key'] ?? $index;
-        $row = ['_key' => is_scalar($rawKey) ? (string) $rawKey : (string) $index];
+        $rowKey = is_scalar($rawKey) ? (string) $rawKey : (string) $index;
+        $row = ['_key' => $rowKey];
 
         foreach ($this->flatColumns as $column) {
             $key = $column->key;
             $row[$key] = $column->serializeCell($this->resolveArrayState($record, $key), $record);
         }
 
-        return $this->withRecordUrl($row, $record);
+        return $this->withRecordUrl($row, $record, $rowKey);
     }
 
     /**
@@ -581,7 +583,7 @@ final class Table extends Component
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
      */
-    private function withRecordUrl(array $row, mixed $record): array
+    private function withRecordUrl(array $row, mixed $record, string $rowKey): array
     {
         if ($this->recordUrl === null) {
             return $row;
@@ -590,10 +592,33 @@ final class Table extends Component
         $url = $this->evaluate($this->recordUrl, ['record' => $record]);
 
         if (is_string($url)) {
-            $row['_url'] = $url;
+            // The scope guard runs again on the resolved value (ADR-0017
+            // amendment 2026-07-25): registration only saw a literal, and a
+            // Closure's string exists for the first time here.
+            PlaceholderScope::Row->assert($url);
+
+            $row['_url'] = str_replace('{key}', self::encodeRowKey($rowKey), $url);
         }
 
         return $row;
+    }
+
+    /**
+     * The row key as the RENDERER would encode it. A cell url, an edit endpoint,
+     * and a row action all substitute {key} client side through
+     * encodeURIComponent; a row url substitutes here instead, because it is
+     * already resolved per row. The point of the 2026-07-26 amendment is that
+     * two APIs spelled the same way behave the same way, so the encoding has to
+     * agree too: rawurlencode differs from encodeURIComponent on exactly the
+     * five sub-delimiters below, which are unreserved to the JS function.
+     */
+    private static function encodeRowKey(string $key): string
+    {
+        return str_replace(
+            ['%21', '%2A', '%27', '%28', '%29'],
+            ['!', '*', "'", '(', ')'],
+            rawurlencode($key),
+        );
     }
 
     /**
@@ -668,14 +693,15 @@ final class Table extends Component
     private function serializeModelRow(Model $model): array
     {
         $modelKey = $model->getKey();
-        $row = ['_key' => is_scalar($modelKey) ? (string) $modelKey : ''];
+        $rowKey = is_scalar($modelKey) ? (string) $modelKey : '';
+        $row = ['_key' => $rowKey];
 
         foreach ($this->flatColumns as $column) {
             $key = $column->key;
             $row[$key] = $column->serializeCell($this->resolveRecordState($model, $key), $model);
         }
 
-        return $this->withRecordUrl($row, $model);
+        return $this->withRecordUrl($row, $model, $rowKey);
     }
 
     /**
