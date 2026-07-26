@@ -41,8 +41,8 @@ trait HasImageDisplay
 
     /**
      * The alternative text, a static string or a per record closure. When unset
-     * it falls back to the label, or the attribute name when there is no label,
-     * so the alt is never empty.
+     * it falls back to the label, which is always derived, so the alt is never
+     * empty.
      */
     public function alt(string|Closure $alt): static
     {
@@ -96,9 +96,9 @@ trait HasImageDisplay
         }
 
         // The alt is required by design, so a missing or unusable closure value
-        // falls back to the label or the raw attribute name rather than
-        // emitting an empty alt. The RAW name, not the derived label, because
-        // that is what shipped and the fixtures record it.
-        return $this->label ?? $this->stateKey();
+        // falls back to the label rather than emitting an empty alt. getLabel()
+        // always derives one, so an unlabelled component reads "Avatar url", not
+        // the raw `avatar_url` a screen reader would spell out.
+        return $this->getLabel();
     }
 }

@@ -45,6 +45,14 @@ it('emits an image-entry node with a structured value and omits circular until s
         ->and($circular['props']['circular'])->toBeTrue();
 });
 
+it('defaults the image-entry alt to the derived label when there is no label', function () {
+    // The same ADR-0024 D5 fallback the column takes: the derived label, never
+    // the raw attribute name. Shared through HasImageDisplay.
+    $bare = entryNode(ImageEntry::make('avatar_url'), ['avatar_url' => '/a.png']);
+
+    expect($bare['props']['value'])->toBe(['value' => '/a.png', 'alt' => 'Avatar url']);
+});
+
 it('emits a color-entry node with a structured swatch value and omits copy flags until set', function () {
     $bare = entryNode(ColorEntry::make('hex'), ['hex' => '#0f172a']);
     $copyable = entryNode(ColorEntry::make('hex')->copyable()->copyMessage('Copied'), ['hex' => '#0f172a']);

@@ -130,8 +130,11 @@ it('emits a structured value and alt cell, alt defaulting to the label', functio
         ->and($column->serializeCell('/a.png'))->toBe(['value' => '/a.png', 'alt' => 'Avatar']);
 });
 
-it('defaults the image alt to the column key when there is no label', function () {
-    expect(ImageColumn::make('avatar')->serializeCell('/a.png'))->toBe(['value' => '/a.png', 'alt' => 'avatar']);
+it('defaults the image alt to the derived label when there is no label', function () {
+    // ADR-0024 D5 says the alt falls back to the LABEL, and getLabel() always
+    // derives one, so an unlabelled column reads "Avatar", never the raw key.
+    expect(ImageColumn::make('avatar')->serializeCell('/a.png'))->toBe(['value' => '/a.png', 'alt' => 'Avatar'])
+        ->and(ImageColumn::make('avatar_url')->serializeCell('/a.png'))->toBe(['value' => '/a.png', 'alt' => 'Avatar url']);
 });
 
 it('resolves a per-record alt and carries circular on the column', function () {
