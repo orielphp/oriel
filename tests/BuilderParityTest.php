@@ -37,12 +37,19 @@ use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Tabs;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Entries\ColorEntry;
+use Oriel\Oriel\Schema\Entries\IconEntry;
+use Oriel\Oriel\Schema\Entries\ImageEntry;
+use Oriel\Oriel\Schema\Entries\KeyValueEntry;
+use Oriel\Oriel\Schema\Entries\RepeatableEntry;
+use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Schema\Filters\Filter;
@@ -236,6 +243,9 @@ function fixtureBuilders(): array
         'nodes/table-interactive.json' => fn (): Component => interactiveMembersTable(),
         'nodes/table-filters.json' => fn (): Component => filteredMembersTable(),
         'nodes/color-column.json' => fn (): Component => paletteTable(),
+        'nodes/infolist.json' => fn (): Component => scalarEntriesInfolist(),
+        'nodes/infolist-structured.json' => fn (): Component => structuredEntriesInfolist(),
+        'pages/view-record.json' => fn (): Envelope => viewRecordPage(),
         'nodes/table-summaries.json' => fn (): Component => summarizedProjectsTable(),
         'nodes/table-layout-columns.json' => fn (): Component => layoutColumnsInboxTable(),
         'nodes/table-filter-searchable.json' => fn (): Component => searchableFilterMembersTable(),
@@ -931,3 +941,76 @@ dataset('fixture builders', function (): array {
 
     return $cases;
 });
+
+/**
+ * ADR-0036 E5: the four scalar entry types, their decorations, and the
+ * placeholder path, inside the container that provides the record.
+ */
+function scalarEntriesInfolist(): Component
+{
+    return Infolist::make()
+        ->record([
+            'name' => 'Ada Lovelace',
+            'status' => 'Active',
+            'notes' => null,
+            'is_featured' => true,
+            'avatar' => '/avatars/ada.png',
+            'colour' => '#3b82f6',
+        ])
+        ->schema([
+            TextEntry::make('name'),
+            TextEntry::make('status')->badge()->color('success'),
+            TextEntry::make('notes')->placeholder('No notes yet'),
+            IconEntry::make('is_featured')->label('Featured'),
+            ImageEntry::make('avatar')->circular()->size('sm'),
+            ColorEntry::make('colour')->label('Colour'),
+        ]);
+}
+
+/**
+ * ADR-0036 E5: the two structured entries. The repeatable is expanded SERVER
+ * side into one resolved group per item, which is the shape that keeps the
+ * no-leak property true: no raw item state rides the wire.
+ */
+function structuredEntriesInfolist(): Component
+{
+    return Infolist::make()
+        ->record([
+            'meta' => ['Region' => 'EU', 'Tier' => 'Gold'],
+            'milestones' => [
+                ['title' => 'Spec', 'owner' => 'Ada'],
+                ['title' => 'Build', 'owner' => 'Grace'],
+            ],
+        ])
+        ->schema([
+            KeyValueEntry::make('meta')->label('Meta')->keyLabel('Field')->valueLabel('Detail'),
+            RepeatableEntry::make('milestones')->label('Milestones')->schema([
+                TextEntry::make('title'),
+                TextEntry::make('owner'),
+            ]),
+        ]);
+}
+
+/**
+ * ADR-0036 E4: the view page envelope as the shipped ViewRecord composes it,
+ * heading then Edit action then infolist, with an entry carrying a columnSpan
+ * inside a Grid to pin the E1 claim that an entry is an ordinary Component and
+ * needs no layout plumbing of its own.
+ */
+function viewRecordPage(): Envelope
+{
+    return Envelope::make(
+        Stack::make()->gap(6)->schema([
+            Heading::make('View project')->level(1),
+            Action::make('Edit')->url('/projects/1/edit'),
+            Infolist::make()
+                ->record(['name' => 'Wire protocol v2', 'status' => 'Active'])
+                ->schema([
+                    Grid::make(2)->schema([
+                        TextEntry::make('name'),
+                        TextEntry::make('status')->badge()->color('success')->columnSpanFull(),
+                    ]),
+                ]),
+        ])
+    );
+}

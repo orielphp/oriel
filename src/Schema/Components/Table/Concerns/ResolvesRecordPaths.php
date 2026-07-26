@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Concerns\Display\ResolvesDisplayState;
 
 /**
  * Dot-path column keys (ADR-0035 amendment, DB2).
@@ -43,6 +44,11 @@ use InvalidArgumentException;
  */
 trait ResolvesRecordPaths
 {
+    // The DISPLAY half (isPath, resolveRecordState, resolveArrayState) is shared
+    // with the infolist Entry family rather than duplicated (ADR-0036 E1). What
+    // stays below is the QUERY half, which has no meaning outside a table.
+    use ResolvesDisplayState;
+
     /**
      * The cast types whose stored value is JSON, and therefore the only heads a
      * path can be compiled through. A custom cast class (`AsArrayObject`,
@@ -53,37 +59,6 @@ trait ResolvesRecordPaths
      * is the safe half.
      */
     private const array JSON_CAST_TYPES = ['array', 'json', 'object', 'collection'];
-
-    /** Whether a column key addresses a path rather than a flat attribute. */
-    private function isPath(string $key): bool
-    {
-        return str_contains($key, '.');
-    }
-
-    /**
-     * The cell value for one column of one record. A flat key keeps the exact
-     * `getAttribute()` call it always had, so every column that has ever shipped
-     * serializes byte-identically; only a dotted key takes the new road.
-     */
-    private function resolveRecordState(Model $model, string $key): mixed
-    {
-        return $this->isPath($key)
-            ? data_get($model, $key)
-            : $model->getAttribute($key);
-    }
-
-    /**
-     * The array-source twin. `records()` rows are plain arrays, where `data_get`
-     * is the same walk over a different shape.
-     *
-     * @param  array<string, mixed>  $record
-     */
-    private function resolveArrayState(array $record, string $key): mixed
-    {
-        return $this->isPath($key)
-            ? data_get($record, $key)
-            : $record[$key] ?? null;
-    }
 
     /**
      * The column name to hand a query builder: unchanged for a flat key, and the

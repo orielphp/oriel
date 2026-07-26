@@ -120,7 +120,7 @@ class Project extends Model
 
 ## List page defaults
 
-The list page serves your `table()` as is, with two suppressible defaults. When you never call `recordUrl()`, rows link to each record's edit page (suppress with an explicit `->recordUrl(null)`). When the table declares no toolbar actions at all, a Create action labelled `New {label}` linking to the create page is appended (declaring any toolbar actions, including an explicit empty array, suppresses it). The auto record URL applies to the Eloquent `query()` path; a table on the array `records()` path sets its own.
+The list page serves your `table()` as is, with two suppressible defaults. When you never call `recordUrl()`, rows link to each record's **view** page, falling back to the edit page when the resource registers no view page (suppress either with an explicit `->recordUrl(null)`). When the table declares no toolbar actions at all, a Create action labelled `New {label}` linking to the create page is appended (declaring any toolbar actions, including an explicit empty array, suppresses it). The auto record URL applies to the Eloquent `query()` path; a table on the array `records()` path sets its own.
 
 A Delete row action is deliberately not automatic. When you want one, it is the existing action machinery against the destroy route:
 
@@ -133,6 +133,40 @@ Action::make('Delete')
     ->color('danger')
     ->requiresConfirmation()
 ```
+
+## The view page
+
+A resource declares an infolist the same way it declares a form or a table:
+
+```php
+use Oriel\Oriel\Schema\Components\Infolist;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+Infolist::make()->record(['name' => 'Alpha', 'status' => 'active'])->schema([
+    TextEntry::make('name'),
+    TextEntry::make('status')->badge()->color('success'),
+]);
+```
+
+In a resource that is an `infolist(Infolist $infolist): Infolist` method, and the view page renders whatever it returns. The method is **optional**: a resource that never overrides it renders an empty container rather than failing, which is what keeps an index only resource legal.
+
+The view page lives at the bare `/{record}` path and is named `{slug}.view`. It renders the title, an Edit action when the resource registers an edit page, and the infolist.
+
+See [Infolists](17-infolists.md) for the entry vocabulary.
+
+### Row links now prefer view
+
+When a resource registers both a view page and an edit page, list rows link to **view**. This mirrors Filament, whose list page walks the literal order `['view', 'edit']` and takes the first that resolves.
+
+This changed in ADR-0036. Before it, rows linked to edit, because there was no view page to prefer. If you want the old destination, say so explicitly, which has always taken precedence over the default:
+
+```php
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')->recordUrl('/projects/{key}/edit');
+```
+
+One narrowing to know about: Filament also consults `canView()` and `canEdit()` when picking the destination. Oriel has no policy layer of its own and reaches authorization through ordinary Laravel middleware and policies, so its precedence is based on which pages the resource registers, not on per record authorization.
 
 ## Labels and titles
 
@@ -198,8 +232,8 @@ The list page itself builds through `getTable()`, so a bulk route and the render
 
 ## What a resource is not yet
 
-A resource is List, Create, and Edit, and deliberately nothing more today. Not included, each awaiting its own design pass: a View page and the infolist vocabulary it needs, RelationManagers (which need a nested table node), panels and navigation, global search, soft delete resolution beyond a `resolveRecord()` override, and authorization sugar (standard Laravel middleware and policies on your route group cover this, and that is the intended path, matching how Filament v5 leans on model policies rather than a per resource authorize builder). Record titles in the edit heading (Filament's record title attribute) are also deferred; the edit title uses the model label.
+A resource is List, Create, View, and Edit, and deliberately nothing more today. Not included, each awaiting its own design pass: RelationManagers (which need a nested table node), panels and navigation, global search, soft delete resolution beyond a `resolveRecord()` override, page level header actions (the view page's Edit action rides its content instead), and authorization sugar (standard Laravel middleware and policies on your route group cover this, and that is the intended path, matching how Filament v5 leans on model policies rather than a per resource authorize builder). Record titles in the edit heading (Filament's record title attribute) are also deferred; the edit title uses the model label.
 
-Design rationale: [ADR-0029 Resources](adr/0029-resources.md).
+Design rationale: [ADR-0029 Resources](adr/0029-resources.md), and [ADR-0036 View pages and infolists](adr/0036-view-pages-and-infolists.md) for the view page and the row link precedence.
 
-Related pages: [Pages](15-pages.md), [Forms](05-forms/01-getting-started.md), [Tables getting started](10-tables/01-getting-started.md).
+Related pages: [Pages](15-pages.md), [Infolists](17-infolists.md), [Forms](05-forms/01-getting-started.md), [Tables getting started](10-tables/01-getting-started.md).

@@ -232,6 +232,32 @@ abstract class Component
     }
 
     /**
+     * Every Component in this subtree, this one included, in document order,
+     * children before named slots (ADR-0036 E2).
+     *
+     * Public because the caller is a SIBLING component rather than an ancestor
+     * class: an Infolist walks its own subtree to hand each Entry the record,
+     * and to refuse a form Field that has no business inside one. PHP's
+     * protected visibility resolves against the declaring class, so the walk
+     * cannot recurse through componentChildren() from outside the object it
+     * belongs to; recursing through a public method on each child can.
+     *
+     * @return list<Component>
+     */
+    public function subtreeComponents(): array
+    {
+        $found = [$this];
+
+        foreach ([...$this->componentChildren(), ...$this->slotComponents()] as $child) {
+            foreach ($child->subtreeComponents() as $descendant) {
+                $found[] = $descendant;
+            }
+        }
+
+        return $found;
+    }
+
+    /**
      * The internal hook Form::fill() writes record state through (ADR-0029).
      * The base is a no-op; Field and its subtypes override it to route a
      * loosely-typed record value into their own default() semantics. Declared

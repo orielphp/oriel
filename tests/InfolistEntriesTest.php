@@ -1,0 +1,188 @@
+<?php
+
+declare(strict_types=1);
+
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Infolist;
+use Oriel\Oriel\Schema\Entries\ColorEntry;
+use Oriel\Oriel\Schema\Entries\Entry;
+use Oriel\Oriel\Schema\Entries\IconEntry;
+use Oriel\Oriel\Schema\Entries\ImageEntry;
+use Oriel\Oriel\Schema\Entries\KeyValueEntry;
+use Oriel\Oriel\Schema\Entries\RepeatableEntry;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+/** The serialized node of a single-entry infolist, resolved against $record. */
+function entryNode(Entry $entry, mixed $record): array
+{
+    $node = Infolist::make()->schema([$entry])->record($record)->toNode();
+
+    return $node['children'][0];
+}
+
+// ADR-0036 E3: IconEntry, ImageEntry, ColorEntry mirror the shipped column
+// display types via the ADR-0036 E1 extracted concerns. One test each for the
+// wire shape and its canonical minimisation.
+
+it('emits an icon-entry node with the boolean cell and omits size until set', function () {
+    $bare = entryNode(IconEntry::make('subscribed'), ['subscribed' => true]);
+    $sized = entryNode(IconEntry::make('subscribed')->size('lg'), ['subscribed' => true]);
+
+    expect($bare['type'])->toBe('icon-entry')
+        ->and($bare['props'])->not->toHaveKey('size')
+        ->and($bare['props']['value'])->toBe(['icon' => 'circle-check', 'color' => 'success', 'label' => 'Yes'])
+        ->and($sized['props']['size'])->toBe('lg');
+});
+
+it('emits an image-entry node with a structured value and omits circular until set', function () {
+    $bare = entryNode(ImageEntry::make('avatar')->label('Avatar'), ['avatar' => '/a.png']);
+    $circular = entryNode(ImageEntry::make('avatar')->label('Avatar')->circular(), ['avatar' => '/a.png']);
+
+    expect($bare['type'])->toBe('image-entry')
+        ->and($bare['props'])->not->toHaveKey('circular')
+        ->and($bare['props']['value'])->toBe(['value' => '/a.png', 'alt' => 'Avatar'])
+        ->and($circular['props']['circular'])->toBeTrue();
+});
+
+it('emits a color-entry node with a structured swatch value and omits copy flags until set', function () {
+    $bare = entryNode(ColorEntry::make('hex'), ['hex' => '#0f172a']);
+    $copyable = entryNode(ColorEntry::make('hex')->copyable()->copyMessage('Copied'), ['hex' => '#0f172a']);
+
+    expect($bare['type'])->toBe('color-entry')
+        ->and($bare['props'])->not->toHaveKey('copyable')
+        ->and($bare['props'])->not->toHaveKey('copyMessage')
+        ->and($bare['props']['value'])->toBe(['value' => '#0f172a', 'label' => '#0f172a'])
+        ->and($copyable['props'])->toMatchArray(['copyable' => true, 'copyMessage' => 'Copied']);
+});
+
+// ADR-0036 E3: KeyValueEntry mirrors the shipped field.
+
+it('emits a key-value-entry node as an ordered pair list and omits the label overrides until set', function () {
+    $node = entryNode(KeyValueEntry::make('meta'), ['meta' => ['plan' => 'pro', 'seats' => 5]]);
+
+    expect($node['type'])->toBe('key-value-entry')
+        ->and($node['props'])->not->toHaveKey('keyLabel')
+        ->and($node['props'])->not->toHaveKey('valueLabel')
+        ->and($node['props']['value'])->toBe([
+            ['key' => 'plan', 'value' => 'pro'],
+            ['key' => 'seats', 'value' => '5'],
+        ]);
+});
+
+// ADR-0036 E3: RepeatableEntry expands server side.
+
+it('emits a repeatable-entry node with expanded children and no raw value prop', function () {
+    $record = ['comments' => [['body' => 'Hi'], ['body' => 'Bye']]];
+
+    $node = entryNode(
+        RepeatableEntry::make('comments')->schema([TextEntry::make('body')]),
+        $record,
+    );
+
+    expect($node['type'])->toBe('repeatable-entry')
+        ->and($node['props'])->not->toHaveKey('value')
+        ->and($node['children'])->toHaveCount(2)
+        ->and($node['children'][0]['type'])->toBe('stack')
+        ->and($node['children'][0]['children'][0]['props']['value'])->toBe('Hi')
+        ->and($node['children'][1]['children'][0]['props']['value'])->toBe('Bye');
+});
+
+// ADR-0024 D2, reused verbatim (ADR-0036 E5): a decorated entry structures its
+// value exactly like a decorated column, and a plain one stays scalar.
+
+it('gives a decorated TextEntry a structured value while a plain one stays scalar', function () {
+    $plain = entryNode(TextEntry::make('role'), ['role' => 'Member']);
+
+    $decorated = entryNode(
+        TextEntry::make('role')->badge()->color(fn (mixed $state): string => $state === 'Owner' ? 'success' : 'gray'),
+        ['role' => 'Owner'],
+    );
+
+    expect($plain['props']['value'])->toBe('Member')
+        ->and($decorated['props']['value'])->toBe(['value' => 'Owner', 'color' => 'success']);
+});
+
+// ADR-0035 amendment DB2, extended to display (ResolvesDisplayState): a dotted
+// name walks the record rather than reading it as one flat attribute.
+
+it('resolves a dotted attribute path inside an entry', function () {
+    $node = entryNode(TextEntry::make('owner.name'), ['owner' => ['name' => 'Ada']]);
+
+    expect($node['props']['value'])->toBe('Ada');
+});
+
+// ADR-0017 D4: the state/record/entry injection triple a display closure
+// resolves through.
+
+it('injects state, record, and the entry itself into formatStateUsing', function () {
+    $entry = TextEntry::make('name')->formatStateUsing(
+        fn (mixed $state, array $record, TextEntry $entry): string => "{$state}-{$record['id']}-".$entry->getLabel(),
+    );
+
+    expect(entryNode($entry, ['id' => 7, 'name' => 'Ada'])['props']['value'])->toBe('Ada-7-Name');
+});
+
+// The ADR-0036 E1 extraction's proof: a TextColumn and a TextEntry given the
+// SAME value and the SAME decorations must produce the SAME cell payload,
+// because both delegate to the identical shared trait rather than to two
+// copies of the same rule.
+
+it('produces the identical cell payload from a TextColumn and a TextEntry given the same decorations', function () {
+    $decorate = fn (TextColumn|TextEntry $field): TextColumn|TextEntry => $field
+        ->badge()
+        ->color(fn (mixed $state): string => $state === 'Owner' ? 'success' : 'gray')
+        ->tooltip(fn (mixed $state): string => "full: {$state}");
+
+    $column = $decorate(TextColumn::make('role'));
+    $entry = $decorate(TextEntry::make('role'));
+
+    expect($column->serializeCell('Owner'))->toBe($entry->serializeCell('Owner'))
+        ->and($column->serializeCell('Owner'))->toBe(['value' => 'Owner', 'tooltip' => 'full: Owner', 'color' => 'success']);
+});
+
+// ADR-0036 E3: KeyValueEntry's ordered list shape, the reason the wire carries
+// a list rather than an object: insertion order survives, and it always
+// survives, since the renderer is never asked to assume anything about the
+// order object keys arrive in.
+
+it('preserves the pairs in insertion order and serializes a non-array state as an empty list', function () {
+    $entry = KeyValueEntry::make('meta')->keyLabel('Field')->valueLabel('Value');
+
+    $ordered = entryNode($entry, ['meta' => ['z' => '1', 'a' => '2', 'm' => '3']])['props'];
+
+    expect($ordered['keyLabel'])->toBe('Field')
+        ->and($ordered['valueLabel'])->toBe('Value')
+        ->and($ordered['value'])->toBe([
+            ['key' => 'z', 'value' => '1'],
+            ['key' => 'a', 'value' => '2'],
+            ['key' => 'm', 'value' => '3'],
+        ]);
+
+    expect(entryNode(KeyValueEntry::make('meta'), ['meta' => null])['props']['value'])->toBe([]);
+});
+
+// ADR-0036 E5: RepeatableEntry expands server side, one Stack per item, and
+// the declared template schema is CLONED so it survives a second
+// serialization unmutated: the output must be byte identical both times.
+
+it('expands one child group per item and serializes identically the second time', function () {
+    $entry = RepeatableEntry::make('comments')->schema([TextEntry::make('body')]);
+    $record = ['comments' => [['body' => 'Hi'], ['body' => 'Bye']]];
+
+    $infolist = Infolist::make()->schema([$entry])->record($record);
+
+    $first = $infolist->toNode();
+    $second = $infolist->toNode();
+
+    expect($first)->toBe($second)
+        ->and($first['children'][0]['children'])->toHaveCount(2)
+        ->and($first['children'][0]['children'][0]['children'][0]['props']['value'])->toBe('Hi')
+        ->and($first['children'][0]['children'][1]['children'][0]['props']['value'])->toBe('Bye');
+});
+
+it('emits no children at all for an empty collection', function () {
+    $node = entryNode(RepeatableEntry::make('comments')->schema([TextEntry::make('body')]), ['comments' => []]);
+
+    expect($node['type'])->toBe('repeatable-entry')
+        ->and($node)->not->toHaveKey('children');
+});

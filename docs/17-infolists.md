@@ -1,0 +1,156 @@
+# Infolists
+
+An infolist shows one record, read only. Where a table renders many records as rows, an infolist renders a single record as a list of labelled values.
+
+## An entry is a column outside a table
+
+That is the whole idea, and it is worth saying plainly because it explains almost every design decision below.
+
+Everything a `TextColumn` does to turn a raw attribute into something a person can read (resolving a dot path, running `formatStateUsing`, applying a badge or a colour or an icon, deciding whether the value ships as a plain scalar or a structured payload) is display work. None of it has anything to do with tables. What makes a column a column is the other half: sorting, searching, toggling from the column manager, pinning, summarising, inline editing.
+
+Oriel splits those two halves. The display half lives in shared traits under `Schema\Concerns\Display` that both a `Column` and an `Entry` use. There is exactly one implementation of each display behaviour, so a fix to how a badge serializes reaches tables and infolists together.
+
+This is a deliberate divergence from Filament, and in Oriel's favour. Filament v5 shares only its package-agnostic traits between the two families and duplicates the rest: `HasColor`, `HasIcon`, `CanFormatState`, `HasTooltip`, `CanOpenUrl`, `HasLabel`, and `HasName` each exist twice, once under `Infolists` and once under `Tables`.
+
+An entry inherits none of the table-only surface. There is no `sortable()`, no `searchable()`, no `toggleable()`, no `fixed()`, no summarizer, and no inline editing on an entry, because there is no table to sort and no row to edit in place.
+
+## The record
+
+An entry reads its value from a record, and the record arrives through an explicit container.
+
+```php
+use Oriel\Oriel\Schema\Components\Infolist;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+$infolist = Infolist::make()
+    ->record(['name' => 'Ada Lovelace', 'role' => 'Engineer'])
+    ->schema([
+        TextEntry::make('name'),
+        TextEntry::make('role'),
+    ]);
+```
+
+The record may be an Eloquent model or a plain array, the same two shapes a table's data sources already take.
+
+Because the container carries the record rather than the page, an infolist works anywhere: on a resource view page, on a plain `Page`, or nested inside any layout container. Nothing about it depends on being inside a Resource.
+
+`record()` and `schema()` may be called in either order. The container hands the record to every descendant entry, however deeply nested, so an entry inside a `Grid` inside a `Section` still resolves.
+
+### A missing record is loud
+
+An entry that serializes with no record in scope throws, and the message names the entry:
+
+> The entry "name" has no record to resolve against.
+
+This is deliberate. Resolving `null` instead would render a page of blank values, which looks like a data problem and is actually a wiring problem, and telling those two apart at a glance is expensive.
+
+## Nothing leaks
+
+An entry serializes a **resolved** value. The record never crosses the wire, and neither does the attribute name, because the value has already been resolved and no renderer needs it.
+
+The consequence is a property worth stating on its own: **an infolist ships exactly what its entries display and nothing else.** An attribute that no entry names cannot appear in the envelope, no matter what is on the model. A `password_hash`, an internal flag, a soft-deleted timestamp: if no entry names it, it is not in the payload.
+
+This is the same guarantee tables already give, reached from the other direction. A table row is a whitelist of declared column keys; an infolist is a whitelist of declared entries. It is pinned by a test rather than left to hold by accident.
+
+## The entries
+
+### TextEntry
+
+The workhorse. It carries the same display surface `TextColumn` does, because it is literally the same code.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('status')->badge()->color('success');
+```
+
+`date()`, `dateTime()`, and `numeric()` are sugar over the single `formatStateUsing()` slot, and the most recently called one wins, exactly as in a table.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('published_at')->dateTime();
+```
+
+A closure receives `state`, `record`, and `entry`. The first two are named identically to a column's, which is what lets a display closure move between the two families unchanged.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('budget')->formatStateUsing(fn (mixed $state): string => '$'.$state);
+```
+
+A dot path reaches into a relation or a cast array:
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('owner.name')->label('Owner');
+```
+
+### Empty values
+
+`placeholder()` sets what shows when the value is blank. When it is not set, nothing renders. That is Filament's behaviour exactly, and it leaves the choice with the author rather than imposing a dash.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('description')->placeholder('No description yet');
+```
+
+### Arrays
+
+An array value can render as separate lines or as a bulleted list, and can be truncated with an optional expander.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('tags')->bulleted()->limitList(3)->expandableLimitedList();
+```
+
+### Links and actions
+
+An entry may be a link, or the trigger for an action.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('homepage')->url('https://example.com', shouldOpenInNewTab: true);
+```
+
+An action reuses the ordinary Action node, so confirmation and modals come along with it and need no separate vocabulary.
+
+Tables have a precedence rule here, where a cell link displaces the row link so that two anchors can never nest. That rule does not apply to an infolist, which has no row anchor for a link to nest inside. An entry's `url()` is simply unconditional.
+
+## Layout
+
+An entry is an ordinary schema component, the same base a form field extends. So it drops straight into any layout container and honours `columnSpan()` with no special handling:
+
+```php
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Infolist;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+Infolist::make()
+    ->record(['name' => 'Ada', 'bio' => 'Mathematician'])
+    ->schema([
+        Grid::make(2)->schema([
+            TextEntry::make('name'),
+            TextEntry::make('bio')->columnSpanFull(),
+        ]),
+    ]);
+```
+
+`visible()` and `hidden()` work as they do on every other component, so an entry can be omitted per record.
+
+## Entries and form fields
+
+An entry is legal inside a `Form`. A read-only value sitting beside editable ones is a normal thing to want.
+
+The reverse is refused. A form field inside an `Infolist` throws at construction, because an infolist owns no submission: the input would render, look editable, and have nowhere to send its value. Filament permits this and ships the resulting footgun; Oriel refuses it and says which field is the problem.
+
+## On a resource view page
+
+See [Resources](16-resources.md) for the full picture. In short, a resource declares an infolist the same way it declares a form or a table, and the view page renders it.
+
+The method is optional. A resource that never overrides it renders an empty container rather than failing, which is what keeps an index-only resource legal.

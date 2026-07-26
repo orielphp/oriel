@@ -34,14 +34,33 @@ class ListRecords extends Page
 
         $table = $resource::getTable();
 
-        // Only when the resource declares an edit page (ADR-0029 amendment):
+        // VIEW BEFORE EDIT (ADR-0036 E4, BREAKING against ADR-0029 R5).
+        // Filament v5's ListRecords iterates the literal list ['view', 'edit']
+        // and returns the first that resolves, so view wins where both exist.
+        // R5 shipped edit-only and said so explicitly: "the v5 framework
+        // behavior with View removed from its precedence". Restoring View
+        // restores the precedence.
+        //
+        // Only for a page the resource actually declares (ADR-0029 amendment):
         // without one there is nothing to auto-link, and the closure would
         // throw per row at serialization for a table with no explicit
-        // recordUrl.
-        if ($resource::hasPage('edit')) {
+        // recordUrl. An author who wants the old destination writes
+        // recordUrl() explicitly, which has always won over this default.
+        //
+        // v5 also consults canView()/canEdit() here. Oriel has no policy layer
+        // of its own and reaches authorization through ordinary Laravel
+        // middleware and policies, so this precedence is page-registration
+        // based only. Recorded in ADR-0036 as a known narrowing.
+        foreach (['view', 'edit'] as $page) {
+            if (! $resource::hasPage($page)) {
+                continue;
+            }
+
             $table->defaultRecordUrl(
-                static fn (Model $record): string => $resource::getUrl('edit', ['record' => $record]),
+                static fn (Model $record): string => $resource::getUrl($page, ['record' => $record]),
             );
+
+            break;
         }
 
         // Only when the resource declares a create page (ADR-0029 amendment):

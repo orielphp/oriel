@@ -264,6 +264,8 @@ it('guards a missing $model and missing FormRequest classes', function () {
         ->toThrow(RuntimeException::class, 'must define a static $storeRequest');
 });
 
+// ADR-0036 E4 (BREAKING against ADR-0029 R5): rows link to the VIEW page now
+// that resources register one, matching v5's literal ['view', 'edit'] chain.
 it('serves the list page with the derived title, the auto record url, and the default create action', function () {
     $project = ResourceTestProject::create(['name' => 'Alpha']);
 
@@ -275,7 +277,7 @@ it('serves the list page with the derived title, the auto record url, and the de
     $table = resourceFindNode($schema, 'table');
 
     expect(resourceFindNode($schema, 'heading')['props']['content'])->toBe('Resource Test Projects')
-        ->and($table['props']['rows'][0]['_url'])->toBe("/test-projects/{$project->id}/edit")
+        ->and($table['props']['rows'][0]['_url'])->toBe("/test-projects/{$project->id}")
         ->and($table['props']['toolbarActions'][0]['props']['label'])->toBe('New resource test project')
         ->and($table['props']['toolbarActions'][0]['props']['url'])->toBe('/test-projects/create');
 });
