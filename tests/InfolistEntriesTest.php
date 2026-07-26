@@ -214,3 +214,18 @@ it('resolves normally once a record is in scope', function () {
 
     expect($node['children'][0]['props']['value'])->toBe('Ada');
 });
+
+// A copyable swatch IS a button, so wrapping it in a link or another action
+// nests two interactive controls. ColorColumn has refused that since ADR-0034
+// C1b, and the rule is about the swatch's own click target, not about the row
+// anchor, so it applies to an entry identically.
+it('refuses a copyable colour entry that also links or acts', function () {
+    expect(fn () => ColorEntry::make('colour')->copyable()->url('/x'))
+        ->toThrow(InvalidArgumentException::class, 'already the')
+        ->and(fn () => ColorEntry::make('colour')->url('/x')->copyable())
+        ->toThrow(InvalidArgumentException::class, 'already the');
+});
+
+it('still allows a colour entry that links without being copyable', function () {
+    expect(ColorEntry::make('colour')->url('/x')->hasCellUrl())->toBeTrue();
+});

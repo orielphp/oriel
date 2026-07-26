@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Columns;
 
-use InvalidArgumentException;
 use Oriel\Oriel\Schema\Concerns\Display\HasColorSwatchDisplay;
 
 /**
@@ -47,13 +46,13 @@ final class ColorColumn extends Column
     protected function guardExclusiveCellBehaviour(): void
     {
         parent::guardExclusiveCellBehaviour();
+        $this->guardCopyableIsNotAlsoClickable();
+    }
 
-        if ((bool) $this->evaluate($this->copyable) && ($this->hasCellUrl() || $this->hasCellAction())) {
-            throw new InvalidArgumentException(sprintf(
-                'The column "%s" is copyable and also sets url() or action(); a copyable swatch is already the cell\'s click target.',
-                $this->key,
-            ));
-        }
+    /** A column's swatch belongs to its cell; the shipped wording, pinned by its suite. */
+    protected function copyTargetNoun(): string
+    {
+        return 'cell';
     }
 
     /**

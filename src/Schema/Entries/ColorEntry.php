@@ -13,10 +13,9 @@ use Oriel\Oriel\Schema\Concerns\Display\HasColorSwatchDisplay;
  *
  * The cell is always structured: `{ value, label }` (ADR-0024 D2). An entry has
  * no row anchor, so unlike ColorColumn there is no isRecordLinkEligible() to
- * widen here; guardExclusiveCellBehaviour() falls through to the base
- * HasDisplayInteraction rule (url()/action() are mutually exclusive), with no
- * extra copyable-versus-link exclusivity, since that rule exists only to
- * protect a row anchor this entry does not have.
+ * widen here. The copyable-versus-clickable refusal DOES apply though: it
+ * guards against nesting two interactive controls in one swatch, which has
+ * nothing to do with a row anchor.
  */
 final class ColorEntry extends Entry
 {
@@ -25,6 +24,12 @@ final class ColorEntry extends Entry
     protected function type(): string
     {
         return 'color-entry';
+    }
+
+    protected function guardExclusiveCellBehaviour(): void
+    {
+        parent::guardExclusiveCellBehaviour();
+        $this->guardCopyableIsNotAlsoClickable();
     }
 
     /**
