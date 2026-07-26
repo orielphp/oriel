@@ -120,3 +120,51 @@ it('evaluates a formatStateUsing closure exactly once per row, not once per prop
 
     expect($calls)->toBe(3);
 });
+
+// Part 0c (2026-07-26, ADR-0017 D5 amendment): the string form of recordUrl()
+// substitutes {key} per row exactly as Column::url() does. Before this the row
+// url was resolved server side and emitted verbatim, so the literal {key}
+// reached the href and the link 404d, while the identically spelled
+// Column::url('/x/{key}') worked. Two sibling APIs spelled the same way have to
+// behave the same way.
+it('substitutes {key} per row in a literal recordUrl', function () {
+    $node = Table::make('members')
+        ->columns([TextColumn::make('name')])
+        ->recordUrl('/members/{key}/edit')
+        ->records([
+            ['_key' => '1', 'name' => 'Ada'],
+            ['_key' => '2', 'name' => 'Grace'],
+        ])
+        ->toNode();
+
+    expect(array_column($node['props']['rows'], '_url'))
+        ->toBe(['/members/1/edit', '/members/2/edit']);
+});
+
+it('substitutes {key} in the string a recordUrl closure resolves to', function () {
+    $node = Table::make('members')
+        ->columns([TextColumn::make('name')])
+        ->recordUrl(fn (array $record) => $record['name'] === 'Ada' ? '/members/{key}' : null)
+        ->records([
+            ['_key' => '1', 'name' => 'Ada'],
+            ['_key' => '2', 'name' => 'Grace'],
+        ])
+        ->toNode();
+
+    expect($node['props']['rows'][0]['_url'])->toBe('/members/1')
+        ->and($node['props']['rows'][1])->not->toHaveKey('_url');
+});
+
+it('refuses a placeholder other than {key} in a literal recordUrl', function () {
+    expect(fn () => Table::make('members')->recordUrl('/members/{id}'))
+        ->toThrow(InvalidArgumentException::class, 'may only use the {key} placeholder');
+});
+
+it('refuses a placeholder other than {key} in the string a recordUrl closure resolves to', function () {
+    expect(fn () => Table::make('members')
+        ->columns([TextColumn::make('name')])
+        ->recordUrl(fn () => '/members/{slug}')
+        ->records([['_key' => '1', 'name' => 'Ada']])
+        ->toNode())
+        ->toThrow(InvalidArgumentException::class, 'may only use the {key} placeholder');
+});
