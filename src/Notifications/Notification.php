@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Notifications;
 
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Notification as NotificationSender;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Concerns\Configurable;
@@ -38,6 +42,16 @@ final class Notification
      * what Filament's own examples show; a third has nowhere to render.
      */
     public const int MAX_ACTIONS = 2;
+
+    /**
+     * Stamped on every stored payload as `data->format` (ADR-0035 amendment,
+     * DB1). Filament writes `'filament'` here and its reader scopes on it, which
+     * is the whole reason the key exists: Laravel's `notifications` table is
+     * shared by every notification an application sends, so a reader that does
+     * not scope will happily render a queued mail receipt as a toast. Oriel
+     * writes its own value and documents the same scoping.
+     */
+    public const string FORMAT = 'oriel';
 
     private ?string $id = null;
 
@@ -224,6 +238,80 @@ final class Notification
         $pending[] = $this->toArray();
 
         $session->flash(self::FLASH_KEY, $pending);
+    }
+
+    /**
+     * Stores the notification against one or more notifiables, over Laravel's
+     * own `notifications` table (ADR-0035 N5). Oriel ships no migration for that
+     * table: `php artisan make:notifications-table` is Laravel's, and a second
+     * copy of a schema Oriel does not own would be a second source of truth.
+     *
+     * Filament's signature carries a second `bool $isEventDispatched` argument
+     * that fires a broadcast event per recipient. Oriel has no broadcast story
+     * (N5 keeps it out for an architectural reason, not a scheduling one), so
+     * the parameter is absent rather than present and inert.
+     *
+     * Filament loops `$user->notify(...)` because it needs a per-user hook for
+     * that event. With no event to fire, this hands the whole set to Laravel's
+     * sender, which formats a model, an array, or a collection identically and
+     * owns the `NotificationSending` / `NotificationSent` events on the way.
+     *
+     * @param  Model|Authenticatable|Collection<array-key, mixed>|array<array-key, mixed>  $recipients
+     */
+    public function sendToDatabase(Model|Authenticatable|Collection|array $recipients): self
+    {
+        NotificationSender::send($recipients, $this->toDatabase());
+
+        return $this;
+    }
+
+    /**
+     * The Laravel notification this becomes on the database channel, matching
+     * Filament's `toDatabase()`.
+     */
+    public function toDatabase(): DatabaseNotification
+    {
+        return new DatabaseNotification($this->getDatabaseMessage());
+    }
+
+    /**
+     * The stored payload: the same wire payload a toast carries, with three
+     * differences, all of them Filament's (`getDatabaseMessage()` read from
+     * v5.7.3).
+     *
+     * The `id` is dropped, because the row's own uuid becomes the id; Laravel
+     * generates it on the notification object at send time and
+     * `DatabaseChannel::buildPayload()` writes it to the primary key. Keeping a
+     * second id inside `data` would give a reader two answers to one question.
+     *
+     * The duration is forced to the persistent sentinel, because a stored
+     * notification has no auto-dismissal to speak of.
+     *
+     * And `format` is stamped, so a reader can scope to Oriel's own rows in a
+     * table it shares with every other notification the application sends.
+     *
+     * Actions are refused rather than stored. Filament stores them whole and
+     * rehydrates them, because its reader is bespoke chrome that can; Oriel's
+     * reader is composed from a Table, whose record actions are declared on the
+     * table rather than read per row from a payload. Storing them would write
+     * bytes nothing reads, which is exactly what N3c refused when it declined to
+     * port `markAsRead()` as a no-op.
+     *
+     * @return array<string, mixed>
+     */
+    public function getDatabaseMessage(): array
+    {
+        if ($this->actions !== []) {
+            throw new InvalidArgumentException('A database notification cannot carry actions: the documented reader is a Table, whose actions are declared on the table rather than read from a stored payload. Declare the action on the reader instead.');
+        }
+
+        $payload = $this->toArray();
+
+        // Removed rather than overwritten in place, so the stored key order is
+        // the same whether or not the author called duration().
+        unset($payload['id'], $payload['duration']);
+
+        return [...$payload, 'duration' => self::PERSISTENT, 'format' => self::FORMAT];
     }
 
     /**

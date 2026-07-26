@@ -1,0 +1,209 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Notifications\DatabaseNotification as StoredNotification;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Oriel\Oriel\Notifications\DatabaseNotification;
+use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Schema\Components\Action;
+
+/**
+ * The ADR-0035 N5 writer. There is no fixture here and there never will be: a
+ * notification is not a node, has no type/props/children, never appears inside
+ * an Envelope, and the protocol schema cannot validate it (N6). The wire
+ * contract is held by these payload tests instead.
+ *
+ * The round-trip half runs against a real `notifications` table on in-memory
+ * sqlite, because the claim worth proving is not "we built an array" but "the
+ * array survives Laravel's own channel, its `data` cast, and comes back
+ * unchanged".
+ */
+class NotifiableRecipient extends Model
+{
+    use Notifiable;
+
+    protected $table = 'notifiable_recipients';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+beforeEach(function () {
+    Schema::create('notifiable_recipients', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+
+    // Laravel's own stub, verbatim: uuid id primary, string type, morphs
+    // notifiable, text data, nullable read_at, timestamps. Oriel ships no
+    // migration for it (see the assertion at the foot of this file); this is the
+    // table `php artisan make:notifications-table` writes, reproduced here only
+    // so the round trip has somewhere to land.
+    Schema::create('notifications', function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->string('type');
+        $table->morphs('notifiable');
+        $table->text('data');
+        $table->timestamp('read_at')->nullable();
+        $table->timestamps();
+    });
+});
+
+afterEach(function () {
+    Schema::dropIfExists('notifications');
+    Schema::dropIfExists('notifiable_recipients');
+});
+
+it('stores the toast payload with the id dropped, the duration forced, and the format stamped', function () {
+    $payload = Notification::make('chosen-id')
+        ->title('Backup finished')
+        ->body('42 files archived.')
+        ->success()
+        ->duration(3000)
+        ->icon('circle-check')
+        ->iconColor('info')
+        ->getDatabaseMessage();
+
+    expect($payload)->toBe([
+        'title' => 'Backup finished',
+        'body' => '42 files archived.',
+        'status' => 'success',
+        'icon' => 'circle-check',
+        'iconColor' => 'info',
+        // Forced over the author's 3000: a stored notification has no
+        // auto-dismissal to speak of (N5, matching v5's getDatabaseMessage).
+        'duration' => Notification::PERSISTENT,
+        'format' => 'oriel',
+    ]);
+});
+
+it('omits every unset field, exactly as the toast payload does', function () {
+    expect(Notification::make()->title('Saved')->getDatabaseMessage())
+        ->toBe(['title' => 'Saved', 'duration' => 'persistent', 'format' => 'oriel']);
+});
+
+it('keeps the stored key order stable whether or not the author set a duration', function () {
+    // duration is removed and re-appended rather than overwritten in place, so
+    // a reader diffing two payloads is not reading a difference that is only
+    // about which setters were called.
+    $withDuration = Notification::make()->title('Saved')->duration(3000)->getDatabaseMessage();
+    $withPersistent = Notification::make()->title('Saved')->persistent()->getDatabaseMessage();
+    $without = Notification::make()->title('Saved')->getDatabaseMessage();
+
+    expect(array_keys($withDuration))->toBe(array_keys($without))
+        ->and(array_keys($withPersistent))->toBe(array_keys($without));
+});
+
+it('never stores an id, however the author supplied one', function () {
+    // The row's uuid is the id (Laravel generates it on the notification object
+    // at send time), so a second one inside data would be two answers to one
+    // question.
+    expect(Notification::make('chosen-id')->title('Saved')->getDatabaseMessage())->not->toHaveKey('id')
+        ->and(Notification::make()->title('Saved')->getDatabaseMessage())->not->toHaveKey('id');
+});
+
+it('leaves the toast payload alone, so the same notification can still be flashed', function () {
+    $notification = Notification::make('chosen-id')->title('Saved')->duration(3000);
+
+    $notification->getDatabaseMessage();
+
+    expect($notification->toArray())
+        ->toBe(['id' => 'chosen-id', 'title' => 'Saved', 'duration' => 3000]);
+});
+
+it('refuses a database notification that carries actions', function () {
+    $notification = Notification::make()
+        ->title('Deleted')
+        ->actions([Action::make('Undo')->action('/undo')]);
+
+    expect(fn () => $notification->getDatabaseMessage())
+        ->toThrow(InvalidArgumentException::class, 'cannot carry actions')
+        ->and(fn () => $notification->sendToDatabase(NotifiableRecipient::create(['name' => 'Ada'])))
+        ->toThrow(InvalidArgumentException::class, 'cannot carry actions');
+});
+
+it('wraps the payload in a Laravel notification bound to the database channel', function () {
+    $notification = Notification::make()->title('Saved')->toDatabase();
+
+    expect($notification)->toBeInstanceOf(DatabaseNotification::class)
+        ->and($notification->via(null))->toBe(['database'])
+        ->and($notification->toDatabase(null))->toBe($notification->payload);
+});
+
+it('sends to a single notifiable and round-trips the payload through the data cast', function () {
+    $recipient = NotifiableRecipient::create(['name' => 'Ada']);
+
+    Notification::make()->title('Backup finished')->success()->sendToDatabase($recipient);
+
+    $row = StoredNotification::query()->sole();
+
+    expect($row->notifiable_type)->toBe(NotifiableRecipient::class)
+        ->and((int) $row->notifiable_id)->toBe($recipient->id)
+        // DatabaseChannel::buildPayload() falls back to get_class($notification)
+        // for the type column, since Oriel declares no databaseType().
+        ->and($row->type)->toBe(DatabaseNotification::class)
+        ->and($row->read_at)->toBeNull()
+        // data is cast to array by Laravel's own model, so the payload comes
+        // back as the array that went in, not as a JSON string.
+        ->and($row->data)->toBe([
+            'title' => 'Backup finished',
+            'status' => 'success',
+            'duration' => 'persistent',
+            'format' => 'oriel',
+        ]);
+});
+
+it('takes the uuid Laravel stamped on the notification as the row key', function () {
+    $recipient = NotifiableRecipient::create(['name' => 'Ada']);
+
+    Notification::make()->title('Saved')->sendToDatabase($recipient);
+
+    $row = StoredNotification::query()->sole();
+
+    expect($row->getKey())->toBeString()
+        ->and(Str::isUuid($row->getKey()))->toBeTrue();
+});
+
+it('sends to an array and to a collection of notifiables alike', function () {
+    $ada = NotifiableRecipient::create(['name' => 'Ada']);
+    $grace = NotifiableRecipient::create(['name' => 'Grace']);
+
+    Notification::make()->title('Array')->sendToDatabase([$ada, $grace]);
+    Notification::make()->title('Collection')->sendToDatabase(NotifiableRecipient::query()->get());
+
+    expect(StoredNotification::query()->count())->toBe(4)
+        ->and($ada->notifications()->count())->toBe(2)
+        ->and($grace->notifications()->count())->toBe(2);
+});
+
+it('returns itself, so a send can be chained the way a flashed one can', function () {
+    $notification = Notification::make()->title('Saved');
+
+    expect($notification->sendToDatabase(NotifiableRecipient::create(['name' => 'Ada'])))->toBe($notification);
+});
+
+it('leaves the notifications table entirely to Laravel', function () {
+    // N5: no migration ships from Oriel, because duplicating a table Oriel does
+    // not own would be a second source of truth. Asserted rather than asserted
+    // in prose, since the failure mode (a helpful migration added later) is
+    // silent until two apps disagree about the schema.
+    $migrations = glob(__DIR__.'/../database/migrations/*.php') ?: [];
+
+    expect($migrations)->toBe([]);
+
+    // glob() does not recurse, so the source sweep walks the tree properly:
+    // a migration smuggled in as a plain class would pass a shallow check.
+    $sources = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__.'/../src'));
+
+    foreach ($sources as $source) {
+        if ($source->isFile() && $source->getExtension() === 'php') {
+            expect(file_get_contents($source->getPathname()))->not->toContain("Schema::create('notifications'");
+        }
+    }
+});
