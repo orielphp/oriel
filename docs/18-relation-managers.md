@@ -198,6 +198,7 @@ Three things follow from it, and they are worth knowing:
 - **It is opt-in, and that is deliberate.** A table that never calls `queryStringIdentifier()` keeps the plain `sort`, `page`, `per_page`, `search` and `filter[...]` keys it has always used. Nothing you have already shipped changes, and no existing link breaks.
 - **A namespaced table reads only its own namespace.** A bare `?sort=` on the URL does not reach it, which is the whole point.
 - **Stored column preferences follow the table, not the page.** Two tables on one page keep separate column visibility and order.
+- **Forgetting it on the second table is an error, not a mystery.** Serializing a page with two identity-less tables throws, naming both, because they would otherwise share every state key and paging one would page the other. The check runs when the envelope serializes, so it covers a `Page` and any host that builds an `Envelope`. It cannot see two tables split across two separate envelopes on one response, or a table you serialize by hand with `toNode()`.
 
 Filament namespaces only its pagination key this way, because its sort, search and filter state never reaches the URL at all; it lives in the Livewire component and at most persists to the session. Oriel puts all of it in the URL, so a filtered, sorted relation table is a link you can send somebody.
 
