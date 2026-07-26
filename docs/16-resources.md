@@ -232,8 +232,10 @@ The list page itself builds through `getTable()`, so a bulk route and the render
 
 ## What a resource is not yet
 
-A resource is List, Create, View, and Edit, and deliberately nothing more today. Not included, each awaiting its own design pass: RelationManagers (which need a nested table node), panels and navigation, global search, soft delete resolution beyond a `resolveRecord()` override, page level header actions (the view page's Edit action rides its content instead), and authorization sugar (standard Laravel middleware and policies on your route group cover this, and that is the intended path, matching how Filament v5 leans on model policies rather than a per resource authorize builder). Record titles in the edit heading (Filament's record title attribute) are also deferred; the edit title uses the model label.
+A resource is List, Create, View, and Edit, and deliberately nothing more today. Not included, each awaiting its own design pass: panels and navigation, global search, soft delete resolution beyond a `resolveRecord()` override, page level header actions (the view page's Edit action rides its content instead), and authorization sugar (standard Laravel middleware and policies on your route group cover this, and that is the intended path, matching how Filament v5 leans on model policies rather than a per resource authorize builder). Record titles in the edit heading (Filament's record title attribute) are also deferred; the edit title uses the model label.
 
 Design rationale: [ADR-0029 Resources](adr/0029-resources.md), and [ADR-0036 View pages and infolists](adr/0036-view-pages-and-infolists.md) for the view page and the row link precedence.
 
-Related pages: [Pages](15-pages.md), [Infolists](17-infolists.md), [Forms](05-forms/01-getting-started.md), [Tables getting started](10-tables/01-getting-started.md).
+Relation managers, which put a record's children on its own page, are their own class beside a resource rather than resource surface: see [Relation managers](18-relation-managers.md).
+
+Related pages: [Pages](15-pages.md), [Relation managers](18-relation-managers.md), [Infolists](17-infolists.md), [Forms](05-forms/01-getting-started.md), [Tables getting started](10-tables/01-getting-started.md).
