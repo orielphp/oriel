@@ -13,4 +13,5 @@ return [
     'created' => 'Created',
     'saved' => 'Saved',
     'deleted' => 'Deleted',
+    'bulk_deleted' => 'Deleted :count records',
 ];
