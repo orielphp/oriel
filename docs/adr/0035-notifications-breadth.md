@@ -160,7 +160,7 @@ Per surface:
 
 ## Deferred
 
-- The database-notification writer and the documented reader pattern, decided above (N5), to be built next.
+- ~~The database-notification writer and the documented reader pattern, decided above (N5), to be built next.~~ Built; see the 2026-07-26 amendment.
 - Broadcast notifications, blocked on a persistent client that outlives the Inertia page lifecycle.
 - A bell node and any shell-level placement, blocked on Oriel having a shell at all.
 - `close()` as an explicit per-action flag, until an author wants a toast to survive its own action.
@@ -177,6 +177,61 @@ Per surface:
 - Making a toast tab-reachable, or treating one as a dialog (N4b): both fight the library's explicit design, and the second is wrong about what a toast is.
 - A dedicated bell node with polling (N5): the closest to v5, and it needs a shell concept Oriel does not have.
 - A notifications fixture directory (N6): it would sit outside every guard that makes a fixture mean anything.
+
+## Amendment (2026-07-26): database notifications as built
+
+N5 decided the shape and this records what executing it produced. The shape held: nothing here reopens a decision. Six sub-decisions it left open were resolved at a maintainer checkpoint (one round plus one follow-up), and one of them went against the recommendation, which is the interesting part.
+
+### The verified references, re-read for this work
+
+Laravel 13.19.0, from the installed framework. `make:notifications-table` is the command name, with `notifications:table` a registered alias. The stub is `uuid id` primary, `string type`, `morphs notifiable`, `text data`, nullable `timestamp read_at`, timestamps. `DatabaseNotification` casts `data` to **array** and `read_at` to datetime, guards nothing, and its `markAsRead()` is itself guarded (`forceFill(['read_at' => now()])->save()` only when currently null). `Notifiable::notifications()` is `morphMany(...)->latest()`. `DatabaseChannel::getData()` prefers `toDatabase()` over `toArray()`, and `buildPayload()` takes the row's `id` from `$notification->id` and its `type` from `get_class($notification)`.
+
+Filament v5.7.3 (the tag is `5.x` HEAD), from source. `sendToDatabase(Model|Authenticatable|Collection|array $users, bool $isEventDispatched = false)` loops `$user->notify($this->toDatabase())`. `getDatabaseMessage()` is `toArray()` plus `duration = 'persistent'` plus `format = 'filament'`, with `id` unset. Its reader query is `$user->notifications()->where('data->format', 'filament')` — the marker exists precisely so a shared table can be scoped. Actions are stored whole and rehydrated by `fromDatabase()`, whose click handler resolves `markAsRead()` to an Alpine window event carrying the row uuid. The bell is a topbar Livewire component on a 30-second `wire:poll`.
+
+### DB1: the writer ships, the reader is documented
+
+`sendToDatabase($recipients)`, `toDatabase()`, and `getDatabaseMessage()` on `Notification`, plus one small `Oriel\Oriel\Notifications\DatabaseNotification` (a Laravel notification bound to the database channel, carrying the built payload and nothing else). No reader API, no notifications Resource. This mirrors what ADR-0029 found about Resources: the composition is the product, and a convenience wrapper over a one-line query would be a second surface to maintain and to keep honest.
+
+**The stored payload contract**, stated so a reader can rely on it: `title` always; `body`, `status`, `icon`, `iconColor` when set; `duration` always the string `persistent`; `format` always the string `oriel`. No `id`, because the row's uuid is it. The `type` column is the FQCN of the shipped notification class.
+
+Two deliberate divergences from v5. Its `toArray()` emits every key including nulls where Oriel minimises canonically, which is the ADR-0002 rule and not worth breaking for this. And its second `sendToDatabase()` argument exists to dispatch a broadcast event per recipient; with no broadcast story the parameter is absent rather than present and inert, which also lets the whole recipient set go to Laravel's sender in one call rather than in a loop.
+
+**Actions are refused.** `sendToDatabase()` throws on a notification carrying them. Filament stores and rehydrates them because its reader is bespoke chrome that can; Oriel's documented reader is a Table, and a Table declares its actions on itself rather than reading them per row out of a payload. Storing them would write bytes nothing renders, which is exactly what N3c refused when it declined to port `markAsRead()` as a no-op. This is the one place the amendment adds a guard rather than a capability, and it is the same reasoning as the decision it descends from.
+
+### DB2: dot-path column keys, elected against the recommendation
+
+The precondition was reported first, as asked: **Oriel columns had no path resolution of any kind.** `Table::serializeModelRow()` read `$model->getAttribute($key)`, the sort applied `orderBy($key)`, and the search applied `orWhere($key, 'like', ...)`. So `TextColumn::make('data.title')` rendered null, and — the trap worth naming — `TextColumn::make('data->title')` rendered null while sorting correctly, because Laravel's grammar treats any column containing `->` as a JSON selector.
+
+The recommendation was app-side accessors and `formatStateUsing` closures, on the grounds that a table feature deserves its own session rather than being buried in a notifications ADR. The maintainer elected to build dot-path support instead. That is the better call on the merits: a reader that has to write an accessor per payload key is not the pattern this record set out to document, and the roadmap item would have been filed against the same work anyway.
+
+The scope, elected in the follow-up round: **display always, query when JSON-backed.** One authored key, two resolutions.
+
+- Display walks the path with `data_get`, so it reaches a cast array and a loaded relation alike. A flat key keeps the exact `getAttribute()` call it always had, so every column that has ever shipped serializes byte-identically.
+- Query compiles `a.b` to `a->b`, verified in the grammars rather than assumed: `Grammar::isJsonSelector()` fires on any column containing `->`, and `orderBy` compiles through the same `wrap()` as `where`, so sorting and searching cannot diverge. Both SQLite and MySQL route it to `json_extract`.
+- A path is queryable only when its head is a JSON cast on the query model. A relation path displays fine and has no SQL translation without a join, so `sortable()`/`searchable()` on one throws on the render path, naming the column. That is a deliberate choice of a loud failure on the page's first request over a driver error about a column that does not exist.
+- Summaries over a path stay refused, and that guard already existed: `AggregateExpression::identifier()` had anticipated "a dotted relation path" by name.
+
+Recognised cast types are the four built-ins (`array`, `json`, `object`, `collection`). A custom cast class that happens to serialise as JSON is not recognised and stays display-only, because the alternative is maintaining a list of everything that might.
+
+One thing checked rather than assumed: the derived label. Oriel's chain is `beforeLast('.')->afterLast('.')->kebab()->replace(['-','_'],' ')->ucfirst()`, and re-reading v5.7.3's `HasLabel` confirms it is Filament's, character for character. So `data.title` headers as "Data" in both, and a path column is labelled explicitly in both. Not a divergence, and now documented so it does not read as one.
+
+### DB3, DB4, DB5: the demo
+
+The playground has no login, deliberately, so it pins one fixed demo notifiable resolved in a single greppable place and says so loudly on the page itself. The docs carry the security note either way, and it is the most important paragraph in them: the `notifications` table holds every recipient's rows, so a reader must start from `$notifiable->notifications()` and never from the model's query. Two feature tests pin it from both sides — another notifiable's rows never render, and posting a foreign uuid to the bulk route marks nothing.
+
+The reader is a Page rather than a Resource, since there is nothing to create or edit. A row click does nothing: an Oriel payload carries no `url` (the actions that could carry one are refused), so there is nowhere to go, and marking read by looking would make reading destructive by accident.
+
+The unread badge is demoed in the playground's own layout, from the playground's own shared prop. That is the honest answer to "where does the bell go" and it required no package surface, which is the claim N5 made when it rejected the bell.
+
+It also had a consequence worth recording. Sharing an app-wide count on every response means every page reads a table, and the playground's browser suite had been skipping `RefreshDatabase` on the grounds that the Oriel pages were DB free. That stopped being true. The suite now runs under `RefreshDatabase` throughout; the alternative was swallowing a `QueryException` in the share and reporting zero, which would hide a real outage behind a silent badge. The cost measured at roughly two seconds across 194 tests.
+
+### DB6: records
+
+No breaking change; every addition is additive. **No fixture was touched**, as N6 predicted: a notification is not a node, and dot-path resolution changes no serialization for any key without a dot. The parity rows moved as listed in `docs/filament-parity.md`, with the bell and stored actions split out as their own rows so that "missing" carries its reason.
+
+### The residual judgment call
+
+`defaultSort('read_at', 'asc')` puts unread first because null sorts lowest, which is the whole trick and needs no special-casing. It also means read rows are ordered by when they were read, oldest first, which is not what an inbox usually does. Leaving it costs a reader one click on "Received"; fixing it needs a secondary sort the table cannot currently express, since a base query's own `ORDER BY` would demote the reader's sort to a tiebreaker. Recorded rather than papered over.
 
 ## References
 

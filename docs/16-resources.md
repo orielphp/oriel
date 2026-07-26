@@ -180,7 +180,7 @@ class UserResource extends Resource
 
 ## Sharing the table with bulk routes
 
-`getTable()` returns the configured list table, `table()` applied to a fresh builder, and is the blessed accessor for the shared table pattern: a bulk endpoint re-resolves "select all matching" through the same definition the page rendered, so the two cannot drift (see [Bulk actions](10-tables/06-bulk-actions.md)).
+`getTable()` returns the configured list table, `table()` applied to a fresh builder, and is the blessed accessor for the shared table pattern: a bulk endpoint re-resolves "select all matching" through the same definition the page rendered, so the two cannot drift (see [Bulk actions](10-tables/05-bulk-actions.md)).
 
 ```php
 use App\Resources\UserResource;
