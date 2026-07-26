@@ -40,6 +40,34 @@ The term travels in a `search` query parameter, so `?search=ada` reproduces the 
 
 When a search matches nothing the table shows a distinct no results state, separate from the empty state a table with no records shows, with a reset that clears the search and brings every row back.
 
+### The search stays inside your query (a scoping guarantee)
+
+A table's `query()` is often the security boundary: a reader's own notifications, one tenant's records, a relation manager's children. Oriel guarantees that an active search cannot widen it.
+
+The search matches any one of several columns, which in SQL is a set of `OR` conditions, and a set of `OR` conditions appended to a constrained query would escape it: `tenant_id = 1 OR name LIKE '%ada%'` returns every matching row in the table. Oriel wraps the whole set in its own group first, so what reaches the database is:
+
+```sql
+select * from "projects" where "tenant_id" = 1 and ("name" like '%ada%' or "code" like '%ada%')
+```
+
+The constraint you wrote holds, and the search narrows inside it. The same holds for filters, which apply single conditions, and for the query a "select all matching" bulk action re-resolves, because rendering and resolution run the same appliers. This is tested from both directions, including on a scoped query with rows outside the scope that match the term.
+
+One case is yours rather than Oriel's: a custom `Filter::query()` closure receives the real builder, so if your closure adds its own `OR` set, group it yourself.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Filters\Filter;
+
+Filter::make('flagged')
+    ->label('Flagged or overdue')
+    // Grouped, so the OR cannot escape whatever the table's query() constrained.
+    ->query(fn (Builder $query) => $query->where(
+        fn (Builder $inner) => $inner->where('flagged', true)->orWhere('due_at', '<', now()),
+    ))
+```
+
+Oriel deliberately does not wrap that closure for you. Laravel hands a closure passed to `where()` a fresh builder and lifts only its `where` conditions back out, so wrapping would silently drop an `orderBy`, a `join`, or a `select` your closure applies.
+
 ## Adding a select filter
 
 A filter narrows the table to the rows that match a value you choose. A `SelectFilter` offers a fixed set of options and keeps the rows whose column equals the one you pick. You add filters with `filters()`, and a filter button appears above the table with a count of how many are active.
