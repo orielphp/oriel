@@ -68,6 +68,8 @@ abstract class Entry extends Component
 
     protected string|Closure|null $placeholder = null;
 
+    protected bool|Closure $hiddenLabel = false;
+
     /**
      * The name is the essential argument and comes first, Filament-style
      * (TextEntry::make('email')), naming the attribute to read off the record.
@@ -105,6 +107,27 @@ abstract class Entry extends Component
     public function placeholder(string|Closure|null $placeholder): static
     {
         $this->placeholder = $placeholder;
+
+        return $this;
+    }
+
+    /**
+     * Hides the label VISUALLY, keeping it on the wire as the accessible name.
+     * v5-exact in both name and semantics, re-verified against current v5
+     * source rather than inherited: `hiddenLabel(bool|Closure $condition =
+     * true)` lives on the shared Schemas `HasLabel` concern, and its wrapper
+     * emits the label element with `fi-sr-only` rather than omitting it, so a
+     * suppressed label still names its value for assistive technology.
+     *
+     * Its reason for existing is the repeatable: a RepeatableEntry renders its
+     * item schema once per item, labels and all, so without suppression a
+     * two-field repeatable prints both labels on every row. Deliberately
+     * scoped to the entry family for now; v5 also carries it on form fields,
+     * which stays filed rather than half-built.
+     */
+    public function hiddenLabel(bool|Closure $condition = true): static
+    {
+        $this->hiddenLabel = $condition;
 
         return $this;
     }
@@ -156,6 +179,12 @@ abstract class Entry extends Component
         $props = parent::resolveProps();
 
         $props['label'] = $this->getLabel();
+
+        // Omitted until set, per ADR-0002 canonical form: the label itself is
+        // always present, and this flag only says how to draw it.
+        if ((bool) $this->evaluate($this->hiddenLabel)) {
+            $props['hiddenLabel'] = true;
+        }
 
         $props += $this->displayPresentationProps();
         $props += $this->displayInteractionProps();

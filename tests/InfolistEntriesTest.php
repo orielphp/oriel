@@ -237,3 +237,69 @@ it('refuses a copyable colour entry that also links or acts', function () {
 it('still allows a colour entry that links without being copyable', function () {
     expect(ColorEntry::make('colour')->url('/x')->hasCellUrl())->toBeTrue();
 });
+
+// The RepeatableEntry pair, filed 2026-07-26 and closed here.
+//
+// hiddenLabel() is v5's own name for label suppression, re-verified against
+// current v5 source before porting: `hiddenLabel(bool|Closure $condition =
+// true)` on the SHARED Schemas HasLabel concern, and it hides the label
+// VISUALLY (`fi-sr-only`) rather than dropping it, so the accessible name
+// survives. Oriel keeps the label on the wire for exactly that reason and
+// carries the suppression as its own flag, canonically omitted until set.
+it('carries hiddenLabel only once set, and keeps the label on the wire beside it', function () {
+    $bare = entryNode(TextEntry::make('label'), ['label' => 'Draft the brief']);
+    $hidden = entryNode(TextEntry::make('label')->hiddenLabel(), ['label' => 'Draft the brief']);
+    $explicitlyShown = entryNode(TextEntry::make('label')->hiddenLabel(false), ['label' => 'Draft the brief']);
+
+    expect($bare['props'])->not->toHaveKey('hiddenLabel')
+        ->and($hidden['props']['hiddenLabel'])->toBeTrue()
+        ->and($hidden['props']['label'])->toBe('Label')
+        ->and($explicitlyShown['props'])->not->toHaveKey('hiddenLabel');
+});
+
+it('resolves a hiddenLabel closure at serialization like every other prop', function () {
+    $node = entryNode(TextEntry::make('label')->hiddenLabel(fn (): bool => true), ['label' => 'Draft the brief']);
+
+    expect($node['props']['hiddenLabel'])->toBeTrue();
+});
+
+it('suppresses a child entry label per item inside a repeatable', function () {
+    // The filed gap: a repeatable renders its item schema once per item,
+    // labels and all, so a two-field repeatable printed both labels on every
+    // row. The suppression rides the CLONED template, so it reaches each item.
+    $node = entryNode(
+        RepeatableEntry::make('items')->label('Steps')->schema([
+            TextEntry::make('label')->hiddenLabel(),
+            TextEntry::make('state')->hiddenLabel(),
+        ]),
+        ['items' => [['label' => 'One', 'state' => 'Done'], ['label' => 'Two', 'state' => 'Open']]],
+    );
+
+    expect($node['props']['label'])->toBe('Steps');
+
+    foreach ($node['children'] as $group) {
+        foreach ($group['children'] as $child) {
+            expect($child['props']['hiddenLabel'])->toBeTrue()
+                ->and($child['props']['label'])->not->toBeEmpty();
+        }
+    }
+});
+
+it('emits a repeatable placeholder for an empty collection, and drops it once there are items', function () {
+    // The placeholder was already emitted and simply never read by the
+    // renderer, so the PHP half only needs pinning: it survives on an empty
+    // collection, which is the one case the renderer now draws.
+    $empty = entryNode(
+        RepeatableEntry::make('items')->placeholder('No steps yet')->schema([TextEntry::make('label')]),
+        ['items' => []],
+    );
+    $filled = entryNode(
+        RepeatableEntry::make('items')->placeholder('No steps yet')->schema([TextEntry::make('label')]),
+        ['items' => [['label' => 'One']]],
+    );
+
+    expect($empty['props']['placeholder'])->toBe('No steps yet')
+        ->and($empty)->not->toHaveKey('children')
+        ->and($filled['props']['placeholder'])->toBe('No steps yet')
+        ->and($filled['children'])->toHaveCount(1);
+});
