@@ -205,6 +205,71 @@ it('names the whole extended vocabulary when it fails on an unknown status', fun
         ->toThrow(ParityParseException::class, 'the vocabulary is [full, partial, missing, rejected, oriel-only]');
 });
 
+// The achievability vocabulary carried the same conflation the row statuses
+// just shed (2026-07-26): a roadmap row whose real answer is "decided against"
+// had to borrow `partial` or `no`, which read as a gap waiting for bandwidth.
+// The roadmap is elected from these tables, so a decision has to be countable
+// there too, exactly as `rejected` is countable in the inventory.
+
+it('parses a rejected achievability in both roadmap tables', function (): void {
+    $markdown = <<<'MD'
+        # Title
+
+        ## Scorecard
+
+        | Domain | Parity | Headline |
+        | --- | --- | --- |
+        | Things | Partial | h |
+
+        ## Things
+
+        | Feature | Filament v5 | Oriel | Status |
+        | --- | --- | --- | --- |
+        | a | b | rejected: stated inline | rejected |
+
+        ## Achievable x
+
+        | API | Domain | Achievability | Note |
+        | --- | --- | --- | --- |
+        | a | d | rejected | a decision, not a gap |
+
+        ## Technically constrained by SDUI
+
+        | API | Domain | Achievability | Constraint |
+        | --- | --- | --- | --- |
+        | b | d | rejected | also a decision |
+        MD;
+
+    $doc = (new ParityParser)->parse($markdown);
+
+    expect($doc['achievable']['rows'][0]['achievability'])->toBe('rejected')
+        ->and($doc['constrained']['rows'][0]['achievability'])->toBe('rejected');
+
+    // The badge has to be drawn, not just parsed: an unstyled value inherits
+    // whatever the previous class left behind and reads as the wrong colour.
+    $html = (new ParityDashboardRenderer)->render($doc, generatedAt: 'test', sourceSha: 'test');
+
+    expect($html)->toContain('<span class="badge achievability-rejected">rejected</span>')
+        ->and($html)->toContain('.achievability-rejected');
+});
+
+it('names the whole extended achievability vocabulary when it fails on an unknown value', function (): void {
+    // The injected bad value is the guard's proof: extending the vocabulary
+    // consciously (rule 5) means the failure still names the legal set.
+    $markdown = <<<'MD'
+        # Title
+
+        ## Achievable x
+
+        | API | Domain | Achievability | Note |
+        | --- | --- | --- | --- |
+        | a | d | declined | n |
+        MD;
+
+    expect(fn (): array => (new ParityParser)->parse($markdown))
+        ->toThrow(ParityParseException::class, 'the vocabulary is [yes, partial, no, rejected]');
+});
+
 it('renders a status filter button for every status in the vocabulary', function (): void {
     $html = (new ParityDashboardRenderer)->render(parityDoc(), generatedAt: 'test', sourceSha: 'test');
 

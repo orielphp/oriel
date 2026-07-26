@@ -35,7 +35,17 @@ final class ParityParser
 
     public const array SCORECARD_PARITIES = ['Full', 'Strong', 'Partial', 'Missing'];
 
-    public const array ACHIEVABILITIES = ['yes', 'partial', 'no'];
+    /**
+     * `rejected` is the same correction one layer out (2026-07-26). The row
+     * statuses had stopped conflating "not built yet" with "decided against",
+     * while the two roadmap tables still had to spell a decision as `partial`
+     * or `no`, which reads as a gap waiting for bandwidth. The roadmap is
+     * elected from these tables, so a decision has to be countable here too. It
+     * answers a different question from the row status: the status says what
+     * Oriel does today, the achievability says whether the API is worth
+     * electing, and `rejected` is the answer "no, and not because we cannot".
+     */
+    public const array ACHIEVABILITIES = ['yes', 'partial', 'no', 'rejected'];
 
     /**
      * @return array{
