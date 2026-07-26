@@ -340,6 +340,25 @@ final class Table extends Component
             $translations['summary'] = $this->chrome('tables.summary');
         }
 
+        // Columns-layout chrome (ADR-0034 L1). The sort control ships only when
+        // the mode has something to sort, exactly as v5 gates its own on
+        // count($sortableColumns): a layout table with no sortable column emits
+        // no sort strings at all. ADR-0034 originally recorded that v5 offers no
+        // sort affordance here; it does, and the as-built amendment corrects it.
+        if ($this->hasColumnsLayout()) {
+            if ($this->hasSortableColumn()) {
+                $translations['sortBy'] = $this->chrome('tables.sort_by');
+                $translations['sortNone'] = $this->chrome('tables.sort_none');
+                $translations['sortDirection'] = $this->chrome('tables.sort_direction');
+                $translations['sortAscending'] = $this->chrome('tables.sort_ascending');
+                $translations['sortDescending'] = $this->chrome('tables.sort_descending');
+            }
+
+            if ($this->hasCollapsibleContainer()) {
+                $translations['toggleRowDetails'] = $this->chrome('tables.toggle_row_details');
+            }
+        }
+
         // The clipboard chrome (ADR-0034 C1b) rides a copyable() column: the copy
         // trigger's accessible name and the honest failure report for an
         // unavailable clipboard. Absent otherwise, so every other table stays

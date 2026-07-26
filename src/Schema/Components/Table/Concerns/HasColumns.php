@@ -120,6 +120,27 @@ trait HasColumns
             }
         }
 
+        // A row is a MAP keyed by column key, so two columns sharing a key
+        // silently overwrite each other and the loser's formatting vanishes.
+        // That hazard exists in a headed table too, but a header row makes it
+        // obvious (two identical headers); a layout tree hides it completely,
+        // and the tree's whole shape encourages scattering the same field
+        // across containers. Found by exactly this mistake in the playground
+        // demo, where a duplicated created_at replaced "12 minutes ago" with an
+        // absolute timestamp and nothing said so.
+        $seen = [];
+
+        foreach ($this->flatColumns as $column) {
+            if (isset($seen[$column->key])) {
+                throw new InvalidArgumentException(sprintf(
+                    'The column key "%s" is declared twice in this layout tree. A row is keyed by column, so the second declaration would silently replace the first.',
+                    $column->key,
+                ));
+            }
+
+            $seen[$column->key] = true;
+        }
+
         // v5 supports exactly one collapsible container per table: pushColumns()
         // assigns to a single slot, so a second ->collapsible() silently
         // overwrites the first. Oriel refuses the second.
@@ -137,6 +158,35 @@ trait HasColumns
                 count($collapsible),
             ));
         }
+    }
+
+    /**
+     * Whether any column is a permitted sort target. Gates the columns-layout
+     * sort control (ADR-0034 L1), the way v5 gates its own on
+     * count($sortableColumns): the header that normally carries the affordance
+     * does not exist in this mode, so this select pair is the whole of it.
+     */
+    private function hasSortableColumn(): bool
+    {
+        foreach ($this->flatColumns as $column) {
+            if ($column->sortable) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Whether the tree declares the one collapsible container (ADR-0034 L1). */
+    private function hasCollapsibleContainer(): bool
+    {
+        foreach ($this->layoutContainers() as $container) {
+            if ($container->isCollapsible()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Every container in the declared tree, nested ones included. */
