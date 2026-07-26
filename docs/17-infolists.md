@@ -125,7 +125,7 @@ RepeatableEntry::make('checklist.items')
     ]);
 ```
 
-The group label on the repeatable itself takes the same flag. Form fields do not carry `hiddenLabel()` yet, though v5 puts it on the base both families share.
+The group label on the repeatable itself takes the same flag. Form fields carry the same `hiddenLabel()`, from the shared `HasLabel` concern both families sit on: see [Text input](05-forms/02-text-input.md#suppressing-a-label).
 
 ### Arrays
 

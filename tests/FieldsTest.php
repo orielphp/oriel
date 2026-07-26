@@ -151,3 +151,25 @@ it('emits an on toggle default and omits an off one', function () {
         ->and(Toggle::make('notifications')->default(false)->toNode())
         ->toBe(['type' => 'toggle', 'props' => ['name' => 'notifications']]);
 });
+
+// hiddenLabel() ships on the shared Schema\Concerns\HasLabel concern (2026-07-26),
+// so every field inherits it alongside label(). It hides the label VISUALLY, not
+// from the wire: the label is the accessible name, and canonical minimisation
+// omits the flag until set, matching the entry-side precedent in
+// InfolistEntriesTest.php.
+it('carries hiddenLabel only once set, and keeps the label on the wire beside it', function () {
+    $bare = TextInput::make('email')->label('Email')->toNode();
+    $hidden = TextInput::make('email')->label('Email')->hiddenLabel()->toNode();
+    $explicitlyShown = TextInput::make('email')->label('Email')->hiddenLabel(false)->toNode();
+
+    expect($bare['props'])->not->toHaveKey('hiddenLabel')
+        ->and($hidden['props']['hiddenLabel'])->toBeTrue()
+        ->and($hidden['props']['label'])->toBe('Email')
+        ->and($explicitlyShown['props'])->not->toHaveKey('hiddenLabel');
+});
+
+it('resolves a field hiddenLabel closure at serialization like every other prop', function () {
+    $node = TextInput::make('email')->label('Email')->hiddenLabel(fn (): bool => true)->toNode();
+
+    expect($node['props']['hiddenLabel'])->toBeTrue();
+});
