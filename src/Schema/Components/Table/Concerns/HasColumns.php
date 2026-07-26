@@ -63,10 +63,40 @@ trait HasColumns
             $this->flatColumns[] = $column;
         }
 
+        $this->guardUniqueColumnKeys();
         $this->guardLayoutColumns();
         $this->guardFirstColumnIsNotSummarized();
 
         return $this;
+    }
+
+    /**
+     * A row is a MAP keyed by column key, so two columns sharing a key silently
+     * overwrite each other and the loser's formatting vanishes. Found in the
+     * playground demo, where a duplicated created_at replaced "12 minutes ago"
+     * with an absolute timestamp and nothing said so.
+     *
+     * Widened from columns-layout mode to EVERY table (2026-07-26, ADR-0034
+     * amendment). The hazard is identical in a headed table; only its visibility
+     * differs, since a header row shows two identical headers where a layout
+     * tree hides the collision entirely. "Visible if you happen to look" is not
+     * a guarantee, and two rendering modes disagreeing about what is legal is
+     * its own trap.
+     */
+    private function guardUniqueColumnKeys(): void
+    {
+        $seen = [];
+
+        foreach ($this->flatColumns as $column) {
+            if (isset($seen[$column->key])) {
+                throw new InvalidArgumentException(sprintf(
+                    'The column key "%s" is declared twice in this table. A row is keyed by column, so the second declaration would silently replace the first.',
+                    $column->key,
+                ));
+            }
+
+            $seen[$column->key] = true;
+        }
     }
 
     /** Whether the table renders in columns-layout mode (ADR-0034 L1). */
@@ -118,27 +148,6 @@ trait HasColumns
                     $column->key,
                 ));
             }
-        }
-
-        // A row is a MAP keyed by column key, so two columns sharing a key
-        // silently overwrite each other and the loser's formatting vanishes.
-        // That hazard exists in a headed table too, but a header row makes it
-        // obvious (two identical headers); a layout tree hides it completely,
-        // and the tree's whole shape encourages scattering the same field
-        // across containers. Found by exactly this mistake in the playground
-        // demo, where a duplicated created_at replaced "12 minutes ago" with an
-        // absolute timestamp and nothing said so.
-        $seen = [];
-
-        foreach ($this->flatColumns as $column) {
-            if (isset($seen[$column->key])) {
-                throw new InvalidArgumentException(sprintf(
-                    'The column key "%s" is declared twice in this layout tree. A row is keyed by column, so the second declaration would silently replace the first.',
-                    $column->key,
-                ));
-            }
-
-            $seen[$column->key] = true;
         }
 
         // v5 supports exactly one collapsible container per table: pushColumns()
