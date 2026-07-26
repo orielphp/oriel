@@ -323,3 +323,16 @@ it('keeps an editable column working inside a container', function () {
     expect($toggle['type'])->toBe('toggle')
         ->and($toggle['editable']['url'])->toBe('/inbox/{key}/pin');
 });
+
+it('refuses the same column key declared twice anywhere in the tree', function () {
+    // A row is a map keyed by column, so the second declaration would silently
+    // replace the first. A header row makes that visible; a layout tree does
+    // not, and its shape actively encourages scattering one field across
+    // containers.
+    expect(fn () => layoutTable([
+        Split::make([
+            Stack::make([TextColumn::make('title'), TextColumn::make('when')]),
+            Panel::make([TextColumn::make('when')->label('Received at')]),
+        ]),
+    ]))->toThrow(InvalidArgumentException::class, 'The column key "when" is declared twice');
+});

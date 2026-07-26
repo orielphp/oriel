@@ -68,6 +68,22 @@ return [
     'summary' => 'Summary',
     'summary_page' => 'This page',
     'summary_total' => 'Total',
+    // Columns-layout mode (ADR-0034 L1). The sort control is the whole sort
+    // affordance in this mode, because the header that normally carries it does
+    // not exist: v5 renders exactly this pair of selects in its content header,
+    // entangled to the same sort state the header would write. sort_none is the
+    // empty option, meaning the table's own default order rather than "no
+    // order at all".
+    'sort_by' => 'Sort by',
+    'sort_none' => 'Default order',
+    'sort_direction' => 'Direction',
+    'sort_ascending' => 'Ascending',
+    'sort_descending' => 'Descending',
+    // The per-row disclosure for a collapsible layout container. One string
+    // rather than an expand/collapse pair: the control is a real button
+    // carrying aria-expanded, which is what announces the state, and a label
+    // that also flips would say it twice and disagree on the frame between.
+    'toggle_row_details' => 'Details',
     'edit_column_not_editable' => 'The column ":column" is not editable.',
     'edit_value_not_allowed' => 'That value is not one of the available options.',
 ];
