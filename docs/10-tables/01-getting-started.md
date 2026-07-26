@@ -92,7 +92,9 @@ Table::make('notifications')
     ])
 ```
 
-That reads as "unread first, newest within": `read_at` groups the rows, and `created_at` orders them inside each group.
+That reads as "unread first, newest unread first": `read_at` is null for an unread row, and null sorts lowest ascending, so the unread rows lead.
+
+A tiebreaker only breaks a tie, which is worth being precise about. Every unread row ties on `read_at`, so `created_at` orders that whole group. The read rows have distinct `read_at` values, so the primary orders them by when they were read and `created_at` never applies to them. If you want one order across every row, sort by that column alone.
 
 When the reader clicks a header, the clicked column takes the primary slot and every declared pair it did not name stays behind it as a tiebreaker. So sorting the table above by `read_at` descending still lists the newest row first inside each group. A tiebreaker is a property of the table, not of the reader: it has no header control and never appears in the URL, so the `sort` parameter still carries one column.
 
