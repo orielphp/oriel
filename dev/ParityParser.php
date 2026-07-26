@@ -24,7 +24,14 @@ final class ParityParser
 
     private const array CONSTRAINED_HEADER = ['API', 'Domain', 'Achievability', 'Constraint'];
 
-    public const array ROW_STATUSES = ['full', 'partial', 'missing', 'oriel-only'];
+    /**
+     * `rejected` is a DELIBERATE decision not to build, extended into the
+     * vocabulary on 2026-07-26 because `missing` was conflating it with "not
+     * built yet" and the roadmap is elected from these counts. A rejected row
+     * states its reason inline, and its achievability may still be `yes`: the
+     * notification bell is something Oriel could build and has chosen not to.
+     */
+    public const array ROW_STATUSES = ['full', 'partial', 'missing', 'rejected', 'oriel-only'];
 
     public const array SCORECARD_PARITIES = ['Full', 'Strong', 'Partial', 'Missing'];
 

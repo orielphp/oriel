@@ -139,3 +139,76 @@ it('fails loudly when the scorecard disagrees with the domain sections', functio
 
     (new ParityParser)->parse($markdown);
 })->throws(ParityParseException::class, 'must agree');
+
+// The `rejected` status, added to the vocabulary on 2026-07-26 so the inventory
+// stops conflating "not built yet" with "decided against". The counts are what
+// the roadmap is elected from, so the split has to be countable, not prose.
+
+it('parses a rejected row and counts it separately from missing', function (): void {
+    $markdown = <<<'MD'
+        # Title
+
+        ## Scorecard
+
+        | Domain | Parity | Headline |
+        | --- | --- | --- |
+        | Things | Partial | h |
+
+        ## Things
+
+        | Feature | Filament v5 | Oriel | Status |
+        | --- | --- | --- | --- |
+        | a | b | not built yet | missing |
+        | c | d | rejected: a bell needs a shell Oriel does not have | rejected |
+
+        ## Achievable x
+
+        | API | Domain | Achievability | Note |
+        | --- | --- | --- | --- |
+        | a | d | yes | n |
+
+        ## Technically constrained by SDUI
+
+        | API | Domain | Achievability | Constraint |
+        | --- | --- | --- | --- |
+        | a | d | no | c |
+        MD;
+
+    $doc = (new ParityParser)->parse($markdown);
+    $statuses = array_column($doc['domains'][0]['rows'], 'status');
+
+    expect($statuses)->toBe(['missing', 'rejected']);
+
+    // And the rendered scorecard reports the two separately rather than summing
+    // them, which is the whole point of the vocabulary extension.
+    $html = (new ParityDashboardRenderer)->render($doc, generatedAt: 'test', sourceSha: 'test');
+
+    expect($html)->toContain('<td class="count count-missing">1</td>')
+        ->and($html)->toContain('<td class="count count-rejected">1</td>')
+        ->and($html)->toContain('data-status="rejected"');
+});
+
+it('names the whole extended vocabulary when it fails on an unknown status', function (): void {
+    // The guard's message is the thing that makes the vocabulary conscious: a
+    // session that meant to add a status learns the legal set from the failure.
+    $markdown = <<<'MD'
+        # Title
+
+        ## Things
+
+        | Feature | Filament v5 | Oriel | Status |
+        | --- | --- | --- | --- |
+        | a | b | c | declined |
+        MD;
+
+    expect(fn (): array => (new ParityParser)->parse($markdown))
+        ->toThrow(ParityParseException::class, 'the vocabulary is [full, partial, missing, rejected, oriel-only]');
+});
+
+it('renders a status filter button for every status in the vocabulary', function (): void {
+    $html = (new ParityDashboardRenderer)->render(parityDoc(), generatedAt: 'test', sourceSha: 'test');
+
+    foreach (ParityParser::ROW_STATUSES as $status) {
+        expect($html)->toContain(sprintf('data-status="%s"', $status));
+    }
+});
