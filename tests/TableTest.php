@@ -148,3 +148,25 @@ it('falls back to the list position when a record carries no row key', function 
 
     expect(array_column($node['props']['rows'], '_key'))->toBe(['0', '1']);
 });
+
+// Part 0b (2026-07-26, ADR-0034 amendment): the duplicate column key refusal,
+// widened from the layout tree to EVERY table. A row is a map keyed by column
+// key in both rendering modes, so the second declaration silently replaces the
+// first either way. A header row makes the collision visible where a layout
+// tree hides it, which is why layout mode found it first, but "visible if you
+// look" is not a guarantee, and the two modes disagreeing about what is legal
+// is its own trap.
+it('refuses the same column key declared twice in a headed table', function () {
+    expect(fn () => Table::make('members')->columns([
+        TextColumn::make('name'),
+        TextColumn::make('email'),
+        TextColumn::make('name')->label('Nickname'),
+    ]))->toThrow(InvalidArgumentException::class, 'The column key "name" is declared twice');
+});
+
+it('still accepts distinct column keys in a headed table', function () {
+    expect(Table::make('members')->columns([
+        TextColumn::make('name'),
+        TextColumn::make('email'),
+    ])->records([])->toNode()['props']['columns'])->toHaveCount(2);
+});
