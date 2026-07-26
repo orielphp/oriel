@@ -14,3 +14,7 @@ Core's Pest tests validate every fixture against the protocol schema (`tests/Pro
 Parity means structural equality of the parsed JSON, not byte equality, since PHP and JavaScript encoders format differently. Fixtures are stored canonically: PHP `json_encode` with `JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE` and a trailing newline. Canonical form omits empty containers (`props`, `children`, `slots`), which the schema enforces.
 
 Renderer test suites locate this directory via the `ORIEL_FIXTURES_DIR` environment variable, defaulting to `../oriel/fixtures` relative to the renderer repository root.
+
+## What a fixture cannot describe
+
+A fixture is an envelope (or one node from one), so anything that travels beside the envelope rather than inside it is out of reach. Regions (ADR-0039) are the case in point: `pages/page-with-region.json` pins the `region` placeholder node exactly as a page serializes it, but the region's own content travels in a sibling Inertia prop (`regions.<name>`), which is not part of any envelope and therefore not part of any fixture. That payload is pinned by unit tests in core and by a feature test in the playground instead. Do not invent a second artifact kind here to cover it.

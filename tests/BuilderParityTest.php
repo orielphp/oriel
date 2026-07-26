@@ -38,6 +38,7 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Infolist;
+use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
@@ -483,6 +484,30 @@ function fixtureBuilders(): array
                         nestedTasksTable(),
                     ]),
                 ]),
+        ),
+        // ADR-0039: the region PLACEHOLDER in situ. What this fixture can pin is
+        // the node a page serializes where a region's content belongs; what it
+        // cannot pin is that content, which travels in the sibling `regions`
+        // prop and is therefore outside every envelope (see fixtures/README.md).
+        // The declared name is passed to Envelope::make() exactly as Page does,
+        // so the placement guard runs here too: drop 'tasks' from that list and
+        // this fixture stops building.
+        'pages/page-with-region.json' => fn (): Envelope => Envelope::make(
+            Stack::make()
+                ->gap(6)
+                ->schema([
+                    Heading::make('Apollo')->level(1),
+                    Form::make('/oriel-projects/1')
+                        ->method('put')
+                        ->submitLabel('Save changes')
+                        ->schema([
+                            TextInput::make('name')->label('Name')->default('Apollo')->required(),
+                        ]),
+                    Section::make('Tasks')->schema([
+                        Region::make('tasks'),
+                    ]),
+                ]),
+            ['tasks'],
         ),
     ];
 }

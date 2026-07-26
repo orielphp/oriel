@@ -1,0 +1,51 @@
+{
+    "protocol": 1,
+    "schema": {
+        "type": "stack",
+        "props": {
+            "gap": 6
+        },
+        "children": [
+            {
+                "type": "heading",
+                "props": {
+                    "level": 1,
+                    "content": "Apollo"
+                }
+            },
+            {
+                "type": "form",
+                "props": {
+                    "action": "/oriel-projects/1",
+                    "method": "put",
+                    "submitLabel": "Save changes"
+                },
+                "children": [
+                    {
+                        "type": "text-input",
+                        "props": {
+                            "name": "name",
+                            "label": "Name",
+                            "default": "Apollo",
+                            "required": true
+                        }
+                    }
+                ]
+            },
+            {
+                "type": "section",
+                "props": {
+                    "heading": "Tasks"
+                },
+                "children": [
+                    {
+                        "type": "region",
+                        "props": {
+                            "name": "tasks"
+                        }
+                    }
+                ]
+            }
+        ]
+    }
+}

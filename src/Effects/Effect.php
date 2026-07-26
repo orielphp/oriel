@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Effects;
 
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Region;
 
 /**
  * A one-shot client transition raised while handling a request (ADR-0018). Like
@@ -51,6 +52,35 @@ final class Effect
     public static function closeAllModals(): self
     {
         return new self('close-all-modals');
+    }
+
+    /**
+     * Reloads one region and nothing else (ADR-0039 R5), as a partial visit
+     * scoped to `regions.<name>`. It never navigates: the URL, the history
+     * entry, the scroll position, and every other prop are left alone, so a
+     * dirty form elsewhere on the page is not disturbed.
+     *
+     * Deferred twice before this (ADR-0018 D5, ADR-0021 D6) on reasoning that
+     * held at the time: every effect arrived through a visit that already
+     * carried fresh props, so a refresh directive was redundant. What changed is
+     * not the effects channel but the substrate: an ADR-0033 cell edit does not
+     * navigate at all, so nothing outside the edited cell refreshes, and a
+     * region is the first thing narrow enough to refresh cheaply.
+     *
+     * The name is validated for SHAPE here, not against the page's region map.
+     * An effect is raised from a request handler, which has no Page instance to
+     * ask, so the map check is not available at this call site; the canonical
+     * fix is to pass an identity rather than a literal
+     * (`Effect::refresh(TasksRelationManager::getQueryStringIdentifier())`),
+     * which cannot be misspelled. The client dev-warns and no-ops on a name the
+     * current page does not declare, keeping the ADR-0018 unknown-effect
+     * tolerance: an effect may legitimately outlive the page shape that raised it.
+     */
+    public static function refresh(string $region): self
+    {
+        Region::assertValidName($region);
+
+        return new self('refresh', ['region' => $region]);
     }
 
     public function id(string $id): self
