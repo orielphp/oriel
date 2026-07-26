@@ -116,6 +116,16 @@ it('emits non-default action props', function () {
     ]);
 });
 
+// hiddenLabel() is a Schema\Concerns\HasLabel setter (2026-07-26), but the
+// renderer draws an action's button from its label and Action has no icon()
+// API at all to fall back on, so suppressing the label would leave an
+// invisible control. Refused rather than silently accepted; the positive
+// control for the trait's field-side behaviour lives in
+// FieldsTest.php:160-174.
+it('rejects hiddenLabel on an action, since it would render an invisible button', function () {
+    Action::make('Save')->hiddenLabel();
+})->throws(InvalidArgumentException::class, 'icon');
+
 it('rejects an action that sets both url and action, url first', function () {
     Action::make('x')->url('/a')->action('/b');
 })->throws(InvalidArgumentException::class);

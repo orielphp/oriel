@@ -39,6 +39,12 @@ it('rejects url() on a bulk action, since a selection cannot navigate', function
     BulkAction::make('Deactivate selected')->url('/users');
 })->throws(InvalidArgumentException::class, 'cannot navigate with url()');
 
+// BulkAction adds no override of its own: this pins that Action's hiddenLabel
+// refusal is inherited rather than silently bypassed by the subclass.
+it('rejects hiddenLabel on a bulk action too, inherited from Action', function () {
+    BulkAction::make('Deactivate selected')->hiddenLabel();
+})->throws(InvalidArgumentException::class, 'icon');
+
 it('serializes a bulk action with a form modal schema (ADR-0026 D1)', function () {
     $node = BulkAction::make('Change role')
         ->action('/members/change-role')

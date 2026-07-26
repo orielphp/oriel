@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components;
 
+use Closure;
+use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
@@ -29,6 +31,17 @@ final class Fieldset extends Component
         $fieldset->configure();
 
         return $fieldset;
+    }
+
+    /**
+     * Refused: a fieldset's label IS the visible grouping affordance, unlike
+     * a form field's label which sits beside its own control. Suppressing it
+     * server side while the renderer keeps drawing it regardless would put
+     * the wire and the render out of step with each other.
+     */
+    public function hiddenLabel(bool|Closure $condition = true): static
+    {
+        throw new InvalidArgumentException('hiddenLabel() has no renderer support on a fieldset: its label is the visible grouping affordance, and the renderer keeps drawing it regardless, so suppressing it server side would put the wire and the render out of step.');
     }
 
     protected function columnsWireDefault(): int

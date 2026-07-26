@@ -68,6 +68,18 @@ final class Tab extends Component
     }
 
     /**
+     * Refused: the tab strip's label is the tab's only accessible name in the
+     * renderer today. Tab does carry icon(), unlike Action and ActionGroup,
+     * so an icon-only tab is not a missing API problem here, it is a missing
+     * reader: the renderer would have to read this flag to stop announcing
+     * the label and fall back to the icon, and it does not do that yet.
+     */
+    public function hiddenLabel(bool|Closure $condition = true): static
+    {
+        throw new InvalidArgumentException('hiddenLabel() has no renderer support on a tab: the tab strip\'s label is the tab\'s only accessible name today. Rendering an icon-only tab from this flag needs the renderer to read hiddenLabel, which it does not yet.');
+    }
+
+    /**
      * A count or short status beside the label. Filament accepts int and float
      * here and casts to string; the wire carries the cast value so the renderer
      * never formats numbers.

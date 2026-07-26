@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components;
 
+use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
@@ -136,6 +137,17 @@ final class ActionGroup extends Component
         }
 
         return false;
+    }
+
+    /**
+     * Refused: the trigger is drawn from label() alone, and an action group
+     * has no icon() API either, so suppressing the label would leave an
+     * invisible trigger with nothing to render in its place. Same cause as
+     * Action's refusal, since the group's trigger is itself a button.
+     */
+    public function hiddenLabel(bool|Closure $condition = true): static
+    {
+        throw new InvalidArgumentException('hiddenLabel() has no renderer support on an action group: its trigger is drawn from label() and an action group has no icon() API either, so hiding the label would leave an invisible trigger. An icon surface on the action vocabulary has to land first.');
     }
 
     /**

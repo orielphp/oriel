@@ -34,6 +34,13 @@ it('renders a visible text trigger through label while keeping the trigger bag',
         ->and($node['props']['translations'])->toBe(['openMenu' => 'Open menu']);
 });
 
+// hiddenLabel() reaches ActionGroup through the shared HasLabel concern, but
+// its trigger is drawn from label() and an action group has no icon() API
+// either, so suppressing the label would leave an invisible trigger.
+it('rejects hiddenLabel on an action group, since its trigger has no icon to fall back on', function () {
+    ActionGroup::make([Action::make('A')->action('/a')])->hiddenLabel();
+})->throws(InvalidArgumentException::class, 'icon');
+
 it('names a section header with label and suppresses the section trigger bag', function () {
     $node = ActionGroup::make([
         Action::make('A')->action('/a'),
