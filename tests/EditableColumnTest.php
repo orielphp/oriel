@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Schema\Columns\Column;
+use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
 use Oriel\Oriel\Schema\Columns\SelectColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -336,4 +337,19 @@ it('resolves record-link eligibility so no cell can nest inside the row anchor',
         // A non-text DISPLAY column stays eligible: an image inside an anchor
         // is valid HTML, and ADR-0017 D5's amendment relies on that fallback.
         ->and(ImageColumn::make('avatar')->isRecordLinkEligible())->toBeTrue();
+});
+
+it('runs the copyable disqualifier from the base for every column type', function (): void {
+    // The copyable rule moved onto the shared display concern, so the base asks
+    // it of EVERY column rather than one type overriding the predicate. These
+    // types never declared a guard: they answer false and are untouched, which
+    // is the positive control that the move stayed additive.
+    expect(TextColumn::make('plain')->isRecordLinkEligible())->toBeTrue()
+        ->and(ImageColumn::make('avatar')->isRecordLinkEligible())->toBeTrue()
+        ->and(IconColumn::make('done')->isRecordLinkEligible())->toBeTrue()
+        // ...and none of them refuses a url(), because the copyable half of the
+        // shared guard cannot fire for a type that is not a copy target.
+        ->and(TextColumn::make('t')->url('/d')->hasCellUrl())->toBeTrue()
+        ->and(ImageColumn::make('a')->url('/d')->hasCellUrl())->toBeTrue()
+        ->and(IconColumn::make('i')->url('/d')->hasCellUrl())->toBeTrue();
 });

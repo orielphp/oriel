@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Concerns\Display;
 
 use Closure;
-use InvalidArgumentException;
 
 /**
  * Rendering a value as a colour swatch (ADR-0034 C1, extracted by ADR-0036 E1),
@@ -34,10 +33,10 @@ use InvalidArgumentException;
  * unconditionally.
  *
  * copyable()/copyMessage() are display concerns too (a Column and an Entry can
- * each be the click target that copies a colour to the clipboard); the guard
- * that keeps a copyable swatch from also carrying a url() or action() stays on
- * whichever base class declares guardExclusiveCellBehaviour(), so this trait
- * calls it polymorphically rather than owning the rule itself.
+ * each be the click target that copies a colour to the clipboard). The rule
+ * that a copyable element is interactive, and so may neither carry url()/action()
+ * nor sit inside a row anchor, is NOT owned here: it lives once in
+ * HasDisplayInteraction, and this trait opts in by answering isCopyableDisplay().
  */
 trait HasColorSwatchDisplay
 {
@@ -133,31 +132,13 @@ trait HasColorSwatchDisplay
     }
 
     /**
-     * A copyable swatch IS a button, so wrapping it in a link or another action
-     * nests two interactive controls (ADR-0034 C1b). The rule is about the
-     * swatch's own click target, NOT about a table's row anchor, so it holds
-     * identically for an entry: shared here rather than left on ColorColumn,
-     * where an entry would silently have escaped it.
+     * A copyable swatch IS a click target. Answering true here is the ONLY
+     * thing this type does to earn both halves of the rule: the construction
+     * refusal in HasDisplayInteraction, and the row-anchor exclusion in
+     * Column::isRecordLinkEligible.
      */
-    protected function guardCopyableIsNotAlsoClickable(): void
+    protected function isCopyableDisplay(): bool
     {
-        if ((bool) $this->evaluate($this->copyable) && ($this->hasCellUrl() || $this->hasCellAction())) {
-            throw new InvalidArgumentException(sprintf(
-                'The %s "%s" is copyable and also sets url() or action(); a copyable swatch is already the %s\'s click target.',
-                $this->selfInjectionName(),
-                $this->stateKey(),
-                $this->copyTargetNoun(),
-            ));
-        }
-    }
-
-    /**
-     * What the swatch's click already belongs to, for the refusal message. A
-     * column says "cell", which is the wording that shipped and that its suite
-     * pins; anything else names itself.
-     */
-    protected function copyTargetNoun(): string
-    {
-        return $this->selfInjectionName();
+        return (bool) $this->evaluate($this->copyable);
     }
 }

@@ -12,10 +12,9 @@ use Oriel\Oriel\Schema\Concerns\Display\HasColorSwatchDisplay;
  * accessible-name and copy rules both types follow.
  *
  * The cell is always structured: `{ value, label }` (ADR-0024 D2). An entry has
- * no row anchor, so unlike ColorColumn there is no isRecordLinkEligible() to
- * widen here. The copyable-versus-clickable refusal DOES apply though: it
- * guards against nesting two interactive controls in one swatch, which has
- * nothing to do with a row anchor.
+ * no row anchor, so the anchor half of the copyable rule is inert here; the
+ * construction refusal still applies, and both halves come from
+ * HasDisplayInteraction rather than being restated on this type.
  */
 final class ColorEntry extends Entry
 {
@@ -24,12 +23,6 @@ final class ColorEntry extends Entry
     protected function type(): string
     {
         return 'color-entry';
-    }
-
-    protected function guardExclusiveCellBehaviour(): void
-    {
-        parent::guardExclusiveCellBehaviour();
-        $this->guardCopyableIsNotAlsoClickable();
     }
 
     /**

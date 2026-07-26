@@ -210,7 +210,10 @@ abstract class Column
      */
     public function isRecordLinkEligible(): bool
     {
-        return ! $this->hasCellUrl() && ! $this->hasCellAction() && ! $this instanceof Editable;
+        return ! $this->hasCellUrl()
+            && ! $this->hasCellAction()
+            && ! $this->isCopyableDisplay()
+            && ! $this instanceof Editable;
     }
 
     /**
