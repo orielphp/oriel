@@ -22,6 +22,18 @@ TextInput::make('email')
     ->label('Email address')
 ```
 
+## Suppressing a label
+
+`hiddenLabel()` hides a field's label visually while keeping it on the wire as the accessible name, matching the entry-side flag documented in [Infolists](../17-infolists.md#suppressing-a-label). It ships on the same shared `HasLabel` concern `label()` does, so every field type carries it, not just text input.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+TextInput::make('email')
+    ->label('Email address')
+    ->hiddenLabel()
+```
+
 ## Adding placeholder text
 
 `placeholder()` sets the greyed out hint shown inside an empty field.
