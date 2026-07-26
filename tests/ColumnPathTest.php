@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Casts\AsArrayObject;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Schema\Blueprint;
@@ -43,6 +44,28 @@ class PathOwner extends Model
     public $timestamps = false;
 }
 
+/**
+ * The jsonPath() case (ADR-0038 Q3): a JSON column behind a CLASS cast, which
+ * `Model::hasCast()` compares by class string and so can never match against a
+ * list of cast names.
+ */
+class CastEnvelope extends Model
+{
+    protected $table = 'cast_envelopes';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    /** @var array<string, string> */
+    protected $casts = ['payload' => AsArrayObject::class];
+
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(PathOwner::class, 'owner_id');
+    }
+}
+
 beforeEach(function () {
     Schema::create('path_owners', function (Blueprint $table): void {
         $table->id();
@@ -57,6 +80,17 @@ beforeEach(function () {
 
     PathOwner::insert([['id' => 1, 'name' => 'Ada']]);
 
+    Schema::create('cast_envelopes', function (Blueprint $table): void {
+        $table->id();
+        $table->foreignId('owner_id')->nullable();
+        $table->text('payload');
+    });
+
+    CastEnvelope::insert([
+        ['id' => 1, 'owner_id' => 1, 'payload' => json_encode(['title' => 'Backup finished'])],
+        ['id' => 2, 'owner_id' => null, 'payload' => json_encode(['title' => 'Adapter drift'])],
+    ]);
+
     PathEnvelope::insert([
         ['id' => 1, 'owner_id' => 1, 'data' => json_encode(['title' => 'Backup finished', 'meta' => ['status' => 'success']])],
         ['id' => 2, 'owner_id' => 1, 'data' => json_encode(['title' => 'Adapter drift', 'meta' => ['status' => 'warning']])],
@@ -65,6 +99,7 @@ beforeEach(function () {
 });
 
 afterEach(function () {
+    Schema::dropIfExists('cast_envelopes');
     Schema::dropIfExists('path_envelopes');
     Schema::dropIfExists('path_owners');
 });
@@ -180,6 +215,94 @@ it('keeps refusing to summarize any path, through the guard that already existed
     // AggregateExpression::identifier() anticipated "a dotted relation path" by
     // name, and it still owns this: summaries compose SQL rather than binding
     // it, and a JSON aggregate answers differently per driver.
+    expect(fn () => pathRows($table))
+        ->toThrow(InvalidArgumentException::class, 'must be a plain identifier');
+});
+
+// jsonPath() (ADR-0038 Q3): contract over sniffing. The inference above reads
+// the head's cast, and Laravel's own cast machinery cannot answer for a class
+// cast: isJsonCastable() matches nine literal names, and getCastType() returns
+// the raw class string for anything Castable, so AsArrayObject, AsCollection,
+// and every application cast are invisible to it. A false refusal was the
+// result, and no widening of the name list could ever have fixed it.
+
+it('compiles a declared jsonPath for a cast the inference cannot recognise', function () {
+    $request = Request::create('/casts', 'GET', ['sort' => 'payload.title']);
+
+    $rows = pathRows(
+        Table::make('casts')
+            ->query(CastEnvelope::query())
+            ->columns([TextColumn::make('payload.title')->jsonPath()->sortable()]),
+        $request,
+    );
+
+    // Sorted by the EXTRACTED title rather than by id, which is only possible if
+    // the arrow form reached json_extract despite the AsArrayObject cast.
+    expect(array_column($rows, 'payload.title'))->toBe(['Adapter drift', 'Backup finished']);
+});
+
+it('searches a declared jsonPath the same way it sorts one', function () {
+    $request = Request::create('/casts', 'GET', ['search' => 'drift']);
+
+    $rows = pathRows(
+        Table::make('casts')
+            ->query(CastEnvelope::query())
+            ->columns([TextColumn::make('payload.title')->jsonPath()->searchable()]),
+        $request,
+    );
+
+    expect(array_column($rows, 'payload.title'))->toBe(['Adapter drift']);
+});
+
+it('refuses a path the model does not cast, and names jsonPath as the way to say so', function () {
+    // The refusal stays the default, so nothing that works today changes. What
+    // changes is that the message now names the escape hatch instead of telling
+    // an author with a legitimate JSON column to go sort something else.
+    $table = Table::make('casts')
+        ->query(CastEnvelope::query())
+        ->columns([TextColumn::make('payload.title')->sortable()]);
+
+    expect(fn () => pathRows($table))
+        ->toThrow(InvalidArgumentException::class, 'jsonPath()');
+});
+
+it('does not let jsonPath relax the relation-path refusal', function () {
+    // A relation path needs a join strategy, which stays refused: declaring the
+    // head JSON-backed is a claim about a cast, and it cannot make `owner` a
+    // column. Refusing on the declaration is the point, because compiling
+    // `owner->name` would reach the driver as valid SQL over a column that does
+    // not exist.
+    $table = Table::make('casts')
+        ->query(CastEnvelope::query())
+        ->columns([TextColumn::make('owner.name')->jsonPath()->sortable()]);
+
+    expect(fn () => pathRows($table))
+        ->toThrow(InvalidArgumentException::class, 'is a relation');
+});
+
+it('refuses jsonPath on a key that carries no path at all', function () {
+    // Nothing to compile: the flag would be a no-op, and a silent no-op on a
+    // security-adjacent query surface is worse than a loud construction failure.
+    expect(fn (): TextColumn => TextColumn::make('id')->jsonPath())
+        ->toThrow(InvalidArgumentException::class, 'has no path');
+});
+
+it('keeps jsonPath off the wire, since only the query cares', function () {
+    expect(TextColumn::make('payload.title')->jsonPath()->sortable()->toArray())
+        ->toBe(['key' => 'payload.title', 'label' => 'Payload', 'sortable' => true]);
+});
+
+it('does not let jsonPath relax the summarizer refusal either', function () {
+    $table = Table::make('casts')
+        ->query(CastEnvelope::query())
+        ->columns([
+            TextColumn::make('id'),
+            TextColumn::make('payload.title')->jsonPath()->summarize(Sum::make()),
+        ]);
+
+    // Aggregating a JSON-extracted value answers differently per driver
+    // (SQLite's json_extract returns the raw value where MySQL's is wrapped in
+    // json_unquote), so it stays refused rather than guessed at.
     expect(fn () => pathRows($table))
         ->toThrow(InvalidArgumentException::class, 'must be a plain identifier');
 });

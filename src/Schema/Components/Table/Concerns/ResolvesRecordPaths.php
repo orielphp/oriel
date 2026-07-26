@@ -96,8 +96,12 @@ trait ResolvesRecordPaths
     }
 
     /**
-     * The one rule: a path is queryable when its head is a JSON-cast attribute
-     * on the query model.
+     * A path is queryable when its head is a JSON-cast attribute on the query
+     * model, or when the column DECLARES the head JSON-backed through
+     * jsonPath() (ADR-0038 Q3). The declaration answers the cast question only:
+     * a relation stays refused either way, because it needs a join rather than a
+     * JSON path, and compiling `owner->name` would reach the driver as perfectly
+     * valid SQL over a column that does not exist.
      */
     private function assertPathIsQueryable(string $key): void
     {
@@ -109,15 +113,49 @@ trait ResolvesRecordPaths
 
         $head = strtok($key, '.');
 
-        if (is_string($head) && $model->hasCast($head, self::JSON_CAST_TYPES)) {
+        if (! is_string($head)) {
+            return;
+        }
+
+        if ($this->columnDeclaresJsonPath($key)) {
+            if ($model->isRelation($head)) {
+                throw new InvalidArgumentException(sprintf(
+                    'The column [%s] declares jsonPath(), but [%s] is a relation on %s rather than a JSON column. A relation path needs a join strategy, so it stays display only: sort or search a column on this table instead.',
+                    $key,
+                    $head,
+                    $model::class,
+                ));
+            }
+
+            return;
+        }
+
+        if ($model->hasCast($head, self::JSON_CAST_TYPES)) {
             return;
         }
 
         throw new InvalidArgumentException(sprintf(
-            'The column [%s] is a path over [%s], which %s does not cast as JSON, so it can be displayed but not sorted or searched. Sort or search a real column instead.',
+            'The column [%s] is a path over [%s], which %s does not cast as JSON, so it can be displayed but not sorted or searched. If [%s] really is JSON behind a cast class, which hasCast() cannot see, declare it with jsonPath(); otherwise sort or search a real column instead.',
             $key,
             (string) $head,
             $model::class,
+            (string) $head,
         ));
+    }
+
+    /**
+     * Whether the column carrying this key declared its head JSON-backed. Keyed
+     * by the column rather than by the table, so one table can hold a declared
+     * path beside an inferred one.
+     */
+    private function columnDeclaresJsonPath(string $key): bool
+    {
+        foreach ($this->flatColumns as $column) {
+            if ($column->key === $key && $column->jsonPath) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
