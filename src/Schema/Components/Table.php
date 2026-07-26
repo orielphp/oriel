@@ -20,6 +20,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasEditableColumns;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasEmptyState;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasFilters;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasQuery;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasQueryStringIdentifier;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordActions;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordUrl;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasSummaries;
@@ -61,6 +62,7 @@ final class Table extends Component
     use HasEmptyState;
     use HasFilters;
     use HasQuery;
+    use HasQueryStringIdentifier;
     use HasRecordActions;
     use HasRecordUrl;
     use HasSummaries;
@@ -145,6 +147,14 @@ final class Table extends Component
                 $this->columns,
             ),
         ];
+
+        // The query string identity (ADR-0037 T1), omitted when unset so an
+        // unnamespaced table's node stays byte-identical. Its presence is what
+        // tells the client to namespace its writes; its absence is what keeps
+        // every table shipped before this reading and writing bare keys.
+        if ($this->queryStringIdentifier !== null) {
+            $props['queryStringIdentifier'] = $this->queryStringIdentifier;
+        }
 
         // Columns-layout mode (ADR-0034 L1). A second rendering mode rather than
         // an additive shape, so the renderer is told once at table level and
@@ -450,10 +460,12 @@ final class Table extends Component
             return null;
         }
 
-        $query = clone $this->query;
-        $query = $this->applySearch($query, $this->resolveSearchTerm($request));
+        $state = $this->tableState($request);
 
-        return $this->applyFilters($query, $this->resolveFilters($request));
+        $query = clone $this->query;
+        $query = $this->applySearch($query, $this->resolveSearchTerm($state));
+
+        return $this->applyFilters($query, $this->resolveFilters($state));
     }
 
     /**
@@ -496,8 +508,9 @@ final class Table extends Component
     private function matchingRecordKeys(Request $request): array
     {
         $records = $this->records ?? [];
-        $term = $this->resolveSearchTerm($request);
-        $filters = $this->resolveFilters($request);
+        $state = $this->tableState($request);
+        $term = $this->resolveSearchTerm($state);
+        $filters = $this->resolveFilters($state);
 
         $keys = [];
 
@@ -638,17 +651,19 @@ final class Table extends Component
             throw new InvalidArgumentException('A table needs a data source: call query() or records().');
         }
 
-        $search = $this->resolveSearchTerm($request);
-        $filters = $this->resolveFilters($request);
+        $state = $this->tableState($request);
 
-        $sort = $this->resolveSort($request);
+        $search = $this->resolveSearchTerm($state);
+        $filters = $this->resolveFilters($state);
+
+        $sort = $this->resolveSort($state);
 
         if ($sort !== null) {
             $query->orderBy($this->qualifyPathForQuery($sort['column']), $sort['direction'] === 'desc' ? 'desc' : 'asc');
         }
 
-        $perPage = $this->resolvePerPage($request);
-        $page = max(1, $request->integer('page', 1));
+        $perPage = $this->resolvePerPage($state);
+        $page = $this->resolvePage($state);
 
         // Snapshot the sorted, unpaginated builder BEFORE paginating. Eloquent's
         // paginate() calls forPage() on the same instance rather than a clone, so
@@ -656,10 +671,12 @@ final class Table extends Component
         // then would report the page window everywhere the total was asked for.
         $summaryQuery = clone $query;
 
-        $paginator = $query->paginate(perPage: $perPage, pageName: 'page', page: $page);
+        $pageName = $this->pageParameterName();
+
+        $paginator = $query->paginate(perPage: $perPage, pageName: $pageName, page: $page);
 
         if ($page > $paginator->lastPage()) {
-            $paginator = $query->paginate(perPage: $perPage, pageName: 'page', page: $paginator->lastPage());
+            $paginator = $query->paginate(perPage: $perPage, pageName: $pageName, page: $paginator->lastPage());
         }
 
         $rows = array_values(array_map($this->serializeModelRow(...), $paginator->items()));
