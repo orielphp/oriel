@@ -98,6 +98,35 @@ use Oriel\Oriel\Schema\Entries\TextEntry;
 TextEntry::make('description')->placeholder('No description yet');
 ```
 
+A `RepeatableEntry` has no scalar value of its own, so its blank state is a collection that expanded to nothing. Its `placeholder()` renders there, in place of the item list.
+
+```php
+use Oriel\Oriel\Schema\Entries\RepeatableEntry;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+RepeatableEntry::make('checklist.items')
+    ->placeholder('No steps yet')
+    ->schema([TextEntry::make('label')]);
+```
+
+### Suppressing a label
+
+`hiddenLabel()` hides an entry's label visually while keeping it on the wire as the accessible name, which is what Filament v5 does (its wrapper still emits the label element, marked screen-reader-only). It exists for the repeatable: a `RepeatableEntry` renders its item schema once per item, labels included, so a two-field repeatable would otherwise print both labels on every row.
+
+```php
+use Oriel\Oriel\Schema\Entries\RepeatableEntry;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+RepeatableEntry::make('checklist.items')
+    ->label('Steps')
+    ->schema([
+        TextEntry::make('label')->hiddenLabel(),
+        TextEntry::make('state')->hiddenLabel()->badge(),
+    ]);
+```
+
+The group label on the repeatable itself takes the same flag. Form fields do not carry `hiddenLabel()` yet, though v5 puts it on the base both families share.
+
 ### Arrays
 
 An array value can render as separate lines or as a bulleted list, and can be truncated with an optional expander.
