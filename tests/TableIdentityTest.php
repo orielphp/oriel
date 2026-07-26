@@ -7,7 +7,10 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
@@ -233,4 +236,81 @@ it('keeps the whitelist under a namespace', function () {
 
     expect($props)->not->toHaveKey('sort')
         ->and(appliedStatus($props))->toBeNull();
+});
+
+// THE COLLISION GUARD (ADR-0037 amendment, 2026-07-26). ADR-0037 recorded this
+// as unguardable because "the server never sees a page as a unit"; that is
+// wrong for every table that reaches a browser, because a Page assembles
+// content() into ONE Envelope and Envelope::toArray() walks the whole tree. Two
+// identity-less tables in one envelope silently share every query string key,
+// so paging one pages the other.
+
+function collidingTable(string $id, ?string $identifier = null): Table
+{
+    $table = Table::make($id)->query(IdentityTask::query())->columns([TextColumn::make('title')->sortable()]);
+
+    return $identifier === null ? $table : $table->queryStringIdentifier($identifier);
+}
+
+it('refuses two identity-less tables in one envelope, naming both', function () {
+    $envelope = Envelope::make(Stack::make()->schema([
+        collidingTable('projects'),
+        collidingTable('tasks'),
+    ]));
+
+    expect(fn (): array => $envelope->toArray())
+        ->toThrow(LogicException::class, '"projects" and "tasks"');
+});
+
+it('finds a colliding table at any depth, and names every one of them', function () {
+    // The walk must reach through containers and named slots alike, since a
+    // relation table's natural home is a Section or a Tab.
+    $envelope = Envelope::make(Stack::make()->schema([
+        collidingTable('projects'),
+        Section::make('Tasks')->schema([collidingTable('tasks')]),
+        Section::make('Notes')->slot('footer', [collidingTable('notes')]),
+    ]));
+
+    expect(fn (): array => $envelope->toArray())
+        ->toThrow(LogicException::class, '"projects", "tasks" and "notes"');
+});
+
+it('allows one identity-less table beside an identified one', function () {
+    // The shipped ADR-0037 shape: the parent table stays bare so every existing
+    // bookmark keeps working, and the nested one is namespaced.
+    $envelope = Envelope::make(Stack::make()->schema([
+        collidingTable('projects'),
+        collidingTable('tasks', 'tasks'),
+    ]));
+
+    expect($envelope->toArray()['schema']['children'])->toHaveCount(2);
+});
+
+it('allows two identified tables', function () {
+    $envelope = Envelope::make(Stack::make()->schema([
+        collidingTable('projects', 'projects'),
+        collidingTable('tasks', 'tasks'),
+    ]));
+
+    expect($envelope->toArray()['schema']['children'])->toHaveCount(2);
+});
+
+it('ignores a table the envelope never serializes', function () {
+    // Visibility runs BEFORE the guard by construction (it walks the produced
+    // nodes, not the builders), so a hidden second table cannot collide with
+    // the rendered one: it is not on the wire to collide.
+    $envelope = Envelope::make(Stack::make()->schema([
+        collidingTable('projects'),
+        collidingTable('tasks')->hidden(),
+    ]));
+
+    expect($envelope->toArray()['schema']['children'])->toHaveCount(1);
+});
+
+it('leaves a table serialized outside an envelope entirely alone', function () {
+    // The positive control for the guard's honest limit: the check is
+    // envelope-level, so a bare toNode() (or two of them, in two separate
+    // Inertia props) is unaffected. Stated rather than claimed as coverage.
+    expect(collidingTable('projects')->toNode()['props']['id'])->toBe('projects')
+        ->and(collidingTable('tasks')->toNode()['props']['id'])->toBe('tasks');
 });
