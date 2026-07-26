@@ -20,6 +20,14 @@ Use the context7 MCP first for library documentation (Filament, shadcn-vue, reka
 
 (Rules 2 CLI-vendoring and 3 visual self-verify live in the renderer and playground repos; they do not apply here.)
 
+## Doctrine (2026-07-26)
+
+Three lines that generalise corrections earlier sessions paid for. They bind the same way the standing rules do.
+
+- **Parity is the floor, not the ceiling.** Mirror Filament v5's behaviour and naming wherever an equivalent exists, but omit its inert controls and fix its accessibility defects, and record each departure as a deliberate divergence in the ADR and in the parity row. Precedents: the DatePicker trigger carries the accessible name v5's trigger lacks, v5's dead column manager trigger was not reproduced, and the select all checkbox carries the label v5 leaves bare.
+- **A suppression assertion needs a positive control.** "X is absent" passes just as happily when X is merely broken, so every assertion that something does not appear ships beside one that asserts it does appear under the conditions that should produce it.
+- **Research decays, decisions keep.** An ADR's verified claims about Filament v5 were verified on the day they were written. A session executing against one of them re-verifies it against current v5 source and corrects the record in a dated amendment, rather than inheriting it.
+
 ## Checkpoint protocol and breaking changes (2026-07-17, protocol v3)
 
 Group design decisions that need the maintainer by dependency and resolve them in rounds. Open the checkpoint with the round plan (how many rounds, which decisions in each) so the full decision surface is visible up front. Within a round, batch every decision that does not depend on an unanswered one; across rounds, ask serially and adapt each later round to the earlier verdicts. Each decision is a question with two or three labelled options, a one line trade off each, and a recommendation to elect. A sub question a verdict leaves open is restated once next round, then defaulted to the recommendation and recorded in the ADR. Additive stays the default before 1.0; a superior conflicting design is presented as a labelled BREAKING option (what breaks, migration cost, ADR plan) with Filament v5 shape as the tiebreaker, never executed silently. Full policy in `docs/adr/0016-internal-architecture-conventions.md` (amendment 2026-07-17, protocol v3).
