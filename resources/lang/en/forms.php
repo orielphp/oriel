@@ -24,4 +24,5 @@ return [
     'wizard_next' => 'Next',
     'wizard_previous' => 'Back',
     'wizard_step_progress' => 'Step :current of :total',
+    'wizard_unavailable' => 'That step could not be checked just now. Try again.',
 ];

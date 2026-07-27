@@ -208,6 +208,7 @@ final class Wizard extends Component
             'previous' => $this->chrome('forms.wizard_previous'),
             'hasErrors' => $this->chrome('forms.step_has_errors'),
             'stepProgress' => $this->chrome('forms.wizard_step_progress'),
+            'unavailable' => $this->chrome('forms.wizard_unavailable'),
         ];
 
         if ($this->nextAction !== []) {

@@ -25,6 +25,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Fieldset](04-components/07-fieldset.md)
 - [Tabs](04-components/08-tabs.md)
 - [Flex](04-components/09-flex.md)
+- [Wizard](04-components/10-wizard.md)
 
 ## Forms
 

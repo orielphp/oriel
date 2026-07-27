@@ -132,6 +132,14 @@ Revealing happens when the set of failing regions changes, which means a submit 
 
 The marker is an icon plus text that assistive technology announces through the tab's description, never colour on its own. Nothing about any of this travels on the wire: the error bag is already on the client by the time a submit has failed, so this is entirely the renderer's work.
 
-Design rationale: [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md) and [ADR-0032 Layout completion](../adr/0032-layout-completion.md).
+## Validating one step of a wizard
 
-Related pages: [Forms getting started](01-getting-started.md), [Tabs](../04-components/08-tabs.md), [Notifications](../07-notifications.md), [Text input](02-text-input.md).
+A [Wizard](../04-components/10-wizard.md) gates each step on the step in front of the reader, and it does that through this same `FormRequest` rather than through anything new. Next sends a Precognition validate-only request to the form's own action, Laravel strips every rule outside that step, and a clean step comes back `204` while a dirty one comes back `422` with only that step's errors. Your controller body never runs, and the rules that gate a step are literally the rules that run on the final submit.
+
+Two consequences are worth knowing when you write the rules. A rule outside the scope is never registered on the validator, so it costs no query and runs no closure. And a rule that spans two steps belongs on the **later** field: the validator sees the whole payload, so `different:contact_email` on a step-three field resolves against step one's value, whereas the same rule written on step one would be checked while the field it names is still empty.
+
+The wizard page covers the rest, including the dotted-key patterns a step sends for a compound field and what happens when the check itself cannot be made.
+
+Design rationale: [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md), [ADR-0032 Layout completion](../adr/0032-layout-completion.md), and [ADR-0041 Wizard and multi-step actions](../adr/0041-wizard-and-multi-step-actions.md).
+
+Related pages: [Forms getting started](01-getting-started.md), [Tabs](../04-components/08-tabs.md), [Wizard](../04-components/10-wizard.md), [Notifications](../07-notifications.md), [Text input](02-text-input.md).
