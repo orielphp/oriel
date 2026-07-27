@@ -209,12 +209,18 @@ describe('fill (ADR-0029)', function (): void {
             ->and(itemNodes($field)[0]['children'][0]['props'])->not->toHaveKey('default');
     });
 
-    it('expands an empty record list to no items, overriding defaultItems', function (): void {
+    it('expands an empty record list to no items, because defaultItems is a DEFAULT', function (): void {
+        // Verified against v5 rather than assumed: defaultItems() there is
+        // implemented on top of default() (Repeater.php:725-740), so it never
+        // applies once hydrated state exists. A record with an empty collection
+        // therefore shows an empty repeater and the reader adds the first row; a
+        // create form, which has no state at all, gets its blank item.
         $field = itemsField()->defaultItems(2);
         Form::make('/p')->schema([$field])->fill(['items' => []]);
 
-        expect(itemNodes($field))->toHaveCount(0);
-    })->skip('fill() filters null but not empty arrays; covered by the renderer instead');
+        expect(itemNodes($field))->toHaveCount(0)
+            ->and($field->toNode()['slots']['template'])->toHaveCount(1);
+    });
 });
 
 describe('the guards', function (): void {

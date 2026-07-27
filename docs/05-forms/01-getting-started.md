@@ -37,7 +37,7 @@ Form::make(route('contact.store', absolute: false))
     ])
 ```
 
-The available fields are [Text input](02-text-input.md), [Textarea](03-textarea.md), [Select](04-select.md), [Checkbox](05-checkbox.md), [Toggle](06-toggle.md), [Date picker](08-date-picker.md), [Radio](09-radio.md), [Checkbox list](10-checkbox-list.md), [Tags input](11-tags-input.md), [Key value](12-key-value.md), and [File upload](13-file-upload.md).
+The available fields are [Text input](02-text-input.md), [Textarea](03-textarea.md), [Select](04-select.md), [Checkbox](05-checkbox.md), [Toggle](06-toggle.md), [Date picker](08-date-picker.md), [Radio](09-radio.md), [Checkbox list](10-checkbox-list.md), [Tags input](11-tags-input.md), [Key value](12-key-value.md), [File upload](13-file-upload.md), and [Repeater](14-repeater.md).
 
 ## Labeling the submit button
 
