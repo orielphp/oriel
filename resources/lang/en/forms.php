@@ -25,4 +25,13 @@ return [
     'wizard_previous' => 'Back',
     'wizard_step_progress' => 'Step :current of :total',
     'wizard_unavailable' => 'That step could not be checked just now. Try again.',
+    'file_upload_browse' => 'Choose a file',
+    'file_upload_drop' => 'or drop it here',
+    'file_upload_remove' => 'Remove :name',
+    'file_upload_uploading' => 'Uploading :name',
+    'file_upload_cancel' => 'Cancel upload of :name',
+    'file_upload_failed' => 'That file could not be uploaded. Try again.',
+    'file_upload_too_large' => 'That file is larger than :max.',
+    'file_upload_wrong_type' => 'That file type is not accepted.',
+    'file_upload_too_many' => 'You can attach at most :max files.',
 ];

@@ -1,0 +1,311 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Uploads\Rules\SignedUpload;
+use Oriel\Oriel\Uploads\Upload;
+use Oriel\Oriel\Uploads\UploadDescriptor;
+
+/**
+ * ADR-0042. The field's wire shape and the token that is the whole of what Oriel
+ * owns about an upload. The application owns the route; these tests own the
+ * format and the guarantees that hang off it.
+ */
+beforeEach(function (): void {
+    Storage::fake('local');
+    Storage::fake('public');
+    config()->set('oriel.uploads', ['disk' => 'local', 'directory' => 'oriel-tmp', 'ttl' => 60]);
+});
+
+function uploadField(string $name = 'avatar'): FileUpload
+{
+    return FileUpload::make($name)->uploadUrl('/upload');
+}
+
+/** Backdates a temporary upload's file so the sweep sees it as stale. */
+function ageTemporaryUpload(UploadDescriptor $descriptor, int $seconds): void
+{
+    $path = Storage::disk('local')->allFiles('oriel-tmp');
+    $match = array_values(array_filter(
+        $path,
+        static fn (string $file): bool => str_ends_with($file, pathinfo($descriptor->name, PATHINFO_EXTENSION)),
+    ));
+
+    touch(Storage::disk('local')->path($match[0]), time() - $seconds);
+}
+
+describe('the wire shape', function (): void {
+    it('carries the endpoint and nothing it was not asked for', function (): void {
+        $props = uploadField()->label('Avatar')->toNode()['props'];
+
+        expect($props['uploadUrl'])->toBe('/upload')
+            ->and($props)->not->toHaveKey('multiple')
+            ->and($props)->not->toHaveKey('image')
+            ->and($props)->not->toHaveKey('acceptedFileTypes')
+            ->and($props)->not->toHaveKey('files')
+            ->and($props)->not->toHaveKey('default');
+    });
+
+    it('omits every default-valued flag, so a plain field stays small', function (): void {
+        $props = uploadField()->multiple(false)->image(false)->acceptedFileTypes([])->toNode()['props'];
+
+        expect($props)->not->toHaveKey('multiple')
+            ->and($props)->not->toHaveKey('image')
+            ->and($props)->not->toHaveKey('acceptedFileTypes');
+    });
+
+    it('emits the multiple flag and its bounds together', function (): void {
+        $props = uploadField('attachments')->multiple()->maxFiles(3)->minFiles(1)->toNode()['props'];
+
+        expect($props['multiple'])->toBeTrue()
+            ->and($props['maxFiles'])->toBe(3)
+            ->and($props['minFiles'])->toBe(1);
+    });
+
+    it('carries no validation rules, because the FormRequest owns them (ADR-0005)', function (): void {
+        $props = uploadField()->maxSize(2048)->acceptedFileTypes(['image/png'])->toNode()['props'];
+
+        // maxSize and acceptedFileTypes are the picker's affordance and the
+        // client's pre-flight refusal. Nothing here is the enforcement, and no
+        // key named `rules` exists to suggest otherwise.
+        expect($props)->not->toHaveKey('rules')
+            ->and($props['maxSize'])->toBe(2048);
+    });
+});
+
+describe('construction guards', function (): void {
+    it('refuses a field with no endpoint, rather than rendering an inert drop zone', function (): void {
+        expect(fn (): array => FileUpload::make('avatar')->toNode())
+            ->toThrow(InvalidArgumentException::class, 'requires uploadUrl()');
+    });
+
+    it('refuses maxFiles on a single-file field', function (): void {
+        expect(fn (): array => uploadField()->maxFiles(3)->toNode())
+            ->toThrow(InvalidArgumentException::class, 'applies to a multiple() upload');
+    });
+
+    it('refuses minFiles on a single-file field', function (): void {
+        expect(fn (): array => uploadField()->minFiles(1)->toNode())
+            ->toThrow(InvalidArgumentException::class, 'applies to a multiple() upload');
+    });
+});
+
+describe('the stored-value contract (U4a)', function (): void {
+    it('turns a record path into a retained token plus a descriptor', function (): void {
+        Storage::disk('public')->put('avatars/face.png', 'bytes');
+
+        $field = uploadField()->disk('public');
+        Form::make('/profile')->schema([$field])->fill(['avatar' => 'avatars/face.png']);
+
+        $props = $field->toNode()['props'];
+
+        expect($props['default'])->toBeString()
+            ->and($props['files'])->toHaveCount(1)
+            ->and($props['files'][0]['name'])->toBe('face.png')
+            ->and($props['files'][0]['value'])->toBe($props['default'])
+            ->and($props['files'][0]['size'])->toBe(5);
+    });
+
+    it('renders every stored file of a multiple field as its own descriptor', function (): void {
+        Storage::disk('public')->put('docs/a.pdf', 'a');
+        Storage::disk('public')->put('docs/b.pdf', 'bb');
+
+        $field = uploadField('attachments')->multiple()->disk('public');
+        Form::make('/p')->schema([$field])->fill(['attachments' => ['docs/a.pdf', 'docs/b.pdf']]);
+
+        $props = $field->toNode()['props'];
+
+        expect($props['default'])->toHaveCount(2)
+            ->and($props['files'])->toHaveCount(2)
+            ->and(array_column($props['files'], 'name'))->toBe(['a.pdf', 'b.pdf']);
+    });
+
+    it('ignores a fill it cannot resolve rather than guessing a disk', function (): void {
+        $field = uploadField();
+        Form::make('/profile')->schema([$field])->fill(['avatar' => 'avatars/face.png']);
+
+        expect($field->toNode()['props'])->not->toHaveKey('files');
+    });
+
+    it('emits no descriptor for an empty record value', function (): void {
+        $field = uploadField()->disk('public');
+        Form::make('/profile')->schema([$field])->fill(['avatar' => null]);
+
+        expect($field->toNode()['props'])->not->toHaveKey('files');
+    });
+});
+
+describe('the token', function (): void {
+    it('binds to the field it was minted for', function (): void {
+        $descriptor = Upload::receive(UploadedFile::fake()->image('face.png'), 'avatar');
+
+        expect(Upload::verify($descriptor->value, 'avatar'))->not->toBeNull()
+            ->and(Upload::verify($descriptor->value, 'attachments'))->toBeNull();
+    });
+
+    it('binds to the field rather than to a position inside it', function (): void {
+        $descriptor = Upload::receive(UploadedFile::fake()->create('a.pdf'), 'attachments');
+
+        // A multiple() field validates under a dotted attribute, and a token
+        // must survive being checked at any index without being replayable into
+        // a different field.
+        expect(Upload::verify($descriptor->value, 'attachments.0'))->not->toBeNull()
+            ->and(Upload::verify($descriptor->value, 'attachments.7'))->not->toBeNull()
+            ->and(Upload::verify($descriptor->value, 'avatar.0'))->toBeNull();
+    });
+
+    it('refuses a tampered token', function (): void {
+        $descriptor = Upload::receive(UploadedFile::fake()->image('face.png'), 'avatar');
+
+        expect(Upload::verify($descriptor->value.'x', 'avatar'))->toBeNull()
+            ->and(Upload::verify('not-a-token', 'avatar'))->toBeNull();
+    });
+
+    it('refuses a bare storage path, which is the whole reason it is signed', function (): void {
+        Storage::disk('local')->put('oriel-tmp/someone-elses.png', 'bytes');
+
+        expect(Upload::verify('oriel-tmp/someone-elses.png', 'avatar'))->toBeNull();
+    });
+
+    it('expires a pending token with its file', function (): void {
+        config()->set('oriel.uploads.ttl', 1);
+        $descriptor = Upload::receive(UploadedFile::fake()->image('face.png'), 'avatar');
+
+        expect(Upload::verify($descriptor->value, 'avatar'))->not->toBeNull();
+
+        $this->travel(2)->minutes();
+
+        expect(Upload::verify($descriptor->value, 'avatar'))->toBeNull();
+    });
+
+    it('does not expire a retained token, because the file is the record value', function (): void {
+        Storage::disk('public')->put('avatars/face.png', 'bytes');
+        $descriptor = Upload::retain('public', 'avatars/face.png', 'avatar');
+
+        $this->travel(10)->days();
+
+        expect(Upload::verify($descriptor->value, 'avatar'))->not->toBeNull();
+    });
+});
+
+describe('claiming', function (): void {
+    it('moves a pending file out of the temporary store', function (): void {
+        $descriptor = Upload::receive(UploadedFile::fake()->image('face.png'), 'avatar');
+        $before = Storage::disk('local')->allFiles('oriel-tmp');
+
+        $path = Upload::claim($descriptor->value, 'avatar', 'local', 'avatars');
+
+        expect($path)->toStartWith('avatars/')
+            ->and(Storage::disk('local')->exists($path))->toBeTrue()
+            ->and(Storage::disk('local')->allFiles('oriel-tmp'))->not->toBe($before)
+            ->and(Storage::disk('local')->allFiles('oriel-tmp'))->toBeEmpty();
+    });
+
+    it('drops the original filename on the way to disk', function (): void {
+        $descriptor = Upload::receive(UploadedFile::fake()->create('../../etc/passwd.png'), 'avatar');
+
+        $path = Upload::claim($descriptor->value, 'avatar', 'local', 'avatars');
+
+        expect($path)->toStartWith('avatars/')
+            ->and($path)->toEndWith('.png')
+            ->and($path)->not->toContain('passwd')
+            ->and($path)->not->toContain('..');
+    });
+
+    it('returns a retained path untouched, so an unchanged submit writes nothing', function (): void {
+        Storage::disk('public')->put('avatars/face.png', 'bytes');
+        $descriptor = Upload::retain('public', 'avatars/face.png', 'avatar');
+
+        expect(Upload::claim($descriptor->value, 'avatar', 'public', 'avatars'))->toBe('avatars/face.png')
+            ->and(Storage::disk('public')->get('avatars/face.png'))->toBe('bytes');
+    });
+
+    it('refuses to claim a token bound to another field', function (): void {
+        $descriptor = Upload::receive(UploadedFile::fake()->image('face.png'), 'avatar');
+
+        expect(fn (): string => Upload::claim($descriptor->value, 'attachments', 'local', 'files'))
+            ->toThrow(InvalidArgumentException::class);
+    });
+
+    it('refuses to claim a swept file', function (): void {
+        $descriptor = Upload::receive(UploadedFile::fake()->image('face.png'), 'avatar');
+        Storage::disk('local')->deleteDirectory('oriel-tmp');
+
+        expect(fn (): string => Upload::claim($descriptor->value, 'avatar', 'local', 'avatars'))
+            ->toThrow(InvalidArgumentException::class, 'no longer in the temporary store');
+    });
+});
+
+describe('the SignedUpload rule', function (): void {
+    it('passes a token the endpoint minted', function (): void {
+        $descriptor = Upload::receive(UploadedFile::fake()->image('face.png'), 'avatar');
+
+        $validator = Validator::make(['avatar' => $descriptor->value], ['avatar' => [new SignedUpload]]);
+
+        expect($validator->passes())->toBeTrue();
+    });
+
+    it('fails a forged path, an empty value, and a non-string alike', function (): void {
+        foreach (['avatars/other.png', '', 42] as $value) {
+            $validator = Validator::make(['avatar' => $value], ['avatar' => [new SignedUpload]]);
+
+            expect($validator->fails())->toBeTrue();
+        }
+    });
+
+    it('validates each member of a multiple field under its dotted key', function (): void {
+        $first = Upload::receive(UploadedFile::fake()->create('a.pdf'), 'attachments');
+
+        $validator = Validator::make(
+            ['attachments' => [$first->value, 'forged/path.pdf']],
+            ['attachments.*' => [new SignedUpload]],
+        );
+
+        expect($validator->fails())->toBeTrue()
+            ->and($validator->errors()->keys())->toBe(['attachments.1']);
+    });
+});
+
+describe('pruning', function (): void {
+    it('deletes an unclaimed upload past its TTL and keeps a fresh one', function (): void {
+        config()->set('oriel.uploads.ttl', 60);
+        $stale = Upload::receive(UploadedFile::fake()->image('stale.png'), 'avatar');
+        Upload::receive(UploadedFile::fake()->image('fresh.png'), 'avatar');
+
+        // The sweep reads the FILE's modified time, and travelling Carbon does
+        // not move a real file's mtime, so the age has to be real. That is the
+        // behaviour under test rather than a workaround: prune answers to the
+        // filesystem, which is the only clock a swept file carries.
+        ageTemporaryUpload($stale, 2 * 3600);
+
+        expect(Storage::disk('local')->allFiles('oriel-tmp'))->toHaveCount(2)
+            ->and(Upload::prune())->toBe(1)
+            ->and(Storage::disk('local')->allFiles('oriel-tmp'))->toHaveCount(1);
+    });
+
+    it('never reaches a claimed file, because claiming moved it out', function (): void {
+        $descriptor = Upload::receive(UploadedFile::fake()->image('face.png'), 'avatar');
+        $path = Upload::claim($descriptor->value, 'avatar', 'local', 'avatars');
+        touch(Storage::disk('local')->path($path), time() - 86400);
+
+        expect(Upload::prune())->toBe(0)
+            ->and(Storage::disk('local')->exists($path))->toBeTrue();
+    });
+
+    it('is a no-op when the store was never created', function (): void {
+        expect(Upload::prune())->toBe(0);
+    });
+
+    it('reports what it deleted through the command', function (): void {
+        ageTemporaryUpload(Upload::receive(UploadedFile::fake()->image('stale.png'), 'avatar'), 2 * 3600);
+
+        $this->artisan('oriel:prune-uploads')
+            ->expectsOutputToContain('Deleted 1 unclaimed upload.')
+            ->assertSuccessful();
+    });
+});
