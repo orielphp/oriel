@@ -1,0 +1,142 @@
+{
+    "type": "repeater",
+    "props": {
+        "name": "steps",
+        "label": "Checklist steps",
+        "reorderable": true,
+        "collapsible": true,
+        "cloneable": true,
+        "minItems": 1,
+        "maxItems": 6,
+        "addActionLabel": "Add item",
+        "translations": {
+            "remove": "Remove item :position",
+            "add_first": "No items yet.",
+            "reorder": "Reorder item :position",
+            "clone": "Duplicate item :position",
+            "collapse": "Collapse item :position",
+            "expand": "Expand item :position"
+        }
+    },
+    "slots": {
+        "template": [
+            {
+                "type": "repeater-item",
+                "props": {
+                    "label": "New step"
+                },
+                "children": [
+                    {
+                        "type": "grid",
+                        "children": [
+                            {
+                                "type": "text-input",
+                                "props": {
+                                    "name": "steps.*.label",
+                                    "label": "Step"
+                                }
+                            },
+                            {
+                                "type": "select",
+                                "props": {
+                                    "name": "steps.*.owner",
+                                    "label": "Owner",
+                                    "options": [
+                                        {
+                                            "value": "ana",
+                                            "label": "Ana"
+                                        },
+                                        {
+                                            "value": "bo",
+                                            "label": "Bo"
+                                        }
+                                    ]
+                                }
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "children": [
+        {
+            "type": "repeater-item",
+            "props": {
+                "label": "Kick-off"
+            },
+            "children": [
+                {
+                    "type": "grid",
+                    "children": [
+                        {
+                            "type": "text-input",
+                            "props": {
+                                "name": "steps.0.label",
+                                "label": "Step",
+                                "default": "Kick-off"
+                            }
+                        },
+                        {
+                            "type": "select",
+                            "props": {
+                                "name": "steps.0.owner",
+                                "label": "Owner",
+                                "options": [
+                                    {
+                                        "value": "ana",
+                                        "label": "Ana"
+                                    },
+                                    {
+                                        "value": "bo",
+                                        "label": "Bo"
+                                    }
+                                ],
+                                "default": "ana"
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "repeater-item",
+            "props": {
+                "label": "Handover"
+            },
+            "children": [
+                {
+                    "type": "grid",
+                    "children": [
+                        {
+                            "type": "text-input",
+                            "props": {
+                                "name": "steps.1.label",
+                                "label": "Step",
+                                "default": "Handover"
+                            }
+                        },
+                        {
+                            "type": "select",
+                            "props": {
+                                "name": "steps.1.owner",
+                                "label": "Owner",
+                                "options": [
+                                    {
+                                        "value": "ana",
+                                        "label": "Ana"
+                                    },
+                                    {
+                                        "value": "bo",
+                                        "label": "Bo"
+                                    }
+                                ],
+                                "default": "bo"
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

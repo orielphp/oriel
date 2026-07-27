@@ -1,0 +1,79 @@
+{
+    "type": "repeater",
+    "props": {
+        "name": "items",
+        "label": "Line items",
+        "addActionLabel": "Add item",
+        "translations": {
+            "remove": "Remove item :position",
+            "add_first": "No items yet."
+        }
+    },
+    "slots": {
+        "template": [
+            {
+                "type": "repeater-item",
+                "children": [
+                    {
+                        "type": "text-input",
+                        "props": {
+                            "name": "items.*.title",
+                            "label": "Title"
+                        }
+                    },
+                    {
+                        "type": "text-input",
+                        "props": {
+                            "name": "items.*.qty",
+                            "label": "Quantity"
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "children": [
+        {
+            "type": "repeater-item",
+            "children": [
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "items.0.title",
+                        "label": "Title",
+                        "default": "Discovery workshop"
+                    }
+                },
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "items.0.qty",
+                        "label": "Quantity",
+                        "default": "2"
+                    }
+                }
+            ]
+        },
+        {
+            "type": "repeater-item",
+            "children": [
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "items.1.title",
+                        "label": "Title",
+                        "default": "Design sprint"
+                    }
+                },
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "items.1.qty",
+                        "label": "Quantity",
+                        "default": "1"
+                    }
+                }
+            ]
+        }
+    ]
+}

@@ -28,6 +28,7 @@ use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
 use Oriel\Oriel\Schema\Components\Fields\Radio;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
@@ -172,6 +173,45 @@ function fixtureBuilders(): array
             ->addActionLabel('Add property')
             ->reorderable()
             ->default(['role' => 'admin']),
+        // ADR-0043. Two fixtures rather than one, because the wire branches in
+        // two independent places: the translations bag gains a key per opted-in
+        // control, and prefixing a field nested inside a layout component is a
+        // different fact from prefixing a flat one. A third fixture for a
+        // FileUpload inside an item would add nothing a fixture can hold, since
+        // its value is an encrypted token that differs on every serialization.
+        'nodes/repeater.json' => function (): Component {
+            $field = Repeater::make('items')
+                ->label('Line items')
+                ->schema([TextInput::make('title')->label('Title'), TextInput::make('qty')->label('Quantity')]);
+
+            Form::make('/p')->schema([$field])->fill([
+                'items' => [['title' => 'Discovery workshop', 'qty' => '2'], ['title' => 'Design sprint', 'qty' => '1']],
+            ]);
+
+            return $field;
+        },
+        'nodes/repeater-chrome.json' => function (): Component {
+            $field = Repeater::make('steps')
+                ->label('Checklist steps')
+                ->schema([
+                    Grid::make()->columns(2)->schema([
+                        TextInput::make('label')->label('Step'),
+                        Select::make('owner')->label('Owner')->options(['ana' => 'Ana', 'bo' => 'Bo']),
+                    ]),
+                ])
+                ->itemLabel(fn (array $state): string => is_string($state['label'] ?? null) ? $state['label'] : 'New step')
+                ->reorderable()
+                ->collapsible()
+                ->cloneable()
+                ->minItems(1)
+                ->maxItems(6);
+
+            Form::make('/p')->schema([$field])->fill([
+                'steps' => [['label' => 'Kick-off', 'owner' => 'ana'], ['label' => 'Handover', 'owner' => 'bo']],
+            ]);
+
+            return $field;
+        },
         'nodes/file-upload.json' => fn (): Component => FileUpload::make('avatar')
             ->label('Avatar')
             ->helperText('PNG or JPEG, up to 2 MB.')

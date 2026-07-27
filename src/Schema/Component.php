@@ -54,6 +54,38 @@ abstract class Component
     final private function __construct() {}
 
     /**
+     * A clone is DEEP through children and named slots.
+     *
+     * A component that expands one declared subtree once per item (ADR-0036's
+     * RepeatableEntry, ADR-0043's Repeater) must be able to mutate each copy
+     * without touching the template it came from. PHP's default shallow clone
+     * copies the children ARRAY but shares the component OBJECTS inside it, so
+     * renaming a field nested inside an item's Grid would rename the template's
+     * field too, and every item would end up agreeing on the last name written.
+     * Deep-cloning here rather than at each call site keeps that property from
+     * depending on which class does the expanding.
+     *
+     * Props are not deep-copied. A prop is a scalar, an array, or a Closure, and
+     * a Closure is immutable, so there is nothing an item could mutate through
+     * one that another item would see.
+     */
+    public function __clone(): void
+    {
+        $this->children = array_map(
+            static fn (Component $child): Component => clone $child,
+            $this->children,
+        );
+
+        $this->slots = array_map(
+            static fn (array $components): array => array_map(
+                static fn (Component $component): Component => clone $component,
+                $components,
+            ),
+            $this->slots,
+        );
+    }
+
+    /**
      * Constructs an instance without applying global configuration. A type with
      * construction sugar in its own make() builds through this, applies the
      * sugar, then calls configure(), so a global default (ADR-0013) sees the
