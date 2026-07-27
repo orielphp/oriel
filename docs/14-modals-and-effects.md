@@ -210,3 +210,105 @@ Notifications and effects share one channel, so the [notifications guide](07-not
 Design rationale: [ADR-0018 Effects and modals](adr/0018-effects-and-modals.md).
 
 Related pages: [Actions](06-actions.md), [Notifications](07-notifications.md), [Forms getting started](05-forms/01-getting-started.md).
+
+## Rendering the modal as a slide-over
+
+`slideOver()` anchors the modal to the edge of the viewport at full height instead of centring it. Everything else is unchanged: the same schema, the same submit, the same close behaviour.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Action::make('Edit settings')
+    ->action(route('settings.update'))
+    ->slideOver()
+    ->modalHeading('Settings')
+    ->schema([
+        TextInput::make('name')->label('Display name'),
+    ])
+```
+
+`modalWidth()` still applies and widens the panel.
+
+## Putting your own content in the modal body
+
+`modalContent()` takes an array of ordinary components and renders them above the form. `modalContentFooter()` does the same below it. Filament takes a Blade view here; Oriel takes schema, so anything the renderer can already draw is a legal modal body and there is no raw-HTML escape hatch to secure.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Text;
+
+Action::make('Rotate the API key')
+    ->action(route('keys.rotate'))
+    ->modalHeading('Rotate the API key')
+    ->modalContent([
+        Text::make('Rotating the key invalidates every existing token immediately.'),
+    ])
+    ->schema([
+        TextInput::make('reason')->label('Reason'),
+    ])
+    ->modalContentFooter([
+        Text::make('The previous key stays in the audit log for thirty days.')->color('gray'),
+    ])
+```
+
+Content and a form coexist, in that order, matching Filament. Content on its own is legal too, and that is how a read-only modal is written: an action with `modalContent()` and no `schema()` opens a modal that shows its body and a close control, and submits nothing. An `Infolist` in that body is how you view a record in a modal.
+
+## Adding buttons to the modal footer
+
+`extraModalFooterActions()` puts further actions in the footer, after the submit button:
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Action::make('Publish')
+    ->action(route('posts.publish'))
+    ->modalHeading('Publish post')
+    ->extraModalFooterActions([
+        Action::make('Save as draft')->action(route('posts.draft'))->color('gray'),
+    ])
+    ->schema([
+        TextInput::make('title')->label('Title'),
+    ])
+```
+
+Only plain actions are accepted. An action group would open a second floating menu inside the dialog, and a bulk action belongs in the toolbar, so both are refused as you build.
+
+## Keeping a modal from being dismissed
+
+Both dismissal gestures can be turned off:
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Action::make('Finish setup')
+    ->action(route('setup.finish'))
+    ->closeModalByClickingAway(false)
+    ->closeModalByEscaping(false)
+    ->schema([
+        TextInput::make('name')->label('Name'),
+    ])
+```
+
+Use these sparingly, and prefer leaving Escape alone: a dialog a keyboard user cannot leave is an accessibility problem, and the case they are usually reached for, losing a half-typed form to a stray click, is already covered. A modal always blocks dismissal while its submit is on the wire, with no configuration at all.
+
+## Closing the modals a chain opened
+
+A successful submit closes the modal it came from. `cancelParentActions()` closes that modal and every modal it was opened from, so the last step of a chain can clear the stack:
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Action::make('Finish')
+    ->action(route('setup.finish'))
+    ->cancelParentActions()
+    ->schema([
+        TextInput::make('name')->label('Name'),
+    ])
+```
+
+`Effect::closeAllModals()` remains the tool for the same outcome from a handler that did not originate in a modal.
