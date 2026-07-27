@@ -7,6 +7,7 @@ namespace Oriel\Oriel;
 use Inertia\Inertia;
 use Oriel\Oriel\Effects\Effect;
 use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Uploads\PruneUploadsCommand;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
@@ -24,6 +25,7 @@ class OrielServiceProvider extends PackageServiceProvider
             ->hasTranslations()
             ->hasConfigFile()
             ->hasViews()
+            ->hasCommand(PruneUploadsCommand::class)
             ->hasMigration('create_oriel_table');
     }
 

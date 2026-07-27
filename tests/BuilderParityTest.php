@@ -25,6 +25,7 @@ use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
 use Oriel\Oriel\Schema\Components\Fields\Radio;
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -171,6 +172,19 @@ function fixtureBuilders(): array
             ->addActionLabel('Add property')
             ->reorderable()
             ->default(['role' => 'admin']),
+        'nodes/file-upload.json' => fn (): Component => FileUpload::make('avatar')
+            ->label('Avatar')
+            ->helperText('PNG or JPEG, up to 2 MB.')
+            ->uploadUrl('/oriel-profile/avatar')
+            ->image()
+            ->acceptedFileTypes(['image/png', 'image/jpeg'])
+            ->maxSize(2048),
+        'nodes/file-upload-multiple.json' => fn (): Component => FileUpload::make('attachments')
+            ->label('Attachments')
+            ->uploadUrl('/oriel-projects/attachments')
+            ->multiple()
+            ->maxFiles(3)
+            ->maxSize(5120),
         'nodes/form.json' => fn (): Component => Form::make('/newsletter')
             ->id('newsletter')
             ->submitLabel('Subscribe')
