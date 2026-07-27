@@ -20,4 +20,8 @@ return [
     'key_value_reorder' => 'Reorder row',
     'key_value_duplicate' => 'Keys must be unique.',
     'tab_has_errors' => 'Contains errors',
+    'step_has_errors' => 'Contains errors',
+    'wizard_next' => 'Next',
+    'wizard_previous' => 'Back',
+    'wizard_step_progress' => 'Step :current of :total',
 ];

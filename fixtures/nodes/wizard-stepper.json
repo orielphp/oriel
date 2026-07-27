@@ -1,0 +1,51 @@
+{
+    "type": "wizard",
+    "props": {
+        "label": "Onboarding progress",
+        "skippable": true,
+        "translations": {
+            "next": "Next",
+            "previous": "Back",
+            "hasErrors": "Contains errors",
+            "stepProgress": "Step :current of :total"
+        },
+        "previousAction": {
+            "label": "Go back",
+            "color": "gray"
+        }
+    },
+    "children": [
+        {
+            "type": "step",
+            "key": "sign-up",
+            "props": {
+                "label": "Sign up",
+                "icon": "circle-check"
+            },
+            "children": [
+                {
+                    "type": "text",
+                    "props": {
+                        "content": "Your account is ready."
+                    }
+                }
+            ]
+        },
+        {
+            "type": "step",
+            "key": "invite-your-team",
+            "props": {
+                "label": "Invite your team",
+                "description": "Nobody else has joined yet."
+            },
+            "children": [
+                {
+                    "type": "text",
+                    "props": {
+                        "content": "Send an invitation from the members page."
+                    }
+                }
+            ]
+        }
+    ]
+}

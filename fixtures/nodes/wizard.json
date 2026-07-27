@@ -1,0 +1,92 @@
+{
+    "type": "form",
+    "props": {
+        "action": "/projects",
+        "submitLabel": "Create project"
+    },
+    "children": [
+        {
+            "type": "wizard",
+            "props": {
+                "label": "Create a project",
+                "startOnStep": 2,
+                "stepQueryStringKey": "step",
+                "translations": {
+                    "next": "Next",
+                    "previous": "Back",
+                    "hasErrors": "Contains errors",
+                    "stepProgress": "Step :current of :total"
+                },
+                "nextAction": {
+                    "label": "Continue"
+                }
+            },
+            "children": [
+                {
+                    "type": "step",
+                    "key": "details",
+                    "props": {
+                        "label": "Details",
+                        "description": "Name the project and say what it is for.",
+                        "icon": "circle-check",
+                        "completedIcon": "check"
+                    },
+                    "children": [
+                        {
+                            "type": "text-input",
+                            "props": {
+                                "name": "name",
+                                "label": "Name",
+                                "required": true
+                            }
+                        },
+                        {
+                            "type": "textarea",
+                            "props": {
+                                "name": "summary",
+                                "label": "Summary"
+                            }
+                        }
+                    ]
+                },
+                {
+                    "type": "step",
+                    "key": "people",
+                    "props": {
+                        "label": "People",
+                        "columns": 1
+                    },
+                    "children": [
+                        {
+                            "type": "tags-input",
+                            "props": {
+                                "name": "invites",
+                                "label": "Invite by email",
+                                "translations": {
+                                    "remove": "Remove :label"
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "type": "step",
+                    "key": "review",
+                    "props": {
+                        "label": "Review",
+                        "description": "Check everything before creating the project."
+                    },
+                    "children": [
+                        {
+                            "type": "checkbox",
+                            "props": {
+                                "name": "confirmed",
+                                "label": "Everything looks right"
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

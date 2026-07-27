@@ -11,6 +11,7 @@ use Oriel\Oriel\Schema\Concerns\CanDeselectRecordsAfterCompletion;
 use Oriel\Oriel\Schema\Concerns\CanOpenModal;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Concerns\HasParentActions;
+use Oriel\Oriel\Schema\Concerns\HasWizard;
 use Oriel\Oriel\Schema\Concerns\InteractsWithSelectedRecords;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
@@ -30,6 +31,7 @@ class Action extends Component
     use CanOpenModal;
     use HasLabel;
     use HasParentActions;
+    use HasWizard;
     use InteractsWithSelectedRecords;
 
     private bool $requiresConfirmation = false;
@@ -111,6 +113,10 @@ class Action extends Component
      */
     public function schema(array $components): static
     {
+        if ($this->isWizard) {
+            throw new InvalidArgumentException('An action declares either steps() or schema(), not both, because the steps ARE the modal body.');
+        }
+
         if ($this->hasProp('url')) {
             throw new InvalidArgumentException('An action with a modal form submits through action(), so it cannot also navigate with url().');
         }
@@ -411,6 +417,7 @@ class Action extends Component
         // same chrome bag prefill and keepOpen ride in (ADR-0018 amendment A4).
         $this->assertModalCapabilitiesHaveAModal();
         $this->assertParentCancellationHasAModal();
+        $this->assertWizardOwnsItsFooter();
 
         $chrome = [...$chrome, ...$this->modalFlags()];
 

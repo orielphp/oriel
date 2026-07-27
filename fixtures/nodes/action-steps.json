@@ -1,0 +1,70 @@
+{
+    "type": "action",
+    "props": {
+        "label": "Start the setup",
+        "action": "/oriel-actions/setup",
+        "modal": {
+            "heading": "Set up a project",
+            "width": "lg"
+        }
+    },
+    "children": [
+        {
+            "type": "wizard",
+            "props": {
+                "translations": {
+                    "next": "Next",
+                    "previous": "Back",
+                    "hasErrors": "Contains errors",
+                    "stepProgress": "Step :current of :total"
+                }
+            },
+            "children": [
+                {
+                    "type": "step",
+                    "key": "name-it",
+                    "props": {
+                        "label": "Name it",
+                        "description": "One line is enough."
+                    },
+                    "children": [
+                        {
+                            "type": "text-input",
+                            "props": {
+                                "name": "name",
+                                "label": "Name",
+                                "required": true
+                            }
+                        }
+                    ]
+                },
+                {
+                    "type": "step",
+                    "key": "choose-a-plan",
+                    "props": {
+                        "label": "Choose a plan"
+                    },
+                    "children": [
+                        {
+                            "type": "radio",
+                            "props": {
+                                "name": "plan",
+                                "label": "Plan",
+                                "options": [
+                                    {
+                                        "value": "free",
+                                        "label": "Free"
+                                    },
+                                    {
+                                        "value": "team",
+                                        "label": "Team"
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

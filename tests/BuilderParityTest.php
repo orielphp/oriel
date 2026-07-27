@@ -45,6 +45,8 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Tabs;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Components\Wizard;
+use Oriel\Oriel\Schema\Components\Wizard\Step;
 use Oriel\Oriel\Schema\Entries\ColorEntry;
 use Oriel\Oriel\Schema\Entries\IconEntry;
 use Oriel\Oriel\Schema\Entries\ImageEntry;
@@ -219,6 +221,76 @@ function fixtureBuilders(): array
                     ->iconPosition('after')
                     ->schema([
                         Text::make('Deleting your account cannot be undone.'),
+                    ]),
+            ]),
+        // ADR-0041 W1/W2: the gated wizard, inside the form whose FormRequest is
+        // the authority its step gate consults. Step keys derive from the labels.
+        // The tags input is here so the name.* half of the validate-only scoping
+        // has a compound field to bite on.
+        'nodes/wizard.json' => fn (): Component => Form::make()
+            ->action('/projects')
+            ->submitLabel('Create project')
+            ->schema([
+                Wizard::make()
+                    ->label('Create a project')
+                    ->startOnStep(2)
+                    ->persistStepInQueryString()
+                    ->nextAction(fn (Action $action): Action => $action->label('Continue'))
+                    ->steps([
+                        Step::make('Details')
+                            ->description('Name the project and say what it is for.')
+                            ->icon('circle-check')
+                            ->completedIcon('check')
+                            ->schema([
+                                TextInput::make('name')->label('Name')->required(),
+                                Textarea::make('summary')->label('Summary'),
+                            ]),
+                        Step::make('People')
+                            ->columns(1)
+                            ->schema([
+                                TagsInput::make('invites')->label('Invite by email'),
+                            ]),
+                        Step::make('Review')
+                            ->description('Check everything before creating the project.')
+                            ->schema([
+                                Checkbox::make('confirmed')->label('Everything looks right'),
+                            ]),
+                    ]),
+            ]),
+        // ADR-0041 W3: a wizard OUTSIDE a form, legal by checkpoint verdict. No
+        // enclosing form means nothing to validate, and skippable() says the same
+        // thing from the other direction, so this is a read-only stepper.
+        'nodes/wizard-stepper.json' => fn (): Component => Wizard::make([
+            Step::make('Sign up')
+                ->icon('circle-check')
+                ->schema([
+                    Text::make('Your account is ready.'),
+                ]),
+            Step::make('Invite your team')
+                ->description('Nobody else has joined yet.')
+                ->schema([
+                    Text::make('Send an invitation from the members page.'),
+                ]),
+        ])
+            ->label('Onboarding progress')
+            ->skippable()
+            ->previousAction(fn (Action $action): Action => $action->label('Go back')->color('gray')),
+        // ADR-0041 S1: steps() as the whole modal body. Exactly one wizard node
+        // is the schema, which is what lets the renderer infer that the body owns
+        // the footer.
+        'nodes/action-steps.json' => fn (): Component => Action::make('Start the setup')
+            ->action('/oriel-actions/setup')
+            ->modalHeading('Set up a project')
+            ->modalWidth(Width::Large)
+            ->steps([
+                Step::make('Name it')
+                    ->description('One line is enough.')
+                    ->schema([
+                        TextInput::make('name')->label('Name')->required(),
+                    ]),
+                Step::make('Choose a plan')
+                    ->schema([
+                        Radio::make('plan')->label('Plan')->options(['free' => 'Free', 'team' => 'Team']),
                     ]),
             ]),
         // ADR-0032 F1/F2: a flex row with an opted-out child, and columnOrder
