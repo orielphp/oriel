@@ -207,3 +207,116 @@ Because the toolbar takes plain actions too, a create form can live there. A pla
 Design rationale: [ADR-0019 Bulk actions](../adr/0019-bulk-actions.md) and [ADR-0026 Bulk form modals](../adr/0026-bulk-form-modals.md), building on [ADR-0011 Tables](../adr/0011-tables.md), [ADR-0012 Table interaction](../adr/0012-tables-search-filters-row-actions.md), and [ADR-0018 Effects and modals](../adr/0018-effects-and-modals.md).
 
 Related pages: [Row actions](04-row-actions.md), [Searching and filtering](03-searching-and-filtering.md), [Modals and effects](../14-modals-and-effects.md).
+
+## Selecting without a bulk action
+
+A checkbox column normally appears because the table carries a bulk action. `selectable()` is the other way to ask for one, for a table whose dispatch path is a plain toolbar action rather than a bulk one. Pair it with `accessSelectedRecords()`, which gives an ordinary `Action` the same `{records, mode, deselected}` body a bulk action posts:
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->columns([TextColumn::make('name')->label('Name')])
+    ->selectable()
+    ->toolbarActions([
+        Action::make('Archive selected')
+            ->action(route('projects.bulk-archive'))
+            ->accessSelectedRecords(),
+    ])
+```
+
+The two kinds of button behave differently on purpose. A bulk action is revealed by a selection and hidden without one. A plain action that carries the selection stays visible from the first paint and is merely disabled while nothing is ticked, which is what lets it sit beside a create button in the toolbar.
+
+`accessSelectedRecords()` needs `action()`, since navigation cannot carry a selection, and it is refused on a `BulkAction`, which already carries one. Declaring `selectable(false)` on a table that has a bulk action is refused too, because that action could never be reached.
+
+## Deciding which rows may be selected
+
+`checkIfRecordIsSelectableUsing()` takes a record-aware closure. A row it refuses renders no checkbox at all, header select-all skips it, and it cannot be selected programmatically either:
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('users')
+    ->columns([TextColumn::make('name')->label('Name')])
+    ->selectable()
+    ->checkIfRecordIsSelectableUsing(fn (array $record): bool => $record['email'] !== 'owner@example.com')
+```
+
+The closure follows the ordinary record-aware rules, so on a `query()` table it receives the model and may type-hint it (`fn (User $user) => ...`), and on a `records()` table it receives the row array, as above.
+
+The important half is on the server. The same closure runs again when a "select all matching" bulk action resolves its set, so a record the reader had no checkbox for is not reachable through select-all either. That is what `matchingKeys()` does for you:
+
+```php
+$keys = array_diff(
+    UserResource::getTable()->matchingKeys($request),
+    $validated['deselected'] ?? [],
+);
+```
+
+`filteredQuery()` deliberately does not apply the predicate, and this matters when you choose between the two. It returns an Eloquent builder so a large set can stream, and a PHP closure cannot ride a builder. **On a table that declares a selectability predicate, resolve a selection through `matchingKeys()`.** If you resolve through `filteredQuery()` there instead, your handler will act on rows the reader could never have selected.
+
+## Restricting the selection to the current page
+
+`selectCurrentPageOnly()` withholds the "Select all N" offer, so a selection is only ever the rows the reader can see:
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('notifications')
+    ->columns([TextColumn::make('title')->label('Title')])
+    ->selectable()
+    ->selectCurrentPageOnly()
+```
+
+## Clearing the selection after an action
+
+The selection persists after a bulk action by default, matching Filament, so a reader can run a second action on the same rows. `deselectRecordsAfterCompletion()` is the opt-out, for an action that makes its own selection stale:
+
+```php
+use Oriel\Oriel\Schema\Components\BulkAction;
+
+BulkAction::make('Mark as read')
+    ->action(route('notifications.read'))
+    ->deselectRecordsAfterCompletion()
+```
+
+Oriel clears on success only. A validation failure or a server error leaves the selection intact so the reader can retry without re-ticking. Filament clears either way; the divergence is deliberate, because a stateless resubmit with an emptied selection would post nothing.
+
+## Authorizing individual records
+
+Filament has `authorizeIndividualRecords()`, which filters the selected records before your handler runs and reports the skipped ones. Oriel does not, and will not: that method lives inside Filament's action pipeline, the code that invokes the handler. Oriel's action is a URL to a route you own, and Oriel never calls your handler, so there is no seam for the framework to filter anything on. Write it where it belongs, in your own handler:
+
+```php
+$records = User::query()->whereKey($keys)->get();
+
+[$allowed, $denied] = $records->partition(fn (User $user): bool => $request->user()->can('deactivate', $user));
+
+$allowed->each->deactivate();
+
+Notification::make()
+    ->title($allowed->count().' users deactivated')
+    ->body($denied->isEmpty() ? '' : $denied->count().' were skipped because you cannot deactivate them.')
+    ->warning()
+    ->send();
+```
+
+That is the whole feature, in your code, where your policies already live.
+
+## Processing a large selection
+
+Filament has `chunkSelectedRecords()`, which swaps the collection your handler receives for a lazy one. Oriel has no equivalent for the same reason: it never fetches your records, so it has nothing to hand you lazily. Chunk the query yourself, which is what `filteredQuery()` returns a builder for:
+
+```php
+$query = UserResource::getTable()->filteredQuery($request);
+
+$query->when($deselected, fn ($query) => $query->whereKeyNot($deselected))
+    ->chunkById(250, function ($users): void {
+        $users->each->deactivate();
+    });
+```
+
+On a table with a selectability predicate, resolve through `matchingKeys()` and chunk the keys instead, per the warning above.

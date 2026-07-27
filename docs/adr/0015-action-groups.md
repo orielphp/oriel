@@ -154,3 +154,15 @@ Keyboard selection inside the portalled menu as an automated browser assertion, 
 ## Amendment 2026-07-17: Empty groups omit themselves
 
 ADR-0017 gave every component `visible()` and `hidden()`, and a parent omits an invisible child before it serializes. A group was left out of that reckoning: its own node emitted whether or not any child survived the filter, so a group whose actions were all hidden rendered an empty trigger, and a section whose actions were all hidden left an orphan heading and divider behind. A group now reports itself invisible once every child is hidden, so the parent omits it exactly as it omits any other invisible child, and the same rule collapses an emptied section while its visible siblings remain. The `recordActions` path, which serializes each entry directly rather than through the parent visibility filter, gained the same filter so a grouped row action behaves identically there. The change is behaviour only: `isVisible()` widened from private to protected on the base component so `ActionGroup` can override it, no wire shape or fixture changed, and the construction time guards that reject an empty group or section as you build it are untouched. Pest, PHPStan level 9, and Pint stay green.
+
+## Amendment (2026-07-27, ADR-0040): what v5 actually does with a nested group
+
+The D2 record of Filament's behaviour has decayed, and the ADR-0040 audit corrected it against v5.6.7 rather than inheriting it. Two claims move.
+
+The first was right and is now sourced. A bare nested `ActionGroup` in v5 IS a submenu: `ActionGroup::toEmbeddedHtml()` keeps it as a single entry and renders it through its own `toHtml()`, which emits a complete nested `filamentDropdown` trigger with its own `x-float` panel (`actions/src/ActionGroup.php:454-551`). Oriel's implicit section reading still diverges from that deliberately, and submenus remain deferred behind the explicit marker this record reserved.
+
+The second was wrong. D2 records `->dropdown(false)` as producing "a labelled section with a divider". It does not. Flattening splices the nested group's actions straight into the parent's `$actionLists`, each list rendering as its own `<div class="fi-dropdown-list">` block, and the separation between sibling blocks is a CSS `divide-y` border with no heading at all (`support/resources/css/components/dropdown/index.css:8-10`). The nested group's `label` is dropped on that path.
+
+So Oriel's labelled section, a `DropdownMenuLabel` carrying the nested group's label followed by its items and a `DropdownMenuSeparator`, is not a mirror of v5's flattened form. It is an EXTENSION past it: v5 offers an unlabelled divider or a flyout, and Oriel offers a labelled section instead of either. That is a deliberate divergence under the "parity is the floor" doctrine line, and it is recorded here rather than left reading as parity.
+
+Nothing about the shipped behaviour changes. The depth cap, the implicit section reading, the empty-group guards, and the reserved explicit marker for future submenus are all unchanged; only the record of what v5 does is corrected.
