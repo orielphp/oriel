@@ -52,11 +52,24 @@
     "scripts": {
         "post-autoload-dump": "@composer run prepare",
         "prepare": "@php vendor/bin/testbench package:discover --ansi",
-        "analyse": "vendor/bin/phpstan analyse --memory-limit=1G",
+        "guard:php": "@php bin/guard-php-version.php",
+        "analyse": [
+            "@guard:php",
+            "@php vendor/bin/phpstan analyse --memory-limit=1G"
+        ],
         "parity:html": "@php bin/build-parity-dashboard.php",
-        "test": "vendor/bin/pest -p",
-        "test-coverage": "vendor/bin/pest -p --coverage",
-        "format": "vendor/bin/pint"
+        "test": [
+            "@guard:php",
+            "@php vendor/bin/pest -p"
+        ],
+        "test-coverage": [
+            "@guard:php",
+            "@php vendor/bin/pest -p --coverage"
+        ],
+        "format": [
+            "@guard:php",
+            "@php vendor/bin/pint"
+        ]
     },
     "config": {
         "sort-packages": true,
