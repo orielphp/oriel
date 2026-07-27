@@ -41,6 +41,11 @@ final class Upload
 
     private const KIND_RETAINED = 'r';
 
+    /** The two visibilities a descriptor's URL can be built for. Filament's own vocabulary. */
+    public const VISIBILITY_PUBLIC = 'public';
+
+    public const VISIBILITY_PRIVATE = 'private';
+
     /**
      * Receives a file at the application's own endpoint and parks it in the
      * temporary store. The caller validates the file FIRST: this method stores
@@ -80,7 +85,7 @@ final class Upload
      * No expiry: the file is not garbage waiting to be claimed, it is the record's
      * current value, and a form left open over lunch must still submit.
      */
-    public static function retain(string $disk, string $path, string $field): UploadDescriptor
+    public static function retain(string $disk, string $path, string $field, string $visibility = self::VISIBILITY_PUBLIC): UploadDescriptor
     {
         $filesystem = Storage::disk($disk);
 
@@ -95,7 +100,7 @@ final class Upload
             name: basename($path),
             size: $filesystem->exists($path) ? $filesystem->size($path) : null,
             mime: $filesystem->exists($path) ? $filesystem->mimeType($path) ?: null : null,
-            url: self::urlFor($disk, $path),
+            url: self::urlFor($disk, $path, $visibility),
         );
     }
 
@@ -267,7 +272,22 @@ final class Upload
         return $decoded;
     }
 
-    private static function urlFor(string $disk, string $path): ?string
+    /**
+     * The URL a descriptor carries so the renderer can link or preview a stored
+     * file with no fetch of its own.
+     *
+     * A private disk has no permanent URL to give, so it is asked for a signed
+     * temporary one instead. That is the whole reason visibility() exists beside
+     * disk(): without it a private-disk descriptor arrived with no URL at all and
+     * the renderer had nothing to draw a thumbnail from, which made the preview a
+     * public-disk-only feature by accident rather than by decision.
+     *
+     * A temporary URL expires while a retained token does not, deliberately: the
+     * token is the record's value and must still submit after a long lunch, but a
+     * preview link is display only, and a stale one is a broken image rather than
+     * a broken form.
+     */
+    private static function urlFor(string $disk, string $path, string $visibility = self::VISIBILITY_PUBLIC): ?string
     {
         $filesystem = Storage::disk($disk);
 
@@ -275,13 +295,29 @@ final class Upload
             return null;
         }
 
-        // A disk with no public URL throws rather than returning null, and an
-        // absent preview is not an error worth failing a render over.
+        // A disk that cannot produce the asked-for URL throws rather than
+        // returning null, and an absent preview is not an error worth failing a
+        // render over. A local disk with no temporary-URL support lands here.
         try {
-            return $filesystem->url($path);
+            return $visibility === self::VISIBILITY_PRIVATE
+                ? $filesystem->temporaryUrl($path, now()->addMinutes(self::previewTtlMinutes()))
+                : $filesystem->url($path);
         } catch (\RuntimeException) {
             return null;
         }
+    }
+
+    /**
+     * How long a private-disk preview URL stays valid. Defaults to the upload
+     * TTL rather than inventing a second number, and is separately configurable
+     * because the two answer different questions: one bounds unclaimed garbage,
+     * the other bounds a link already in a reader's page.
+     */
+    private static function previewTtlMinutes(): int
+    {
+        $ttl = self::config('preview_ttl', null);
+
+        return is_int($ttl) && $ttl > 0 ? $ttl : self::ttlMinutes();
     }
 
     private static function temporaryDirectory(): string
