@@ -94,6 +94,28 @@ class ProfileFormRequest extends FormRequest
 
 Marking a compound field ([Checkbox list](10-checkbox-list.md), [Tags input](11-tags-input.md), or [Key value](12-key-value.md)) as `live()` validates only that field's parent level rules, such as `array` and `max:5` on `skills` above, through Precognition, because Precognition scopes a live check to the named key it was asked about. The child level rules, such as `skills.*` being `distinct`, only run once the form is fully submitted.
 
+## Per-item errors in a repeater
+
+A [Repeater](14-repeater.md) is where a child-level failure has somewhere specific to go. Write ordinary wildcard rules and Laravel reports each failing row under the position it was submitted at:
+
+```php
+public function rules(): array
+{
+    return [
+        'line_items' => ['required', 'array', 'min:1'],
+        'line_items.*.description' => ['required', 'string'],
+    ];
+}
+```
+
+A failure on the second row comes back keyed `line_items.1.description`, and the field draws it on that row rather than aggregating it under the whole field. That is the difference from the compound fields above, which have no per-item surface to draw on and so fold every child failure under one message.
+
+The position in the key is the position at SUBMIT time, which matters because the reader can move rows afterwards. The field keeps a private identity per row and remembers where each one was when the request left, so a message stays with its row through a reorder, a duplicate, or a deletion above it. Deleting the row a message belongs to moves the message to the field, saying so. A row added after the failed submit carries no errors, because it was never sent.
+
+Two things to know when reading a 422 body directly. The bag is ordered by RULE rather than by row, so every `description` failure precedes any `unit` failure whichever rows they came from. And an array-level failure is keyed by the field's own name (`line_items`), never under a row.
+
+Inside a wizard step, a repeater needs its row patterns sent explicitly; the field's name alone validates none of the rows. [Repeater](14-repeater.md#inside-a-wizard-step) has the exact list and the reason.
+
 ## Validating an upload
 
 A [File upload](13-file-upload.md) is the one field whose value is not what the reader chose. The reader chooses a file; the field's value is a token your own upload endpoint issued after storing it. So the two validations sit in two places, and they check different things: your endpoint validates the FILE before storing it, and your `FormRequest` validates the TOKEN with the shipped `SignedUpload` rule.
