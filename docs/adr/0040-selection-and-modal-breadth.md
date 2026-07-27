@@ -127,8 +127,16 @@ The parity dashboard moves for two different reasons this session, and the split
 
 - ActionGroup submenus, behind the explicit marker ADR-0015 reserved.
 - `headerActions()`, behind a `Table` header region (heading and description chrome) that does not exist yet.
-- `deselectAllRecordsWhenFiltered(false)`, the opt-out for a behaviour Oriel already has as its only mode.
+- ~~`deselectAllRecordsWhenFiltered(false)`, the opt-out for a behaviour Oriel already has as its only mode.~~ Shipped 2026-07-27, see the amendment.
 - Selection-aware `fillForm()` prefill for a bulk form (ADR-0026 D3, unchanged).
+
+## Amendment (2026-07-27): the S2 caveat becomes a guard, and the filter opt-out ships
+
+Two corrections to this record, both made while ADR-0041 was being researched.
+
+**`filteredQuery()` now refuses rather than warns.** S2 left the seam as a documented caveat: `matchingKeys()` applies the selectability predicate, `filteredQuery()` cannot, and the docs said so at the point of use. That put a silently wider result set on a write path behind nothing but a doc note, which is the shape of defect this project has already paid for twice. `filteredQuery()` now throws a `LogicException` naming `matchingKeys()` when the table declares `checkIfRecordIsSelectableUsing()`. `LogicException` rather than the repo's usual `InvalidArgumentException` because no argument is wrong: the call itself is unanswerable, which is the same reason `Envelope` reaches for it. Everything inside the table (`matchingKeys()`, `serializeQuery()`) reaches the filtered builder through a private `searchedAndFilteredQuery()`, so the guard is a boundary on the public call and costs the render nothing. A table with no predicate is unchanged, and ships a positive control beside the refusal per the doctrine line.
+
+**`deselectAllRecordsWhenFiltered(false)` ships.** T2 shipped v5's default (Oriel drops the selection when the search or a filter changes) and deferred the opt-out. The opt-out is now a wire flag, and the flag is POSITIVE: `keepSelectionWhenFiltered: true`, not a false-valued mirror of the setter. The `closeByClickingAway: false` shape from M1 does not transfer, and the reason is the substrate rather than taste. The table's renderer declares its wire props through Vue's `defineProps`, and Vue coerces an ABSENT boolean prop to `false`, so a `deselectAllWhenFiltered` prop would have read as an opt-out on every table that never asked for one; the modal flag escapes this only because it rides inside a nested object rather than as a declared prop. The setter keeps v5's name. It rides only when selection is enabled and only when the author asked for it, so every shipped table fixture stays byte identical. Declaring it on a table with no selection throws, because there is no selection for it to preserve.
 
 ## References
 

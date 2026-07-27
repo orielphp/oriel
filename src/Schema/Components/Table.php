@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
+use LogicException;
 use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Columns\Layout\Component as LayoutComponent;
 use Oriel\Oriel\Schema\Component;
@@ -267,7 +268,7 @@ final class Table extends Component
         // bulk action already makes the checkbox column inferable client side,
         // which is what keeps every table fixture shipped before this byte
         // identical.
-        $props = [...$props, ...$this->selectionProps()];
+        $props = [...$props, ...$this->selectionProps(), ...$this->filterSelectionProps()];
 
         // Evaluated once, table level, with no record: an ordinary additive
         // prop, not part of the reserved row-level _key/_url pair (ADR-0017 D5).
@@ -502,9 +503,34 @@ final class Table extends Component
      * has no query to re-run (mirroring Filament's getFilteredTableQuery). The
      * builder is a clone, so calling this never mutates the stored query.
      *
+     * REFUSES on a table that declares checkIfRecordIsSelectableUsing() (the
+     * ADR-0041 guard, amending ADR-0040 S2). A PHP predicate cannot ride a
+     * Builder, so this query sees rows the reader had no checkbox to tick; S2
+     * recorded that as a documented caveat and left the call answering, which
+     * put a silently wider set on a write path behind nothing but a doc note.
+     * Resolution on such a table goes through matchingKeys(), which applies the
+     * predicate; both it and serializeQuery() reach the query through the
+     * internal path below, so the guard costs the render nothing.
+     *
      * @return Builder<covariant Model>|null
      */
     public function filteredQuery(Request $request): ?Builder
+    {
+        if ($this->checksIfRecordIsSelectable()) {
+            throw new LogicException('This table declares checkIfRecordIsSelectableUsing(), so filteredQuery() refuses to answer: the predicate is PHP and cannot ride an Eloquent builder, so this query would resolve rows the reader had no checkbox to tick. Resolve the selection through matchingKeys(), which applies the same predicate the rows were serialized with.');
+        }
+
+        return $this->searchedAndFilteredQuery($request);
+    }
+
+    /**
+     * The query filteredQuery() guards. Everything inside the table reaches the
+     * filtered builder here, so the guard is a boundary on the public call
+     * rather than a condition the render has to route around.
+     *
+     * @return Builder<covariant Model>|null
+     */
+    private function searchedAndFilteredQuery(Request $request): ?Builder
     {
         if ($this->query === null) {
             return null;
@@ -535,10 +561,10 @@ final class Table extends Component
      * loads models instead of plucking keys; lazyById keeps that memory bounded
      * rather than materializing the whole matching set.
      *
-     * filteredQuery() deliberately does NOT know about this. It returns a raw
-     * Builder so a large set can stream, and a PHP predicate cannot ride a
-     * Builder; a route resolving a selection on a table with a predicate has to
-     * come through here.
+     * filteredQuery() cannot know about this. It returns a raw Builder so a large
+     * set can stream, and a PHP predicate cannot ride a Builder; a route
+     * resolving a selection on a table with a predicate has to come through
+     * here, which is now enforced rather than documented (the ADR-0041 guard).
      *
      * Divergence from v5, recorded: v5 does not filter its select-all query at
      * all. It DISABLES deselect tracking whenever a predicate exists
@@ -554,7 +580,7 @@ final class Table extends Component
             return $this->matchingRecordKeys($request);
         }
 
-        $query = $this->filteredQuery($request);
+        $query = $this->searchedAndFilteredQuery($request);
 
         if ($query === null) {
             return [];
@@ -765,7 +791,7 @@ final class Table extends Component
         // pagination that resolution deliberately omits.
         $this->assertPathColumnsAreQueryable();
 
-        $query = $this->filteredQuery($request);
+        $query = $this->searchedAndFilteredQuery($request);
 
         if ($query === null) {
             throw new InvalidArgumentException('A table needs a data source: call query() or records().');

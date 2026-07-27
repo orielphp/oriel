@@ -256,7 +256,7 @@ $keys = array_diff(
 );
 ```
 
-`filteredQuery()` deliberately does not apply the predicate, and this matters when you choose between the two. It returns an Eloquent builder so a large set can stream, and a PHP closure cannot ride a builder. **On a table that declares a selectability predicate, resolve a selection through `matchingKeys()`.** If you resolve through `filteredQuery()` there instead, your handler will act on rows the reader could never have selected.
+`filteredQuery()` cannot apply the predicate: it returns an Eloquent builder so a large set can stream, and a PHP closure cannot ride a builder. Rather than hand you a query that quietly resolves rows the reader had no checkbox for, **`filteredQuery()` throws on a table that declares `checkIfRecordIsSelectableUsing()`**, and names `matchingKeys()` in the message. Every other table is unaffected, and the table's own rendering is unaffected on both, because the render reaches the filtered builder through an internal path the guard does not sit on. So on a table with a predicate, resolve through `matchingKeys()` and chunk your own work over the keys; on a table without one, `filteredQuery()` remains the streaming path.
 
 ## Restricting the selection to the current page
 
