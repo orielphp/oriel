@@ -1,0 +1,20 @@
+{
+    "type": "action",
+    "props": {
+        "label": "Edit settings",
+        "action": "/settings",
+        "modal": {
+            "heading": "Settings",
+            "slideOver": true
+        }
+    },
+    "children": [
+        {
+            "type": "text-input",
+            "props": {
+                "name": "name",
+                "label": "Display name"
+            }
+        }
+    ]
+}

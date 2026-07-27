@@ -7,8 +7,11 @@ namespace Oriel\Oriel\Schema\Components;
 use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Concerns\CanDeselectRecordsAfterCompletion;
+use Oriel\Oriel\Schema\Concerns\CanOpenModal;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
-use Oriel\Oriel\Schema\Enums\Width;
+use Oriel\Oriel\Schema\Concerns\HasParentActions;
+use Oriel\Oriel\Schema\Concerns\InteractsWithSelectedRecords;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
@@ -23,10 +26,11 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
  */
 class Action extends Component
 {
+    use CanDeselectRecordsAfterCompletion;
+    use CanOpenModal;
     use HasLabel;
-
-    /** @var array<string, string> */
-    private array $modal = [];
+    use HasParentActions;
+    use InteractsWithSelectedRecords;
 
     private bool $requiresConfirmation = false;
 
@@ -188,31 +192,6 @@ class Action extends Component
         return $this;
     }
 
-    public function modalHeading(string $heading): static
-    {
-        return $this->setModal('heading', $heading);
-    }
-
-    public function modalDescription(string $description): static
-    {
-        return $this->setModal('description', $description);
-    }
-
-    public function modalWidth(Width $width): static
-    {
-        return $this->setModal('width', $width->value);
-    }
-
-    public function modalSubmitActionLabel(string $label): static
-    {
-        return $this->setModal('submitLabel', $label);
-    }
-
-    public function modalCancelActionLabel(string $label): static
-    {
-        return $this->setModal('cancelLabel', $label);
-    }
-
     /**
      * Opt in prefill for a form modal (ADR-0018 amendment A2/A4). Left unset the
      * modal opens instantly on the schema's field defaults with no fetch. The
@@ -298,13 +277,6 @@ class Action extends Component
         return $node;
     }
 
-    private function setModal(string $key, string $value): static
-    {
-        $this->modal[$key] = $value;
-
-        return $this;
-    }
-
     /**
      * The raw string values the table registration guards scan for {token}
      * placeholders (ADR-0012 D4, ADR-0019 D1): url, action, and a string
@@ -332,6 +304,14 @@ class Action extends Component
             $candidates[] = $this->prefill;
         }
 
+        // A modal footer action carries its own url and action (ADR-0040 M3),
+        // so the registration scan has to reach it exactly as it reaches an
+        // action nested in a group (ADR-0015 D5). Without this a {key} inside a
+        // toolbar action's footer would slip past the guard.
+        foreach ($this->modalFooterActionComponents() as $footerAction) {
+            $candidates = [...$candidates, ...$footerAction->placeholderCandidates()];
+        }
+
         return $candidates;
     }
 
@@ -347,6 +327,13 @@ class Action extends Component
     public function placeholderScope(PlaceholderScope $scope): static
     {
         $this->placeholderScope = $scope;
+
+        // Forwarded to the modal's footer actions for the same reason a group
+        // forwards it to its children: they serialize in this action's context,
+        // so a Closure url of theirs answers to this context's rules.
+        foreach ($this->modalFooterActionComponents() as $footerAction) {
+            $footerAction->placeholderScope($scope);
+        }
 
         return $this;
     }
@@ -420,8 +407,33 @@ class Action extends Component
             $chrome['keepOpen'] = true;
         }
 
+        // The ADR-0040 modal capabilities, guarded together and folded into the
+        // same chrome bag prefill and keepOpen ride in (ADR-0018 amendment A4).
+        $this->assertModalCapabilitiesHaveAModal();
+        $this->assertParentCancellationHasAModal();
+
+        $chrome = [...$chrome, ...$this->modalFlags()];
+
+        if ($this->cancelParentActions) {
+            $chrome['cancelParentActions'] = true;
+        }
+
         if ($this->variant !== null) {
             $props['variant'] = $this->variant;
+        }
+
+        // Selection capabilities (ADR-0040 S1, T2): ordinary top-level props,
+        // not modal chrome, because a bulk action carrying neither a form nor a
+        // confirmation still wants them.
+        $this->assertSelectionAccessIsDispatchable();
+        $this->assertDeselectionHasASelection();
+
+        if ($this->accessesSelectedRecords) {
+            $props['accessesSelectedRecords'] = true;
+        }
+
+        if ($this->deselectRecordsAfterCompletion) {
+            $props['deselectRecordsAfterCompletion'] = true;
         }
 
         $this->assertResolvedPlaceholders($props, $chrome);

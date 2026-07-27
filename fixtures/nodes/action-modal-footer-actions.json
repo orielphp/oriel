@@ -1,0 +1,34 @@
+{
+    "type": "action",
+    "props": {
+        "label": "Publish",
+        "action": "/posts/publish",
+        "modal": {
+            "heading": "Publish post",
+            "closeByClickingAway": false,
+            "closeByEscaping": false,
+            "cancelParentActions": true
+        }
+    },
+    "slots": {
+        "modal-footer-actions": [
+            {
+                "type": "action",
+                "props": {
+                    "label": "Save draft",
+                    "action": "/posts/draft",
+                    "color": "gray"
+                }
+            }
+        ]
+    },
+    "children": [
+        {
+            "type": "textarea",
+            "props": {
+                "name": "note",
+                "label": "Release note"
+            }
+        }
+    ]
+}

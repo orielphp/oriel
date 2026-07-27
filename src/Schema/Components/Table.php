@@ -23,6 +23,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasQuery;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasQueryStringIdentifier;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordActions;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordUrl;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasSelection;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasSummaries;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasToolbarActions;
 use Oriel\Oriel\Schema\Components\Table\Concerns\ResolvesRecordPaths;
@@ -65,6 +66,7 @@ final class Table extends Component
     use HasQueryStringIdentifier;
     use HasRecordActions;
     use HasRecordUrl;
+    use HasSelection;
     use HasSummaries;
     use HasToolbarActions;
     use ResolvesRecordPaths;
@@ -155,6 +157,8 @@ final class Table extends Component
                 throw new InvalidArgumentException(sprintf('The default sort column "%s" is not a declared column.', $column));
             }
         }
+
+        $this->assertSelectionSupportsBulkActions();
 
         $state = $this->records !== null
             ? $this->serializeRecords()
@@ -258,6 +262,12 @@ final class Table extends Component
                 );
             }
         }
+
+        // Selection (ADR-0040 S1, T2). `selectable` only rides the wire when no
+        // bulk action already makes the checkbox column inferable client side,
+        // which is what keeps every table fixture shipped before this byte
+        // identical.
+        $props = [...$props, ...$this->selectionProps()];
 
         // Evaluated once, table level, with no record: an ordinary additive
         // prop, not part of the reserved row-level _key/_url pair (ADR-0017 D5).
@@ -443,20 +453,37 @@ final class Table extends Component
             $translations['reorderCancelled'] = $this->chrome('tables.reorder_cancelled');
         }
 
-        // The selection chrome rides a bulk action (ADR-0019 D6): the count
+        // The selection chrome rides the SELECTION, not the bulk action
+        // (ADR-0040 S1 widens the ADR-0019 D6 gate): a selectable() table with
+        // no bulk action still draws checkboxes, a banner, and a count. Every
+        // table shipped before this enables selection through a bulk action, so
+        // the widened gate emits exactly the same bag it always did. The count
         // template is interpolated client side, since the server cannot see a
         // count that exists only after a client selection.
-        if ($this->hasBulkAction()) {
+        if ($this->isSelectionEnabled()) {
             $translations['selectedCount'] = $this->chrome('tables.selected_count');
             $translations['clearSelection'] = $this->chrome('tables.clear_selection');
             $translations['selectRow'] = $this->chrome('tables.select_row');
             $translations['selectPage'] = $this->chrome('tables.select_page');
+        }
+
+        // The menu label is the one string that genuinely belongs to the bulk
+        // actions rather than to the selection, so it keeps the narrower gate.
+        if ($this->hasBulkAction()) {
             $translations['bulkActions'] = $this->chrome('tables.bulk_actions');
-            // The select-all-matching cluster (ADR-0022 D6, amended by ADR-0024):
-            // the offer and the all-selected banner text. Interpolated client
-            // side with :total, the grand total, per the :count precedent. The
-            // exit control reuses the single clear-selection label, so the
-            // deselect_all string is retired (ADR-0022 amendment 2026-07-18).
+        }
+
+        // The select-all-matching cluster (ADR-0022 D6, amended by ADR-0024):
+        // the offer and the all-selected banner text. Interpolated client side
+        // with :total, the grand total, per the :count precedent. The exit
+        // control reuses the single clear-selection label, so the deselect_all
+        // string is retired (ADR-0022 amendment 2026-07-18). Selection gated
+        // (ADR-0040 S1), and emitted after bulkActions rather than beside its
+        // own cluster so the bag a bulk-action table produces stays byte
+        // identical, key order included. selectCurrentPageOnly suppresses the
+        // OFFER in the renderer rather than the strings, since the banner still
+        // reports a count.
+        if ($this->isSelectionEnabled()) {
             $translations['selectAllMatching'] = $this->chrome('tables.select_all_matching');
             $translations['allSelected'] = $this->chrome('tables.all_selected');
         }
@@ -499,6 +526,26 @@ final class Table extends Component
      * convenience beside filteredQuery(): use it for a count or a modest set,
      * and chunkById over filteredQuery() for a large one.
      *
+     * THE SELECTABILITY GUARANTEE (ADR-0040 S2). When the table declares
+     * checkIfRecordIsSelectableUsing(), this applies the same predicate the row
+     * serializer applied, so a mode=all bulk action can never reach a record
+     * the reader had no checkbox to tick. Render equals resolution, which is
+     * the property ADR-0022 established for search and filters, extended to
+     * selectability. The predicate is PHP rather than SQL, so the query path
+     * loads models instead of plucking keys; lazyById keeps that memory bounded
+     * rather than materializing the whole matching set.
+     *
+     * filteredQuery() deliberately does NOT know about this. It returns a raw
+     * Builder so a large set can stream, and a PHP predicate cannot ride a
+     * Builder; a route resolving a selection on a table with a predicate has to
+     * come through here.
+     *
+     * Divergence from v5, recorded: v5 does not filter its select-all query at
+     * all. It DISABLES deselect tracking whenever a predicate exists
+     * (`canTrackDeselectedRecords()` returns false, verified at v5.6.7) and
+     * eagerly materializes the selectable keys instead, so the two features
+     * never meet. Oriel keeps both.
+     *
      * @return list<string>
      */
     public function matchingKeys(Request $request): array
@@ -511,6 +558,21 @@ final class Table extends Component
 
         if ($query === null) {
             return [];
+        }
+
+        if ($this->checksIfRecordIsSelectable()) {
+            $keys = [];
+
+            foreach ($query->lazyById() as $model) {
+                if (! $this->isRecordSelectable($model)) {
+                    continue;
+                }
+
+                $key = $model->getKey();
+                $keys[] = is_scalar($key) ? (string) $key : '';
+            }
+
+            return $keys;
         }
 
         return array_values(
@@ -543,6 +605,13 @@ final class Table extends Component
             }
 
             if (! $this->recordMatchesFilters($record, $filters)) {
+                continue;
+            }
+
+            // The same selectability guarantee the query path gives (ADR-0040
+            // S2), kept symmetric with it exactly as ADR-0022 D2 kept the two
+            // matchers symmetric.
+            if (! $this->isRecordSelectable($record)) {
                 continue;
             }
 
@@ -607,7 +676,35 @@ final class Table extends Component
             $row[$key] = $column->serializeCell($this->resolveArrayState($record, $key), $record);
         }
 
-        return $this->withRecordUrl($row, $record, $rowKey);
+        return $this->withSelectable($this->withRecordUrl($row, $record, $rowKey), $record);
+    }
+
+    /**
+     * Reserves `_selectable` beside `_key` and `_url` (ADR-0040 S2), and only
+     * ever as `false`: selectable is the default, so a row the predicate
+     * refuses is the non-default worth spending a wire key on, and canonical
+     * minimisation keeps every other row silent. A row carrying it renders no
+     * checkbox at all, matching v5, whose blade has no `@else` branch for a
+     * non-selectable record rather than a disabled input.
+     *
+     * The reserved set is now exactly {_key, _url, _selectable}, which is the
+     * ADR-0011 D3 whitelist widened once more, and the security pin widens with
+     * it.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function withSelectable(array $row, mixed $record): array
+    {
+        if ($this->checkIfRecordIsSelectableUsing === null) {
+            return $row;
+        }
+
+        if (! $this->isRecordSelectable($record)) {
+            $row['_selectable'] = false;
+        }
+
+        return $row;
     }
 
     /**
@@ -744,7 +841,7 @@ final class Table extends Component
             $row[$key] = $column->serializeCell($this->resolveRecordState($model, $key), $model);
         }
 
-        return $this->withRecordUrl($row, $model, $rowKey);
+        return $this->withSelectable($this->withRecordUrl($row, $model, $rowKey), $model);
     }
 
     /**
