@@ -55,10 +55,17 @@ trait WalksSerializedNodes
             }
         }
 
+        /** @var list<array<string, mixed>> $children */
         $children = [];
 
         foreach ($candidates as $child) {
             if (is_array($child)) {
+                // A serialized node is a string-keyed map by construction
+                // (ADR-0002), which is_array() alone cannot express: it narrows
+                // to array<mixed, mixed>, so the declared return type needs the
+                // annotation above to hold. CI caught this at level 9 while a
+                // local run of the same phpstan and lock reported clean, an
+                // unexplained divergence recorded with the fix.
                 $children[] = $child;
             }
         }
