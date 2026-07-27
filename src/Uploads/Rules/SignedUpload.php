@@ -36,24 +36,25 @@ use Oriel\Oriel\Uploads\Upload;
 final class SignedUpload implements ValidationRule
 {
     /**
-     * Implicit on purpose, and this public property is how Laravel asks
-     * (`InvokableValidationRule::make()` reads `$invokable->implicit`). A
-     * non-implicit rule object is SKIPPED on an empty value, which would let an
-     * empty string through on an optional field and then throw inside claim()
-     * rather than failing in validation, where it belongs.
-     *
-     * Pair it with `nullable` (or `sometimes`) when the upload is optional:
-     * `nullable` still short-circuits an implicit rule on a null, so the
-     * optional case costs one word rather than a second rule class.
-     */
-    public bool $implicit = true;
-
-    /**
      * @param  Closure(string, string|null=): PotentiallyTranslatedString  $fail
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        if (! is_string($value) || $value === '') {
+        // An empty field is not an invalid one. Whether an upload may be left
+        // empty is `required`'s question, exactly as it is for every other
+        // field (ADR-0005), and answering it here would make an optional upload
+        // impossible to leave alone. This rule's only claim is narrower: IF
+        // there is a value, the reader was handed it for this field.
+        //
+        // Making the rule implicit was tried and reverted. Laravel's
+        // isNotNullIfMarkedAsNullable() short-circuits for an implicit rule, so
+        // `nullable` stops applying and an optional upload fails on every submit
+        // that leaves it empty.
+        if ($value === null || $value === '') {
+            return;
+        }
+
+        if (! is_string($value)) {
             $fail('oriel::validation.upload_invalid')->translate([
                 'attribute' => $attribute,
             ]);

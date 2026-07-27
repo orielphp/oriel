@@ -94,6 +94,25 @@ class ProfileFormRequest extends FormRequest
 
 Marking a compound field ([Checkbox list](10-checkbox-list.md), [Tags input](11-tags-input.md), or [Key value](12-key-value.md)) as `live()` validates only that field's parent level rules, such as `array` and `max:5` on `skills` above, through Precognition, because Precognition scopes a live check to the named key it was asked about. The child level rules, such as `skills.*` being `distinct`, only run once the form is fully submitted.
 
+## Validating an upload
+
+A [File upload](13-file-upload.md) is the one field whose value is not what the reader chose. The reader chooses a file; the field's value is a token your own upload endpoint issued after storing it. So the two validations sit in two places, and they check different things: your endpoint validates the FILE before storing it, and your `FormRequest` validates the TOKEN with the shipped `SignedUpload` rule.
+
+```php
+use Oriel\Oriel\Uploads\Rules\SignedUpload;
+
+public function rules(): array
+{
+    return [
+        'brief_path' => ['nullable', new SignedUpload],
+        'attachments' => ['array', 'max:3'],
+        'attachments.*' => [new SignedUpload],
+    ];
+}
+```
+
+Writing `file` or `mimes` on the form's own key fails on every submit, because the submitted value is a string. The upload page covers the endpoint, the claim step, and the cleanup.
+
 ## Errors in hidden tabs
 
 A form may never hide a validation failure. That is a contract, not a nicety: a user who submits a long form, sees it refuse to save, and finds no error anywhere on screen has no way forward.

@@ -250,12 +250,22 @@ describe('the SignedUpload rule', function (): void {
         expect($validator->passes())->toBeTrue();
     });
 
-    it('fails a forged path, an empty value, and a non-string alike', function (): void {
-        foreach (['avatars/other.png', '', 42] as $value) {
+    it('fails a forged path and a non-string alike', function (): void {
+        foreach (['avatars/other.png', 42, ['a']] as $value) {
             $validator = Validator::make(['avatar' => $value], ['avatar' => [new SignedUpload]]);
 
             expect($validator->fails())->toBeTrue();
         }
+    });
+
+    it('leaves an empty field to required, so an optional upload can stay empty', function (): void {
+        // Presence is required's question (ADR-0005). This rule only claims that
+        // a value it DOES see was handed to this reader for this field.
+        foreach ([null, ''] as $value) {
+            expect(Validator::make(['avatar' => $value], ['avatar' => ['nullable', new SignedUpload]])->passes())->toBeTrue();
+        }
+
+        expect(Validator::make(['avatar' => ''], ['avatar' => ['required', new SignedUpload]])->fails())->toBeTrue();
     });
 
     it('validates each member of a multiple field under its dotted key', function (): void {
