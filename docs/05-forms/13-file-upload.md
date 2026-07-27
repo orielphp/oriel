@@ -73,7 +73,9 @@ The field posts `file` and `field`. It expects back the descriptor `Upload::rece
 
 ## The security contract
 
-Four things, and each one is a decision you are making even if you do not write it down.
+Five things, and each one is a decision you are making even if you do not write it down.
+
+**What the token is, and what it is not.** A token is signed (so it cannot be forged or edited), field-bound (so one minted for `avatar` will not claim into `attachments`), and TTL'd while it is pending (so it stops being claimable). It is **not** owner-bound: nothing inside it names the user it was issued to, so whoever holds a leaked token can claim it within its TTL, into a field of the same name, on any form they can reach. Keep tokens where you keep any other capability string (out of logs, out of URLs, off shared screens), and put real authorization on the route that consumes the submit, not only on the route that mints the token.
 
 **Authorization is the route's.** Holding an upload URL grants nothing. Put your policy middleware on the route, the same way you would for any endpoint that writes.
 
@@ -151,6 +153,25 @@ Call `disk()` and the field does the rest. When the form is filled from a record
 
 If your file lives somewhere `disk()` cannot describe, build the descriptors yourself and hand them over with `files()`.
 
+### A file on a private disk
+
+A private disk has no permanent URL to hand out, so tell the field which kind to build:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+
+FileUpload::make('contract')
+    ->uploadUrl(fn (): string => route('projects.upload', absolute: false))
+    ->disk('s3')
+    ->visibility('private')
+```
+
+The descriptor then carries a signed temporary URL instead of a permanent one, which is what lets a private file render a link and a thumbnail at all. Without it a private-disk descriptor arrived with no URL and the preview was a public-disk feature by accident.
+
+`visibility()` is a display concern, exactly like `disk()`. It does not set anything's visibility: your claim handler writes the file and decides where it lands, so this tells Oriel what the disk will answer to, not what to make it become.
+
+The temporary URL expires (`uploads.preview_ttl` minutes, defaulting to `uploads.ttl`) while the retained token deliberately does not. The token is the record's value and must still submit after a long lunch; a preview link is display only, so a stale one is a broken image rather than a broken form. If a disk cannot mint a temporary URL at all, the descriptor simply arrives without one and the row renders as a filename.
+
 ## Several files
 
 ```php
@@ -176,13 +197,25 @@ An upload that the endpoint rejects says so beside that file and leaves the rest
 
 `acceptedFileTypes()`, `maxSize()` and `maxFiles()` also refuse a file in the browser before spending a request. That is a courtesy, not the enforcement. The endpoint is the enforcement.
 
+### Thumbnails
+
+An image row draws a thumbnail. There is no flag for it: the decision is the descriptor's `mime`, which the disk already knows, so there is nothing for an author to set and nothing to drift out of sync.
+
+Where the thumbnail comes from depends on which kind of file it is. A file just picked in the page previews from its own bytes, so the image is up before the upload has finished and the network is asked for nothing. A file the record already held previews from the URL its descriptor arrived with, which is the stored-value guarantee holding: no request asks the server for something it already said. An image whose disk could mint no URL renders as a filename, same as any other file.
+
+The thumbnail is decorative. The filename beside it is the row's accessible name already, so the image carries an empty `alt` rather than making a screen reader announce the same file twice.
+
 ## Not shipped yet
 
-The image editor, thumbnail previews, direct-to-cloud uploads, chunked uploads for very large files, and reordering a multiple field are all absent. The reasoning, including which of them are blocked rather than merely unbuilt, is in [ADR-0042](../adr/0042-file-upload.md).
+The image editor, direct-to-cloud uploads, chunked uploads for very large files, and reordering a multiple field are all absent. The reasoning, including which of them are blocked rather than merely unbuilt, is in [ADR-0042](../adr/0042-file-upload.md).
 
 ## Where this differs from Filament
 
-Filament's `FileUpload` runs on Livewire, which owns an upload endpoint and keeps a live server-side component between requests. Several of its conveniences come from exactly that and cannot be reproduced by a framework with neither: rules declared on the field enforced at upload time, previewing an unsaved file through a server route, reordering files that have not been saved, and `storeFiles(false)` handing your save step a live temporary-file object.
+Filament's `FileUpload` runs on Livewire, which owns an upload endpoint and keeps a live server-side component between requests. Several of its conveniences come from exactly that and cannot be reproduced by a framework with neither: rules declared on the field enforced at upload time, reordering files that have not been saved, and `storeFiles(false)` handing your save step a live temporary-file object.
+
+**Removing never deletes.** This is a permanent contract, not a gap waiting to be closed. Taking a file out of the field drops its token from form state and nothing else. An unclaimed temporary file is the sweep's business, and a file the record still points at belongs to the record until a submit says otherwise — so a reader who removes a file and then abandons the page has changed nothing.
+
+That is why `deleteUploadedFileUsing()` has no Oriel equivalent and is not planned. In v5 that hook exists because Livewire owns the field's lifecycle: it knows a removal happened, server-side, between requests, and can act on it there. Oriel has no such moment. Your application owns the record and owns the storage, so deleting the old file is one line in the same handler that writes the new path — which is where the decision belongs, since only your code knows whether the old file is shared, versioned, or legally required to stay.
 
 Oriel goes past v5 in one place: cleanup. Livewire sweeps stale local temporary files as a side effect of the next successful upload and ships no scheduled command for the local disk, so an application whose uploads go quiet keeps its garbage. `oriel:prune-uploads` does not depend on traffic.
 

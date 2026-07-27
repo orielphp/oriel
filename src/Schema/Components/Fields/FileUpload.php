@@ -127,8 +127,10 @@ final class FileUpload extends Field
             return;
         }
 
+        $visibility = $this->resolvedVisibility();
+
         if (is_string($value) && $value !== '') {
-            $this->applyDescriptors([Upload::retain($disk, $value, $name)]);
+            $this->applyDescriptors([Upload::retain($disk, $value, $name, $visibility)]);
 
             return;
         }
@@ -138,7 +140,7 @@ final class FileUpload extends Field
 
             /** @var list<string> $paths */
             $this->applyDescriptors(array_map(
-                static fn (string $path): UploadDescriptor => Upload::retain($disk, $path, $name),
+                static fn (string $path): UploadDescriptor => Upload::retain($disk, $path, $name, $visibility),
                 $paths,
             ));
         }
@@ -153,6 +155,27 @@ final class FileUpload extends Field
     public function disk(string $disk): static
     {
         return $this->prop('disk', $disk);
+    }
+
+    /**
+     * disk()'s sibling, and Filament's own name. It says how a stored file's URL
+     * has to be built, which is the difference between a private-disk descriptor
+     * that can render a thumbnail and one that arrives with no URL at all.
+     *
+     * Like disk(), this is a DISPLAY concern: it does not set the visibility of
+     * anything, because the application's claim handler is what writes the file
+     * and therefore what decides where and how it lands. It tells Oriel what the
+     * disk will answer to, not what to ask it to become.
+     *
+     * The default is omitted from the wire, so only a declared private() shows up.
+     */
+    public function visibility(string $visibility): static
+    {
+        if (! in_array($visibility, [Upload::VISIBILITY_PUBLIC, Upload::VISIBILITY_PRIVATE], true)) {
+            throw new InvalidArgumentException('visibility() accepts \''.Upload::VISIBILITY_PUBLIC.'\' or \''.Upload::VISIBILITY_PRIVATE.'\', not \''.$visibility.'\'.');
+        }
+
+        return $this->propUnless('visibility', $visibility, Upload::VISIBILITY_PUBLIC);
     }
 
     /**
@@ -239,6 +262,13 @@ final class FileUpload extends Field
     private function isMultiple(): bool
     {
         return $this->evaluate($this->propValue('multiple')) === true;
+    }
+
+    private function resolvedVisibility(): string
+    {
+        return $this->propValue('visibility') === Upload::VISIBILITY_PRIVATE
+            ? Upload::VISIBILITY_PRIVATE
+            : Upload::VISIBILITY_PUBLIC;
     }
 
     private function resolvedDisk(): ?string

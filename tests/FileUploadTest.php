@@ -319,3 +319,80 @@ describe('pruning', function (): void {
             ->assertSuccessful();
     });
 });
+
+describe('a private disk renders through a temporary URL (ADR-0042 amendment)', function (): void {
+    it('carries a permanent URL for a public disk, as it always did', function (): void {
+        Storage::disk('public')->put('avatars/face.png', 'bytes');
+
+        $descriptor = Upload::retain('public', 'avatars/face.png', 'avatar');
+
+        expect($descriptor->url)->toBeString()
+            ->and($descriptor->url)->not->toContain('signed');
+    });
+
+    it('asks the disk for a temporary URL when the field declares it private', function (): void {
+        Storage::disk('public')->put('avatars/face.png', 'bytes');
+        Storage::disk('public')->buildTemporaryUrlsUsing(
+            fn (string $path, DateTimeInterface $expiry): string => 'https://signed.test/'.$path.'?e='.$expiry->getTimestamp(),
+        );
+
+        $descriptor = Upload::retain('public', 'avatars/face.png', 'avatar', 'private');
+
+        expect($descriptor->url)->toStartWith('https://signed.test/avatars/face.png?e=');
+    });
+
+    it('leaves the URL out when a private disk cannot mint one, rather than failing the render', function (): void {
+        // A local disk with serve disabled is exactly the disk whose temporaryUrl()
+        // throws. Storage::fake enables serve, so the degradation has to be tested
+        // against a real disk configuration or it is never reached at all.
+        config()->set('filesystems.disks.vault', [
+            'driver' => 'local',
+            'root' => storage_path('framework/testing/vault'),
+            'serve' => false,
+        ]);
+
+        Storage::disk('vault')->put('avatars/face.png', 'bytes');
+
+        $descriptor = Upload::retain('vault', 'avatars/face.png', 'avatar', 'private');
+
+        expect($descriptor->url)->toBeNull()
+            ->and($descriptor->name)->toBe('face.png')
+            ->and($descriptor->size)->toBe(5);
+
+        Storage::disk('vault')->deleteDirectory('avatars');
+    });
+
+    it('threads the field visibility into the descriptor a fill mints', function (): void {
+        Storage::disk('public')->put('avatars/face.png', 'bytes');
+        Storage::disk('public')->buildTemporaryUrlsUsing(
+            fn (string $path, DateTimeInterface $expiry): string => 'https://signed.test/'.$path,
+        );
+
+        $field = uploadField()->disk('public')->visibility('private');
+        Form::make('/profile')->schema([$field])->fill(['avatar' => 'avatars/face.png']);
+
+        expect($field->toNode()['props']['files'][0]['url'])->toBe('https://signed.test/avatars/face.png');
+    });
+
+    it('omits the default visibility from the wire and emits the declared one', function (): void {
+        expect(uploadField()->disk('public')->toNode()['props'])->not->toHaveKey('visibility')
+            ->and(uploadField()->disk('public')->visibility('public')->toNode()['props'])->not->toHaveKey('visibility')
+            ->and(uploadField()->disk('public')->visibility('private')->toNode()['props']['visibility'])->toBe('private');
+    });
+
+    it('refuses a visibility that is neither public nor private', function (): void {
+        expect(fn (): FileUpload => uploadField()->visibility('unlisted'))
+            ->toThrow(InvalidArgumentException::class, 'visibility() accepts');
+    });
+
+    it('carries the stored mime so the renderer can decide it has an image with no extra flag', function (): void {
+        Storage::disk('public')->put('avatars/face.png', 'bytes');
+        Storage::disk('public')->put('docs/notes.txt', 'bytes');
+
+        $field = uploadField('attachments')->multiple()->disk('public');
+        Form::make('/p')->schema([$field])->fill(['attachments' => ['avatars/face.png', 'docs/notes.txt']]);
+
+        expect(array_column($field->toNode()['props']['files'], 'mime'))
+            ->toBe(['image/png', 'text/plain']);
+    });
+});
