@@ -41,6 +41,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Checkbox list](05-forms/10-checkbox-list.md)
 - [Tags input](05-forms/11-tags-input.md)
 - [Key value](05-forms/12-key-value.md)
+- [File upload](05-forms/13-file-upload.md)
 
 ## Tables
 
