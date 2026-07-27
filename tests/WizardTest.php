@@ -54,6 +54,7 @@ it('always carries the step chrome, because a step error is unknowable at serial
         'previous' => 'Back',
         'hasErrors' => 'Contains errors',
         'stepProgress' => 'Step :current of :total',
+        'unavailable' => 'That step could not be checked just now. Try again.',
     ]);
 });
 

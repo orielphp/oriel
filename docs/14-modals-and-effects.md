@@ -312,3 +312,54 @@ Action::make('Finish')
 ```
 
 `Effect::closeAllModals()` remains the tool for the same outcome from a handler that did not originate in a modal.
+
+## A multi-step modal
+
+`steps()` puts a [Wizard](04-components/10-wizard.md) in the modal body, so a long form arrives as a sequence of gated steps instead of one wall of fields:
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\Checkbox;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Wizard\Step;
+
+Action::make('Start the setup')
+    ->action(route('setup.store'))
+    ->modalHeading('Set up a project')
+    ->steps([
+        Step::make('Project')
+            ->schema([
+                TextInput::make('project')->label('Project name')->required(),
+            ]),
+        Step::make('Review')
+            ->schema([
+                Checkbox::make('confirm')->label('These details are right'),
+            ]),
+    ])
+```
+
+The steps ARE the body, so `steps()` and `schema()` refuse each other in either order, and everything else a form modal needs works unchanged: `steps()` requires the `action()` it submits to, refuses `url()`, and refuses `requiresConfirmation()`, because a confirmation has no body to put steps in.
+
+The wizard owns the footer, since Back and Next live there, and the modal's own submit is not drawn beside them. The wizard draws it on the last step instead, under the label `modalSubmitActionLabel()` sets. That is also why `extraModalFooterActions()` is refused next to `steps()`: there is no footer left to add to. Filament v5 accepts the pairing and then discards the extra actions, and Oriel says so rather than reproducing a call that compiles and does nothing.
+
+`modalContent()`, `modalContentFooter()`, `slideOver()`, `prefill()`, and `keepOpen()` all work with `steps()`. Content sits around the body rather than in it, and a single prefill fetch fills every step's fields at once.
+
+## Choosing the next step on the server
+
+A wizard's steps are declared before the reader answers anything, which is true of Filament v5's `Wizard` as well. When the step that comes next depends on what the last one submitted, use the effect chain instead: a handler validates what arrived and flashes an open-modal effect carrying a modal it **built** from that answer.
+
+```php
+public function stepOne(Request $request): RedirectResponse
+{
+    $validated = $request->validate(['kind' => ['required', 'in:solo,team']]);
+
+    // The next modal's heading, schema, and submit label are all decided here.
+    Effect::openModal($validated['kind'] === 'team'
+        ? $this->inviteMembersStep()
+        : $this->nameWorkspaceStep())->send();
+
+    return back();
+}
+```
+
+Reach for `steps()` when the shape of the form is known up front, which is nearly always, and for a chain when it is not. A chain has no fixed depth and no fixed order, and the price is a route per step plus no shared form state between them.
