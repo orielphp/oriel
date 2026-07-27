@@ -57,6 +57,35 @@ class BulkAction extends Action
     }
 
     /**
+     * The modal body is arbitrary schema (ADR-0040 M2), so nothing stops an
+     * author putting a field in it, and a field in the body submits with the
+     * rest of the form. The ADR-0026 D2 reserved-key guard therefore covers it
+     * too, rather than protecting only the schema() slot.
+     *
+     * @param  array<Component>  $components
+     */
+    public function modalContent(array $components): static
+    {
+        foreach ($components as $component) {
+            $this->assertNoReservedFieldName($component->toNode());
+        }
+
+        return parent::modalContent($components);
+    }
+
+    /**
+     * Refused: a bulk action IS the selection's dispatch site, so the flag is
+     * redundant rather than additive. v5 reaches the same place by having
+     * BulkAction::setUp() call accessSelectedRecords() for you; Oriel says so
+     * out loud instead, since a redundant flag on the wire would suggest a
+     * bulk action without it does not carry the selection.
+     */
+    public function accessSelectedRecords(bool $condition = true): static
+    {
+        throw new InvalidArgumentException('A bulk action already carries the selection, so accessSelectedRecords() is redundant on it; the flag exists to give a PLAIN action the same payload.');
+    }
+
+    /**
      * Rejects a form field named after a selection payload key, recursing
      * through layout children the way HasToolbarActions checks placeholders, so
      * a field nested in a layout cannot shadow a selection key either

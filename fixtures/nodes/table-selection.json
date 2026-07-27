@@ -1,0 +1,79 @@
+{
+    "type": "table",
+    "props": {
+        "id": "members",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name"
+            },
+            {
+                "key": "email",
+                "label": "Email"
+            },
+            {
+                "key": "role",
+                "label": "Role"
+            }
+        ],
+        "toolbarActions": [
+            {
+                "type": "action",
+                "props": {
+                    "label": "Archive selected",
+                    "action": "/members/archive",
+                    "accessesSelectedRecords": true,
+                    "deselectRecordsAfterCompletion": true
+                }
+            }
+        ],
+        "selectable": true,
+        "selectCurrentPageOnly": true,
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Ada Lovelace",
+                "email": "ada@example.com",
+                "role": "member"
+            },
+            {
+                "_key": "2",
+                "name": "Grace Hopper",
+                "email": "grace@example.com",
+                "role": "owner",
+                "_selectable": false
+            },
+            {
+                "_key": "3",
+                "name": "Alan Turing",
+                "email": "alan@example.com",
+                "role": "member"
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 3,
+            "lastPage": 1,
+            "perPageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "selectedCount": ":count selected",
+            "clearSelection": "Clear selection",
+            "selectRow": "Select row",
+            "selectPage": "Select all on this page",
+            "selectAllMatching": "Select all :total",
+            "allSelected": "All :total selected"
+        }
+    }
+}

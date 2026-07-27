@@ -1,0 +1,39 @@
+{
+    "type": "action",
+    "props": {
+        "label": "Edit user",
+        "action": "/oriel-users/7",
+        "method": "put",
+        "modal": {
+            "heading": "Edit user"
+        }
+    },
+    "slots": {
+        "modal-content": [
+            {
+                "type": "text",
+                "props": {
+                    "content": "Changing an email address signs the user out of every device."
+                }
+            }
+        ],
+        "modal-content-footer": [
+            {
+                "type": "text",
+                "props": {
+                    "content": "Last edited 3 days ago."
+                }
+            }
+        ]
+    },
+    "children": [
+        {
+            "type": "text-input",
+            "props": {
+                "name": "email",
+                "label": "Email",
+                "required": true
+            }
+        }
+    ]
+}

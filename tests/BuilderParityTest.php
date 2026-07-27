@@ -98,6 +98,43 @@ function fixtureBuilders(): array
                     ->requiresConfirmation(),
             ])->label('Danger zone'),
         ]),
+        // ADR-0040 M2: content, form, and content footer in one modal, in the
+        // order v5's own action-modal blade renders them.
+        'nodes/action-modal-content.json' => fn (): Component => Action::make('Edit user')
+            ->action('/oriel-users/7')
+            ->method('put')
+            ->modalHeading('Edit user')
+            ->modalContent([
+                Text::make('Changing an email address signs the user out of every device.'),
+            ])
+            ->schema([
+                TextInput::make('email')->label('Email')->required(),
+            ])
+            ->modalContentFooter([
+                Text::make('Last edited 3 days ago.'),
+            ]),
+        // ADR-0040 M1 and M3: an extra footer action beside submit and cancel,
+        // the two dismissal opt-outs, and the parent-stack close together.
+        'nodes/action-modal-footer-actions.json' => fn (): Component => Action::make('Publish')
+            ->action('/posts/publish')
+            ->modalHeading('Publish post')
+            ->closeModalByClickingAway(false)
+            ->closeModalByEscaping(false)
+            ->cancelParentActions()
+            ->extraModalFooterActions([
+                Action::make('Save draft')->action('/posts/draft')->color('gray'),
+            ])
+            ->schema([
+                Textarea::make('note')->label('Release note'),
+            ]),
+        // ADR-0040 M1: the same modal contract rendered as an edge panel.
+        'nodes/action-slide-over.json' => fn (): Component => Action::make('Edit settings')
+            ->action('/settings')
+            ->slideOver()
+            ->modalHeading('Settings')
+            ->schema([
+                TextInput::make('name')->label('Display name'),
+            ]),
         'nodes/badge.json' => fn (): Component => Badge::make('Rendered by @oriel/vue3'),
         'nodes/badge-color.json' => fn (): Component => Badge::make('Overdue')->color('danger'),
         'nodes/checkbox.json' => fn (): Component => Checkbox::make('subscribe')
@@ -255,6 +292,7 @@ function fixtureBuilders(): array
         'nodes/table-editable.json' => fn (): Component => editableTasksTable(),
         'nodes/table-cell-links.json' => fn (): Component => cellLinksDocsTable(),
         'nodes/table-bulk-actions.json' => fn (): Component => bulkActionsMembersTable(),
+        'nodes/table-selection.json' => fn (): Component => selectionMembersTable(),
         'nodes/text-color.json' => fn (): Component => Text::make('Last updated just now')->color('gray'),
         'nodes/text-input.json' => fn (): Component => TextInput::make('email')
             ->label('Email address')
@@ -938,6 +976,42 @@ function cellLinksDocsTable(): Table
  * checkbox aria labels) into the translations bag. It stays records-based so it
  * serializes deterministically.
  */
+/**
+ * The ADR-0040 selection fixture: a table whose checkbox column exists because
+ * it asked for one rather than because a bulk action forced it (S1), whose
+ * dispatch path is a PLAIN toolbar action carrying the selection envelope (S1),
+ * whose owner row refuses selection (S2), and which declines the cross-page
+ * offer (T2).
+ *
+ * Records-based so the rows, and therefore the reserved `_selectable: false` on
+ * exactly one of them, are deterministic. `selectable` reaches the wire here
+ * precisely because there is no bulk action to infer it from, which is the
+ * whole point of the row this fixture pins.
+ */
+function selectionMembersTable(): Table
+{
+    return Table::make('members')
+        ->columns([
+            TextColumn::make('name')->label('Name'),
+            TextColumn::make('email')->label('Email'),
+            TextColumn::make('role')->label('Role'),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'role' => 'member'],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'email' => 'grace@example.com', 'role' => 'owner'],
+            ['_key' => '3', 'name' => 'Alan Turing', 'email' => 'alan@example.com', 'role' => 'member'],
+        ])
+        ->selectable()
+        ->selectCurrentPageOnly()
+        ->checkIfRecordIsSelectableUsing(fn (array $record): bool => $record['role'] !== 'owner')
+        ->toolbarActions([
+            Action::make('Archive selected')
+                ->action('/members/archive')
+                ->accessSelectedRecords()
+                ->deselectRecordsAfterCompletion(),
+        ]);
+}
+
 function bulkActionsMembersTable(): Table
 {
     return Table::make('members')
