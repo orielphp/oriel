@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -28,6 +29,12 @@ trait HasFilters
      * application.
      */
     private bool $deferFilters = true;
+
+    /**
+     * v5's default, and Oriel's only mode until the ADR-0040 amendment: a
+     * search or filter change drops the selection.
+     */
+    private bool|Closure $deselectAllRecordsWhenFiltered = true;
 
     /**
      * The filter vocabulary. Each filter's application is its own (ADR-0030):
@@ -58,6 +65,54 @@ trait HasFilters
     private function isDeferredFilters(): bool
     {
         return $this->deferFilters;
+    }
+
+    /**
+     * Keep the selection when the search or a filter changes (ADR-0040 T2,
+     * shipped in its 2026-07-27 amendment). v5 spells this the same way and
+     * defaults it the same way, on the same concern; Oriel had only the default.
+     *
+     * The reader is the renderer, which drops the selection on a query-state
+     * change. Only the non-default rides the wire, and it rides POSITIVELY as
+     * `keepSelectionWhenFiltered: true` rather than as a false-valued mirror of
+     * the setter's name. That is forced by the substrate, not a taste call: the
+     * table's renderer declares its wire props through `defineProps`, and Vue
+     * coerces an ABSENT boolean prop to `false`, so a `deselectAllWhenFiltered`
+     * prop would read as an opt-out on every table that never asked for one. The
+     * `closeByClickingAway: false` precedent does not transfer, because that
+     * flag rides inside a nested modal object rather than through defineProps.
+     */
+    public function deselectAllRecordsWhenFiltered(bool|Closure $condition = true): static
+    {
+        $this->deselectAllRecordsWhenFiltered = $condition;
+
+        return $this;
+    }
+
+    private function deselectsAllRecordsWhenFiltered(): bool
+    {
+        return (bool) $this->evaluate($this->deselectAllRecordsWhenFiltered);
+    }
+
+    /**
+     * The flag preserves a selection, so a table with no checkbox column has
+     * nothing for it to preserve and the call is author misuse rather than a
+     * harmless no-op. Checked at serialization, because selectable() and this
+     * may be declared in either order.
+     *
+     * @return array<string, mixed>
+     */
+    private function filterSelectionProps(): array
+    {
+        if ($this->deselectsAllRecordsWhenFiltered()) {
+            return [];
+        }
+
+        if (! $this->isSelectionEnabled()) {
+            throw new InvalidArgumentException('deselectAllRecordsWhenFiltered(false) preserves a selection across a filter change, but this table enables no selection, so there is no selection to preserve. Declare selectable() or a bulk action, or drop the call.');
+        }
+
+        return ['keepSelectionWhenFiltered' => true];
     }
 
     /**

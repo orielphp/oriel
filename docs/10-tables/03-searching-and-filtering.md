@@ -292,6 +292,27 @@ When a filter is active the table shows a row of chips just below the toolbar, r
 
 The chips are for seeing and removing filters, not for setting them. You still choose a filter in the panel behind the filter button, and the panel's reset clears the search and every filter together, which is also what the no results state offers when nothing matches.
 
+## Keeping a selection when the query changes
+
+Changing the search term or a filter clears the row selection, in both the explicit and the select-all-matching modes. That is the default because the alternative quietly lies: a tracking-mode selection is "everything matching, minus the rows I unticked", and once the query changes it describes a set the reader never looked at.
+
+Where that is the behaviour you want, opt out:
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('users')
+    ->columns([TextColumn::make('name')])
+    ->records([['_key' => '1', 'name' => 'Ada Lovelace']])
+    ->selectable()
+    ->deselectAllRecordsWhenFiltered(false);
+```
+
+The selection then survives a search or filter change, mode and untick list included, and a select-all-matching action submitted afterwards resolves against the new query minus those unticks, because the server re-resolves the matching set from the query string that rides along at submit time.
+
+The call needs a selection to preserve, so declaring it on a table with neither `selectable()` nor a bulk action throws rather than doing nothing.
+
 Design rationale: [ADR-0030 Filters breadth](../adr/0030-filters-breadth.md), [ADR-0012 Table interaction v2](../adr/0012-tables-search-filters-row-actions.md), and [ADR-0011 Tables](../adr/0011-tables.md).
 
 Related pages: [Columns](02-columns.md), [Tables getting started](01-getting-started.md).

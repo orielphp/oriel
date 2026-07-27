@@ -159,6 +159,27 @@ it('emits deselectRecordsAfterCompletion on a bulk action, and omits it by defau
         ->not->toHaveKey('deselectRecordsAfterCompletion');
 });
 
+it('emits keepSelectionWhenFiltered only when the table opts out of dropping the selection', function () {
+    // Positive on the wire although the setter is negative: Vue coerces an absent
+    // boolean defineProps prop to false, so a false-valued prop would read as an
+    // opt-out on every table that never asked for one.
+    expect(selectableRecordsTable()->selectable()->deselectAllRecordsWhenFiltered(false)->toNode()['props'])
+        ->toHaveKey('keepSelectionWhenFiltered', true);
+
+    // The positive control for the omission: the default behaviour is v5's, and
+    // canonical minimisation keeps it off the wire.
+    expect(selectableRecordsTable()->selectable()->toNode()['props'])
+        ->not->toHaveKey('keepSelectionWhenFiltered');
+
+    expect(selectableRecordsTable()->selectable()->deselectAllRecordsWhenFiltered()->toNode()['props'])
+        ->not->toHaveKey('keepSelectionWhenFiltered');
+});
+
+it('refuses the filter opt-out on a table with no selection to preserve', function () {
+    expect(fn () => selectableRecordsTable()->deselectAllRecordsWhenFiltered(false)->toNode())
+        ->toThrow(InvalidArgumentException::class, 'no selection');
+});
+
 it('refuses deselection on an action with no selection to clear', function () {
     expect(fn () => Action::make('Archive')->action('/archive')->deselectRecordsAfterCompletion()->toNode())
         ->toThrow(InvalidArgumentException::class, 'carries a selection');
@@ -274,14 +295,30 @@ it('applies the predicate on top of the search and filters, not instead of them'
         ->and(SelectableUser::find((int) $keys[0])->name)->toBe('Katherine Johnson');
 });
 
-it('leaves filteredQuery unfiltered by selectability, which is why matchingKeys exists', function () {
+it('refuses filteredQuery on a table that declares a selectability predicate', function () {
     $request = Request::create('/users');
 
-    $query = selectableQueryTable()
-        ->checkIfRecordIsSelectableUsing(fn (SelectableUser $user): bool => $user->role !== 'owner')
-        ->filteredQuery($request);
+    $table = selectableQueryTable()
+        ->checkIfRecordIsSelectableUsing(fn (SelectableUser $user): bool => $user->role !== 'owner');
 
-    // Recorded rather than hidden (ADR-0040 S2): a PHP predicate cannot ride an
-    // Eloquent builder, so the streaming path still sees every matching record.
-    expect($query?->count())->toBe(3);
+    // A PHP predicate cannot ride an Eloquent builder, so this builder would see
+    // every matching record. ADR-0040 S2 recorded that as a caveat and left the
+    // call answering; the ADR-0041 amendment makes it refuse, because a silently
+    // wider set on a write path is a correctness trap rather than a caveat.
+    expect(fn () => $table->filteredQuery($request))
+        ->toThrow(LogicException::class, 'checkIfRecordIsSelectableUsing()');
+});
+
+it('answers filteredQuery unchanged where no predicate is declared', function () {
+    // The positive control for the refusal above: the guard is what changed, not
+    // the query, so the streaming path still answers for every other table.
+    expect(selectableQueryTable()->filteredQuery(Request::create('/users'))?->count())->toBe(3);
+});
+
+it('resolves matchingKeys through the internal path the guard does not block', function () {
+    $keys = selectableQueryTable()
+        ->checkIfRecordIsSelectableUsing(fn (SelectableUser $user): bool => $user->role !== 'owner')
+        ->matchingKeys(Request::create('/users'));
+
+    expect($keys)->toHaveCount(2);
 });
