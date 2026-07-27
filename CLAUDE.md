@@ -18,6 +18,7 @@ Use the context7 MCP first for library documentation (Filament, shadcn-vue, reka
 
 7. A mutation check runs against COMMITTED work: commit the fix, then break it, then restore. `git checkout <file>` reverts the WHOLE file, so running it while that file still carries uncommitted session work destroys the fix along with the mutation (precedent: the ADR-0033 cell-edit CSRF session). If the work cannot be committed first, revert only the mutation hunk by hand.
 8. A browser-layer mutation check must rebuild the PLAYGROUND assets, not only the renderer: the playground serves a pre-built bundle, so a renderer-only rebuild leaves the mutation unobserved and yields a false verdict (precedent: ADR-0037's table-namespacing check).
+9. When the behaviour under test is something the CLIENT does, assert the REQUEST the client makes (headers, URL, payload), not only the resulting DOM, which the server may produce identically either way. Precedent: ADR-0039's mutation A left 18 browser tests green while the feature was broken.
 
 (Rules 2 CLI-vendoring and 3 visual self-verify live in the renderer and playground repos; they do not apply here.)
 
