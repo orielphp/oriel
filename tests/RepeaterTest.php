@@ -333,6 +333,44 @@ describe('the wire props', function (): void {
     it('leaves an item unlabelled when no itemLabel was set', function (): void {
         expect(itemNodes(itemsField())[0])->not->toHaveKey('props');
     });
+
+    // ADR-0043 amendment (D3). v5 injects `index` alongside `state`
+    // (Repeater::getItemLabel(), 5.x :1264-1277) and Oriel injected only
+    // `state`, so an author could not write a positional label server side at
+    // all. The template has no index, so it receives null.
+    it('injects the item index into an itemLabel closure, and null for the template', function (): void {
+        $field = Repeater::make('items')
+            ->schema([TextInput::make('title')])
+            ->itemLabel(fn (?int $index): string => $index === null ? 'Template' : 'Item '.($index + 1));
+
+        Form::make('/p')->schema([$field])->fill(['items' => [['title' => 'one'], ['title' => 'two']]]);
+
+        $node = $field->toNode();
+
+        expect(array_map(static fn (array $item): string => $item['props']['label'], itemNodes($field)))
+            ->toBe(['Item 1', 'Item 2'])
+            ->and($node['slots']['template'][0]['props']['label'])->toBe('Template');
+    });
+
+    // v5's signature is `string | Htmlable | Closure | null` and its blade
+    // guards the heading with filled(), so a null return means no heading. The
+    // renderer draws its positional fallback there instead of a blank header.
+    it('accepts a null itemLabel and a closure that returns null, leaving the item unlabelled', function (): void {
+        $field = Repeater::make('items')
+            ->schema([TextInput::make('title')])
+            ->itemLabel(fn (array $state): ?string => is_string($state['title'] ?? null) && $state['title'] !== ''
+                ? $state['title']
+                : null);
+
+        Form::make('/p')->schema([$field])->fill(['items' => [['title' => 'kept'], ['title' => '']]]);
+
+        $items = itemNodes($field);
+
+        expect($items[0]['props']['label'])->toBe('kept')
+            ->and($items[1])->not->toHaveKey('props')
+            ->and(Repeater::make('other')->schema([TextInput::make('t')])->itemLabel(null))
+            ->toBeInstanceOf(Repeater::class);
+    });
 });
 
 class RepeaterProbeRequest extends FormRequest

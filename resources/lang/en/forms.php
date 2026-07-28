@@ -22,6 +22,8 @@ return [
 
     'repeater_add' => 'Add item',
     'repeater_add_first' => 'No items yet.',
+    'repeater_item_position' => 'Item :position',
+    'repeater_removed_item' => 'Row :position was removed after it failed validation.',
     'repeater_remove' => 'Remove item :position',
     'repeater_reorder' => 'Reorder item :position',
     'repeater_clone' => 'Duplicate item :position',

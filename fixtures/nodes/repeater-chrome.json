@@ -12,6 +12,8 @@
         "translations": {
             "remove": "Remove item :position",
             "add_first": "No items yet.",
+            "item_position": "Item :position",
+            "removed_item": "Row :position was removed after it failed validation.",
             "reorder": "Reorder item :position",
             "clone": "Duplicate item :position",
             "collapse": "Collapse item :position",
