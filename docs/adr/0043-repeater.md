@@ -162,6 +162,42 @@ The unit and composed tests were not weak because they were the wrong layer. The
 
 Two chrome keys, `repeater_item_position` and `repeater_removed_item`, ride `translations` unconditionally, because both are reachable on every repeater whatever chrome the author turned on. Both repeater fixtures gain them. Nothing else about the protocol moved.
 
+## Amendment 2 (2026-07-28): the invalid STATE, and the neighbour that hid it
+
+D1 above fixed which rows draw a MESSAGE. The maintainer, using the fixed build, found that the other half of the same reader-visible property was still wrong: after a submit failed on one row and the reader removed that row, **every surviving row rendered in the invalid state**, red labels, red headings, red values, while none of them had an error.
+
+Measured in the running app before anything was changed. On each surviving row, `aria-invalid` was absent, `data-invalid` was absent, and every border was the ordinary input border. The only thing that had changed was `color`, resolving to the destructive token in both modes, on the row's field labels, its heading, its typed input text and its select's displayed value.
+
+### The cause: not a resolver, a cascade
+
+None of the three obvious candidates was it. The invalid path does **not** resolve by prefix fold, and it does not re-resolve by current index: an item field's `aria-invalid` comes from the same `errorFor()` the message does, through the same exact `submittedKeyFor()` snapshot, which is why it was correct on every surviving row and stayed correct. The stale key does remain in the bag, but nothing downstream mis-claims it.
+
+What happens instead is that the removed row's key legitimately produces the D1 field-level notice, the notice legitimately makes the repeater's own container Field `data-invalid`, and `fieldVariants` puts `data-[invalid=true]:text-destructive` on that container. A repeater is **the only Field in Oriel that encloses other independent Fields**. Every other compound field (KeyValue, TagsInput, CheckboxList, Radio, a multiple FileUpload) wraps its own primitives, so its container's invalid treatment describes the one field it belongs to and is correct. The repeater's wraps whole other fields, and `color` inherits, so a failure belonging to the FIELD painted rows that had not failed. Confirmed by toggling the attribute in the live DOM and watching a surviving row's label move between the two colours.
+
+So the two paths that disagreed were never message-resolver versus state-resolver. They were **an exactly-resolved per-field state and an unresolved container-scoped CSS inheritance**, and no amount of key routing would have reached the second one.
+
+### Fixed: containment, plus the key's owner
+
+Two changes, elected together at the checkpoint.
+
+The items list restores the ambient colour (`text-foreground`), so a failure that belongs to the field, or to a row that is gone, cannot be inherited by rows inside it. A row that DID fail still reddens, because its own Field sits deeper and sets the colour itself. This also matches v5, which colours the repeater's message and not its rows.
+
+And a removed row's error keys are now **dropped from the bag outright**, through a new required `clearErrors(keys)` on the form context. A dead row's errors have no owner, so no matcher downstream can be wrong about them. That closes a second defect of the same class, found by the audit rather than reported: the ADR-0032 T2 fold marks a wizard step, a tab and a collapsed section from the repeater's own prefix, so a key whose row no reader could see kept a step marked, and once the reader edited any row (which dismisses the notice) the step stayed marked with nothing inside it to fix. The field-level notice now holds the message it captured as the row left, rather than reading a key back out of the bag, which is what makes the drop safe. `orphanedErrorKeys()` keeps its job and gains a second caller: it is asked what a shrink is ABOUT to orphan, so `adopt()` covers the same ground as an explicit remove.
+
+Not elected: unifying the message and invalid resolvers. At field level they are already one resolver, which is exactly what the evidence showed, so there was nothing to unify.
+
+### Why the previous fix's test did not catch this
+
+D1's browser test removed a clean row and asserted the field stayed silent, and removed the erroring row and asserted the field named it. Both are assertions about the MESSAGE. In the reported sequence the notice is correct and expected; the thing that is wrong sits beside it and no assertion looked at it. The suppression-control doctrine held (the negative had its positive), and the defect walked between them.
+
+The general lesson is narrower than "test more". Every one of `aria-invalid`, `data-invalid` and the class list was correct while the rows were painted red, so a presence assertion at any layer would have passed. This is the rule 3(c) geometry precedent in a second dimension: the regression net is now a computed `color` compared against the page's own neutral reference, in both modes, with the repeater's own label asserted destructive in the same breath as the positive control.
+
+### Adjacent surfaces, audited
+
+- **Wizard step, tab, collapsed section** (ADR-0032 T2): same stale key, same class, fixed by the same drop. Pinned at the browser layer on the wizard's own `tasks` repeater and at the renderer's unit layer on the fold itself.
+  One accepted consequence, recorded rather than hidden: the removed-row notice lives on the field and no longer in the bag, so a step or tab the reader has navigated AWAY from will not be marked while that notice sits inside it. The marker exists to reveal a failure a container is concealing, and the reader who removed the row was standing on that container when the notice appeared, so nothing is concealed at the moment it matters. Reversing this would mean the notice contributing to the fold, which is the stale-key coupling in a new costume.
+- **KeyValue, TagsInput, CheckboxList, Radio, multiple FileUpload**: clean, and for a structural reason worth recording. None of them encloses a nested Field, so a container's `data-invalid` there describes precisely the field it is on. The repeater is the only container where the treatment can reach something it does not speak for, so this defect class has exactly one site.
+
 ## References
 
 Filament 5.x, verified from source on 2026-07-27: `Repeater.php` (`CanGenerateUuids` at :41, `hydrateItems()` :169-199, `dehydrateItems()` :205-215, `getDefaultChildSchemas()` :857-880, `getReorderAction()` :528-556, `getDeleteAction()` :407-435, `relationship()` :962-991 and its `cachedExistingRecords` keying :1259, `defaultItems()` :725-740, `table()` :1294-1328), `Builder.php` (`blocks()` :161-169, the `['type' => ..., 'data' => ...]` item shape :182, child path `"{$itemIndex}.data"` :953, the hardcoded `.*.type` required rule :1244), `Builder/Block.php`, `RepeatableEntry.php` (`table()` :36-41, positional column pairing :225-248), `HasState.php` :719-741, `CanBeValidated.php` :906-935, `Field.php` :296-324. Livewire v3 `SupportValidation` for the cross-request error bag.
