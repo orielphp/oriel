@@ -163,8 +163,22 @@ final class Repeater extends Field
      * closure receives the row rather than the whole field's value. It rides the
      * item node it belongs to rather than this field's props, because there is
      * one per item and only the item knows which.
+     *
+     * The closure receives `state` (the row) and `index` (zero based, or null
+     * for the template, which occupies no position). v5 injects the same pair
+     * (`Repeater::getItemLabel()`), and without `index` a positional label was
+     * not expressible server side at all.
+     *
+     * Null is accepted, and so is a closure that returns null, matching v5's
+     * `string | Htmlable | Closure | null`. An item with no resolved label
+     * carries no label prop, and the renderer draws its positional fallback
+     * rather than a blank heading.
+     *
+     * A closure resolves against the state the SERVER knew. Oriel makes no per
+     * keystroke round trip (ADR-0027 D2), so unlike v5 with `live()` the
+     * heading does not follow what the reader types; see docs/14-repeater.md.
      */
-    public function itemLabel(string|Closure $label): static
+    public function itemLabel(string|Closure|null $label): static
     {
         $this->itemLabel = $label;
 
@@ -282,7 +296,10 @@ final class Repeater extends Field
 
         $item = RepeaterItem::make()->schema($components);
 
-        $label = $this->evaluate($this->itemLabel, ['state' => $row]);
+        $label = $this->evaluate($this->itemLabel, [
+            'state' => $row,
+            'index' => $index === self::INDEX_WILDCARD ? null : (int) $index,
+        ]);
 
         return is_string($label) && $label !== '' ? $item->label($label) : $item;
     }
@@ -322,9 +339,15 @@ final class Repeater extends Field
      */
     private function itemChrome(array $props): array
     {
+        // Unconditional, unlike the four below. Both are reachable on every
+        // repeater regardless of which chrome the author turned on: any item can
+        // end up without a resolved label, and any item can be removed after
+        // failing validation (ADR-0043 amendment).
         $chrome = [
             'remove' => $this->chrome('forms.repeater_remove'),
             'add_first' => $this->chrome('forms.repeater_add_first'),
+            'item_position' => $this->chrome('forms.repeater_item_position'),
+            'removed_item' => $this->chrome('forms.repeater_removed_item'),
         ];
 
         if (($props['reorderable'] ?? false) === true) {
