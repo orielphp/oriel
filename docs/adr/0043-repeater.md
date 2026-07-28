@@ -112,6 +112,56 @@ A nested Repeater is REFUSED at construction. The routing generalises in princip
 
 A third case joins the region payload and the upload endpoint's descriptor: the INSTANTIATION of an item. A fixture pins the template's shape exactly, but the rewrite from wildcard to a real index happens client-side, so the wire never carries an added item and no fixture can hold one. It is pinned by the renderer's own unit tests instead.
 
+## Amendment (2026-07-28): the three defects, and the two the fixes uncovered
+
+ADR-0043 shipped with no browser layer. The maintainer found three defects by using it, and verifying the fixes at the layer the record had skipped found two more. Every one of them lived in an interaction the ADR itself had named as unverified, which is the finding worth keeping.
+
+### D1: the deleted-item fallback answered a different question
+
+Measured in the running app rather than reasoned about. Two faults, independent of each other, in the six lines that implement "the deleted-item fallback" above.
+
+It gated on **whether any submitted item had been removed**, not on whether any error had become unplaceable. So removing a row that never failed announced that a failure had disappeared when none had. And the message it showed was the **first entry of the prefix fold**, which has no relationship to the removed row: with the bag ordered rule-major, deleting a row that failed on `state` printed a surviving row's `label` message, while the message actually lost was shown nowhere at all.
+
+`routeErrorKey()` was written for exactly this decision and **had no caller**. Two of the helper tests pinned a function nothing in production used. The composed tests were real, and they were the reason the faults were invisible: each asserted only its positive. One removed a clean row and checked the survivor kept its message, never that the field stayed silent; one removed the erroring row and checked the fallback appeared, never that it named the right one. The suppression-control doctrine, run in reverse.
+
+Fixed by routing through the helper that existed: an item matches its own index exactly, and the field speaks only for keys that resolve to no live item, quoting those keys' own messages and naming the position each came from. The context grew `errorKeysFor()`, required rather than optional, because a message cannot say which index produced it and a context answering nothing would silently disable the fallback again.
+
+Elected alongside it: an error clears when the reader edits the row carrying it, and the removed-row block clears on any edit inside the field. This is a **deliberate divergence from every other field in Oriel**, which holds its error until the next request. It is recorded here rather than buried because reversing it is a two-line change.
+
+### D2: three faults in the reorder, only one of them visible
+
+`Sortable.create()` ran in `onMounted` against an element behind a `v-if`. A repeater that rendered with no rows never bound at all, which is every create form without `defaultItems()`, and emptying a populated one destroyed the binding permanently. Moving to `useSortable` alone did **not** fix this: its `watchElement` option defaults to `false`, so the naive migration reproduced the same mounted-only lifecycle. Only the browser probe caught that, and it is why the option is now set explicitly with a comment saying so.
+
+The drop mutated the DOM behind Vue with no revert. It happened to converge, because the list holds nothing but items and SortableJS's indices therefore matched the array's. That is a property of today's markup, not of the design, and it is the assumption ADR-0025 hardened away from after it broke on the table's header row. Now scoped with `draggable` and reverted to the dragged node's captured origin before the reorder is applied through state.
+
+Keyboard reorder dropped focus on every press, because relocating a keyed node blurs what is inside it. ADR-0025 named the focus-follows-grip contract and the table implements it; this shipped without it, on the only reorder path that works when the pointer one does not.
+
+Geometry, measured: the grip sat **4.0px** below the heading it was meant to align with, from a hand-tuned `mt-1`, in an **11.5 by 20px** box with no padding and no focus ring. The chrome is now one header row holding grip, heading and actions, which is v5's shape and what actually aligns them, and the placeholder glyphs `⋮⋮ ⧉ × +/–` are lucide icons imported directly, as the table and nine other components already do. They are **not** in the ADR-0024 registry: that registry resolves wire-carried author strings, and renderer-owned chrome is not one.
+
+### D3: a heading frozen at the moment the server drew it
+
+Not a missing label, and not the field's. Every item rendered a heading; they were all the same one. A closure resolves against the state the server knew, so typing into a row left its heading reading whatever the closure returned for an empty row, and a client-added row inherited the template's resolution of the same.
+
+Re-verified against v5 `5.x` on 2026-07-28, correcting this record: `getItemLabel()` injects **`index`** beside `state` (`:1264`), `itemLabel()` accepts **null** (`:1102`), there is a first-class **`itemNumbers()`** (`:1109`), and `filled($itemLabel)` guards the heading (`:1682`) so an unresolved label draws no heading at all. Oriel injected `state` only, so a positional label was not expressible server side.
+
+Now: `index` is injected, null is accepted both ways, and a row with no resolved heading is headed by its position. The fallback is a deliberate divergence from v5's `filled()` guard, taken because several identically headed rows and several unheaded rows are both unusable, and because a collapsed row's header is all there is of it.
+
+### I1 and I2, verified at last, and what that cost
+
+Both interactions this record left unverified were broken.
+
+**A repeater in a prefilled modal showed an empty form over saved data.** The prefill channel carries record VALUES, not a schema (ADR-0018 A2), so the modal's rows were expanded server side with no record and the field then overwrote the prefilled array with its own blank default on mount. It adopts what the form already holds now. The watch that absorbs later changes compared by LENGTH, so a record with exactly as many rows as the schema had expanded was ignored outright; it compares by content.
+
+**A wizard step gated correctly and drew the message nowhere.** The submit-time snapshot ran only on full submit, and a Precognition check returns the same index-keyed errors. Every request that can return this form's error keys now takes the snapshot, which is what `onBeforeSubmit` should always have meant.
+
+### The coverage gap, named
+
+The unit and composed tests were not weak because they were the wrong layer. They were weak because they asserted only what should appear and never what should not, and because two of them pinned a helper with no caller. What now holds the contract is a browser layer over the real app: sixteen tests over add, remove, reorder, error routing across a reorder, the fallback in both directions, the submitted payload shape, the binding lifecycle, focus, computed geometry, and axe over empty, populated, erroring and collapsed rows in both modes. The pointer drag itself stays unasserted and skipped, matching what ADR-0025 recorded for the column manager; it was verified live through CDP input instead.
+
+### Wire
+
+Two chrome keys, `repeater_item_position` and `repeater_removed_item`, ride `translations` unconditionally, because both are reachable on every repeater whatever chrome the author turned on. Both repeater fixtures gain them. Nothing else about the protocol moved.
+
 ## References
 
 Filament 5.x, verified from source on 2026-07-27: `Repeater.php` (`CanGenerateUuids` at :41, `hydrateItems()` :169-199, `dehydrateItems()` :205-215, `getDefaultChildSchemas()` :857-880, `getReorderAction()` :528-556, `getDeleteAction()` :407-435, `relationship()` :962-991 and its `cachedExistingRecords` keying :1259, `defaultItems()` :725-740, `table()` :1294-1328), `Builder.php` (`blocks()` :161-169, the `['type' => ..., 'data' => ...]` item shape :182, child path `"{$itemIndex}.data"` :953, the hardcoded `.*.type` required rule :1244), `Builder/Block.php`, `RepeatableEntry.php` (`table()` :36-41, positional column pairing :225-248), `HasState.php` :719-741, `CanBeValidated.php` :906-935, `Field.php` :296-324. Livewire v3 `SupportValidation` for the cross-request error bag.

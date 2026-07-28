@@ -52,13 +52,16 @@ Laravel reports a row failure under the position it was **submitted** at: `line_
 
 Oriel keeps a private identity for each row and records which position each one occupied at the moment the form was submitted. So a message belongs to its row, not to a position, and it travels with that row when the reader reorders, duplicates, or deletes something above it. Reorder after a failed submit and you can watch each message move with its own row.
 
-Three consequences follow, and none of them is a surprise once the rule above is clear:
+Four consequences follow, and none of them is a surprise once the rule above is clear:
 
 - **A row added after the failed submit carries no errors.** It was never sent, so nothing in the response can be about it.
-- **Deleting the row that failed surfaces its message on the field instead**, saying that the row it belonged to has been removed. The alternative is a form that failed and shows nothing, which is what Filament does here.
-- **Submitting again re-reads everything against the new order**, because the identities are recorded fresh on each submit.
+- **Deleting the row that failed surfaces its message on the field instead**, naming the position that row was submitted at and quoting what it said, for example "Row 2 was removed after it failed validation. The line_items.1.description field is required." Every message the deleted row carried is listed, not just the first. The alternative is a form that failed and shows nothing, which is what Filament does here.
+- **Deleting a row that did not fail says nothing at all.** The field speaks only for messages that can no longer be drawn on any row, so removing a clean row while other rows are still erroring leaves those rows carrying their own messages and the field silent.
+- **Submitting again re-reads everything against the new order**, because the identities are recorded fresh on each request that can return errors, including a wizard step's check.
 
-One ordering detail, in case you are reading a 422 body directly: Laravel groups errors by RULE, not by row. Every `description` failure appears before any `unit` failure, whichever rows they came from.
+Editing a row clears the message that row is carrying, and editing anything in the repeater clears the removed-row block, since there is no row left to aim an edit at. This is deliberately unlike every other field in Oriel, which holds its error until the next request: a repeater's messages are index-routed onto rows the reader may have already fixed, so leaving them up argues with what the reader just typed.
+
+One ordering detail, in case you are reading a 422 body directly: Laravel groups errors by RULE, not by row. Every `description` failure appears before any `unit` failure, whichever rows they came from. This is why the removed-row message is looked up by key rather than taken from the top of the list.
 
 ## What can go in a row
 
@@ -67,6 +70,12 @@ Any field, with one exception.
 A `FileUpload` works, including on an edit form: the row's field resolves the record's stored path into a retained token under its own name, so a file already attached to row 2 renders its filename with no extra request. A `Select` with `optionsUrl()` works, because the options route belongs to the field rather than to a position. Layout components work, so a row can be a `Grid` of two columns.
 
 **A Repeater cannot contain another Repeater** in this version, and asking for one fails immediately rather than rendering something subtly wrong. The error routing above generalises to two levels in principle (`line_items.0.parts.2.sku` is just a longer path), but a reorder inside a reorder is unverified, and shipping a guess there would mean the routing is trustworthy at one depth and unknown at another.
+
+## Inside a modal or a relation manager
+
+A repeater is legal in an action's inline schema and in a relation manager's create and edit forms, which are the same thing here since a relation manager's forms open in modals. Rows grow, reorder, submit and route their errors exactly as they do on a page, and a failed submit keeps the modal open with each message on its own row.
+
+One behaviour is specific to a **prefilled** modal (`Action::prefill()`). The prefill fetch returns the record's values, not a schema, so the modal's rows were expanded with no record behind them and the field adopts the prefilled array on the way in. The values are the record's; the row headings fall back to positions, because no closure ever saw those rows. Give such a repeater `defaultItems(0)` unless you want a blank row to appear above the record's own.
 
 ## Inside a wizard step
 
@@ -78,7 +87,7 @@ line_items, line_items.*.description, line_items.*.unit
 
 Those strings are exactly the field names the template carries, so there is nothing to construct. The reason the parent name alone fails is that Laravel expands a `*` in your pattern to one path segment: `line_items.*` matches a two-segment rule key, and every row rule has three. A step that sends only `line_items.*` validates none of the rows and reports that the step passed.
 
-An erroring row still reveals the step it is in, including a row the reader added, because a step notices any failure keyed under the field.
+An erroring row still reveals the step it is in, including a row the reader added, because a step notices any failure keyed under the field. A step's own check reports its failures onto the rows they came from, the same way the final submit does.
 
 ## The controls
 
@@ -88,7 +97,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
 Repeater::make('steps')
     ->schema([TextInput::make('label')])
-    ->itemLabel(fn (array $state): string => $state['label'] ?? 'New step')
+    ->itemLabel(fn (array $state): ?string => $state['label'] ?: null)
     ->addActionLabel('Add step')
     ->defaultItems(2)
     ->minItems(1)
@@ -99,11 +108,23 @@ Repeater::make('steps')
     ->cloneable()
 ```
 
-`itemLabel()` receives that row's own state and is resolved on the server, once per row.
+### Row headings
+
+`itemLabel()` gives each row a heading. It takes a plain string, or a closure receiving `$state` (that row's own values) and `$index` (its zero-based position, or `null` for the template, which occupies no position). Returning `null` is allowed and means "no heading of my own".
+
+**Where a heading comes from depends on what you passed.** A plain string is the same for every row, so the browser can put it on a row the reader adds with no round trip. A closure is resolved **on the server, once per row, against the state the server knew**, which has three consequences worth stating plainly rather than discovering:
+
+- It does not follow what the reader types. Filament updates the heading live when the fields it reads are marked `live()`; Oriel makes no per keystroke round trip, so a closure heading is a snapshot of the request that drew it.
+- A row the reader adds has no server resolution, so it takes the template's, which was evaluated against an empty row.
+- Inside a **prefilled modal** a closure cannot resolve at all. A prefill carries the record's values, not a schema, so the modal's rows were expanded server side with no record behind them.
+
+**Whenever no heading resolves, the row is headed by its position**: "Item 1", "Item 2", translated through `forms.repeater_item_position`. That is a deliberate departure from Filament, which guards the heading and draws nothing, leaving several rows that look identical and no way to refer to one of them. It is why the closure above returns `null` for a blank row rather than a constant: a constant would head every row on a create form with the same words.
+
+If you want a positional heading explicitly rather than as a fallback, ask for one: `->itemLabel(fn (?int $index): string => 'Step '.($index + 1))`.
 
 `defaultItems()` is how many blank rows an **unfilled** field starts with, defaulting to 1. It is a default, so it does not apply once there is state to show: a record whose collection is empty renders an empty field and the reader adds the first row. A create form, which has no record, gets its blank rows. Filament behaves the same way, for the same reason.
 
-`reorderable()` adds a drag handle and an arrow-key path on that handle, so reordering never needs a mouse. `collapsible()` adds a per-row toggle; a collapsed row keeps its fields in the page, so its values still submit and an error inside it is still found. `collapsed()` starts every row collapsed and implies `collapsible()`, since a row nobody can open is an inert control.
+`reorderable()` adds a drag handle and an arrow-key path on that handle, so reordering never needs a mouse. Focus stays on the handle of the row that moved, so a second arrow press continues the move rather than going nowhere. `collapsible()` adds a per-row toggle; a collapsed row keeps its fields in the page, so its values still submit and an error inside it is still found. `collapsed()` starts every row collapsed and implies `collapsible()`, since a row nobody can open is an inert control.
 
 `live()` on a field inside a row validates the array's rules rather than that one row's, which is the same contract every compound field follows: a Precognition check is scoped to the key it asks about, so asking about one row's field would leave the array rules unrun.
 
