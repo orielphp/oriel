@@ -8,6 +8,8 @@ use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Repeater\RepeaterItem;
+use Oriel\Oriel\Schema\Concerns\ExpandsItemSchemas;
+use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 
 /**
  * A field holding an ordered list of rows, each row a schema of its own
@@ -36,8 +38,10 @@ use Oriel\Oriel\Schema\Components\Repeater\RepeaterItem;
  * that occupied it at submit time. The stored value is the same in both, a plain
  * ordered list, because v5 throws its uuid keys away on dehydrate too.
  */
-final class Repeater extends Field
+final class Repeater extends Field implements OwnsSubtreeState
 {
+    use ExpandsItemSchemas;
+
     /**
      * The wildcard segment a template field's name carries in place of an index.
      * Laravel's own, so the template's names are already the rule keys.
@@ -79,19 +83,15 @@ final class Repeater extends Field
      * names the offending call (I2). The index-stable routing generalises to a
      * nested case in principle, `items.0.rows.2.x` being just a longer path, but
      * a reorder inside a reorder and the two-level Precognition pattern are
-     * untested, so v1 refuses rather than shipping a guess.
+     * untested, so v1 refuses rather than shipping a guess. The guard moved into
+     * ExpandsItemSchemas with the Builder (B1) and now asks the capability rather
+     * than the class, so a Builder inside a Repeater is refused by the same line.
      *
      * @param  array<Component>  $components
      */
     public function schema(array $components): static
     {
-        foreach ($components as $component) {
-            foreach ($component->subtreeComponents() as $descendant) {
-                if ($descendant instanceof self) {
-                    throw new InvalidArgumentException('A Repeater cannot nest another Repeater in v1: index-stable error routing across two levels is unverified, so it is refused rather than guessed at.');
-                }
-            }
-        }
+        $this->guardNoNestedSubtreeState($components);
 
         $this->itemSchema = array_values($components);
 
@@ -251,9 +251,10 @@ final class Repeater extends Field
         $props = parent::resolveProps();
 
         $this->guardBounds($props);
+        $this->guardDefaultItems($props);
 
         $props['addActionLabel'] ??= $this->chrome('forms.repeater_add');
-        $props['translations'] = $this->itemChrome($props);
+        $props['translations'] = $this->itemChrome('repeater', $props);
 
         return $props;
     }
@@ -268,31 +269,9 @@ final class Repeater extends Field
     {
         $prefix = ($this->fieldName() ?? '').'.'.$index.'.';
 
-        $components = array_map(static fn (Component $component): Component => clone $component, $this->itemSchema);
+        $components = $this->cloneItemSchema($this->itemSchema);
 
-        foreach ($components as $component) {
-            foreach ($component->subtreeComponents() as $descendant) {
-                if (! $descendant instanceof Field) {
-                    continue;
-                }
-
-                $name = $descendant->propValue('name');
-
-                if (! is_string($name) || $name === '') {
-                    continue;
-                }
-
-                if (str_contains($name, '.')) {
-                    throw new InvalidArgumentException('A field inside a Repeater item needs a plain name; ['.$name.'] carries a path segment, and the repeater is what supplies the path.');
-                }
-
-                $descendant->name($prefix.$name);
-
-                if (array_key_exists($name, $row)) {
-                    $descendant->fillDefault($row[$name]);
-                }
-            }
-        }
+        $this->bindItemFields($components, $prefix, $row);
 
         $item = RepeaterItem::make()->schema($components);
 
@@ -305,20 +284,17 @@ final class Repeater extends Field
     }
 
     /**
-     * Bounds that contradict each other are author misuse, so they fail at
-     * serialization rather than rendering a control the reader cannot satisfy.
-     * Checked against the RESOLVED props, since either bound may be a closure.
+     * The two bounds checks that are about `defaultItems()` specifically, and so
+     * stayed here when the min-versus-max one moved into ExpandsItemSchemas: a
+     * Builder has no defaultItems() to contradict, because there is no answer to
+     * which type a default block would be.
      *
      * @param  array<string, mixed>  $props
      */
-    private function guardBounds(array $props): void
+    private function guardDefaultItems(array $props): void
     {
         $min = is_int($props['minItems'] ?? null) ? $props['minItems'] : null;
         $max = is_int($props['maxItems'] ?? null) ? $props['maxItems'] : null;
-
-        if ($min !== null && $max !== null && $max < $min) {
-            throw new InvalidArgumentException('maxItems('.$max.') is below minItems('.$min.'), so no number of items would satisfy both.');
-        }
 
         if ($max !== null && $this->itemState === null && $this->defaultItems > $max) {
             throw new InvalidArgumentException('defaultItems('.$this->defaultItems.') is above maxItems('.$max.'), so the field would render over its own limit.');
@@ -327,43 +303,6 @@ final class Repeater extends Field
         if ($min !== null && $this->itemState === null && $this->defaultItems < $min) {
             throw new InvalidArgumentException('defaultItems('.$this->defaultItems.') is below minItems('.$min.'), so the field would render under its own limit.');
         }
-    }
-
-    /**
-     * The setterless item chrome (ADR-0014 D3). Only the controls that exist are
-     * described: a bag naming a reorder handle on a field that cannot reorder
-     * would be a translation nobody can reach.
-     *
-     * @param  array<string, mixed>  $props
-     * @return array<string, string>
-     */
-    private function itemChrome(array $props): array
-    {
-        // Unconditional, unlike the four below. Both are reachable on every
-        // repeater regardless of which chrome the author turned on: any item can
-        // end up without a resolved label, and any item can be removed after
-        // failing validation (ADR-0043 amendment).
-        $chrome = [
-            'remove' => $this->chrome('forms.repeater_remove'),
-            'add_first' => $this->chrome('forms.repeater_add_first'),
-            'item_position' => $this->chrome('forms.repeater_item_position'),
-            'removed_item' => $this->chrome('forms.repeater_removed_item'),
-        ];
-
-        if (($props['reorderable'] ?? false) === true) {
-            $chrome['reorder'] = $this->chrome('forms.repeater_reorder');
-        }
-
-        if (($props['cloneable'] ?? false) === true) {
-            $chrome['clone'] = $this->chrome('forms.repeater_clone');
-        }
-
-        if (($props['collapsible'] ?? false) === true) {
-            $chrome['collapse'] = $this->chrome('forms.repeater_collapse');
-            $chrome['expand'] = $this->chrome('forms.repeater_expand');
-        }
-
-        return $chrome;
     }
 
     private function fieldName(): ?string
