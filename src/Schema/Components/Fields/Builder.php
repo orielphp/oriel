@@ -1,0 +1,313 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Oriel\Oriel\Schema\Components\Fields;
+
+use Closure;
+use InvalidArgumentException;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Concerns\ExpandsItemSchemas;
+use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
+
+/**
+ * A field holding an ordered list of TYPED blocks, each type a schema of its own
+ * (ADR-0043 B1).
+ *
+ * A Builder is a Repeater whose items are typed, and it is built on exactly that
+ * reading: everything the two have in common lives in ExpandsItemSchemas, and
+ * what remains here is the typing. Three things follow from it.
+ *
+ * THE DISCRIMINATOR. Each stored block is `['type' => <block name>, 'data' =>
+ * [...]]`, which is v5's own stored shape (`Builder.php:182`), and a block's
+ * fields therefore sit one segment deeper than a repeater's: `content.0.data.text`
+ * where a repeater has `items.0.title`, matching v5's `"{$itemIndex}.data"` child
+ * path (`:953`). That extra segment is the only thing the routing had to absorb,
+ * and it absorbed it without changing: the client's path parser was written as
+ * index-plus-remainder rather than index-plus-one-segment.
+ *
+ * N TEMPLATES, ONE SLOT. The client can add a block of any declared type with no
+ * round trip, so it needs a blank description of every type rather than of one.
+ * They ride the same single `template` slot the repeater uses, as N `builder-item`
+ * nodes each naming its own type, because the protocol's slot names are strict
+ * kebab-case and `template:heading` is not a legal region. The protocol schema
+ * diff for this field is zero lines, exactly as it was for N1.
+ *
+ * THE PICKER COMES FREE. A Block IS the `builder-item` node (see that class), so
+ * every template already carries its type's label, icon and cap. The picker is
+ * built from the templates the client must have anyway, and there is no `blocks`
+ * prop.
+ *
+ * No `defaultItems()`, deliberately, where the Repeater has one: there is no
+ * answer to which type a default block would be. A Builder starts empty and the
+ * reader picks the first type.
+ */
+final class Builder extends Field implements OwnsSubtreeState
+{
+    use ExpandsItemSchemas;
+
+    /**
+     * The wildcard segment a template field's name carries in place of an index.
+     * Laravel's own, so the template's names are already the rule keys.
+     */
+    public const string INDEX_WILDCARD = '*';
+
+    /**
+     * The segment a block's fields sit under, beside the `type` discriminator.
+     * v5's, so a rule an author writes against Filament reads the same here.
+     */
+    public const string DATA_SEGMENT = 'data';
+
+    /**
+     * The declared block types, keyed by discriminator. Keyed rather than a list
+     * because resolving a stored `type` back to its schema is the lookup this
+     * field does most, and because the key is what makes a duplicate declaration
+     * detectable at all.
+     *
+     * @var array<string, Block>
+     */
+    private array $blocks = [];
+
+    /**
+     * The stored blocks a fill() supplied, or null when none did.
+     *
+     * @var list<array<string, mixed>>|null
+     */
+    private ?array $itemState = null;
+
+    /**
+     * The block types this field accepts, Filament's own name and position.
+     *
+     * Two things are refused here rather than at serialization, so the stack
+     * trace names the offending call: a duplicate discriminator, because two
+     * blocks answering to one stored `type` makes the stored value ambiguous in
+     * a way nothing downstream can resolve; and a nested subtree-owning field,
+     * for the reasons ExpandsItemSchemas records.
+     *
+     * Typed as the wider Component rather than Block, because PHP does not
+     * enforce an array's element type at runtime and the guard below is what
+     * actually holds the contract. A Block-only docblock would make that guard
+     * unreachable to the analyser while leaving it just as reachable to a caller.
+     *
+     * @param  array<Component>  $blocks
+     */
+    public function blocks(array $blocks): static
+    {
+        $keyed = [];
+
+        foreach ($blocks as $block) {
+            if (! $block instanceof Block) {
+                throw new InvalidArgumentException('Builder::blocks() takes Block instances; '.get_debug_type($block).' given. A block is what carries the type discriminator, so an ordinary component cannot stand in for one.');
+            }
+
+            $type = $block->blockType();
+
+            if (array_key_exists($type, $keyed)) {
+                throw new InvalidArgumentException('Builder::blocks() was given two blocks named ['.$type.']. The name is the stored type discriminator, so a duplicate makes a stored block ambiguous: nothing downstream could tell which schema it belongs to.');
+            }
+
+            $this->guardNoNestedSubtreeState([$block]);
+
+            $keyed[$type] = $block;
+        }
+
+        $this->blocks = $keyed;
+
+        return $this;
+    }
+
+    /** The fewest blocks the reader may leave. A client affordance; the FormRequest enforces (ADR-0005). */
+    public function minItems(int|Closure $count): static
+    {
+        return $this->prop('minItems', $count);
+    }
+
+    /** The most blocks the reader may add, across all types. A client affordance; the FormRequest enforces (ADR-0005). */
+    public function maxItems(int|Closure $count): static
+    {
+        return $this->prop('maxItems', $count);
+    }
+
+    /** Opts into drag-and-keyboard block reordering (Filament's name). */
+    public function reorderable(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('reorderable', $condition, false);
+    }
+
+    /** Opts blocks into collapsing (Filament's name). */
+    public function collapsible(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('collapsible', $condition, false);
+    }
+
+    /**
+     * Starts every block collapsed. As in v5, asking for this implies
+     * collapsible(): a collapsed block nobody can expand is an inert control.
+     */
+    public function collapsed(bool|Closure $condition = true): static
+    {
+        $this->propUnlessResolved('collapsed', $condition, false);
+
+        return $condition === false ? $this : $this->collapsible();
+    }
+
+    /** Opts into a per-block duplicate control (Filament's name). */
+    public function cloneable(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('cloneable', $condition, false);
+    }
+
+    /** The label on the block picker's trigger (Filament's name), translated by default. */
+    public function addActionLabel(string|Closure $label): static
+    {
+        return $this->prop('addActionLabel', $label);
+    }
+
+    /**
+     * ADR-0029 fill. A Builder's record value is a list of `{type, data}` rows.
+     *
+     * Anything that is not a list is ignored under the fill tolerance contract
+     * rather than guessed at, but a row inside a well-formed list is KEPT even
+     * when its type is one this schema no longer declares: that is the whole of
+     * BD5's tolerance, and dropping it here would lose the reader's content
+     * before anything downstream got the chance to name it.
+     */
+    protected function fillDefault(mixed $value): void
+    {
+        if (! is_array($value) || ! array_is_list($value)) {
+            return;
+        }
+
+        $rows = array_values(array_filter($value, static fn (mixed $row): bool => is_array($row)));
+
+        /** @var list<array<string, mixed>> $rows */
+        $this->itemState = $rows;
+    }
+
+    protected function type(): string
+    {
+        return 'builder';
+    }
+
+    /**
+     * The expansion happens here for the reason ADR-0036's RepeatableEntry
+     * records: a nested node is serialized through Component's private
+     * toNodeGuarded(), which calls resolveProps() polymorphically BEFORE it reads
+     * slots and children. It is rebuilt from the declared blocks every call,
+     * never from the last call's items, which is what keeps a second
+     * serialization byte-identical to the first.
+     *
+     * @return array<string, mixed>
+     */
+    protected function resolveProps(): array
+    {
+        if ($this->blocks === []) {
+            throw new InvalidArgumentException('Builder::make(\''.($this->fieldName() ?? '').'\') requires blocks(): a builder with no block types is a control the reader cannot add anything to.');
+        }
+
+        $rows = $this->itemState ?? [];
+
+        // Reached past Field's own schema handling, so the children
+        // toNodeGuarded reads next are these blocks rather than the templates.
+        parent::schema(array_map(
+            fn (int $index): Component => $this->itemFor((string) $index, $rows[$index]),
+            array_keys($rows),
+        ));
+
+        $this->slot('template', array_values(array_map(
+            fn (Block $block): Component => $this->templateFor($block),
+            $this->blocks,
+        )));
+
+        $props = parent::resolveProps();
+
+        $this->guardBounds($props);
+
+        $props['addActionLabel'] ??= $this->chrome('forms.builder_add');
+        $props['translations'] = $this->blockChrome($props);
+
+        return $props;
+    }
+
+    /**
+     * One stored block: its type resolved to a declared Block, that Block cloned,
+     * and every field inside the clone renamed to this block's path and handed its
+     * own slice of the stored `data`.
+     *
+     * A type this schema does not declare becomes a placeholder rather than an
+     * exception or a silence (BD5).
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function itemFor(string $index, array $row): Component
+    {
+        $type = is_string($row['type'] ?? null) ? $row['type'] : '';
+        $data = is_array($row['data'] ?? null) ? $row['data'] : [];
+
+        $block = $this->blocks[$type] ?? null;
+
+        if ($block === null) {
+            return Block::unknown($type, $data);
+        }
+
+        return $this->boundClone($block, $index, $data);
+    }
+
+    /**
+     * One type's blank template, named with the wildcard so its field names ARE
+     * the rule keys an author writes and the Precognition patterns a container
+     * has to send.
+     */
+    private function templateFor(Block $block): Component
+    {
+        return $this->boundClone($block, self::INDEX_WILDCARD, []);
+    }
+
+    /**
+     * A Block clone whose fields sit under this field's path at $index.
+     *
+     * The prefix is where a Builder differs from a Repeater and the only place it
+     * does: `content.0.data.` rather than `items.0.`, because v5 nests a block's
+     * fields under `data` beside the type.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function boundClone(Block $block, string $index, array $data): Component
+    {
+        // Component::__clone is deep through children and slots (ADR-0043), so
+        // the fields renamed below belong to this clone alone and the declared
+        // Block every other item and every template is derived from is untouched.
+        $clone = clone $block;
+
+        $prefix = ($this->fieldName() ?? '').'.'.$index.'.'.self::DATA_SEGMENT.'.';
+
+        $this->bindItemFields($clone->componentChildren(), $prefix, $data);
+
+        return $clone;
+    }
+
+    /**
+     * The block chrome, the shared item bag plus the two keys only a picker
+     * needs. Both are unconditional: a builder always has a picker, and a stored
+     * type can always turn out to be one this schema no longer declares.
+     *
+     * @param  array<string, mixed>  $props
+     * @return array<string, string>
+     */
+    private function blockChrome(array $props): array
+    {
+        return [
+            ...$this->itemChrome('builder', $props),
+            'picker_label' => $this->chrome('forms.builder_picker_label'),
+            'unknown_block' => $this->chrome('forms.builder_unknown_block'),
+        ];
+    }
+
+    private function fieldName(): ?string
+    {
+        $name = $this->propValue('name');
+
+        return is_string($name) && $name !== '' ? $name : null;
+    }
+}

@@ -21,7 +21,9 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Badge;
+use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\Fields\Builder as OrielBuilder;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
@@ -179,6 +181,76 @@ function fixtureBuilders(): array
         // different fact from prefixing a flat one. A third fixture for a
         // FileUpload inside an item would add nothing a fixture can hold, since
         // its value is an encrypted token that differs on every serialization.
+        'nodes/builder.json' => function (): Component {
+            $field = OrielBuilder::make('content')
+                ->label('Page content')
+                ->blocks([
+                    Block::make('heading')->schema([TextInput::make('text')->label('Text')]),
+                    Block::make('paragraph')->schema([Textarea::make('body')->label('Body')]),
+                ]);
+
+            Form::make('/p')->schema([$field])->fill([
+                'content' => [
+                    ['type' => 'heading', 'data' => ['text' => 'Welcome aboard']],
+                    ['type' => 'paragraph', 'data' => ['body' => 'Everything you need is on this page.']],
+                ],
+            ]);
+
+            return $field;
+        },
+        'nodes/builder-chrome.json' => function (): Component {
+            $field = OrielBuilder::make('sections')
+                ->label('Landing sections')
+                ->blocks([
+                    Block::make('hero')
+                        ->label('Hero banner')
+                        ->icon('image')
+                        ->maxItems(1)
+                        ->columns(2)
+                        ->schema([
+                            TextInput::make('headline')->label('Headline'),
+                            TextInput::make('subhead')->label('Subhead'),
+                        ]),
+                    Block::make('pull-quote')
+                        ->icon('quote')
+                        ->schema([
+                            Textarea::make('quote')->label('Quote'),
+                            Select::make('tone')->label('Tone')->options(['warm' => 'Warm', 'plain' => 'Plain']),
+                        ]),
+                ])
+                ->reorderable()
+                ->collapsible()
+                ->cloneable()
+                ->minItems(1)
+                ->maxItems(5);
+
+            Form::make('/p')->schema([$field])->fill([
+                'sections' => [
+                    ['type' => 'hero', 'data' => ['headline' => 'Ship server-driven UI', 'subhead' => 'One schema, two runtimes']],
+                    ['type' => 'pull-quote', 'data' => ['quote' => 'It reads like the framework it mirrors.', 'tone' => 'warm']],
+                ],
+            ]);
+
+            return $field;
+        },
+        'nodes/builder-unknown-type.json' => function (): Component {
+            $field = OrielBuilder::make('content')
+                ->label('Page content')
+                ->blocks([Block::make('heading')->schema([TextInput::make('text')->label('Text')])]);
+
+            // The stored value outlived the schema: `marquee` is a type this
+            // Builder no longer declares (BD5). The server names it and keeps its
+            // data rather than filtering it out of the render the way v5 does,
+            // which is why this case is describable as a fixture at all.
+            Form::make('/p')->schema([$field])->fill([
+                'content' => [
+                    ['type' => 'heading', 'data' => ['text' => 'Still a heading']],
+                    ['type' => 'marquee', 'data' => ['speed' => 'fast', 'text' => 'Scrolling news from a plugin nobody installs any more']],
+                ],
+            ]);
+
+            return $field;
+        },
         'nodes/repeater.json' => function (): Component {
             $field = Repeater::make('items')
                 ->label('Line items')

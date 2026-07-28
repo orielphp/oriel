@@ -1,0 +1,88 @@
+{
+    "type": "builder",
+    "props": {
+        "name": "content",
+        "label": "Page content",
+        "addActionLabel": "Add block",
+        "translations": {
+            "remove": "Remove block :position",
+            "add_first": "No blocks yet.",
+            "item_position": "Block :position",
+            "removed_item": "Block :position was removed after it failed validation.",
+            "picker_label": "Choose a block type",
+            "unknown_block": "This block type (:type) is no longer available, and its content is kept as it was saved."
+        }
+    },
+    "slots": {
+        "template": [
+            {
+                "type": "builder-item",
+                "props": {
+                    "blockType": "heading",
+                    "label": "Heading"
+                },
+                "children": [
+                    {
+                        "type": "text-input",
+                        "props": {
+                            "name": "content.*.data.text",
+                            "label": "Text"
+                        }
+                    }
+                ]
+            },
+            {
+                "type": "builder-item",
+                "props": {
+                    "blockType": "paragraph",
+                    "label": "Paragraph"
+                },
+                "children": [
+                    {
+                        "type": "textarea",
+                        "props": {
+                            "name": "content.*.data.body",
+                            "label": "Body"
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "children": [
+        {
+            "type": "builder-item",
+            "props": {
+                "blockType": "heading",
+                "label": "Heading"
+            },
+            "children": [
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "content.0.data.text",
+                        "label": "Text",
+                        "default": "Welcome aboard"
+                    }
+                }
+            ]
+        },
+        {
+            "type": "builder-item",
+            "props": {
+                "blockType": "paragraph",
+                "label": "Paragraph"
+            },
+            "children": [
+                {
+                    "type": "textarea",
+                    "props": {
+                        "name": "content.1.data.body",
+                        "label": "Body",
+                        "default": "Everything you need is on this page."
+                    }
+                }
+            ]
+        }
+    ]
+}
