@@ -116,6 +116,8 @@ Two things to know when reading a 422 body directly. The bag is ordered by RULE 
 
 Inside a wizard step, a repeater needs its row patterns sent explicitly; the field's name alone validates none of the rows. [Repeater](14-repeater.md#inside-a-wizard-step) has the exact list and the reason.
 
+When the array is heterogeneous, rows of different shapes chosen from a set of types rather than one fixed shape, a flat wildcard rule cannot express "these fields when the type is X, those fields when the type is Y". [Builder](15-builder.md#the-validation-pattern) covers the `Rule::forEach` pattern that does, including a trap worth knowing before you reach for `sometimes()` instead.
+
 ## Validating an upload
 
 A [File upload](13-file-upload.md) is the one field whose value is not what the reader chose. The reader chooses a file; the field's value is a token your own upload endpoint issued after storing it. So the two validations sit in two places, and they check different things: your endpoint validates the FILE before storing it, and your `FormRequest` validates the TOKEN with the shipped `SignedUpload` rule.
