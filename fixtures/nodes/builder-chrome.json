@@ -1,0 +1,155 @@
+{
+    "type": "builder",
+    "props": {
+        "name": "sections",
+        "label": "Landing sections",
+        "minItems": 1,
+        "maxItems": 5,
+        "reorderable": true,
+        "collapsible": true,
+        "cloneable": true,
+        "addActionLabel": "Add block",
+        "translations": {
+            "remove": "Remove block :position",
+            "add_first": "No blocks yet.",
+            "item_position": "Block :position",
+            "removed_item": "Block :position was removed after it failed validation.",
+            "reorder": "Reorder block :position",
+            "clone": "Duplicate block :position",
+            "collapse": "Collapse block :position",
+            "expand": "Expand block :position",
+            "picker_label": "Choose a block type",
+            "unknown_block": "This block type (:type) is no longer available, and its content is kept as it was saved."
+        }
+    },
+    "slots": {
+        "template": [
+            {
+                "type": "builder-item",
+                "props": {
+                    "blockType": "hero",
+                    "label": "Hero banner",
+                    "icon": "image",
+                    "maxItems": 1,
+                    "columns": 2
+                },
+                "children": [
+                    {
+                        "type": "text-input",
+                        "props": {
+                            "name": "sections.*.data.headline",
+                            "label": "Headline"
+                        }
+                    },
+                    {
+                        "type": "text-input",
+                        "props": {
+                            "name": "sections.*.data.subhead",
+                            "label": "Subhead"
+                        }
+                    }
+                ]
+            },
+            {
+                "type": "builder-item",
+                "props": {
+                    "blockType": "pull-quote",
+                    "label": "Pull Quote",
+                    "icon": "quote"
+                },
+                "children": [
+                    {
+                        "type": "textarea",
+                        "props": {
+                            "name": "sections.*.data.quote",
+                            "label": "Quote"
+                        }
+                    },
+                    {
+                        "type": "select",
+                        "props": {
+                            "name": "sections.*.data.tone",
+                            "label": "Tone",
+                            "options": [
+                                {
+                                    "value": "warm",
+                                    "label": "Warm"
+                                },
+                                {
+                                    "value": "plain",
+                                    "label": "Plain"
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "children": [
+        {
+            "type": "builder-item",
+            "props": {
+                "blockType": "hero",
+                "label": "Hero banner",
+                "icon": "image",
+                "maxItems": 1,
+                "columns": 2
+            },
+            "children": [
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "sections.0.data.headline",
+                        "label": "Headline",
+                        "default": "Ship server-driven UI"
+                    }
+                },
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "sections.0.data.subhead",
+                        "label": "Subhead",
+                        "default": "One schema, two runtimes"
+                    }
+                }
+            ]
+        },
+        {
+            "type": "builder-item",
+            "props": {
+                "blockType": "pull-quote",
+                "label": "Pull Quote",
+                "icon": "quote"
+            },
+            "children": [
+                {
+                    "type": "textarea",
+                    "props": {
+                        "name": "sections.1.data.quote",
+                        "label": "Quote",
+                        "default": "It reads like the framework it mirrors."
+                    }
+                },
+                {
+                    "type": "select",
+                    "props": {
+                        "name": "sections.1.data.tone",
+                        "label": "Tone",
+                        "options": [
+                            {
+                                "value": "warm",
+                                "label": "Warm"
+                            },
+                            {
+                                "value": "plain",
+                                "label": "Plain"
+                            }
+                        ],
+                        "default": "warm"
+                    }
+                }
+            ]
+        }
+    ]
+}

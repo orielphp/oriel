@@ -20,6 +20,18 @@ return [
     'key_value_reorder' => 'Reorder row',
     'key_value_duplicate' => 'Keys must be unique.',
 
+    'builder_add' => 'Add block',
+    'builder_add_first' => 'No blocks yet.',
+    'builder_item_position' => 'Block :position',
+    'builder_removed_item' => 'Block :position was removed after it failed validation.',
+    'builder_remove' => 'Remove block :position',
+    'builder_reorder' => 'Reorder block :position',
+    'builder_clone' => 'Duplicate block :position',
+    'builder_collapse' => 'Collapse block :position',
+    'builder_expand' => 'Expand block :position',
+    'builder_picker_label' => 'Choose a block type',
+    'builder_unknown_block' => 'This block type (:type) is no longer available, and its content is kept as it was saved.',
+
     'repeater_add' => 'Add item',
     'repeater_add_first' => 'No items yet.',
     'repeater_item_position' => 'Item :position',
