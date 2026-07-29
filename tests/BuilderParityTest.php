@@ -57,7 +57,9 @@ use Oriel\Oriel\Schema\Entries\IconEntry;
 use Oriel\Oriel\Schema\Entries\ImageEntry;
 use Oriel\Oriel\Schema\Entries\KeyValueEntry;
 use Oriel\Oriel\Schema\Entries\RepeatableEntry;
+use Oriel\Oriel\Schema\Entries\RepeatableEntry\TableColumn;
 use Oriel\Oriel\Schema\Entries\TextEntry;
+use Oriel\Oriel\Schema\Enums\Alignment;
 use Oriel\Oriel\Schema\Enums\HeaderActionsPosition;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Envelope;
@@ -494,6 +496,7 @@ function fixtureBuilders(): array
         'nodes/table-bulk-actions.json' => fn (): Component => bulkActionsMembersTable(),
         'nodes/table-header.json' => fn (): Component => headerRegionMembersTable(),
         'nodes/table-reconciled-selection.json' => fn (): Component => reconciledSelectionMembersTable(),
+        'nodes/repeatable-entry-table.json' => fn (): Component => tableRepeatableInfolist(),
         'nodes/table-selection.json' => fn (): Component => selectionMembersTable(),
         'nodes/text-color.json' => fn (): Component => Text::make('Last updated just now')->color('gray'),
         'nodes/text-input.json' => fn (): Component => TextInput::make('email')
@@ -1311,6 +1314,33 @@ function reconciledSelectionMembersTable(): Table
     ]));
 
     return $table;
+}
+
+/**
+ * ADR-0036 amendment 2026-07-29: a repeatable rendered as table rows, one
+ * TableColumn per child entry, paired by position.
+ */
+function tableRepeatableInfolist(): Component
+{
+    return Infolist::make()
+        ->record([
+            'milestones' => [
+                ['title' => 'Spec', 'owner' => 'Ada'],
+                ['title' => 'Build', 'owner' => null],
+            ],
+        ])
+        ->schema([
+            RepeatableEntry::make('milestones')
+                ->label('Milestones')
+                ->table([
+                    TableColumn::make('Milestone'),
+                    TableColumn::make('Owner')->alignment(Alignment::End)->width('8rem'),
+                ])
+                ->schema([
+                    TextEntry::make('title'),
+                    TextEntry::make('owner')->placeholder('Unassigned'),
+                ]),
+        ]);
 }
 
 it('reproduces fixture exactly', function (string $relativePath, Closure $builder) {

@@ -1,0 +1,63 @@
+{
+    "type": "infolist",
+    "children": [
+        {
+            "type": "repeatable-entry",
+            "props": {
+                "label": "Milestones",
+                "tableColumns": [
+                    {
+                        "label": "Milestone"
+                    },
+                    {
+                        "label": "Owner",
+                        "alignment": "end",
+                        "width": "8rem"
+                    }
+                ]
+            },
+            "children": [
+                {
+                    "type": "stack",
+                    "children": [
+                        {
+                            "type": "text-entry",
+                            "props": {
+                                "label": "Title",
+                                "value": "Spec"
+                            }
+                        },
+                        {
+                            "type": "text-entry",
+                            "props": {
+                                "label": "Owner",
+                                "placeholder": "Unassigned",
+                                "value": "Ada"
+                            }
+                        }
+                    ]
+                },
+                {
+                    "type": "stack",
+                    "children": [
+                        {
+                            "type": "text-entry",
+                            "props": {
+                                "label": "Title",
+                                "value": "Build"
+                            }
+                        },
+                        {
+                            "type": "text-entry",
+                            "props": {
+                                "label": "Owner",
+                                "placeholder": "Unassigned",
+                                "value": null
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
