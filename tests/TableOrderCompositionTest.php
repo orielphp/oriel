@@ -223,6 +223,9 @@ function orderGrammars(): array
 /** The ORDER BY the table actually emitted, read off the query log rather than reconstructed. */
 function emittedOrderBy(Table $table, Request $request = new Request): string
 {
+    // Flushed first: disableQueryLog() does not clear the log, so a second call
+    // in one test would read back the FIRST call's query and pass on stale SQL.
+    DB::flushQueryLog();
     DB::enableQueryLog();
 
     orderedKeys($table, $request);
@@ -646,4 +649,90 @@ it('still refuses an undeclared PRIMARY column, and admits an undeclared fallbac
             ->columns([TextColumn::make('read_at')->sortable()])
             ->defaultSort(SortExpression::coalesce('read_at', 'created_at')->ascending()),
     ))->toBe([3, 1, 2]);
+});
+
+// ---- NULLNESS: the founding consumer's own member (ADR-0045) ----
+
+it('ranks by null-ness alone, so the secondary reaches EVERY row', function () {
+    // THE SENTENCE ADR-0038 COULD NOT WRITE. nullness() emits the null rank and
+    // no value clause, so created_at desc orders the null group AND the valued
+    // group rather than only the group that ties.
+    $keys = orderedKeys(
+        Table::make('rows')
+            ->query(OrderedRow::query())
+            ->columns([TextColumn::make('read_at')->sortable(), TextColumn::make('created_at')->sortable()])
+            ->defaultSort([SortExpression::nullness('read_at'), 'created_at' => 'desc']),
+    );
+
+    // Unread (1, 3) newest first, then the read row.
+    expect($keys)->toBe([1, 3, 2]);
+});
+
+it('separates null-ness ordering from null PLACEMENT, which is the reason both exist', function () {
+    // The distinction the demo found. Both declarations put the null rows first;
+    // they differ in what happens to the rows that HAVE a value, and that is the
+    // whole of the difference between a limitation and a feature.
+    $rows = fn (SortExpression $expression): string => emittedOrderBy(
+        Table::make('rows')
+            ->query(OrderedRow::query())
+            ->columns([TextColumn::make('read_at')->sortable(), TextColumn::make('created_at')->sortable()])
+            ->defaultSort([$expression, 'created_at' => 'desc']),
+    );
+
+    // A PLACEMENT still orders by the value, so read_at is total on the valued
+    // rows and created_at can only break a tie behind it.
+    expect($rows(SortExpression::column('read_at')->nullsFirst()))
+        ->toBe('order by case when "read_at" is null then 0 else 1 end asc, "read_at" asc, "created_at" desc');
+
+    // NULL-NESS emits the rank and stops, so created_at is the order within both
+    // groups. One clause fewer, and a different meaning rather than a shorter one.
+    expect($rows(SortExpression::nullness('read_at')))
+        ->toBe('order by case when "read_at" is null then 0 else 1 end asc, "created_at" desc');
+});
+
+it('flips which rank leads without introducing a value order', function () {
+    $order = emittedOrderBy(
+        Table::make('rows')
+            ->query(OrderedRow::query())
+            ->columns([TextColumn::make('read_at')->sortable(), TextColumn::make('created_at')->sortable()])
+            ->defaultSort([SortExpression::nullness('read_at')->nullsLast(), 'created_at' => 'desc']),
+    );
+
+    expect($order)->toBe('order by case when "read_at" is null then 1 else 0 end asc, "created_at" desc');
+});
+
+it('refuses a direction on a nullness order, which has no values to run either way', function () {
+    // A silent no-op on a query surface is the failure mode this refuses: an
+    // author writing ->descending() here would reasonably expect it to reverse
+    // something, and nothing would move.
+    expect(fn (): SortExpression => SortExpression::nullness('read_at')->descending())
+        ->toThrow(InvalidArgumentException::class, 'has nothing to apply')
+        ->and(fn (): SortExpression => SortExpression::nullness('read_at')->ascending())
+        ->toThrow(InvalidArgumentException::class, 'has nothing to apply');
+});
+
+it('compiles a nullness order to exactly one clause on every driver', function () {
+    foreach (orderGrammars() as $driver => $grammar) {
+        $clauses = SortExpression::nullness('read_at')->compile($grammar, ['read_at']);
+
+        expect($clauses)->toHaveCount(1)
+            ->and($clauses[0]['column'])->toBeInstanceOf(Expression::class)
+            ->and($clauses[0]['direction'])->toBe('asc');
+    }
+});
+
+it('does not defer a nullness order to the column own sortUsing', function () {
+    // Only a PLAIN reference defers. A nullness order states the order
+    // literally, exactly as a placement or a chain does.
+    $keys = orderedKeys(
+        Table::make('rows')
+            ->query(OrderedRow::query())
+            ->columns([
+                TextColumn::make('read_at')->sortable(sortUsing: fn (): SortExpression => SortExpression::column('read_at')->nullsLast()),
+                TextColumn::make('created_at')->sortable(),
+            ])
+            ->defaultSort([SortExpression::nullness('read_at'), 'created_at' => 'desc']),
+    );
+
+    expect($keys)->toBe([1, 3, 2]);
 });
