@@ -325,6 +325,8 @@ In `all` mode the selection is everything matching minus an exclude list, and re
 
 The client REPLACES its selection with what comes back. It never merges, because anything kept beside the survivors is precisely the stale key this exists to drop.
 
+One limitation worth knowing, because it is a property of the mechanism rather than a bug to work around. Selectability reaches the client per row, so a row the current response does not contain keeps its last known verdict. On a paginated table that means a record which became non-selectable while the reader was on another page is still shown as selectable if it was selectable when its page was last loaded. Nothing unsafe follows from it, because reconciliation and `matchingKeys()` both re-apply the predicate server side, so a stale verdict can never widen what an action actually touches. It is only ever a checkbox that looks tickable until the next load of that page.
+
 ### When not to call it
 
 An action with `deselectRecordsAfterCompletion()` has nothing to reconcile: the client clears its own selection on that action's success. Calling it there computes a survivor set that is immediately discarded.
