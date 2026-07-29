@@ -127,6 +127,15 @@ final class RelationManagerController
 
         $deleted = $keys === [] ? 0 : $relation->whereKey($keys)->delete();
 
+        // AFTER the delete, never before: reconciliation resolves against the
+        // state the action left behind, so running it first would hand back the
+        // rows this just removed (ADR-0026 D4). This is the one bulk handler
+        // Oriel owns, and it is a bulk DELETE, which is the case the whole
+        // record exists for: without it every deleted key stays selected, the
+        // banner keeps counting them, and the next bulk action posts keys the
+        // server has to throw away.
+        $table->reconcileSelection($request);
+
         $manager::sendBulkDeletedNotification(is_numeric($deleted) ? (int) $deleted : 0);
 
         return $manager::redirectAfterMutation($resource, $parent);
