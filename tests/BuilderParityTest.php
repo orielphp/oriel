@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -57,6 +58,7 @@ use Oriel\Oriel\Schema\Entries\ImageEntry;
 use Oriel\Oriel\Schema\Entries\KeyValueEntry;
 use Oriel\Oriel\Schema\Entries\RepeatableEntry;
 use Oriel\Oriel\Schema\Entries\TextEntry;
+use Oriel\Oriel\Schema\Enums\HeaderActionsPosition;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Schema\Filters\Filter;
@@ -490,6 +492,8 @@ function fixtureBuilders(): array
         'nodes/table-editable.json' => fn (): Component => editableTasksTable(),
         'nodes/table-cell-links.json' => fn (): Component => cellLinksDocsTable(),
         'nodes/table-bulk-actions.json' => fn (): Component => bulkActionsMembersTable(),
+        'nodes/table-header.json' => fn (): Component => headerRegionMembersTable(),
+        'nodes/table-reconciled-selection.json' => fn (): Component => reconciledSelectionMembersTable(),
         'nodes/table-selection.json' => fn (): Component => selectionMembersTable(),
         'nodes/text-color.json' => fn (): Component => Text::make('Last updated just now')->color('gray'),
         'nodes/text-input.json' => fn (): Component => TextInput::make('email')
@@ -1252,6 +1256,61 @@ function bulkActionsMembersTable(): Table
             ['_key' => '2', 'name' => 'Grace Hopper', 'email' => 'grace@example.com', 'role' => 'Admin'],
             ['_key' => '3', 'name' => 'Katherine Johnson', 'email' => 'katherine@example.com', 'role' => 'Member'],
         ]);
+}
+
+/**
+ * ADR-0044 H1: the header region, with both action shapes it accepts (a plain
+ * Action and an ActionGroup) and the non-default position, so the fixture
+ * carries every key the region can emit.
+ */
+function headerRegionMembersTable(): Table
+{
+    return Table::make('members')
+        ->heading('Team members')
+        ->description('Everyone with access to this workspace.')
+        ->headerActions([
+            Action::make('New member')->url('/members/create'),
+            ActionGroup::make([
+                Action::make('Import')->url('/members/import'),
+                Action::make('Export')->url('/members/export'),
+            ])->label('More'),
+        ], HeaderActionsPosition::Bottom)
+        ->columns([
+            TextColumn::make('name')->label('Name'),
+            TextColumn::make('email')->label('Email'),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'email' => 'ada@example.com'],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'email' => 'grace@example.com'],
+        ]);
+}
+
+/**
+ * ADR-0026 D4 as executed: the survivors of a submitted selection riding the
+ * table's own node. Key 9 was submitted and no longer exists, so the prop
+ * carries two keys where three were posted.
+ */
+function reconciledSelectionMembersTable(): Table
+{
+    $table = Table::make('members')
+        ->columns([
+            TextColumn::make('name')->label('Name'),
+        ])
+        ->toolbarActions([
+            BulkAction::make('Deactivate selected')->action('/members/deactivate'),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace'],
+            ['_key' => '2', 'name' => 'Grace Hopper'],
+            ['_key' => '3', 'name' => 'Katherine Johnson'],
+        ]);
+
+    $table->reconcileSelection(Request::create('/members/deactivate', 'POST', [
+        'mode' => 'explicit',
+        'records' => ['1', '9', '3'],
+    ]));
+
+    return $table;
 }
 
 it('reproduces fixture exactly', function (string $relativePath, Closure $builder) {

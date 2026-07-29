@@ -1,0 +1,84 @@
+{
+    "type": "table",
+    "props": {
+        "id": "members",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name"
+            },
+            {
+                "key": "email",
+                "label": "Email"
+            }
+        ],
+        "heading": "Team members",
+        "description": "Everyone with access to this workspace.",
+        "headerActions": [
+            {
+                "type": "action",
+                "props": {
+                    "label": "New member",
+                    "url": "/members/create"
+                }
+            },
+            {
+                "type": "action-group",
+                "props": {
+                    "label": "More",
+                    "translations": {
+                        "openMenu": "Open menu"
+                    }
+                },
+                "children": [
+                    {
+                        "type": "action",
+                        "props": {
+                            "label": "Import",
+                            "url": "/members/import"
+                        }
+                    },
+                    {
+                        "type": "action",
+                        "props": {
+                            "label": "Export",
+                            "url": "/members/export"
+                        }
+                    }
+                ]
+            }
+        ],
+        "headerActionsPosition": "bottom",
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Ada Lovelace",
+                "email": "ada@example.com"
+            },
+            {
+                "_key": "2",
+                "name": "Grace Hopper",
+                "email": "grace@example.com"
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 2,
+            "lastPage": 1,
+            "perPageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results"
+        }
+    }
+}

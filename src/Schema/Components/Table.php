@@ -20,6 +20,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasEditableColumns;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasEmptyState;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasFilters;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasHeader;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasQuery;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasQueryStringIdentifier;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordActions;
@@ -27,6 +28,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordUrl;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasSelection;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasSummaries;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasToolbarActions;
+use Oriel\Oriel\Schema\Components\Table\Concerns\ReconcilesSelection;
 use Oriel\Oriel\Schema\Components\Table\Concerns\ResolvesRecordPaths;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
 use Oriel\Oriel\Schema\Filters\BaseFilter;
@@ -63,6 +65,7 @@ final class Table extends Component
     use HasEditableColumns;
     use HasEmptyState;
     use HasFilters;
+    use HasHeader;
     use HasQuery;
     use HasQueryStringIdentifier;
     use HasRecordActions;
@@ -70,6 +73,7 @@ final class Table extends Component
     use HasSelection;
     use HasSummaries;
     use HasToolbarActions;
+    use ReconcilesSelection;
     use ResolvesRecordPaths;
 
     private string $id = '';
@@ -184,6 +188,13 @@ final class Table extends Component
             $props['queryStringIdentifier'] = $this->queryStringIdentifier;
         }
 
+        // The header region (ADR-0044 H1): heading, description, and the action
+        // row that reads as the heading's own controls, drawn above the toolbar
+        // and outside the row model. Emitted here so the wire reads in v5's own
+        // DOM order, and omitted key by key so a table declaring no header
+        // stays byte identical.
+        $props = [...$props, ...$this->headerProps()];
+
         // Columns-layout mode (ADR-0034 L1). A second rendering mode rather than
         // an additive shape, so the renderer is told once at table level and
         // switches its whole body render, exactly as v5's hasColumnsLayout
@@ -269,6 +280,12 @@ final class Table extends Component
         // which is what keeps every table fixture shipped before this byte
         // identical.
         $props = [...$props, ...$this->selectionProps(), ...$this->filterSelectionProps()];
+
+        // The survivors of the selection a bulk action just submitted (ADR-0026
+        // D4, executed). Present only on the render that follows a handler
+        // which called reconcileSelection(), and present even when empty,
+        // because presence is the instruction to replace.
+        $props = [...$props, ...$this->reconciledSelectionProps()];
 
         // Evaluated once, table level, with no record: an ordinary additive
         // prop, not part of the reserved row-level _key/_url pair (ADR-0017 D5).
