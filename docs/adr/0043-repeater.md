@@ -240,6 +240,55 @@ Two findings the extraction produced rather than consumed.
 
 A Repeater has one and a Builder deliberately does not: there is no answer to which type a default block would be. A Builder starts empty and the reader picks, which is also why the two `defaultItems()` bounds checks stayed on the Repeater when the min-versus-max one moved into the shared concern.
 
+## Amendment 4 (2026-07-29): the corrected field that flashed red while it was being saved
+
+The third reader-visible defect of the same family, and the first whose subject is a WINDOW rather than a state. Reported against both the repeater and the builder: after a failed submit, correct the offending values (the invalid styling clears as you type), then save. The corrected fields **re-painted their invalid outline for the duration of the request** and cleared when the response landed.
+
+Nothing about the final state was wrong. The transient was the defect, so rule 11 applies to the transient itself.
+
+### Measured before anything was changed
+
+Instrumented in the running app on one form carrying all three kinds of field, sampled at four moments. Two things move and only two:
+
+| moment | error bag | suppression | the corrected fields |
+| --- | --- | --- | --- |
+| after correcting, before submitting | all five keys | holds four keys | clean |
+| the submit leaves | all five keys | **emptied** | `aria-invalid`, `data-invalid`, red border, stale message |
+| in flight (1.6s) | all five keys, unchanged | empty | invalid |
+| the response lands | empty | empty | clean |
+
+### The cause: a suppression whose reset outran the bag it was suppressing
+
+Amendment 1's D1 elected that an error clears when the reader edits the row carrying it. It was built as a **suppression**: `dismissed`, a set of bag keys held by the item collection, consulted by the key resolver so a dismissed key reads as no error. The bag itself was never touched.
+
+`snapshot()`, the submit-time callback that records the order items went to the server in, cleared that set on the reasoning that "a fresh request is a fresh bag". A request is not a fresh bag. It is fresh when the RESPONSE lands, and `snapshot()` runs when the request LEAVES, so for the whole round trip the resolver was reading a bag full of stale keys with nothing suppressing them, and truthfully reporting verdicts on values that no longer existed.
+
+Two candidates were killed with the same evidence. Inertia does not re-apply the errors prop around a visit: the bag was byte-identical before and during. And no Precognition validate fires on submit: exactly one request left in the window, and no field on the page is `live()`. Either would have produced a FRESH verdict; what the reader saw was a stale one.
+
+### Fixed: retire the verdict, do not hide it
+
+Elected at the checkpoint, F1 of three. **Editing a field deletes its error keys from the bag**, through the same `clearErrors(keys)` seam amendment 2 added for a removed row. That is the symmetric rule: a verdict whose evidence changed has no standing, whether the evidence left with the row or was typed over. The `dismissed` layer is removed rather than patched, and with nothing stale in the bag there is no window in which anything can flash. A key the server or a `live()` round trip adds back is a fresh verdict and correct.
+
+Three sub-decisions, each elected deliberately:
+
+- **Per-field-subtree, not per-key.** Retirement covers the edited field's own key plus its dotted descendants, which is the fold `errorKeysFor()` already performs, and stops there. Per-key alone reopens the same defect through a compound child: a `sources.1` failure inside a block's tags input survives the deletion of `sources`, `errorsFor()` folds it back up, and the field paints invalid again. Editing one row never answers another row's verdict, nor the array's own.
+- **Every field, not only the collections.** The mechanism moved to `useOrielField`, the one place every field adapter's writes pass through, so the rule now reads the same everywhere. This is a **behaviour change, elected knowingly**: a plain field previously held its message until the next response, which is v5's own behaviour for a deferred field, and the evidence turned that asymmetry up as a second finding (a corrected `name` sat red with "The name field is required." at all four moments). One rule for every field beat parity here. The repeater's D1 divergence stops being a divergence and becomes the general case.
+- **A subtree-owning field retires nothing.** A repeater and a builder write their whole array on every structural change and on every edit inside any item, and those writes are bookkeeping for verdicts their ITEMS own. So the collection's own binding opts out, and the array-level verdict (`max:6`) survives until the next response, because the whole array is its evidence.
+
+### Two interplays, stated rather than discovered later
+
+**The wizard and tab marking (ADR-0032 T2) improves, and needed a guard.** The fold reads the same bag, so during the window it marked a step or tab with nothing left inside it to fix; retirement fixes that for free. But it also makes the erroring set SHRINK as the reader types, and the reveal fired on any change: fixing the last failure in one tab while another still failed would have yanked the reader into that other tab mid-keystroke. It could not happen before, because an edit left the bag exactly as it was. The reveal now fires only when a region has NEWLY started erroring.
+
+**The orphan notice is unaffected.** It renders from a message captured as the row left, not from the bag (amendment 2), so deleting keys cannot touch it. Its own reset stays at submit time: a notice disappearing early is a disappearance, never a marking, so it cannot flash.
+
+### The coverage gap this closed
+
+There was no test of clear-on-edit at any layer, which is how a two-line mechanism shipped with a defect inside it. There are now six unit cases over the retirement itself (plain, compound child, repeater row, builder block, the uncorrected control that must stay marked, and the array write that must retire nothing) and a browser layer that observes the window from the inside: the submit is deliberately slowed by a session-armed middleware, a sampler records `aria-invalid` every 40ms, and the assertions run over the recording. A vacuous pass is impossible because the first assertion is that samples were taken while the request was in flight.
+
+### Wire
+
+Unchanged. No protocol change, no fixture change, no builder change. The whole of it is renderer state.
+
 ## References
 
 Filament 5.x, verified from source on 2026-07-27: `Repeater.php` (`CanGenerateUuids` at :41, `hydrateItems()` :169-199, `dehydrateItems()` :205-215, `getDefaultChildSchemas()` :857-880, `getReorderAction()` :528-556, `getDeleteAction()` :407-435, `relationship()` :962-991 and its `cachedExistingRecords` keying :1259, `defaultItems()` :725-740, `table()` :1294-1328), `Builder.php` (`blocks()` :161-169, the `['type' => ..., 'data' => ...]` item shape :182, child path `"{$itemIndex}.data"` :953, the hardcoded `.*.type` required rule :1244), `Builder/Block.php`, `RepeatableEntry.php` (`table()` :36-41, positional column pairing :225-248), `HasState.php` :719-741, `CanBeValidated.php` :906-935, `Field.php` :296-324. Livewire v3 `SupportValidation` for the cross-request error bag.

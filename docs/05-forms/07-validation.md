@@ -53,6 +53,12 @@ public function store(ContactFormRequest $request): RedirectResponse
 
 Errors come back through Inertia's error bag keyed by field name, and because a field's `name` is also its rule key, no mapping is needed between the two. See [Notifications](../07-notifications.md) for the success message.
 
+## When an error clears
+
+A message is a verdict on the value that was submitted, so it is retired the moment that value changes. Editing a field clears the field's own message and its invalid styling immediately, without waiting for a request, and it clears any child messages the field aggregates (a `sources.1` under a `sources` tags input, for example). It clears nothing else: a field the reader has not touched keeps its message, and an array-level message on a repeater or a builder (`max:6`) stays until the next response answers it, because the whole array is what that verdict was about.
+
+Nothing brings a retired message back. If the field is `live()`, its next Precognition round trip may report the same failure again, and a full submit may too, but that is a fresh verdict on the new value rather than the old one reappearing.
+
 ## Validating live
 
 A field marked with `live()` validates while the user fills the form in, before they submit. This runs through Laravel Precognition, which is built into Inertia version 3, so the route that receives the form needs the `HandlePrecognitiveRequests` middleware. A precognitive request returns after validation and never reaches your controller body.
