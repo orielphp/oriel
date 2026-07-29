@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Entries;
 
+use Closure;
 use Illuminate\Support\Collection;
+use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Entries\RepeatableEntry\TableColumn;
 
 /**
  * An entry that renders its child schema once per item of a collection-valued
@@ -54,6 +57,15 @@ final class RepeatableEntry extends Entry
      */
     private array $itemSchema = [];
 
+    /**
+     * The column headings that turn the per-item stacks into table rows
+     * (ADR-0036 amendment 2026-07-29). Null is the stacked rendering this entry
+     * has always had; a list switches the presentation and nothing else.
+     *
+     * @var list<TableColumn>|Closure|null
+     */
+    private array|Closure|null $tableColumns = null;
+
     protected function type(): string
     {
         return 'repeatable-entry';
@@ -67,6 +79,34 @@ final class RepeatableEntry extends Entry
     public function schema(array $components): static
     {
         $this->itemSchema = array_values($components);
+
+        return $this;
+    }
+
+    /**
+     * Render the items as table ROWS under column headings rather than as
+     * stacked label/value pairs, mirroring Filament v5's
+     * `RepeatableEntry::table([TableColumn::make(...)])`.
+     *
+     * IT IS A PRESENTATION PROP, NOT A TABLE. There is no sorting, no
+     * searching, no selection, no pagination, no per-row identity and no state
+     * of any kind, because there is nothing here to sort or select: the rows
+     * are this entry's item schema already expanded server side, and the whole
+     * subtree is read only. v5's own rendering is the same admission, an inline
+     * HTML table with no Livewire or Alpine binding anywhere in it. Nothing on
+     * this class offers those verbs, so there is no confusable to refuse; what
+     * IS refused is the one way v5 lets this go quietly wrong, below.
+     *
+     * Columns pair with the item schema BY POSITION, as in v5: the nth child
+     * entry of every item lands under the nth heading. A cell whose entry has
+     * no state to show draws that entry's own placeholder, which is the same
+     * empty rendering it would have drawn stacked.
+     *
+     * @param  array<TableColumn>|Closure|null  $columns
+     */
+    public function table(array|Closure|null $columns): static
+    {
+        $this->tableColumns = is_array($columns) ? array_values($columns) : $columns;
 
         return $this;
     }
@@ -92,7 +132,73 @@ final class RepeatableEntry extends Entry
         // repeatable entry names no scalar or structured value of its own.
         unset($props['value']);
 
+        $tableColumns = $this->resolveTableColumns();
+
+        if ($tableColumns !== []) {
+            $props['tableColumns'] = $tableColumns;
+        }
+
         return $props;
+    }
+
+    /**
+     * The headings, resolved and guarded.
+     *
+     * THE ONE REFUSAL, and it is a parity-as-floor departure. v5 pairs cells to
+     * columns positionally and then SILENTLY DISCARDS every child entry past
+     * `count($tableColumns)`: adding a third entry to the item schema of a
+     * two-column table makes that entry vanish from the page with no error
+     * anywhere. That is precisely the kind of thing an author discovers by
+     * debugging, so a mismatch throws here and names both counts. An empty
+     * array is refused for the same reason rather than treated as "no table":
+     * `table([])` reads as a request that produced nothing, and the way to ask
+     * for the stacked rendering is to not call this at all.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function resolveTableColumns(): array
+    {
+        $columns = $this->evaluate($this->tableColumns);
+
+        if ($columns === null) {
+            return [];
+        }
+
+        if (! is_array($columns) || $columns === []) {
+            throw new InvalidArgumentException(sprintf(
+                'The repeatable entry [%s] calls table() with no columns. Pass one TableColumn per child entry, or drop the call to keep the stacked rendering.',
+                $this->name,
+            ));
+        }
+
+        $resolved = [];
+
+        foreach (array_values($columns) as $column) {
+            if (! $column instanceof TableColumn) {
+                throw new InvalidArgumentException(sprintf(
+                    'The repeatable entry [%s] passed a [%s] to table(), which takes TableColumn instances.',
+                    $this->name,
+                    get_debug_type($column),
+                ));
+            }
+
+            $resolved[] = $column;
+        }
+
+        if (count($resolved) !== count($this->itemSchema)) {
+            throw new InvalidArgumentException(sprintf(
+                'The repeatable entry [%s] declares %d table column(s) for %d child entr%s. They pair by position, so a mismatch would silently drop the extras, which is what Filament v5 does and what this refuses.',
+                $this->name,
+                count($resolved),
+                count($this->itemSchema),
+                count($this->itemSchema) === 1 ? 'y' : 'ies',
+            ));
+        }
+
+        return array_map(
+            static fn (TableColumn $column): array => $column->toArray(),
+            $resolved,
+        );
     }
 
     /**
