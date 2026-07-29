@@ -94,9 +94,106 @@ Table::make('notifications')
 
 That reads as "unread first, newest unread first": `read_at` is null for an unread row, and null sorts lowest ascending, so the unread rows lead.
 
-A tiebreaker only breaks a tie, which is worth being precise about. Every unread row ties on `read_at`, so `created_at` orders that whole group. The read rows have distinct `read_at` values, so the primary orders them by when they were read and `created_at` never applies to them. If you want one order across every row, sort by that column alone.
+A tiebreaker only breaks a tie, which is worth being precise about. Every unread row ties on `read_at`, so `created_at` orders that whole group. The read rows have distinct `read_at` values, so the primary orders them by when they were read and `created_at` never applies to them. If you want one order across every row, order by an expression instead (below).
 
 When the reader clicks a header, the clicked column takes the primary slot and every declared pair it did not name stays behind it as a tiebreaker. So sorting the table above by `read_at` descending still lists the newest row first inside each group. A tiebreaker is a property of the table, not of the reader: it has no header control and never appears in the URL, so the `sort` parameter still carries one column.
+
+## Ordering by an expression
+
+Some orders cannot be stated as a column and a direction at all. "Unread first, newest throughout" is one, and it is the case the tiebreaker above cannot reach. `SortExpression` states those, as a small vocabulary rather than as SQL.
+
+### Ordering by whether a value is missing
+
+`SortExpression::nullness()` orders by whether a column is null, and by nothing else.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Support\SortExpression;
+
+Table::make('notifications')
+    ->columns([
+        TextColumn::make('read_at')->label('Read')->sortable(),
+        TextColumn::make('created_at')->label('Received')->sortable(),
+    ])
+    ->defaultSort([SortExpression::nullness('read_at'), 'created_at' => 'desc'])
+    ->records([
+        ['read_at' => null, 'created_at' => '2026-07-26 09:00:00'],
+    ])
+```
+
+That is "unread first, newest throughout". Because the expression ranks rows only by whether `read_at` is set, it leaves every row tied within its group, so `created_at desc` orders the read rows and the unread rows alike. The null rows lead by default; `nullsLast()` puts them at the end.
+
+### Placing nulls within a value order
+
+`nullsFirst()` and `nullsLast()` are a different thing, and the difference matters. They place the null rows within an order that still sorts by the value.
+
+```php
+use Oriel\Oriel\Schema\Support\SortExpression;
+
+SortExpression::column('due_date')->ascending()->nullsLast()
+```
+
+That is "soonest first, undated last". Use it when the column's values are what you are ordering by and the nulls simply need somewhere to go. Use `nullness()` instead when you want the missing-or-not grouping and something else to order within it: `column('read_at')->nullsFirst()` still sorts the read rows by when they were read, which is exactly what "unread first, newest throughout" does not want.
+
+### Falling back to another column
+
+`SortExpression::coalesce()` orders by the first non-null value across a chain.
+
+```php
+use Oriel\Oriel\Schema\Support\SortExpression;
+
+SortExpression::coalesce('due_date', 'created_at')->ascending()
+```
+
+That is "soonest first, and a task with no due date sits by its age" rather than piling the undated rows at one end. Only the first column has to be a declared column; a fallback is a value no column shows.
+
+### Defining what ordering by a column means
+
+`sortable()` takes a `sortUsing:` closure, which receives the resolved direction and returns an expression. It applies wherever that column is ordered by name, whether a reader clicked it or a `defaultSort()` named it, so the column sorts one way everywhere.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Support\SortExpression;
+
+TextColumn::make('due_date')
+    ->label('Due')
+    ->sortable(sortUsing: fn (string $direction): SortExpression => SortExpression::column('due_date')
+        ->{$direction === 'desc' ? 'descending' : 'ascending'}()
+        ->nullsLast())
+```
+
+An expression passed to `defaultSort()` is used literally and is not routed through the column's own definition, so a table can override what one of its columns usually means.
+
+### What the vocabulary refuses, and what to do instead
+
+There is no raw SQL string here, no arbitrary function call, no `CASE`, and no closure that hands you the query builder to put one in. That is deliberate rather than unfinished.
+
+Ordering is the one query surface that reads a request parameter. `?sort=` chooses among the columns you marked `sortable()`, and everything the expression compiles comes from column keys you declared plus fixed literals, so no request value can ever reach composed SQL. Keeping that true by construction is worth more than a general-purpose hatch, and it is checked mechanically: the package analyses at PHPStan level 9 with no baseline and no suppressions, so a loosely typed value reaching the composer is a build error rather than a review comment. A column name that is not a plain identifier or a JSON path is refused outright rather than escaped.
+
+**If you need an order the vocabulary cannot state, order your base query and declare no sort.** The rules above already cover it: a table that resolves no sort leaves the query's ordering exactly as it is, so your `orderByRaw()` reaches the driver untouched.
+
+```php
+Table::make('reports')
+    // Your SQL, your responsibility, and the table does not touch it.
+    ->query(Report::query()->orderByRaw('some_expression(?) desc', [$value]))
+    ->columns([
+        TextColumn::make('name'),
+    ])
+```
+
+The trade is that such a table has no sortable headers for that order, which is the honest consequence: the table cannot offer a reader a control over an order it cannot compose.
+
+Filament has no equivalent vocabulary. Its `defaultSort()` closure form and its `sortable(query:)` closure both hand you the Eloquent builder to mutate, and Oriel offers neither on purpose. `sortUsing:` is named for what it does rather than for a query it never receives.
+
+### How an expression composes with a reader's sort
+
+Exactly as a plain pair does, which is the point of stating it as one mechanism.
+
+- With no request sort, the declared members apply in order.
+- A clicked column takes the primary slot, and every declared member it did not name stays behind it as a tiebreaker.
+- A clicked column that names a declared member drops that member rather than contradicting it.
+- Only the primary reaches the wire, as one column and one direction. An expression's shape never does, so the header affordance is unchanged whether a table orders by a column or by a chain.
 
 ### What a base query's own order means
 
