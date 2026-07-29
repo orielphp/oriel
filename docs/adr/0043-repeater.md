@@ -289,6 +289,12 @@ There was no test of clear-on-edit at any layer, which is how a two-line mechani
 
 Unchanged. No protocol change, no fixture change, no builder change. The whole of it is renderer state.
 
+### Filed, not built: `retireErrorKeys` as public API (2026-07-29)
+
+Retirement is internal to `useOrielField`, which every shipped field adapter writes through, so every shipped field gets it without asking. Exposing it on the form context as a callable an adapter may invoke for itself waits for a SECOND CONSUMER, and the demand signal is a specific one: an application-level compound field, written outside this repo, that owns more error keys than its own name folds and therefore cannot be served by the name-bounded retirement. Until one exists, a public method would be a guess at a shape with exactly one caller, and the one caller is the seam itself.
+
+Filed items live in two places and this is the second: a row in `docs/filament-parity.md` when the item is a Filament capability, and a "filed, not built" heading in the ADR that owns the mechanism when it is Oriel's own internal surface, as here.
+
 ## References
 
 Filament 5.x, verified from source on 2026-07-27: `Repeater.php` (`CanGenerateUuids` at :41, `hydrateItems()` :169-199, `dehydrateItems()` :205-215, `getDefaultChildSchemas()` :857-880, `getReorderAction()` :528-556, `getDeleteAction()` :407-435, `relationship()` :962-991 and its `cachedExistingRecords` keying :1259, `defaultItems()` :725-740, `table()` :1294-1328), `Builder.php` (`blocks()` :161-169, the `['type' => ..., 'data' => ...]` item shape :182, child path `"{$itemIndex}.data"` :953, the hardcoded `.*.type` required rule :1244), `Builder/Block.php`, `RepeatableEntry.php` (`table()` :36-41, positional column pairing :225-248), `HasState.php` :719-741, `CanBeValidated.php` :906-935, `Field.php` :296-324. Livewire v3 `SupportValidation` for the cross-request error bag.
