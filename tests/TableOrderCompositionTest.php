@@ -2,13 +2,16 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Grammars\Grammar;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Support\SortExpression;
 
 /**
  * Ordering composition (ADR-0038 Q1 and Q2). A real model on in-memory sqlite,
@@ -30,15 +33,18 @@ beforeEach(function () {
         $table->string('grouping');
         $table->string('name');
         $table->string('created_at');
+        // Nullable, for the ADR-0045 null-ordering pins: id 1 and 3 are "unread"
+        // and 2 is not, so a null order and a plain one disagree observably.
+        $table->string('read_at')->nullable();
     });
 
     // created_at deliberately runs OPPOSITE to id, so a base ->latest() and any
     // table-stated order produce different row orders and the pins can tell
     // which one reached the database.
     OrderedRow::insert([
-        ['id' => 1, 'grouping' => 'b', 'name' => 'Ada', 'created_at' => '2020-01-03 00:00:00'],
-        ['id' => 2, 'grouping' => 'a', 'name' => 'Zoe', 'created_at' => '2020-01-02 00:00:00'],
-        ['id' => 3, 'grouping' => 'a', 'name' => 'Ada', 'created_at' => '2020-01-01 00:00:00'],
+        ['id' => 1, 'grouping' => 'b', 'name' => 'Ada', 'created_at' => '2020-01-03 00:00:00', 'read_at' => null],
+        ['id' => 2, 'grouping' => 'a', 'name' => 'Zoe', 'created_at' => '2020-01-02 00:00:00', 'read_at' => '2020-02-01 00:00:00'],
+        ['id' => 3, 'grouping' => 'a', 'name' => 'Ada', 'created_at' => '2020-01-01 00:00:00', 'read_at' => null],
     ]);
 });
 
@@ -193,4 +199,451 @@ it('rejects an empty pair list and a direction passed beside one', function () {
         ->toThrow(InvalidArgumentException::class, 'at least one column')
         ->and(fn (): Table => Table::make('rows')->defaultSort(['name' => 'asc'], 'desc'))
         ->toThrow(InvalidArgumentException::class, 'carries its own direction');
+});
+
+// ---------------------------------------------------------------------------
+// THE EXPRESSION VOCABULARY (ADR-0045). Ordering by something a column name
+// cannot say, stated as a bounded object rather than as SQL. The matrix above
+// is extended rather than repeated: an expression order composes through the
+// same seam, so every pin above is also a pin on this.
+// ---------------------------------------------------------------------------
+
+/** @return array<string, Grammar> Every driver grammar Laravel ships, reached without connecting to anything. */
+function orderGrammars(): array
+{
+    $grammars = [];
+
+    foreach (['sqlite', 'mysql', 'mariadb', 'pgsql', 'sqlsrv'] as $driver) {
+        $grammars[$driver] = DB::build(['driver' => $driver, 'database' => 'compilation'])->getQueryGrammar();
+    }
+
+    return $grammars;
+}
+
+/** The ORDER BY the table actually emitted, read off the query log rather than reconstructed. */
+function emittedOrderBy(Table $table, Request $request = new Request): string
+{
+    DB::enableQueryLog();
+
+    orderedKeys($table, $request);
+
+    $sql = collect(DB::getQueryLog())
+        ->pluck('query')
+        ->first(static fn (string $query): bool => str_contains($query, 'order by')) ?? '';
+
+    DB::disableQueryLog();
+
+    // From "order by" up to the pagination bounds: limit and offset are applied
+    // by paginate() and are not part of the order under test.
+    $order = substr($sql, (int) strpos($sql, 'order by'));
+
+    return trim((string) preg_replace('/ limit \\d+ offset \\d+$/', '', $order));
+}
+
+it('orders the null rows first, which no column and direction pair could say', function () {
+    // THE FOUNDING CONSUMER (ADR-0038's filed gap). "Unread first, newest
+    // throughout": read_at IS NULL leads, and created_at desc reaches EVERY row
+    // rather than only the tied ones, which is precisely what a tiebreaker
+    // behind a total primary could not do.
+    $keys = orderedKeys(
+        Table::make('rows')
+            ->query(OrderedRow::query())
+            ->columns([TextColumn::make('read_at')->sortable(), TextColumn::make('created_at')->sortable()])
+            ->defaultSort([SortExpression::column('read_at')->nullsFirst(), 'created_at' => 'desc']),
+    );
+
+    // Unread (1, 3) first, newest within; then the read row.
+    expect($keys)->toBe([1, 3, 2]);
+});
+
+it('orders the null rows last, and the read group by the SECOND declared pair throughout', function () {
+    $keys = orderedKeys(
+        Table::make('rows')
+            ->query(OrderedRow::query())
+            ->columns([TextColumn::make('read_at')->sortable(), TextColumn::make('created_at')->sortable()])
+            ->defaultSort([SortExpression::column('read_at')->nullsLast(), 'created_at' => 'desc']),
+    );
+
+    // The positive control for the pin above: the same declaration with the
+    // nulls moved produces the OPPOSITE grouping, so "nulls first" is doing the
+    // work rather than the row order happening to agree with it.
+    expect($keys)->toBe([2, 1, 3]);
+});
+
+it('keeps the null ordering independent of the value direction, all four ways', function () {
+    // Null placement and value direction are separate axes, which is the whole
+    // reason the CASE is its own leading clause. Four declarations, four orders.
+    $table = fn (SortExpression $expression): Table => Table::make('rows')
+        ->query(OrderedRow::query())
+        ->columns([TextColumn::make('read_at')->sortable(), TextColumn::make('created_at')->sortable()])
+        ->defaultSort([$expression, 'created_at' => 'desc']);
+
+    expect(orderedKeys($table(SortExpression::column('read_at')->ascending()->nullsFirst())))->toBe([1, 3, 2])
+        ->and(orderedKeys($table(SortExpression::column('read_at')->descending()->nullsFirst())))->toBe([1, 3, 2])
+        ->and(orderedKeys($table(SortExpression::column('read_at')->ascending()->nullsLast())))->toBe([2, 1, 3])
+        ->and(orderedKeys($table(SortExpression::column('read_at')->descending()->nullsLast())))->toBe([2, 1, 3]);
+});
+
+it('orders by the first non-null value in a fallback chain', function () {
+    // read_at where there is one, created_at otherwise: the read row's read_at
+    // (2020-02) is later than every created_at (2020-01), so ascending puts the
+    // two unread rows first BY AGE and the read row last. A plain read_at asc
+    // could not say this, and neither could created_at asc.
+    $keys = orderedKeys(
+        Table::make('rows')
+            ->query(OrderedRow::query())
+            ->columns([TextColumn::make('read_at')->sortable()])
+            ->defaultSort(SortExpression::coalesce('read_at', 'created_at')->ascending()),
+    );
+
+    expect($keys)->toBe([3, 1, 2]);
+});
+
+it('compiles the null order to ONE portable form on every driver Laravel ships', function () {
+    // ADR-0045 O1a, elected: no driver branch and no version probe. NULLS FIRST
+    // is native only on SQLite 3.30+ and Postgres 8.3+, MySQL and MariaDB have
+    // no such clause, and SQL Server refuses a bare `col IS NULL` in ORDER BY
+    // because T-SQL restricts predicates to WHERE, HAVING, ON and CHECK. CASE
+    // WHEN is the only shape that compiles on all five, so it is the only shape
+    // emitted. The identifier quoting is the ONLY per-driver difference.
+    $expected = [
+        'sqlite' => 'case when "read_at" is null then 0 else 1 end',
+        'mysql' => 'case when `read_at` is null then 0 else 1 end',
+        'mariadb' => 'case when `read_at` is null then 0 else 1 end',
+        'pgsql' => 'case when "read_at" is null then 0 else 1 end',
+        'sqlsrv' => 'case when [read_at] is null then 0 else 1 end',
+    ];
+
+    foreach (orderGrammars() as $driver => $grammar) {
+        $clauses = SortExpression::column('read_at')->nullsFirst()->compile($grammar, ['read_at']);
+
+        expect($clauses)->toHaveCount(2)
+            ->and($clauses[0]['column'])->toBeInstanceOf(Expression::class)
+            ->and($clauses[0]['column']->getValue($grammar))->toBe($expected[$driver])
+            // The clause direction is fixed: the literals carry the placement.
+            ->and($clauses[0]['direction'])->toBe('asc')
+            // And the value clause stays a BARE column name, so a null order
+            // composes exactly one fragment rather than two.
+            ->and($clauses[1]['column'])->toBe('read_at');
+    }
+});
+
+it('swaps only the two literals to move the nulls, on every driver', function () {
+    foreach (orderGrammars() as $driver => $grammar) {
+        $first = SortExpression::column('read_at')->nullsFirst()->compile($grammar, ['read_at'])[0]['column'];
+        $last = SortExpression::column('read_at')->nullsLast()->compile($grammar, ['read_at'])[0]['column'];
+
+        expect($first)->toBeInstanceOf(Expression::class)
+            ->and($last)->toBeInstanceOf(Expression::class)
+            ->and($first->getValue($grammar))->toContain('then 0 else 1 end')
+            ->and($last->getValue($grammar))->toContain('then 1 else 0 end')
+            // Same value tested either way: the placement is the only delta.
+            ->and(str_replace(['then 0 else 1', 'then 1 else 0'], 'X', $first->getValue($grammar)))
+            ->toBe(str_replace(['then 0 else 1', 'then 1 else 0'], 'X', $last->getValue($grammar)));
+    }
+});
+
+it('compiles a fallback chain to COALESCE on every driver, never IFNULL or ISNULL', function () {
+    // COALESCE is SQL-standard and the only one of the three every driver
+    // implements: Postgres has no IFNULL, and SQL Server's ISNULL derives its
+    // result type from the first argument alone rather than by standard type
+    // precedence, so the two are not interchangeable even where both parse.
+    $expected = [
+        'sqlite' => 'coalesce("read_at", "created_at")',
+        'mysql' => 'coalesce(`read_at`, `created_at`)',
+        'mariadb' => 'coalesce(`read_at`, `created_at`)',
+        'pgsql' => 'coalesce("read_at", "created_at")',
+        'sqlsrv' => 'coalesce([read_at], [created_at])',
+    ];
+
+    foreach (orderGrammars() as $driver => $grammar) {
+        $clauses = SortExpression::coalesce('read_at', 'created_at')->descending()->compile($grammar, ['read_at', 'created_at']);
+
+        expect($clauses)->toHaveCount(1)
+            ->and($clauses[0]['column'])->toBeInstanceOf(Expression::class)
+            ->and($clauses[0]['column']->getValue($grammar))->toBe($expected[$driver])
+            ->and($clauses[0]['direction'])->toBe('desc');
+    }
+});
+
+it('tests the null-ness of the whole chain, not of its head', function () {
+    // A chain with null ordering asks "is the COALESCE null", which is only true
+    // when every member is. Testing the head instead would order rows by
+    // whether their FIRST column was null, which is a different question and a
+    // silently wrong answer.
+    $grammar = orderGrammars()['sqlite'];
+
+    $clauses = SortExpression::coalesce('read_at', 'created_at')->nullsLast()->compile($grammar, ['read_at', 'created_at']);
+
+    expect($clauses)->toHaveCount(2)
+        ->and($clauses[0]['column']->getValue($grammar))
+        ->toBe('case when coalesce("read_at", "created_at") is null then 1 else 0 end')
+        ->and($clauses[1]['column']->getValue($grammar))->toBe('coalesce("read_at", "created_at")');
+});
+
+it('composes no SQL at all for a plain column reference', function () {
+    // The claim that matters for the security posture: the overwhelmingly
+    // common order reaches the grammar as a bare name and never enters a
+    // composed string, so the composition surface is exactly as small as the
+    // vocabulary's two composing members.
+    $grammar = orderGrammars()['sqlite'];
+
+    foreach ([SortExpression::column('name'), SortExpression::column('name')->descending()] as $expression) {
+        $clauses = $expression->compile($grammar, ['name']);
+
+        expect($clauses)->toHaveCount(1)
+            ->and($clauses[0]['column'])->toBe('name')
+            ->and($clauses[0]['column'])->not->toBeInstanceOf(Expression::class);
+    }
+});
+
+it('binds nothing in an ORDER BY, whichever member is used', function () {
+    // Rule 9's spirit at the query layer. The CASE literals are inlined 0 and 1
+    // rather than bound, so the order contributes NO bindings, which is another
+    // way of saying no request value can reach it. Asserted against the real
+    // query rather than against the fragment.
+    DB::enableQueryLog();
+
+    orderedKeys(
+        Table::make('rows')
+            ->query(OrderedRow::query())
+            ->columns([TextColumn::make('read_at')->sortable(), TextColumn::make('name')->sortable()])
+            ->defaultSort([SortExpression::coalesce('read_at', 'created_at')->nullsLast(), 'name' => 'asc']),
+    );
+
+    $logged = collect(DB::getQueryLog())->first(static fn (array $entry): bool => str_contains($entry['query'], 'order by'));
+
+    DB::disableQueryLog();
+
+    expect($logged['bindings'])->toBe([]);
+});
+
+it('emits the expression order and nothing the base query carried', function () {
+    // The ADR-0038 O1 ownership contract holds for an expression order too: the
+    // base ->latest() is reordered away rather than left in front of the CASE.
+    $order = emittedOrderBy(
+        Table::make('rows')
+            ->query(OrderedRow::query()->latest())
+            ->columns([TextColumn::make('read_at')->sortable(), TextColumn::make('name')->sortable()])
+            ->defaultSort([SortExpression::column('read_at')->nullsFirst(), 'name' => 'asc']),
+    );
+
+    expect($order)->toBe('order by case when "read_at" is null then 0 else 1 end asc, "read_at" asc, "name" asc');
+});
+
+it('compiles a dot-path column inside an expression to the arrow form', function () {
+    // ADR-0035 amendment DB2 meets ADR-0045: a JSON path is a legitimate sort
+    // target, so the table qualifies the path BEFORE the expression composes,
+    // and the grammar's own wrapJsonSelector does the escaping.
+    $grammar = orderGrammars()['sqlite'];
+
+    $clauses = SortExpression::column('data.title')->nullsLast()->compile($grammar, ['data->title']);
+
+    expect($clauses[0]['column']->getValue($grammar))
+        ->toContain('json_extract')
+        ->and($clauses[1]['column'])->toBe('data->title');
+});
+
+// ---- THE PER-COLUMN OVERRIDE (ADR-0045 O2) ----
+
+it('lets a column define what ordering by it means, on a click and on a default alike', function () {
+    // sortUsing() is the column's own definition, so it applies wherever the
+    // column is ordered BY NAME. This is v5's behaviour (its default-sort string
+    // path routes through the column's applySort too), verified at v5.6.7.
+    $table = fn (): Table => Table::make('rows')
+        ->query(OrderedRow::query())
+        ->columns([
+            TextColumn::make('read_at')->sortable(sortUsing: fn (string $direction): SortExpression => SortExpression::column('read_at')
+                ->{$direction === 'desc' ? 'descending' : 'ascending'}()
+                ->nullsLast()),
+            TextColumn::make('created_at')->sortable(),
+        ])
+        ->defaultSort(['read_at' => 'asc', 'created_at' => 'desc']);
+
+    // The DEFAULT names read_at, so the column's nulls-last definition applies.
+    expect(orderedKeys($table()))->toBe([2, 1, 3]);
+
+    // And a CLICK on the same column gets the same definition, at its direction.
+    expect(orderedKeys($table(), Request::create('/rows', 'GET', ['sort' => '-read_at'])))->toBe([2, 1, 3]);
+});
+
+it('hands the closure the resolved direction and nothing else', function () {
+    $seen = [];
+
+    $table = Table::make('rows')
+        ->query(OrderedRow::query())
+        ->columns([
+            TextColumn::make('read_at')->sortable(sortUsing: function (string $direction) use (&$seen): SortExpression {
+                $seen[] = $direction;
+
+                return SortExpression::column('read_at')->nullsFirst();
+            }),
+        ]);
+
+    orderedKeys($table, Request::create('/rows', 'GET', ['sort' => '-read_at']));
+
+    expect($seen)->toBe(['desc']);
+});
+
+it('leaves an author expression in defaultSort() literal, rather than deferring to the column', function () {
+    // The precedence rule: a PLAIN reference defers to the column's definition,
+    // and an expression states the order literally. Without the split there
+    // would be no way to override a column's own sort from a defaultSort().
+    $keys = orderedKeys(
+        Table::make('rows')
+            ->query(OrderedRow::query())
+            ->columns([
+                TextColumn::make('read_at')->sortable(sortUsing: fn (): SortExpression => SortExpression::column('read_at')->nullsLast()),
+                TextColumn::make('created_at')->sortable(),
+            ])
+            // nullsFirst stated here WINS over the column's nullsLast.
+            ->defaultSort([SortExpression::column('read_at')->nullsFirst(), 'created_at' => 'desc']),
+    );
+
+    expect($keys)->toBe([1, 3, 2]);
+});
+
+it('keeps the wire sort reporting the reader clicked column, whatever the expression orders by', function () {
+    // The header affordance is a column and a direction, always. A column whose
+    // sortUsing() returns a CHAIN must still report the column the reader
+    // clicked, or the arrow would move to a header nobody touched.
+    app()->instance('request', Request::create('/rows', 'GET', ['sort' => '-read_at']));
+
+    $props = Table::make('rows')
+        ->query(OrderedRow::query())
+        ->columns([
+            TextColumn::make('read_at')->sortable(sortUsing: fn (): SortExpression => SortExpression::coalesce('created_at', 'read_at')),
+            TextColumn::make('created_at')->sortable(),
+        ])
+        ->toNode()['props'];
+
+    expect($props['sort'])->toBe(['column' => 'read_at', 'direction' => 'desc']);
+});
+
+it('reports an expression default primary on the wire as a plain column and direction', function () {
+    app()->instance('request', new Request);
+
+    $props = Table::make('rows')
+        ->query(OrderedRow::query())
+        ->columns([TextColumn::make('read_at')->sortable(), TextColumn::make('created_at')->sortable()])
+        ->defaultSort([SortExpression::coalesce('read_at', 'created_at')->descending()->nullsLast(), 'created_at' => 'desc'])
+        ->toNode()['props'];
+
+    // The chain's primary column and its direction, and nothing about how the
+    // SQL was composed: the renderer has no use for it and never receives it.
+    expect($props['sort'])->toBe(['column' => 'read_at', 'direction' => 'desc']);
+});
+
+// ---- RENDER EQUALS RESOLUTION (ADR-0045 O3) ----
+
+it('applies no ordering at all in the resolution query, expression or otherwise', function () {
+    // ADR-0022 D2's property, verified rather than assumed: ordering is not
+    // OMITTED from resolution by convention, it is absent from the code path.
+    // filteredQuery() reaches the builder through searchedAndFilteredQuery(),
+    // which applies search and filters and never calls applyOrder().
+    $table = Table::make('rows')
+        ->query(OrderedRow::query())
+        ->columns([TextColumn::make('read_at')->sortable(), TextColumn::make('created_at')->sortable()])
+        ->selectable()
+        ->defaultSort([SortExpression::column('read_at')->nullsFirst(), 'created_at' => 'desc']);
+
+    expect($table->filteredQuery(new Request)?->toSql())->not->toContain('order by');
+
+    // THE POSITIVE CONTROL the suppression doctrine asks for: the same table's
+    // RENDER does order by the expression, so the absence above is a property of
+    // the resolution path rather than of a feature that quietly stopped working.
+    expect(emittedOrderBy($table))->toContain('case when "read_at" is null');
+});
+
+it('resolves the same key set whether or not an expression order is declared', function () {
+    // Ordering cannot affect resolution SEMANTICS, because a resolution is a
+    // SET: matchingKeys() plucks the key column, and the survivor computation
+    // walks the client's submitted order rather than the query's.
+    $columns = [TextColumn::make('read_at')->sortable(), TextColumn::make('created_at')->sortable()];
+
+    $unordered = Table::make('rows')->query(OrderedRow::query())->columns($columns)->selectable();
+
+    $ordered = Table::make('rows')
+        ->query(OrderedRow::query())
+        ->columns($columns)
+        ->selectable()
+        ->defaultSort([SortExpression::column('read_at')->nullsFirst(), 'created_at' => 'desc']);
+
+    $keys = $unordered->matchingKeys(new Request);
+
+    expect($keys)->toBe(['1', '2', '3'])
+        ->and($ordered->matchingKeys(new Request))->toBe($keys);
+});
+
+// ---- REFUSALS: everything outside the vocabulary ----
+
+it('refuses a direction passed beside an expression, which carries its own', function () {
+    expect(fn (): Table => Table::make('rows')->defaultSort(SortExpression::column('name'), 'desc'))
+        ->toThrow(InvalidArgumentException::class, 'carries its own direction');
+});
+
+it('refuses an expression hiding under a column key, which it already carries', function () {
+    expect(fn (): Table => Table::make('rows')->defaultSort(['name' => SortExpression::column('name')->nullsFirst()]))
+        ->toThrow(InvalidArgumentException::class, 'stands on its own');
+});
+
+it('refuses two members ordering the same column', function () {
+    // The property the map key gave for free, kept now that an expression can
+    // stand beside a pair: the second clause over a column can never do
+    // anything, so declaring one is a mistake rather than a preference.
+    expect(fn (): Table => Table::make('rows')->defaultSort([SortExpression::column('name')->nullsFirst(), 'name' => 'desc']))
+        ->toThrow(InvalidArgumentException::class, '"name" is named twice');
+});
+
+it('refuses a fallback chain with nothing to fall back to', function () {
+    expect(fn (): SortExpression => SortExpression::coalesce('due_date'))
+        ->toThrow(InvalidArgumentException::class, 'needs at least one more column');
+});
+
+it('refuses a column name that is not an identifier, and names the escape hatch', function () {
+    // The vocabulary's boundary. A key that cannot be a plain identifier or a
+    // JSON path is not escaped into submission: it is refused, with the message
+    // pointing at the base query, where composing SQL is the author's to do.
+    expect(fn (): array => orderedKeys(
+        Table::make('rows')
+            ->query(OrderedRow::query())
+            ->columns([TextColumn::make('read_at) or 1=1 --')->sortable()])
+            ->defaultSort(SortExpression::column('read_at) or 1=1 --')->nullsFirst()),
+    ))->toThrow(InvalidArgumentException::class, 'must be a plain identifier');
+});
+
+it('refuses a sortUsing closure that returns anything but an expression', function () {
+    expect(fn (): array => orderedKeys(
+        Table::make('rows')
+            ->query(OrderedRow::query())
+            ->columns([TextColumn::make('read_at')->sortable(sortUsing: fn (): string => 'read_at desc')]),
+        Request::create('/rows', 'GET', ['sort' => 'read_at']),
+    ))->toThrow(InvalidArgumentException::class, 'must return a SortExpression');
+});
+
+it('refuses sortUsing on a column that declares itself unsortable', function () {
+    // A silent no-op on a query surface is worse than a loud construction
+    // failure: the closure would simply never run.
+    expect(fn (): TextColumn => TextColumn::make('read_at')->sortable(false, fn (): SortExpression => SortExpression::column('read_at')))
+        ->toThrow(InvalidArgumentException::class, 'could never run');
+});
+
+it('still refuses an undeclared PRIMARY column, and admits an undeclared fallback', function () {
+    // The guard's reason is that a reader cannot see what they are ordered by,
+    // which is true of a primary and false of a fallback: a fallback is a value
+    // no column shows, so requiring it declared would mean declaring a column
+    // purely to order by it.
+    expect(fn (): array => orderedKeys(
+        Table::make('rows')
+            ->query(OrderedRow::query())
+            ->columns([TextColumn::make('name')->sortable()])
+            ->defaultSort(SortExpression::column('read_at')->nullsFirst()),
+    ))->toThrow(InvalidArgumentException::class, 'is not a declared column');
+
+    expect(orderedKeys(
+        Table::make('rows')
+            ->query(OrderedRow::query())
+            ->columns([TextColumn::make('read_at')->sortable()])
+            ->defaultSort(SortExpression::coalesce('read_at', 'created_at')->ascending()),
+    ))->toBe([3, 1, 2]);
 });

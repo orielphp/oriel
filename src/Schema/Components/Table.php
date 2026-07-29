@@ -819,14 +819,16 @@ final class Table extends Component
         $search = $this->resolveSearchTerm($state);
         $filters = $this->resolveFilters($state);
 
-        // The ordering composition (ADR-0038 Q1): the resolved order's primary is
-        // the reader's sort and the only pair that reaches the wire, while the
-        // applier reorders away whatever the base query carried before stating
-        // it. A table that resolves no order leaves the base query's own alone.
-        $order = $this->resolveOrder($state);
-        $sort = $order[0] ?? null;
+        // The ordering composition (ADR-0038 O1): the applier reorders away
+        // whatever the base query carried before stating the table's own, and a
+        // table that resolves no order leaves the base query's alone. The wire
+        // state is resolved SEPARATELY from the clauses (ADR-0045): an order can
+        // be an expression, and the reader's header affordance is still one
+        // column and one direction, so the two are asked for independently
+        // rather than derived from each other.
+        $sort = $this->resolveSort($state);
 
-        $query = $this->applyOrder($query, $order);
+        $query = $this->applyOrder($query, $this->resolveOrder($state));
 
         $perPage = $this->resolvePerPage($state);
         $page = $this->resolvePage($state);

@@ -15,6 +15,7 @@ use Oriel\Oriel\Schema\Concerns\Display\HasDisplayLabel;
 use Oriel\Oriel\Schema\Concerns\Display\HasDisplayPresentation;
 use Oriel\Oriel\Schema\Concerns\Display\SerializesDisplayValue;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
+use Oriel\Oriel\Schema\Support\SortExpression;
 
 /**
  * The shared contract for a table column (ADR-0011, widened by the
@@ -56,6 +57,15 @@ abstract class Column
 
     /** Whether the column is part of the table's global search (ADR-0012 D2). */
     public protected(set) bool $searchable = false;
+
+    /**
+     * The author's own definition of what ordering by this column means
+     * (ADR-0045), or null for the plain `orderBy(key, direction)`. Public to read
+     * for the same reason as sortable(): the table's query half consults it. It
+     * never reaches the wire, because only the query cares how an order is
+     * composed.
+     */
+    public protected(set) ?Closure $sortUsing = null;
 
     /**
      * Whether the author has DECLARED this key's head to be a JSON column
@@ -120,12 +130,53 @@ abstract class Column
      * Marks the column a permitted sort target. This is both the header
      * affordance and the ADR-0011 sort whitelist entry. Omitted from the wire
      * when false.
+     *
+     * `sortUsing:` states what ordering by THIS column means (ADR-0045). The
+     * closure receives the resolved `direction` and returns a SortExpression; it
+     * applies wherever this column is ordered by name, a reader's click or a
+     * `defaultSort()` naming it, so a column sorts one way everywhere.
+     *
+     *     ->sortable(sortUsing: fn (string $direction): SortExpression => SortExpression::column('due_date')
+     *         ->{$direction === 'desc' ? 'descending' : 'ascending'}()
+     *         ->nullsLast())
+     *
+     * DIVERGENCE FROM v5, deliberate and recorded. Filament names this parameter
+     * `query:` and hands the closure the Eloquent builder to mutate, discarding
+     * whatever it returns (verified at v5.6.7). Oriel passes no builder and
+     * requires an expression back, because a closure holding the builder is raw
+     * SQL with extra steps and the bounded vocabulary is the point; the parameter
+     * is named for what it does rather than for a query it never receives.
      */
-    public function sortable(bool $condition = true): static
+    public function sortable(bool $condition = true, ?Closure $sortUsing = null): static
     {
+        if ($sortUsing !== null && $condition === false) {
+            throw new InvalidArgumentException(sprintf('The column [%s] passes sortUsing() while declaring itself not sortable, so the closure could never run. Drop one of the two.', $this->key));
+        }
+
         $this->sortable = $condition;
+        $this->sortUsing = $sortUsing;
 
         return $this;
+    }
+
+    /**
+     * Resolves the column's own sort definition at a direction. Evaluated here
+     * rather than in the table so the closure runs through the same injection
+     * container every other closure on this column does.
+     */
+    public function resolveSortExpression(string $direction): SortExpression
+    {
+        $expression = $this->evaluate($this->sortUsing, ['direction' => $direction]);
+
+        if (! $expression instanceof SortExpression) {
+            throw new InvalidArgumentException(sprintf(
+                'The sortUsing() closure on column [%s] must return a SortExpression, %s given. It states an ORDER rather than a query: build one with SortExpression::column() or SortExpression::coalesce(), and order in your table\'s base query instead if you need SQL the vocabulary refuses.',
+                $this->key,
+                get_debug_type($expression),
+            ));
+        }
+
+        return $expression;
     }
 
     /**
