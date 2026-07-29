@@ -10,14 +10,17 @@ use InvalidArgumentException;
 
 /**
  * An author-supplied order, stated as a bounded vocabulary rather than as SQL
- * (ADR-0045). Three members, and deliberately no fourth:
+ * (ADR-0045). Four members, and deliberately no fifth:
  *
- *  - a column reference with a direction, which is what defaultSort() already
- *    said and which composes no SQL at all;
- *  - null ordering, `nullsFirst()` or `nullsLast()`, which is what "unread
- *    first" actually needs and what ADR-0038 filed as unsayable;
- *  - a COALESCE fallback chain, for "by due date, or by when it arrived if it
- *    has none".
+ *  - `column()`, a column reference with a direction, which is what
+ *    defaultSort() already said and which composes no SQL at all;
+ *  - `nullness()`, ordering by whether a column is null AND BY NOTHING ELSE,
+ *    which is the `read_at IS NULL` ADR-0038 filed as unsayable and the one
+ *    member that makes "unread first, newest throughout" a sentence;
+ *  - `nullsFirst()` / `nullsLast()`, null PLACEMENT within a value order, which
+ *    is a different question from the one above and is why both exist;
+ *  - `coalesce()`, a fallback chain, for "by due date, or by when it arrived if
+ *    it has none".
  *
  * WHAT IT REFUSES, and where to go instead. There is no raw SQL string, no
  * arbitrary function call, and no CASE expression in this vocabulary, and there
@@ -37,17 +40,46 @@ final readonly class SortExpression
      * @param  list<string>  $columns  the fallback chain, primary first; a single entry is a plain column reference
      * @param  'asc'|'desc'  $direction  narrowed to the two literals, so the direction Laravel's orderBy() receives is proven rather than re-checked at every call site
      * @param  bool|null  $nullsFirst  null when the author asked for no null ordering, so the driver's own default stands
+     * @param  bool  $ranksNullnessOnly  whether the VALUE clause is suppressed, leaving only the null rank
      */
     private function __construct(
         public array $columns,
         public string $direction,
         public ?bool $nullsFirst,
+        public bool $ranksNullnessOnly = false,
     ) {}
 
     /** Orders by one column, ascending until told otherwise. */
     public static function column(string $column): self
     {
         return new self([$column], 'asc', null);
+    }
+
+    /**
+     * Orders by WHETHER the column is null, and by nothing else: the `read_at IS
+     * NULL` the ADR-0039 record named as the founding consumer. Nulls lead
+     * unless `nullsLast()` says otherwise, because the missing rows are what an
+     * author reaches for this to surface (unread, unassigned, unreviewed).
+     *
+     * THE DIFFERENCE FROM `column()->nullsFirst()`, and why both exist. That one
+     * is a PLACEMENT on a value order: it emits the null rank and then orders by
+     * the value, so `read_at` still totally orders the rows that have one, and a
+     * secondary sort behind it can only ever break a tie. This one emits the null
+     * rank ALONE, so "unread first" is the whole of what the clause says and
+     * whatever follows in the composite order reaches every row:
+     *
+     *     ->defaultSort([SortExpression::nullness('read_at'), 'created_at' => 'desc'])
+     *
+     * is "unread first, newest throughout", which is the sentence ADR-0038 could
+     * not write. Discovered by building that demo rather than by designing the
+     * vocabulary, which is why it is recorded as its own member.
+     *
+     * A direction is refused on one of these, because there are no values here to
+     * run in a direction: use nullsFirst() or nullsLast() to say which rank leads.
+     */
+    public static function nullness(string $column): self
+    {
+        return new self([$column], 'asc', true, true);
     }
 
     /**
@@ -71,24 +103,38 @@ final readonly class SortExpression
 
     public function ascending(): self
     {
-        return new self($this->columns, 'asc', $this->nullsFirst);
+        return new self($this->columns, 'asc', $this->nullsFirst, $this->assertRanksValues('ascending'));
     }
 
     public function descending(): self
     {
-        return new self($this->columns, 'desc', $this->nullsFirst);
+        return new self($this->columns, 'desc', $this->nullsFirst, $this->assertRanksValues('descending'));
     }
 
     /** Puts the null rows before every valued row, whichever way the values run. */
     public function nullsFirst(): self
     {
-        return new self($this->columns, $this->direction, true);
+        return new self($this->columns, $this->direction, true, $this->ranksNullnessOnly);
     }
 
     /** Puts the null rows after every valued row, whichever way the values run. */
     public function nullsLast(): self
     {
-        return new self($this->columns, $this->direction, false);
+        return new self($this->columns, $this->direction, false, $this->ranksNullnessOnly);
+    }
+
+    /**
+     * Refuses a direction on a nullness order rather than accepting one that
+     * could do nothing: there are no values in such an order to run either way,
+     * so the call would be a silent no-op on a query surface.
+     */
+    private function assertRanksValues(string $called): bool
+    {
+        if ($this->ranksNullnessOnly) {
+            throw new InvalidArgumentException(sprintf('A nullness order ranks null against not-null and orders by no value, so %s() has nothing to apply. Say which rank leads with nullsFirst() or nullsLast(), or order by the column itself with SortExpression::column().', $called));
+        }
+
+        return false;
     }
 
     /**
@@ -110,7 +156,7 @@ final readonly class SortExpression
      */
     public function isPlainColumnReference(): bool
     {
-        return count($this->columns) === 1 && $this->nullsFirst === null;
+        return count($this->columns) === 1 && $this->nullsFirst === null && ! $this->ranksNullnessOnly;
     }
 
     /**
@@ -142,6 +188,14 @@ final readonly class SortExpression
                 // is the only one an author controls.
                 'direction' => 'asc',
             ];
+        }
+
+        // A nullness order stops here: the rank IS the order, and emitting the
+        // value clause behind it is exactly the defect this member exists to
+        // avoid, because a total value order leaves nothing for a secondary sort
+        // to reach.
+        if ($this->ranksNullnessOnly) {
+            return $clauses;
         }
 
         $clauses[] = [
