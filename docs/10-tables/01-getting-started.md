@@ -147,6 +147,68 @@ Table::make('members')
 
 The pagination bar sits beneath the table. A record summary reads on the leading edge, such as Showing 1 to 10 of 57 results, the per page selector sits in the middle, and a numbered pager with its previous and next controls sits on the trailing edge. The summary and the control labels are chrome Oriel owns and localizes; see [Localization](../12-localization.md).
 
+## Naming the table
+
+A table can carry a heading, a description, and a row of actions above everything else it draws. Together they are the header region, and they render in that order: the heading, the description beneath it, then the header actions beside them (or under them at a narrow width). The toolbar, which holds the search box, the filter trigger, the column manager, and the toolbar actions, sits below the whole region, and the rows below that.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('members')
+    ->heading('Workspace members')
+    ->description('Everyone who can sign in, with their role and status.')
+    ->headerActions([
+        Action::make('Invite member')->url('/members/invite'),
+    ])
+    ->columns([
+        TextColumn::make('name')->label('Name'),
+    ])
+    ->records([])
+```
+
+The heading and description accept a closure, resolved when the table serializes. Both are omitted from the wire entirely when unset, so a table that names nothing renders no region at all.
+
+The region is chrome rather than part of the row model, so it survives everywhere the rows change shape: it renders on a table with no rows, above the empty state, and it renders in [columns layout](08-layout-columns.md) mode, where there is no table element at all.
+
+### Which action slot to use
+
+There are two, and they are not interchangeable.
+
+`headerActions()` holds actions that read as the heading's own controls. They act on the table as a whole, they are always visible, and Create or Invite is the usual example.
+
+`toolbarActions()` holds everything that belongs with the search box and the filter trigger, and it is where a bulk action goes. That is the rule rather than a convention: a bulk action is revealed by a selection and hidden without one, and the header region is chrome that never appears or disappears, so a bulk action in `headerActions()` is refused when the table is built. The message names the alternative.
+
+If a header action needs the selection, make it a plain action that asks for one:
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Archive selected')
+    ->action(route('members.archive'))
+    ->accessSelectedRecords()
+```
+
+That action stays mounted at all times and is merely disabled while nothing is selected, which is what makes it safe in a region that never hides. See [Selecting without a bulk action](05-bulk-actions.md#selecting-without-a-bulk-action).
+
+Filament permits a bulk action in its own `headerActions()`. Oriel does not, and the divergence is recorded in ADR-0044.
+
+### Where the actions sit
+
+By default the header actions float to the trailing edge, beside the heading, once the viewport is wide enough, and stack beneath it below that. `headerActionsPosition()` keeps them beneath the heading at every width:
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Enums\HeaderActionsPosition;
+
+Table::make('members')
+    ->headerActions([Action::make('Invite member')->url('/members/invite')], HeaderActionsPosition::Bottom)
+```
+
+The same enum can be passed to `headerActionsPosition()` on its own. The two cases and their behaviour mirror Filament's own.
+
 ## Writing the empty state
 
 When the table has no rows it shows an empty state. `emptyStateHeading()` sets its heading, and `emptyStateDescription()` sets the line beneath it.

@@ -286,6 +286,51 @@ BulkAction::make('Mark as read')
 
 Oriel clears on success only. A validation failure or a server error leaves the selection intact so the reader can retry without re-ticking. Filament clears either way; the divergence is deliberate, because a stateless resubmit with an emptied selection would post nothing.
 
+## Reconciling the selection afterwards
+
+A bulk action's request preserves the client's state, so unless you clear it the reader still holds the keys they submitted once the action has run. Some of those keys may no longer mean anything: a bulk delete removed the records, an action changed the very attribute the table is filtered on, or an action made a row non-selectable. The banner then counts rows the reader cannot see, and the next bulk action posts keys your handler has to discard.
+
+`reconcileSelection()` closes that. Call it in your handler, after the work, and the survivors are sent back to the table:
+
+```php
+use App\Resources\UserResource;
+
+public function deactivateBulk(Request $request): RedirectResponse
+{
+    $validated = $request->validate([
+        'mode' => ['required', 'in:explicit,all'],
+        'records' => ['required_if:mode,explicit', 'prohibited_if:mode,all', 'array'],
+        'records.*' => ['string'],
+        'deselected' => ['array'],
+        'deselected.*' => ['string'],
+    ]);
+
+    User::query()->whereKey($validated['records'] ?? [])->update(['active' => false]);
+
+    UserResource::getTable()->reconcileSelection($request);
+
+    return back();
+}
+```
+
+After the work, never before. Reconciliation resolves against the state your action left behind, so calling it first hands back the rows you were about to remove.
+
+### What survives
+
+A submitted key survives when the record still exists, still matches the table's current search and filters, and is still selectable under `checkIfRecordIsSelectableUsing()`. All four gates come from resolving the keys through the same path the rows were rendered through, so what the reader can select and what survives cannot disagree.
+
+The filter gate is the point rather than a side effect. Changing the role of selected members while the table is filtered to members empties the selection, because those records genuinely left the table. That is the contract your handler can rely on: the banner reports records the reader could still tick, never a number the server did not stand behind.
+
+In `all` mode the selection is everything matching minus an exclude list, and reconciliation prunes that list rather than clearing the selection. A key that no longer matches can never be re-included, so dropping it keeps the list from growing without bound while the reader's "all matching" selection stays exactly that.
+
+The client REPLACES its selection with what comes back. It never merges, because anything kept beside the survivors is precisely the stale key this exists to drop.
+
+### When not to call it
+
+An action with `deselectRecordsAfterCompletion()` has nothing to reconcile: the client clears its own selection on that action's success. Calling it there computes a survivor set that is immediately discarded.
+
+Filament does none of this. Its `deselectRecordsAfterCompletion()` is a full reset rather than a prune, and nothing in it re-validates a held selection against the records that still exist, so a deleted record's key stays selected indefinitely. This is one of the places Oriel goes past parity rather than matching it, and ADR-0026 records why.
+
 ## Authorizing individual records
 
 Filament has `authorizeIndividualRecords()`, which filters the selected records before your handler runs and reports the skipped ones. Oriel does not, and will not: that method lives inside Filament's action pipeline, the code that invokes the handler. Oriel's action is a URL to a route you own, and Oriel never calls your handler, so there is no seam for the framework to filter anything on. Write it where it belongs, in your own handler:
