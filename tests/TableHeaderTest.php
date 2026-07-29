@@ -7,6 +7,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\HeaderActionsPosition;
 
@@ -212,4 +213,35 @@ it('keeps the header region on a table with no rows at all', function () {
     expect($props)->not->toHaveKey('rows')
         ->and($props['heading'])->toBe('Team members')
         ->and($props['headerActions'])->toHaveCount(1);
+});
+
+it('serializes a modal-bearing header action exactly as its toolbar sibling does', function () {
+    // The users-table demo is the only place a header action carries modal
+    // chrome, so the equivalence rested on one playground page. Pinned as an
+    // equivalence rather than as a shape: the two slots differ in WHERE an
+    // action sits and in what H1b refuses there (a BulkAction), never in how an
+    // action serializes, so a divergence between them is the defect to catch.
+    $action = fn (): Action => Action::make('Invite member')
+        ->action('/members/invite')
+        ->modalHeading('Invite a member')
+        ->modalSubmitActionLabel('Send invite')
+        ->schema([TextInput::make('email')->label('Email')]);
+
+    $header = headerProps(
+        headerTable()->headerActions([$action()]),
+    )['headerActions'][0];
+
+    $toolbar = headerProps(
+        headerTable()->toolbarActions([$action()]),
+    )['toolbarActions'][0];
+
+    // Compared as the JSON both slots actually ship, which pins key ORDER too
+    // and sidesteps the modal chrome's stdClass identity: the canonical form is
+    // the wire, not the PHP array that produced it.
+    expect(json_encode($header))->toBe(json_encode($toolbar))
+        // And the round trip actually carries the chrome, so the equivalence is
+        // not two identically empty nodes agreeing with each other.
+        ->and((array) $header['props']['modal'])->toBe(['heading' => 'Invite a member', 'submitLabel' => 'Send invite'])
+        ->and($header['children'])->toHaveCount(1)
+        ->and($header['children'][0]['type'])->toBe('text-input');
 });
