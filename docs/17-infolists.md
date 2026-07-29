@@ -127,6 +127,37 @@ RepeatableEntry::make('checklist.items')
 
 The group label on the repeatable itself takes the same flag. Form fields carry the same `hiddenLabel()`, from the shared `HasLabel` concern both families sit on: see [Text input](05-forms/02-text-input.md#suppressing-a-label).
 
+For a repeatable specifically, `table()` below is usually the better answer: it is what Filament reaches for now, and it keeps every cell labelled at a narrow width where `hiddenLabel()` would leave the rows unreadable.
+
+### A repeatable that reads as a table
+
+`table()` renders the items as rows under column headings instead of as stacked label and value pairs. Pass one `TableColumn` per child entry; they pair by position, so the first entry of every item lands under the first heading.
+
+```php
+use Oriel\Oriel\Schema\Entries\RepeatableEntry;
+use Oriel\Oriel\Schema\Entries\RepeatableEntry\TableColumn;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+RepeatableEntry::make('checklist.items')
+    ->label('Steps')
+    ->table([
+        TableColumn::make('Step'),
+        TableColumn::make('Status')->width('10rem'),
+    ])
+    ->schema([
+        TextEntry::make('label')->label('Step'),
+        TextEntry::make('state')->label('Status')->badge(),
+    ]);
+```
+
+A column carries a mandatory label, and optionally `width()`, `alignment()`, `wrapHeader()`, and `hiddenHeaderLabel()`. Alignment applies to the heading; to align the values, use the child entry's own `alignment()`. That split is Filament's too.
+
+Declaring a different number of columns from child entries is an error, and it is raised when the schema serializes, naming both counts. Filament truncates instead, so a third entry added to a two-column table silently disappears from the page; refusing it is a deliberate departure.
+
+Keep the child entries labelled. The headings do the naming once the rows are wide enough to be a table, and the per-row labels go visually hidden there, but at a narrow width the rows stack into label and value blocks and those labels are the only thing naming each value. They also stay in the DOM at every width as each cell's accessible name.
+
+It is a presentation, not a table. There is no sorting, no searching, no selection, no pagination, and no per-row identity, because there is nothing here to sort or select: the rows are your item schema already expanded on the server, and the whole subtree is read only. Filament's own rendering is the same, a static table with no interactive behaviour attached. When you need those verbs, you need a [Table](10-tables/01-getting-started.md).
+
 ### Arrays
 
 An array value can render as separate lines or as a bulleted list, and can be truncated with an optional expander.
