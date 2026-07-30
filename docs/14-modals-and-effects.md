@@ -185,6 +185,20 @@ Pass an identity rather than a literal string wherever one exists, so a relation
 
 You do not need this after an ordinary action. A mutating action posts, redirects, and the follow-up visit already carries fresh props, so a refresh on top of it would repeat work the redirect just did.
 
+## When a payload is for one field, not the whole page
+
+An effect is page-global: the modal host consumes every one of them, whichever component they concern. Some payloads are not like that. They are meant for exactly one consumer, and every other consumer on the page must not act on them.
+
+Oriel calls those scoped result props. A scoped result prop is namespaced, one-shot, consumed on arrival, and never an entry in the page-global effects list. Three of them exist.
+
+Notifications and effects are page-scoped. They ride the shared `oriel` bag and every host that reads them acts on them.
+
+The reconciled selection is table-scoped ([Bulk actions](06-actions.md)). It rides its own table's props, keyed by that table's id, so two tables on a page cannot read each other's.
+
+The created option is field-scoped ([Select](05-forms/04-select.md)). It rides its own key on the shared bag and is routed by a correlation token the field minted, because a field has no stable server-known identity: two forms on one page can both own a field called `team_id`.
+
+If you are adding a channel of your own, the question that decides its shape is who the payload is for. If every consumer on the page should act on it, it is an effect. If exactly one should, it is a scoped result prop, and what identifies that consumer decides how it travels: a stable server-known id (like a table's) lets it ride that node's props, and no stable identity means it needs a correlation token. State that persists across responses is neither, and belongs in the page props.
+
 ## Mounting the modal host
 
 For modals to appear, mount `OrielModalHost` once, beside the toaster, in a layout that persists across navigations. It reads the effects from Inertia on its own and owns the open modal stack, so it takes no props.
