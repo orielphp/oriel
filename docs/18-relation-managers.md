@@ -150,6 +150,8 @@ class TasksRelationManager extends RelationManager
 
 `getUrl()` binds the parent and leaves the child as the `{key}` placeholder that a row action substitutes per row. Everything else is the ordinary [action](06-actions.md) and [bulk action](10-tables/05-bulk-actions.md) machinery: a create or edit action carries a `schema()` and opens a modal, a delete carries `requiresConfirmation()`, and a bulk delete posts the usual selection envelope, resolved against this relation.
 
+The attach, detach, associate and dissociate actions are built for you rather than by hand, because each one needs a route and a picker the manager already knows about. See [attaching and detaching](#attaching-and-detaching) below.
+
 ## Read-only on a view page
 
 A read-only relation manager is the same table with no actions declared. There is no separate mode to turn on:
@@ -206,17 +208,102 @@ Filament namespaces only its pagination key this way, because its sort, search a
 
 A relation table sits on a page that usually also has a form. Paging, sorting, searching or filtering the table is a real visit that re-fetches the page, and it does **not** discard what has been typed into the form. That is a contract, covered by a browser test that types into a form, pages the table, and checks the typed value is still there.
 
+## Attaching and detaching
+
+A `BelongsToMany` or `MorphToMany` relation manages a pivot row rather than a foreign key, so it gets a different pair of verbs. Declare the attribute that labels a record in the picker, the FormRequest that validates the pivot fields, and build the actions from the manager:
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+class CollaboratorsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'collaborators';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?string $attachRequest = AttachCollaboratorRequest::class;
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([
+            TextColumn::make('name'),
+            TextColumn::make('pivot.role')->label('Role')->badge(),
+        ]);
+    }
+
+    public static function editableTable($project): Table
+    {
+        return static::getTable($project)
+            ->headerActions([
+                static::attachAction(ProjectResource::class, $project, [
+                    Select::make('role')->label('Role')->options(['editor' => 'Editor', 'viewer' => 'Viewer']),
+                ]),
+            ])
+            ->recordActions([static::detachAction(ProjectResource::class, $project)])
+            ->toolbarActions([static::detachBulkAction(ProjectResource::class, $project)]);
+    }
+}
+```
+
+Four things are worth knowing about that.
+
+**The picker is an ordinary async select.** `attachAction()` builds a modal whose first field is a `recordId` select pointed at a parent-scoped options route, using the same `optionsUrl` contract any [searchable select](05-forms/04-select.md) uses. Already-attached records are excluded from it. Override `modifyPickerQuery()` on the manager to narrow the selectable set further, and `getPickerOptionsLimit()` to change the 50-record cap.
+
+**Pivot fields are flat, and named for their columns.** A field called `role` writes the pivot's `role` column, because the write keeps only the keys that match the relationship's declared `withPivot()` columns. Passing pivot fields without an `$attachRequest` is refused when the action is built, so validated pivot data can never silently vanish.
+
+**A pivot attribute reads as `pivot.<column>` in a table column,** and it is editable through the ordinary edit action: the prefill merges the pivot's attributes flat beside the record's own, and the save splits them back apart, writing the pivot row and the related record separately.
+
+**Attach and detach are refused on the wrong relationship type,** when you build the action rather than when somebody clicks it. `attachAction()` on a `HasMany` names `associateAction()` in the error, and `associateAction()` on a pivot relation names `attachAction()`.
+
+## Associating and dissociating
+
+A `HasMany` or `MorphMany` child already exists somewhere and just needs its foreign key pointed here. That is `associateAction()`, `dissociateAction()` and `dissociateBulkAction()`, built exactly like the attach family and riding the same picker contract. Dissociating nulls the foreign key rather than deleting the record.
+
+```php
+class TasksRelationManager extends RelationManager
+{
+    public static function editableTable($project): Table
+    {
+        return static::getTable($project)
+            ->headerActions([static::associateAction(ProjectResource::class, $project)])
+            ->recordActions([static::dissociateAction(ProjectResource::class, $project)]);
+    }
+}
+```
+
+## The same record twice
+
+Filament calls this `allowDuplicates()`, and it changes more than it looks like it does: once the same related record can appear twice, the related model's key stops identifying a row. Declare it on the manager:
+
+```php
+class TagsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'tags';
+
+    protected static bool $allowsDuplicates = true;
+}
+```
+
+A row is then the **pivot row**, keyed by the pivot table's own key, which is what keeps selection and detach unambiguous. Three consequences follow, and all three are deliberate:
+
+- The pivot table needs a primary key of its own. Add `id()` to its migration.
+- A row action's `{key}` is a pivot key, so detach removes exactly the row that was clicked and leaves the other copy alone.
+- Bulk **delete** is refused on such a manager, because its keys are pivot keys and deleting related records by them would delete the wrong records. Use bulk detach.
+
+Filament switches the pivot column naming in this mode (bare `role` rather than `pivot.role`) because it stops aliasing the pivot columns. Oriel keeps one convention in both modes.
+
 ## Supported relationships
 
-Version 1 manages `HasMany` and `MorphMany`.
+A relation manager manages `HasMany`, `MorphMany`, `BelongsToMany` and `MorphToMany`.
 
-Every other relationship type is refused when the manager resolves it, naming what it got and what is supported. `BelongsToMany` and `MorphToMany` need attach and detach, which write a pivot row rather than a foreign key and need a picker over the unrelated records; those are not built yet. `HasManyThrough` cannot be created through at all. `BelongsTo`, `HasOne` and `MorphOne` are not relation-manager shaped in the first place; use a [Select](05-forms/04-select.md) with `relationship()`.
+Every other relationship type is refused when the manager resolves it, naming what it got and what is supported. `HasManyThrough` and `HasOneThrough` cannot be created through, so accepting one would mean a second kind of relation manager that legitimately has no create action. `BelongsTo`, `HasOne` and `MorphOne` are not relation-manager shaped in the first place; use a [Select](05-forms/04-select.md) with `relationship()`.
 
 Filament accepts any relationship name and lets an unsupported one fail deep inside an action when somebody clicks it. Refusing early with a message naming the supported set is a deliberate divergence.
 
 ## What is not here yet
 
-Attach, detach, associate and dissociate, and with them the pivot relationship types. Reordering child records within a relation. A relation manager nested inside another relation manager, which nothing structurally forbids but nothing tests either.
+Reordering child records within a relation. A relation manager nested inside another relation manager, which nothing structurally forbids but nothing tests either. `preloadRecordSelect()`, since the picker is always search-driven.
 
 ## A relation manager is the canonical region
 
