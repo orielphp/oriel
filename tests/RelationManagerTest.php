@@ -441,18 +441,20 @@ it('registers parent-scoped routes with derived names', function () {
         ->mapWithKeys(fn ($route): array => [$route->getName() => $route->methods()[0].' '.$route->uri()])
         ->all();
 
-    // The CRUD set, plus the associate family, because tasks is a HasMany
-    // (ADR-0047 D1 registers per relationship family, not universally).
+    // The associate family FIRST (tasks is a HasMany, and ADR-0047 D1 registers
+    // per relationship family), then the CRUD set. The order is asserted rather
+    // than incidental: the literal segments have to precede the bare {child} or
+    // the wildcard swallows them, which the resolution test above pins.
     expect($names)->toBe([
+        'rm-projects.tasks.associate' => 'POST rm-projects/{record}/tasks/associate',
+        'rm-projects.tasks.bulkDissociate' => 'POST rm-projects/{record}/tasks/bulk-dissociate',
+        'rm-projects.tasks.associatable' => 'GET rm-projects/{record}/tasks/associatable',
+        'rm-projects.tasks.dissociate' => 'DELETE rm-projects/{record}/tasks/{child}/dissociate',
         'rm-projects.tasks.store' => 'POST rm-projects/{record}/tasks',
         'rm-projects.tasks.bulkDestroy' => 'POST rm-projects/{record}/tasks/bulk-destroy',
         'rm-projects.tasks.show' => 'GET rm-projects/{record}/tasks/{child}',
         'rm-projects.tasks.update' => 'PUT rm-projects/{record}/tasks/{child}',
         'rm-projects.tasks.destroy' => 'DELETE rm-projects/{record}/tasks/{child}',
-        'rm-projects.tasks.associate' => 'POST rm-projects/{record}/tasks/associate',
-        'rm-projects.tasks.bulkDissociate' => 'POST rm-projects/{record}/tasks/bulk-dissociate',
-        'rm-projects.tasks.associatable' => 'GET rm-projects/{record}/tasks/associatable',
-        'rm-projects.tasks.dissociate' => 'DELETE rm-projects/{record}/tasks/{child}/dissociate',
     ]);
 });
 
@@ -465,21 +467,41 @@ it('registers the attach family, and only it, for a pivot relationship', functio
         ->all();
 
     expect($names)->toBe([
+        'rm-projects.tags.attach' => 'POST rm-projects/{record}/tags/attach',
+        'rm-projects.tags.bulkDetach' => 'POST rm-projects/{record}/tags/bulk-detach',
+        'rm-projects.tags.attachable' => 'GET rm-projects/{record}/tags/attachable',
+        'rm-projects.tags.detach' => 'DELETE rm-projects/{record}/tags/{child}/detach',
         'rm-projects.tags.store' => 'POST rm-projects/{record}/tags',
         'rm-projects.tags.bulkDestroy' => 'POST rm-projects/{record}/tags/bulk-destroy',
         'rm-projects.tags.show' => 'GET rm-projects/{record}/tags/{child}',
         'rm-projects.tags.update' => 'PUT rm-projects/{record}/tags/{child}',
         'rm-projects.tags.destroy' => 'DELETE rm-projects/{record}/tags/{child}',
-        'rm-projects.tags.attach' => 'POST rm-projects/{record}/tags/attach',
-        'rm-projects.tags.bulkDetach' => 'POST rm-projects/{record}/tags/bulk-detach',
-        'rm-projects.tags.attachable' => 'GET rm-projects/{record}/tags/attachable',
-        'rm-projects.tags.detach' => 'DELETE rm-projects/{record}/tags/{child}/detach',
     ]);
 
     // The suppression needs its positive control, and it has one above: the
     // pivot family is present here and absent from the HasMany registration,
     // rather than merely absent from both.
     expect(array_keys($names))->not->toContain('rm-projects.tags.associate');
+});
+
+it('resolves the picker route rather than letting the child wildcard swallow it', function () {
+    TagsRelationManager::routes(RmProjectResource::class);
+    TasksRelationManager::routes(RmProjectResource::class);
+
+    // The route being REGISTERED and NAMED is not the route being REACHABLE.
+    // The CRUD set ends in a bare GET /{child} and Laravel resolves an ambiguous
+    // match in registration order, so the literal picker segment has to come
+    // first (the ADR-0036 E4 ordering lesson). Asserting the name/uri map alone
+    // passed while every picker request 404ed into `show`.
+    $resolve = static fn (string $path): ?string => Route::getRoutes()
+        ->match(Request::create($path, 'GET'))
+        ->getName();
+
+    expect($resolve('/rm-projects/1/tags/attachable'))->toBe('rm-projects.tags.attachable')
+        ->and($resolve('/rm-projects/1/tasks/associatable'))->toBe('rm-projects.tasks.associatable')
+        // The positive control: a real child key still reaches show, so the fix
+        // is an ordering change rather than the wildcard being broken.
+        ->and($resolve('/rm-projects/1/tags/100'))->toBe('rm-projects.tags.show');
 });
 
 it('stamps the manager and resource on every relation route', function () {
