@@ -1,0 +1,45 @@
+{
+    "type": "action",
+    "props": {
+        "label": "Attach",
+        "action": "/oriel-projects/1/collaborators/attach",
+        "modal": {
+            "heading": "Attach collaborator",
+            "submitLabel": "Attach"
+        }
+    },
+    "children": [
+        {
+            "type": "select",
+            "props": {
+                "name": "recordId",
+                "label": "Record",
+                "searchable": true,
+                "optionsUrl": "/oriel-projects/1/collaborators/attachable",
+                "translations": {
+                    "search_prompt": "Start typing to search…",
+                    "loading": "Loading…",
+                    "no_results": "No results found",
+                    "no_options": "No options"
+                }
+            }
+        },
+        {
+            "type": "select",
+            "props": {
+                "name": "role",
+                "label": "Role",
+                "options": [
+                    {
+                        "value": "editor",
+                        "label": "Editor"
+                    },
+                    {
+                        "value": "viewer",
+                        "label": "Viewer"
+                    }
+                ]
+            }
+        }
+    ]
+}

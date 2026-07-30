@@ -193,26 +193,24 @@ trait ReconcilesSelection
             return [];
         }
 
-        $query = $query->whereKey($keys);
+        // Row identity, not model identity (ADR-0047 D4): with duplicates
+        // allowed the surviving keys are pivot keys, so the constraint has to
+        // be the row key column too, or whereKey would compare a pivot key
+        // against the related model's key and reconcile nothing.
+        $query = $this->constrainToRowKeys($query, $keys);
 
         if (! $this->checksIfRecordIsSelectable()) {
-            return array_values(
-                $query
-                    ->pluck($query->getModel()->getKeyName())
-                    ->map(static fn (mixed $key): string => is_scalar($key) ? (string) $key : '')
-                    ->all(),
-            );
+            return $this->pluckRowKeys($query);
         }
 
         $surviving = [];
 
-        foreach ($query->lazyById() as $model) {
+        foreach ($this->lazyByRowKey($query) as $model) {
             if (! $this->isRecordSelectable($model)) {
                 continue;
             }
 
-            $key = $model->getKey();
-            $surviving[] = is_scalar($key) ? (string) $key : '';
+            $surviving[] = $this->resolveRowKey($model);
         }
 
         return $surviving;

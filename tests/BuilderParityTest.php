@@ -483,6 +483,29 @@ function fixtureBuilders(): array
             ])
             ->createOptionUrl('/oriel-teams')
             ->createOptionModalHeading('New team'),
+        // ADR-0047: an attach action introduces NO new node type. It is the
+        // shipped modal-form action (ADR-0018 D2) whose schema is the record
+        // select plus the author's pivot fields, pointed at the attach route, so
+        // the fixture pins the COMPOSED shape rather than a new type (the
+        // ADR-0046 select-create-option precedent). Built here from the
+        // primitives rather than through RelationManager::attachAction(), which
+        // needs a parent model and a registered route: the claim under test is
+        // the wire shape, and the factory that produces it is unit-tested
+        // against these very props in RelationManagerTest.
+        'nodes/attach-action.json' => fn (): Component => Action::make('Attach')
+            ->action('/oriel-projects/1/collaborators/attach')
+            ->modalHeading('Attach collaborator')
+            ->modalSubmitActionLabel('Attach')
+            ->schema([
+                Select::make('recordId')
+                    ->label('Record')
+                    ->searchable()
+                    ->optionsUrl('/oriel-projects/1/collaborators/attachable'),
+                Select::make('role')->label('Role')->options([
+                    ['value' => 'editor', 'label' => 'Editor'],
+                    ['value' => 'viewer', 'label' => 'Viewer'],
+                ]),
+            ]),
         'nodes/table.json' => fn (): Component => membersTable(),
         // ADR-0024 amendment: columns without label() derive their header from
         // the key server-side (the exact Filament v5 column transform), so the
