@@ -602,6 +602,15 @@ abstract class RelationManager
         $manager = static::class;
         $name = "{$slug}.{$relation}";
 
+        // BEFORE the CRUD group, which is the whole point: that group ends with a
+        // bare `GET /{child}`, and Laravel resolves an ambiguous match in
+        // REGISTRATION order, so a literal `GET /attachable` registered after it
+        // is swallowed and 404s. This is the ADR-0036 E4 ordering lesson, which
+        // ADR-0037 applied to `bulk-destroy` and ADR-0047 first got wrong for the
+        // picker: the route existed, was named, and resolved to `show` with a
+        // child keyed "attachable".
+        static::relationshipRoutes($resource, $prefix);
+
         Route::prefix(($prefix ?? $slug)."/{record}/{$relation}")
             ->group(static function () use ($name, $manager, $resource): void {
                 Route::post('/', [RelationManagerController::class, 'store'])
@@ -627,8 +636,6 @@ abstract class RelationManager
                 Route::delete('/{child}', [RelationManagerController::class, 'destroy'])
                     ->name("{$name}.destroy")->defaults('relationManager', $manager)->defaults('resource', $resource);
             });
-
-        static::relationshipRoutes($resource, $prefix);
     }
 
     /**
