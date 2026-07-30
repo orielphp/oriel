@@ -117,6 +117,10 @@ The annotations were audited against rule 10 before the election, and fifteen we
 
 In contention and deliberately not placed, with the reason in each case: global search and its registry question, which needs a design election about a cross-resource registry that is not the Panel this document rejects; RichEditor and MarkdownEditor, whose "vendored editor plus a sanitization decision" is an untested L and where v5 owns both Tiptap and its attachment pipeline; QueryBuilder, on its own untested multi-week estimate; Dashboard plus Widgets and multi-tenancy, which rule 10 shows are dependants of the Panel rejection rather than ordinary missing features; and CodeEntry, which is a vendored-highlighter decision rather than an entry-family gap.
 
+### Filed, not built
+
+- **Table grouping** (`groups()`, `defaultGroup()`), filed 2026-07-30 as its own roadmap row rather than folded into the ordering work. The ordering vocabulary ADR-0045 built may serve grouping's ORDERING half, since a group order is an order like any other, but grouping is a RENDERING feature with its own chrome (group headers, collapsible groups, per-group counts and summaries) and that half has no shipped machinery behind it. Sizing it inside the ordering bundle is exactly what ADR-0041 P2 caught the roadmap doing to `createOptionForm()`. The `SortExpression` and `OrderExpression` seams stay closed to new members until a second consumer asks for one, per the standing rule.
+
 ### Other planned records
 
 - Modal prefill without a route: a generic endpoint that resolves and runs a `fillForm` closure server side on open, deferred from ADR-0018 and re-scoped by ADR-0021 D6 now that a page owns its schema across requests. The refresh effect that shared this entry shipped in ADR-0039.
