@@ -319,10 +319,87 @@ Select::make('owner')
     ->noOptionsMessage('Nobody yet')
 ```
 
+## Creating a new option without leaving the form
+
+When the option a reader needs does not exist yet, `createOptionForm()` puts a small form behind a button beside the field. Submitting it creates the record, and the new option arrives selected, with its label already rendered.
+
+The form is authored with the ordinary field builders, and `createOptionUrl()` names the route it submits to.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Select::make('team_id')
+    ->label('Team')
+    ->relationship('team', 'name')
+    ->createOptionForm([
+        TextInput::make('name')->label('Team name')->required(),
+    ])
+    ->createOptionUrl(route('teams.store', absolute: false))
+    ->createOptionModalHeading('New team');
+```
+
+The route is an ordinary app route. It validates, creates, flashes the created pair, and redirects back. `CreatedOption::make()` takes the value the select will hold and the label it will show, and it finds the right select on its own.
+
+```php
+use App\Http\Requests\CreateTeamRequest;
+use App\Models\Team;
+use Illuminate\Http\RedirectResponse;
+use Oriel\Oriel\Results\CreatedOption;
+
+class TeamController
+{
+    public function store(CreateTeamRequest $request): RedirectResponse
+    {
+        $team = Team::create($request->validated());
+
+        CreatedOption::make($team->getKey(), $team->name)->send();
+
+        return back();
+    }
+}
+```
+
+```php
+use Illuminate\Foundation\Http\FormRequest;
+
+class CreateTeamRequest extends FormRequest
+{
+    /**
+     * @return array<string, array<int, string>>
+     */
+    public function rules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'min:2', 'max:60', 'unique:teams,name'],
+        ];
+    }
+}
+```
+
+Register it like any other route:
+
+```php
+use App\Http\Controllers\TeamController;
+use Illuminate\Support\Facades\Route;
+
+Route::post('teams', [TeamController::class, 'store'])->name('teams.store');
+```
+
+That is the whole contract. A few things follow from it that are worth knowing.
+
+The create form behaves like every other form in a modal: an invalid submit redirects back with its errors and the modal stays open showing them, and a valid one closes only that modal. If the field was inside a modal already, the modal it was in stays open, with anything the reader had typed still there.
+
+The created option is selected as though the reader had picked it, so a `live()` field re-validates and a previous error on the field clears. Under `multiple()` the new option is added to the selection rather than replacing it.
+
+`CreatedOption::make()` reads a correlation token that the select sends with the create request. If the request has no token, it throws, because a created option that no select is waiting for would vanish silently. So give the create-option flow its own route rather than sharing one with a plain page form, or branch on the token when you must share.
+
+The heading is the only modal chrome you can set, matching Filament, which reaches the submit label and the width through a closure Oriel does not have an equivalent for.
+
 ## Deferred capabilities
 
-`createOptionForm()` (creating a related record from a nested modal) is deferred: it needs its own record-creation endpoint and modal-in-modal machinery. Filament's `native()` flag has no equivalent here: Oriel's select has always been a JS listbox (the wire names intent, not mechanism), and in Filament itself `searchable()` or `multiple()` force the JS select regardless of the flag. Multi-column relationship search (`searchable(['name', 'email'])`), option groups, and `disableOptionWhen()` are also deferred.
+`createOptionForm()` on a table's `SelectFilter` is deferred, as is `editOptionForm()` and the rest of Filament's `manageOption*` family. Filament's `native()` flag has no equivalent here: Oriel's select has always been a JS listbox (the wire names intent, not mechanism), and in Filament itself `searchable()` or `multiple()` force the JS select regardless of the flag. Multi-column relationship search (`searchable(['name', 'email'])`), option groups, and `disableOptionWhen()` are also deferred.
 
-Design rationale: [ADR-0006 Choice fields](../adr/0006-choice-fields.md), [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md), and [ADR-0031 Select breadth](../adr/0031-select-breadth.md).
+Design rationale: [ADR-0006 Choice fields](../adr/0006-choice-fields.md), [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md), [ADR-0031 Select breadth](../adr/0031-select-breadth.md), and [ADR-0046 The created-option channel](../adr/0046-created-option-channel.md).
 
 Related pages: [Forms getting started](01-getting-started.md), [Validation](07-validation.md), [Checkbox](05-checkbox.md), [Toggle](06-toggle.md), [Resources](../16-resources.md), [Searching and filtering](../10-tables/03-searching-and-filtering.md).
