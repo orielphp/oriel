@@ -4,18 +4,25 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Resources\RelationManagers;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use RuntimeException;
@@ -65,6 +72,33 @@ abstract class RelationManager
 
     protected static ?string $updateRequest = null;
 
+    /**
+     * The FormRequest guarding the pivot fields an attach modal submits. Unlike
+     * $storeRequest/$updateRequest it is OPTIONAL, because `recordId` is core's
+     * own envelope field (validated inline beside the bulk envelope's `mode`,
+     * the ADR-0019 precedent) and an attach with no pivot data has no author
+     * fields to validate. Declaring pivot fields without it is refused at
+     * construction, so the pivot data cannot silently vanish (ADR-0047 D1).
+     */
+    protected static ?string $attachRequest = null;
+
+    /**
+     * Whether the same related record may be attached more than once (v5's
+     * `allowDuplicates()`, ADR-0047 D4). Turning it on changes ROW IDENTITY: a
+     * row is then a pivot row, keyed by the pivot's own key.
+     */
+    protected static bool $allowsDuplicates = false;
+
+    /**
+     * The attribute whose value labels a record in the attach or associate
+     * picker (v5's `recordTitleAttribute`). Required before either picker can
+     * render, since Oriel has no record-title concept to fall back on.
+     */
+    protected static ?string $recordTitleAttribute = null;
+
+    /** The related model's label, as `Resource::$modelLabel` is to a resource. */
+    protected static ?string $recordLabel = null;
+
     /** The child table. Receives a Table already scoped, identified, and named. */
     abstract public function table(Table $table): Table;
 
@@ -112,16 +146,30 @@ abstract class RelationManager
     }
 
     /**
-     * The parent's relation instance, with the v1 type refusal.
+     * The parent's relation instance, with the type refusal.
+     *
+     * ADR-0047 widened the accepted set from {HasMany, MorphMany} to include the
+     * two pivot types. MorphToMany extends BelongsToMany in Eloquent, so the
+     * union covers it without naming it; the write path branches nowhere on the
+     * morph case, because Eloquent's own attach()/detach() set the morph type.
+     *
+     * WHAT REMAINS REFUSED, and why it is not an oversight: HasManyThrough (and
+     * HasOneThrough) cannot be created through, so accepting one would introduce
+     * a second class of relation manager that legitimately has no create action.
+     * Re-verified against v5.7.4, which lists it as compatible and then has
+     * `getRelationshipQuery()` special-case it with a bare
+     * `select("{related_table}.*")` (tables/src/Table/Concerns/HasQuery.php:92)
+     * and offers it neither attach nor associate: its own action set for a
+     * through relation is read-only in practice.
      *
      * v5 accepts any relationship name and lets an unsupported one die deep
      * inside an action as a TypeError at click time (its AttachAction merely
      * assert()s). Refusing at construction with the supported list named is the
      * doctrine's "parity is the floor" applied: same capability, better failure.
      *
-     * @return HasMany<Model, Model>|MorphMany<Model, Model>
+     * @return HasMany<Model, Model>|MorphMany<Model, Model>|BelongsToMany<Model, Model>
      */
-    public static function getRelationship(Model $parent): HasMany|MorphMany
+    public static function getRelationship(Model $parent): HasMany|MorphMany|BelongsToMany
     {
         $name = static::getRelationshipName();
 
@@ -136,9 +184,9 @@ abstract class RelationManager
 
         $relation = $parent->{$name}();
 
-        if (! $relation instanceof HasMany && ! $relation instanceof MorphMany) {
+        if (! $relation instanceof HasMany && ! $relation instanceof MorphMany && ! $relation instanceof BelongsToMany) {
             throw new InvalidArgumentException(sprintf(
-                'The relation manager %s manages "%s", which is a %s. v1 manages HasMany and MorphMany only; attach/detach for the pivot relationships is not shipped.',
+                'The relation manager %s manages "%s", which is a %s. A relation manager manages HasMany, MorphMany, BelongsToMany and MorphToMany; the through relationships are refused because they cannot be created through.',
                 static::class,
                 $name,
                 $relation instanceof Relation ? class_basename($relation) : get_debug_type($relation),
@@ -146,6 +194,73 @@ abstract class RelationManager
         }
 
         return $relation;
+    }
+
+    /**
+     * The pivot relation, for the paths that only exist for one (ADR-0047 D1).
+     * Refusing here rather than type-erroring later is what makes an attach
+     * action on a HasMany manager a construction-time message.
+     *
+     * @return BelongsToMany<Model, Model>
+     */
+    public static function getPivotRelationship(Model $parent, string $capability): BelongsToMany
+    {
+        $relation = static::getRelationship($parent);
+
+        if (! $relation instanceof BelongsToMany) {
+            throw new InvalidArgumentException(sprintf(
+                '%s manages "%s", a %s, so it has no pivot row to write: %s is available on BelongsToMany and MorphToMany only. Use %s instead.',
+                static::class,
+                static::getRelationshipName(),
+                class_basename($relation),
+                $capability,
+                $capability === 'attachAction()' ? 'a create action, or associateAction() to link an existing record' : 'a delete action, or dissociateAction() to unlink one',
+            ));
+        }
+
+        return $relation;
+    }
+
+    /**
+     * The inverse (HasMany/MorphMany) twin of the guard above, for the associate
+     * family. v5 reaches the same refusal through a docblock type hint and an
+     * `$inverseRelationship` that resolves to nothing useful on a pivot type.
+     *
+     * @return HasMany<Model, Model>|MorphMany<Model, Model>
+     */
+    public static function getForeignKeyRelationship(Model $parent, string $capability): HasMany|MorphMany
+    {
+        $relation = static::getRelationship($parent);
+
+        if (! $relation instanceof HasMany && ! $relation instanceof MorphMany) {
+            throw new InvalidArgumentException(sprintf(
+                '%s manages "%s", a %s, so its rows are pivot rows rather than child records carrying a foreign key: %s is available on HasMany and MorphMany only. Use %s instead.',
+                static::class,
+                static::getRelationshipName(),
+                class_basename($relation),
+                $capability,
+                $capability === 'associateAction()' ? 'attachAction()' : 'detachAction()',
+            ));
+        }
+
+        return $relation;
+    }
+
+    /**
+     * Whether the same related record may appear more than once (ADR-0047 D4),
+     * v5's `allowsDuplicates()`.
+     *
+     * The FLAG sits here rather than on the Table, which is where v5's live
+     * property is, and rule 10 is why: v5's Table owns the relationship
+     * (`Table::getRelationship()`), so it can answer this; Oriel's Table owns a
+     * Builder and cannot. The relation manager is the seam that knows, and it
+     * configures the Table's row identity from here. (v5 also carries a
+     * deprecated `$allowsDuplicates` on the RelationManager itself, which is the
+     * same location for the same reason.)
+     */
+    public static function allowsDuplicates(): bool
+    {
+        return static::$allowsDuplicates;
     }
 
     /**
@@ -159,11 +274,165 @@ abstract class RelationManager
      */
     public static function getTable(Model $parent): Table
     {
-        return (new static)->table(
-            Table::make(static::getSlug())
-                ->queryStringIdentifier(static::getQueryStringIdentifier())
-                ->query(static::getRelationship($parent)->getQuery()),
-        );
+        $relation = static::getRelationship($parent);
+
+        $table = Table::make(static::getSlug())
+            ->queryStringIdentifier(static::getQueryStringIdentifier())
+            ->query(
+                $relation instanceof BelongsToMany
+                    ? static::pivotQuery($relation)
+                    : $relation->getQuery(),
+            );
+
+        if ($relation instanceof BelongsToMany && static::allowsDuplicates()) {
+            // A row is a PIVOT row now, so its identity is the pivot's own key
+            // (ADR-0047 D4). The display path reads the hydrated pivot; the
+            // query column and its alias are what the select below produced.
+            $pivotKey = static::pivotKeyName($relation);
+
+            $table->recordKey(
+                $relation->getPivotAccessor().'.'.$pivotKey,
+                static::qualifiedPivotColumn($relation, $pivotKey),
+                'pivot_'.$pivotKey,
+            );
+        }
+
+        return (new static)->table($table);
+    }
+
+    /**
+     * `qualifyPivotColumn()` is typed to return an Expression as well as a
+     * string; a plain column name always comes back as a string, and this keeps
+     * the concatenations that build the aliases honest about it.
+     *
+     * @param  BelongsToMany<Model, Model>  $relation
+     */
+    protected static function qualifiedPivotColumn(BelongsToMany $relation, string $column): string
+    {
+        $qualified = $relation->qualifyPivotColumn($column);
+
+        return is_string($qualified) ? $qualified : $relation->getTable().'.'.$column;
+    }
+
+    /**
+     * The pivot table's own key name, which the duplicates regime keys rows by.
+     * v5 reads it off the pivot CLASS (`app($relationship->getPivotClass())
+     * ->getKeyName()`), and so does this, so a custom pivot model with a
+     * non-`id` key is honoured the same way.
+     *
+     * @param  BelongsToMany<Model, Model>  $relation
+     */
+    protected static function pivotKeyName(BelongsToMany $relation): string
+    {
+        /** @var Model $pivot */
+        $pivot = app($relation->getPivotClass());
+
+        return $pivot->getKeyName();
+    }
+
+    /**
+     * Every pivot column the table selects: the two pivot foreign keys, whatever
+     * `withPivot()` declared, and, under the duplicates regime, the pivot's own
+     * key. Laravel's protected `aliasedPivotColumns()` is the same list minus
+     * that last entry; this is built from public API instead of invading it.
+     *
+     * @param  BelongsToMany<Model, Model>  $relation
+     * @return list<string>
+     */
+    protected static function pivotColumns(BelongsToMany $relation): array
+    {
+        $columns = [
+            $relation->getForeignPivotKeyName(),
+            $relation->getRelatedPivotKeyName(),
+            // withPivot() accepts an Expression as well as a name, and an
+            // expression has no attribute to hydrate onto the pivot, so only
+            // named columns take part.
+            ...array_filter($relation->getPivotColumns(), is_string(...)),
+        ];
+
+        if (static::allowsDuplicates()) {
+            $columns[] = static::pivotKeyName($relation);
+        }
+
+        return array_values(array_unique($columns));
+    }
+
+    /**
+     * The pivot table's query, with the pivot data selected and hydrated
+     * (ADR-0047 D3).
+     *
+     * THE PROBLEM THIS SOLVES. Eloquent puts pivot handling on the RELATION's
+     * `get()`/`paginate()` (`BelongsToMany::get()` adds `shouldSelect()` then
+     * calls the protected `hydratePivotRelation()`), and Oriel's Table takes a
+     * Builder. So `$relation->getQuery()` alone reaches neither: a `pivot.role`
+     * column would resolve to null and say nothing about why.
+     *
+     * The fix rides `afterQuery()`, which Eloquent applies inside `get()` and
+     * therefore inside `paginate()` too, and builds the pivot from PUBLIC API
+     * (`newExistingPivot`, `getPivotAccessor`, `setRelation`). Filament reaches
+     * the same end by `invade()`-ing two protected Laravel methods; that is not
+     * needed here.
+     *
+     * TWO DIVERGENCES FROM v5, both deliberate. First, v5 SKIPS the aliasing
+     * when duplicates are allowed (tables/src/Table/Concerns/HasQuery.php:100),
+     * which leaves pivot columns bare and collides the pivot's `id` with the
+     * related model's inside `select "pivot".*, "related".*` while
+     * `getTableRecordKey()` reads that very attribute. Oriel aliases in BOTH
+     * modes, so nothing collides. Second, and because of the first, v5 has two
+     * pivot naming conventions (`pivot.role` when deduplicated, bare `role` when
+     * not) that its own summarizer has to branch on
+     * (tables/src/Concerns/CanSummarizeRecords.php:123-127). Oriel has one:
+     * `pivot.role`, always.
+     *
+     * Pivot casts come out right for free rather than through v5's alias-level
+     * `withCasts()`: the values land on a real Pivot instance, so the pivot
+     * class's own casts apply when the column reads them.
+     *
+     * @param  BelongsToMany<Model, Model>  $relation
+     * @return Builder<Model>
+     */
+    protected static function pivotQuery(BelongsToMany $relation): Builder
+    {
+        $query = $relation->getQuery();
+        $columns = static::pivotColumns($relation);
+        $accessor = $relation->getPivotAccessor();
+
+        // https://github.com/laravel/framework/issues/4962, the same ambiguity
+        // v5 guards: without the related table's wildcard, a pivot column
+        // sharing a name with a related column wins the bare select.
+        $query->addSelect($query->getModel()->getTable().'.*');
+
+        foreach ($columns as $column) {
+            $query->addSelect(static::qualifiedPivotColumn($relation, $column).' as pivot_'.$column);
+        }
+
+        // The guard is load bearing, not defensive noise: Eloquent applies
+        // afterQuery callbacks to pluck() results too, where the collection
+        // holds scalars rather than models (Eloquent\Builder::pluck), and
+        // matchingKeys() plucks.
+        return $query->afterQuery(static function (Collection $results) use ($relation, $columns, $accessor): void {
+            foreach ($results as $model) {
+                if (! $model instanceof Model) {
+                    continue;
+                }
+
+                $attributes = [];
+
+                foreach ($columns as $column) {
+                    $alias = 'pivot_'.$column;
+
+                    if (! array_key_exists($alias, $model->getAttributes())) {
+                        continue;
+                    }
+
+                    $attributes[$column] = $model->getAttributes()[$alias];
+
+                    unset($model->{$alias});
+                }
+
+                $model->setRelation($accessor, $relation->newExistingPivot($attributes));
+            }
+        });
     }
 
     /**
@@ -176,7 +445,125 @@ abstract class RelationManager
      */
     public static function resolveRecord(Model $parent, int|string $key): Model
     {
-        return static::getRelationship($parent)->findOrFail($key);
+        $relation = static::getRelationship($parent);
+
+        if ($relation instanceof BelongsToMany && static::allowsDuplicates()) {
+            // The key the row action sent is a PIVOT key under this regime, so
+            // resolving it as a related-model key would find the wrong row (or,
+            // worse, the right model on the wrong pivot row). v5 branches the
+            // same way in resolveTableRecord() via wherePivot().
+            return static::pivotQuery($relation)
+                ->where(
+                    static::qualifiedPivotColumn($relation, static::pivotKeyName($relation)),
+                    $key,
+                )
+                ->firstOrFail();
+        }
+
+        return $relation->findOrFail($key);
+    }
+
+    /**
+     * The picker's options (ADR-0047 D2), riding the ADR-0031 pairs encoding
+     * that `Resource::searchOptions()` already answers with, so the client is
+     * the shipped async Select and no new wire contract appears.
+     *
+     * ALREADY-RELATED RECORDS ARE EXCLUDED, unless duplicates are allowed.
+     * The exclusion is a subquery over the relation ITSELF, which buys two
+     * properties v5 pays for separately: it is morph-safe, because a
+     * MorphToMany relation already constrains the morph type (v5 has to add
+     * that constraint by hand in TableSelect's Livewire component), and it
+     * needs no `$inverseRelationship`, because it never leaves the parent's own
+     * relation to ask the child about it.
+     *
+     * @return list<array{value: mixed, label: mixed}>
+     */
+    public static function attachableOptions(Model $parent, string $search): array
+    {
+        $relation = static::getRelationship($parent);
+        $title = static::getRecordTitleAttribute();
+        $related = $relation->getRelated();
+
+        $query = $related->newQuery();
+
+        if (! ($relation instanceof BelongsToMany && static::allowsDuplicates())) {
+            // A subquery over the relation, scoped to the columns that identify
+            // the related record. Legal even for a self-referencing relation
+            // (v5's issue 8067), because the inner FROM shadows the outer one.
+            $query->whereNotIn(
+                $related->getQualifiedKeyName(),
+                $relation->getQuery()->select(static::relatedKeyColumn($relation))->getQuery(),
+            );
+        }
+
+        if ($search !== '') {
+            $query->where($title, 'like', '%'.$search.'%');
+        }
+
+        $query = static::modifyPickerQuery($query, $search);
+
+        /** @var list<array{value: mixed, label: mixed}> $pairs */
+        $pairs = $query
+            ->orderBy($title)
+            ->limit(static::getPickerOptionsLimit())
+            ->get()
+            ->map(static fn (Model $record): array => [
+                'value' => $record->getKey(),
+                'label' => $record->getAttribute($title),
+            ])
+            ->values()
+            ->all();
+
+        return $pairs;
+    }
+
+    /**
+     * The column that identifies the related record inside the relation's own
+     * query: the pivot's related key for a pivot type, and the child's own key
+     * for a foreign-key type (the associate family).
+     *
+     * @param  HasMany<Model, Model>|MorphMany<Model, Model>|BelongsToMany<Model, Model>  $relation
+     */
+    protected static function relatedKeyColumn(HasMany|MorphMany|BelongsToMany $relation): string
+    {
+        return $relation instanceof BelongsToMany
+            ? $relation->getQualifiedRelatedKeyName()
+            : $relation->getRelated()->getQualifiedKeyName();
+    }
+
+    /**
+     * v5's `recordSelectOptionsQuery()`, at the seam that does the work.
+     *
+     * The AUTHORING SITE differs from v5 and the reason is rule 10: v5's closure
+     * runs inside an action on a warm Livewire component, so the action is where
+     * it can live; Oriel's picker search runs on the options ROUTE, which the
+     * relation manager owns, so this is where an author can reach the query at
+     * all. Same capability, one seam over.
+     *
+     * @param  Builder<covariant Model>  $query
+     * @return Builder<covariant Model>
+     */
+    public static function modifyPickerQuery(Builder $query, string $search): Builder
+    {
+        return $query;
+    }
+
+    /** v5's `optionsLimit`, defaulted the same way the Select's is. */
+    public static function getPickerOptionsLimit(): int
+    {
+        return 50;
+    }
+
+    public static function getRecordTitleAttribute(): string
+    {
+        if (static::$recordTitleAttribute === null || static::$recordTitleAttribute === '') {
+            throw new RuntimeException(sprintf(
+                '%s builds a record picker, so it must declare $recordTitleAttribute naming the attribute that labels a record.',
+                static::class,
+            ));
+        }
+
+        return static::$recordTitleAttribute;
     }
 
     /**
@@ -240,6 +627,57 @@ abstract class RelationManager
                 Route::delete('/{child}', [RelationManagerController::class, 'destroy'])
                     ->name("{$name}.destroy")->defaults('relationManager', $manager)->defaults('resource', $resource);
             });
+
+        static::relationshipRoutes($resource, $prefix);
+    }
+
+    /**
+     * The routes that exist only for one FAMILY of relationship (ADR-0047 D1):
+     * attach/detach for the pivot types, associate/dissociate for the
+     * foreign-key types. Registered per type rather than universally, so a
+     * HasMany manager never binds an attach endpoint that could only fail, and
+     * the picker route is named for what it actually lists.
+     *
+     * The type is resolved at REGISTRATION from the resource's own model,
+     * instantiated but never persisted or queried: a relationship method builds
+     * its Relation from the parent instance without touching the database. That
+     * makes an unsupported relationship a boot-time error rather than a click-
+     * time one, which is the same fail-fast posture ADR-0029 R3 took for the
+     * FormRequests.
+     *
+     * @param  class-string<resource>  $resource
+     */
+    protected static function relationshipRoutes(string $resource, ?string $prefix): void
+    {
+        $slug = $resource::getSlug();
+        $relation = static::getSlug();
+        $manager = static::class;
+        $name = "{$slug}.{$relation}";
+
+        $model = $resource::getModel();
+        $isPivot = static::getRelationship(new $model) instanceof BelongsToMany;
+
+        Route::prefix(($prefix ?? $slug)."/{record}/{$relation}")
+            ->group(static function () use ($name, $manager, $resource, $isPivot): void {
+                $bind = static fn (\Illuminate\Routing\Route $route, string $action): \Illuminate\Routing\Route => $route
+                    ->name("{$name}.{$action}")
+                    ->defaults('relationManager', $manager)
+                    ->defaults('resource', $resource);
+
+                if ($isPivot) {
+                    $bind(Route::post('/attach', [RelationManagerController::class, 'attach']), 'attach');
+                    $bind(Route::post('/bulk-detach', [RelationManagerController::class, 'bulkDetach']), 'bulkDetach');
+                    $bind(Route::get('/attachable', [RelationManagerController::class, 'pickable']), 'attachable');
+                    $bind(Route::delete('/{child}/detach', [RelationManagerController::class, 'detach']), 'detach');
+
+                    return;
+                }
+
+                $bind(Route::post('/associate', [RelationManagerController::class, 'associate']), 'associate');
+                $bind(Route::post('/bulk-dissociate', [RelationManagerController::class, 'bulkDissociate']), 'bulkDissociate');
+                $bind(Route::get('/associatable', [RelationManagerController::class, 'pickable']), 'associatable');
+                $bind(Route::delete('/{child}/dissociate', [RelationManagerController::class, 'dissociate']), 'dissociate');
+            });
     }
 
     /**
@@ -251,7 +689,11 @@ abstract class RelationManager
      */
     public static function getUrl(string $resource, string $action, Model $parent): string
     {
-        $known = ['store', 'show', 'update', 'destroy', 'bulkDestroy'];
+        $known = [
+            'store', 'show', 'update', 'destroy', 'bulkDestroy',
+            'attach', 'detach', 'bulkDetach', 'attachable',
+            'associate', 'dissociate', 'bulkDissociate', 'associatable',
+        ];
 
         if (! in_array($action, $known, true)) {
             throw new InvalidArgumentException(sprintf(
@@ -263,7 +705,7 @@ abstract class RelationManager
 
         $parameters = ['record' => $parent->getKey()];
 
-        if ($action === 'show' || $action === 'update' || $action === 'destroy') {
+        if (in_array($action, ['show', 'update', 'destroy', 'detach', 'dissociate'], true)) {
             // The literal placeholder the row action substitutes per row, kept
             // unencoded so it survives route() (ADR-0033's {key} convention).
             $parameters['child'] = '__KEY__';
@@ -284,6 +726,73 @@ abstract class RelationManager
     public static function getUpdateRequest(): string
     {
         return static::requireRequest(static::$updateRequest, 'updateRequest');
+    }
+
+    /**
+     * Optional, unlike the two above: an attach with no pivot fields has no
+     * author-owned data to validate, and `recordId` is core's own envelope
+     * field.
+     *
+     * @return class-string<FormRequest>|null
+     */
+    public static function getAttachRequest(): ?string
+    {
+        /** @var class-string<FormRequest>|null $class */
+        $class = static::$attachRequest;
+
+        return $class;
+    }
+
+    /**
+     * The pivot half of an edit (ADR-0047 D3). v5 does this inside EditAction,
+     * hardcoded and gated on `$relationship instanceof BelongsToMany`: fill
+     * merges the pivot's attributes flat into the form data, and save splits
+     * them back out with `Arr::only`/`Arr::except` and updates the pivot model
+     * separately. Both halves live here instead, because the fill is a route
+     * (`show`) and the save is a route (`update`) rather than two closures on a
+     * warm component.
+     *
+     * The field names are FLAT and equal to the pivot column names, exactly as
+     * v5's are; the `pivot.` prefix is the table-column convention and does not
+     * appear in a form.
+     *
+     * @param  BelongsToMany<Model, Model>  $relation
+     * @param  array<string, mixed>  $data
+     */
+    public static function handlePivotUpdate(BelongsToMany $relation, Model $record, array $data): void
+    {
+        if ($data === []) {
+            return;
+        }
+
+        $pivot = $record->getRelationValue($relation->getPivotAccessor());
+
+        if (! $pivot instanceof Model) {
+            return;
+        }
+
+        $pivot->update($data);
+    }
+
+    /**
+     * The pivot columns an author may edit: whatever `withPivot()` declared,
+     * minus the two pivot foreign keys and the pivot's own key, which identify
+     * the row rather than describe it. v5 filters on `getPivotColumns()` alone,
+     * which does not include those keys either.
+     *
+     * @param  BelongsToMany<Model, Model>  $relation
+     * @return list<string>
+     */
+    public static function getEditablePivotColumns(BelongsToMany $relation): array
+    {
+        return array_values(array_diff(
+            array_values(array_filter($relation->getPivotColumns(), is_string(...))),
+            [
+                $relation->getForeignPivotKeyName(),
+                $relation->getRelatedPivotKeyName(),
+                static::pivotKeyName($relation),
+            ],
+        ));
     }
 
     /**
@@ -340,6 +849,335 @@ abstract class RelationManager
         return $resource::getUrl('edit', ['record' => $parent]);
     }
 
+    /**
+     * The related model's label, derived exactly as `Resource::getModelLabel()`
+     * derives its own (the v5 derivation): the lowercased headline of the class
+     * basename. Overridable for the same reason a resource's is.
+     */
+    public static function getRecordLabel(): string
+    {
+        $model = static::$recordLabel;
+
+        if ($model !== null) {
+            return $model;
+        }
+
+        return Str::of(Str::singular(Str::headline(static::getRelationshipName())))
+            ->lower()
+            ->toString();
+    }
+
+    /**
+     * The picker field (ADR-0047 D2). `recordId` is v5's field name, and the
+     * value it carries is the related record's key in both families.
+     *
+     * It is public because an author who wants a preloaded or multiple picker
+     * composes their own schema from it, exactly as a v5 author re-includes
+     * `$action->getRecordSelect()`. Unlike v5's, dropping it is not possible by
+     * accident: attachAction() always includes it, and the pivot fields go
+     * BESIDE it rather than replacing the schema.
+     *
+     * @param  class-string<resource>  $resource
+     */
+    public static function recordSelect(string $resource, Model $parent, bool $multiple = false): Select
+    {
+        $isPivot = static::getRelationship($parent) instanceof BelongsToMany;
+
+        return Select::make('recordId')
+            ->label((string) trans('oriel::resources.record'))
+            ->searchable()
+            ->multiple($multiple)
+            ->optionsUrl(static::getUrl($resource, $isPivot ? 'attachable' : 'associatable', $parent));
+    }
+
+    /**
+     * v5's AttachAction, as an ordinary Action node (ADR-0047 D1). There is no
+     * new node TYPE: an attach action is the shipped modal-form action whose
+     * schema is a record select plus the author's pivot fields, pointed at the
+     * attach route.
+     *
+     * The FACTORY sits on the manager rather than in a named AttachAction class
+     * because the manager is what knows the relationship, the route, and the
+     * picker URL; v5's action learns all three from a warm Livewire component
+     * that has no counterpart here. The v5 NAME is kept as the method name, the
+     * same trade ADR-0037 made for queryStringIdentifier.
+     *
+     * @param  class-string<resource>  $resource
+     * @param  list<Component>  $pivotFields
+     */
+    public static function attachAction(string $resource, Model $parent, array $pivotFields = [], bool $multiple = false): Action
+    {
+        static::getPivotRelationship($parent, 'attachAction()');
+
+        if ($pivotFields !== [] && static::$attachRequest === null) {
+            throw new InvalidArgumentException(sprintf(
+                '%s passes pivot fields to attachAction(), so it must declare $attachRequest naming a FormRequest that validates them: pivot data reaches the write through validated(), so without one it would be silently dropped.',
+                static::class,
+            ));
+        }
+
+        return Action::make((string) trans('oriel::resources.attach', ['label' => static::getRecordLabel()]))
+            ->action(static::getUrl($resource, 'attach', $parent))
+            ->modalHeading((string) trans('oriel::resources.attach_title', ['label' => static::getRecordLabel()]))
+            ->modalSubmitActionLabel((string) trans('oriel::resources.attach_submit'))
+            ->schema([static::recordSelect($resource, $parent, $multiple), ...$pivotFields]);
+    }
+
+    /**
+     * v5's DetachAction: a confirm, never a form. `{key}` is the row's own key,
+     * which under the duplicates regime is the PIVOT key, so the same URL shape
+     * serves both modes.
+     *
+     * v5 additionally gives it an icon and a modal icon; Oriel's Action has no
+     * icon surface at all (hiddenLabel() refuses for the same reason), so the
+     * chrome is label and colour only. Recorded rather than silently dropped.
+     *
+     * @param  class-string<resource>  $resource
+     */
+    public static function detachAction(string $resource, Model $parent): Action
+    {
+        static::getPivotRelationship($parent, 'detachAction()');
+
+        return Action::make((string) trans('oriel::resources.detach'))
+            ->action(static::getUrl($resource, 'detach', $parent))
+            ->method('delete')
+            ->color('danger')
+            ->requiresConfirmation()
+            ->modalHeading((string) trans('oriel::resources.detach_title', ['label' => static::getRecordLabel()]))
+            ->modalSubmitActionLabel((string) trans('oriel::resources.detach'));
+    }
+
+    /**
+     * @param  class-string<resource>  $resource
+     */
+    public static function detachBulkAction(string $resource, Model $parent): BulkAction
+    {
+        static::getPivotRelationship($parent, 'detachBulkAction()');
+
+        return BulkAction::make((string) trans('oriel::resources.detach_selected'))
+            ->action(static::getUrl($resource, 'bulkDetach', $parent))
+            ->color('danger')
+            ->requiresConfirmation()
+            ->modalHeading((string) trans('oriel::resources.detach_selected'))
+            ->modalSubmitActionLabel((string) trans('oriel::resources.detach'));
+    }
+
+    /**
+     * v5's AssociateAction (ADR-0047 D5): the foreign-key family's picker. The
+     * write sets the child's own foreign key, so there is no pivot row and no
+     * pivot data; the modal is the record select alone.
+     *
+     * @param  class-string<resource>  $resource
+     */
+    public static function associateAction(string $resource, Model $parent, bool $multiple = false): Action
+    {
+        static::getForeignKeyRelationship($parent, 'associateAction()');
+
+        return Action::make((string) trans('oriel::resources.associate', ['label' => static::getRecordLabel()]))
+            ->action(static::getUrl($resource, 'associate', $parent))
+            ->modalHeading((string) trans('oriel::resources.associate_title', ['label' => static::getRecordLabel()]))
+            ->modalSubmitActionLabel((string) trans('oriel::resources.associate_submit'))
+            ->schema([static::recordSelect($resource, $parent, $multiple)]);
+    }
+
+    /**
+     * @param  class-string<resource>  $resource
+     */
+    public static function dissociateAction(string $resource, Model $parent): Action
+    {
+        static::getForeignKeyRelationship($parent, 'dissociateAction()');
+
+        return Action::make((string) trans('oriel::resources.dissociate'))
+            ->action(static::getUrl($resource, 'dissociate', $parent))
+            ->method('delete')
+            ->color('danger')
+            ->requiresConfirmation()
+            ->modalHeading((string) trans('oriel::resources.dissociate_title', ['label' => static::getRecordLabel()]))
+            ->modalSubmitActionLabel((string) trans('oriel::resources.dissociate'));
+    }
+
+    /**
+     * @param  class-string<resource>  $resource
+     */
+    public static function dissociateBulkAction(string $resource, Model $parent): BulkAction
+    {
+        static::getForeignKeyRelationship($parent, 'dissociateBulkAction()');
+
+        return BulkAction::make((string) trans('oriel::resources.dissociate_selected'))
+            ->action(static::getUrl($resource, 'bulkDissociate', $parent))
+            ->color('danger')
+            ->requiresConfirmation()
+            ->modalHeading((string) trans('oriel::resources.dissociate_selected'))
+            ->modalSubmitActionLabel((string) trans('oriel::resources.dissociate'));
+    }
+
+    /**
+     * The attach write (ADR-0047 D1), v5's `$relationship->attach($record,
+     * Arr::only($data, $relationship->getPivotColumns()))` with two holes
+     * closed.
+     *
+     * FIRST, unknown keys are dropped rather than written. v5 resolves the
+     * submitted id with `->first()` and passes the result straight to
+     * `attach()`, so a fabricated id reaches Eloquent as null.
+     *
+     * SECOND, an already-attached key is skipped when duplicates are disallowed.
+     * v5 would insert the duplicate pivot row, because its own exclusion lives
+     * only in the picker QUERY and a request can be crafted past it. In Oriel
+     * that row would break an invariant rather than merely look wrong: two rows
+     * would share a `_key`, which is both the renderer's Vue key and its
+     * selection identity, so ticking one would tick the other. The picker's
+     * exclusion and the write's guard are therefore the same rule enforced
+     * twice, which is the ADR-0011 D3 posture (never trust the client's set).
+     *
+     * @param  BelongsToMany<Model, Model>  $relation
+     * @param  list<int|string>  $keys
+     * @param  array<string, mixed>  $pivotData
+     * @return list<int|string> the keys actually attached
+     */
+    public static function handleAttach(BelongsToMany $relation, array $keys, array $pivotData): array
+    {
+        $related = $relation->getRelated();
+
+        /** @var list<int|string> $existing */
+        $existing = $related->newQuery()->whereKey($keys)->pluck($related->getKeyName())->all();
+
+        if (! static::allowsDuplicates()) {
+            /** @var list<int|string> $attached */
+            $attached = $relation->getQuery()->pluck($related->getQualifiedKeyName())->all();
+
+            $existing = array_values(array_filter(
+                $existing,
+                static fn (int|string $key): bool => ! in_array((string) $key, array_map(strval(...), $attached), true),
+            ));
+        }
+
+        if ($existing === []) {
+            return [];
+        }
+
+        $relation->attach($existing, $pivotData);
+
+        return $existing;
+    }
+
+    /**
+     * The detach write. Two shapes, because the keys mean two different things.
+     *
+     * Without duplicates the keys are related-model keys and Eloquent's own
+     * `detach()` is parent-scoped and morph-aware, so it is the whole write.
+     *
+     * With duplicates the keys are PIVOT keys, and the rows are resolved through
+     * the parent's own relation FIRST, then deleted by the pivot keys that
+     * survived that resolution. That ordering is the R1 security boundary
+     * applied to a pivot row: `newPivotStatement()` is not parent-scoped, so
+     * deleting straight off it would let a crafted pivot key reach another
+     * parent's row. v5 instead deletes through the hydrated pivot MODEL, which
+     * only removes one row when the author registered a pivot class with an
+     * incrementing key, and removes every duplicate when they did not.
+     *
+     * @param  BelongsToMany<Model, Model>  $relation
+     * @param  list<int|string>  $keys
+     */
+    public static function handleDetach(BelongsToMany $relation, array $keys): int
+    {
+        if ($keys === []) {
+            return 0;
+        }
+
+        if (! static::allowsDuplicates()) {
+            return $relation->detach($keys);
+        }
+
+        $pivotKey = static::pivotKeyName($relation);
+
+        /** @var list<int|string> $confirmed */
+        $confirmed = static::pivotQuery($relation)
+            ->whereIn(static::qualifiedPivotColumn($relation, $pivotKey), $keys)
+            ->get()
+            ->map(static function (Model $record) use ($relation, $pivotKey): mixed {
+                $pivot = $record->getRelationValue($relation->getPivotAccessor());
+
+                return $pivot instanceof Model ? $pivot->getAttribute($pivotKey) : null;
+            })
+            ->filter(static fn (mixed $key): bool => $key !== null)
+            ->values()
+            ->all();
+
+        if ($confirmed === []) {
+            return 0;
+        }
+
+        return $relation->newPivotStatement()->whereIn($pivotKey, $confirmed)->delete();
+    }
+
+    /**
+     * The associate write (ADR-0047 D5). `saveMany()` rather than v5's
+     * `$inverseRelationship->associate()` plus `save()`: it sets the foreign key
+     * AND the morph type from the relation itself, so the MorphMany case needs
+     * no branch and no inverse-relationship declaration.
+     *
+     * @param  HasMany<Model, Model>|MorphMany<Model, Model>  $relation
+     * @param  list<int|string>  $keys
+     * @return list<int|string>
+     */
+    public static function handleAssociate(HasMany|MorphMany $relation, array $keys): array
+    {
+        $related = $relation->getRelated();
+
+        $models = $related->newQuery()->whereKey($keys)->get();
+
+        if ($models->isEmpty()) {
+            return [];
+        }
+
+        $relation->saveMany($models->all());
+
+        /** @var list<int|string> $saved */
+        $saved = $models->map(static fn (Model $model): mixed => $model->getKey())->all();
+
+        return $saved;
+    }
+
+    /**
+     * The dissociate write: the foreign key back to null, over records resolved
+     * THROUGH the parent's relation, so a key belonging to another parent
+     * dissociates nothing. v5's singular action saves the model and its bulk
+     * action runs one UPDATE; this keeps that split, because the model save is
+     * what fires the events an application may be listening for.
+     *
+     * @param  HasMany<Model, Model>|MorphMany<Model, Model>  $relation
+     * @param  list<int|string>  $keys
+     */
+    public static function handleDissociate(HasMany|MorphMany $relation, array $keys, bool $bulk = false): int
+    {
+        if ($keys === []) {
+            return 0;
+        }
+
+        $attributes = [$relation->getForeignKeyName() => null];
+
+        if ($relation instanceof MorphMany) {
+            $attributes[$relation->getMorphType()] = null;
+        }
+
+        if ($bulk) {
+            return $relation->getQuery()->whereKey($keys)->update($attributes);
+        }
+
+        $dissociated = 0;
+
+        foreach ($relation->getQuery()->whereKey($keys)->get() as $model) {
+            foreach ($attributes as $column => $value) {
+                $model->setAttribute($column, $value);
+            }
+
+            $model->save();
+            $dissociated++;
+        }
+
+        return $dissociated;
+    }
+
     public static function sendCreatedNotification(): void
     {
         Notification::make()->title((string) trans('oriel::resources.created'))->success()->send();
@@ -365,6 +1203,43 @@ abstract class RelationManager
     {
         Notification::make()
             ->title((string) trans('oriel::resources.bulk_deleted', ['count' => $count]))
+            ->success()
+            ->send();
+    }
+
+    public static function sendAttachedNotification(): void
+    {
+        Notification::make()->title((string) trans('oriel::resources.attached'))->success()->send();
+    }
+
+    public static function sendDetachedNotification(): void
+    {
+        Notification::make()->title((string) trans('oriel::resources.detached'))->success()->send();
+    }
+
+    /** The server's own count, for the ADR-0022 D4 reason the bulk delete's is. */
+    public static function sendBulkDetachedNotification(int $count): void
+    {
+        Notification::make()
+            ->title((string) trans('oriel::resources.bulk_detached', ['count' => $count]))
+            ->success()
+            ->send();
+    }
+
+    public static function sendAssociatedNotification(): void
+    {
+        Notification::make()->title((string) trans('oriel::resources.associated'))->success()->send();
+    }
+
+    public static function sendDissociatedNotification(): void
+    {
+        Notification::make()->title((string) trans('oriel::resources.dissociated'))->success()->send();
+    }
+
+    public static function sendBulkDissociatedNotification(int $count): void
+    {
+        Notification::make()
+            ->title((string) trans('oriel::resources.bulk_dissociated', ['count' => $count]))
             ->success()
             ->send();
     }

@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Resources\RelationManagers;
 
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Components\Table;
 use RuntimeException;
 
 /**
@@ -54,7 +59,26 @@ final class RelationManagerController
 
         $parent = $manager::resolveParent($resource, $request);
 
-        return $manager::resolveRecord($parent, $this->childKey($request))->attributesToArray();
+        $record = $manager::resolveRecord($parent, $this->childKey($request));
+        $data = $record->attributesToArray();
+
+        // The pivot's own attributes, merged FLAT (ADR-0047 D3), which is both
+        // v5's shape and what an edit form's field names have to be for the
+        // update route to split them back out again.
+        $relation = $manager::getRelationship($parent);
+
+        if ($relation instanceof BelongsToMany) {
+            $pivot = $record->getRelationValue($relation->getPivotAccessor());
+
+            if ($pivot instanceof Model) {
+                $data = [
+                    ...$data,
+                    ...Arr::only($pivot->attributesToArray(), $manager::getEditablePivotColumns($relation)),
+                ];
+            }
+        }
+
+        return $data;
     }
 
     public function update(Request $request): RedirectResponse
@@ -69,11 +93,163 @@ final class RelationManagerController
 
         /** @var array<string, mixed> $data */
         $data = $formRequest->validated();
+        $data = $manager::mutateFormDataBeforeSave($data);
 
-        $manager::handleRecordUpdate($record, $manager::mutateFormDataBeforeSave($data));
+        // The pivot half first, then the record's own (ADR-0047 D3). v5 splits
+        // the same way inside EditAction; the split has to happen before the
+        // record update either way, since a pivot column name reaching
+        // Model::update() would be an unknown attribute on the related model.
+        $relation = $manager::getRelationship($parent);
+
+        if ($relation instanceof BelongsToMany) {
+            $columns = $manager::getEditablePivotColumns($relation);
+
+            $manager::handlePivotUpdate($relation, $record, Arr::only($data, $columns));
+
+            $data = Arr::except($data, $columns);
+        }
+
+        $manager::handleRecordUpdate($record, $data);
         $manager::sendSavedNotification();
 
         return $manager::redirectAfterMutation($resource, $parent);
+    }
+
+    /**
+     * The attach write (ADR-0047 D1). `recordId` is core's own envelope field
+     * and is validated here beside the bulk envelope's `mode`, the ADR-0019
+     * precedent; the author's pivot fields are validated by the optional
+     * $attachRequest, and only the declared pivot columns survive into the
+     * write, exactly as v5's `Arr::only($data, getPivotColumns())` does.
+     */
+    public function attach(Request $request): RedirectResponse
+    {
+        [$manager, $resource] = $this->context($request);
+
+        $parent = $manager::resolveParent($resource, $request);
+        $relation = $manager::getPivotRelationship($parent, 'the attach route');
+
+        $request->validate(['recordId' => ['required']]);
+
+        $pivotData = [];
+
+        if (($attachRequest = $manager::getAttachRequest()) !== null) {
+            /** @var FormRequest $formRequest */
+            $formRequest = app($attachRequest);
+
+            /** @var array<string, mixed> $validated */
+            $validated = $formRequest->validated();
+
+            $pivotData = Arr::only($validated, $manager::getEditablePivotColumns($relation));
+        }
+
+        $manager::handleAttach($relation, $this->recordKeys($request), $pivotData);
+        $manager::sendAttachedNotification();
+
+        return $manager::redirectAfterMutation($resource, $parent);
+    }
+
+    /**
+     * The detach write. The `{child}` key is a related-model key normally and a
+     * PIVOT key under the duplicates regime, which is the same thing the row's
+     * own `_key` is, so the row action needs no second URL shape.
+     */
+    public function detach(Request $request): RedirectResponse
+    {
+        [$manager, $resource] = $this->context($request);
+
+        $parent = $manager::resolveParent($resource, $request);
+        $relation = $manager::getPivotRelationship($parent, 'the detach route');
+
+        $manager::handleDetach($relation, [$this->childKey($request)]);
+        $manager::sendDetachedNotification();
+
+        return $manager::redirectAfterMutation($resource, $parent);
+    }
+
+    public function bulkDetach(Request $request): RedirectResponse
+    {
+        [$manager, $resource] = $this->context($request);
+
+        $parent = $manager::resolveParent($resource, $request);
+        $relation = $manager::getPivotRelationship($parent, 'the bulk detach route');
+        $table = $manager::getTable($parent);
+
+        $keys = $this->selectedKeys($request, $table);
+
+        $detached = $manager::handleDetach($relation, $keys);
+
+        // AFTER the write, for the ADR-0026 D4 reason the bulk delete states.
+        $table->reconcileSelection($request);
+
+        $manager::sendBulkDetachedNotification($detached);
+
+        return $manager::redirectAfterMutation($resource, $parent);
+    }
+
+    public function associate(Request $request): RedirectResponse
+    {
+        [$manager, $resource] = $this->context($request);
+
+        $parent = $manager::resolveParent($resource, $request);
+        $relation = $manager::getForeignKeyRelationship($parent, 'the associate route');
+
+        $request->validate(['recordId' => ['required']]);
+
+        $manager::handleAssociate($relation, $this->recordKeys($request));
+        $manager::sendAssociatedNotification();
+
+        return $manager::redirectAfterMutation($resource, $parent);
+    }
+
+    public function dissociate(Request $request): RedirectResponse
+    {
+        [$manager, $resource] = $this->context($request);
+
+        $parent = $manager::resolveParent($resource, $request);
+        $relation = $manager::getForeignKeyRelationship($parent, 'the dissociate route');
+
+        $manager::handleDissociate($relation, [$this->childKey($request)]);
+        $manager::sendDissociatedNotification();
+
+        return $manager::redirectAfterMutation($resource, $parent);
+    }
+
+    public function bulkDissociate(Request $request): RedirectResponse
+    {
+        [$manager, $resource] = $this->context($request);
+
+        $parent = $manager::resolveParent($resource, $request);
+        $relation = $manager::getForeignKeyRelationship($parent, 'the bulk dissociate route');
+        $table = $manager::getTable($parent);
+
+        $keys = $this->selectedKeys($request, $table);
+
+        $dissociated = $manager::handleDissociate($relation, $keys, bulk: true);
+
+        $table->reconcileSelection($request);
+
+        $manager::sendBulkDissociatedNotification($dissociated);
+
+        return $manager::redirectAfterMutation($resource, $parent);
+    }
+
+    /**
+     * The picker's options route (ADR-0047 D2), answering the ADR-0031 pairs
+     * encoding so the client is the shipped async Select. A read-only GET under
+     * the app's own route-group middleware, like every other relation route.
+     */
+    public function pickable(Request $request): JsonResponse
+    {
+        [$manager, $resource] = $this->context($request);
+
+        $parent = $manager::resolveParent($resource, $request);
+
+        $search = $request->query('search');
+
+        return new JsonResponse(
+            $manager::attachableOptions($parent, is_string($search) ? trim($search) : ''),
+        );
     }
 
     public function destroy(Request $request): RedirectResponse
@@ -102,28 +278,22 @@ final class RelationManagerController
         $parent = $manager::resolveParent($resource, $request);
         $table = $manager::getTable($parent);
 
-        $validated = $request->validate([
-            'mode' => ['required', 'in:explicit,all'],
-            'records' => ['array', 'required_if:mode,explicit', 'prohibited_if:mode,all'],
-            'records.*' => ['string'],
-            'deselected' => ['array'],
-            'deselected.*' => ['string'],
-        ]);
-
         $relation = $manager::getRelationship($parent);
 
-        if ($validated['mode'] === 'all') {
-            // Resolve fresh from the server's own filtered query (ADR-0022 D4),
-            // then subtract the client's exclude list. whereKeyNot can only
-            // shrink the set, so a fabricated deselected key excludes nothing.
-            $keys = array_values(array_diff(
-                $table->matchingKeys($request),
-                array_map(strval(...), $validated['deselected'] ?? []),
+        if ($relation instanceof BelongsToMany && $manager::allowsDuplicates()) {
+            // Under the duplicates regime a row key is a PIVOT key, so deleting
+            // related models by it would delete the wrong records (ADR-0047 D4).
+            // Refused loudly rather than resolved silently: a bulk DELETE that
+            // guesses at what the reader selected is the wrong thing to be
+            // clever about.
+            throw new RuntimeException(sprintf(
+                '%s allows duplicates, so its row keys are pivot keys rather than %s keys: a bulk delete cannot resolve them. Use the bulk detach route instead.',
+                $manager,
+                class_basename($relation->getRelated()),
             ));
-        } else {
-            /** @var list<string> $keys */
-            $keys = array_values($validated['records'] ?? []);
         }
+
+        $keys = $this->selectedKeys($request, $table);
 
         $deleted = $keys === [] ? 0 : $relation->whereKey($keys)->delete();
 
@@ -161,6 +331,58 @@ final class RelationManagerController
         }
 
         return [$manager, $resource];
+    }
+
+    /**
+     * The ADR-0019/0022 selection envelope, resolved against the manager's OWN
+     * table. Lifted out of bulkDestroy unchanged so the three bulk routes cannot
+     * drift: the `mode=all` path resolves fresh from the server's own filtered
+     * query (ADR-0022 D4) and then subtracts the client's exclude list, which
+     * can only shrink the set.
+     *
+     * @return list<string>
+     */
+    private function selectedKeys(Request $request, Table $table): array
+    {
+        $validated = $request->validate([
+            'mode' => ['required', 'in:explicit,all'],
+            'records' => ['array', 'required_if:mode,explicit', 'prohibited_if:mode,all'],
+            'records.*' => ['string'],
+            'deselected' => ['array'],
+            'deselected.*' => ['string'],
+        ]);
+
+        if ($validated['mode'] === 'all') {
+            return array_values(array_diff(
+                $table->matchingKeys($request),
+                array_map(strval(...), $validated['deselected'] ?? []),
+            ));
+        }
+
+        /** @var list<string> $keys */
+        $keys = array_values($validated['records'] ?? []);
+
+        return $keys;
+    }
+
+    /**
+     * The picker's submitted key(s). One field name serves both the single and
+     * the multiple picker, which is v5's shape too (`$data['recordId']`, with
+     * the write branching on `is_array`). Non-scalars are dropped here and
+     * unknown keys are dropped by the write, so neither reaches Eloquent.
+     *
+     * @return list<int|string>
+     */
+    private function recordKeys(Request $request): array
+    {
+        $raw = $request->input('recordId');
+
+        $values = is_array($raw) ? $raw : [$raw];
+
+        return array_values(array_map(
+            static fn (mixed $key): int|string => is_int($key) ? $key : (string) $key,
+            array_filter($values, static fn (mixed $key): bool => is_int($key) || is_string($key)),
+        ));
     }
 
     private function childKey(Request $request): string

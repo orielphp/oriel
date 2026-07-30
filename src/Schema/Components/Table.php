@@ -24,6 +24,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasHeader;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasQuery;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasQueryStringIdentifier;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordActions;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordKey;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordUrl;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasSelection;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasSummaries;
@@ -69,6 +70,7 @@ final class Table extends Component
     use HasQuery;
     use HasQueryStringIdentifier;
     use HasRecordActions;
+    use HasRecordKey;
     use HasRecordUrl;
     use HasSelection;
     use HasSummaries;
@@ -606,24 +608,18 @@ final class Table extends Component
         if ($this->checksIfRecordIsSelectable()) {
             $keys = [];
 
-            foreach ($query->lazyById() as $model) {
+            foreach ($this->lazyByRowKey($query) as $model) {
                 if (! $this->isRecordSelectable($model)) {
                     continue;
                 }
 
-                $key = $model->getKey();
-                $keys[] = is_scalar($key) ? (string) $key : '';
+                $keys[] = $this->resolveRowKey($model);
             }
 
             return $keys;
         }
 
-        return array_values(
-            $query
-                ->pluck($query->getModel()->getKeyName())
-                ->map(static fn (mixed $key): string => is_scalar($key) ? (string) $key : '')
-                ->all(),
-        );
+        return $this->pluckRowKeys($query);
     }
 
     /**
@@ -877,8 +873,7 @@ final class Table extends Component
      */
     private function serializeModelRow(Model $model): array
     {
-        $modelKey = $model->getKey();
-        $rowKey = is_scalar($modelKey) ? (string) $modelKey : '';
+        $rowKey = $this->resolveRowKey($model);
         $row = ['_key' => $rowKey];
 
         foreach ($this->flatColumns as $column) {

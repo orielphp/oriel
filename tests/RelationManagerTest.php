@@ -7,17 +7,20 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
-use Oriel\Oriel\Schema\Fields\TextInput;
 
 /**
  * Relation managers (ADR-0037 R1/R2). Real models on in-memory sqlite, because
@@ -41,7 +44,21 @@ class RmProject extends Model
     /** @return BelongsToMany<RmTag, $this> */
     public function tags(): BelongsToMany
     {
-        return $this->belongsToMany(RmTag::class, 'rm_project_tag', 'project_id', 'tag_id');
+        return $this->belongsToMany(RmTag::class, 'rm_project_tag', 'project_id', 'tag_id')
+            ->withPivot('role');
+    }
+
+    /** @return MorphToMany<RmLabel, $this> */
+    public function labels(): MorphToMany
+    {
+        return $this->morphToMany(RmLabel::class, 'labelable', 'rm_labelables', 'labelable_id', 'label_id')
+            ->withPivot('role');
+    }
+
+    /** @return HasManyThrough<RmComment, RmTask, $this> */
+    public function comments(): HasManyThrough
+    {
+        return $this->hasManyThrough(RmComment::class, RmTask::class, 'project_id', 'task_id');
     }
 
     /** @return BelongsTo<RmTask, $this> */
@@ -69,6 +86,24 @@ class RmTag extends Model
     public $timestamps = false;
 }
 
+class RmLabel extends Model
+{
+    protected $table = 'rm_labels';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+class RmComment extends Model
+{
+    protected $table = 'rm_comments';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
 class RmProjectResource extends Resource
 {
     protected static ?string $model = RmProject::class;
@@ -90,6 +125,8 @@ class TasksRelationManager extends RelationManager
 {
     protected static string $relationship = 'tasks';
 
+    protected static ?string $recordTitleAttribute = 'title';
+
     protected static ?string $storeRequest = RmTaskRequest::class;
 
     protected static ?string $updateRequest = RmTaskRequest::class;
@@ -108,6 +145,82 @@ class TasksRelationManager extends RelationManager
 class TagsRelationManager extends RelationManager
 {
     protected static string $relationship = 'tags';
+
+    protected static ?string $storeRequest = RmTagRequest::class;
+
+    protected static ?string $updateRequest = RmTagRequest::class;
+
+    protected static ?string $attachRequest = RmTagRequest::class;
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([
+            TextColumn::make('name'),
+            TextColumn::make('pivot.role'),
+        ]);
+    }
+}
+
+/** The same relationship, managed under the duplicates regime (ADR-0047 D4). */
+class DuplicateTagsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'tags';
+
+    protected static ?string $storeRequest = RmTagRequest::class;
+
+    protected static ?string $updateRequest = RmTagRequest::class;
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static bool $allowsDuplicates = true;
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([
+            TextColumn::make('name'),
+            TextColumn::make('pivot.role'),
+        ]);
+    }
+}
+
+class LabelsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'labels';
+
+    protected static ?string $storeRequest = RmTagRequest::class;
+
+    protected static ?string $updateRequest = RmTagRequest::class;
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('name'), TextColumn::make('pivot.role')]);
+    }
+}
+
+class CommentsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'comments';
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('body')]);
+    }
+}
+
+/** No $attachRequest, so pivot fields on its attach action are refused. */
+class UnguardedTagsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'tags';
+
+    protected static ?string $storeRequest = RmTagRequest::class;
+
+    protected static ?string $updateRequest = RmTagRequest::class;
+
+    protected static ?string $recordTitleAttribute = 'name';
 
     public function table(Table $table): Table
     {
@@ -149,6 +262,20 @@ class RmTaskRequest extends FormRequest
     }
 }
 
+class RmTagRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /** @return array<string, mixed> */
+    public function rules(): array
+    {
+        return ['name' => ['sometimes', 'string'], 'role' => ['sometimes', 'string']];
+    }
+}
+
 beforeEach(function () {
     Schema::create('rm_projects', function (Blueprint $table): void {
         $table->id();
@@ -158,8 +285,15 @@ beforeEach(function () {
 
     Schema::create('rm_tasks', function (Blueprint $table): void {
         $table->id();
-        $table->foreignId('project_id');
+        // Nullable, because dissociate nulls it (ADR-0047 D5).
+        $table->foreignId('project_id')->nullable();
         $table->string('title');
+    });
+
+    Schema::create('rm_comments', function (Blueprint $table): void {
+        $table->id();
+        $table->foreignId('task_id');
+        $table->string('body');
     });
 
     Schema::create('rm_tags', function (Blueprint $table): void {
@@ -167,9 +301,24 @@ beforeEach(function () {
         $table->string('name');
     });
 
+    // An id on the pivot, because the duplicates regime keys rows by it.
     Schema::create('rm_project_tag', function (Blueprint $table): void {
+        $table->id();
         $table->foreignId('project_id');
         $table->foreignId('tag_id');
+        $table->string('role')->nullable();
+    });
+
+    Schema::create('rm_labels', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+
+    Schema::create('rm_labelables', function (Blueprint $table): void {
+        $table->id();
+        $table->foreignId('label_id');
+        $table->morphs('labelable');
+        $table->string('role')->nullable();
     });
 
     RmProject::insert([['id' => 1, 'name' => 'Apollo'], ['id' => 2, 'name' => 'Zephyr']]);
@@ -177,6 +326,12 @@ beforeEach(function () {
         ['id' => 10, 'project_id' => 1, 'title' => 'Ours'],
         ['id' => 20, 'project_id' => 2, 'title' => 'Theirs'],
     ]);
+    RmTag::insert([
+        ['id' => 100, 'name' => 'Alpha'],
+        ['id' => 200, 'name' => 'Beta'],
+        ['id' => 300, 'name' => 'Gamma'],
+    ]);
+    RmLabel::insert([['id' => 1, 'name' => 'Urgent'], ['id' => 2, 'name' => 'Later']]);
 });
 
 // THE SECURITY PIN. Everything else in this file is convenience; this is the
@@ -220,18 +375,30 @@ it('accepts a HasMany relationship', function () {
     expect(TasksRelationManager::getRelationship(RmProject::find(1)))->toBeInstanceOf(HasMany::class);
 });
 
-it('refuses the relationship types v1 does not manage', function () {
-    $project = RmProject::find(1);
+// ADR-0047 lifted the pivot refusal. The two assertions that pinned it are
+// superseded rather than deleted: what they were really pinning is that the
+// refusal names what it got and what is supported, and that property still
+// holds for what is still refused.
 
-    expect(fn () => TagsRelationManager::getRelationship($project))
-        ->toThrow(InvalidArgumentException::class, 'v1 manages HasMany and MorphMany only')
-        ->and(fn () => LeadRelationManager::getRelationship($project))
-        ->toThrow(InvalidArgumentException::class, 'v1 manages HasMany and MorphMany only');
+it('accepts the two pivot relationship types', function () {
+    expect(TagsRelationManager::getRelationship(RmProject::find(1)))->toBeInstanceOf(BelongsToMany::class)
+        ->and(LabelsRelationManager::getRelationship(RmProject::find(1)))->toBeInstanceOf(MorphToMany::class);
 });
 
-it('names the BelongsToMany it refused, so the message is actionable', function () {
-    expect(fn () => TagsRelationManager::getRelationship(RmProject::find(1)))
-        ->toThrow(InvalidArgumentException::class, 'which is a BelongsToMany');
+it('refuses the relationship types a relation manager still does not manage', function () {
+    $project = RmProject::find(1);
+
+    expect(fn () => LeadRelationManager::getRelationship($project))
+        ->toThrow(InvalidArgumentException::class, 'the through relationships are refused because they cannot be created through')
+        ->and(fn () => CommentsRelationManager::getRelationship($project))
+        ->toThrow(InvalidArgumentException::class, 'the through relationships are refused because they cannot be created through');
+});
+
+it('names the relationship type it refused, so the message is actionable', function () {
+    expect(fn () => CommentsRelationManager::getRelationship(RmProject::find(1)))
+        ->toThrow(InvalidArgumentException::class, 'which is a HasManyThrough')
+        ->and(fn () => LeadRelationManager::getRelationship(RmProject::find(1)))
+        ->toThrow(InvalidArgumentException::class, 'which is a BelongsTo');
 });
 
 it('refuses a relationship the parent does not define', function () {
@@ -274,13 +441,45 @@ it('registers parent-scoped routes with derived names', function () {
         ->mapWithKeys(fn ($route): array => [$route->getName() => $route->methods()[0].' '.$route->uri()])
         ->all();
 
+    // The CRUD set, plus the associate family, because tasks is a HasMany
+    // (ADR-0047 D1 registers per relationship family, not universally).
     expect($names)->toBe([
         'rm-projects.tasks.store' => 'POST rm-projects/{record}/tasks',
         'rm-projects.tasks.bulkDestroy' => 'POST rm-projects/{record}/tasks/bulk-destroy',
         'rm-projects.tasks.show' => 'GET rm-projects/{record}/tasks/{child}',
         'rm-projects.tasks.update' => 'PUT rm-projects/{record}/tasks/{child}',
         'rm-projects.tasks.destroy' => 'DELETE rm-projects/{record}/tasks/{child}',
+        'rm-projects.tasks.associate' => 'POST rm-projects/{record}/tasks/associate',
+        'rm-projects.tasks.bulkDissociate' => 'POST rm-projects/{record}/tasks/bulk-dissociate',
+        'rm-projects.tasks.associatable' => 'GET rm-projects/{record}/tasks/associatable',
+        'rm-projects.tasks.dissociate' => 'DELETE rm-projects/{record}/tasks/{child}/dissociate',
     ]);
+});
+
+it('registers the attach family, and only it, for a pivot relationship', function () {
+    TagsRelationManager::routes(RmProjectResource::class);
+
+    $names = collect(Route::getRoutes()->getRoutes())
+        ->filter(fn ($route): bool => str_starts_with((string) $route->getName(), 'rm-projects.tags.'))
+        ->mapWithKeys(fn ($route): array => [$route->getName() => $route->methods()[0].' '.$route->uri()])
+        ->all();
+
+    expect($names)->toBe([
+        'rm-projects.tags.store' => 'POST rm-projects/{record}/tags',
+        'rm-projects.tags.bulkDestroy' => 'POST rm-projects/{record}/tags/bulk-destroy',
+        'rm-projects.tags.show' => 'GET rm-projects/{record}/tags/{child}',
+        'rm-projects.tags.update' => 'PUT rm-projects/{record}/tags/{child}',
+        'rm-projects.tags.destroy' => 'DELETE rm-projects/{record}/tags/{child}',
+        'rm-projects.tags.attach' => 'POST rm-projects/{record}/tags/attach',
+        'rm-projects.tags.bulkDetach' => 'POST rm-projects/{record}/tags/bulk-detach',
+        'rm-projects.tags.attachable' => 'GET rm-projects/{record}/tags/attachable',
+        'rm-projects.tags.detach' => 'DELETE rm-projects/{record}/tags/{child}/detach',
+    ]);
+
+    // The suppression needs its positive control, and it has one above: the
+    // pivot family is present here and absent from the HasMany registration,
+    // rather than merely absent from both.
+    expect(array_keys($names))->not->toContain('rm-projects.tags.associate');
 });
 
 it('stamps the manager and resource on every relation route', function () {
@@ -311,12 +510,27 @@ it('builds mutation urls with the parent bound and the child left as a placehold
 });
 
 it('refuses an unknown action name', function () {
-    expect(fn () => TasksRelationManager::getUrl(RmProjectResource::class, 'attach', RmProject::find(1)))
-        ->toThrow(InvalidArgumentException::class, 'Unknown relation manager action "attach"');
+    expect(fn () => TasksRelationManager::getUrl(RmProjectResource::class, 'sync', RmProject::find(1)))
+        ->toThrow(InvalidArgumentException::class, 'Unknown relation manager action "sync"');
+});
+
+it('builds the attach family urls, with the child placeholder only where a row is named', function () {
+    TagsRelationManager::routes(RmProjectResource::class);
+
+    $parent = RmProject::find(1);
+
+    expect(TagsRelationManager::getUrl(RmProjectResource::class, 'attach', $parent))
+        ->toBe('/rm-projects/1/tags/attach')
+        ->and(TagsRelationManager::getUrl(RmProjectResource::class, 'attachable', $parent))
+        ->toBe('/rm-projects/1/tags/attachable')
+        ->and(TagsRelationManager::getUrl(RmProjectResource::class, 'bulkDetach', $parent))
+        ->toBe('/rm-projects/1/tags/bulk-detach')
+        ->and(TagsRelationManager::getUrl(RmProjectResource::class, 'detach', $parent))
+        ->toBe('/rm-projects/1/tags/{key}/detach');
 });
 
 it('fails registration when a mutation route would ship without its FormRequest', function () {
-    expect(fn () => TagsRelationManager::routes(RmProjectResource::class))
+    expect(fn () => LeadRelationManager::routes(RmProjectResource::class))
         ->toThrow(RuntimeException::class, 'must declare $storeRequest naming a FormRequest');
 });
 
@@ -347,4 +561,422 @@ it('paths child routes under an overridden prefix while naming them by the slug'
         ->all();
 
     expect($uris)->toContain('oriel-projects/{record}/tasks');
+});
+
+// ---------------------------------------------------------------------------
+// ADR-0047: attach/detach, the pivot surface, duplicates, and the associate
+// family. Real models on real sqlite for the same reason the security pin uses
+// them: a pivot row either exists or it does not.
+// ---------------------------------------------------------------------------
+
+/** @param  array<int, array<string, mixed>>  $rows */
+function rmPivotRows(): array
+{
+    return DB::table('rm_project_tag')->orderBy('id')->get()->map(fn ($row): array => (array) $row)->all();
+}
+
+// The write path.
+
+it('attaches a record with its pivot data', function () {
+    $relation = TagsRelationManager::getRelationship(RmProject::find(1));
+
+    expect(TagsRelationManager::handleAttach($relation, [100], ['role' => 'reviewer']))->toBe([100]);
+
+    $rows = rmPivotRows();
+
+    expect($rows)->toHaveCount(1)
+        ->and($rows[0]['project_id'])->toBe(1)
+        ->and($rows[0]['tag_id'])->toBe(100)
+        ->and($rows[0]['role'])->toBe('reviewer');
+});
+
+it('attaches several records in one write, applying the same pivot row data to each', function () {
+    $relation = TagsRelationManager::getRelationship(RmProject::find(1));
+
+    TagsRelationManager::handleAttach($relation, [100, 200], ['role' => 'owner']);
+
+    expect(array_column(rmPivotRows(), 'tag_id'))->toBe([100, 200])
+        ->and(array_column(rmPivotRows(), 'role'))->toBe(['owner', 'owner']);
+});
+
+it('drops a key that names no record rather than writing a dangling pivot row', function () {
+    $relation = TagsRelationManager::getRelationship(RmProject::find(1));
+
+    expect(TagsRelationManager::handleAttach($relation, [9999], []))->toBe([])
+        ->and(rmPivotRows())->toBe([]);
+});
+
+it('skips an already-attached key, so a crafted request cannot duplicate a pivot row', function () {
+    $project = RmProject::find(1);
+    $relation = TagsRelationManager::getRelationship($project);
+
+    TagsRelationManager::handleAttach($relation, [100], ['role' => 'first']);
+
+    // The picker excludes it; this is the same rule enforced on the write, which
+    // is what stops two rows sharing a _key.
+    expect(TagsRelationManager::handleAttach(TagsRelationManager::getRelationship($project), [100], ['role' => 'second']))
+        ->toBe([])
+        ->and(rmPivotRows())->toHaveCount(1)
+        ->and(rmPivotRows()[0]['role'])->toBe('first');
+});
+
+it('detaches the pivot row and leaves the related record alone', function () {
+    $project = RmProject::find(1);
+
+    TagsRelationManager::handleAttach(TagsRelationManager::getRelationship($project), [100, 200], []);
+
+    expect(TagsRelationManager::handleDetach(TagsRelationManager::getRelationship($project), [100]))->toBe(1)
+        ->and(array_column(rmPivotRows(), 'tag_id'))->toBe([200])
+        ->and(RmTag::find(100))->not->toBeNull();
+});
+
+it('cannot detach across the parent boundary', function () {
+    $apollo = RmProject::find(1);
+    $zephyr = RmProject::find(2);
+
+    TagsRelationManager::handleAttach(TagsRelationManager::getRelationship($zephyr), [100], []);
+
+    // Apollo detaching tag 100 removes nothing: detach is scoped to the
+    // relation, so the pivot row it does not own is unreachable.
+    expect(TagsRelationManager::handleDetach(TagsRelationManager::getRelationship($apollo), [100]))->toBe(0)
+        ->and(rmPivotRows())->toHaveCount(1);
+});
+
+// The pivot surface (D3).
+
+it('displays a pivot attribute through the pivot dot path', function () {
+    app()->instance('request', new Request);
+
+    $project = RmProject::find(1);
+    TagsRelationManager::handleAttach(TagsRelationManager::getRelationship($project), [100], ['role' => 'reviewer']);
+
+    $rows = TagsRelationManager::getTable(RmProject::find(1))->toNode()['props']['rows'];
+
+    expect($rows)->toHaveCount(1)
+        ->and($rows[0]['name'])->toBe('Alpha')
+        ->and($rows[0]['pivot.role'])->toBe('reviewer');
+});
+
+it('keeps the related model attributes intact beside the hydrated pivot', function () {
+    app()->instance('request', new Request);
+
+    $project = RmProject::find(1);
+    TagsRelationManager::handleAttach(TagsRelationManager::getRelationship($project), [200], ['role' => 'owner']);
+
+    $record = TagsRelationManager::resolveRecord(RmProject::find(1), 200);
+
+    // The aliased pivot_* attributes are moved onto the pivot rather than left
+    // on the record, which is what makes `name` still mean the tag's name.
+    expect($record->name)->toBe('Beta')
+        ->and($record->getAttributes())->not->toHaveKey('pivot_role')
+        ->and($record->pivot->role)->toBe('owner');
+});
+
+it('merges the pivot attributes flat into the prefill and splits them back out on save', function () {
+    $project = RmProject::find(1);
+    $relation = TagsRelationManager::getRelationship($project);
+
+    TagsRelationManager::handleAttach($relation, [100], ['role' => 'reviewer']);
+
+    $record = TagsRelationManager::resolveRecord(RmProject::find(1), 100);
+
+    // FILL: flat, exactly as v5's EditAction merges it.
+    expect(TagsRelationManager::getEditablePivotColumns($relation))->toBe(['role']);
+
+    // SAVE: the pivot half lands on the pivot row, not on the tag.
+    TagsRelationManager::handlePivotUpdate(
+        TagsRelationManager::getRelationship(RmProject::find(1)),
+        $record,
+        ['role' => 'owner'],
+    );
+
+    expect(rmPivotRows()[0]['role'])->toBe('owner')
+        ->and(RmTag::find(100)->name)->toBe('Alpha');
+});
+
+// The picker (D2).
+
+it('excludes already-attached records from the picker', function () {
+    $project = RmProject::find(1);
+    TagsRelationManager::handleAttach(TagsRelationManager::getRelationship($project), [100], []);
+
+    $options = TagsRelationManager::attachableOptions(RmProject::find(1), '');
+
+    expect(array_column($options, 'label'))->toBe(['Beta', 'Gamma']);
+});
+
+it('lists an attached record for a DIFFERENT parent, which is the exclusion positive control', function () {
+    TagsRelationManager::handleAttach(TagsRelationManager::getRelationship(RmProject::find(2)), [100], []);
+
+    // Attached to Zephyr, so still attachable to Apollo. Without this control,
+    // the exclusion test above would pass just as happily on a picker that
+    // returned nothing at all.
+    expect(array_column(TagsRelationManager::attachableOptions(RmProject::find(1), ''), 'label'))
+        ->toBe(['Alpha', 'Beta', 'Gamma']);
+});
+
+it('searches the picker by the declared record title attribute', function () {
+    expect(array_column(TagsRelationManager::attachableOptions(RmProject::find(1), 'et'), 'label'))
+        ->toBe(['Beta']);
+});
+
+it('answers the picker in the ADR-0031 pairs encoding', function () {
+    expect(TagsRelationManager::attachableOptions(RmProject::find(1), 'Alpha'))
+        ->toBe([['value' => 100, 'label' => 'Alpha']]);
+});
+
+it('refuses a picker with no record title attribute declared', function () {
+    expect(fn () => UnguardedTagsRelationManager::attachableOptions(RmProject::find(1), ''))
+        ->not->toThrow(RuntimeException::class);
+
+    // ...and one that truly declares none does refuse.
+    expect(fn () => CommentsRelationManager::getRecordTitleAttribute())
+        ->toThrow(RuntimeException::class, 'must declare $recordTitleAttribute');
+});
+
+// Duplicates (D4).
+
+it('keys rows by the pivot row under the duplicates regime', function () {
+    app()->instance('request', new Request);
+
+    $project = RmProject::find(1);
+    $relation = DuplicateTagsRelationManager::getRelationship($project);
+
+    DuplicateTagsRelationManager::handleAttach($relation, [100], ['role' => 'first']);
+    DuplicateTagsRelationManager::handleAttach(
+        DuplicateTagsRelationManager::getRelationship(RmProject::find(1)),
+        [100],
+        ['role' => 'second'],
+    );
+
+    $rows = DuplicateTagsRelationManager::getTable(RmProject::find(1))->toNode()['props']['rows'];
+
+    // The same tag, twice, as two rows with DISTINCT keys. The renderer uses
+    // _key as both its Vue key and its selection identity, so equal keys here
+    // would make one checkbox tick two rows.
+    expect($rows)->toHaveCount(2)
+        ->and(array_column($rows, 'name'))->toBe(['Alpha', 'Alpha'])
+        ->and(array_column($rows, 'pivot.role'))->toBe(['first', 'second'])
+        ->and(array_column($rows, '_key'))->toBe(['1', '2']);
+});
+
+it('detaches one duplicate pivot row by its own key, leaving the other', function () {
+    $project = RmProject::find(1);
+
+    DuplicateTagsRelationManager::handleAttach(DuplicateTagsRelationManager::getRelationship($project), [100], ['role' => 'first']);
+    DuplicateTagsRelationManager::handleAttach(DuplicateTagsRelationManager::getRelationship(RmProject::find(1)), [100], ['role' => 'second']);
+
+    expect(DuplicateTagsRelationManager::handleDetach(DuplicateTagsRelationManager::getRelationship(RmProject::find(1)), ['1']))
+        ->toBe(1)
+        ->and(array_column(rmPivotRows(), 'role'))->toBe(['second']);
+});
+
+it('cannot detach another parent pivot row by its key under the duplicates regime', function () {
+    DuplicateTagsRelationManager::handleAttach(DuplicateTagsRelationManager::getRelationship(RmProject::find(2)), [100], ['role' => 'theirs']);
+
+    // Pivot row 1 belongs to Zephyr. Apollo resolves it through its own
+    // relation first, finds nothing, and deletes nothing: newPivotStatement()
+    // is not parent-scoped, so the resolution has to be.
+    expect(DuplicateTagsRelationManager::handleDetach(DuplicateTagsRelationManager::getRelationship(RmProject::find(1)), ['1']))
+        ->toBe(0)
+        ->and(rmPivotRows())->toHaveCount(1);
+});
+
+it('resolves matching keys as pivot keys under the duplicates regime', function () {
+    $project = RmProject::find(1);
+
+    DuplicateTagsRelationManager::handleAttach(DuplicateTagsRelationManager::getRelationship($project), [100], []);
+    DuplicateTagsRelationManager::handleAttach(DuplicateTagsRelationManager::getRelationship(RmProject::find(1)), [200], []);
+
+    $table = DuplicateTagsRelationManager::getTable(RmProject::find(1));
+
+    // Pivot keys 1 and 2, not tag keys 100 and 200: select-all-matching has to
+    // speak the same identity the rows do.
+    expect($table->matchingKeys(new Request))->toBe(['1', '2']);
+});
+
+it('keys rows by the related model when duplicates are not allowed', function () {
+    app()->instance('request', new Request);
+
+    TagsRelationManager::handleAttach(TagsRelationManager::getRelationship(RmProject::find(1)), [200], []);
+
+    $rows = TagsRelationManager::getTable(RmProject::find(1))->toNode()['props']['rows'];
+
+    expect(array_column($rows, '_key'))->toBe(['200']);
+});
+
+it('allows re-attaching the same record when duplicates are allowed', function () {
+    $project = RmProject::find(1);
+
+    DuplicateTagsRelationManager::handleAttach(DuplicateTagsRelationManager::getRelationship($project), [100], []);
+    DuplicateTagsRelationManager::handleAttach(DuplicateTagsRelationManager::getRelationship(RmProject::find(1)), [100], []);
+
+    expect(rmPivotRows())->toHaveCount(2);
+});
+
+it('keeps an attached record in the picker when duplicates are allowed', function () {
+    DuplicateTagsRelationManager::handleAttach(DuplicateTagsRelationManager::getRelationship(RmProject::find(1)), [100], []);
+
+    expect(array_column(DuplicateTagsRelationManager::attachableOptions(RmProject::find(1), ''), 'label'))
+        ->toBe(['Alpha', 'Beta', 'Gamma']);
+});
+
+// MorphToMany (D7).
+
+it('attaches a morph pivot row carrying its morph type', function () {
+    $relation = LabelsRelationManager::getRelationship(RmProject::find(1));
+
+    LabelsRelationManager::handleAttach($relation, [1], ['role' => 'flag']);
+
+    $row = (array) DB::table('rm_labelables')->first();
+
+    expect($row['label_id'])->toBe(1)
+        ->and($row['labelable_id'])->toBe(1)
+        ->and($row['labelable_type'])->toBe(RmProject::class)
+        ->and($row['role'])->toBe('flag');
+});
+
+it('excludes an attached morph record without excluding another morph type row', function () {
+    LabelsRelationManager::handleAttach(LabelsRelationManager::getRelationship(RmProject::find(1)), [1], []);
+
+    // A row for a DIFFERENT morph parent type on the same pivot table must not
+    // exclude the label from this parent's picker.
+    DB::table('rm_labelables')->insert([
+        'label_id' => 2,
+        'labelable_id' => 1,
+        'labelable_type' => RmTask::class,
+    ]);
+
+    expect(array_column(LabelsRelationManager::attachableOptions(RmProject::find(1), ''), 'label'))
+        ->toBe(['Later']);
+});
+
+it('displays a morph pivot attribute through the same dot path', function () {
+    app()->instance('request', new Request);
+
+    LabelsRelationManager::handleAttach(LabelsRelationManager::getRelationship(RmProject::find(1)), [1], ['role' => 'flag']);
+
+    $rows = LabelsRelationManager::getTable(RmProject::find(1))->toNode()['props']['rows'];
+
+    expect($rows[0]['pivot.role'])->toBe('flag');
+});
+
+// The associate family (D5).
+
+it('associates a record by setting its foreign key', function () {
+    RmTask::insert([['id' => 30, 'project_id' => null, 'title' => 'Orphan']]);
+
+    $relation = TasksRelationManager::getRelationship(RmProject::find(1));
+
+    expect(TasksRelationManager::handleAssociate($relation, [30]))->toBe([30])
+        ->and(RmTask::find(30)->project_id)->toBe(1);
+});
+
+it('dissociates a record by nulling its foreign key, and only through the parent', function () {
+    $apollo = RmProject::find(1);
+
+    expect(TasksRelationManager::handleDissociate(TasksRelationManager::getRelationship($apollo), [10]))->toBe(1)
+        ->and(RmTask::find(10)->project_id)->toBeNull()
+        // Task 20 belongs to Zephyr, so Apollo cannot reach it.
+        ->and(TasksRelationManager::handleDissociate(TasksRelationManager::getRelationship(RmProject::find(1)), [20]))->toBe(0)
+        ->and(RmTask::find(20)->project_id)->toBe(2);
+});
+
+it('dissociates in bulk through one scoped update', function () {
+    RmTask::insert([['id' => 31, 'project_id' => 1, 'title' => 'Second']]);
+
+    expect(TasksRelationManager::handleDissociate(TasksRelationManager::getRelationship(RmProject::find(1)), [10, 31], bulk: true))
+        ->toBe(2)
+        ->and(RmTask::whereNull('project_id')->pluck('id')->all())->toBe([10, 31]);
+});
+
+it('excludes records already associated to this parent from the associate picker', function () {
+    RmTask::insert([['id' => 30, 'project_id' => null, 'title' => 'Orphan']]);
+
+    // Task 10 is Apollo's already; task 20 is Zephyr's and task 30 is loose.
+    // v5 excludes only what is already related to THIS parent, so both of the
+    // others are offered.
+    expect(array_column(TasksRelationManager::attachableOptions(RmProject::find(1), ''), 'label'))
+        ->toBe(['Orphan', 'Theirs']);
+});
+
+// Construction-time refusals: the same capability as v5's click-time TypeError,
+// with a failure an author can act on.
+
+it('refuses an attach action on a relationship with no pivot row', function () {
+    expect(fn () => TasksRelationManager::attachAction(RmProjectResource::class, RmProject::find(1)))
+        ->toThrow(InvalidArgumentException::class, 'attachAction() is available on BelongsToMany and MorphToMany only');
+});
+
+it('refuses a detach action on a relationship with no pivot row', function () {
+    expect(fn () => TasksRelationManager::detachBulkAction(RmProjectResource::class, RmProject::find(1)))
+        ->toThrow(InvalidArgumentException::class, 'detachBulkAction() is available on BelongsToMany and MorphToMany only');
+});
+
+it('refuses an associate action on a pivot relationship', function () {
+    expect(fn () => TagsRelationManager::associateAction(RmProjectResource::class, RmProject::find(1)))
+        ->toThrow(InvalidArgumentException::class, 'associateAction() is available on HasMany and MorphMany only');
+});
+
+it('refuses pivot fields on an attach action with no FormRequest to validate them', function () {
+    UnguardedTagsRelationManager::routes(RmProjectResource::class);
+
+    expect(fn () => UnguardedTagsRelationManager::attachAction(
+        RmProjectResource::class,
+        RmProject::find(1),
+        [TextInput::make('role')],
+    ))->toThrow(InvalidArgumentException::class, 'must declare $attachRequest');
+});
+
+// The action nodes themselves: no new node type, which is the additivity claim.
+
+it('builds the attach action as an ordinary modal-form action over the record select', function () {
+    TagsRelationManager::routes(RmProjectResource::class);
+
+    $node = TagsRelationManager::attachAction(
+        RmProjectResource::class,
+        RmProject::find(1),
+        [TextInput::make('role')],
+    )->toNode();
+
+    expect($node['type'])->toBe('action')
+        ->and($node['props']['action'])->toBe('/rm-projects/1/tags/attach')
+        ->and($node['props']['label'])->toBe('Attach')
+        ->and($node['props'])->not->toHaveKey('confirm')
+        ->and(array_column($node['children'], 'type'))->toBe(['select', 'text-input'])
+        ->and($node['children'][0]['props']['name'])->toBe('recordId')
+        ->and($node['children'][0]['props']['optionsUrl'])->toBe('/rm-projects/1/tags/attachable')
+        ->and($node['children'][0]['props']['searchable'])->toBeTrue();
+});
+
+it('builds the detach action as a confirm, keyed by the row', function () {
+    TagsRelationManager::routes(RmProjectResource::class);
+
+    $node = TagsRelationManager::detachAction(RmProjectResource::class, RmProject::find(1))->toNode();
+
+    expect($node['type'])->toBe('action')
+        ->and($node['props']['action'])->toBe('/rm-projects/1/tags/{key}/detach')
+        ->and($node['props']['method'])->toBe('delete')
+        ->and($node['props']['confirm'])->toBeTrue()
+        ->and($node['props']['color'])->toBe('danger')
+        ->and($node)->not->toHaveKey('children');
+});
+
+it('builds the bulk detach action as a bulk-action node', function () {
+    TagsRelationManager::routes(RmProjectResource::class);
+
+    $node = TagsRelationManager::detachBulkAction(RmProjectResource::class, RmProject::find(1))->toNode();
+
+    expect($node['type'])->toBe('bulk-action')
+        ->and($node['props']['action'])->toBe('/rm-projects/1/tags/bulk-detach')
+        ->and($node['props']['confirm'])->toBeTrue();
+});
+
+it('offers a multiple picker on one field name, as v5 does', function () {
+    TagsRelationManager::routes(RmProjectResource::class);
+
+    $select = TagsRelationManager::recordSelect(RmProjectResource::class, RmProject::find(1), multiple: true)->toNode();
+
+    expect($select['props']['name'])->toBe('recordId')
+        ->and($select['props']['multiple'])->toBeTrue();
 });
