@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 use Oriel\Oriel\Schema\Support\OptionList;
@@ -52,6 +53,10 @@ final class Select extends Field
     private string|Closure|null $noSearchResultsMessage = null;
 
     private string|Closure|null $noOptionsMessage = null;
+
+    private string|Closure|null $createOptionUrl = null;
+
+    private string|Closure|null $createOptionModalHeading = null;
 
     /** @var class-string<Model>|null */
     private ?string $modelClass = null;
@@ -123,6 +128,63 @@ final class Select extends Field
     public function optionsUrl(string|Closure $url): static
     {
         return $this->prop('optionsUrl', $url);
+    }
+
+    /**
+     * A form for creating a new option without leaving this one (ADR-0046),
+     * following Filament's name. The fields serialize as this node's children,
+     * exactly as an action's modal form does (ADR-0018 D2), and the renderer
+     * opens them in a modal over whatever the field already sits in.
+     *
+     * The submit is an ordinary Inertia visit to the route createOptionUrl()
+     * names, so the form's validation, its error path, and the modal that stays
+     * open on failure are the shipped machinery, unchanged.
+     *
+     * @param  list<Component>  $components
+     */
+    public function createOptionForm(array $components): static
+    {
+        if ($components === []) {
+            throw new InvalidArgumentException(sprintf('The select "%s" declares createOptionForm() with no fields; a create modal needs at least one field to fill.', $this->fieldName()));
+        }
+
+        return $this->schema($components);
+    }
+
+    /**
+     * The route the create form submits to, which validates, creates, flashes
+     * the pair with CreatedOption, and redirects back.
+     *
+     * RULE 10, STATED. Filament v5 does this work in a closure
+     * (`createOptionUsing()`) executed inside the Livewire component that owns
+     * the field, and reaches the built modal through a second closure
+     * (`createOptionAction()`). Neither seam exists here: Oriel has no live
+     * server component and no server-side action resolution (the ADR-0018 D3
+     * deferral), so the work moves to a route the app owns, and the field names
+     * that route. The name follows the shipped `optionsUrl()` rather than v5's
+     * `createOptionAction()`, because that method takes a closure that mutates
+     * an Action object and reusing the name for a URL would be a false friend.
+     */
+    public function createOptionUrl(string|Closure $url): static
+    {
+        $this->createOptionUrl = $url;
+
+        return $this;
+    }
+
+    /**
+     * The create modal's heading, following Filament's name exactly. It is the
+     * only chrome setter v5 has for this modal: v5 has no
+     * createOptionModalSubmitActionLabel() and no width setter (verified at
+     * v5.7.4), reaching both only through the createOptionAction() closure that
+     * does not port. Oriel therefore ships the heading alone rather than
+     * inventing setters on a field for controls that belong to an action.
+     */
+    public function createOptionModalHeading(string|Closure $heading): static
+    {
+        $this->createOptionModalHeading = $heading;
+
+        return $this;
     }
 
     /**
@@ -341,6 +403,12 @@ final class Select extends Field
             $props['translations'] = $this->comboboxChrome($multiple);
         }
 
+        $createOption = $this->resolveCreateOption();
+
+        if ($createOption !== null) {
+            $props['createOption'] = $createOption;
+        }
+
         return $props;
     }
 
@@ -449,6 +517,49 @@ final class Select extends Field
         }
 
         return $chrome;
+    }
+
+    /**
+     * The create-option chrome (ADR-0046), emitted as one object beside the
+     * form that rides the node's children, or null when the field declares no
+     * create form at all.
+     *
+     * The three guards are stated here rather than at the setters because the
+     * order an author chains them in is their business: what has to hold is
+     * that the serialized node is coherent. A form with no url has nowhere to
+     * submit; a url or a heading with no form describes a modal that never
+     * opens, which is the silently-inert setter the ADR-0018 D8 unification
+     * existed to delete.
+     *
+     * @return array{url: string, label: string, heading: string}|null
+     */
+    private function resolveCreateOption(): ?array
+    {
+        $hasForm = $this->componentChildren() !== [];
+
+        if (! $hasForm) {
+            if ($this->createOptionUrl !== null || $this->createOptionModalHeading !== null) {
+                throw new InvalidArgumentException(sprintf('The select "%s" declares create-option chrome without createOptionForm(), so the modal it describes can never open.', $this->fieldName()));
+            }
+
+            return null;
+        }
+
+        if ($this->createOptionUrl === null) {
+            throw new InvalidArgumentException(sprintf('The select "%s" declares createOptionForm() without createOptionUrl(), so the form has nowhere to submit. Point it at a route that creates the record and flashes CreatedOption::make().', $this->fieldName()));
+        }
+
+        $url = $this->evaluate($this->createOptionUrl);
+
+        if (! is_string($url) || $url === '') {
+            throw new InvalidArgumentException(sprintf('The select "%s" resolved createOptionUrl() to something other than a non-empty string.', $this->fieldName()));
+        }
+
+        return [
+            'url' => $url,
+            'label' => $this->chrome('forms.create_option_label'),
+            'heading' => $this->overriddenChrome($this->createOptionModalHeading, 'forms.create_option_heading'),
+        ];
     }
 
     private function overriddenChrome(string|Closure|null $override, string $key): string

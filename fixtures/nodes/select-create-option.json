@@ -1,0 +1,39 @@
+{
+    "type": "select",
+    "props": {
+        "name": "team_id",
+        "label": "Team",
+        "options": [
+            {
+                "value": 1,
+                "label": "Platform"
+            },
+            {
+                "value": 2,
+                "label": "Design"
+            }
+        ],
+        "searchable": true,
+        "translations": {
+            "search_prompt": "Start typing to search…",
+            "loading": "Loading…",
+            "no_results": "No results found",
+            "no_options": "No options"
+        },
+        "createOption": {
+            "url": "/oriel-teams",
+            "label": "Create",
+            "heading": "New team"
+        }
+    },
+    "children": [
+        {
+            "type": "text-input",
+            "props": {
+                "name": "name",
+                "label": "Name",
+                "required": true
+            }
+        }
+    ]
+}
