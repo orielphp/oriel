@@ -467,6 +467,22 @@ function fixtureBuilders(): array
             ->searchable()
             ->optionsUrl('/oriel-projects/options/owner')
             ->getOptionLabelUsing(fn (int $value): string => 'Amara Okafor'),
+        // ADR-0046: the create-option form rides the node's own children, as a
+        // modal action's form does (ADR-0018 D2), and its chrome rides one
+        // createOption object. The scoped result prop the flow returns is not a
+        // node, so no fixture carries it (the ADR-0035 N6 precedent).
+        'nodes/select-create-option.json' => fn (): Component => Select::make('team_id')
+            ->label('Team')
+            ->options([
+                ['value' => 1, 'label' => 'Platform'],
+                ['value' => 2, 'label' => 'Design'],
+            ])
+            ->searchable()
+            ->createOptionForm([
+                TextInput::make('name')->label('Name')->required(),
+            ])
+            ->createOptionUrl('/oriel-teams')
+            ->createOptionModalHeading('New team'),
         'nodes/table.json' => fn (): Component => membersTable(),
         // ADR-0024 amendment: columns without label() derive their header from
         // the key server-side (the exact Filament v5 column transform), so the

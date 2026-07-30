@@ -7,6 +7,7 @@ namespace Oriel\Oriel;
 use Inertia\Inertia;
 use Oriel\Oriel\Effects\Effect;
 use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Results\CreatedOption;
 use Oriel\Oriel\Uploads\PruneUploadsCommand;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
@@ -56,6 +57,10 @@ class OrielServiceProvider extends PackageServiceProvider
         Inertia::share('oriel', Inertia::always(fn (): array => [
             'notifications' => Notification::flashed(),
             'effects' => Effect::flashed(),
+            // The third scoped result prop (ADR-0046), namespaced rather than
+            // merged into the effects list, because a created pair concerns one
+            // field and an effect concerns the page.
+            'createdOptions' => CreatedOption::flashed(),
             'modals' => [
                 'close' => trans('oriel::modals.close'),
                 'loading' => trans('oriel::modals.loading'),

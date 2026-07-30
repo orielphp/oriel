@@ -11,6 +11,8 @@ return [
     'select_loading' => 'Loading…',
     'select_no_results' => 'No results found',
     'select_no_options' => 'No options',
+    'create_option_label' => 'Create',
+    'create_option_heading' => 'Create',
     'tag_suggestions' => 'Suggestions',
     'tag_no_suggestions' => 'No matching suggestions',
     'key_value_key' => 'Key',
