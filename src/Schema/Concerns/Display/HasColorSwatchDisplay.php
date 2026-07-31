@@ -32,17 +32,17 @@ use Closure;
  * table and near-black invisibly in dark, so the renderer draws a border ring
  * unconditionally.
  *
- * copyable()/copyMessage() are display concerns too (a Column and an Entry can
- * each be the click target that copies a colour to the clipboard). The rule
- * that a copyable element is interactive, and so may neither carry url()/action()
- * nor sit inside a row anchor, is NOT owned here: it lives once in
- * HasDisplayInteraction, and this trait opts in by answering isCopyableDisplay().
+ * copyable()/copyMessage() shipped here in ADR-0034 when the swatch was their
+ * only caller. ADR-0049 needed the same capability on text, so they moved to the
+ * shared CanBeCopied trait this one now composes, rather than being written a
+ * second time. The rule that a copyable element is interactive, and so may
+ * neither carry url()/action() nor sit inside a row anchor, is NOT owned by
+ * either: it lives once in HasDisplayInteraction, which CanBeCopied opts into by
+ * answering isCopyableDisplay().
  */
 trait HasColorSwatchDisplay
 {
-    protected bool|Closure $copyable = false;
-
-    protected string|Closure|null $copyMessage = null;
+    use CanBeCopied;
 
     protected string|Closure|null $alt = null;
 
@@ -60,53 +60,14 @@ trait HasColorSwatchDisplay
     }
 
     /**
-     * Copies the colour value to the clipboard on click (ADR-0034 C1b), matching
-     * Filament v5's copyable().
-     *
-     * The rule-6 hazard rides with it and is recorded rather than discovered:
-     * navigator.clipboard requires a secure context, so on plain http the copy
-     * cannot succeed, and neither Pest layer can see that. The renderer reports
-     * the failure rather than silently doing nothing, which is the testable part.
-     */
-    public function copyable(bool|Closure $condition = true): static
-    {
-        $this->copyable = $condition;
-
-        $this->guardExclusiveCellBehaviour();
-
-        return $this;
-    }
-
-    /** The confirmation announced after a successful copy. */
-    public function copyMessage(string|Closure|null $message): static
-    {
-        $this->copyMessage = $message;
-
-        return $this;
-    }
-
-    /**
-     * The static copy configuration on the wire.
+     * The static copy configuration on the wire, which is the whole of the
+     * swatch's own static config: everything else about a swatch is per record.
      *
      * @return array<string, mixed>
      */
     protected function colorSwatchDisplayProps(): array
     {
-        $props = [];
-
-        if ((bool) $this->evaluate($this->copyable)) {
-            $props['copyable'] = true;
-
-            $message = $this->copyMessage instanceof Closure
-                ? $this->stringOrNull($this->evaluate($this->copyMessage))
-                : $this->copyMessage;
-
-            if ($message !== null) {
-                $props['copyMessage'] = $message;
-            }
-        }
-
-        return $props;
+        return $this->copyDisplayProps();
     }
 
     /**
@@ -129,16 +90,5 @@ trait HasColorSwatchDisplay
         };
 
         return ['value' => $colour, 'label' => $label] + $this->cellDecoration($value, $record);
-    }
-
-    /**
-     * A copyable swatch IS a click target. Answering true here is the ONLY
-     * thing this type does to earn both halves of the rule: the construction
-     * refusal in HasDisplayInteraction, and the row-anchor exclusion in
-     * Column::isRecordLinkEligible.
-     */
-    protected function isCopyableDisplay(): bool
-    {
-        return (bool) $this->evaluate($this->copyable);
     }
 }
