@@ -240,14 +240,19 @@ trait HasImageDisplay
         }
 
         $cell = [
-            'images' => array_map(fn (mixed $source): array => [
+            'images' => array_map(fn (int $index, mixed $source): array => [
                 'value' => $this->format($source, $record),
                 // Each image is named from its OWN source, so an alt() closure
-                // sees one image at a time rather than the whole list. The
-                // fallback stays the label, which is shared, because a stack of
-                // identically named images is still better than unnamed ones.
-                'alt' => $this->resolveAlt($source, $record),
-            ], $sources),
+                // sees one image at a time rather than the whole list, and it
+                // additionally receives `index`. That injection is not decoration:
+                // an image SOURCE is often not derivable back to a person (here it
+                // is a generated data URI), so without the position there is no
+                // way to name the third avatar in a stack, and the alt would fall
+                // back to one shared label repeated N times. A stack that
+                // announces "Members, Members, Members" passes axe and tells a
+                // screen-reader user nothing.
+                'alt' => $this->resolveAlt($source, $record, $index),
+            ], array_keys($sources), $sources),
         ];
 
         // The count crosses ONLY when limitedRemainingText() asked for it, which
@@ -296,10 +301,11 @@ trait HasImageDisplay
         }
     }
 
-    private function resolveAlt(mixed $value, mixed $record): string
+    private function resolveAlt(mixed $value, mixed $record, ?int $index = null): string
     {
         if ($this->alt instanceof Closure) {
-            $alt = $this->stringOrNull($this->evaluateForRecord($this->alt, $value, $record));
+            $extra = $index === null ? [] : ['index' => $index];
+            $alt = $this->stringOrNull($this->evaluate($this->alt, $this->displayInjections($value, $record) + $extra));
 
             if ($alt !== null && $alt !== '') {
                 return $alt;
