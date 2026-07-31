@@ -163,6 +163,7 @@ it('serializes a stacked list with the overflow counted server side', function (
         ->label('Members')
         ->stacked()
         ->limit(2)
+        ->limitedRemainingText()
         ->serializeCell(['/a.png', '/b.png', '/c.png', '/d.png']);
 
     expect($cell)->toBe([
@@ -172,6 +173,17 @@ it('serializes a stacked list with the overflow counted server side', function (
         ],
         'overflow' => 2,
     ]);
+});
+
+it('withholds the overflow count until limitedRemainingText asks for it', function (): void {
+    // The positive control sits beside the suppression: the count is absent
+    // because the flag is off, not because counting broke.
+    $silent = ImageColumn::make('a')->stacked()->limit(2)->serializeCell(['/a.png', '/b.png', '/c.png']);
+    $counted = ImageColumn::make('a')->stacked()->limit(2)->limitedRemainingText()->serializeCell(['/a.png', '/b.png', '/c.png']);
+
+    expect($silent)->not->toHaveKey('overflow')
+        ->and($silent['images'])->toHaveCount(2)
+        ->and($counted['overflow'])->toBe(1);
 });
 
 it('states the stacked geometry defaults on the wire', function (): void {

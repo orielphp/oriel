@@ -45,6 +45,10 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Repeater](05-forms/14-repeater.md)
 - [Builder](05-forms/15-builder.md)
 - [Reactivity](05-forms/16-reactivity.md)
+- [Date-time picker](05-forms/17-date-time-picker.md)
+- [Time picker](05-forms/18-time-picker.md)
+- [Color picker](05-forms/19-color-picker.md)
+- [Hidden](05-forms/20-hidden.md)
 
 ## Tables
 

@@ -250,7 +250,12 @@ trait HasImageDisplay
             ], $sources),
         ];
 
-        if ($overflow > 0) {
+        // The count crosses ONLY when limitedRemainingText() asked for it, which
+        // is v5's own gate ($stateOverLimitCount && hasLimitedRemainingText(),
+        // ImageColumn.php:492). The wire therefore describes exactly what is
+        // drawn: the renderer paints a "+N" whenever it receives one, and never
+        // has to consult a second flag to decide whether to believe it.
+        if ($overflow > 0 && (bool) $this->evaluate($this->limitedRemainingText)) {
             $cell['overflow'] = $overflow;
         }
 

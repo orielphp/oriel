@@ -1,0 +1,9 @@
+{
+    "type": "color-picker",
+    "props": {
+        "name": "brand_color",
+        "label": "Brand color",
+        "format": "rgba",
+        "default": "rgba(15, 23, 42, 0.9)"
+    }
+}
