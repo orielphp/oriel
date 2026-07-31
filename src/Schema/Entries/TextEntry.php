@@ -5,29 +5,25 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Entries;
 
 use Closure;
-use DateTimeInterface;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Number;
+use Oriel\Oriel\Schema\Concerns\Display\HasTextDisplay;
 
 /**
- * A text entry (ADR-0036 E3), the infolist sibling of TextColumn. Every
- * formatter and decoration below is the SHARED implementation both types use,
- * not a second copy: date()/dateTime()/numeric() install the one
- * formatStateUsing slot (ADR-0017 D4, last call wins), and badge/color rides
- * the ADR-0024 D2 scalar-default rule.
+ * A text entry (ADR-0036 E3), the infolist sibling of TextColumn.
  *
- * Array display is the full v5 surface. listWithLineBreaks() and bulleted()
- * are pure serialization; limitList() and expandableLimitedList() carry
- * client-side expand state, which makes them the one interaction inside an
- * otherwise read-only family.
+ * Every formatter and decoration below is the SHARED implementation both types
+ * use, and as of ADR-0049 Part B that is finally true: until then the docblock
+ * said so while date(), dateTime(), numeric(), badge(), color() and limit() were
+ * copied verbatim into both classes. They live in HasTextDisplay now, and
+ * TextColumnEntryParityTest fails if they ever fork again.
+ *
+ * What is genuinely entry-only stays here. Array display is the full v5 surface:
+ * listWithLineBreaks() and bulleted() are pure serialization, while limitList()
+ * and expandableLimitedList() carry client-side expand state, which makes them
+ * the one interaction inside an otherwise read-only family.
  */
 final class TextEntry extends Entry
 {
-    protected bool|Closure $badge = false;
-
-    protected string|Closure|null $color = null;
-
-    protected int|Closure|null $limit = null;
+    use HasTextDisplay;
 
     protected bool|Closure $listWithLineBreaks = false;
 
@@ -40,70 +36,6 @@ final class TextEntry extends Entry
     protected function type(): string
     {
         return 'text-entry';
-    }
-
-    /** Formats the value as a date, server side, so the wire carries the string. */
-    public function date(string $format = 'M j, Y'): static
-    {
-        return $this->formatStateUsing(static function (mixed $state) use ($format): mixed {
-            if ($state === null) {
-                return null;
-            }
-
-            if (! ($state instanceof DateTimeInterface || is_string($state) || is_int($state) || is_float($state))) {
-                return $state;
-            }
-
-            return Carbon::parse($state)->format($format);
-        });
-    }
-
-    public function dateTime(string $format = 'M j, Y H:i'): static
-    {
-        return $this->date($format);
-    }
-
-    /** Formats the value as a number with optional fixed decimals and locale. */
-    public function numeric(?int $decimals = null, ?string $locale = null): static
-    {
-        return $this->formatStateUsing(static function (mixed $state) use ($decimals, $locale): mixed {
-            if ($state === null) {
-                return null;
-            }
-
-            if (! is_numeric($state)) {
-                return $state;
-            }
-
-            return Number::format((float) $state, $decimals, locale: $locale);
-        });
-    }
-
-    /** Renders the value inside a pill. Pairs with color() for the pill colour. */
-    public function badge(bool|Closure $condition = true): static
-    {
-        $this->badge = $condition;
-
-        return $this;
-    }
-
-    /**
-     * Colours the value using the shared ADR-0008 vocabulary (primary, danger,
-     * gray, success, warning, info).
-     */
-    public function color(string|Closure|null $color): static
-    {
-        $this->color = $color;
-
-        return $this;
-    }
-
-    /** Truncates the displayed value to a character count with an ellipsis. */
-    public function limit(int|Closure $length): static
-    {
-        $this->limit = $length;
-
-        return $this;
     }
 
     /** Renders an array value as one line per item. */
@@ -143,21 +75,7 @@ final class TextEntry extends Entry
      */
     protected function entryDisplayProps(): array
     {
-        $props = [];
-
-        if (! ($this->badge instanceof Closure) && $this->badge === true) {
-            $props['badge'] = true;
-        }
-
-        if (! ($this->color instanceof Closure) && $this->color !== null) {
-            $props['color'] = $this->color;
-        }
-
-        $limit = $this->limit === null ? null : $this->evaluate($this->limit);
-
-        if (is_int($limit) && $limit > 0) {
-            $props['limit'] = $limit;
-        }
+        $props = $this->textDisplayProps();
 
         if ((bool) $this->evaluate($this->listWithLineBreaks)) {
             $props['listWithLineBreaks'] = true;
@@ -185,20 +103,6 @@ final class TextEntry extends Entry
      */
     protected function cellDecoration(mixed $value, mixed $record): array
     {
-        $decoration = parent::cellDecoration($value, $record);
-
-        if ($this->badge instanceof Closure && (bool) $this->evaluateForRecord($this->badge, $value, $record)) {
-            $decoration['badge'] = true;
-        }
-
-        if ($this->color instanceof Closure) {
-            $color = $this->stringOrNull($this->evaluateForRecord($this->color, $value, $record));
-
-            if ($color !== null) {
-                $decoration['color'] = $color;
-            }
-        }
-
-        return $decoration;
+        return parent::cellDecoration($value, $record) + $this->textCellDecoration($value, $record);
     }
 }
