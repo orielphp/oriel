@@ -231,6 +231,17 @@ final class ActionGroup extends Component
      * trigger at all, a rendering mode Oriel has no node for. Refused rather
      * than accepted and ignored, since a silently-kept trigger is exactly the
      * inert control the parity doctrine says not to reproduce.
+     *
+     * A table's `toolbarActions()` group looks like a counter-example and is not
+     * one. The renderer funnels every toolbar bulk action into one bulk-actions
+     * menu, so such a group DOES draw inside a menu and the renderer would
+     * happily flatten it, but the builder cannot tell that position apart from a
+     * page-level group with its own trigger. It does not have to: flattening a
+     * toolbar group means "put these actions in the toolbar's menu directly",
+     * which is what listing them in `toolbarActions()` without the group already
+     * does, byte for byte. So the call is redundant there rather than
+     * unsupported, and it is refused on the same reasoning
+     * BulkAction::accessSelectedRecords() is.
      */
     private function assertFlatteningIsNested(bool $hasDropdown): void
     {
@@ -238,7 +249,7 @@ final class ActionGroup extends Component
             return;
         }
 
-        throw new InvalidArgumentException('dropdown(false) flattens a NESTED group into its parent menu; on a root group v5 renders the actions inline with no trigger, which Oriel has no node for. Put the actions in the parent schema directly.');
+        throw new InvalidArgumentException('dropdown(false) flattens a NESTED group into the menu of the group that holds it, so it needs a parent group. On a root group there is nothing to flatten into: list the actions in the parent schema (or in toolbarActions()) directly, which renders identically.');
     }
 
     /**
