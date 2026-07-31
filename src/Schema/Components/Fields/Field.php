@@ -183,6 +183,15 @@ abstract class Field extends Component
     }
 
     /**
+     * A registered hook is a reactive need even with no condition anywhere
+     * (ADR-0048): the hook only ever runs on a re-evaluation.
+     */
+    public function needsReactivity(): bool
+    {
+        return $this->afterStateUpdated !== [] || parent::needsReactivity();
+    }
+
+    /**
      * The pre-update value `$old` reports, captured by the Form before any hook
      * runs. v5 captures the same thing in Livewire's `updating` hook and reads it
      * back through `getOldState()`.

@@ -195,6 +195,34 @@ final class Form extends Component
     }
 
     /**
+     * Whether this form has anything a re-evaluation would answer: a closure
+     * condition, a closure-valued prop, or an afterStateUpdated hook, anywhere in
+     * its subtree.
+     *
+     * A Page marks its forms reactive automatically, and this is what keeps that
+     * from being a behaviour change for every form that predates ADR-0048. Marking
+     * unconditionally was the first design and the full browser suite caught it:
+     * a `live(onBlur: true)` field on a form with no conditions began doing a
+     * re-evaluation round trip on every blur, which is pure cost and which changed
+     * the timing that the existing form and profile demos assert. A form with
+     * nothing to re-evaluate now serializes exactly as it did before.
+     */
+    public function needsReactiveEvaluation(): bool
+    {
+        foreach ($this->reactiveComponents() as $component) {
+            if ($component === $this) {
+                continue;
+            }
+
+            if ($component->needsReactivity()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * What this form is being rendered for (ADR-0048 D5), which `$operation`
      * resolves to and which `visibleOn()` / `hiddenOn()` / `disabledOn()` gate on.
      * The Resource pages set it; a standalone Page form may set it by hand.
