@@ -90,3 +90,15 @@ The alternative offered at the checkpoint was to ship the computation alone and 
 **Where it is demonstrated.** Two handlers, chosen because the two cases are not the same shape. `RelationManagerController::bulkDestroy()` is the one bulk handler Oriel itself owns, and it is a bulk DELETE, where every survivor set is empty and the banner must go away entirely. The playground's own "Change role" route is the partial case: unfiltered, the whole selection survives and a SECOND bulk action acts on it, which is the proof that the surviving set is real, since the phantom's failure mode was precisely a follow-up action posting dead keys.
 
 D4 is now closed. The wrinkle it documented is fixed rather than survived.
+
+## Amendment (2026-07-31, ADR-0050): D3 is closed
+
+Selection-aware prefill is no longer deferred. ADR-0050 D1 built the selection-carrying GET this record named as the future opt-in, and it is opt-in exactly as D3 said it would be: without `prefill()` a bulk form still opens instantly on its schema defaults with no round trip, so the zero-fetch default D3 protected is unchanged.
+
+The transport is the query string. The envelope rides as `mode=explicit` plus one `records[]` per key, or `mode=all` plus one `deselected[]` per exception, alongside the table's own search and filter parameters on the same ride-along the bulk POST already used. `Table::selectedKeys()` re-resolves it server-side in both modes, because the client's list is a claim rather than an authority.
+
+D3's deferral rested on a transport wall, and half of that wall turned out to be a false one. The reasoning was that "a GET cannot carry the `{records, mode, deselected}` envelope in a body", which is true and irrelevant: a GET carries it in the query string, and select-all-matching makes that cheap rather than merely possible, since a selection of any size is described by its exceptions. What was real is the URL-length ceiling on an explicit list, and that is now stated rather than defended, because an overflowing request is rejected into the modal's existing classified prefill-failure state and needs no machinery of its own.
+
+D3 also assumed the feature would need Oriel to decide what a prefill over N records SHOWS. It does not. Filament has no merging rule anywhere in its prefill path, so ADR-0050 D2 settled the contract at that floor: the endpoint decides, and a key it omits falls through to the field's own default, which is how "these records disagree" is said.
+
+D4's reconciliation is untouched by this and deliberately keeps gating survival on the filters unconditionally, where `selectedKeys()` honours `deselectAllRecordsWhenFiltered()`. The two questions differ: reconciliation exists precisely to drop a record an action moved out of the current filter, and resolution exists to answer what the reader selected.
