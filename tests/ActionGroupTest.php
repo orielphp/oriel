@@ -115,7 +115,7 @@ it('rejects a label on a flattened group, which renders no heading', function ()
 
 it('rejects dropdown(false) on a root group, which has no parent to flatten into', function () {
     ActionGroup::make([Action::make('A')->action('/a')])->dropdown(false)->toNode();
-})->throws(InvalidArgumentException::class, 'no trigger');
+})->throws(InvalidArgumentException::class, 'nothing to flatten into');
 
 // ADR-0017 D2: the flag is a Closure like any other prop, resolved at
 // serialization, so the guards see the resolved value rather than the Closure.
