@@ -168,10 +168,14 @@ abstract class Page
      *
      * Automatic rather than opt-in per form, because the two things a form needs
      * here are facts about the page rather than choices about the form: which URL
-     * rebuilds this schema, and what state this request carries. A form that
-     * declares no condition and no hook serializes one extra prop and does
-     * nothing with it, and no field triggers a re-evaluation unless it is
-     * `live()`, so the cost of the default is a URL string.
+     * rebuilds this schema, and what state this request carries.
+     *
+     * But only for a form that has something to re-evaluate. Marking every form was
+     * the first design and the full browser suite caught it: a `live(onBlur: true)`
+     * field on a form with no conditions began doing a round trip on every blur,
+     * which buys nothing and changed the timing two shipped demos assert. So the
+     * form is asked first, and one with no closure condition and no hook serializes
+     * exactly as it did before this record.
      *
      * @param  array<Component>  $content
      */
@@ -213,6 +217,10 @@ abstract class Page
         foreach ($content as $component) {
             foreach ($component->subtreeComponents() as $descendant) {
                 if (! $descendant instanceof Form) {
+                    continue;
+                }
+
+                if (! $descendant->needsReactiveEvaluation()) {
                     continue;
                 }
 

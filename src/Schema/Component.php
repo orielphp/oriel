@@ -7,6 +7,8 @@ namespace Oriel\Oriel\Schema;
 use Closure;
 use InvalidArgumentException;
 use LogicException;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
+use Oriel\Oriel\Schema\Components\Utilities\Set;
 use Oriel\Oriel\Schema\Concerns\CanGrow;
 use Oriel\Oriel\Schema\Concerns\CanOrderColumns;
 use Oriel\Oriel\Schema\Concerns\CanSpanColumns;
@@ -15,6 +17,8 @@ use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
+use ReflectionFunction;
+use ReflectionNamedType;
 
 /**
  * Base schema builder emitting the ADR-0002 node shape.
@@ -315,6 +319,55 @@ abstract class Component
         }
 
         return $found;
+    }
+
+    /**
+     * Whether anything on this component needs a reactive pass to be correct
+     * (ADR-0048): a closure that ASKS FOR STATE, by declaring `$get` or `$set` by
+     * name or by type.
+     *
+     * Asking the closure's signature rather than merely noticing that a prop holds a
+     * closure is the whole of the precision here, and the full browser suite is what
+     * forced it. ADR-0017 D2's canonical closure is `options(fn () => config(...))`,
+     * which resolves identically on every pass and needs no reactivity at all.
+     * Treating it as a reactive need made the shipped contact form reactive, so its
+     * live validation on blur then raced an envelope patch it had no reason to
+     * trigger, and two demos that had passed for months began timing out.
+     *
+     * Field overrides this to add its own hooks, which need a pass whatever their
+     * signature says.
+     */
+    public function needsReactivity(): bool
+    {
+        foreach ([$this->visibleCondition, $this->hiddenCondition, ...array_values($this->props)] as $value) {
+            if ($value instanceof Closure && self::readsState($value)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether a closure asks for the state utilities, by the same two routes
+     * ADR-0017 D1's injection resolves them: the parameter NAME, or its declared
+     * TYPE.
+     */
+    private static function readsState(Closure $closure): bool
+    {
+        foreach (new ReflectionFunction($closure)->getParameters() as $parameter) {
+            if (in_array($parameter->getName(), ['get', 'set'], true)) {
+                return true;
+            }
+
+            $type = $parameter->getType();
+
+            if ($type instanceof ReflectionNamedType && in_array($type->getName(), [Get::class, Set::class], true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
