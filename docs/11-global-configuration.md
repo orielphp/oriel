@@ -33,7 +33,7 @@ Configuration is hierarchy aware. A closure registered on a base type reaches ev
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Field;
 
-Field::configureUsing(fn (Field $field) => $field->live());
+Field::configureUsing(fn (Field $field) => $field->live(onBlur: true));
 ```
 
 Because `TextInput` and `Select` extend `Field`, both pick this up, and a closure registered directly on `TextInput` refines rather than replaces the one on `Field`.

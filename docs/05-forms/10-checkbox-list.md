@@ -100,7 +100,7 @@ use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 CheckboxList::make('interests')
     ->options(['news' => 'News', 'offers' => 'Offers'])
     ->required()
-    ->live()
+    ->live(onBlur: true)
 ```
 
 ## Disabling the field

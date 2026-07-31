@@ -50,6 +50,7 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Tabs;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Wizard;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
 use Oriel\Oriel\Schema\Entries\ColorEntry;
@@ -254,6 +255,32 @@ function fixtureBuilders(): array
             ]);
 
             return $field;
+        },
+        // ADR-0048: a reactive form. It pins the ONE new wire prop this record adds
+        // (`reactive`, the re-evaluation endpoint) beside a live field carrying each
+        // of v5's three trigger modifiers, and a conditional field whose condition
+        // resolves TRUE for the state seeded here, so the fixture holds the revealed
+        // shape rather than an empty one.
+        //
+        // What no fixture can hold is `reactiveWrites`, which appears only on a
+        // response that ran an afterStateUpdated hook, and the hidden branch, which
+        // is by definition absent. Both are pinned by unit tests instead, per the
+        // precedent fixtures/README records for the region payload.
+        'nodes/form-reactive.json' => function (): Component {
+            return Form::make('/accounts')
+                ->reactive('/accounts/_oriel/reactive')
+                ->schema([
+                    Select::make('type')
+                        ->label('Account type')
+                        ->options(['individual' => 'Individual', 'company' => 'Company'])
+                        ->default('company')
+                        ->live(),
+                    TextInput::make('company_name')
+                        ->label('Company name')
+                        ->visible(fn (Get $get): bool => $get('type') === 'company'),
+                    TextInput::make('notes')->label('Notes')->live(onBlur: true),
+                    TextInput::make('slug')->label('Slug')->live(debounce: 500),
+                ]);
         },
         'nodes/repeater.json' => function (): Component {
             $field = Repeater::make('items')

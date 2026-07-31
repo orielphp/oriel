@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace Oriel\Oriel;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route as RouteFacade;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Oriel\Oriel\Routing\PageRoutes;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Concerns\WalksSerializedNodes;
 use Oriel\Oriel\Schema\Envelope;
+use Oriel\Oriel\Schema\Support\FormState;
 use RuntimeException;
 
 /**
@@ -41,6 +45,61 @@ abstract class Page
      * a region's whole addressing scheme is the dotted path `regions.<name>`.
      */
     public const string REGIONS_PROP = 'regions';
+
+    /**
+     * The payload key a reactive re-evaluation travels under (ADR-0048 D1).
+     *
+     * Reserved, like REGIONS_PROP, and underscore-prefixed for the same reason the
+     * row-level `_key` / `_url` pair is: it names a framework channel rather than
+     * an application field, so it cannot collide with a form field of the same
+     * name. A request carrying it is a re-evaluation; one that does not is an
+     * ordinary visit, and the page behaves exactly as it did before this record.
+     */
+    public const string REACTIVE_KEY = '_oriel_reactive';
+
+    /**
+     * The path segment a page's re-evaluation endpoint hangs off (ADR-0048 D1).
+     *
+     * A SEPARATE URI rather than the page's own URI under POST, which was the
+     * first design and does not survive contact with a real application: the
+     * playground registers `GET oriel-form` for the page and `POST oriel-form`
+     * for the submit, so a re-evaluation posted to the page URL would have been
+     * handled by the form's own controller, which stores a record. Sharing a URI
+     * across verbs is ordinary Laravel and Oriel does not get to forbid it.
+     *
+     * Underscore-prefixed for the same reason REACTIVE_KEY is: it marks a
+     * framework path rather than an application one.
+     */
+    public const string REACTIVE_SEGMENT = '_oriel/reactive';
+
+    /**
+     * Registers a page: its own GET, plus the POST a reactive form's state goes to
+     * for re-evaluation (ADR-0048 D1).
+     *
+     * BOTH routes point at the SAME Page class, which is what keeps ADR-0039's
+     * objection to a dedicated route answered. What that record refused was an
+     * endpoint that "re-derives auth, middleware, and request-reading concerns the
+     * page already owns"; this re-derives none of them, because the page IS the
+     * handler and reads the request through its own `request()`.
+     *
+     * It returns a REGISTRAR rather than the GET route, and that is a security
+     * decision rather than an ergonomic one. Returning one route would let
+     * `Page::route(...)->middleware('auth')` protect the page while leaving the
+     * re-evaluation endpoint open, and that endpoint rebuilds the page's content,
+     * so it would be a way to read a page you cannot visit. The registrar applies
+     * every call to both, so the two stacks cannot diverge by omission.
+     *
+     * @param  class-string<Page>  $page
+     */
+    public static function route(string $uri, string $page, ?string $name = null): PageRoutes
+    {
+        $routes = new PageRoutes(
+            RouteFacade::get($uri, $page),
+            RouteFacade::post(rtrim($uri, '/').'/'.self::REACTIVE_SEGMENT, $page),
+        );
+
+        return $name === null ? $routes : $routes->name($name);
+    }
 
     public function __invoke(Request $request): Response
     {
@@ -91,10 +150,79 @@ abstract class Page
      */
     public function envelope(): Envelope
     {
+        $content = $this->content();
+
+        $this->prepareReactiveForms($content);
+
         return Envelope::make(
-            Stack::make()->gap(6)->schema($this->content()),
+            Stack::make()->gap(6)->schema($content),
             array_keys($this->regions()),
         );
+    }
+
+    /**
+     * Wires every form in the page's content for reactivity (ADR-0048 D1): the
+     * re-evaluation endpoint is this page's own URL, and on a re-evaluation
+     * request the posted state and the path that changed are handed to the form
+     * so its conditions and hooks see them.
+     *
+     * Automatic rather than opt-in per form, because the two things a form needs
+     * here are facts about the page rather than choices about the form: which URL
+     * rebuilds this schema, and what state this request carries. A form that
+     * declares no condition and no hook serializes one extra prop and does
+     * nothing with it, and no field triggers a re-evaluation unless it is
+     * `live()`, so the cost of the default is a URL string.
+     *
+     * @param  array<Component>  $content
+     */
+    private function prepareReactiveForms(array $content): void
+    {
+        // Reads the request instance directly rather than through request(),
+        // which throws when the page was not invoked as a controller. envelope()
+        // is documented as callable without an HTTP round trip (a parity test
+        // asserts the built tree, and ADR-0021 D7 rebuilds a table server side),
+        // and with no request there is neither a URL to re-evaluate against nor
+        // state to re-evaluate with, so the honest answer is to wire nothing.
+        // That also keeps this record additive for both of those callers.
+        $request = $this->requestInstance;
+
+        if ($request === null) {
+            return;
+        }
+
+        // The endpoint is the page's URL plus the reactive segment. On a
+        // re-evaluation the request is already AT that endpoint, so the segment is
+        // stripped back off before it is re-emitted: otherwise each round trip
+        // would append another copy and the second interaction would 404.
+        $base = preg_replace('#/'.preg_quote(self::REACTIVE_SEGMENT, '#').'$#', '', $request->url()) ?? $request->url();
+        $url = $base.'/'.self::REACTIVE_SEGMENT;
+
+        $payload = $request->input(self::REACTIVE_KEY);
+        $state = null;
+
+        if (is_array($payload)) {
+            $rawState = $payload['state'] ?? [];
+            $updated = $payload['updated'] ?? null;
+
+            $state = FormState::make(
+                is_array($rawState) ? $rawState : [],
+                is_string($updated) ? $updated : null,
+            );
+        }
+
+        foreach ($content as $component) {
+            foreach ($component->subtreeComponents() as $descendant) {
+                if (! $descendant instanceof Form) {
+                    continue;
+                }
+
+                $descendant->reactive($url);
+
+                if ($state !== null) {
+                    $descendant->state($state);
+                }
+            }
+        }
     }
 
     /**

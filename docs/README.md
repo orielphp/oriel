@@ -44,6 +44,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [File upload](05-forms/13-file-upload.md)
 - [Repeater](05-forms/14-repeater.md)
 - [Builder](05-forms/15-builder.md)
+- [Reactivity](05-forms/16-reactivity.md)
 
 ## Tables
 

@@ -8,6 +8,8 @@ use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
+use Oriel\Oriel\Schema\Enums\Operation;
+use Oriel\Oriel\Schema\Support\FormState;
 
 /**
  * Shared base for form field builders. It holds the props every field type
@@ -21,6 +23,16 @@ use Oriel\Oriel\Schema\Concerns\HasLabel;
 abstract class Field extends Component
 {
     use HasLabel;
+
+    /**
+     * Appended to, never replaced, matching v5.
+     *
+     * @var list<Closure>
+     */
+    private array $afterStateUpdated = [];
+
+    /** @var array<string, mixed> */
+    private array $oldState = [];
 
     /**
      * The name is the essential argument and comes first, Filament-style
@@ -67,11 +79,151 @@ abstract class Field extends Component
     }
 
     /**
-     * Opts the field into live validation via Precognition on blur.
+     * Opts the field into live behaviour: live validation via Precognition, and,
+     * on a form that declares `reactive()`, a schema re-evaluation so that
+     * `visible()`, `hidden()` and `disabled()` closures reading `$get` are
+     * recomputed and `afterStateUpdated` hooks fire (ADR-0048 D1/D3).
+     *
+     * THE SIGNATURE IS FILAMENT v5's EXACTLY, verified at v5.7.4
+     * (`Filament\Schemas\Concerns\HasStateBindingModifiers::live()`), and that is
+     * a BREAKING change from Oriel's own `live(bool $live = true)`: the first
+     * positional parameter used to be the condition and is now `$onBlur`. Elected
+     * at the ADR-0048 checkpoint over a non-breaking condition-first ordering,
+     * and the migration cost was measured before electing it rather than
+     * estimated: there is no positional call site in any of the three repos, so
+     * nothing had to change. Every idiomatic v5 call reads the same in both
+     * frameworks because v5's own docs teach named arguments,
+     * `live(onBlur: true)` and `live(debounce: 500)`.
+     *
+     * The TRIGGER follows v5 too: a bare `live()` fires per keystroke, where
+     * Oriel's old `live()` fired on blur only. `live(onBlur: true)` is the old
+     * behaviour under its v5 name.
+     *
+     * `onBlur` and `debounce` together are REFUSED rather than silently resolved.
+     * v5 accepts both and its `getStateBindingModifiers()` tests `isLiveOnBlur`
+     * first, so the debounce it was handed can never apply; reproducing that
+     * would ship a parameter that is inert in a combination the author asked for
+     * explicitly, which is the line the project doctrine draws.
      */
-    public function live(bool $live = true): static
+    public function live(bool $onBlur = false, int|string|null $debounce = null, bool|Closure $condition = true): static
     {
-        return $live ? $this->prop('live', true) : $this;
+        if ($onBlur && $debounce !== null) {
+            throw new InvalidArgumentException('A live field is either debounced or committed on blur, not both: onBlur takes effect and the debounce would never apply. Pass one of them.');
+        }
+
+        if ($debounce !== null && ! is_int($debounce) && ! preg_match('/^\d+m?s$/', $debounce)) {
+            throw new InvalidArgumentException(sprintf('A live debounce is a number of milliseconds or a duration such as "500ms", not "%s".', $debounce));
+        }
+
+        $this->propUnlessResolved('live', $condition, false);
+
+        if ($onBlur) {
+            $this->prop('liveOnBlur', true);
+        }
+
+        if ($debounce !== null) {
+            $this->prop('liveDebounce', $debounce);
+        }
+
+        return $this;
+    }
+
+    /**
+     * Runs server side when this field's value changes on a reactive form
+     * (ADR-0048 D4), with `$state`, `$old`, `$get`, `$set`, `$operation` and the
+     * component itself injected through the ADR-0017 D1 order. Filament v5's
+     * shape, verified at v5.7.4: hooks APPEND rather than replace, and passing
+     * null clears them.
+     *
+     * v5's `$livewire` injection does not port; there is no persistent component
+     * to hand over. Nothing about this method reaches the wire: a hook is server
+     * side logic, and the only thing the client ever sees is the values a `$set`
+     * left in the re-serialized props.
+     */
+    public function afterStateUpdated(?Closure $callback): static
+    {
+        if ($callback === null) {
+            $this->afterStateUpdated = [];
+
+            return $this;
+        }
+
+        $this->afterStateUpdated[] = $callback;
+
+        return $this;
+    }
+
+    /**
+     * Fires this field's hooks against the pass's state. Public because the
+     * caller is either the owning Form or a sibling field's `$set` cascade,
+     * neither of which is an ancestor.
+     */
+    public function callAfterStateUpdated(FormState $state): void
+    {
+        $context = $this->reactiveContext();
+
+        if ($context === null) {
+            return;
+        }
+
+        $name = $this->propValue('name');
+
+        foreach ($this->afterStateUpdated as $callback) {
+            if (! $state->shouldRun($callback)) {
+                continue;
+            }
+
+            $this->evaluate($callback, [
+                ...$context->namedBag($this->statePathPrefix()),
+                'state' => is_string($name) ? $state->get($name) : null,
+                'old' => is_string($name) ? ($this->oldState[$name] ?? null) : null,
+                'component' => $this,
+            ]);
+        }
+    }
+
+    /**
+     * The pre-update value `$old` reports, captured by the Form before any hook
+     * runs. v5 captures the same thing in Livewire's `updating` hook and reads it
+     * back through `getOldState()`.
+     *
+     * @param  array<string, mixed>  $state
+     */
+    public function rememberOldState(array $state): void
+    {
+        $this->oldState = $state;
+    }
+
+    /**
+     * Disables the field only for the given operations (ADR-0048 D5), matching
+     * v5's `disabledOn()`. It lives here rather than beside visibleOn() because
+     * disabled() lives here.
+     *
+     * @param  Operation|string|array<Operation|string>  $operations
+     */
+    public function disabledOn(Operation|string|array $operations): static
+    {
+        $wanted = self::operationValues($operations);
+
+        return $this->disabled(static fn (?string $operation): bool => $operation !== null && in_array($operation, $wanted, true));
+    }
+
+    /**
+     * The live modifiers only mean something on a live field, so a resolved
+     * falsy `live` takes them with it rather than leaving an orphaned
+     * `liveOnBlur` on the wire (ADR-0002 canonical form).
+     *
+     * @return array<string, mixed>
+     */
+    protected function resolveProps(): array
+    {
+        $props = parent::resolveProps();
+
+        if (($props['live'] ?? false) !== true) {
+            unset($props['liveOnBlur'], $props['liveDebounce']);
+        }
+
+        return $props;
     }
 
     /**

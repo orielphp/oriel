@@ -6,14 +6,22 @@ namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
+use Oriel\Oriel\Schema\Enums\Operation;
+use Oriel\Oriel\Schema\Support\FormState;
+use Oriel\Oriel\Schema\Support\ReactiveContext;
 
 final class Form extends Component
 {
     use FindsSelectFields;
+
+    private ?Operation $operation = null;
+
+    private ?FormState $submittedState = null;
 
     /**
      * The action is the submit URL; passing it to make() mirrors the
@@ -160,6 +168,71 @@ final class Form extends Component
     }
 
     /**
+     * Opts the form into reactive re-evaluation (ADR-0048 D1, mechanism A). The
+     * url is where the renderer POSTs the form's current state to have the schema
+     * rebuilt; the response is an ordinary Inertia partial of the page's own
+     * envelope, so the client's verified no-remount and deep-merge guarantees
+     * (ADR-0039 R3) apply unchanged and no new client-server channel is minted.
+     *
+     * It is a URL rather than a bare boolean because not every form has somewhere
+     * to re-evaluate against. A Page or Resource page owns a URL that rebuilds its
+     * own schema; a form assembled inside a modal arrived through a prefill fetch,
+     * and a hand-wired envelope has no page at all. Making the endpoint the
+     * argument turns "this form cannot be reactive" into something the author
+     * cannot accidentally express, the same shape as ADR-0039 R2 refusing a Region
+     * outside a Page.
+     *
+     * The Page and Resource pages call this for you. It is only reached by hand on
+     * a form wired outside both.
+     */
+    public function reactive(string $url): static
+    {
+        if ($url === '') {
+            throw new InvalidArgumentException('A reactive form needs the URL its state posts to for re-evaluation.');
+        }
+
+        return $this->prop('reactive', $url);
+    }
+
+    /**
+     * What this form is being rendered for (ADR-0048 D5), which `$operation`
+     * resolves to and which `visibleOn()` / `hiddenOn()` / `disabledOn()` gate on.
+     * The Resource pages set it; a standalone Page form may set it by hand.
+     */
+    public function operation(Operation|string|null $operation): static
+    {
+        $this->operation = is_string($operation)
+            ? (Operation::tryFrom($operation) ?? throw new InvalidArgumentException(sprintf('Unknown operation "%s".', $operation)))
+            : $operation;
+
+        return $this;
+    }
+
+    /**
+     * The state a reactive re-evaluation is answering (ADR-0048). Set by the Page
+     * from the posted payload; absent on an ordinary first render, where the seed
+     * is the form's own literal defaults instead.
+     */
+    public function state(FormState $state): static
+    {
+        $this->submittedState = $state;
+
+        return $this;
+    }
+
+    /**
+     * SERIALIZATION IS WHERE THE CONTEXT LANDS, and this is why.
+     *
+     * Two things have to be true at once: a child's `visible()` closure must see
+     * `$get` by the time its parent decides whether to place it, and a form that
+     * declares no reactivity must serialize byte-identically to how it did before
+     * this record. toNodeGuarded() resolves the form's own props BEFORE it walks
+     * its children or slots, so preparing the context here is the last moment at
+     * which it is still early enough, and preparing it only when there is
+     * something to prepare is what keeps the second promise. The alternative, an
+     * eager walk in reactive() like fill()'s, cannot work: the state a
+     * re-evaluation answers arrives after the schema is assembled.
+     *
      * The submit label is a node owned translatable default (ADR-0014): it is
      * always present on the wire, resolved to the author's value when set and to
      * the localized default otherwise, so the renderer never has to supply an
@@ -169,10 +242,226 @@ final class Form extends Component
      */
     protected function resolveProps(): array
     {
+        $this->prepareReactiveContext();
+
         $props = parent::resolveProps();
         $props['submitLabel'] ??= $this->chrome('forms.submit');
 
+        // WHICH VALUES THE CLIENT MUST OVERWRITE, and why it needs telling.
+        //
+        // A $set changes a field's serialized `default`, and the client correctly
+        // does NOT follow a changed default: the reader may have typed into that
+        // field while the request was in flight, and re-asserting every default on
+        // every patch would discard those keystrokes. So the written paths travel
+        // as their own list, and the client overwrites exactly those and nothing
+        // else. Without this the hook ran, the value serialized, and the input
+        // stayed empty, which is what the first live check of this record found.
+        //
+        // Omitted when nothing was written, per ADR-0002 canonical form, so it
+        // appears only on a re-evaluation response that actually ran a hook and
+        // never on a first render. That is also why no fixture can hold it.
+        $written = $this->submittedState?->writtenPaths() ?? [];
+
+        if ($written !== []) {
+            $props['reactiveWrites'] = $written;
+        }
+
         return $props;
+    }
+
+    /**
+     * Seeds the state, pushes the context onto the subtree, and fires the hooks
+     * belonging to the field that changed.
+     *
+     * The seed on a first render is the fields' LITERAL defaults, which on an edit
+     * screen is the record itself, because fill() has already written each value
+     * through fillDefault() by then. A Closure default contributes nothing to the
+     * seed, since evaluating it is what needs the seed; that is a real and
+     * documented limit rather than a silent one, and it costs an author nothing
+     * unless they both write a closure default AND read that same field from
+     * another closure on the same first render.
+     *
+     * A HIDDEN field's value stays in the state, which is v5's behaviour too: its
+     * `Get` resolves paths `withHidden: true`. So one condition may read a field
+     * another condition has already hidden.
+     */
+    private function prepareReactiveContext(): void
+    {
+        if ($this->operation === null && ! $this->hasProp('reactive')) {
+            return;
+        }
+
+        $state = $this->submittedState;
+
+        // Captured BEFORE the fill below, because the fill is what makes the new
+        // value current, so afterwards there is no "old" left to read. v5 captures
+        // the same thing at the same moment, in Livewire's `updating` hook rather
+        // than its `updated` one.
+        $old = $this->seedState();
+
+        if ($state !== null) {
+            // THE POSTED STATE IS THE TRUTH ON A RE-EVALUATION, and the fields have
+            // to be told before any condition runs.
+            //
+            // Scalar fields survived without this by accident: the client ignores a
+            // changed `default` (it would clobber a keystroke that raced the
+            // request), so a stale one was invisible. A field that owns the state
+            // beneath it does not get that luck. A Repeater builds its ROWS from its
+            // own item state, so with nothing filled it expanded blank default rows,
+            // which meant the reader's second line vanished and a condition inside a
+            // row read null for a value plainly on screen. The first live check of
+            // the nested case found exactly that.
+            //
+            // fill() is the right route rather than a new one: it already walks the
+            // assembled tree, already matches by name, and already hands each field
+            // its own slice through fillDefault(), which is where a Repeater turns a
+            // list of rows into items and a FileUpload keeps a token a token.
+            $this->fill($state->all());
+        }
+
+        $state ??= FormState::make($old);
+
+        $context = ReactiveContext::make($state, $this->operation, fn (string $path): ?Field => $this->fieldAt($path));
+
+        $this->applyReactiveContext($context);
+
+        $updated = $state->updatedPath();
+
+        if ($updated === null) {
+            return;
+        }
+
+        $field = $this->fieldAt($updated);
+
+        if ($field === null) {
+            return;
+        }
+
+        $field->rememberOldState($old);
+        $field->callAfterStateUpdated($state);
+
+        $this->applyWrittenState($state);
+    }
+
+    /**
+     * Writes what `$set` wrote back onto the fields that own those paths, which is
+     * the half that makes a hook VISIBLE. Without it a `$set` would mutate a state
+     * object nobody serializes and the client would never learn the new value.
+     *
+     * Only the WRITTEN paths are applied, never the whole state, and that is a
+     * correctness point rather than an optimisation. The client already holds every
+     * other value, and the reader may have typed into another field while this
+     * request was in flight; re-asserting the state the request was born with would
+     * silently discard those keystrokes. The route is `fillDefault()`, the same
+     * ADR-0029 R4 hook `fill()` uses, so a value whose shape does not fit its field
+     * is ignored by that field exactly as record state already is.
+     */
+    private function applyWrittenState(FormState $state): void
+    {
+        foreach ($state->writtenPaths() as $path) {
+            $item = self::itemPath($path);
+
+            if ($item !== null) {
+                $this->fieldNamed($item['owner'])?->writeItemState($item['index'], $item['rest'], $state->get($path));
+
+                continue;
+            }
+
+            $this->fieldNamed($path)?->fillDefault($state->get($path));
+        }
+    }
+
+    /**
+     * Splits `items.2.data.text` into its owner, index and remainder, or null when
+     * the path is an ordinary flat field name. The index must be the SECOND
+     * segment, because that is the only position an OwnsSubtreeState field puts one
+     * in (ADR-0043 refuses nesting two of them, so there is never a second index to
+     * find).
+     *
+     * @return array{owner: string, index: int, rest: string}|null
+     */
+    private static function itemPath(string $path): ?array
+    {
+        if (preg_match('/^([^.]+)\.(\d+)\.(.+)$/', $path, $matches) !== 1) {
+            return null;
+        }
+
+        return ['owner' => $matches[1], 'index' => (int) $matches[2], 'rest' => $matches[3]];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function seedState(): array
+    {
+        $seed = [];
+
+        foreach ($this->reactiveComponents() as $component) {
+            if (! $component instanceof Field) {
+                continue;
+            }
+
+            $name = $component->propValue('name');
+            $default = $component->propValue('default');
+
+            if (is_string($name) && ! $default instanceof Closure) {
+                $seed[$name] = $default;
+            }
+        }
+
+        return $seed;
+    }
+
+    /**
+     * The field a state path addresses, for `$set`'s opt-in cascade and for the
+     * hook the changed path belongs to.
+     *
+     * An exact name match first. Failing that, an item path resolves to the field
+     * DECLARED INSIDE its owner: a Repeater child is authored with a plain name
+     * (`detail`) and the Repeater supplies the path, so `items.2.detail` is found
+     * by locating the field named `items` and then the descendant named `detail`
+     * beneath it. Looking for a literal `items.*.detail` would find nothing, since
+     * that name only ever exists on the expanded CLONES the serializer makes and
+     * throws away.
+     */
+    private function fieldAt(string $path): ?Field
+    {
+        $exact = $this->fieldNamed($path);
+
+        if ($exact !== null) {
+            return $exact;
+        }
+
+        $item = self::itemPath($path);
+
+        if ($item === null) {
+            return null;
+        }
+
+        $owner = $this->fieldNamed($item['owner']);
+
+        if ($owner === null) {
+            return null;
+        }
+
+        foreach ($owner->reactiveComponents() as $descendant) {
+            if ($descendant instanceof Field && $descendant->propValue('name') === $item['rest']) {
+                return $descendant;
+            }
+        }
+
+        return null;
+    }
+
+    private function fieldNamed(string $name): ?Field
+    {
+        foreach ($this->reactiveComponents() as $component) {
+            if ($component instanceof Field && $component->propValue('name') === $name) {
+                return $component;
+            }
+        }
+
+        return null;
     }
 
     protected function type(): string

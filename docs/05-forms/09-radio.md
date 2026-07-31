@@ -125,7 +125,7 @@ use Oriel\Oriel\Schema\Components\Fields\Radio;
 Radio::make('plan')
     ->options(['free' => 'Free', 'pro' => 'Pro'])
     ->required()
-    ->live()
+    ->live(onBlur: true)
 ```
 
 ## Disabling the field

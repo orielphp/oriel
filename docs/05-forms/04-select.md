@@ -147,7 +147,7 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 Select::make('topic')
     ->options(['sales' => 'Sales', 'support' => 'Support'])
     ->required()
-    ->live()
+    ->live(onBlur: true)
 ```
 
 ## Disabling the field

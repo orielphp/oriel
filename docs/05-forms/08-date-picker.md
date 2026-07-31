@@ -150,7 +150,7 @@ use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 
 DatePicker::make('birthday')
     ->required()
-    ->live()
+    ->live(onBlur: true)
 ```
 
 ## Disabling the field
