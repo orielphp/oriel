@@ -160,7 +160,9 @@ trait FormatsDateTimeState
             return null;
         }
 
-        return Carbon::parse($state)->setTimezone($this->timezone ?? config('app.timezone'));
+        $timezone = $this->timezone ?? config('app.timezone');
+
+        return Carbon::parse($state)->setTimezone(is_string($timezone) ? $timezone : 'UTC');
     }
 
     /** The shared date-formatting closure, so a formatter and its tooltip cannot drift. */

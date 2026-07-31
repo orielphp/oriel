@@ -1,0 +1,96 @@
+{
+    "type": "table",
+    "props": {
+        "id": "stacked-avatars",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Team"
+            },
+            {
+                "key": "avatars",
+                "label": "Members",
+                "type": "image",
+                "circular": true,
+                "size": "sm",
+                "stacked": true,
+                "overlap": 2,
+                "ring": 2,
+                "limit": 3,
+                "limitedRemainingText": true
+            },
+            {
+                "key": "logo",
+                "label": "Logo",
+                "type": "image",
+                "size": "sm"
+            }
+        ],
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Platform",
+                "avatars": {
+                    "images": [
+                        {
+                            "value": "/a/ana.png",
+                            "alt": "Member ana"
+                        },
+                        {
+                            "value": "/a/ben.png",
+                            "alt": "Member ben"
+                        },
+                        {
+                            "value": "/a/cleo.png",
+                            "alt": "Member cleo"
+                        }
+                    ],
+                    "overflow": 2
+                },
+                "logo": {
+                    "value": "/l/platform.png",
+                    "alt": "Logo"
+                }
+            },
+            {
+                "_key": "2",
+                "name": "Design",
+                "avatars": {
+                    "images": [
+                        {
+                            "value": "/a/fay.png",
+                            "alt": "Member fay"
+                        },
+                        {
+                            "value": "/a/gil.png",
+                            "alt": "Member gil"
+                        }
+                    ]
+                },
+                "logo": {
+                    "value": "/l/design.png",
+                    "alt": "Logo"
+                }
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 2,
+            "lastPage": 1,
+            "perPageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results"
+        }
+    }
+}

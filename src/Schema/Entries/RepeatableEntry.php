@@ -66,6 +66,17 @@ final class RepeatableEntry extends Entry
      */
     private array|Closure|null $tableColumns = null;
 
+    /** The item grid width, or null for the one-per-row default (ADR-0049). */
+    private ?int $gridColumns = null;
+
+    /**
+     * Whether each item draws as its own card. NULL means the author never said,
+     * which is distinct from an explicit contained(true): the guard against
+     * pairing it with table() must fire only on a deliberate call, while the
+     * wire default stays true (ADR-0049 D8).
+     */
+    private ?bool $contained = null;
+
     protected function type(): string
     {
         return 'repeatable-entry';
@@ -108,7 +119,81 @@ final class RepeatableEntry extends Entry
     {
         $this->tableColumns = is_array($columns) ? array_values($columns) : $columns;
 
+        $this->guardItemLayout();
+
         return $this;
+    }
+
+    /**
+     * Lays the items out in a grid of N columns rather than one per row,
+     * matching Filament v5's grid(). One column is the default, which is the
+     * stacked rendering, so it is omitted from the wire.
+     */
+    public function grid(int $columns = 2): static
+    {
+        if ($columns < 1) {
+            throw new InvalidArgumentException(sprintf(
+                'The grid on the repeatable entry "%s" must be at least 1 column, got %d.',
+                $this->stateKey(),
+                $columns,
+            ));
+        }
+
+        $this->gridColumns = $columns;
+
+        $this->guardItemLayout();
+
+        return $this;
+    }
+
+    /**
+     * Draws each item as its own contained card, matching Filament v5's
+     * contained(), which likewise defaults to TRUE.
+     *
+     * BREAKING, and elected as such at ADR-0049 D8. Oriel's repeatable has
+     * always drawn plain rows separated by a rule, which is neither of v5's two
+     * states; adopting v5's default reshapes every existing repeatable into
+     * cards. `contained(false)` is the opt-out and reaches the plain rows again.
+     * Because TRUE is now the wire default, canonical minimisation omits it and
+     * emits only the explicit `contained: false`.
+     */
+    public function contained(bool $condition = true): static
+    {
+        $this->contained = $condition;
+
+        $this->guardItemLayout();
+
+        return $this;
+    }
+
+    /**
+     * grid() and contained() tune the ITEM LAYOUT, and table() replaces it
+     * outright with rows under headings. v5 accepts the pairing and then never
+     * reaches the grid/contained code path at all, because its
+     * toEmbeddedHtml() early-returns into the table branch
+     * (RepeatableEntry.php:104-106, verified at v5.7.5). Oriel refuses rather
+     * than accepting configuration it will discard, which is the same call
+     * ADR-0036's amendment made about v5's silently truncated column pairing.
+     */
+    private function guardItemLayout(): void
+    {
+        if ($this->tableColumns === null) {
+            return;
+        }
+
+        $set = match (true) {
+            $this->gridColumns !== null => 'grid()',
+            $this->contained !== null => 'contained()',
+            default => null,
+        };
+
+        if ($set !== null) {
+            throw new InvalidArgumentException(sprintf(
+                'The repeatable entry "%s" sets both table() and %s; table() replaces the item layout entirely, so the two cannot both apply.',
+                $this->stateKey(),
+                $set,
+            ));
+        }
     }
 
     /**
@@ -136,6 +221,18 @@ final class RepeatableEntry extends Entry
 
         if ($tableColumns !== []) {
             $props['tableColumns'] = $tableColumns;
+
+            return $props;
+        }
+
+        if ($this->gridColumns !== null && $this->gridColumns > 1) {
+            $props['grid'] = $this->gridColumns;
+        }
+
+        // TRUE is the wire default (ADR-0049 D8), so canonical minimisation
+        // omits it and only the explicit opt-out crosses.
+        if ($this->contained === false) {
+            $props['contained'] = false;
         }
 
         return $props;
