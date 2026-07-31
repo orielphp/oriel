@@ -1,0 +1,14 @@
+{
+    "type": "date-time-picker",
+    "props": {
+        "name": "appointment",
+        "label": "Appointment",
+        "placeholder": "Select a date and time",
+        "native": false,
+        "minDate": "2026-01-01",
+        "maxDate": "2026-12-31",
+        "displayFormat": "d/m/Y H:i",
+        "seconds": false,
+        "minutesStep": 15
+    }
+}

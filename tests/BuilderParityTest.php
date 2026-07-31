@@ -28,8 +28,11 @@ use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Fields\Builder as OrielBuilder;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
+use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+use Oriel\Oriel\Schema\Components\Fields\Hidden;
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
 use Oriel\Oriel\Schema\Components\Fields\Radio;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -37,6 +40,7 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fields\TimePicker;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Fieldset;
 use Oriel\Oriel\Schema\Components\Flex;
@@ -159,6 +163,34 @@ function fixtureBuilders(): array
             ->minDate('1900-01-01')
             ->maxDate('2025-12-31')
             ->displayFormat('d/m/Y'),
+        // ADR-0049: the shared HasDateTuners half reused as-is, plus the two
+        // time tuners that carry no equivalent on DatePicker.
+        'nodes/date-time-picker.json' => fn (): Component => DateTimePicker::make('appointment')
+            ->label('Appointment')
+            ->placeholder('Select a date and time')
+            ->native(false)
+            ->minDate('2026-01-01')
+            ->maxDate('2026-12-31')
+            ->displayFormat('d/m/Y H:i')
+            ->seconds(false)
+            ->minutesStep(15),
+        // ADR-0049: the time-only leaf, carrying none of DatePicker's date
+        // tuners (no native flag, no min/max date, no display format, no
+        // caption layout).
+        'nodes/time-picker.json' => fn (): Component => TimePicker::make('slot')
+            ->label('Time slot')
+            ->placeholder('Select a time')
+            ->minutesStep(15)
+            ->seconds(false),
+        // ADR-0049: format() sugar, non-default so the prop actually reaches
+        // the wire (hex is the omitted default).
+        'nodes/color-picker.json' => fn (): Component => ColorPicker::make('brand_color')
+            ->label('Brand color')
+            ->rgba()
+            ->default('rgba(15, 23, 42, 0.9)'),
+        // ADR-0049: no rendered control, so the node carries its name and the
+        // value it exists to carry, which is the whole of a Hidden.
+        'nodes/hidden.json' => fn (): Component => Hidden::make('token')->default('csrf-abc123'),
         'nodes/radio.json' => fn (): Component => Radio::make('plan')
             ->label('Plan')
             ->options(['free' => 'Free', 'pro' => 'Pro'])
