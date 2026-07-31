@@ -51,7 +51,7 @@ Table::make('users')
 
 The selection checkbox column appears automatically as soon as the toolbar carries a bulk action. You never add it yourself.
 
-Bulk actions can also be gathered into a group. An `ActionGroup` of bulk actions collects behind the same "Bulk actions" menu, and a group nested one level inside it becomes a labelled section, the same section mapping that [grouped actions](../06-actions.md#grouping-items-into-a-section) use. The ADR-0015 depth cap applies here unchanged: a bulk-action group allows one level of nested section and no deeper, so a group inside a section throws at construction just as it does for row and toolbar action groups.
+Bulk actions can also be gathered into a group. An `ActionGroup` of bulk actions collects behind the same "Bulk actions" menu, and a group nested inside it becomes a submenu, the same nesting reading that [grouped actions](../06-actions.md#nesting-a-group-as-a-submenu) use, including `dropdown(false)` to flatten one into the parent menu instead. Depth is not capped here either.
 
 ## Handling the submission
 
