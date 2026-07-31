@@ -1,0 +1,276 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Oriel\Oriel\Schema\Components\Table\Concerns;
+
+use Illuminate\Http\Request;
+
+/**
+ * Turning a request's selection envelope into keys (ADR-0050 D1).
+ *
+ * The envelope is the ADR-0019/0022 D5 shape, `{mode: 'explicit', records}` or
+ * `{mode: 'all', deselected}`. Until now every application resolved it by hand,
+ * and all three playground handlers wrote the same lines a slightly different
+ * way:
+ *
+ *     $keys = $mode === 'all'
+ *         ? array_diff($table->matchingKeys($request), $deselected)
+ *         : $validated['records'];
+ *
+ * That last branch is the reason this concern exists rather than the recipe
+ * staying in the docs. An explicit list arrives from the CLIENT, so it is a
+ * CLAIM about what the reader selected, not an authority on it, and validating
+ * it with `exists:` proves only that the rows are real. It does not prove they
+ * match the current search and filters, and it does not prove the reader had a
+ * checkbox to tick for them, which is precisely the ADR-0040 S2 selectability
+ * guarantee `matchingKeys()` was given for the all-mode branch. So the two
+ * modes were resolved to different standards, and the weaker one was the one an
+ * author reached for first. `selectedKeys()` holds both to the all-mode
+ * standard.
+ *
+ * It reads through `$request->input()`, so the same call answers a bulk POST,
+ * whose envelope is in the body, and the ADR-0050 prefill GET, whose envelope
+ * is in the query string. The table's own state (`search`, `sort`, `filter`,
+ * `page`) is read separately through `tableState()`, which consults the query
+ * string only, and none of its keys collides with the envelope's three.
+ *
+ * The key-level machinery lives here rather than in ReconcilesSelection because
+ * both need it and neither owns it: reconciliation asks "which of these
+ * survived", and this asks "which are selected", over the same three gates.
+ */
+trait ResolvesSelection
+{
+    /**
+     * The reserved `_key` of every currently selected record, in both selection
+     * modes, gated by existence, the search, the filters, and the ADR-0040 S2
+     * selectability predicate.
+     *
+     * In `all` mode the selection is everything matching minus the except-list,
+     * so it resolves through `matchingKeys()` and is as large as the matching
+     * set; use it for a modest table and chunk over `filteredQuery()` for a
+     * large one, exactly as `matchingKeys()`' own note says.
+     *
+     * In `explicit` mode it is BOUNDED by the claimed list, because the answer
+     * cannot contain a key the client did not send. It therefore resolves
+     * through the same bounded path reconciliation uses rather than through
+     * `matchingKeys()`, which would resolve the whole matching set to answer a
+     * question about a handful of keys. Claimed order is preserved and
+     * duplicates are dropped, so a test can read the result rather than sort it.
+     *
+     * @return list<string>
+     */
+    public function selectedKeys(Request $request): array
+    {
+        $withinFilters = $this->deselectsAllRecordsWhenFiltered();
+
+        if ($this->selectionMode($request) === 'all') {
+            return array_values(array_diff(
+                $withinFilters ? $this->matchingKeys($request) : $this->selectableKeys($request),
+                $this->envelopeKeys($request, 'deselected'),
+            ));
+        }
+
+        return $this->survivingKeys($this->envelopeKeys($request, 'records'), $request, $withinFilters);
+    }
+
+    /**
+     * matchingKeys() without the search and filter gates, for a table that
+     * declared `deselectAllRecordsWhenFiltered(false)`.
+     *
+     * That flag is what makes this branch necessary rather than a nicety. It
+     * tells the CLIENT to keep its selection across a query-state change, so on
+     * such a table the reader legitimately holds keys that fall outside the
+     * current filter, and re-gating them here would resolve three keys for a
+     * banner honestly reporting forty. Which is exactly v5's own reading: its
+     * selected-records query applies `filterTableQuery()` only
+     * `if ($table->shouldDeselectAllRecordsWhenFiltered())`
+     * (`tables/src/Concerns/HasBulkActions.php:323-325`, the flag defaulting to
+     * true at `Table/Concerns/HasFilters.php:42`, both verified at v5.7.5).
+     *
+     * Existence and the ADR-0040 S2 selectability predicate still gate, in both
+     * readings. Those are not query state the reader can change, so keeping them
+     * cannot contradict the flag, and v5 keeps selectability here too
+     * (`HasBulkActions.php:288-292`, applied after hydration in both branches).
+     *
+     * @return list<string>
+     */
+    private function selectableKeys(Request $request): array
+    {
+        if ($this->records !== null) {
+            return $this->selectableRecordKeys();
+        }
+
+        if ($this->query === null) {
+            return [];
+        }
+
+        $query = clone $this->query;
+
+        if (! $this->checksIfRecordIsSelectable()) {
+            return $this->pluckRowKeys($query);
+        }
+
+        $keys = [];
+
+        foreach ($this->lazyByRowKey($query) as $model) {
+            if (! $this->isRecordSelectable($model)) {
+                continue;
+            }
+
+            $keys[] = $this->resolveRowKey($model);
+        }
+
+        return $keys;
+    }
+
+    /**
+     * The array-source twin of selectableKeys(), kept symmetric with the query
+     * path exactly as ADR-0022 D2 kept the two matchers symmetric.
+     *
+     * @return list<string>
+     */
+    private function selectableRecordKeys(): array
+    {
+        $keys = [];
+
+        foreach ($this->records ?? [] as $index => $record) {
+            if (! $this->isRecordSelectable($record)) {
+                continue;
+            }
+
+            $rawKey = $record['_key'] ?? $index;
+            $keys[] = is_scalar($rawKey) ? (string) $rawKey : (string) $index;
+        }
+
+        return $keys;
+    }
+
+    /**
+     * Anything that is not the literal `all` is explicit, so a missing or
+     * malformed mode resolves the narrower set rather than the wider one. That
+     * direction is deliberate: a client-supplied value that cannot be
+     * whitelisted defaults to the least authority, the same reading
+     * `tableState()` gives a malformed query string.
+     *
+     * @return 'all'|'explicit'
+     */
+    private function selectionMode(Request $request): string
+    {
+        return $request->string('mode')->toString() === 'all' ? 'all' : 'explicit';
+    }
+
+    /**
+     * One side of the envelope, read as a list of strings. `input()` rather than
+     * `query()` or `post()`, so the bulk POST's body and the prefill GET's query
+     * string answer through one call.
+     *
+     * @return list<string>
+     */
+    private function envelopeKeys(Request $request, string $key): array
+    {
+        $raw = $request->input($key, []);
+
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        return array_values(array_map(
+            static fn (mixed $value): string => is_scalar($value) ? (string) $value : '',
+            $raw,
+        ));
+    }
+
+    /**
+     * Which of `$keys` still matches, in the order they were given.
+     *
+     * NOT a fork of matchingKeys(). It applies the identical three gates and
+     * reaches the query through searchedAndFilteredQuery(), the same internal
+     * path serializeQuery() renders through, so resolution and render cannot
+     * disagree. What differs is the SCOPE: matchingKeys() answers "every key
+     * that matches", which on a large table is the whole matching set, and this
+     * question is bounded by the given keys, which are by definition few enough
+     * to have fitted in a request. The predicate branch loads models for the
+     * same reason matchingKeys() does, since a PHP closure is not SQL, but it
+     * now loads at most as many as were sent.
+     *
+     * `$withinFilters` chooses which set the keys are held against.
+     * Reconciliation always passes true, because ADR-0026 amendment 2's whole
+     * point is that an action moving a record OUT of the current filter should
+     * drop it. `selectedKeys()` passes the `deselectAllRecordsWhenFiltered()`
+     * flag instead, for the reason selectableKeys() records.
+     *
+     * @param  list<string>  $keys
+     * @return list<string>
+     */
+    private function survivingKeys(array $keys, Request $request, bool $withinFilters = true): array
+    {
+        if ($keys === []) {
+            return [];
+        }
+
+        $held = $withinFilters
+            ? fn (): array => $this->matchingRecordKeys($request)
+            : fn (): array => $this->selectableRecordKeys();
+
+        $surviving = $this->records !== null
+            ? array_intersect($keys, $held())
+            : $this->survivingQueryKeys($keys, $request, $withinFilters);
+
+        $lookup = array_flip($surviving);
+
+        // Given order, deduplicated: the client holds a set, and a stable order
+        // is what lets a test read the result rather than sort it first.
+        $seen = [];
+
+        return array_values(array_filter(
+            $keys,
+            static function (string $key) use ($lookup, &$seen): bool {
+                if (! array_key_exists($key, $lookup) || array_key_exists($key, $seen)) {
+                    return false;
+                }
+
+                $seen[$key] = true;
+
+                return true;
+            },
+        ));
+    }
+
+    /**
+     * @param  list<string>  $keys
+     * @return list<string>
+     */
+    private function survivingQueryKeys(array $keys, Request $request, bool $withinFilters = true): array
+    {
+        $query = $withinFilters
+            ? $this->searchedAndFilteredQuery($request)
+            : ($this->query === null ? null : clone $this->query);
+
+        if ($query === null) {
+            return [];
+        }
+
+        // Row identity, not model identity (ADR-0047 D4): with duplicates
+        // allowed the surviving keys are pivot keys, so the constraint has to
+        // be the row key column too, or whereKey would compare a pivot key
+        // against the related model's key and resolve nothing.
+        $query = $this->constrainToRowKeys($query, $keys);
+
+        if (! $this->checksIfRecordIsSelectable()) {
+            return $this->pluckRowKeys($query);
+        }
+
+        $surviving = [];
+
+        foreach ($this->lazyByRowKey($query) as $model) {
+            if (! $this->isRecordSelectable($model)) {
+                continue;
+            }
+
+            $surviving[] = $this->resolveRowKey($model);
+        }
+
+        return $surviving;
+    }
+}

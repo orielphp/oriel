@@ -1,0 +1,87 @@
+{
+    "type": "table",
+    "props": {
+        "id": "members",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name"
+            },
+            {
+                "key": "role",
+                "label": "Role"
+            }
+        ],
+        "toolbarActions": [
+            {
+                "type": "bulk-action",
+                "props": {
+                    "label": "Change role",
+                    "action": "/members/change-role",
+                    "modal": {
+                        "heading": "Change role",
+                        "description": "Change the role of the :count selected members.",
+                        "prefill": "/members/change-role/prefill"
+                    }
+                },
+                "children": [
+                    {
+                        "type": "select",
+                        "props": {
+                            "name": "role",
+                            "label": "Role",
+                            "options": [
+                                {
+                                    "value": "member",
+                                    "label": "Member"
+                                },
+                                {
+                                    "value": "admin",
+                                    "label": "Admin"
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+        ],
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Ada Lovelace",
+                "role": "Owner"
+            },
+            {
+                "_key": "2",
+                "name": "Grace Hopper",
+                "role": "Admin"
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 2,
+            "lastPage": 1,
+            "perPageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "selectedCount": ":count selected",
+            "clearSelection": "Clear selection",
+            "selectRow": "Select row",
+            "selectPage": "Select all on this page",
+            "bulkActions": "Bulk actions",
+            "selectAllMatching": "Select all :total",
+            "allSelected": "All :total selected"
+        }
+    }
+}

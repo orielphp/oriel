@@ -41,38 +41,91 @@ it('rejects hiddenLabel on an action group, since its trigger has no icon to fal
     ActionGroup::make([Action::make('A')->action('/a')])->hiddenLabel();
 })->throws(InvalidArgumentException::class, 'icon');
 
-it('names a section header with label and suppresses the section trigger bag', function () {
+it('names a submenu trigger with label and suppresses the nested trigger bag', function () {
     $node = ActionGroup::make([
         Action::make('A')->action('/a'),
         ActionGroup::make([Action::make('B')->action('/b')])->label('Danger zone'),
     ])->toNode();
 
-    $section = $node['children'][1];
+    $submenu = $node['children'][1];
 
-    expect($section['type'])->toBe('action-group')
-        ->and($section['props'])->toBe(['label' => 'Danger zone'])
-        ->and($section['props'])->not->toHaveKey('translations');
+    expect($submenu['type'])->toBe('action-group')
+        ->and($submenu['props'])->toBe(['label' => 'Danger zone'])
+        ->and($submenu['props'])->not->toHaveKey('translations');
 });
 
 it('rejects an empty group at construction', function () {
     ActionGroup::make([]);
 })->throws(InvalidArgumentException::class, 'An action group must contain at least one action.');
 
-it('rejects an empty section at construction', function () {
+it('rejects an empty nested group at construction', function () {
     ActionGroup::make([
-        ActionGroup::make([])->label('Empty section'),
+        ActionGroup::make([])->label('Empty submenu'),
     ]);
 })->throws(InvalidArgumentException::class, 'An action group must contain at least one action.');
 
-it('rejects nesting deeper than one section level', function () {
-    ActionGroup::make([
+// ADR-0050 D3a: depth is unbounded, matching v5's own recursion, so what used to
+// throw at the second level now serializes. The assertion walks all the way down
+// rather than only checking that construction survived, since the old cap threw
+// at construction and a silently truncated tree would look the same from there.
+it('nests submenus to any depth, as v5 recurses', function () {
+    $node = ActionGroup::make([
         ActionGroup::make([
             ActionGroup::make([
-                Action::make('Too deep')->action('/deep'),
-            ]),
-        ])->label('Section'),
-    ]);
-})->throws(InvalidArgumentException::class, 'nests at most one section level');
+                ActionGroup::make([
+                    Action::make('Deep')->action('/deep'),
+                ])->label('Third'),
+            ])->label('Second'),
+        ])->label('First'),
+    ])->toNode();
+
+    $first = $node['children'][0];
+    $second = $first['children'][0];
+    $third = $second['children'][0];
+
+    expect($first['props'])->toBe(['label' => 'First'])
+        ->and($second['props'])->toBe(['label' => 'Second'])
+        ->and($third['props'])->toBe(['label' => 'Third'])
+        ->and($third['children'][0]['props']['label'])->toBe('Deep');
+});
+
+it('flattens a nested group with dropdown(false), emitting only the explicit false', function () {
+    $node = ActionGroup::make([
+        Action::make('A')->action('/a'),
+        ActionGroup::make([Action::make('B')->action('/b')])->dropdown(false),
+    ])->toNode();
+
+    $flat = $node['children'][1];
+
+    expect($flat['props'])->toBe(['dropdown' => false])
+        ->and($node['props'])->not->toHaveKey('dropdown');
+});
+
+it('rejects a submenu with no label, since its trigger is drawn from one', function () {
+    ActionGroup::make([
+        ActionGroup::make([Action::make('B')->action('/b')]),
+    ])->toNode();
+})->throws(InvalidArgumentException::class, 'whose trigger is drawn from label()');
+
+it('rejects a label on a flattened group, which renders no heading', function () {
+    ActionGroup::make([
+        ActionGroup::make([Action::make('B')->action('/b')])->dropdown(false)->label('Danger zone'),
+    ])->toNode();
+})->throws(InvalidArgumentException::class, 'would never render');
+
+it('rejects dropdown(false) on a root group, which has no parent to flatten into', function () {
+    ActionGroup::make([Action::make('A')->action('/a')])->dropdown(false)->toNode();
+})->throws(InvalidArgumentException::class, 'no trigger');
+
+// ADR-0017 D2: the flag is a Closure like any other prop, resolved at
+// serialization, so the guards see the resolved value rather than the Closure.
+it('resolves a Closure dropdown flag at serialization', function () {
+    $node = ActionGroup::make([
+        ActionGroup::make([Action::make('B')->action('/b')])->dropdown(fn (): bool => false),
+    ])->toNode();
+
+    expect($node['children'][0]['props'])->toBe(['dropdown' => false]);
+});
 
 it('rejects an entry that is neither an action nor a group', function () {
     ActionGroup::make([Text::make('not an action')]);

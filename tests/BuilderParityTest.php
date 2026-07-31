@@ -114,6 +114,24 @@ function fixtureBuilders(): array
                     ->requiresConfirmation(),
             ])->label('Danger zone'),
         ]),
+        // ADR-0050 D3/D3a/D3b: both nesting readings in one tree, plus a second
+        // submenu level, since depth is now unbounded. The submenu carries only
+        // its label and the flattened block carries only the explicit false.
+        'nodes/action-group-flat.json' => fn (): Component => ActionGroup::make([
+            Action::make('Send reminder')->action('/oriel-users/remind'),
+            ActionGroup::make([
+                Action::make('Export CSV')->action('/oriel-users/export'),
+                ActionGroup::make([
+                    Action::make('Deactivate')
+                        ->action('/oriel-users/deactivate')
+                        ->color('danger')
+                        ->requiresConfirmation(),
+                ])->label('Danger zone'),
+            ])->label('More'),
+            ActionGroup::make([
+                Action::make('Archive')->action('/oriel-users/archive'),
+            ])->dropdown(false),
+        ]),
         // ADR-0040 M2: content, form, and content footer in one modal, in the
         // order v5's own action-modal blade renders them.
         'nodes/action-modal-content.json' => fn (): Component => Action::make('Edit user')
@@ -597,6 +615,29 @@ function fixtureBuilders(): array
         'nodes/table-editable.json' => fn (): Component => editableTasksTable(),
         'nodes/table-cell-links.json' => fn (): Component => cellLinksDocsTable(),
         'nodes/table-bulk-actions.json' => fn (): Component => bulkActionsMembersTable(),
+        // ADR-0050: a bulk form modal that prefills from the selection. The wire
+        // carries no new prop for it: modal.prefill is the ADR-0018 A4 marker
+        // unchanged, and what makes it selection-aware is that the node is a
+        // bulk-action, so the client appends the selection envelope to the GET.
+        'nodes/table-bulk-prefill.json' => fn (): Component => Table::make('members')
+            ->columns([
+                TextColumn::make('name')->label('Name'),
+                TextColumn::make('role')->label('Role'),
+            ])
+            ->toolbarActions([
+                BulkAction::make('Change role')
+                    ->action('/members/change-role')
+                    ->modalHeading('Change role')
+                    ->modalDescription('Change the role of the :count selected members.')
+                    ->prefill('/members/change-role/prefill')
+                    ->schema([
+                        Select::make('role')->label('Role')->options(['member' => 'Member', 'admin' => 'Admin']),
+                    ]),
+            ])
+            ->records([
+                ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'Owner'],
+                ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'Admin'],
+            ]),
         'nodes/table-header.json' => fn (): Component => headerRegionMembersTable(),
         'nodes/table-reconciled-selection.json' => fn (): Component => reconciledSelectionMembersTable(),
         'nodes/repeatable-entry-table.json' => fn (): Component => tableRepeatableInfolist(),

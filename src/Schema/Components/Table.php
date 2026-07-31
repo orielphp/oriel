@@ -31,6 +31,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasSummaries;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasToolbarActions;
 use Oriel\Oriel\Schema\Components\Table\Concerns\ReconcilesSelection;
 use Oriel\Oriel\Schema\Components\Table\Concerns\ResolvesRecordPaths;
+use Oriel\Oriel\Schema\Components\Table\Concerns\ResolvesSelection;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
 use Oriel\Oriel\Schema\Filters\BaseFilter;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
@@ -77,6 +78,7 @@ final class Table extends Component
     use HasToolbarActions;
     use ReconcilesSelection;
     use ResolvesRecordPaths;
+    use ResolvesSelection;
 
     private string $id = '';
 
@@ -570,6 +572,11 @@ final class Table extends Component
      * path applies the same search and filter logic in memory. This is the keys
      * convenience beside filteredQuery(): use it for a count or a modest set,
      * and chunkById over filteredQuery() for a large one.
+     *
+     * This answers "everything that matches", which is the SELECT-ALL half of a
+     * selection. To resolve a request's selection in either mode, call
+     * `selectedKeys()` (ADR-0050 D1), which reaches this for the all-mode
+     * branch and holds an explicit list to the same three gates.
      *
      * THE SELECTABILITY GUARANTEE (ADR-0040 S2). When the table declares
      * checkIfRecordIsSelectableUsing(), this applies the same predicate the row
