@@ -12,6 +12,9 @@ use Oriel\Oriel\Schema\Concerns\CanOrderColumns;
 use Oriel\Oriel\Schema\Concerns\CanSpanColumns;
 use Oriel\Oriel\Schema\Concerns\Configurable;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
+use Oriel\Oriel\Schema\Enums\Operation;
+use Oriel\Oriel\Schema\Support\FormState;
+use Oriel\Oriel\Schema\Support\ReactiveContext;
 
 /**
  * Base schema builder emitting the ADR-0002 node shape.
@@ -50,6 +53,14 @@ abstract class Component
     private bool|Closure $visibleCondition = true;
 
     private bool|Closure $hiddenCondition = false;
+
+    /**
+     * What this component's closures can see beyond themselves (ADR-0048),
+     * pushed down by the owning Form before serialization. Null on every path
+     * that predates that record, which is what keeps ADR-0017's empty-bag
+     * behaviour byte-identical for a form that declares no reactivity.
+     */
+    private ?ReactiveContext $reactiveContext = null;
 
     final private function __construct() {}
 
@@ -196,7 +207,207 @@ abstract class Component
      */
     public function isVisible(): bool
     {
-        return (bool) $this->evaluate($this->visibleCondition) && ! (bool) $this->evaluate($this->hiddenCondition);
+        $bag = $this->evaluationBag();
+
+        return (bool) $this->evaluate($this->visibleCondition, $bag) && ! (bool) $this->evaluate($this->hiddenCondition, $bag);
+    }
+
+    /**
+     * Shows this component only for the given operations, and hides it for the
+     * rest (ADR-0048 D5). The v5 signature exactly, including accepting the enum,
+     * its string value, or a list mixing both, because v5 unwraps `Operation` to
+     * its backing value and compares strings.
+     *
+     * A closure rather than a resolved boolean, so the answer is computed when the
+     * operation is known rather than when the schema is assembled: a resource
+     * builds ONE form() for both its create and its edit page (ADR-0029), so a
+     * value baked in at construction would be whichever page happened to build
+     * first.
+     *
+     * @param  Operation|string|array<Operation|string>  $operations
+     */
+    public function visibleOn(Operation|string|array $operations): static
+    {
+        $wanted = self::operationValues($operations);
+
+        return $this->visible(static fn (?string $operation): bool => $operation !== null && in_array($operation, $wanted, true));
+    }
+
+    /**
+     * The inverse of visibleOn(). Kept as its own condition slot rather than a
+     * negated visibleOn(), for the reason hidden() records: the two slots are
+     * independent and a component must be both visible and not hidden.
+     *
+     * @param  Operation|string|array<Operation|string>  $operations
+     */
+    public function hiddenOn(Operation|string|array $operations): static
+    {
+        $wanted = self::operationValues($operations);
+
+        return $this->hidden(static fn (?string $operation): bool => $operation !== null && in_array($operation, $wanted, true));
+    }
+
+    /**
+     * @param  Operation|string|array<Operation|string>  $operations
+     * @return list<string>
+     */
+    protected static function operationValues(Operation|string|array $operations): array
+    {
+        $values = [];
+
+        foreach (is_array($operations) ? $operations : [$operations] as $operation) {
+            if ($operation instanceof Operation) {
+                $values[] = $operation->value;
+
+                continue;
+            }
+
+            if (Operation::tryFrom($operation) === null) {
+                throw new InvalidArgumentException(sprintf(
+                    'Unknown operation "%s". The operations are %s.',
+                    $operation,
+                    implode(', ', array_map(static fn (Operation $case): string => $case->value, Operation::cases())),
+                ));
+            }
+
+            $values[] = $operation;
+        }
+
+        return $values;
+    }
+
+    /**
+     * Pushes the reactive context onto this component and its whole subtree
+     * (ADR-0048). Public because the caller is the owning Form, a sibling rather
+     * than an ancestor, exactly as subtreeComponents() records for the Infolist
+     * walk.
+     */
+    public function applyReactiveContext(ReactiveContext $context): void
+    {
+        foreach ($this->reactiveComponents() as $component) {
+            $component->reactiveContext = $context;
+        }
+    }
+
+    /**
+     * Every component a reactive pass has to reach, which is subtreeComponents()
+     * PLUS the item template an OwnsSubtreeState field keeps to one side.
+     *
+     * The distinction is real rather than pedantic and it cost this session a red
+     * test to find. A Repeater holds its declared item schema in its own
+     * `$itemSchema` rather than in `children` or `slots` (ADR-0043), because that
+     * schema is a template to be cloned per row rather than content to serialize in
+     * place. subtreeComponents() walks children and slots only, and widening IT
+     * would change the guards, the Infolist walk and the nesting refusal that all
+     * depend on its current meaning. So reactivity gets its own walk, and the
+     * template fields inside a repeater item can carry conditions like any other.
+     *
+     * @return list<Component>
+     */
+    public function reactiveComponents(): array
+    {
+        $found = [$this];
+
+        foreach ([...$this->componentChildren(), ...$this->slotComponents(), ...$this->itemTemplateComponents()] as $child) {
+            foreach ($child->reactiveComponents() as $descendant) {
+                $found[] = $descendant;
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * The item template a field expands per row, for the walk above. Empty for
+     * every component that has none.
+     *
+     * @return list<Component>
+     */
+    protected function itemTemplateComponents(): array
+    {
+        return [];
+    }
+
+    /**
+     * Writes one value into one row of a field that owns the state beneath it
+     * (ADR-0048 D4, over ADR-0043's two OwnsSubtreeState fields), so that a
+     * `$set('items.2.detail', 'x')` reaches the client rather than dying in the
+     * state object.
+     *
+     * The remainder after the index is a dotted path into the row, not a bare key,
+     * which is what lets one implementation serve both shapes: a Repeater row is
+     * `['detail' => ...]` and a Builder row is `['type' => ..., 'data' => [...]]`,
+     * so `content.0.data.text` writes as far in as it needs to.
+     *
+     * Declared here rather than on Field for exactly the reason fillDefault() is:
+     * PHP resolves protected visibility against the DECLARING class, and the caller
+     * is Form.
+     *
+     * The base is a no-op, as fillDefault()'s is: a scalar field owns no rows, and
+     * a path addressing one is author error the fill tolerance contract already
+     * says to ignore rather than throw over.
+     */
+    protected function writeItemState(int $index, string $path, mixed $value): void {}
+
+    /**
+     * The named bag every closure on this component resolves against.
+     *
+     * The three keys are always present, even with no context pushed, and that is
+     * a deliberate widening of ADR-0017 D2's empty bag rather than an oversight.
+     * Without them a `fn (Get $get)` on a non-reactive form would fall through D1's
+     * resolution order to `app()->make(Get::class)` and die on an unresolvable
+     * constructor argument, naming the container instead of the mistake. With them
+     * it reaches {@see FormState::unavailable()},
+     * which says what is missing. No prop's serialized VALUE changes either way,
+     * which is why no fixture moves; the only observable difference is the error a
+     * closure gets when it asks for state that does not exist.
+     *
+     * @return array<string, mixed>
+     */
+    protected function evaluationBag(): array
+    {
+        $prefix = $this->statePathPrefix();
+
+        return $this->reactiveContext?->namedBag($prefix) ?? ReactiveContext::unavailable()->namedBag($prefix);
+    }
+
+    /**
+     * The container path a relative `$get` / `$set` on THIS component resolves
+     * against (ADR-0048), which is this component's own state path minus its last
+     * segment.
+     *
+     * It is derived from the name rather than tracked, because by the time a
+     * condition runs, an expanded repeater item's field is already named
+     * `lines.2.hourly_rate` (ADR-0043 renames the clone), so the row index the
+     * author could not know is right there in the name. Dropping the last segment
+     * gives `lines.2`, and a bare `kind` resolves inside the same row.
+     *
+     * A component with no name of its own resolves against the root, so a condition
+     * on a layout container INSIDE a repeater item has to name its path absolutely.
+     * That is a real limit and a narrow one: conditions live on fields, and a field
+     * always has a name.
+     */
+    protected function statePathPrefix(): string
+    {
+        $name = $this->props['name'] ?? null;
+
+        if (! is_string($name) || ! str_contains($name, '.')) {
+            return '';
+        }
+
+        $segments = explode('.', $name);
+        array_pop($segments);
+
+        return implode('.', $segments);
+    }
+
+    /**
+     * The state this pass is evaluating against, for the components that need
+     * the object rather than the bag (a Field firing its own hooks).
+     */
+    protected function reactiveContext(): ?ReactiveContext
+    {
+        return $this->reactiveContext;
     }
 
     /**
@@ -353,7 +564,9 @@ abstract class Component
      */
     protected function resolveProps(): array
     {
-        $props = array_map(fn (mixed $value): mixed => $this->evaluate($value), $this->props);
+        $bag = $this->evaluationBag();
+
+        $props = array_map(fn (mixed $value): mixed => $this->evaluate($value, $bag), $this->props);
 
         foreach ($this->propDefaults as $name => $default) {
             if (array_key_exists($name, $props) && $props[$name] === $default) {

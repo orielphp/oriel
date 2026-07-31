@@ -1,0 +1,54 @@
+{
+    "type": "form",
+    "props": {
+        "action": "/accounts",
+        "reactive": "/accounts/_oriel/reactive",
+        "submitLabel": "Submit"
+    },
+    "children": [
+        {
+            "type": "select",
+            "props": {
+                "name": "type",
+                "label": "Account type",
+                "options": [
+                    {
+                        "value": "individual",
+                        "label": "Individual"
+                    },
+                    {
+                        "value": "company",
+                        "label": "Company"
+                    }
+                ],
+                "default": "company",
+                "live": true
+            }
+        },
+        {
+            "type": "text-input",
+            "props": {
+                "name": "company_name",
+                "label": "Company name"
+            }
+        },
+        {
+            "type": "text-input",
+            "props": {
+                "name": "notes",
+                "label": "Notes",
+                "live": true,
+                "liveOnBlur": true
+            }
+        },
+        {
+            "type": "text-input",
+            "props": {
+                "name": "slug",
+                "label": "Slug",
+                "live": true,
+                "liveDebounce": 500
+            }
+        }
+    ]
+}

@@ -48,7 +48,10 @@ it('emits boolean field indicators only when true', function () {
 });
 
 it('omits boolean field indicators when false', function () {
-    expect(TextInput::make('email')->required(false)->disabled(false)->live(false)->toNode())
+    // live(condition: false) is the ADR-0048 D3 spelling of "not live". The bare
+    // positional form used to mean this and now means onBlur, which is why the
+    // signature change is recorded as BREAKING; this is the entire migration.
+    expect(TextInput::make('email')->required(false)->disabled(false)->live(condition: false)->toNode())
         ->toBe(['type' => 'text-input', 'props' => ['name' => 'email']]);
 });
 

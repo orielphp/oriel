@@ -61,7 +61,7 @@ Nothing brings a retired message back. If the field is `live()`, its next Precog
 
 ## Validating live
 
-A field marked with `live()` validates while the user fills the form in, before they submit. This runs through Laravel Precognition, which is built into Inertia version 3, so the route that receives the form needs the `HandlePrecognitiveRequests` middleware. A precognitive request returns after validation and never reaches your controller body.
+A field marked with `live()` validates while the user fills the form in, before they submit. `live()` reacts on every keystroke, `live(onBlur: true)` when the field loses focus, and `live(debounce: 500)` once typing pauses; for validation the last two are usually kinder, since a message will not appear halfway through an email address. The same setting also drives [Reactivity](16-reactivity.md). This runs through Laravel Precognition, which is built into Inertia version 3, so the route that receives the form needs the `HandlePrecognitiveRequests` middleware. A precognitive request returns after validation and never reaches your controller body.
 
 ```php
 use App\Http\Controllers\ContactController;
@@ -189,6 +189,8 @@ Two consequences are worth knowing when you write the rules. A rule outside the 
 
 The wizard page covers the rest, including the dotted-key patterns a step sends for a compound field and what happens when the check itself cannot be made.
 
-Design rationale: [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md), [ADR-0032 Layout completion](../adr/0032-layout-completion.md), and [ADR-0041 Wizard and multi-step actions](../adr/0041-wizard-and-multi-step-actions.md).
+A field that a condition has HIDDEN is a third way a form can conceal something, and unlike a tab or a collapsed section it cannot be revealed, because neither the field nor its container is there. [Reactivity](16-reactivity.md#validating-a-conditional-field) has the pattern that keeps the promise above in that case.
+
+Design rationale: [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md), [ADR-0032 Layout completion](../adr/0032-layout-completion.md), [ADR-0041 Wizard and multi-step actions](../adr/0041-wizard-and-multi-step-actions.md), and [ADR-0048 Field conditionality and reactive state](../adr/0048-field-conditionality-and-reactive-state.md).
 
 Related pages: [Forms getting started](01-getting-started.md), [Tabs](../04-components/08-tabs.md), [Wizard](../04-components/10-wizard.md), [Notifications](../07-notifications.md), [Text input](02-text-input.md).

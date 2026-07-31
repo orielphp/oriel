@@ -105,7 +105,7 @@ use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 
 TagsInput::make('skills')
     ->required()
-    ->live()
+    ->live(onBlur: true)
 ```
 
 ## Disabling the field

@@ -98,7 +98,7 @@ A key can appear only once. If the user types a key that already exists in anoth
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
 
 KeyValue::make('metadata')
-    ->live()
+    ->live(onBlur: true)
 ```
 
 ## Marking the field as required

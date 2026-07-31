@@ -89,7 +89,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
 TextInput::make('email')
     ->required()
-    ->live()
+    ->live(onBlur: true)
 ```
 
 ## Disabling the field

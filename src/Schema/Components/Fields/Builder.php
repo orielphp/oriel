@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
+use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Builder\Block;
@@ -180,6 +181,45 @@ final class Builder extends Field implements OwnsSubtreeState
         }
 
         $rows = array_values(array_filter($value, static fn (mixed $row): bool => is_array($row)));
+
+        /** @var list<array<string, mixed>> $rows */
+        $this->itemState = $rows;
+    }
+
+    /**
+     * ADR-0048: the item template is where a repeated field's own conditions live,
+     * and it sits outside children/slots, so the reactive walk is told about it.
+     *
+     * @return list<Component>
+     */
+    protected function itemTemplateComponents(): array
+    {
+        // A Builder's templates are its declared Blocks, one schema per type,
+        // rather than the Repeater's single item schema. A Block IS a component,
+        // so the reactive walk recurses into each one's own fields from here.
+        return array_values($this->blocks);
+    }
+
+    /**
+     * ADR-0048 D4: a $set on an item path lands in this field's own row state.
+     * Rows short of the index are created so a hook may populate a row the reader
+     * has just added, which is the ordinary case for a repeater.
+     */
+    protected function writeItemState(int $index, string $path, mixed $value): void
+    {
+        if ($index < 0 || $path === '') {
+            return;
+        }
+
+        $rows = $this->itemState ?? [];
+
+        for ($i = count($rows); $i <= $index; $i++) {
+            $rows[$i] = [];
+        }
+
+        $row = $rows[$index];
+        Arr::set($row, $path, $value);
+        $rows[$index] = $row;
 
         /** @var list<array<string, mixed>> $rows */
         $this->itemState = $rows;
