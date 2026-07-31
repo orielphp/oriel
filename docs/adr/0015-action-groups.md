@@ -166,3 +166,17 @@ The second was wrong. D2 records `->dropdown(false)` as producing "a labelled se
 So Oriel's labelled section, a `DropdownMenuLabel` carrying the nested group's label followed by its items and a `DropdownMenuSeparator`, is not a mirror of v5's flattened form. It is an EXTENSION past it: v5 offers an unlabelled divider or a flyout, and Oriel offers a labelled section instead of either. That is a deliberate divergence under the "parity is the floor" doctrine line, and it is recorded here rather than left reading as parity.
 
 Nothing about the shipped behaviour changes. The depth cap, the implicit section reading, the empty-group guards, and the reserved explicit marker for future submenus are all unchanged; only the record of what v5 does is corrected.
+
+## Amendment (2026-07-31, ADR-0050): D2 is superseded, and the reserved marker was never used
+
+D2 no longer describes shipped behaviour. ADR-0050 D3 flipped the nesting default to v5's, on the maintainer's election of the labelled BREAKING option over the additive recommendation, so a bare nested `ActionGroup` is now a SUBMENU. Depth is unbounded (ADR-0050 D3a, matching v5's own recursion), and `dropdown(false)` flattens a nested group into its parent menu as an unlabelled divided block (ADR-0050 D3b), which is v5-literal and therefore DELETES the labelled section the amendment above had just finished recording as an extension past v5. A labelled block inside a menu is no longer expressible.
+
+The forward-compatibility device this record designed was not used. D2 reserved "an explicit opt in marker" so that submenus, when they landed, would be the opt-in and today's implicit sections would stay sections. That promise is deliberately broken rather than honoured: the marker exists, and it is v5's own `dropdown()`, but it selects the FLAT reading rather than the submenu one, so the default moved under every group already written. The trade was named in the checkpoint option before it was elected.
+
+What makes that safe to have executed is that the migration is loud in both directions. A nested group keeping its `label()` becomes a submenu with no code change. A nested group with no `label()` now throws, because a submenu's entry is drawn from its label and nothing else. And a group wanting the old flat shape drops its label and calls `dropdown(false)`, which throws if the label stays. No group silently renders as something its author did not ask for.
+
+The depth cap guard this record introduced is deleted rather than retargeted. The empty-group guard is untouched and still fires at any depth.
+
+Both fixtures this record's shape produced stayed byte-identical across the reshape, which was not predicted. A submenu takes its accessible name from its own mandatory label, so it carries no `translations.openMenu` bag, exactly as the section carried none; the same bytes now mean "submenu". Only the flattened reading needed a new key.
+
+The ADR-0015 D4 dialog hoisting survives unchanged and now covers one more case: a confirming action inside a SUBMENU still closes the menu before its dialog opens, because the dialog lives on the group rather than in the menu content. That was the pattern D4 predicted "a later submenu feature will have to respect as well", and it needed no change to respect it.
