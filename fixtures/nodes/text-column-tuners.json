@@ -1,0 +1,94 @@
+{
+    "type": "table",
+    "props": {
+        "id": "display-tuners",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name",
+                "weight": "semibold",
+                "size": "lg",
+                "copyable": true,
+                "copyMessage": "Name copied"
+            },
+            {
+                "key": "email",
+                "label": "Email",
+                "icon": "mail",
+                "iconColor": "gray",
+                "copyable": true
+            },
+            {
+                "key": "summary",
+                "label": "Summary",
+                "words": 3
+            },
+            {
+                "key": "budget",
+                "label": "Budget",
+                "align": "end"
+            },
+            {
+                "key": "created_at",
+                "label": "Created"
+            },
+            {
+                "key": "due_date",
+                "label": "Due"
+            }
+        ],
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Atlas",
+                "email": "atlas@example.com",
+                "summary": "A long running platform migration effort",
+                "budget": "$125,000.00",
+                "created_at": {
+                    "value": "2 hours ago",
+                    "since": "2026-07-31T09:30:00+00:00"
+                },
+                "due_date": {
+                    "value": "Sep 15, 2026",
+                    "tooltip": "1 month from now"
+                }
+            },
+            {
+                "_key": "2",
+                "name": "Borealis",
+                "email": "borealis@example.com",
+                "summary": "Short brief",
+                "budget": "$4,250.50",
+                "created_at": {
+                    "value": "2 days ago",
+                    "since": "2026-07-29T12:00:00+00:00"
+                },
+                "due_date": {
+                    "value": "Aug 1, 2026",
+                    "tooltip": "12 hours from now"
+                }
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 2,
+            "lastPage": 1,
+            "perPageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "copy": "Copy :label",
+            "copyFailed": "Could not copy to the clipboard."
+        }
+    }
+}

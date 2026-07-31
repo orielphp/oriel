@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -549,6 +550,10 @@ function fixtureBuilders(): array
         'nodes/table-interactive.json' => fn (): Component => interactiveMembersTable(),
         'nodes/table-filters.json' => fn (): Component => filteredMembersTable(),
         'nodes/color-column.json' => fn (): Component => paletteTable(),
+        'nodes/text-column-tuners.json' => fn (): Component => displayTunersTable(),
+        'nodes/text-entry-tuners.json' => fn (): Component => displayTunersInfolist(),
+        'nodes/image-stacked.json' => fn (): Component => stackedAvatarsTable(),
+        'nodes/repeatable-entry-grid.json' => fn (): Component => repeatableGridInfolist(),
         'nodes/infolist.json' => fn (): Component => scalarEntriesInfolist(),
         'nodes/infolist-structured.json' => fn (): Component => structuredEntriesInfolist(),
         'pages/view-record.json' => fn (): Envelope => viewRecordPage(),
@@ -1517,4 +1522,167 @@ function viewRecordPage(): Envelope
                 ]),
         ])
     );
+}
+
+/**
+ * ADR-0049: the text-column tail, every static tuner the shared HasTextDisplay
+ * concern adds, in one table.
+ *
+ * `name` pins weight/size plus the clipboard chrome. `email` pins an icon
+ * BESIDE text with its own independent iconColor. `summary` pins words(), the
+ * renderer-side word truncation whose full value stays on the wire. `budget`
+ * pins money() at its serialization locus (the wire carries only the formatted
+ * string, ADR-0049 D2). `created_at` pins since(): the cell is STRUCTURED,
+ * carrying v5's Carbon wording as its value AND the ISO instant the renderer
+ * repaints from (ADR-0049 D1). `due_date` pins the inverse pairing, an absolute
+ * value under a relative tooltip.
+ *
+ * Time is frozen because since() is relative by definition; Laravel's TestCase
+ * teardown clears it, so it cannot leak into a sibling test.
+ */
+function displayTunersTable(): Table
+{
+    Carbon::setTestNow('2026-07-31T12:00:00+00:00');
+
+    return Table::make('display-tuners')
+        ->columns([
+            TextColumn::make('name')
+                ->label('Name')
+                ->weight('semibold')
+                ->size('lg')
+                ->copyable()
+                ->copyMessage('Name copied'),
+            TextColumn::make('email')
+                ->label('Email')
+                ->icon('mail')
+                ->iconColor('gray')
+                ->copyable(),
+            TextColumn::make('summary')->label('Summary')->words(3),
+            TextColumn::make('budget')->label('Budget')->money('USD')->alignEnd(),
+            TextColumn::make('created_at')->label('Created')->since(),
+            TextColumn::make('due_date')->label('Due')->date()->sinceTooltip(),
+        ])
+        ->records([
+            [
+                '_key' => '1',
+                'name' => 'Atlas',
+                'email' => 'atlas@example.com',
+                'summary' => 'A long running platform migration effort',
+                'budget' => 125000,
+                'created_at' => '2026-07-31T09:30:00+00:00',
+                'due_date' => '2026-09-15T00:00:00+00:00',
+            ],
+            [
+                '_key' => '2',
+                'name' => 'Borealis',
+                'email' => 'borealis@example.com',
+                'summary' => 'Short brief',
+                'budget' => 4250.5,
+                'created_at' => '2026-07-29T12:00:00+00:00',
+                'due_date' => '2026-08-01T00:00:00+00:00',
+            ],
+        ]);
+}
+
+/**
+ * ADR-0049: the same tuners on an ENTRY, which is the extraction's contract made
+ * visible. Every key here is produced by the same HasTextDisplay code the table
+ * fixture above exercises, so a fork would show as a diff in exactly one of the
+ * two files.
+ */
+function displayTunersInfolist(): Infolist
+{
+    Carbon::setTestNow('2026-07-31T12:00:00+00:00');
+
+    return Infolist::make()
+        ->record([
+            'name' => 'Atlas',
+            'email' => 'atlas@example.com',
+            'summary' => 'A long running platform migration effort',
+            'budget' => 125000,
+            'created_at' => '2026-07-31T09:30:00+00:00',
+        ])
+        ->schema([
+            TextEntry::make('name')->label('Name')->weight('semibold')->size('lg'),
+            TextEntry::make('email')->label('Email')->icon('mail')->iconColor('gray')->copyable(),
+            TextEntry::make('summary')->label('Summary')->words(3),
+            TextEntry::make('budget')->label('Budget')->money('USD'),
+            TextEntry::make('created_at')->label('Created')->since(),
+        ]);
+}
+
+/**
+ * ADR-0049 D5: the stacked image column. `avatars` pins the whole stacked
+ * vocabulary at its DEFAULTS made explicit on the wire (overlap 2, ring 2), plus
+ * the server-side limit and the overflow count it computes. `logo` stays a
+ * single unstacked image, which is the positive control: it proves the stacked
+ * keys are absent because the column is not stacked, not because they broke.
+ */
+function stackedAvatarsTable(): Table
+{
+    return Table::make('stacked-avatars')
+        ->columns([
+            TextColumn::make('name')->label('Team'),
+            ImageColumn::make('avatars')
+                ->label('Members')
+                ->circular()
+                ->size('sm')
+                ->stacked()
+                ->limit(3)
+                ->limitedRemainingText()
+                ->alt(fn (mixed $state): string => 'Member '.basename((string) $state, '.png')),
+            ImageColumn::make('logo')->label('Logo')->size('sm'),
+        ])
+        ->records([
+            [
+                '_key' => '1',
+                'name' => 'Platform',
+                'avatars' => ['/a/ana.png', '/a/ben.png', '/a/cleo.png', '/a/dev.png', '/a/eli.png'],
+                'logo' => '/l/platform.png',
+            ],
+            [
+                '_key' => '2',
+                'name' => 'Design',
+                'avatars' => ['/a/fay.png', '/a/gil.png'],
+                'logo' => '/l/design.png',
+            ],
+        ]);
+}
+
+/**
+ * ADR-0049 D8: the repeatable entry's item layout. `contained` is TRUE by
+ * default now, matching v5, so it is omitted from the wire and only the explicit
+ * opt-out crosses; `grid` is omitted at one column. This fixture pins the
+ * two-column contained default, and the entry below it pins the opt-out, so the
+ * suppression assertion has its positive control in the same file.
+ */
+function repeatableGridInfolist(): Infolist
+{
+    return Infolist::make()
+        ->record([
+            'checklist' => [
+                ['step' => 'Draft', 'owner' => 'Ana'],
+                ['step' => 'Review', 'owner' => 'Ben'],
+                ['step' => 'Ship', 'owner' => 'Cleo'],
+            ],
+            'notes' => [
+                ['body' => 'Kickoff moved to Monday'],
+                ['body' => 'Budget approved'],
+            ],
+        ])
+        ->schema([
+            RepeatableEntry::make('checklist')
+                ->label('Checklist')
+                ->grid(2)
+                ->schema([
+                    TextEntry::make('step')->label('Step')->weight('medium'),
+                    TextEntry::make('owner')->label('Owner'),
+                ]),
+            RepeatableEntry::make('notes')
+                ->label('Notes')
+                ->contained(false)
+                ->schema([
+                    TextEntry::make('body')->label('Note'),
+                ]),
+        ]);
 }

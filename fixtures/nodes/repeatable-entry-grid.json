@@ -1,0 +1,107 @@
+{
+    "type": "infolist",
+    "children": [
+        {
+            "type": "repeatable-entry",
+            "props": {
+                "label": "Checklist",
+                "grid": 2
+            },
+            "children": [
+                {
+                    "type": "stack",
+                    "children": [
+                        {
+                            "type": "text-entry",
+                            "props": {
+                                "label": "Step",
+                                "weight": "medium",
+                                "value": "Draft"
+                            }
+                        },
+                        {
+                            "type": "text-entry",
+                            "props": {
+                                "label": "Owner",
+                                "value": "Ana"
+                            }
+                        }
+                    ]
+                },
+                {
+                    "type": "stack",
+                    "children": [
+                        {
+                            "type": "text-entry",
+                            "props": {
+                                "label": "Step",
+                                "weight": "medium",
+                                "value": "Review"
+                            }
+                        },
+                        {
+                            "type": "text-entry",
+                            "props": {
+                                "label": "Owner",
+                                "value": "Ben"
+                            }
+                        }
+                    ]
+                },
+                {
+                    "type": "stack",
+                    "children": [
+                        {
+                            "type": "text-entry",
+                            "props": {
+                                "label": "Step",
+                                "weight": "medium",
+                                "value": "Ship"
+                            }
+                        },
+                        {
+                            "type": "text-entry",
+                            "props": {
+                                "label": "Owner",
+                                "value": "Cleo"
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "repeatable-entry",
+            "props": {
+                "label": "Notes",
+                "contained": false
+            },
+            "children": [
+                {
+                    "type": "stack",
+                    "children": [
+                        {
+                            "type": "text-entry",
+                            "props": {
+                                "label": "Note",
+                                "value": "Kickoff moved to Monday"
+                            }
+                        }
+                    ]
+                },
+                {
+                    "type": "stack",
+                    "children": [
+                        {
+                            "type": "text-entry",
+                            "props": {
+                                "label": "Note",
+                                "value": "Budget approved"
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

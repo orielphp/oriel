@@ -51,6 +51,9 @@ class Summarizer
 
     protected ?string $currency = null;
 
+    /** The formatting locale, or null for the application's own (ADR-0049 D8). */
+    protected ?string $locale = null;
+
     protected int $divideBy = 0;
 
     protected ?string $prefix = null;
@@ -118,10 +121,11 @@ class Summarizer
      * Formats the value through Number::format, matching Filament v5's numeric()
      * on the shared formatting trait.
      */
-    public function numeric(?int $decimalPlaces = null): static
+    public function numeric(?int $decimalPlaces = null, ?string $locale = null): static
     {
         $this->isNumeric = true;
         $this->decimalPlaces = $decimalPlaces;
+        $this->locale = $locale;
         $this->currency = null;
 
         return $this;
@@ -130,12 +134,23 @@ class Summarizer
     /**
      * Formats the value as currency through Number::currency. divideBy converts
      * a minor-unit column (cents) before formatting, as v5's does.
+     *
+     * BREAKING as of ADR-0049 D8, elected deliberately. This shipped without
+     * v5's `locale` parameter, which sits THIRD in v5's own signature
+     * (currency, divideBy, locale, decimalPlaces, identical on the column and
+     * the summarizer, verified at v5.7.5). ADR-0049 added money() to the shared
+     * text-display concern, and shipping two money() methods whose third
+     * argument meant different things is a trap an author hits exactly once, so
+     * locale is inserted in v5's position rather than appended. A positional
+     * `money('USD', 0, 2)` now reads 2 as a locale and must become
+     * `money('USD', 0, decimalPlaces: 2)`.
      */
-    public function money(string $currency = 'USD', int $divideBy = 0, ?int $decimalPlaces = null): static
+    public function money(string $currency = 'USD', int $divideBy = 0, ?string $locale = null, ?int $decimalPlaces = null): static
     {
         $this->isNumeric = false;
         $this->currency = $currency;
         $this->divideBy = $divideBy;
+        $this->locale = $locale;
         $this->decimalPlaces = $decimalPlaces;
 
         return $this;
@@ -258,7 +273,7 @@ class Summarizer
                 $number /= $this->divideBy;
             }
 
-            return (string) Number::currency($number, $this->currency, precision: $this->decimalPlaces);
+            return (string) Number::currency($number, $this->currency, $this->locale, $this->decimalPlaces);
         }
 
         if ($this->isNumeric) {
@@ -268,7 +283,7 @@ class Summarizer
                 return $this->toString($value);
             }
 
-            return (string) Number::format($number, precision: $this->decimalPlaces);
+            return (string) Number::format($number, $this->decimalPlaces, locale: $this->locale);
         }
 
         return $this->toString($value);

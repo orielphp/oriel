@@ -1,0 +1,49 @@
+{
+    "type": "infolist",
+    "children": [
+        {
+            "type": "text-entry",
+            "props": {
+                "label": "Name",
+                "weight": "semibold",
+                "size": "lg",
+                "value": "Atlas"
+            }
+        },
+        {
+            "type": "text-entry",
+            "props": {
+                "label": "Email",
+                "icon": "mail",
+                "iconColor": "gray",
+                "copyable": true,
+                "value": "atlas@example.com"
+            }
+        },
+        {
+            "type": "text-entry",
+            "props": {
+                "label": "Summary",
+                "words": 3,
+                "value": "A long running platform migration effort"
+            }
+        },
+        {
+            "type": "text-entry",
+            "props": {
+                "label": "Budget",
+                "value": "$125,000.00"
+            }
+        },
+        {
+            "type": "text-entry",
+            "props": {
+                "label": "Created",
+                "value": {
+                    "value": "2 hours ago",
+                    "since": "2026-07-31T09:30:00+00:00"
+                }
+            }
+        }
+    ]
+}
