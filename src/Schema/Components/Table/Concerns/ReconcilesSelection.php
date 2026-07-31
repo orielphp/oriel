@@ -48,6 +48,11 @@ use Illuminate\Http\Request;
  * filter. ADR-0019's clear-on-filter-change does not cover it, because that
  * rule fires when the READER changes the filter, not when the action changes
  * the record.
+ *
+ * The machinery it reads the envelope and gates survival with moved to
+ * ResolvesSelection in ADR-0050 D1, because `selectedKeys()` needs the same
+ * three gates over the same envelope and neither question owns them. Nothing
+ * about the reconciliation behaviour changed with the move.
  */
 trait ReconcilesSelection
 {
@@ -85,7 +90,7 @@ trait ReconcilesSelection
      */
     public function reconcileSelection(Request $request): array
     {
-        $mode = $request->string('mode')->toString() === 'all' ? 'all' : 'explicit';
+        $mode = $this->selectionMode($request);
 
         // Both modes reduce to the same question asked of a different list.
         // In explicit mode the submitted keys ARE the selection, so the
@@ -95,7 +100,7 @@ trait ReconcilesSelection
         // reconciliation owes that mode is pruning the except-list, because a
         // key that no longer matches can never be re-included and would
         // otherwise make the list grow without bound (S1b).
-        $submitted = $this->submittedKeys($request, $mode);
+        $submitted = $this->envelopeKeys($request, $mode === 'all' ? 'deselected' : 'records');
         $survivors = $this->survivingKeys($submitted, $request);
 
         $reconciled = $mode === 'all'
@@ -111,109 +116,6 @@ trait ReconcilesSelection
         }
 
         return $reconciled;
-    }
-
-    /**
-     * The submitted keys, read off the ADR-0022 D5 envelope the bulk action
-     * POST already carries. No new request is invented and no GET has to carry
-     * a selection, which is the transport wall ADR-0026 D3 and ADR-0041 P2 both
-     * hit.
-     *
-     * @return list<string>
-     */
-    private function submittedKeys(Request $request, string $mode): array
-    {
-        $raw = $request->input($mode === 'all' ? 'deselected' : 'records', []);
-
-        if (! is_array($raw)) {
-            return [];
-        }
-
-        return array_values(array_map(
-            static fn (mixed $key): string => is_scalar($key) ? (string) $key : '',
-            $raw,
-        ));
-    }
-
-    /**
-     * Which of `$keys` still matches, in the order they were submitted.
-     *
-     * NOT a fork of matchingKeys(). It applies the identical three gates and
-     * reaches the query through searchedAndFilteredQuery(), the same internal
-     * path serializeQuery() renders through, so resolution and render cannot
-     * disagree. What differs is the SCOPE: matchingKeys() answers "every key
-     * that matches", which on a large table is the whole matching set, and this
-     * question is bounded by the submitted keys, which are by definition few
-     * enough to have fitted in a request body. The predicate branch loads
-     * models for the same reason matchingKeys() does, since a PHP closure is
-     * not SQL, but it now loads at most as many as were posted.
-     *
-     * @param  list<string>  $keys
-     * @return list<string>
-     */
-    private function survivingKeys(array $keys, Request $request): array
-    {
-        if ($keys === []) {
-            return [];
-        }
-
-        $surviving = $this->records !== null
-            ? array_intersect($keys, $this->matchingRecordKeys($request))
-            : $this->survivingQueryKeys($keys, $request);
-
-        $lookup = array_flip($surviving);
-
-        // Submitted order, deduplicated: the client holds a set, and a stable
-        // order is what lets a test read the prop rather than sort it first.
-        $seen = [];
-
-        return array_values(array_filter(
-            $keys,
-            static function (string $key) use ($lookup, &$seen): bool {
-                if (! array_key_exists($key, $lookup) || array_key_exists($key, $seen)) {
-                    return false;
-                }
-
-                $seen[$key] = true;
-
-                return true;
-            },
-        ));
-    }
-
-    /**
-     * @param  list<string>  $keys
-     * @return list<string>
-     */
-    private function survivingQueryKeys(array $keys, Request $request): array
-    {
-        $query = $this->searchedAndFilteredQuery($request);
-
-        if ($query === null) {
-            return [];
-        }
-
-        // Row identity, not model identity (ADR-0047 D4): with duplicates
-        // allowed the surviving keys are pivot keys, so the constraint has to
-        // be the row key column too, or whereKey would compare a pivot key
-        // against the related model's key and reconcile nothing.
-        $query = $this->constrainToRowKeys($query, $keys);
-
-        if (! $this->checksIfRecordIsSelectable()) {
-            return $this->pluckRowKeys($query);
-        }
-
-        $surviving = [];
-
-        foreach ($this->lazyByRowKey($query) as $model) {
-            if (! $this->isRecordSelectable($model)) {
-                continue;
-            }
-
-            $surviving[] = $this->resolveRowKey($model);
-        }
-
-        return $surviving;
     }
 
     /**

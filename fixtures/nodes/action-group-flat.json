@@ -1,0 +1,69 @@
+{
+    "type": "action-group",
+    "props": {
+        "translations": {
+            "openMenu": "Open menu"
+        }
+    },
+    "children": [
+        {
+            "type": "action",
+            "props": {
+                "label": "Send reminder",
+                "action": "/oriel-users/remind"
+            }
+        },
+        {
+            "type": "action-group",
+            "props": {
+                "label": "More"
+            },
+            "children": [
+                {
+                    "type": "action",
+                    "props": {
+                        "label": "Export CSV",
+                        "action": "/oriel-users/export"
+                    }
+                },
+                {
+                    "type": "action-group",
+                    "props": {
+                        "label": "Danger zone"
+                    },
+                    "children": [
+                        {
+                            "type": "action",
+                            "props": {
+                                "label": "Deactivate",
+                                "action": "/oriel-users/deactivate",
+                                "color": "danger",
+                                "modal": {
+                                    "heading": "Are you sure?",
+                                    "submitLabel": "Confirm",
+                                    "cancelLabel": "Cancel"
+                                },
+                                "confirm": true
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "action-group",
+            "props": {
+                "dropdown": false
+            },
+            "children": [
+                {
+                    "type": "action",
+                    "props": {
+                        "label": "Archive",
+                        "action": "/oriel-users/archive"
+                    }
+                }
+            ]
+        }
+    ]
+}
