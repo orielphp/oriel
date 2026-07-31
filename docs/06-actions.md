@@ -198,9 +198,9 @@ ActionGroup::make([
     ->label('More actions')
 ```
 
-### Grouping items into a section
+### Nesting a group as a submenu
 
-Nesting an `ActionGroup` inside another turns it into a labelled section: its `label()` becomes a heading and a divider fences it off from the surrounding items. A section is a good home for a destructive action, set apart from the everyday ones. Nesting stops there: a section holds actions only, not a further group, and an empty group or section is rejected as you build it.
+Nesting an `ActionGroup` inside another turns it into a submenu: its `label()` names a menu entry that opens its own flyout beside the parent menu. A submenu is a good home for a destructive action, set apart from the everyday ones, and it needs a `label()`, because that label is the only thing its entry has to draw. An empty group is rejected as you build it, at any depth.
 
 <!-- oriel:parity nodes/action-group.json -->
 ```php
@@ -219,9 +219,44 @@ ActionGroup::make([
 ])
 ```
 
-A confirming action inside the menu opens its dialog after the menu closes, so the confirmation is never trapped inside a dropdown that has already dismissed. Cancelling makes no request, and confirming fires the action, the same gate an action has anywhere else.
+Depth is not capped, so a submenu may hold a further submenu. Open one with the mouse, or from the keyboard with Right Arrow (or Enter) on its entry; Left Arrow and Escape close it and return focus to the entry that opened it.
 
-When every action inside a group or section is hidden through `visible()` or `hidden()`, the group leaves the wire instead of rendering an empty trigger, and an emptied section drops its heading and divider while its visible siblings stay.
+### Flattening a group into its parent menu
+
+`dropdown(false)` on a nested group puts its actions directly into the parent menu instead, as a block fenced by dividers. The block carries no heading, so a flattened group takes no `label()` and declaring one is rejected.
+
+<!-- oriel:parity nodes/action-group-flat.json -->
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
+
+ActionGroup::make([
+    Action::make('Send reminder')->action('/oriel-users/remind'),
+    ActionGroup::make([
+        Action::make('Export CSV')->action('/oriel-users/export'),
+        ActionGroup::make([
+            Action::make('Deactivate')
+                ->action('/oriel-users/deactivate')
+                ->color('danger')
+                ->requiresConfirmation(),
+        ])
+            ->label('Danger zone'),
+    ])
+        ->label('More'),
+    ActionGroup::make([
+        Action::make('Archive')->action('/oriel-users/archive'),
+    ])
+        ->dropdown(false),
+])
+```
+
+`dropdown(false)` is only meaningful on a nested group, since a group at the top level has no parent menu to flatten into, and calling it there is rejected.
+
+A confirming action inside the menu opens its dialog after the menu closes, so the confirmation is never trapped inside a dropdown that has already dismissed. Cancelling makes no request, and confirming fires the action, the same gate an action has anywhere else. This holds inside a submenu too.
+
+When every action inside a group is hidden through `visible()` or `hidden()`, the group leaves the wire instead of rendering an empty trigger, and an emptied nested group drops its entry while its visible siblings stay.
+
+> **Changed in ADR-0050.** A bare nested group used to render as a labelled section inside the same menu. It is now a submenu, which is what Filament v5 does with a bare nested group. If you want the old flat look, add `dropdown(false)` and drop the `label()`; the flattened block carries no heading, which is also what v5's own flatten does.
 
 ## Deferring the label, URL, or operation with a closure
 

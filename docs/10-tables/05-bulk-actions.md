@@ -152,6 +152,29 @@ public function deactivate(Request $request)
 
 A non-whitelisted filter parameter or an undeclared option value on the ride-along is ignored by the resolution, the same whitelist the rendered table applies, so it cannot widen or narrow the set. The exclude keys are applied as a `whereKeyNot`, which can only shrink the set, so a fabricated one excludes nothing and needs no existence check.
 
+### Resolving both modes in one call
+
+The branch above is the shape a large action wants, because it streams. When the selection is a modest size, `selectedKeys(Request $request): array` answers the whole question in one call and handles both modes for you:
+
+```php
+public function deactivate(Request $request)
+{
+    $keys = UsersTable::make()->selectedKeys($request);
+
+    User::whereKey($keys)->each->deactivate();
+
+    return back();
+}
+```
+
+Prefer it over resolving the two modes yourself, because the two are easy to hold to different standards. In `all` mode the keys come from `matchingKeys()`, so they are already gated by the search, the filters and `checkIfRecordIsSelectableUsing()`. In `explicit` mode the posted list is a claim the client makes, and validating it with `exists:` proves only that those rows exist. It does not prove they match what the reader was looking at, nor that the reader had a checkbox to tick for them. `selectedKeys()` holds an explicit list to the same four gates as an `all`-mode one, returns the keys in the order they were claimed with duplicates dropped, and reads a missing or unrecognised `mode` as `explicit`, which is the narrower answer.
+
+It reads the envelope through `input()`, so the same call serves a bulk action's POST body and the prefill GET below.
+
+One exception is deliberate: on a table that declares `deselectAllRecordsWhenFiltered(false)`, the reader's selection is meant to survive a filter change, so the search and filter gates are skipped and only existence and selectability apply. Re-gating there would resolve a handful of keys for a banner honestly counting many more. Filament v5 makes the same choice at the same place.
+
+You still validate the payload. `selectedKeys()` decides which records are selected; it does not decide whether the request is well formed or whether this user may act on them.
+
 ## Collecting input with a bulk form modal
 
 A bulk action can open a form modal to collect input before it runs, the same modal action mode a row or toolbar action uses. Give the bulk action a `schema()` of fields alongside its `action()`, and selecting it opens the modal instead of firing straight away.
@@ -198,7 +221,48 @@ public function changeRole(Request $request)
 }
 ```
 
-A validation failure keeps the modal open with its errors, exactly as a single record form modal does, and a success closes the modal and leaves the selection in place, so a reader can run another action on the same rows. Selection aware prefill, where the form opens pre-filled from the selected records, is not offered yet: the modal opens on the schema's defaults. See [ADR-0026](../adr/0026-bulk-form-modals.md) for the decision record.
+A validation failure keeps the modal open with its errors, exactly as a single record form modal does, and a success closes the modal and leaves the selection in place, so a reader can run another action on the same rows.
+
+### Prefilling the form from the selection
+
+By default the modal opens on the schema's defaults with no round trip. Add `prefill()` and it opens on values read from the selected records instead, the same opt-in marker a row action uses:
+
+```php
+use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+BulkAction::make('Change role')
+    ->action('/members/change-role')
+    ->modalHeading('Change role')
+    ->modalDescription('Change the role of the :count selected members.')
+    ->prefill('/members/change-role/prefill')
+    ->schema([
+        Select::make('role')->label('Role')->options(['member' => 'Member', 'admin' => 'Admin']),
+    ])
+```
+
+The client fetches that URL with a GET before the modal opens, carrying the selection envelope in the query string (`mode=explicit` with one `records[]` per key, or `mode=all` with one `deselected[]` per exception) alongside the table's own search and filter parameters. So the endpoint receives exactly what a bulk POST receives, and resolves it the same way:
+
+```php
+public function changeRolePrefill(Request $request)
+{
+    $keys = UsersTable::make()->selectedKeys($request);
+
+    $roles = User::whereKey($keys)->distinct()->pluck('role');
+
+    // One shared value is worth prefilling. Several are not, so the key is
+    // omitted and the field opens on its own default.
+    return response()->json($roles->count() === 1 ? ['role' => $roles->first()] : []);
+}
+```
+
+That last line is the whole contract for records that disagree. Oriel does not merge anything on your behalf: the endpoint decides, and **a key it omits leaves that field at its own default**, which for most fields is empty. So "these records share a value" is expressed by returning the key, and "they do not" by leaving it out. Filament resolves this the same way, by handing your `fillForm()` closure the selected records and no merging rule at all.
+
+Notes on the transport. The bare `prefill()` marker fetches the action's own URL, so a single route can serve both the GET and the POST if it content-negotiates; a string, as above, fetches that URL instead. In `all` mode the request stays small however many rows are selected, because the selection is described by its exceptions. In `explicit` mode the URL grows with the list, and a selection large enough to exceed what your server accepts gets rejected, which the modal reports as an ordinary failed prefill rather than opening on stale values.
+
+Since the modal opens on values the server chose, `keepOpen()` on a prefilled bulk action returns the form to those values after each successful submit rather than emptying it.
+
+See [ADR-0026](../adr/0026-bulk-form-modals.md) and [ADR-0050](../adr/0050-bulk-prefill-and-action-group-submenus.md) for the decision records.
 
 ## Plain actions and the create modal
 
