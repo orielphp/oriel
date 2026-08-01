@@ -50,9 +50,14 @@ final class Filter extends BaseFilter
         return $this->queryCallback !== null;
     }
 
-    public function parseValue(string $raw): mixed
+    protected function supportsSchema(): bool
     {
-        return $raw === '1' ? true : null;
+        return true;
+    }
+
+    protected function parseTypedState(array $raw): mixed
+    {
+        return ($raw['isActive'] ?? null) === '1' ? true : null;
     }
 
     public function defaultValue(): mixed
@@ -60,9 +65,43 @@ final class Filter extends BaseFilter
         return $this->default === true ? true : null;
     }
 
+    protected function typedWireValue(mixed $applied): array
+    {
+        return $applied === true ? ['isActive' => '1'] : [];
+    }
+
+    /**
+     * A schema filter's application runs whenever the filter is declared, with
+     * whatever field state survived the whitelist, which is v5's reading:
+     * `apply()` gates on `$data['isActive'] ?? true` and a custom schema supplies
+     * no `isActive`, so the closure runs and guards its own blanks
+     * (`packages/tables/src/Filters/Concerns/InteractsWithTableQuery.php:19-40`,
+     * v5.7.5). That is strictly more expressive than gating it, and it is what
+     * makes "when from is blank, use a default range" writable.
+     */
+    public function appliesWhenAbsent(): bool
+    {
+        return $this->hasSchema();
+    }
+
     public function apply(Builder $query, mixed $value): Builder
     {
-        if ($value !== true || $this->queryCallback === null) {
+        if ($this->queryCallback === null) {
+            return $query;
+        }
+
+        if ($this->hasSchema()) {
+            /** @var array<string, mixed> $data */
+            $data = is_array($value) ? $value : [];
+
+            return $this->evaluateBuilder($this->queryCallback, [
+                'query' => $query,
+                'data' => $data,
+                'state' => $data,
+            ], $query, sprintf('query() filter "%s"', $this->name));
+        }
+
+        if ($value !== true) {
             return $query;
         }
 
@@ -95,6 +134,13 @@ final class Filter extends BaseFilter
 
         if ($this->toggle) {
             $wire['toggle'] = true;
+        }
+
+        // A schema replaces the built-in control, so the type discriminator stays
+        // `base` and the client branches on the schema's presence: the filter is
+        // still a base filter whose application is a closure (ADR-0051 D1).
+        if ($this->hasSchema()) {
+            $wire['schema'] = $this->schemaNodes();
         }
 
         return $this->withDefaultMarker($wire);

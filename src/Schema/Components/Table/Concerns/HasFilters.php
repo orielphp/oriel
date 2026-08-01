@@ -149,14 +149,6 @@ trait HasFilters
         if ($filter->hasRelationship() && $filter->hasDeclaredOptions()) {
             throw new InvalidArgumentException(sprintf('The filter "%s" takes either relationship() or options(), never both.', $filter->name()));
         }
-
-        if ($filter->isMultiple()) {
-            foreach ($filter->optionValues() as $value) {
-                if (str_contains($value, ',')) {
-                    throw new InvalidArgumentException(sprintf('The filter "%s" is multiple(), so its option values cannot contain a comma; "%s" does. The comma is reserved by the URL convention.', $filter->name(), $value));
-                }
-            }
-        }
     }
 
     /**
@@ -182,11 +174,21 @@ trait HasFilters
 
     /**
      * The applied filter values, keyed by filter name. A `filter[key]` parameter
-     * is honored only when the key names a declared filter and the value passes
-     * that filter's own vocabulary (ADR-0012 D3, ADR-0030 D2): both whitelists
-     * live here, and anything else is dropped rather than passed to the query.
+     * is honored only when the key names a declared filter and its FIELD-KEYED
+     * state passes that filter's own vocabulary (ADR-0012 D3, ADR-0030 D2,
+     * reshaped by ADR-0051 D1): both whitelists live here, and anything else is
+     * dropped rather than passed to the query.
+     *
      * Absence falls back to the filter's default; a present-but-empty parameter
-     * reads as explicitly cleared and overrides it (the explicit-clear dialect).
+     * (`filter[key]=`, a string rather than an array) reads as explicitly cleared
+     * and overrides it. Explicit-clear stays at the FILTER level rather than
+     * moving onto a field, because an empty array has no URL form (ADR-0051 D4a).
+     *
+     * A pre-ADR-0051 scalar parameter (`filter[status]=active`) is not an array,
+     * so it is dropped and the filter falls back to its default. That is the
+     * BREAKING cost the maintainer elected: an old bookmark stops applying its
+     * filter rather than applying a wrong one, and the ADR-0011 D3 boundary
+     * dropping what it cannot whitelist is the same reading as always.
      *
      * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
      * @return array<string, mixed>
@@ -210,7 +212,7 @@ trait HasFilters
                 continue;
             }
 
-            $value = is_string($parameter) ? $filter->parseValue($parameter) : null;
+            $value = is_array($parameter) ? $filter->parseState($parameter) : null;
             $value ??= $filter->defaultValue();
 
             if ($value !== null) {
