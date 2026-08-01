@@ -50,7 +50,7 @@ it('accepts a query closure that returns nothing and mutates in place', function
             $query->where('name', 'kept');
         })]);
 
-    $sql = $table->filteredQuery(Request::create('/t?filter[active]=1'))->toSql();
+    $sql = $table->filteredQuery(Request::create('/t?filter[active][isActive]=1'))->toSql();
 
     // The mutation landed even though the closure returned null, which is the
     // whole reason the fallback exists.
@@ -63,7 +63,7 @@ it('refuses a query closure that returns the wrong type instead of silently igno
         ->columns([TextColumn::make('name')])
         ->filters([Filter::make('active')->query(fn (): string => 'oops')]);
 
-    expect(fn () => $table->filteredQuery(Request::create('/t?filter[active]=1')))
+    expect(fn () => $table->filteredQuery(Request::create('/t?filter[active][isActive]=1')))
         ->toThrow(InvalidArgumentException::class, 'must return an Eloquent builder or nothing');
 });
 

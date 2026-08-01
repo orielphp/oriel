@@ -77,7 +77,7 @@ function summariesOf(Table $table, Request $request = new Request): array
 
 it('narrows every summary by the same search and filters the rows are narrowed by', function () {
     $unfiltered = summariesOf(summaryQueryTable());
-    $filtered = summariesOf(summaryQueryTable(), new Request(['filter' => ['status' => 'active']]));
+    $filtered = summariesOf(summaryQueryTable(), new Request(['filter' => ['status' => ['value' => 'active']]]));
 
     // Sum over every row is 24,000; over the two active rows it is 15,600.
     expect($unfiltered[0]['values']['budget'])->toBe('24,000')
@@ -100,7 +100,7 @@ it('narrows a summary by the search term, not only by a filter', function () {
 
 it('derives a summary from filteredQuery, so a filter reaches it with no second applier', function () {
     $table = summaryQueryTable();
-    $request = new Request(['filter' => ['status' => 'done']]);
+    $request = new Request(['filter' => ['status' => ['value' => 'done']]]);
 
     // The rows and the summary must agree, because they come from one builder.
     app()->instance('request', $request);

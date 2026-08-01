@@ -116,26 +116,26 @@ it('groups the search OR set in SQL rather than chaining it onto the caller', fu
 });
 
 it('keeps an applied filter inside the base query constraint', function () {
-    expect(scopedNames(scopedTable(1), ['filter' => ['status' => 'active']]))->toBe(['Ada Lovelace']);
+    expect(scopedNames(scopedTable(1), ['filter' => ['status' => ['value' => 'active']]]))->toBe(['Ada Lovelace']);
 
     // Positive control: the same filter reaches the other tenant's active row
     // once the scope is removed, so the filter is narrowing rather than failing.
-    expect(scopedNames(scopedTable(null), ['filter' => ['status' => 'active']]))
+    expect(scopedNames(scopedTable(null), ['filter' => ['status' => ['value' => 'active']]]))
         ->toBe(['Ada Lovelace', 'Adamant Ltd']);
 
     // A ternary maps to whereNull/whereNotNull, one clause each, which cannot
     // widen a constrained query either.
-    expect(scopedNames(scopedTable(1), ['filter' => ['archived' => '1']]))->toBe(['Grace Hopper']);
-    expect(scopedNames(scopedTable(null), ['filter' => ['archived' => '1']]))
+    expect(scopedNames(scopedTable(1), ['filter' => ['archived' => ['value' => '1']]]))->toBe(['Grace Hopper']);
+    expect(scopedNames(scopedTable(null), ['filter' => ['archived' => ['value' => '1']]]))
         ->toBe(['Grace Hopper', 'Ada Byron']);
 });
 
 it('keeps a search and a filter together inside the base query constraint', function () {
-    expect(scopedNames(scopedTable(1), ['search' => 'Ada', 'filter' => ['status' => 'active']]))
+    expect(scopedNames(scopedTable(1), ['search' => 'Ada', 'filter' => ['status' => ['value' => 'active']]]))
         ->toBe(['Ada Lovelace']);
 
     // Positive control: the pair matches more than one row when the scope allows.
-    expect(scopedNames(scopedTable(null), ['search' => 'Ada', 'filter' => ['status' => 'active']]))
+    expect(scopedNames(scopedTable(null), ['search' => 'Ada', 'filter' => ['status' => ['value' => 'active']]]))
         ->toBe(['Ada Lovelace', 'Adamant Ltd']);
 });
 
@@ -150,7 +150,7 @@ it('keeps the mode=all resolution inside the base query constraint', function ()
     // Positive control: the same call reaches the other rows unscoped.
     expect(scopedTable(null)->matchingKeys($request))->toBe(['1', '3', '4']);
 
-    $filtered = Request::create('/rows', 'GET', ['filter' => ['status' => 'active']]);
+    $filtered = Request::create('/rows', 'GET', ['filter' => ['status' => ['value' => 'active']]]);
 
     expect(scopedTable(1)->matchingKeys($filtered))->toBe(['1'])
         ->and(scopedTable(null)->matchingKeys($filtered))->toBe(['1', '3']);
@@ -171,8 +171,8 @@ it('keeps a multiple() filter inside the base query constraint', function () {
                 ->options(['active' => 'Active', 'archived' => 'Archived']),
         ]);
 
-    expect(scopedNames($table(1), ['filter' => ['status' => 'active,archived']]))
+    expect(scopedNames($table(1), ['filter' => ['status' => ['values' => ['active', 'archived']]]]))
         ->toBe(['Ada Lovelace', 'Grace Hopper'])
-        ->and(scopedNames($table(null), ['filter' => ['status' => 'active,archived']]))
+        ->and(scopedNames($table(null), ['filter' => ['status' => ['values' => ['active', 'archived']]]]))
         ->toBe(['Ada Lovelace', 'Grace Hopper', 'Adamant Ltd', 'Ada Byron']);
 });

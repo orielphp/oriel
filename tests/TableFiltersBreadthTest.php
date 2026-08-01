@@ -97,30 +97,30 @@ function breadthNames(Table $table, string $query): array
 it('applies a multiple select as whereIn over the comma convention', function () {
     $table = breadthTable([SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member', 'editor' => 'Editor'])->multiple()]);
 
-    expect(breadthNames($table, 'filter[role]=admin,editor'))->toBe(['Ada', 'Adele']);
+    expect(breadthNames($table, 'filter[role][values][]=admin&filter[role][values][]=editor'))->toBe(['Ada', 'Adele']);
 });
 
 it('drops unknown members and applies the valid remainder', function () {
     $table = breadthTable([SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member'])->multiple()]);
 
-    expect(breadthNames($table, 'filter[role]=admin,superuser'))->toBe(['Ada']);
+    expect(breadthNames($table, 'filter[role][values][]=admin&filter[role][values][]=superuser'))->toBe(['Ada']);
 });
 
 it('reads an all-unknown multiple value as absent', function () {
     $table = breadthTable([SelectFilter::make('role')->options(['admin' => 'Admin'])->multiple()]);
 
-    expect(breadthNames($table, 'filter[role]=superuser,hacker'))->toHaveCount(4);
+    expect(breadthNames($table, 'filter[role][values][]=superuser&filter[role][values][]=hacker'))->toHaveCount(4);
 });
 
 it('serializes the multiple wire shape with the applied value list', function () {
-    $request = Request::create('/users?filter[role]=admin,member');
+    $request = Request::create('/users?filter[role][values][]=admin&filter[role][values][]=member');
     app()->instance('request', $request);
 
     $node = breadthTable([SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member'])->multiple()])->toNode();
 
     expect($node['props']['filters'][0])
         ->toHaveKey('multiple', true)
-        ->toHaveKey('value', ['admin', 'member']);
+        ->toHaveKey('value', ['values' => ['admin', 'member']]);
 });
 
 // D3: ternary
@@ -128,32 +128,32 @@ it('serializes the multiple wire shape with the applied value list', function ()
 it('applies a ternary on a boolean column through both verdicts', function () {
     $table = fn () => breadthTable([TernaryFilter::make('active')]);
 
-    expect(breadthNames($table(), 'filter[active]=1'))->toBe(['Ada', 'Grace'])
-        ->and(breadthNames($table(), 'filter[active]=0'))->toBe(['Katherine', 'Adele'])
+    expect(breadthNames($table(), 'filter[active][value]=1'))->toBe(['Ada', 'Grace'])
+        ->and(breadthNames($table(), 'filter[active][value]=0'))->toBe(['Katherine', 'Adele'])
         ->and(breadthNames($table(), ''))->toHaveCount(4);
 });
 
 it('applies a nullable ternary as whereNotNull and whereNull', function () {
     $table = fn () => breadthTable([TernaryFilter::make('verified')->attribute('email_verified_at')->nullable()]);
 
-    expect(breadthNames($table(), 'filter[verified]=1'))->toBe(['Ada', 'Katherine'])
-        ->and(breadthNames($table(), 'filter[verified]=0'))->toBe(['Grace', 'Adele']);
+    expect(breadthNames($table(), 'filter[verified][value]=1'))->toBe(['Ada', 'Katherine'])
+        ->and(breadthNames($table(), 'filter[verified][value]=0'))->toBe(['Grace', 'Adele']);
 });
 
 it('ignores an out-of-vocabulary ternary token', function () {
     $table = breadthTable([TernaryFilter::make('active')]);
 
-    expect(breadthNames($table, 'filter[active]=yes'))->toHaveCount(4);
+    expect(breadthNames($table, 'filter[active][value]=yes'))->toHaveCount(4);
 });
 
 it('never swallows the falsy ternary zero', function () {
     // empty('0') is true in PHP; the resolution must not consult truthiness.
-    $request = Request::create('/users?filter[active]=0');
+    $request = Request::create('/users?filter[active][value]=0');
     app()->instance('request', $request);
 
     $node = breadthTable([TernaryFilter::make('active')])->toNode();
 
-    expect($node['props']['filters'][0]['value'])->toBe('0')
+    expect($node['props']['filters'][0]['value'])->toBe(['value' => '0'])
         ->and(array_column($node['props']['rows'], 'name'))->toBe(['Katherine', 'Adele']);
 });
 
@@ -182,8 +182,8 @@ it('routes custom queries through the three branches with the v5 injections', fu
         ]);
     };
 
-    expect(breadthNames($table(), 'filter[verified]=1'))->toBe(['Ada', 'Katherine'])
-        ->and(breadthNames($table(), 'filter[verified]=0'))->toBe(['Grace', 'Adele'])
+    expect(breadthNames($table(), 'filter[verified][value]=1'))->toBe(['Ada', 'Katherine'])
+        ->and(breadthNames($table(), 'filter[verified][value]=0'))->toBe(['Grace', 'Adele'])
         ->and(breadthNames($table(), ''))->toHaveCount(4)
         ->and($seen)->toBe([
             ['true', ['value' => true]],
@@ -198,9 +198,9 @@ it('applies a base filter query closure only on the literal activation token', f
     $filter = fn () => Filter::make('verified_only')
         ->query(fn (Builder $query) => $query->whereNotNull('email_verified_at'));
 
-    expect(breadthNames(breadthTable([$filter()]), 'filter[verified_only]=1'))->toBe(['Ada', 'Katherine'])
-        ->and(breadthNames(breadthTable([$filter()]), 'filter[verified_only]=true'))->toHaveCount(4)
-        ->and(breadthNames(breadthTable([$filter()]), 'filter[verified_only]=0'))->toHaveCount(4);
+    expect(breadthNames(breadthTable([$filter()]), 'filter[verified_only][isActive]=1'))->toBe(['Ada', 'Katherine'])
+        ->and(breadthNames(breadthTable([$filter()]), 'filter[verified_only][isActive]=true'))->toHaveCount(4)
+        ->and(breadthNames(breadthTable([$filter()]), 'filter[verified_only][isActive]=0'))->toHaveCount(4);
 });
 
 it('injects query, data, and state into the base filter closure', function () {
@@ -214,7 +214,7 @@ it('injects query, data, and state into the base filter closure', function () {
         }),
     ]);
 
-    breadthNames($table, 'filter[recent]=1');
+    breadthNames($table, 'filter[recent][isActive]=1');
 
     expect($seen)->toBe([['isActive' => true], ['isActive' => true]]);
 });
@@ -225,9 +225,14 @@ it('rejects a base filter without a query closure', function () {
     breadthTable([Filter::make('recent')]);
 })->throws(InvalidArgumentException::class, 'requires a query() closure');
 
-it('rejects a multiple select whose option values contain a comma', function () {
-    breadthTable([SelectFilter::make('tags')->options(['a,b' => 'A and B'])->multiple()]);
-})->throws(InvalidArgumentException::class, 'cannot contain a comma');
+it('allows a comma option value on a multiple select now that the URL rides a real bracketed array', function () {
+    // ADR-0051 D4a retired the comma-joined `values` convention in favour of a
+    // real bracketed array, so the guard that rejected a comma inside an
+    // option value (reserved punctuation under the old convention) is gone
+    // with it: a comma is an ordinary character in an option value now, on a
+    // multiple select exactly as it already was on a single one below.
+    expect(breadthTable([SelectFilter::make('tags')->options(['a,b' => 'A and B'])->multiple()]))->toBeInstanceOf(Table::class);
+});
 
 it('allows a comma option value on a single select', function () {
     expect(breadthTable([SelectFilter::make('tags')->options(['a,b' => 'A and B'])]))->toBeInstanceOf(Table::class);
@@ -244,7 +249,7 @@ it('rejects an empty relationship name', function () {
 // D4: relationship
 
 it('resolves relationship options at serialization and applies as whereHas', function () {
-    $request = Request::create('/users?filter[team]=1');
+    $request = Request::create('/users?filter[team][value]=1');
     app()->instance('request', $request);
 
     $node = breadthTable([SelectFilter::make('team')->relationship('team', 'name')])->toNode();
@@ -259,7 +264,7 @@ it('resolves relationship options at serialization and applies as whereHas', fun
 it('applies a multiple relationship filter as whereHas whereIn', function () {
     $table = breadthTable([SelectFilter::make('team')->relationship('team', 'name')->multiple()]);
 
-    expect(breadthNames($table, 'filter[team]=1,2'))->toBe(['Ada', 'Grace', 'Adele']);
+    expect(breadthNames($table, 'filter[team][values][]=1&filter[team][values][]=2'))->toBe(['Ada', 'Grace', 'Adele']);
 });
 
 it('threads modifyQueryUsing into the options and the application', function () {
@@ -273,7 +278,7 @@ it('threads modifyQueryUsing into the options and the application', function () 
     $node = $table()->toNode();
 
     expect($node['props']['filters'][0]['options'])->toBe([['value' => '1', 'label' => 'Platform']])
-        ->and(breadthNames($table(), 'filter[team]=2'))->toHaveCount(4);
+        ->and(breadthNames($table(), 'filter[team][value]=2'))->toHaveCount(4);
 });
 
 it('rejects a relationship filter on a records table at resolution', function () {
@@ -310,7 +315,7 @@ it('marks a defaulted filter on the wire and serializes its applied default', fu
 
     expect($node['props']['filters'][0])
         ->toHaveKey('hasDefault', true)
-        ->toHaveKey('value', 'admin');
+        ->toHaveKey('value', ['value' => 'admin']);
 });
 
 it('drops a default that fails the option whitelist', function () {
@@ -365,9 +370,9 @@ it('matches multiple and ternary filters in memory on the array path', function 
             ['_key' => '3', 'name' => 'Adele', 'role' => 'editor', 'email_verified_at' => '2026-01-02'],
         ]);
 
-    expect($table->matchingKeys(Request::create('/static?filter[role]=admin,member')))->toBe(['1', '2'])
-        ->and($table->matchingKeys(Request::create('/static?filter[role]=admin,member&filter[verified]=1')))->toBe(['1'])
-        ->and($table->matchingKeys(Request::create('/static?filter[verified]=0')))->toBe(['2']);
+    expect($table->matchingKeys(Request::create('/static?filter[role][values][]=admin&filter[role][values][]=member')))->toBe(['1', '2'])
+        ->and($table->matchingKeys(Request::create('/static?filter[role][values][]=admin&filter[role][values][]=member&filter[verified][value]=1')))->toBe(['1'])
+        ->and($table->matchingKeys(Request::create('/static?filter[verified][value]=0')))->toBe(['2']);
 });
 
 it('throws loudly when an array table resolves a closure-backed filter in memory', function () {
@@ -381,7 +386,7 @@ it('throws loudly when an array table resolves a closure-backed filter in memory
 // ADR-0022: render == resolution
 
 it('keeps the serialized active set and the resolved set in agreement', function () {
-    $request = Request::create('/users?filter[role]=admin,superuser&filter[active]=1&filter[bogus]=x');
+    $request = Request::create('/users?filter[role][values][]=admin&filter[role][values][]=superuser&filter[active][value]=1&filter[bogus]=x');
     app()->instance('request', $request);
 
     $table = fn () => breadthTable([
@@ -393,6 +398,6 @@ it('keeps the serialized active set and the resolved set in agreement', function
     $rendered = array_column($node['props']['rows'], '_key');
 
     expect($table()->matchingKeys($request))->toBe($rendered)
-        ->and($node['props']['filters'][0]['value'])->toBe(['admin'])
-        ->and($node['props']['filters'][1]['value'])->toBe('1');
+        ->and($node['props']['filters'][0]['value'])->toBe(['values' => ['admin']])
+        ->and($node['props']['filters'][1]['value'])->toBe(['value' => '1']);
 });

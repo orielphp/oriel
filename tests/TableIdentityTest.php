@@ -88,14 +88,14 @@ function appliedStatus(array $props): mixed
 it('reads bare parameters when no identity is declared', function () {
     $props = identityProps(
         identityTable(null),
-        Request::create('/tasks?sort=-title&page=2&per_page=3&search=a&filter[status]=open'),
+        Request::create('/tasks?sort=-title&page=2&per_page=3&search=a&filter[status][value]=open'),
     );
 
     expect($props)->not->toHaveKey('queryStringIdentifier')
         ->and($props['sort'])->toBe(['column' => 'title', 'direction' => 'desc'])
         ->and($props['pagination']['perPage'])->toBe(3)
         ->and($props['search']['value'])->toBe('a')
-        ->and(appliedStatus($props))->toBe('open');
+        ->and(appliedStatus($props))->toBe(['value' => 'open']);
 });
 
 it('ignores the namespaced parameters of another table when it has no identity', function () {
@@ -122,13 +122,13 @@ it('reads every parameter family from under its own namespace', function () {
     // these filters have already shrunk to one page.
     $props = identityProps(
         identityTable('tasks'),
-        Request::create('/p?tasks[sort]=-title&tasks[per_page]=3&tasks[search]=a&tasks[filter][status]=open'),
+        Request::create('/p?tasks[sort]=-title&tasks[per_page]=3&tasks[search]=a&tasks[filter][status][value]=open'),
     );
 
     expect($props['sort'])->toBe(['column' => 'title', 'direction' => 'desc'])
         ->and($props['pagination']['perPage'])->toBe(3)
         ->and($props['search']['value'])->toBe('a')
-        ->and(appliedStatus($props))->toBe('open')
+        ->and(appliedStatus($props))->toBe(['value' => 'open'])
         // Both narrowings actually applied: open AND containing "a".
         ->and(array_column($props['rows'], 'title'))->toBe(['Charlie', 'Alpha']);
 });
@@ -147,7 +147,7 @@ it('ignores bare parameters once an identity is declared', function () {
     // one, which is the exact collision the identity exists to prevent.
     $props = identityProps(
         identityTable('tasks'),
-        Request::create('/p?sort=-title&per_page=3&search=a&filter[status]=open'),
+        Request::create('/p?sort=-title&per_page=3&search=a&filter[status][value]=open'),
     );
 
     expect($props)->not->toHaveKey('sort')
@@ -159,7 +159,7 @@ it('ignores bare parameters once an identity is declared', function () {
 // THE INDEPENDENCE PROOF: two tables, one request, two results.
 
 it('resolves two tables independently from one request', function () {
-    $request = Request::create('/p?sort=-title&tasks[sort]=title&tasks[filter][status]=done');
+    $request = Request::create('/p?sort=-title&tasks[sort]=title&tasks[filter][status][value]=done');
 
     $parent = identityProps(identityTable(null), $request);
     $nested = identityProps(identityTable('tasks'), $request);
@@ -167,7 +167,7 @@ it('resolves two tables independently from one request', function () {
     expect($parent['sort'])->toBe(['column' => 'title', 'direction' => 'desc'])
         ->and(appliedStatus($parent))->toBeNull()
         ->and($nested['sort'])->toBe(['column' => 'title', 'direction' => 'asc'])
-        ->and(appliedStatus($nested))->toBe('done')
+        ->and(appliedStatus($nested))->toBe(['value' => 'done'])
         // ...and the row sets actually differ, not merely the resolved state.
         ->and(array_column($parent['rows'], 'title'))->toBe(['Echo', 'Delta'])
         ->and(array_column($nested['rows'], 'title'))->toBe(['Bravo', 'Delta']);
@@ -187,7 +187,7 @@ it('paginates two namespaced tables independently', function () {
 // namespace, or a nested bulk action would act on the parent's filter.
 
 it('resolves filteredQuery and matchingKeys from the table own namespace', function () {
-    $request = Request::create('/p?filter[status]=open&tasks[filter][status]=done');
+    $request = Request::create('/p?filter[status][value]=open&tasks[filter][status][value]=done');
 
     expect(identityTable('tasks')->matchingKeys($request))->toBe(['2', '4'])
         ->and(identityTable(null)->matchingKeys($request))->toBe(['1', '3', '5'])
@@ -197,7 +197,7 @@ it('resolves filteredQuery and matchingKeys from the table own namespace', funct
 it('ignores a foreign namespace in the ride-along', function () {
     // The ADR-0022 D5 boundary, extended: an undeclared namespace on the URL is
     // as inert as an undeclared filter key.
-    $request = Request::create('/p?other[filter][status]=done');
+    $request = Request::create('/p?other[filter][status][value]=done');
 
     expect(identityTable('tasks')->matchingKeys($request))->toBe(['1', '2', '3', '4', '5']);
 });
@@ -231,7 +231,7 @@ it('keeps the whitelist under a namespace', function () {
     // still refused, it is just refused from under the identity.
     $props = identityProps(
         identityTable('tasks'),
-        Request::create('/p?tasks[sort]=status&tasks[filter][status]=hacker'),
+        Request::create('/p?tasks[sort]=status&tasks[filter][status][value]=hacker'),
     );
 
     expect($props)->not->toHaveKey('sort')

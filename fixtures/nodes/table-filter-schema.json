@@ -1,0 +1,92 @@
+{
+    "type": "table",
+    "props": {
+        "id": "schema-filtered",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name"
+            },
+            {
+                "key": "registered",
+                "label": "Registered"
+            }
+        ],
+        "filters": [
+            {
+                "name": "registered",
+                "label": "Registered between",
+                "type": "base",
+                "schema": [
+                    {
+                        "type": "grid",
+                        "children": [
+                            {
+                                "type": "date-picker",
+                                "props": {
+                                    "name": "from",
+                                    "label": "From"
+                                }
+                            },
+                            {
+                                "type": "date-picker",
+                                "props": {
+                                    "name": "to",
+                                    "label": "To"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "name": "verified",
+                "label": "Verified",
+                "type": "ternary",
+                "trueLabel": "Yes",
+                "falseLabel": "No",
+                "placeholder": "Any"
+            }
+        ],
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Ada Lovelace",
+                "registered": "Jan 10, 2026"
+            },
+            {
+                "_key": "2",
+                "name": "Grace Hopper",
+                "registered": "Mar 20, 2026"
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 2,
+            "lastPage": 1,
+            "perPageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "filters": "Filters",
+            "filterAny": "Any",
+            "filtersReset": "Reset filters",
+            "clearFilters": "Clear filters",
+            "removeFilter": "Remove :label filter",
+            "filtersApply": "Apply",
+            "filteredEmptyHeading": "No records match",
+            "filteredEmptyDescription": "No records match your search or filters. Reset them to see every record.",
+            "filteredEmptyReset": "Reset"
+        }
+    }
+}
