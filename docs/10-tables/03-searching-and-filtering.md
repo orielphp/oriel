@@ -62,6 +62,8 @@ Each input travels under its own key, `?column_search[email]=ada`, which compose
 
 Each input is named for its column, so a screen reader reads "Search Email" rather than the bare "Search" Filament gives every one of them.
 
+The row of inputs sits in the table head. Filament puts it in the body instead, as the first row, which makes a row of chrome indistinguishable from a record: a `tbody tr:first-child` selector starts pointing at the inputs, and anything counting rows counts one holding no data. Keeping it in the head means the first row of the body is still the first record.
+
 ### Hidden columns are still searched
 
 Oriel searches every column you declared `searchable()`, whether or not the reader currently has it visible. Filament consults only visible columns, and this is a deliberate divergence rather than an oversight: matching it would mean sending the reader's hidden-column set along with every search request, and column visibility is a personal chrome preference that is deliberately kept out of the URL and off the wire (see [the column manager](06-column-manager.md)).
