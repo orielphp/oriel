@@ -4,27 +4,161 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
+use Oriel\Oriel\Schema\Columns\Column;
 
 /**
- * Global search, derived from the columns (ADR-0012 D2): the search input
- * exists when a column is searchable(), and the term applies as a grouped OR of
- * partial matches across only the searchable columns, the search side of the
- * serializer whitelist (ADR-0012 D3). This concern carries no state; it is
- * fully derived from the declared columns.
+ * Search (ADR-0012 D2, widened by ADR-0051, the search half): the global term,
+ * the per-column ADR-0011 D3 whitelist, and their query and in-memory
+ * appliers. Global search is still derived: it exists when a column is
+ * globally searchable() OR the table declares an extra searchable() target OR
+ * the author forces it with searchable(true|false) (v5's isSearchable()
+ * tri-state, verified live at v5.7.5). Per-column search is a second,
+ * independent affordance (v5's isSearchableByColumn()), gated on any column
+ * declaring searchable(isIndividual: true).
+ *
+ * Composition, verified against v5.7.5's own
+ * `Concerns/CanSearchRecords::applySearchToTableQuery()`: each individual
+ * column search is its own top-level `where()` group (AND with every other
+ * individual search and with the global term); within a group every target
+ * ORs; splitSearchTerms() (default true) makes each whitespace-separated word
+ * its own AND group, with the OR across targets repeated inside it. The group
+ * is what keeps an OR from leaking past a scoped base query's own constraint
+ * (ADR-0038 Q4).
+ *
+ * DIVERGENCE FROM v5, recorded. v5 splits a term with a CSV-aware tokenizer so
+ * a quoted phrase can carry a space; this splits on whitespace only, which is
+ * simpler and covers the ADR's own test vocabulary, at the cost of quoted
+ * phrases. v5 also resolves a RELATION target through its full dotted chain
+ * (`author.department.name`), walking each segment; this resolves only the
+ * LEADING segment as a relation head, matching the ADR's own wording, so a
+ * target naming a second-level relation stays unsupported.
  */
 trait CanSearchRecords
 {
     /**
-     * Whether the table offers a global search, which is derived: the search
-     * input exists when at least one column is marked searchable(), following
-     * Filament, with no separate enabling switch (ADR-0012 D2).
+     * The table-level override (v5's tri-state $isSearchable): true or false
+     * forces the global gate regardless of columns or extra targets; null (no
+     * call) keeps it fully derived, which is every table shipped before
+     * ADR-0051.
+     */
+    private ?bool $isSearchableOverride = null;
+
+    /**
+     * Extra global search targets beyond the declared columns (ADR-0051 D3,
+     * v5's extraSearchableColumns): attribute names, dot paths (a relationship
+     * through whereRelation()/orWhereRelation() when the leading segment is a
+     * real relation, else a JSON path), or closures. Never reaches the wire.
+     *
+     * @var list<string|Closure>
+     */
+    private array $extraSearchTargets = [];
+
+    /**
+     * Replaces the ENTIRE global search pass (ADR-0051 D4, v5's searchUsing()):
+     * a request-time closure receiving `query` and `search`, evaluated instead
+     * of every column and extra target, and never split by
+     * splitSearchTerms() (matching v5, which hands it the raw term). Individual
+     * per-column search is unaffected; it is a separate pass.
+     */
+    private ?Closure $searchUsing = null;
+
+    /**
+     * Whether a term (global or individual) is split on whitespace into its
+     * own AND group per word (ADR-0051 D5, v5's splitSearchTerms(), default
+     * true).
+     */
+    private bool $splitSearchTerms = true;
+
+    /**
+     * Sets or overrides the table's GLOBAL search gate and its extra targets
+     * (ADR-0051 D3, v5's Table::searchable()). `true` (the default) or `false`
+     * forces the gate regardless of what the columns say; an array of extra
+     * targets both forces it on and adds to the vocabulary every globally
+     * searchable column already contributes. This is additive to, not a
+     * replacement for, each column's own searchable() (ADR-0012 D2): dropping
+     * this call keeps the gate fully derived, exactly as before ADR-0051.
+     *
+     * @param  bool|array<string|Closure>  $condition
+     */
+    public function searchable(bool|array $condition = true): static
+    {
+        if ($condition === true) {
+            $this->isSearchableOverride = true;
+
+            return $this;
+        }
+
+        if ($condition === false) {
+            $this->isSearchableOverride = false;
+            $this->extraSearchTargets = [];
+
+            return $this;
+        }
+
+        foreach ($condition as $target) {
+            if ($target === '') {
+                throw new InvalidArgumentException('A table\'s searchable() extra target cannot be an empty string.');
+            }
+        }
+
+        $this->isSearchableOverride = true;
+        $this->extraSearchTargets = array_values($condition);
+
+        return $this;
+    }
+
+    /**
+     * Replaces the whole global search pass with a request-time closure
+     * (ADR-0051 D4, v5's searchUsing()). Pass null to clear a previously set
+     * one.
+     */
+    public function searchUsing(?Closure $callback): static
+    {
+        $this->searchUsing = $callback;
+
+        return $this;
+    }
+
+    /**
+     * Splits a term on whitespace into its own AND group per word (ADR-0051
+     * D5, v5's splitSearchTerms(), default true). Applies to the global term
+     * and to every individual column search alike; searchUsing() bypasses it
+     * entirely, matching v5.
+     */
+    public function splitSearchTerms(bool $condition = true): static
+    {
+        $this->splitSearchTerms = $condition;
+
+        return $this;
+    }
+
+    private function shouldSplitSearchTerms(): bool
+    {
+        return $this->splitSearchTerms;
+    }
+
+    /**
+     * Whether the table offers a GLOBAL search input: the override when the
+     * author set one, else derived from any globally searchable() column or
+     * any extra target (ADR-0012 D2, widened by ADR-0051 D1/D3). A column that
+     * is searchable(isGlobal: false) (individual only) never reaches this.
      */
     private function hasSearchableColumn(): bool
     {
+        if ($this->isSearchableOverride !== null) {
+            return $this->isSearchableOverride;
+        }
+
+        if ($this->extraSearchTargets !== []) {
+            return true;
+        }
+
         foreach ($this->flatColumns as $column) {
-            if ($column->searchable) {
+            if ($column->isGloballySearchable()) {
                 return true;
             }
         }
@@ -33,8 +167,11 @@ trait CanSearchRecords
     }
 
     /**
-     * The trimmed search term from the request, or null when it is absent or
-     * blank. Only query() reaches this; records() never consults the request.
+     * The trimmed global search term from the request, or null when it is
+     * absent or blank. Only query() reaches this for RENDERING; records()
+     * stays request blind there (ADR-0011 D2). Both reach it through the
+     * ADR-0022 D2 resolution path (matchingKeys()), which is what a bulk
+     * action's select-all re-resolves against.
      *
      * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
      */
@@ -52,64 +189,397 @@ trait CanSearchRecords
     }
 
     /**
-     * Applies the global search as a grouped OR of partial matches, but only
-     * across columns marked searchable() (ADR-0012 D2 and D3). A column that is
-     * not searchable is never consulted, which is the search side of the
-     * serializer whitelist. The group keeps the OR from leaking past any sort or
-     * pagination scope already on the builder. The (mutated) builder is returned
-     * so rendering and the ADR-0022 resolution API share one applier without a
-     * by-reference parameter.
+     * The applied per-column search terms, keyed by column key (ADR-0051 D6):
+     * the ADR-0011 D3 whitelist for `column_search[key]=term`, exactly as
+     * HasFilters::resolveFilters() whitelists `filter[key]`. Only a DECLARED,
+     * individually searchable column key carrying a non-blank string term
+     * survives; anything else (an undeclared key, a column that is not
+     * individually searchable, a non-string value) is dropped rather than
+     * thrown, because this reads client-supplied input.
      *
-     * @param  Builder<covariant Model>  $query
-     * @return Builder<covariant Model>
+     * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
+     * @return array<string, string>
      */
-    private function applySearch(Builder $query, ?string $term): Builder
+    private function resolveColumnSearches(array $state): array
     {
-        if ($term === null) {
-            return $query;
+        $raw = $state['column_search'] ?? null;
+
+        if (! is_array($raw)) {
+            return [];
         }
 
-        $columns = $this->searchableColumnKeys();
+        $applied = [];
 
-        if ($columns === []) {
-            return $query;
-        }
-
-        return $query->where(function (Builder $builder) use ($columns, $term): void {
-            foreach ($columns as $column) {
-                // A dot-path key compiles to the arrow form here (the ADR-0035
-                // amendment, DB2), so a searchable JSON path reaches
-                // json_extract rather than a two-part column name.
-                $builder->orWhere($this->qualifyPathForQuery($column), 'like', '%'.$term.'%');
+        foreach ($raw as $key => $value) {
+            if (! is_string($key) || ! is_string($value)) {
+                continue;
             }
-        });
+
+            $term = trim($value);
+
+            if ($term === '') {
+                continue;
+            }
+
+            if ($this->findIndividuallySearchableColumn($key) === null) {
+                continue;
+            }
+
+            $applied[$key] = $term;
+        }
+
+        return $applied;
+    }
+
+    private function findIndividuallySearchableColumn(string $key): ?Column
+    {
+        foreach ($this->flatColumns as $column) {
+            if ($column->key === $key && $column->isIndividuallySearchable()) {
+                return $column;
+            }
+        }
+
+        return null;
     }
 
     /**
-     * The in-memory twin of applySearch for a records() array source (ADR-0022
-     * D2): a row matches when any searchable column value contains the term,
-     * case insensitively, matching the SQL LIKE. A blank term or no searchable
-     * column does not constrain, exactly as the query path returns the builder
-     * unchanged.
+     * Applies every individual column search first, then the global term,
+     * each its own AND-ed group (ADR-0051, verified composition order against
+     * v5.7.5's applySearchToTableQuery()). The group keeps every OR inside it
+     * from leaking past whatever scope the base query already carries
+     * (ADR-0038 Q4). The (mutated) builder is returned so rendering and the
+     * ADR-0022 resolution API share one applier without a by-reference
+     * parameter.
+     *
+     * @param  Builder<covariant Model>  $query
+     * @param  array<string, string>  $columnSearches  Already whitelisted by resolveColumnSearches().
+     * @return Builder<covariant Model>
+     */
+    private function applySearch(Builder $query, ?string $term, array $columnSearches): Builder
+    {
+        foreach ($columnSearches as $key => $columnTerm) {
+            $column = $this->findIndividuallySearchableColumn($key);
+
+            if ($column === null) {
+                continue;
+            }
+
+            foreach ($this->splitSearchWords($columnTerm) as $word) {
+                $query = $query->where(function (Builder $builder) use ($column, $word): void {
+                    $this->applyColumnSearchGroup($builder, $column, $word);
+                });
+            }
+        }
+
+        if ($term === null) {
+            return $query;
+        }
+
+        if ($this->searchUsing !== null) {
+            return $this->evaluateBuilder($this->searchUsing, [
+                'query' => $query,
+                'search' => $term,
+            ], $query, 'searchUsing()');
+        }
+
+        foreach ($this->splitSearchWords($term) as $word) {
+            $query = $query->where(function (Builder $builder) use ($word): void {
+                $this->applyGlobalSearchGroup($builder, $word);
+            });
+        }
+
+        return $query;
+    }
+
+    /**
+     * One column's contribution to its own individual search group: its own
+     * query() closure alone when declared (fully replacing the default
+     * clause, matching the global pass), else every declared target OR'd.
+     *
+     * @param  Builder<covariant Model>  $query
+     */
+    private function applyColumnSearchGroup(Builder $query, Column $column, string $word): void
+    {
+        if ($column->hasSearchQuery()) {
+            $query->where(fn (Builder $builder): Builder => $this->evaluateBuilder(
+                $column->searchQueryClosure(),
+                ['query' => $builder, 'search' => $word],
+                $builder,
+                sprintf('searchable() query() on column "%s"', $column->key),
+            ));
+
+            return;
+        }
+
+        $isFirst = true;
+        $isDefaultTarget = ! $column->hasExplicitSearchTargets();
+
+        foreach ($column->searchTargets() as $target) {
+            $isFirst = $this->applySearchTarget($query, $target, $word, $isFirst, sprintf('search target on column "%s"', $column->key), $isDefaultTarget);
+        }
+    }
+
+    /**
+     * One word's global search group: every globally searchable column (its
+     * own query() closure, or its targets), then the table's own extra
+     * targets, all OR'd in document order (matching v5's column-loop-then-
+     * extras order).
+     *
+     * @param  Builder<covariant Model>  $query
+     */
+    private function applyGlobalSearchGroup(Builder $query, string $word): void
+    {
+        $isFirst = true;
+
+        foreach ($this->flatColumns as $column) {
+            if (! $column->isGloballySearchable()) {
+                continue;
+            }
+
+            if ($column->hasSearchQuery()) {
+                $clause = $isFirst ? 'where' : 'orWhere';
+
+                $query->{$clause}(fn (Builder $builder): Builder => $this->evaluateBuilder(
+                    $column->searchQueryClosure(),
+                    ['query' => $builder, 'search' => $word],
+                    $builder,
+                    sprintf('searchable() query() on column "%s"', $column->key),
+                ));
+
+                $isFirst = false;
+
+                continue;
+            }
+
+            $isDefaultTarget = ! $column->hasExplicitSearchTargets();
+
+            foreach ($column->searchTargets() as $target) {
+                $isFirst = $this->applySearchTarget($query, $target, $word, $isFirst, sprintf('search target on column "%s"', $column->key), $isDefaultTarget);
+            }
+        }
+
+        foreach ($this->extraSearchTargets as $target) {
+            $isFirst = $this->applySearchTarget($query, $target, $word, $isFirst, "table's searchable() extra target");
+        }
+    }
+
+    /**
+     * One target's contribution to whatever group it is called from: a
+     * closure evaluated as its own clause. A column's own DEFAULT target (its
+     * key, declared through nothing but searchable()) compiles through
+     * qualifyPathForQuery(), the single source of truth a sort already shares,
+     * so jsonPath() and the relation refusal apply identically here (fixes a
+     * gap where this method's own, narrower validation did not know about
+     * jsonPath()). An EXPLICITLY declared target (a column's own array, or a
+     * table's extra target) has no such column to consult: its leading
+     * segment resolves as a relation through whereRelation()/
+     * orWhereRelation() when it names a real one (ADR-0051 D3, v5's
+     * dotted-relation resolution, narrowed here to the leading segment),
+     * otherwise as a JSON path through qualifySearchTarget(). Returns the next
+     * group's $isFirst.
+     *
+     * @param  Builder<covariant Model>  $query
+     */
+    private function applySearchTarget(Builder $query, string|Closure $target, string $word, bool $isFirst, string $context, bool $isDefaultTarget = false): bool
+    {
+        $clause = $isFirst ? 'where' : 'orWhere';
+
+        if ($target instanceof Closure) {
+            $query->{$clause}(fn (Builder $builder): Builder => $this->evaluateBuilder(
+                $target,
+                ['query' => $builder, 'search' => $word],
+                $builder,
+                $context,
+            ));
+
+            return false;
+        }
+
+        if ($isDefaultTarget) {
+            $query->{$clause}($this->qualifyPathForQuery($target), 'like', '%'.$word.'%');
+
+            return false;
+        }
+
+        $model = $this->query?->getModel();
+        $head = str_contains($target, '.') ? strtok($target, '.') : null;
+
+        if ($head !== null && $model?->isRelation($head) === true) {
+            $relationClause = $isFirst ? 'whereRelation' : 'orWhereRelation';
+            $relationColumn = substr($target, strlen($head) + 1);
+
+            $query->{$relationClause}($head, $relationColumn, 'like', '%'.$word.'%');
+
+            return false;
+        }
+
+        $query->{$clause}($this->qualifySearchTarget($target, $context), 'like', '%'.$word.'%');
+
+        return false;
+    }
+
+    /**
+     * Compiles a search target string to SQL: unchanged for a flat attribute,
+     * and the arrow form for a dot path whose head is a JSON-cast attribute on
+     * the query model (mirroring qualifyPathForQuery(), ADR-0035 amendment
+     * DB2). The caller already ruled out a relation head, so only the
+     * JSON-or-refuse branch is left. Throws rather than compiling a path the
+     * model cannot back, naming the offending target, matching the doctrine
+     * that already governs a column's own path (ResolvesRecordPaths).
+     */
+    private function qualifySearchTarget(string $target, string $context): string
+    {
+        if (! str_contains($target, '.')) {
+            return $target;
+        }
+
+        $model = $this->query?->getModel();
+        $head = strtok($target, '.');
+
+        if ($model !== null && ! $model->hasCast($head, ['array', 'json', 'object', 'collection'])) {
+            throw new InvalidArgumentException(sprintf(
+                'The %s "%s" is a dot path whose head "%s" is neither a relation nor a JSON-cast attribute on %s, so it cannot compile to SQL. Its leading segment must name a real relation, or a JSON-cast column, on %s.',
+                $context,
+                $target,
+                $head,
+                $model::class,
+                $model::class,
+            ));
+        }
+
+        return str_replace('.', '->', $target);
+    }
+
+    /** @return list<string> */
+    private function splitSearchWords(string $term): array
+    {
+        if (! $this->shouldSplitSearchTerms()) {
+            return [$term];
+        }
+
+        $words = preg_split('/\s+/', $term) ?: [];
+
+        return array_values(array_filter($words, static fn (string $word): bool => $word !== ''));
+    }
+
+    /**
+     * The in-memory twin of applySearch() for a records() array source
+     * (ADR-0022 D2). Every declared search participant is checked for
+     * in-memory support first, UNCONDITIONALLY, exactly as
+     * HasFilters::recordMatchesFilters() checks every declared filter
+     * regardless of whether it is applied this request: a records() table
+     * that declares an unsupported construct fails loudly the moment
+     * resolution runs against a record, not only when a reader happens to
+     * search.
      *
      * @param  array<string, mixed>  $record
+     * @param  array<string, string>  $columnSearches
      */
-    private function recordMatchesSearch(array $record, ?string $term): bool
+    private function recordMatchesSearch(array $record, ?string $term, array $columnSearches): bool
     {
+        $this->assertSearchSupportsInMemory();
+
+        foreach ($columnSearches as $key => $columnTerm) {
+            $column = $this->findIndividuallySearchableColumn($key);
+
+            if ($column === null) {
+                continue;
+            }
+
+            foreach ($this->splitSearchWords($columnTerm) as $word) {
+                if (! $this->recordMatchesAnyTarget($record, $column->searchTargets(), $word, ! $column->hasExplicitSearchTargets())) {
+                    return false;
+                }
+            }
+        }
+
         if ($term === null) {
             return true;
         }
 
-        $columns = $this->searchableColumnKeys();
-
-        if ($columns === []) {
-            return true;
+        foreach ($this->splitSearchWords($term) as $word) {
+            if (! $this->recordMatchesGlobalSearchWord($record, $word)) {
+                return false;
+            }
         }
 
-        $needle = mb_strtolower($term);
+        return true;
+    }
 
-        foreach ($columns as $column) {
-            $value = $this->resolveArrayState($record, $column);
+    /**
+     * Every declared search construct this table cannot express in memory,
+     * checked whether or not it is exercised by the current term (the same
+     * unconditional shape as HasFilters::recordMatchesFilters()): a
+     * searchUsing() override, any column's query() closure, any closure
+     * target, and any EXPLICITLY declared dot-path target (column or extra),
+     * since there is no model here to tell a relationship from a JSON column
+     * the way the query half can.
+     *
+     * A column's own DEFAULT target (its key, dotted or not) is exempt: it has
+     * always resolved through resolveArrayState()'s data_get walk, which is a
+     * display operation with no relation-versus-JSON question to answer.
+     */
+    private function assertSearchSupportsInMemory(): void
+    {
+        if ($this->searchUsing !== null) {
+            throw new InvalidArgumentException('This table declares searchUsing(), which cannot resolve in memory: it replaces the whole query-time search pass and requires a query() data source.');
+        }
+
+        foreach ($this->flatColumns as $column) {
+            if (! $column->searchable) {
+                continue;
+            }
+
+            if ($column->hasSearchQuery()) {
+                throw new InvalidArgumentException(sprintf('The column "%s" declares a searchable() query() closure, which cannot resolve in memory: it requires a query() data source.', $column->key));
+            }
+
+            if (! $column->hasExplicitSearchTargets()) {
+                continue;
+            }
+
+            foreach ($column->searchTargets() as $target) {
+                $this->assertTargetSupportsInMemory($target, sprintf('The column "%s"', $column->key));
+            }
+        }
+
+        foreach ($this->extraSearchTargets as $target) {
+            $this->assertTargetSupportsInMemory($target, 'A table searchable() extra target');
+        }
+    }
+
+    private function assertTargetSupportsInMemory(string|Closure $target, string $context): void
+    {
+        if ($target instanceof Closure) {
+            throw new InvalidArgumentException(sprintf('%s is a closure, which cannot resolve in memory: it requires a query() data source.', $context));
+        }
+
+        if (str_contains($target, '.')) {
+            throw new InvalidArgumentException(sprintf('%s ("%s") is a dot path, which cannot resolve in memory: there is no model here to tell a relationship from a JSON column, and a query() data source is required to answer that.', $context, $target));
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $record
+     * @param  list<string|Closure>  $targets  Already asserted supportsInMemory when not the exempt default target.
+     */
+    private function recordMatchesAnyTarget(array $record, array $targets, string $word, bool $isDefaultTarget): bool
+    {
+        $needle = mb_strtolower($word);
+
+        foreach ($targets as $target) {
+            if (! is_string($target)) {
+                // Guarded by assertSearchSupportsInMemory() before this runs;
+                // unreachable in practice, kept only so PHPStan sees a string.
+                continue;
+            }
+
+            if (! $isDefaultTarget && str_contains($target, '.')) {
+                // Guarded above too; defensive rather than load bearing.
+                continue;
+            }
+
+            $value = $this->resolveArrayState($record, $target);
 
             if (is_scalar($value) && str_contains(mb_strtolower((string) $value), $needle)) {
                 return true;
@@ -119,19 +589,25 @@ trait CanSearchRecords
         return false;
     }
 
-    /**
-     * @return list<string>
-     */
-    private function searchableColumnKeys(): array
+    /** @param  array<string, mixed>  $record */
+    private function recordMatchesGlobalSearchWord(array $record, string $word): bool
     {
-        $keys = [];
-
         foreach ($this->flatColumns as $column) {
-            if ($column->searchable) {
-                $keys[] = $column->key;
+            if (! $column->isGloballySearchable()) {
+                continue;
+            }
+
+            if ($this->recordMatchesAnyTarget($record, $column->searchTargets(), $word, ! $column->hasExplicitSearchTargets())) {
+                return true;
             }
         }
 
-        return $keys;
+        foreach ($this->extraSearchTargets as $target) {
+            if ($this->recordMatchesAnyTarget($record, [$target], $word, false)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
