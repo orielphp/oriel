@@ -7,6 +7,8 @@ namespace Oriel\Oriel\Schema\Filters;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
+use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 
 /**
@@ -23,6 +25,14 @@ abstract class BaseFilter
     protected ?string $label = null;
 
     protected mixed $default = null;
+
+    /**
+     * The filter's own schema (ADR-0051 D1), when it carries one instead of its
+     * built-in control. Only a query-closure Filter supports this; see schema().
+     *
+     * @var list<Component>
+     */
+    protected array $schema = [];
 
     final protected function __construct(protected readonly string $name) {}
 
@@ -46,9 +56,72 @@ abstract class BaseFilter
      */
     public function default(mixed $default = true): static
     {
+        if ($this->schema !== []) {
+            throw new InvalidArgumentException(sprintf('The filter "%s" carries a schema, so a filter-level default() has nothing to apply to: each field in the schema declares its own default(). Move the value onto the field.', $this->name));
+        }
+
         $this->default = $default;
 
         return $this;
+    }
+
+    /**
+     * The filter's own schema, replacing its built-in control (ADR-0051 D1).
+     * Any schema component may appear, layout components included, so the
+     * ADR-0028/0032 vocabulary composes here rather than a parallel mini one.
+     *
+     * Refused on a filter whose application reads its own state keys, which is
+     * every type but the query-closure Filter: v5 accepts the combination and
+     * then silently breaks, because `SelectFilter::apply()` reads `$data['value']`
+     * / `$data['values']` (`packages/tables/src/Filters/SelectFilter.php:165`,
+     * v5.7.5) and a custom schema need not supply either. Oriel refuses at
+     * construction instead.
+     *
+     * Typed as an open array rather than `list<Component>` deliberately: the
+     * runtime guard below is what an author actually meets, and a narrowed
+     * docblock would make the analyser call that guard dead while an app passing
+     * junk still reached it.
+     *
+     * @param  array<array-key, mixed>  $components
+     */
+    public function schema(array $components): static
+    {
+        if (! $this->supportsSchema()) {
+            throw new InvalidArgumentException(sprintf('The filter "%s" cannot carry a schema: its application reads its own state, so a schema would replace the control while leaving the query looking for keys the schema does not supply. Use Filter::make("%s")->schema([...])->query(...), whose application is your own closure.', $this->name, $this->name));
+        }
+
+        if ($this->default !== null) {
+            throw new InvalidArgumentException(sprintf('The filter "%s" declares default(), which a schema has nothing to apply to: each field in the schema declares its own default(). Drop the filter-level default.', $this->name));
+        }
+
+        $schema = [];
+
+        foreach ($components as $component) {
+            if (! $component instanceof Component) {
+                throw new InvalidArgumentException(sprintf('The filter "%s" schema takes schema components; %s is not one.', $this->name, get_debug_type($component)));
+            }
+
+            $schema[] = $component;
+        }
+
+        $this->schema = $schema;
+
+        return $this;
+    }
+
+    public function hasSchema(): bool
+    {
+        return $this->schema !== [];
+    }
+
+    /**
+     * Whether this type's application can survive its control being replaced.
+     * Only the query-closure Filter can, because only its application is the
+     * author's own closure.
+     */
+    protected function supportsSchema(): bool
+    {
+        return false;
     }
 
     public function name(): string
@@ -57,11 +130,140 @@ abstract class BaseFilter
     }
 
     /**
-     * The normalized applied value for a raw, non-empty URL parameter, or null
-     * when the value is out of vocabulary (ADR-0030 D2). Each type owns its own
-     * whitelist here.
+     * The normalized applied value for this filter's slice of the query string,
+     * or null when nothing in it survives the whitelist (ADR-0030 D2, reshaped
+     * by ADR-0051 D1). The slice is the array under `filter[name]`, so every
+     * filter's state is field-keyed on the wire: `filter[verified][value]=1`.
+     *
+     * A schema filter's fields are whitelisted by NAME here and their values
+     * ride as bound query parameters, exactly as an async select filter's do
+     * (ADR-0031 D7): a date or text field has no option vocabulary to check a
+     * value against, and the value reaches the database only through the
+     * author's own closure, never as a column name.
+     *
+     * @param  array<array-key, mixed>  $raw
      */
-    abstract public function parseValue(string $raw): mixed;
+    final public function parseState(array $raw): mixed
+    {
+        return $this->schema === []
+            ? $this->parseTypedState($raw)
+            : $this->parseSchemaState($raw);
+    }
+
+    /**
+     * The per-type whitelist over the field-keyed slice. Each type owns the
+     * field NAMES it reads, which are Filament v5's own: `isActive` for the base
+     * filter, `value` for a ternary or single select, `values` for a multiple
+     * one (`Filters/Filter.php`, `SelectFilter.php:165`, v5.7.5).
+     *
+     * @param  array<array-key, mixed>  $raw
+     */
+    abstract protected function parseTypedState(array $raw): mixed;
+
+    /**
+     * The schema whitelist: declared field names only, scalars and lists of
+     * scalars only, blanks dropped. Returns null when nothing survives, and a
+     * schema filter still applies then (see appliesWhenAbsent), which is v5's
+     * reading too.
+     *
+     * @param  array<array-key, mixed>  $raw
+     * @return array<string, string|list<string>>|null
+     */
+    private function parseSchemaState(array $raw): ?array
+    {
+        $state = [];
+
+        foreach ($this->schemaFieldNames() as $field) {
+            $value = $raw[$field] ?? null;
+
+            if (is_scalar($value) && (string) $value !== '') {
+                $state[$field] = (string) $value;
+
+                continue;
+            }
+
+            if (! is_array($value)) {
+                continue;
+            }
+
+            $members = [];
+
+            foreach ($value as $member) {
+                if (is_scalar($member) && (string) $member !== '') {
+                    $members[] = (string) $member;
+                }
+            }
+
+            if ($members !== []) {
+                $state[$field] = $members;
+            }
+        }
+
+        return $state === [] ? null : $state;
+    }
+
+    /**
+     * Every field name the schema declares, gathered from the serialized nodes
+     * so a field nested inside a Grid or Section is found exactly as a top-level
+     * one is.
+     *
+     * @return list<string>
+     */
+    public function schemaFieldNames(): array
+    {
+        return self::gatherFieldNames($this->schemaNodes());
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $nodes
+     * @return list<string>
+     */
+    private static function gatherFieldNames(array $nodes): array
+    {
+        $names = [];
+
+        foreach ($nodes as $node) {
+            $props = $node['props'] ?? [];
+            $name = is_array($props) ? ($props['name'] ?? null) : null;
+
+            if (is_string($name) && $name !== '' && ! in_array($name, $names, true)) {
+                $names[] = $name;
+            }
+
+            $children = $node['children'] ?? null;
+
+            if (! is_array($children)) {
+                continue;
+            }
+
+            $nested = [];
+
+            foreach ($children as $child) {
+                if (is_array($child)) {
+                    /** @var array<string, mixed> $child */
+                    $nested[] = $child;
+                }
+            }
+
+            foreach (self::gatherFieldNames($nested) as $nestedName) {
+                if (! in_array($nestedName, $names, true)) {
+                    $names[] = $nestedName;
+                }
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * The schema's serialized nodes.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function schemaNodes(): array
+    {
+        return array_map(static fn (Component $component): array => $component->toNode(), $this->schema);
+    }
 
     /**
      * The normalized default applied value, or null when the filter carries no
@@ -112,6 +314,30 @@ abstract class BaseFilter
      * @return array<string, mixed>
      */
     abstract public function toArray(): array;
+
+    /**
+     * The applied value as the FIELD-KEYED form the client writes back to the
+     * URL (ADR-0051 D1). Every filter answers in one shape, so the client's URL
+     * writer needs no per-type knowledge: it writes `filter[name][field]=value`
+     * for each pair it is given, and a list value writes one bracketed member
+     * per entry.
+     *
+     * @return array<string, string|list<string>>
+     */
+    final public function wireValue(mixed $applied): array
+    {
+        if ($this->schema !== []) {
+            /** @var array<string, string|list<string>> */
+            return is_array($applied) ? $applied : [];
+        }
+
+        return $this->typedWireValue($applied);
+    }
+
+    /**
+     * @return array<string, string|list<string>>
+     */
+    abstract protected function typedWireValue(mixed $applied): array;
 
     protected function resolvedLabel(): string
     {

@@ -14,7 +14,7 @@ use InvalidArgumentException;
  * A select filter (ADR-0012 D3, broadened by ADR-0030 D4). Like a column it is
  * not a node: it serializes into the table node's `filters` array. A single
  * select expresses strict equality on a real column; multiple() widens the
- * application to whereIn with the spatie comma URL convention; relationship()
+ * application to whereIn over a bracketed `values` array; relationship()
  * resolves its options from a related model at serialization (preload by
  * construction) and applies as whereHas on the related key. The value must be
  * among the declared options or it is ignored.
@@ -67,8 +67,9 @@ final class SelectFilter extends BaseFilter
 
     /**
      * Widens the application from where to whereIn (ADR-0030 D4). The URL
-     * carries the spatie comma convention, so Table::filters() rejects option
-     * values containing a comma when this is on.
+     * carries a real bracketed array under the `values` field since ADR-0051
+     * D4a, so an option value containing a comma is no longer a problem and the
+     * construction guard that rejected one is gone with the convention.
      */
     public function multiple(bool $condition = true): self
     {
@@ -225,7 +226,7 @@ final class SelectFilter extends BaseFilter
         return $relation;
     }
 
-    public function parseValue(string $raw): mixed
+    protected function parseTypedState(array $raw): mixed
     {
         // An async filter opted out of the membership whitelist (ADR-0031
         // D7): its declared options are incomplete by design, so values apply
@@ -235,20 +236,44 @@ final class SelectFilter extends BaseFilter
             : fn (string $value): bool => $this->hasOption($value);
 
         if (! $this->multiple) {
-            return $accepts($raw) ? $raw : null;
+            $value = $raw['value'] ?? null;
+
+            return is_string($value) && $value !== '' && $accepts($value) ? $value : null;
         }
 
-        // The spatie comma convention (ADR-0030 D2): unknown members drop, the
-        // valid remainder applies, an empty remainder reads as absent.
+        // A multiple() select travels as a real bracketed array under `values`,
+        // which is v5's field name and v5's shape (ADR-0051 D4a, retiring the
+        // ADR-0030 D4 comma convention). Unknown members drop, the valid
+        // remainder applies, an empty remainder reads as absent.
+        $values = $raw['values'] ?? null;
+
+        if (! is_array($values)) {
+            return null;
+        }
+
         $members = [];
 
-        foreach (explode(',', $raw) as $member) {
-            if ($member !== '' && $accepts($member) && ! in_array($member, $members, true)) {
-                $members[] = $member;
+        foreach ($values as $member) {
+            if (! is_string($member) || $member === '' || ! $accepts($member) || in_array($member, $members, true)) {
+                continue;
             }
+
+            $members[] = $member;
         }
 
         return $members === [] ? null : $members;
+    }
+
+    protected function typedWireValue(mixed $applied): array
+    {
+        if (is_array($applied)) {
+            /** @var list<string> $members */
+            $members = array_values(array_filter($applied, static fn (mixed $member): bool => is_string($member) && $member !== ''));
+
+            return $members === [] ? [] : ['values' => $members];
+        }
+
+        return is_string($applied) && $applied !== '' ? ['value' => $applied] : [];
     }
 
     public function defaultValue(): mixed

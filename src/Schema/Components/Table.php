@@ -19,6 +19,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\CanSortRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasEditableColumns;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasEmptyState;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasFilterLayout;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasFilters;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasHeader;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasQuery;
@@ -66,6 +67,7 @@ final class Table extends Component
     use HasColumns;
     use HasEditableColumns;
     use HasEmptyState;
+    use HasFilterLayout;
     use HasFilters;
     use HasHeader;
     use HasQuery;
@@ -221,6 +223,14 @@ final class Table extends Component
             $props['search'] = $search;
         }
 
+        // Per-column search terms (ADR-0051 D6) seed the renderer's own input
+        // rows independently of the GLOBAL gate above: a column that is
+        // individually searchable but not globally so still needs its applied
+        // term to reach the wire even when no `search` prop exists at all.
+        if ($state['columnSearches'] !== []) {
+            $props['columnSearches'] = $state['columnSearches'];
+        }
+
         if ($this->filters !== []) {
             // Relationship-backed options resolve before serialization
             // (ADR-0030 D4); the query path already did so inside
@@ -231,8 +241,17 @@ final class Table extends Component
                 function (BaseFilter $filter) use ($state): array {
                     $wire = $filter->toArray();
 
+                    // The applied value rides FIELD-KEYED for every filter type
+                    // (ADR-0051 D1), so the client's URL writer needs no per-type
+                    // knowledge to write `filter[name][field]=value` back. An
+                    // applied value that reduces to no fields carries nothing,
+                    // which keeps canonical minimisation.
                     if (array_key_exists($filter->name(), $state['filters'])) {
-                        $wire['value'] = $state['filters'][$filter->name()];
+                        $value = $filter->wireValue($state['filters'][$filter->name()]);
+
+                        if ($value !== []) {
+                            $wire['value'] = $value;
+                        }
                     }
 
                     return $wire;
@@ -283,7 +302,7 @@ final class Table extends Component
         // bulk action already makes the checkbox column inferable client side,
         // which is what keeps every table fixture shipped before this byte
         // identical.
-        $props = [...$props, ...$this->selectionProps(), ...$this->filterSelectionProps()];
+        $props = [...$props, ...$this->selectionProps(), ...$this->filterSelectionProps(), ...$this->filterLayoutProps()];
 
         // The survivors of the selection a bulk action just submitted (ADR-0026
         // D4, executed). Present only on the render that follows a handler
@@ -560,7 +579,7 @@ final class Table extends Component
         $state = $this->tableState($request);
 
         $query = clone $this->query;
-        $query = $this->applySearch($query, $this->resolveSearchTerm($state));
+        $query = $this->applySearch($query, $this->resolveSearchTerm($state), $this->resolveColumnSearches($state));
 
         return $this->applyFilters($query, $this->resolveFilters($state));
     }
@@ -641,12 +660,13 @@ final class Table extends Component
         $records = $this->records ?? [];
         $state = $this->tableState($request);
         $term = $this->resolveSearchTerm($state);
+        $columnSearches = $this->resolveColumnSearches($state);
         $filters = $this->resolveFilters($state);
 
         $keys = [];
 
         foreach ($records as $index => $record) {
-            if (! $this->recordMatchesSearch($record, $term)) {
+            if (! $this->recordMatchesSearch($record, $term, $columnSearches)) {
                 continue;
             }
 
@@ -673,7 +693,7 @@ final class Table extends Component
      * carries a search value or an applied filter, which keeps a records based
      * table deterministic.
      *
-     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, pagination: array<string, mixed>, search: string|null, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
+     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, pagination: array<string, mixed>, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
      */
     private function serializeRecords(): array
     {
@@ -698,6 +718,7 @@ final class Table extends Component
             'sort' => $this->defaultSortState(),
             'pagination' => $pagination,
             'search' => null,
+            'columnSearches' => [],
             'filters' => [],
             // The static source is request blind (ADR-0011 D2), so the rows are
             // unfiltered and the summaries must be too: the ADR-0034 S1
@@ -801,7 +822,7 @@ final class Table extends Component
     }
 
     /**
-     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, pagination: array<string, mixed>, search: string|null, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
+     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, pagination: array<string, mixed>, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
      */
     private function serializeQuery(Request $request): array
     {
@@ -820,6 +841,7 @@ final class Table extends Component
         $state = $this->tableState($request);
 
         $search = $this->resolveSearchTerm($state);
+        $columnSearches = $this->resolveColumnSearches($state);
         $filters = $this->resolveFilters($state);
 
         // The ordering composition (ADR-0038 O1): the applier reorders away
@@ -865,6 +887,7 @@ final class Table extends Component
             'sort' => $sort,
             'pagination' => $pagination,
             'search' => $search,
+            'columnSearches' => $columnSearches,
             'filters' => $filters,
             // $query already carries the search, the filters, and the sort, so
             // both summary rows inherit the ADR-0034 S1 invariant structurally:

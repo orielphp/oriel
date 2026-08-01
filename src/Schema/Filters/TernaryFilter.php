@@ -10,7 +10,9 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * A ternary filter (ADR-0030 D3): true, false, or blank on a real column. The
- * URL vocabulary is '1', '0', or absent, matching Filament's own select state.
+ * URL vocabulary is `filter[name][value]=1`, `=0`, or absent, matching both
+ * Filament's own select state and the field name it reads it under (ADR-0051
+ * D1/D4a).
  * The default mapping is the boolean column (where(attribute, true/false));
  * nullable() swaps to whereNotNull/whereNull; queries() replaces the mapping
  * with three request-time closures. Extends the shared base directly rather
@@ -98,12 +100,19 @@ final class TernaryFilter extends BaseFilter
         return $this->attribute ?? $this->name;
     }
 
-    public function parseValue(string $raw): mixed
+    protected function parseTypedState(array $raw): mixed
     {
+        $value = $raw['value'] ?? null;
+
         // '0' is a real value: compared strictly, never through empty() or
         // truthiness, which would swallow it (the PHP falsy-'0' pitfall,
         // ADR-0030 D2).
-        return $raw === '1' || $raw === '0' ? $raw : null;
+        return $value === '1' || $value === '0' ? $value : null;
+    }
+
+    protected function typedWireValue(mixed $applied): array
+    {
+        return is_string($applied) && $applied !== '' ? ['value' => $applied] : [];
     }
 
     public function defaultValue(): mixed
