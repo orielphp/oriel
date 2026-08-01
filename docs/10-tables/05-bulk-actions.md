@@ -55,7 +55,7 @@ Bulk actions can also be gathered into a group. An `ActionGroup` of bulk actions
 
 ## Handling the submission
 
-A bulk action posts to its route as an ordinary form submission carrying two fields: `records`, the array of selected row keys, and `mode`, which is always `explicit` in this release. Your route validates every key and never trusts the client: only keys travel, never row data, so each key is checked against a real, authorized record exactly as you would treat any request parameter.
+A bulk action posts to its route as an ordinary form submission carrying two fields: `records`, the array of selected row keys, and `mode`, which is `explicit` when the reader ticked rows and `all` when they took "Select all N" (see [selecting all matching records](#selecting-all-matching-records) for that mode's body and how to resolve it). The route below handles explicit mode only, and refuses `all` at the validator rather than mis-resolving it. Your route validates every key and never trusts the client: only keys travel, never row data, so each key is checked against a real, authorized record exactly as you would treat any request parameter.
 
 ```php
 public function deactivate(Request $request)
@@ -78,6 +78,8 @@ public function deactivate(Request $request)
 ```
 
 The count you report comes from the validated keys, not from a number the client sent. A key the reader was never offered fails the `exists` rule and the action does nothing. Partial failure, where some keys are valid and others are not, is yours to decide: the framework transports the keys, and your route chooses how to report a mixed result.
+
+A table that offers "Select all N" needs both modes, and then you stop resolving them by hand: `selectedKeys()` answers for either mode in one call, described under [resolving both modes in one call](#resolving-both-modes-in-one-call).
 
 ## How the selection behaves
 

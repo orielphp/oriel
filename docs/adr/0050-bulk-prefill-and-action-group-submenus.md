@@ -117,6 +117,14 @@ Two things are filed rather than built. The `selectedQuery()` twin waits for a s
 - A one-level submenu cap, per D3a, and a labelled flattened block, per D3b: both recommendations, both elected against in favour of v5's behaviour.
 - Suppressing reka's hover-to-open to match v5's click-only trigger, per D4: it costs a vendored edit to match an implementation with no keyboard model.
 
+## Verdicts recorded after the fact (2026-07-31)
+
+Three questions this record left open were revisited in the ADR-0051 session, and each verdict is recorded here rather than in that record, because each is a decision about this one.
+
+- The toolbar-group refusal is KEPT. `toolbarActions()` takes a group and a group nests, so the refusal is headroom held back deliberately rather than a gap: nothing has asked for a third nesting site, and opening one adds a surface with no consumer.
+- reka's 4px submenu offset is KEPT. It is the vendored default, it was measured rather than eyeballed, and overriding it would be a cosmetic vendored edit against a v5 implementation that has no offset of its own to match.
+- The common-value helper still WAITS. The D2 reasoning is unchanged and the evidence bar is unmet: exactly one endpoint hand-rolls the four lines. A second consumer is what turns it into shared machinery, and the playground's ADR-0050 prefill route is still the only one.
+
 ## References
 
 Filament v5.7.5, verified live at tag-clone: `packages/actions/src/Concerns/CanBeMounted.php:33-42`, `packages/actions/src/Action.php:573-574` and `:594-596` and `:675-686`, `packages/actions/src/Concerns/InteractsWithActions.php:186-191`, `packages/actions/src/Concerns/CanDeselectRecordsAfterCompletion.php:9`, `packages/actions/src/Concerns/HasDropdown.php:9`, `packages/actions/src/ActionGroup.php:149` and `:494-512` and `:538-540` and `:554-560`, `packages/support/src/View/Concerns/CanGenerateDropdownItemHtml.php:102-155`, `packages/support/resources/js/components/dropdown.js`, `packages/tables/src/Concerns/HasBulkActions.php:283-292` and `:301-306` and `:323-325`, `packages/tables/src/Concerns/HasRecords.php:38-42`, `packages/tables/src/Table/Concerns/HasFilters.php:42`, `packages/tables/src/Table/Concerns/HasQuery.php:71-82`.
