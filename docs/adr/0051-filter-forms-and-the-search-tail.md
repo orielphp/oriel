@@ -63,7 +63,11 @@ The streak was nine and three before this session. Five more, each verified abov
 4. `filtersTriggerAction()` under `BelowContent`, built and never rendered.
 5. Filter-level `default()` beside a custom schema, silently orphaned.
 
-And one accessibility defect diverged from rather than mirrored: the shared generic "Search" label on every per-column input.
+And two accessibility defects diverged from rather than mirrored.
+
+The first is the shared generic "Search" label on every per-column input.
+
+The second was found late, by the rule 3 visual review and five browser tests rather than by reading v5: v5 renders the per-column search row as the FIRST CHILD OF `<tbody>` (`index.blade.php:1932-1995`), which makes a row of chrome indistinguishable from a record. Every `tbody tr:first-child` selector silently starts pointing at the search inputs instead of the first record, and anything counting rows, assistive tech announcing "row 1 of N" included, counts one that holds no data. Oriel renders it in `<thead>`, where a per-column filter row conventionally sits, so "the first row of the body" keeps meaning the first record. The playground's own tests are the visible cost of getting this wrong; a downstream application's selectors are the invisible one, which is what made it worth diverging rather than documenting.
 
 ## Checkpoint verdicts
 
