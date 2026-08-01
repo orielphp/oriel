@@ -55,8 +55,46 @@ abstract class Column
      */
     public protected(set) bool $sortable = false;
 
-    /** Whether the column is part of the table's global search (ADR-0012 D2). */
+    /**
+     * Whether the column participates in search AT ALL, global or individual
+     * (ADR-0012 D2, widened by ADR-0051). This is the raw "is this column
+     * searchable in some way" flag ResolvesRecordPaths' path-queryability guard
+     * consults; isGloballySearchable() and isIndividuallySearchable() below are
+     * the two gates that route it.
+     */
     public protected(set) bool $searchable = false;
+
+    /**
+     * Whether a searchable() column rides the table's global search term
+     * (ADR-0051 D1, v5's isGlobal parameter). True by default: searchable()
+     * with no arguments is global, matching every table shipped before this.
+     */
+    private bool $globallySearchable = true;
+
+    /**
+     * Whether a searchable() column also renders its own per-column search
+     * input (ADR-0051 D1, v5's isIndividual parameter, isSearchableByColumn()).
+     * False by default: a plain searchable() column offers no individual input.
+     */
+    private bool $individuallySearchable = false;
+
+    /**
+     * The column's own search vocabulary (ADR-0051 D2, v5's searchColumns): a
+     * list of attribute names, dot paths, or closures a search term is matched
+     * against, OR'd together. Null means "just this column's own key", the
+     * default every table shipped before this keeps. Never reaches the wire.
+     *
+     * @var list<string|Closure>|null
+     */
+    private ?array $searchTargets = null;
+
+    /**
+     * Fully replaces this column's default search clause (ADR-0051 D2, v5's
+     * `query:` parameter). A request-time closure (ADR-0030's third closure
+     * category): it runs at resolution, receiving `query` and `search`, and
+     * never serializes.
+     */
+    private ?Closure $searchQuery = null;
 
     /**
      * The author's own definition of what ordering by this column means
@@ -180,16 +218,107 @@ abstract class Column
     }
 
     /**
-     * Marks the column part of the table's global search (ADR-0012 D2). Like
-     * sortable(), this is both the affordance and the search whitelist entry:
-     * the query matches only against columns marked searchable(). Omitted from
-     * the wire when false.
+     * Marks the column part of the table's search (ADR-0012 D2, widened by
+     * ADR-0051 D1/D2). Like sortable(), this is both the affordance and the
+     * search whitelist entry. The v5 signature and defaults, verified live at
+     * v5.7.5 (`CanBeSearchable::searchable()`):
+     *
+     *  - A plain bool `$condition` (the default `true`) toggles search on this
+     *    column, global by default (`$isGlobal` defaults true). Omitted from
+     *    the wire when false, exactly as before ADR-0051.
+     *  - An array or string `$condition` sets this column's own search
+     *    TARGETS instead of its own key: attribute names, dot paths, or
+     *    closures, OR'd together. A bare Closure `$condition` is shorthand for
+     *    a single-target list holding that closure.
+     *  - `$query:` fully REPLACES this column's default clause with a
+     *    request-time closure (ADR-0030's third closure category: it runs at
+     *    resolution, receiving `query` and `search`, and never serializes).
+     *  - `$isIndividual` opts this column into its own per-column search input
+     *    (v5's isSearchableByColumn()); `$isGlobal` (default true) is whether
+     *    this column rides the table's global search term at all.
+     *
+     * Refused at construction when `$condition` is `false` but `$query` or
+     * `$isIndividual` was still passed: neither could never run, so the call
+     * names a contradiction rather than silently dropping one side.
+     *
+     * @param  bool|array<string|Closure>|string|Closure  $condition
      */
-    public function searchable(bool $condition = true): static
-    {
-        $this->searchable = $condition;
+    public function searchable(
+        bool|array|string|Closure $condition = true,
+        ?Closure $query = null,
+        bool $isIndividual = false,
+        bool $isGlobal = true,
+    ): static {
+        if ($condition === false && ($query !== null || $isIndividual)) {
+            throw new InvalidArgumentException(sprintf('The column [%s] passes query() or isIndividual while declaring itself not searchable, so neither could never run. Drop one of the two.', $this->key));
+        }
+
+        if (is_bool($condition)) {
+            $this->searchable = $condition;
+            $this->searchTargets = null;
+        } else {
+            $this->searchable = true;
+            $this->searchTargets = is_array($condition) ? array_values($condition) : [$condition];
+        }
+
+        $this->globallySearchable = $isGlobal;
+        $this->individuallySearchable = $isIndividual;
+        $this->searchQuery = $query;
 
         return $this;
+    }
+
+    /**
+     * Whether this column rides the table's global search term (ADR-0051 D1,
+     * v5's isGloballySearchable()). The wire's `searchable` key.
+     */
+    public function isGloballySearchable(): bool
+    {
+        return $this->searchable && $this->globallySearchable;
+    }
+
+    /**
+     * Whether this column renders its own per-column search input (ADR-0051
+     * D1, v5's isIndividuallySearchable()). The wire's `individuallySearchable`
+     * key, and the ADR-0011 D3 whitelist entry `column_search[key]` must match.
+     */
+    public function isIndividuallySearchable(): bool
+    {
+        return $this->searchable && $this->individuallySearchable;
+    }
+
+    /**
+     * Whether this column declared its own search targets (ADR-0051 D2)
+     * rather than falling back to its own key. The distinction matters only in
+     * memory (ADR-0022 D2): the column's own key, dotted or not, has always
+     * resolved through resolveArrayState(); an EXPLICITLY declared dotted
+     * target has no model to tell a relationship from a JSON column without a
+     * query() data source, so it fails loudly there instead of guessing.
+     */
+    public function hasExplicitSearchTargets(): bool
+    {
+        return $this->searchTargets !== null;
+    }
+
+    /**
+     * This column's search vocabulary: the author's own list, or its own key
+     * when none was declared (ADR-0051 D2).
+     *
+     * @return list<string|Closure>
+     */
+    public function searchTargets(): array
+    {
+        return $this->searchTargets ?? [$this->key];
+    }
+
+    public function hasSearchQuery(): bool
+    {
+        return $this->searchQuery !== null;
+    }
+
+    public function searchQueryClosure(): ?Closure
+    {
+        return $this->searchQuery;
     }
 
     /**
@@ -319,8 +448,12 @@ abstract class Column
             $column['sortable'] = true;
         }
 
-        if ($this->searchable) {
+        if ($this->isGloballySearchable()) {
             $column['searchable'] = true;
+        }
+
+        if ($this->isIndividuallySearchable()) {
+            $column['individuallySearchable'] = true;
         }
 
         if ($this->type !== 'text') {
