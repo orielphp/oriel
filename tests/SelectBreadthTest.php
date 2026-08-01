@@ -376,17 +376,18 @@ describe('filter-side searchable (ADR-0031 D7)', function () {
     it('keeps the membership whitelist for a declared-options searchable filter', function () {
         $filter = SelectFilter::make('role')->options(['admin' => 'Admin'])->searchable();
 
-        expect($filter->parseValue('admin'))->toBe('admin')
-            ->and($filter->parseValue('bogus'))->toBeNull();
+        expect($filter->parseState(['value' => 'admin']))->toBe('admin')
+            ->and($filter->parseState(['value' => 'bogus']))->toBeNull();
     });
 
     it('applies async filter values as bound parameters without the membership check', function () {
         $single = SelectFilter::make('team')->optionsUrl('/teams/options');
         $multi = SelectFilter::make('team')->optionsUrl('/teams/options')->multiple();
 
-        expect($single->parseValue('42'))->toBe('42')
-            ->and($multi->parseValue('1,1,,7'))->toBe(['1', '7'])
-            ->and($multi->parseValue(','))->toBeNull()
+        expect($single->parseState(['value' => '42']))->toBe('42')
+            ->and($multi->parseState(['values' => ['1', '1', '', '7']]))->toBe(['1', '7'])
+            ->and($multi->parseState(['values' => []]))->toBeNull()
+            ->and($multi->parseState([]))->toBeNull()
             ->and($single->supportsInMemory())->toBeFalse()
             ->and(SelectFilter::make('team')->optionsUrl('/x')->default('9')->defaultValue())->toBe('9');
     });

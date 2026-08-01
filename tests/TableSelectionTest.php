@@ -283,7 +283,7 @@ it('reports an honest count once the predicate has excluded a record', function 
 });
 
 it('applies the predicate on top of the search and filters, not instead of them', function () {
-    $request = Request::create('/users', 'GET', ['filter' => ['role' => 'member']]);
+    $request = Request::create('/users', 'GET', ['filter' => ['role' => ['value' => 'member']]]);
 
     $keys = selectableQueryTable()
         ->checkIfRecordIsSelectableUsing(fn (SelectableUser $user): bool => $user->name !== 'Ada Lovelace')

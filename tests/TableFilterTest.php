@@ -58,7 +58,7 @@ it('omits the filters prop when no filter is declared', function () {
 });
 
 it('does not consult the request for a records based filter value', function () {
-    $request = Request::create('/members', 'GET', ['filter' => ['role' => 'admin']]);
+    $request = Request::create('/members', 'GET', ['filter' => ['role' => ['value' => 'admin']]]);
     app()->instance('request', $request);
 
     $node = Table::make('members')

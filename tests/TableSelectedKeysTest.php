@@ -130,8 +130,8 @@ it('drops a key whose record does not exist, in either mode', function () {
 });
 
 it('drops a key outside the current filter, in either mode', function () {
-    $explicit = selectableTable()->selectedKeys(prefillGet('filter[status]=active&mode=explicit&records[]=1&records[]=2'));
-    $all = selectableTable()->selectedKeys(prefillGet('filter[status]=active&mode=all'));
+    $explicit = selectableTable()->selectedKeys(prefillGet('filter[status][value]=active&mode=explicit&records[]=1&records[]=2'));
+    $all = selectableTable()->selectedKeys(prefillGet('filter[status][value]=active&mode=all'));
 
     expect($explicit)->toBe(['1'])
         ->and($all)->toBe(['1', '3', '4']);
@@ -198,7 +198,7 @@ it('keeps a key outside the filter when the table keeps its selection when filte
     $keeping = selectableTable()->deselectAllRecordsWhenFiltered(false);
     $default = selectableTable();
 
-    $query = 'filter[status]=active&mode=explicit&records[]=1&records[]=2';
+    $query = 'filter[status][value]=active&mode=explicit&records[]=1&records[]=2';
 
     expect($keeping->selectedKeys(prefillGet($query)))->toBe(['1', '2'])
         ->and($default->selectedKeys(prefillGet($query)))->toBe(['1']);
@@ -208,7 +208,7 @@ it('resolves the except-list outside the filter too when the selection is kept',
     $keeping = selectableTable()->deselectAllRecordsWhenFiltered(false);
     $default = selectableTable();
 
-    $query = 'filter[status]=active&mode=all&deselected[]=1';
+    $query = 'filter[status][value]=active&mode=all&deselected[]=1';
 
     expect($keeping->selectedKeys(prefillGet($query)))->toBe(['2', '3', '4'])
         ->and($default->selectedKeys(prefillGet($query)))->toBe(['3', '4']);

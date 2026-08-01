@@ -81,7 +81,7 @@ function requestWith(array $query): Request
 }
 
 it('applies a filter to the resolved matching set (query path)', function () {
-    $keys = resolutionQueryTable()->matchingKeys(requestWith(['filter' => ['role' => 'member']]));
+    $keys = resolutionQueryTable()->matchingKeys(requestWith(['filter' => ['role' => ['value' => 'member']]]));
 
     expect($keys)->toHaveCount(3);
 });
@@ -108,7 +108,7 @@ it('ignores sort and pagination parameters in the resolved set (query path)', fu
 it('ignores a non-whitelisted filter parameter during resolution (query path)', function () {
     // A filter key that names no declared filter is dropped, so it cannot narrow
     // the set (ADR-0022 D5, D7 security pin).
-    $keys = resolutionQueryTable()->matchingKeys(requestWith(['filter' => ['secret' => 'x']]));
+    $keys = resolutionQueryTable()->matchingKeys(requestWith(['filter' => ['secret' => ['value' => 'x']]]));
 
     expect($keys)->toHaveCount(4);
 });
@@ -116,13 +116,13 @@ it('ignores a non-whitelisted filter parameter during resolution (query path)', 
 it('ignores an undeclared option value during resolution (query path)', function () {
     // A declared filter with an undeclared value resolves as if absent, not as an
     // empty result (ADR-0022 D5, D7 security pin).
-    $keys = resolutionQueryTable()->matchingKeys(requestWith(['filter' => ['role' => 'hacker']]));
+    $keys = resolutionQueryTable()->matchingKeys(requestWith(['filter' => ['role' => ['value' => 'hacker']]]));
 
     expect($keys)->toHaveCount(4);
 });
 
 it('returns a chunk-friendly builder that matches the keys convenience (query path)', function () {
-    $request = requestWith(['filter' => ['role' => 'member']]);
+    $request = requestWith(['filter' => ['role' => ['value' => 'member']]]);
     $table = resolutionQueryTable();
 
     $builder = $table->filteredQuery($request);
@@ -139,7 +139,7 @@ it('returns null from filteredQuery for a records() source', function () {
 });
 
 it('applies a filter to the resolved matching set (array path)', function () {
-    $keys = resolutionRecordsTable()->matchingKeys(requestWith(['filter' => ['role' => 'member']]));
+    $keys = resolutionRecordsTable()->matchingKeys(requestWith(['filter' => ['role' => ['value' => 'member']]]));
 
     expect($keys)->toBe(['2', '3', '4']);
 });
@@ -161,8 +161,8 @@ it('ignores sort and pagination parameters in the resolved set (array path)', fu
 });
 
 it('enforces both filter whitelists during resolution (array path)', function () {
-    $undeclaredKey = resolutionRecordsTable()->matchingKeys(requestWith(['filter' => ['secret' => 'x']]));
-    $undeclaredValue = resolutionRecordsTable()->matchingKeys(requestWith(['filter' => ['role' => 'hacker']]));
+    $undeclaredKey = resolutionRecordsTable()->matchingKeys(requestWith(['filter' => ['secret' => ['value' => 'x']]]));
+    $undeclaredValue = resolutionRecordsTable()->matchingKeys(requestWith(['filter' => ['role' => ['value' => 'hacker']]]));
 
     expect($undeclaredKey)->toHaveCount(4)
         ->and($undeclaredValue)->toHaveCount(4);

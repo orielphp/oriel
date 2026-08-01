@@ -116,7 +116,7 @@ it('drops a key the ACTION moved out of the current filter, which is the D4 wrin
 
     $reconciled = reconcilableTable()->reconcileSelection(bulkPost(
         ['mode' => 'explicit', 'records' => ['1', '3']],
-        'filter[role]=member',
+        'filter[role][value]=member',
     ));
 
     expect($reconciled['records'])->toBe([]);
@@ -217,7 +217,7 @@ it('reconciles a records() table through the same array path matchingKeys uses',
 
     $reconciled = $table->reconcileSelection(bulkPost(
         ['mode' => 'explicit', 'records' => ['1', '2', '9']],
-        'filter[role]=member',
+        'filter[role][value]=member',
     ));
 
     expect($reconciled['records'])->toBe(['1']);

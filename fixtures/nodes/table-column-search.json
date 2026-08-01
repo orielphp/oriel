@@ -1,0 +1,58 @@
+{
+    "type": "table",
+    "props": {
+        "id": "column-searched",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name",
+                "searchable": true
+            },
+            {
+                "key": "email",
+                "label": "Email",
+                "searchable": true,
+                "individuallySearchable": true
+            },
+            {
+                "key": "reference",
+                "label": "Reference",
+                "individuallySearchable": true
+            }
+        ],
+        "search": {
+            "enabled": true
+        },
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Ada Lovelace",
+                "email": "ada@example.com",
+                "reference": "REF-1"
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 1,
+            "lastPage": 1,
+            "perPageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "search": "Search",
+            "filteredEmptyHeading": "No records match",
+            "filteredEmptyDescription": "No records match your search or filters. Reset them to see every record.",
+            "filteredEmptyReset": "Reset"
+        }
+    }
+}

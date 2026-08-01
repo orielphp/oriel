@@ -66,6 +66,7 @@ use Oriel\Oriel\Schema\Entries\RepeatableEntry;
 use Oriel\Oriel\Schema\Entries\RepeatableEntry\TableColumn;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Enums\Alignment;
+use Oriel\Oriel\Schema\Enums\FiltersLayout;
 use Oriel\Oriel\Schema\Enums\HeaderActionsPosition;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Envelope;
@@ -599,6 +600,9 @@ function fixtureBuilders(): array
             ]),
         'nodes/table-interactive.json' => fn (): Component => interactiveMembersTable(),
         'nodes/table-filters.json' => fn (): Component => filteredMembersTable(),
+        'nodes/table-filter-schema.json' => fn (): Component => parityFilterSchemaTable(),
+        'nodes/table-filters-placement.json' => fn (): Component => parityPlacedFiltersTable(),
+        'nodes/table-column-search.json' => fn (): Component => parityColumnSearchTable(),
         'nodes/color-column.json' => fn (): Component => paletteTable(),
         'nodes/text-column-tuners.json' => fn (): Component => displayTunersTable(),
         'nodes/text-entry-tuners.json' => fn (): Component => displayTunersInfolist(),
@@ -1065,6 +1069,74 @@ function layoutColumnsInboxTable(): Table
  * tests and the playground. The records path never consults the request, so
  * the base filter's query closure is declared but never evaluated here.
  */
+/**
+ * ADR-0051 D1: a filter carrying real schema. The from/to range is built from the
+ * ordinary ADR-0028 layout vocabulary, which is the decision the fixture pins:
+ * a filter form is a form, not a parallel mini-vocabulary.
+ */
+function parityFilterSchemaTable(): Table
+{
+    return Table::make('schema-filtered')
+        ->columns([
+            TextColumn::make('name')->label('Name'),
+            TextColumn::make('registered')->label('Registered'),
+        ])
+        ->filters([
+            Filter::make('registered')
+                ->label('Registered between')
+                ->schema([
+                    Grid::make()->columns(2)->schema([
+                        DatePicker::make('from')->label('From'),
+                        DatePicker::make('to')->label('To'),
+                    ]),
+                ])
+                ->query(fn (Builder $query) => $query),
+            TernaryFilter::make('verified')->attribute('email_verified_at')->nullable(),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'registered' => 'Jan 10, 2026'],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'registered' => 'Mar 20, 2026'],
+        ]);
+}
+
+/**
+ * ADR-0051 D2: the three placement controls on one table. `before-content` is the
+ * layout that makes a width mean something, so it is the one that carries all
+ * three at once.
+ */
+function parityPlacedFiltersTable(): Table
+{
+    return Table::make('placed-filters')
+        ->columns([TextColumn::make('name')->label('Name')])
+        ->filtersLayout(FiltersLayout::BeforeContent)
+        ->filtersFormColumns(['default' => 2, 'lg' => 3])
+        ->filtersFormWidth(Width::TwoExtraLarge)
+        ->filters([
+            SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member']),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace'],
+        ]);
+}
+
+/**
+ * ADR-0051 D3: the per-column search flags. Three columns, three readings: global
+ * only (what shipped before this record), individual AND global, and individual
+ * only, which is the one that must NOT conjure a global search input.
+ */
+function parityColumnSearchTable(): Table
+{
+    return Table::make('column-searched')
+        ->columns([
+            TextColumn::make('name')->label('Name')->searchable(),
+            TextColumn::make('email')->label('Email')->searchable(isIndividual: true),
+            TextColumn::make('reference')->label('Reference')->searchable(isIndividual: true, isGlobal: false),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'reference' => 'REF-1'],
+        ]);
+}
+
 function filteredMembersTable(): Table
 {
     return Table::make('filtered-members')
