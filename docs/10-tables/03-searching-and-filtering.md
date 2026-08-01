@@ -32,11 +32,43 @@ Table::make('users')
     ])
 ```
 
+### Giving a column its own search box
+
+`searchable(isIndividual: true)` gives a column an input of its own, in a row under the table head, alongside the global box.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('email')
+    ->label('Email')
+    ->searchable(isIndividual: true)
+```
+
+Individual searches NARROW. Each one ANDs with every other and with the global term, while a column's own targets OR within its group, so typing "ada" in the name box and "example" in the email box returns rows that match both. They are live, on the same debounce the global box uses, so a table has one typing rhythm rather than two.
+
+`isGlobal: false` keeps a column out of the global term while leaving it searchable on its own, which is how a reference or an id column stops flooding a plain search without becoming unsearchable.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('reference')
+    ->label('Reference')
+    ->searchable(isIndividual: true, isGlobal: false)
+```
+
+The two affordances have independent gates. The global box appears when at least one column is globally searchable or the table declares an extra target, and the per column row appears when at least one column is individually searchable, so a table whose only searchable column is individual only shows no global box at all.
+
+Each input travels under its own key, `?column_search[email]=ada`, which composes with the sort, the page and any filters already on the URL. Filament keeps its column searches in component state with no URL form at all, so this dialect is Oriel's own rather than an inherited one.
+
+Each input is named for its column, so a screen reader reads "Search Email" rather than the bare "Search" Filament gives every one of them.
+
 ### Hidden columns are still searched
 
 Oriel searches every column you declared `searchable()`, whether or not the reader currently has it visible. Filament consults only visible columns, and this is a deliberate divergence rather than an oversight: matching it would mean sending the reader's hidden-column set along with every search request, and column visibility is a personal chrome preference that is deliberately kept out of the URL and off the wire (see [the column manager](06-column-manager.md)).
 
 The consequence is worth knowing rather than discovering: a row can match on a column the reader has hidden, so a result may appear with no visible reason for matching.
+
+Per column search inherits the same divergence, in a sharper form. Hiding a column whose own search term is applied takes the input away while the term keeps narrowing, so the reader loses both the visible reason and the control that set it. Clearing the term before hiding the column is the way out.
 
 ## How the search reaches the query
 
@@ -73,6 +105,50 @@ Filter::make('flagged')
 ```
 
 Oriel deliberately does not wrap that closure for you. Laravel hands a closure passed to `where()` a fresh builder and lifts only its `where` conditions back out, so wrapping would silently drop an `orderBy`, a `join`, or a `select` your closure applies.
+
+## Searching more than the columns
+
+A column's search normally matches the column's own key. Passing an array or a string searches those attributes instead, which is how one visible column can stand in for several underlying ones.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('name')->searchable(['first_name', 'last_name'])
+```
+
+A `query:` closure replaces that column's clause entirely, for a match no `like` expresses.
+
+Some things worth searching have no column at all. `Table::searchable()` takes extra targets: plain attributes, relationship paths, and closures. They join the global term's own group, so a reader searching for a team name finds the rows even though no column shows it.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('members')
+    ->columns([TextColumn::make('name')->searchable()])
+    ->records([['name' => 'Ada']])
+    ->searchable(['team.name'])
+```
+
+Two divergences from Filament are worth knowing. Only the LEADING segment of a dotted target resolves as a relationship, where Filament walks the whole chain, so `team.name` works and `team.owner.name` does not. And a dot path that cannot be qualified throws an actionable error naming the target, where Filament compiles it blindly into a JSON path and returns nothing.
+
+`searchUsing()` replaces the entire global search pass with one closure. It is the escape hatch for a search that no combination of columns and targets expresses, and it is worth saying plainly that it replaces everything: the columns you marked searchable and the extra targets you declared both stop participating.
+
+## Searching more than one word
+
+A search term with more than one word is split into words, and every word must match something. Each word matches across all the searchable columns and targets, so "ada platform" finds the row whose name matches "ada" and whose team matches "platform", which is usually what a reader typing two words means.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('members')
+    ->columns([TextColumn::make('name')->searchable()])
+    ->records([['name' => 'Ada']])
+    ->splitSearchTerms(false)
+```
+
+This is a change in behaviour rather than a new control. A two word search used to match only where the whole string appeared in one value, and now it narrows by each word separately, so an existing search can return different rows than it did. `splitSearchTerms(false)` restores whole string matching. One divergence: Oriel splits on whitespace, so Filament's quoted phrase support is not reproduced.
 
 ## Adding a select filter
 
@@ -125,13 +201,17 @@ SelectFilter::make('role')
 
 A single select filter is strict equality on a real column: it keeps the rows whose column equals the chosen value. The other filter shapes widen what a filter can say, each on the same guarded path: `multiple()` matches any of several values, a ternary maps its three states onto a boolean or nullable column, and the base filter runs your own query closure.
 
-Two guards protect the query, and both live in the serializer. A `filter[key]=value` parameter is honored only when the key names a filter you declared, so an unknown key is ignored rather than applied. The value is honored only when it passes that filter's own vocabulary: an option you offered for a select, a member by member check for a multiple select (unknown members drop while the valid rest applies), `1` or `0` for a ternary, and only `1` for a base filter. Either way an out of vocabulary value is simply not applied, rather than raising an error, which mirrors how an unlisted sort falls back rather than throwing.
+Two guards protect the query, and both live in the serializer. A `filter[key][field]=value` parameter is honored only when the key names a filter you declared, so an unknown key is ignored rather than applied. The value is honored only when it passes that filter's own vocabulary: an option you offered for a select, a member by member check for a multiple select (unknown members drop while the valid rest applies), `1` or `0` for a ternary, and only `1` for a base filter. Either way an out of vocabulary value is simply not applied, rather than raising an error, which mirrors how an unlisted sort falls back rather than throwing.
 
-A filter travels in the spatie bracket parameter, so `?filter[role]=admin` reproduces the filtered view, and applying or clearing a filter returns the table to the first page. The filter button shows how many filters are active, and the reset in its panel clears every filter and the search at once, which is also what the no results state offers when a search or a filter leaves the table empty.
+Every filter's state travels FIELD KEYED under its own name, using the same field names Filament uses, so `?filter[role][value]=admin` reproduces the filtered view and applying or clearing a filter returns the table to the first page. The field name depends on the filter type: `isActive` for a base filter, `value` for a ternary or a single select, and `values` for a multiple select.
+
+This is a breaking change. Filters used to travel as a single scalar (`?filter[role]=admin`), and that form is no longer read: the parameter is not an array, so the whitelist drops it and the filter falls back to its default rather than applying something the URL did not quite say. An old bookmark therefore stops filtering instead of filtering wrongly, which is the same direction every other unrecognised parameter takes. The filter button shows how many filters are active, and the reset in its panel clears every filter and the search at once, which is also what the no results state offers when a search or a filter leaves the table empty.
 
 ## Filtering with several values at once
 
-`multiple()` lets the reader pick more than one option, and the table keeps the rows matching any of them. The values travel comma joined in the one parameter, so `?filter[role]=admin,member` reproduces the view.
+`multiple()` lets the reader pick more than one option, and the table keeps the rows matching any of them. The values travel as a real bracketed array under the `values` field, so `?filter[role][values][]=admin&filter[role][values][]=member` reproduces the view.
+
+Those values used to be comma joined in one parameter, which meant an option value could not itself contain a comma and the table refused one at construction. Both the convention and the refusal are gone, so a comma inside an option value is now ordinary.
 
 ```php
 use Oriel\Oriel\Schema\Filters\SelectFilter;
@@ -166,7 +246,7 @@ TernaryFilter::make('verified')
 
 Without `nullable()` the filter compares the column itself: true keeps the rows where the column is true and false the rows where it is false. With `nullable()` true keeps the rows where the column is not null and false the rows where it is null, which is what the verified example above wants, since a verified user is one whose `email_verified_at` carries a timestamp.
 
-The three labels have sensible defaults (Yes, No, and Any, all localized), so you set them only when the column reads better with its own words. On the URL the filter is `?filter[verified]=1` for true, `?filter[verified]=0` for false, and absent for the blank state, and any other value is ignored.
+The three labels have sensible defaults (Yes, No, and Any, all localized), so you set them only when the column reads better with its own words. On the URL the filter is `?filter[verified][value]=1` for true, `?filter[verified][value]=0` for false, and absent for the blank state, and any other value is ignored.
 
 When the two column mappings are not what the filter means, `queries()` replaces them with your own, one closure per state. The blank closure is optional and runs when the filter is unset, so leave it out unless the blank state should itself narrow the query.
 
@@ -197,9 +277,71 @@ Filter::make('recent')
     ->toggle()
 ```
 
-The closure is required, and it receives the query builder as `$query` plus the filter's state as `$data` (with `$state` as an alias), so a Filament closure ports verbatim. It runs only when the filter is active, and on the URL only `?filter[recent]=1` activates it.
+The closure is required, and it receives the query builder as `$query` plus the filter's state as `$data` (with `$state` as an alias), so a Filament closure ports verbatim. It runs only when the filter is active, and on the URL only `?filter[recent][isActive]=1` activates it.
 
 The closure never travels to the browser. The wire carries only the filter's name, label, and shape, and the closure runs on the server each time your application rebuilds the table for a request, which happens at render and again when a bulk action re-resolves its matching set. That is why a "select all matching" bulk action respects a custom filter with no extra work: both paths run the same table definition, so they cannot disagree about what matches.
+
+## A filter that carries a form
+
+A filter is not limited to its own built-in control. `schema()` hands it a form of its own, and any schema component may appear in it, layout components included, so the `Grid`, `Section` and `Fieldset` you already use compose here rather than a parallel vocabulary existing for filters.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Filters\Filter;
+
+Filter::make('registered')
+    ->label('Registered between')
+    ->schema([
+        Grid::make()->columns(2)->schema([
+            DatePicker::make('from')->label('From'),
+            DatePicker::make('to')->label('To'),
+        ]),
+    ])
+    ->query(function (Builder $query, array $data): Builder {
+        if (($data['from'] ?? null) !== null) {
+            $query = $query->whereDate('created_at', '>=', $data['from']);
+        }
+
+        if (($data['to'] ?? null) !== null) {
+            $query = $query->whereDate('created_at', '<=', $data['to']);
+        }
+
+        return $query;
+    })
+```
+
+The closure receives the field state as `$data` (and as `$state`, the same array), keyed by field name, so the state above is `['from' => ..., 'to' => ...]` with blank fields dropped. Each field's value reaches the URL under its own name, so `?filter[registered][from]=2026-02-01` is the shareable form.
+
+Notice the guard. A schema filter's closure runs on EVERY request, including when no field has a value at all, which is what lets you express "when the range is blank, use a default one". Filament reads it the same way, and its own date range example guards exactly like this. If your closure should do nothing without input, say so with an early return rather than assuming it will not be called.
+
+Two things are refused at construction rather than silently ignored. `schema()` works only on `Filter`, because a select or a ternary applies itself by reading its own state keys, so replacing its control would leave its query looking for keys your schema never supplies. And `default()` cannot sit beside `schema()`, because the fields carry their own defaults and a filter level one would have nothing to apply to.
+
+## Where the filters render
+
+By default the filter form lives in a popover behind the toolbar's filter button. `filtersLayout()` moves it, over the same vocabulary Filament uses.
+
+```php
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Enums\FiltersLayout;
+use Oriel\Oriel\Schema\Enums\Width;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+Table::make('members')
+    ->columns([TextColumn::make('name')])
+    ->records([['name' => 'Ada']])
+    ->filtersLayout(FiltersLayout::AboveContent)
+    ->filtersFormColumns(['default' => 1, 'sm' => 2])
+```
+
+The nine placements, and where each paints. `Dropdown` is the default, a popover behind the toolbar trigger. `Modal` is the same form in a dialog. `AboveContent` sits between the table's header region and its toolbar, always visible, and `AboveContentCollapsible` puts that block behind its own toggle. `BelowContent` sits inside the table container after the pagination bar, and renders no trigger at all. `BeforeContent` and `AfterContent` are width bounded blocks before and after the table, each with a collapsible variant that the toolbar trigger toggles.
+
+`filtersFormColumns()` takes the same bounded columns vocabulary as `Grid`, a plain integer or a breakpoint keyed array, and it canonicalises the same way, so a `default` of 1 is implicit and does not travel.
+
+`filtersFormWidth()` bounds the box the form sits in, over the same `Width` enum a modal uses. It is refused for `AboveContent`, `AboveContentCollapsible` and `BelowContent`, because those layouts render the form inline and nothing there reads a width. Filament accepts a width on all three and then quietly ignores it, which is a harder thing to debug than an error at construction.
+
+Placement changes how deferred application reads. Filters apply behind an Apply button by default, and in the popover that distinction is invisible because the panel closes. In an always visible placement it is on screen: the fields hold what you have typed, while the chips, the trigger badge and the rows all still hold what was last applied. The Apply button is the thing that marks the difference, which is exactly how Filament reads it too.
 
 ## Filtering by a relationship
 
@@ -257,7 +399,7 @@ SelectFilter::make('role')
     ->default('member')
 ```
 
-A defaulted filter renders as applied, chip and all, and the reader can still clear it. Clearing writes the parameter as present but empty (`?filter[role]=`), which is how a shared URL says "cleared on purpose" rather than "never touched, apply the default". A default that is not one of the declared options is dropped rather than applied, the same whitelist every request value passes.
+A defaulted filter renders as applied, chip and all, and the reader can still clear it. Clearing writes the parameter as present but empty (`?filter[role]=`), which is how a shared URL says "cleared on purpose" rather than "never touched, apply the default". Note that the clear form sits on the FILTER rather than on any one of its fields, and it is a plain string rather than an array, because an empty array has no URL form to write. A default that is not one of the declared options is dropped rather than applied, the same whitelist every request value passes.
 
 ## Applying filters
 
