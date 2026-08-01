@@ -33,7 +33,12 @@ function snippetSkipTokens(): array
     // method fragment (a page's content() or regions() shown without its class)
     // is an app-integration fragment exactly as a public one is, and the list
     // had only ever seen the public form.
-    return ['namespace ', 'class ', 'public function', 'protected function', 'public static function', 'Route::', 'Inertia::', 'redirect(', '$request', '::query('];
+    // 'protected static ' joined in the ADR-0052 session, on exactly the
+    // reasoning above: a bare PROPERTY fragment (a resource's
+    // $globalSearchResultsLimit shown without its class) is an app-integration
+    // fragment for the same reason a bare method is, and the list had only ever
+    // seen the method forms.
+    return ['namespace ', 'class ', 'public function', 'protected function', 'public static function', 'protected static ', 'Route::', 'Inertia::', 'redirect(', '$request', '::query('];
 }
 
 function isExecutableSnippet(string $code): bool

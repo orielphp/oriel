@@ -32,6 +32,8 @@ use RuntimeException;
  */
 abstract class Resource
 {
+    use Concerns\HasGlobalSearch;
+
     /** @var class-string<Model>|null */
     protected static ?string $model = null;
 

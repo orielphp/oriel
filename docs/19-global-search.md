@@ -1,0 +1,189 @@
+# Global search
+
+Global search reaches across every registered resource at once. A reader types a term, and one endpoint answers with results grouped by resource, each carrying a title, a link, and optionally a line of details.
+
+Filament puts this behind a Panel. Oriel has no Panel (see [Extending](09-extending.md) for why the app shell stays with your Inertia layout), so the two halves it owns are separated here: a REGISTRY that says which resources are searchable, and a ROUTE you register yourself. Nothing in Oriel claims a URL namespace or renders an app shell on your behalf.
+
+## Making a resource searchable
+
+A resource joins global search by declaring the attributes the term runs against. That declaration is the opt-in: a resource with no searchable attributes never appears in results, and never runs a query.
+
+```php
+use Illuminate\Database\Eloquent\Model;
+use Oriel\Oriel\Resources\Resource;
+
+final class UserResource extends Resource
+{
+    protected static ?string $model = User::class;
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'email', 'team.name'];
+    }
+}
+```
+
+A dot path crosses one relationship and compiles to a `whereHas`, so `team.name` searches the related team's name. Everything else is a `like` against the resource's own table.
+
+Terms are split on whitespace and AND-ed, matching table search (see [Searching and filtering](10-tables/03-searching-and-filtering.md)). Searching `nova platform` returns records matching both words, not either. The same divergence recorded there applies here: Filament runs a CSV-aware tokenizer and supports a quoted phrase, and Oriel splits on whitespace only.
+
+## Registering resources
+
+Resources are discovered from `config/oriel.php`:
+
+```php
+// config/oriel.php
+return [
+    'search' => [
+        'path' => app_path('Resources'),
+        'namespace' => 'App\\Resources',
+        'resources' => [],
+    ],
+];
+```
+
+Discovery scans that directory for concrete `Resource` subclasses. Abstract bases and unrelated classes sitting beside them are skipped rather than refused, because a directory scan sees whatever you put there.
+
+Listing anything in `resources` SHORT CIRCUITS discovery, and the searchable set becomes exactly what the list says:
+
+```php
+// config/oriel.php
+return [
+    'search' => [
+        'resources' => [
+            App\Resources\UserResource::class,
+            App\Resources\ProjectResource::class,
+        ],
+    ],
+];
+```
+
+Use the list when you want the searchable set visible in your own configuration rather than implied by a folder. Every entry is validated when the list is read, and a class that is not an Oriel resource is refused with a message naming it.
+
+## Registering the endpoint
+
+Oriel does not register the route. You do, from your own routes file, inside whatever middleware group should guard it.
+
+```php
+use Oriel\Oriel\Search\OrielSearch;
+
+Route::middleware(['web', 'auth'])->group(function () {
+    OrielSearch::routes();
+});
+```
+
+`OrielSearch::routes()` takes an optional path and defaults to `oriel/search`. It returns the route, so you can chain onto it. Registration must run where `route:cache` can see it, which a routes file satisfies and a service provider boot does not.
+
+## Mounting the search field
+
+The search field is a host-mounted component, like the toaster and the modal host. Mount it once in your persistent layout, not on a page: a search box that dies with its page is not global search.
+
+```vue
+<script setup lang="ts">
+import { OrielGlobalSearch } from '@oriel/vue3';
+</script>
+
+<template>
+    <header>
+        <OrielGlobalSearch url="/oriel/search" />
+    </header>
+</template>
+```
+
+### Props
+
+| Prop | Default | What it does |
+| --- | --- | --- |
+| `url` | required | The endpoint you registered. |
+| `label` | `"Search"` | The input's accessible name. |
+| `placeholder` | `"Search…"` | The input's placeholder. |
+| `keyBindings` | `[]` | Opt-in open shortcuts, for example `['meta+k', 'ctrl+k']`. |
+| `debounceMs` | `500` | How long a term settles before a request leaves. |
+| `emptyMessage` | `"No search results found."` | Shown when a term matched nothing. |
+| `loadingMessage` | `"Searching…"` | Shown while a request is in flight, and announced. |
+| `class` | none | Merged onto the wrapper. |
+
+There is no keyboard shortcut by default, which is Filament's own default too. Pass `keyBindings` to claim one. A host-mounted component that seized a global shortcut uninvited would collide with whatever your application already binds.
+
+### Keyboard and screen readers
+
+The field implements the ARIA combobox pattern: arrow keys move a cursor through results across group boundaries and wrap at both ends, Enter opens the active result, the first Escape closes the panel and a second clears the term, and the result count is announced in a live region. Filament's own field has none of this, and the divergence is recorded in ADR-0052.
+
+## Controlling what a result says
+
+```php
+public static function getGlobalSearchResultTitle(Model $record): string
+{
+    return $record->name;
+}
+
+public static function getGlobalSearchResultDetails(Model $record): array
+{
+    return ['Team' => $record->team->name, 'Role' => $record->role];
+}
+```
+
+Details are optional. A resource that declares none produces results carrying a title and a link only.
+
+By default a result links to the resource's view page, falling back to its edit page, and a record the resource cannot route to is dropped from the results rather than rendered as a dead row. Override `getGlobalSearchResultUrl()` to send a result somewhere else; returning `null` drops it.
+
+## Scoping, and the mistake to avoid
+
+Global search runs `getGlobalSearchEloquentQuery()`, which defaults to an unscoped query over the resource's model.
+
+**This is the seam to get right.** The endpoint reaches across every registered resource in one request, so a resource that does not scope its search query exposes every row of that model to anyone who can reach the endpoint, whatever the resource's own pages do. Table scoping does not apply here: the table's query and the search query are separate.
+
+```php
+public static function getGlobalSearchEloquentQuery(): Builder
+{
+    return parent::getGlobalSearchEloquentQuery()
+        ->where('team_id', auth()->user()->team_id)
+        ->with('team');
+}
+```
+
+There are two independent controls, and they answer different questions:
+
+- `canGloballySearch()` is the coarse gate. It returns true when the resource declares searchable attributes and has not been switched off. Override it to fail closed for a whole resource, per request:
+
+  ```php
+  public static function canGloballySearch(): bool
+  {
+      return parent::canGloballySearch() && auth()->user()?->can('viewAny', User::class);
+  }
+  ```
+
+- `getGlobalSearchEloquentQuery()` is the row-level scope, above.
+
+Oriel resources carry no authorization layer of their own, so neither is inferred from a policy the way Filament's is. Both are yours to write, and the middleware on the route you registered is the outermost of the three.
+
+## Limits and ordering
+
+Each resource contributes at most 50 results, set per resource:
+
+```php
+protected static int $globalSearchResultsLimit = 20;
+```
+
+The limit is enforced on the server and cannot be raised from the request. It is applied before unroutable records are dropped, so a resource whose records mostly have no URL returns fewer rows than its limit. That is Filament's order too.
+
+Groups appear ordered by `getGlobalSearchSort()`, then by class name, so the order is stable rather than dependent on how the filesystem happened to list your resources:
+
+```php
+protected static ?int $globalSearchSort = -1;
+```
+
+## Eager loading
+
+`modifyGlobalSearchQuery()` runs after the term constraints and before the limit, which is where to eager-load anything the details read:
+
+```php
+public static function modifyGlobalSearchQuery(Builder $query, string $search): void
+{
+    $query->with(['team', 'role']);
+}
+```
+
+## What is not here
+
+Filament attaches ACTIONS to a search result, built from live `Action` instances bound per record. Oriel does not port that, for the same reason it does not port `createOptionAction()` or `manageOptionActions()`: the callback receives a live component instance, which is a seam Filament owns and Oriel does not. A result links somewhere; it does not carry buttons.

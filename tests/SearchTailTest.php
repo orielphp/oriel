@@ -130,13 +130,31 @@ it('refuses query() or isIndividual on a column declared not searchable', functi
 // --- Individual (per-column) search -------------------------------------
 
 it('narrows the query to one column\'s own individual search', function () {
-    $table = swTable()->columns([
-        TextColumn::make('name')->searchable(isGlobal: false, isIndividual: true),
-        TextColumn::make('email'),
+    // Re-staged across two CROSSING rows. Narrowing is only observable when the
+    // term lives in one row's name and a DIFFERENT row's email: on the base
+    // fixture every "Ada" row matches through either column ("ada@example.com",
+    // "contact@adamant.test"), so a per-column pass that leaked into its
+    // siblings returned the identical set and the outcome assertion passed.
+    SwWidget::insert([
+        ['id' => 4, 'owner_id' => 1, 'name' => 'Nova Adams', 'email' => 'n.adams@example.com', 'first_name' => 'Nova', 'last_name' => 'Adams', 'secret_code' => 'X4', 'meta' => null],
+        ['id' => 5, 'owner_id' => 2, 'name' => 'Priya Kapoor', 'email' => 'nova@example.com', 'first_name' => 'Priya', 'last_name' => 'Kapoor', 'secret_code' => 'X5', 'meta' => null],
     ]);
 
+    $table = swTable()->columns([
+        TextColumn::make('name')->searchable(isGlobal: false, isIndividual: true),
+        TextColumn::make('email')->searchable(isGlobal: false, isIndividual: true),
+    ]);
+
+    // "Nova" is row 4's name and row 5's email and appears nowhere else, so
+    // each channel returns exactly one row, and a leak into the sibling column
+    // returns both. This pair is what catches the widening mutant.
+    expect(swNames($table, ['column_search' => ['name' => 'Nova']]))->toBe(['Nova Adams']);
+    expect(swNames($table, ['column_search' => ['email' => 'Nova']]))->toBe(['Priya Kapoor']);
+
+    // And the multi-row case the assertion started as, which the crossing pair
+    // does not otherwise cover.
     expect(swNames($table, ['column_search' => ['name' => 'Ada']]))
-        ->toBe(['Ada Lovelace', 'Adamant Ltd']);
+        ->toBe(['Ada Lovelace', 'Adamant Ltd', 'Nova Adams']);
 });
 
 it('ANDs two individual column searches together', function () {
