@@ -223,6 +223,31 @@ Table::make('notifications')
 
 If you want a base order to act as a tiebreaker under the reader's sort, state it as one: `defaultSort(['read_at' => 'asc', 'created_at' => 'desc'])` says the same thing as a base `->latest()`, in a place the table can compose with.
 
+### The primary key behind every order
+
+Whatever order a table ends up with, the model's primary key is added behind it, in the same direction. You never write it and it changes nothing you can see on a single page. It matters at a page boundary.
+
+An order that is not **total**, meaning one where two rows can be equal, leaves those rows in whatever sequence the database feels like returning. That sequence is free to differ between two queries, so a reader paging through `name asc` over two rows called "Ada" can see one of them twice and the other never. Adding the key makes the order total, so every page agrees with every other page.
+
+It applies to a base query's own order too, and that does not contradict the rule above: nothing is reordered, so a relation's `->latest()` still decides the order and the key only settles the rows it leaves tying.
+
+Turn it off with `defaultKeySort(false)`, which is what a model with no primary key needs:
+
+```php
+use App\Models\Reading;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('rows')
+    ->query(Reading::query())
+    ->columns([TextColumn::make('taken_at')->sortable()])
+    ->defaultKeySort(false)
+```
+
+Know what you are taking on when you do: a tying row can then appear on two pages or on neither, exactly as any unstable paginated order behaves. If your order is not already total, state the rest of it yourself with a composite `defaultSort()`.
+
+The key is skipped when your own order already reaches it, so `defaultSort('id', 'desc')` orders by `id` once rather than twice.
+
 ## Choosing the page sizes
 
 By default the table shows ten rows a page and offers ten, twenty five, and fifty in the per page selector. `defaultPerPage()` sets the starting page size, and `perPageOptions()` sets the choices the selector offers.
