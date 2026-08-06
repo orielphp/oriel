@@ -13,6 +13,13 @@ return [
     'select_no_options' => 'No options',
     'create_option_label' => 'Create',
     'create_option_heading' => 'Create',
+    // The edit modal's label, heading and submit word, following v5's own
+    // filament-forms::components.select.actions.edit_option keys: the affordance and
+    // the heading say "Edit" and the submit says "Save", which is the one place this
+    // pair differs from the create modal, where all three are the same word.
+    'edit_option_label' => 'Edit',
+    'edit_option_heading' => 'Edit',
+    'edit_option_submit' => 'Save',
     'tag_suggestions' => 'Suggestions',
     'tag_no_suggestions' => 'No matching suggestions',
     'key_value_key' => 'Key',

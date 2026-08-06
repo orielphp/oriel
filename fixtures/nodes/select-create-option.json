@@ -15,8 +15,8 @@
         ],
         "searchable": true,
         "translations": {
-            "search_prompt": "Start typing to search…",
-            "loading": "Loading…",
+            "search_prompt": "Start typing to search\u2026",
+            "loading": "Loading\u2026",
             "no_results": "No results found",
             "no_options": "No options"
         },
@@ -26,14 +26,16 @@
             "heading": "New team"
         }
     },
-    "children": [
-        {
-            "type": "text-input",
-            "props": {
-                "name": "name",
-                "label": "Name",
-                "required": true
+    "slots": {
+        "create-option": [
+            {
+                "type": "text-input",
+                "props": {
+                    "name": "name",
+                    "label": "Name",
+                    "required": true
+                }
             }
-        }
-    ]
+        ]
+    }
 }

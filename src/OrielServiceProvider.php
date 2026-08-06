@@ -8,6 +8,7 @@ use Inertia\Inertia;
 use Oriel\Oriel\Effects\Effect;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Results\CreatedOption;
+use Oriel\Oriel\Results\UpdatedOption;
 use Oriel\Oriel\Uploads\PruneUploadsCommand;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
@@ -59,8 +60,12 @@ class OrielServiceProvider extends PackageServiceProvider
             'effects' => Effect::flashed(),
             // The third scoped result prop (ADR-0046), namespaced rather than
             // merged into the effects list, because a created pair concerns one
-            // field and an effect concerns the page.
+            // field and an effect concerns the page. Its edited counterpart
+            // (ADR-0053 D2) rides its own key beside it rather than a mode on
+            // this one: appending a pair and replacing one are different
+            // instructions, and one key would have had to say which.
             'createdOptions' => CreatedOption::flashed(),
+            'updatedOptions' => UpdatedOption::flashed(),
             'modals' => [
                 'close' => trans('oriel::modals.close'),
                 'loading' => trans('oriel::modals.loading'),
