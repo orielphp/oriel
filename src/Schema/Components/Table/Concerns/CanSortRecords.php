@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Support\SortExpression;
 
@@ -28,6 +30,14 @@ use Oriel\Oriel\Schema\Support\SortExpression;
  * behind it, which is the same shape as O2's rule rather than the flat append
  * ADR-0038 described.
  *
+ * THE KEY TIEBREAKER (ADR-0053 D3). Behind whatever order the above resolves, the
+ * model's qualified primary key is appended unless something already orders it, so
+ * a paginated order is total and a page boundary cannot reshuffle tying rows. It is
+ * on by default and turned off with `defaultKeySort(false)`, both of which are v5's.
+ * It appends even when the table states no order, which does not weaken O1: nothing
+ * is reordered, so a pre-ordered relation still decides its own order and the key
+ * only settles the rows that order leaves tying.
+ *
  * EXPRESSION ORDERS (ADR-0045). Every order this trait resolves is a
  * SortExpression, including the plain column/direction pair, so null ordering
  * and fallback chains ride the ONE applier beside search and filters rather than
@@ -43,6 +53,12 @@ trait CanSortRecords
      * @var list<SortExpression>
      */
     private array $defaultSortExpressions = [];
+
+    /**
+     * Whether the model's primary key is appended behind the declared order, so a
+     * paginated order is always total (ADR-0053 D3). Default TRUE, which is v5's.
+     */
+    private bool|Closure $hasDefaultKeySort = true;
 
     /**
      * The initial order used when the request carries no sort, and the
@@ -118,6 +134,41 @@ trait CanSortRecords
         $this->defaultSortExpressions = $expressions;
 
         return $this;
+    }
+
+    /**
+     * The primary-key tiebreaker behind every order (ADR-0053 D3), following
+     * Filament v5's name, its default, and its semantics (verified at v5.7.5,
+     * `packages/tables/src/Table/Concerns/CanSortRecords.php` for the setter and
+     * `packages/tables/src/Concerns/CanSortRecords.php::applySortingToTableQuery()`
+     * for the application).
+     *
+     * Left alone, a table appends the model's qualified key to whatever order it
+     * ends up with, so a page boundary cannot reshuffle rows that tie on the sort
+     * column. Turn it off for a model with no primary key, which is v5's own
+     * documented reason:
+     *
+     *     ->defaultKeySort(false)
+     *
+     * The hazard that comes with turning it off is worth stating where an author
+     * reads it: an order that is not TOTAL can list a tying row on two pages or on
+     * neither, because the database is free to return tying rows in any order and
+     * a page is a window over that order.
+     */
+    public function defaultKeySort(bool|Closure $condition = true): static
+    {
+        $this->hasDefaultKeySort = $condition;
+
+        return $this;
+    }
+
+    /**
+     * Whether the tiebreaker applies, following v5's reader name. A Closure is
+     * evaluated per serialization, exactly as v5 evaluates its own.
+     */
+    private function hasDefaultKeySort(): bool
+    {
+        return (bool) $this->evaluate($this->hasDefaultKeySort);
     }
 
     /**
@@ -326,26 +377,101 @@ trait CanSortRecords
      */
     private function applyOrder(Builder $query, array $order): Builder
     {
-        if ($order === []) {
-            return $query;
-        }
+        // The tiebreaker follows the active primary's direction, and a table that
+        // states no order has no primary, so it falls back to ascending exactly as
+        // v5's does when nothing is sorted.
+        $direction = 'asc';
 
-        $query->reorder();
+        if ($order !== []) {
+            $direction = $order[0]->direction;
 
-        $grammar = $query->getQuery()->getGrammar();
+            $query->reorder();
 
-        foreach ($order as $expression) {
-            $qualified = array_map(
-                $this->qualifyPathForQuery(...),
-                $expression->columns,
-            );
+            $grammar = $query->getQuery()->getGrammar();
 
-            foreach ($expression->compile($grammar, $qualified) as $clause) {
-                $query->orderBy($clause['column'], $clause['direction']);
+            foreach ($order as $expression) {
+                $qualified = array_map(
+                    $this->qualifyPathForQuery(...),
+                    $expression->columns,
+                );
+
+                foreach ($expression->compile($grammar, $qualified) as $clause) {
+                    $query->orderBy($clause['column'], $clause['direction']);
+                }
             }
         }
 
-        return $query;
+        return $this->applyKeySort($query, $direction);
+    }
+
+    /**
+     * The primary-key tiebreaker (ADR-0053 D3), appended LAST so it breaks ties and
+     * decides nothing else.
+     *
+     * IT RUNS EVEN WHEN THE TABLE STATES NO ORDER, which is v5's semantics and
+     * leaves ADR-0038 O1 intact rather than contradicting it: O1 promises that a
+     * table with nothing to state does not REORDER the base query, and this does
+     * not reorder anything. A relation's own `->latest()` still decides the order;
+     * the key only settles the rows it leaves tying. The `reorder()` above is the
+     * only thing that discards a base ordering, and it is still reached only by a
+     * table that has an order of its own.
+     *
+     * The DIRECTION follows the active primary, as v5's does, so a descending sort
+     * gets a descending tiebreaker and the two page boundaries agree.
+     *
+     * @param  Builder<covariant Model>  $query
+     * @param  'asc'|'desc'  $direction
+     * @return Builder<covariant Model>
+     */
+    private function applyKeySort(Builder $query, string $direction): Builder
+    {
+        if (! $this->hasDefaultKeySort()) {
+            return $query;
+        }
+
+        $qualifiedKeyName = $query->getModel()->getQualifiedKeyName();
+
+        if ($this->ordersKeyAlready($query, $qualifiedKeyName)) {
+            return $query;
+        }
+
+        return $query->orderBy($qualifiedKeyName, $direction);
+    }
+
+    /**
+     * Whether the order already reaches the key column, in which case appending it
+     * again would emit a clause that can never do anything. Both of v5's checks are
+     * ported: the qualified name, and the bare column name behind the last dot, so
+     * a `defaultSort('id')` on a table whose model qualifies to `users.id` is
+     * recognised as the same order rather than duplicated.
+     *
+     * An order clause carrying an Expression rather than a string (which is what
+     * ADR-0045's null ordering and fallback chains compile to) is skipped rather
+     * than stringified: it is not a plain column reference, so it cannot BE the key
+     * order, and a raw clause that happens to mention the key is the author's own
+     * total order to state.
+     *
+     * @param  Builder<covariant Model>  $query
+     */
+    private function ordersKeyAlready(Builder $query, string $qualifiedKeyName): bool
+    {
+        foreach ($query->getQuery()->orders ?? [] as $order) {
+            $column = $order['column'] ?? null;
+
+            if (! is_string($column)) {
+                continue;
+            }
+
+            if ($column === $qualifiedKeyName) {
+                return true;
+            }
+
+            if (Str::afterLast($column, '.') === Str::afterLast($qualifiedKeyName, '.')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function isSortableColumn(string $key): bool

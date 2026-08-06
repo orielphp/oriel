@@ -431,7 +431,7 @@ it('emits the expression order and nothing the base query carried', function () 
             ->defaultSort([SortExpression::column('read_at')->nullsFirst(), 'name' => 'asc']),
     );
 
-    expect($order)->toBe('order by case when "read_at" is null then 0 else 1 end asc, "read_at" asc, "name" asc');
+    expect($order)->toBe('order by case when "read_at" is null then 0 else 1 end asc, "read_at" asc, "name" asc, "ordered_rows"."id" asc');
 });
 
 it('compiles a dot-path column inside an expression to the arrow form', function () {
@@ -682,12 +682,12 @@ it('separates null-ness ordering from null PLACEMENT, which is the reason both e
     // A PLACEMENT still orders by the value, so read_at is total on the valued
     // rows and created_at can only break a tie behind it.
     expect($rows(SortExpression::column('read_at')->nullsFirst()))
-        ->toBe('order by case when "read_at" is null then 0 else 1 end asc, "read_at" asc, "created_at" desc');
+        ->toBe('order by case when "read_at" is null then 0 else 1 end asc, "read_at" asc, "created_at" desc, "ordered_rows"."id" asc');
 
     // NULL-NESS emits the rank and stops, so created_at is the order within both
     // groups. One clause fewer, and a different meaning rather than a shorter one.
     expect($rows(SortExpression::nullness('read_at')))
-        ->toBe('order by case when "read_at" is null then 0 else 1 end asc, "created_at" desc');
+        ->toBe('order by case when "read_at" is null then 0 else 1 end asc, "created_at" desc, "ordered_rows"."id" asc');
 });
 
 it('flips which rank leads without introducing a value order', function () {
@@ -698,7 +698,7 @@ it('flips which rank leads without introducing a value order', function () {
             ->defaultSort([SortExpression::nullness('read_at')->nullsLast(), 'created_at' => 'desc']),
     );
 
-    expect($order)->toBe('order by case when "read_at" is null then 1 else 0 end asc, "created_at" desc');
+    expect($order)->toBe('order by case when "read_at" is null then 1 else 0 end asc, "created_at" desc, "ordered_rows"."id" asc');
 });
 
 it('refuses a direction on a nullness order, which has no values to run either way', function () {
@@ -735,4 +735,128 @@ it('does not defer a nullness order to the column own sortUsing', function () {
     );
 
     expect($keys)->toBe([1, 3, 2]);
+});
+
+// ---------------------------------------------------------------------------
+// THE KEY TIEBREAKER (ADR-0053 D3). Every order above is now total, because the
+// model's primary key is appended behind it. The pins below are the ones that can
+// tell a tiebreaker from a sort: a TYING order, whose rows have no guaranteed
+// sequence at all without one.
+// ---------------------------------------------------------------------------
+
+it('breaks a tying sort with the primary key, so the order is total', function () {
+    // ids 1 and 3 are both "Ada", so `name asc` alone leaves their sequence to the
+    // database. This is the whole reason the tiebreaker exists.
+    $keys = orderedKeys(
+        Table::make('rows')
+            ->query(OrderedRow::query())
+            ->columns([TextColumn::make('name')->sortable()])
+            ->defaultSort('name'),
+    );
+
+    expect($keys)->toBe([1, 3, 2]);
+});
+
+it('breaks the tie in the direction of the sort, as v5 does', function () {
+    // The tiebreaker follows the active primary rather than being fixed at asc,
+    // so the two page boundaries of a descending sort agree with each other.
+    $keys = orderedKeys(
+        Table::make('rows')
+            ->query(OrderedRow::query())
+            ->columns([TextColumn::make('name')->sortable()])
+            ->defaultSort('name', 'desc'),
+    );
+
+    expect($keys)->toBe([2, 3, 1]);
+});
+
+it('appends the key behind EVERY declared tiebreaker, never in front of one', function () {
+    $sql = emittedOrderBy(
+        Table::make('rows')
+            ->query(OrderedRow::query())
+            ->columns([TextColumn::make('grouping')->sortable(), TextColumn::make('name')->sortable()])
+            ->defaultSort(['grouping' => 'asc', 'name' => 'desc']),
+    );
+
+    expect($sql)->toContain('order by "grouping" asc, "name" desc, "ordered_rows"."id" asc');
+});
+
+it('appends the key behind a base ordering the table did not state, without reordering it', function () {
+    // ADR-0038 O1 promises a table with nothing to state does not REORDER the base
+    // query. It still does not: the base ->latest() keeps the first slot and the key
+    // only settles what it leaves tying. Both halves are asserted, because the SQL
+    // alone would pass if the clauses had swapped places.
+    $table = fn (): Table => Table::make('rows')
+        ->query(OrderedRow::query()->latest())
+        ->columns([TextColumn::make('name')->sortable()]);
+
+    expect(emittedOrderBy($table()))->toContain('order by "created_at" desc, "ordered_rows"."id" asc')
+        ->and(orderedKeys($table()))->toBe([1, 2, 3]);
+});
+
+it('emits no key clause at all when the tiebreaker is turned off', function () {
+    // A row-order assertion cannot pin this: with the tiebreaker gone the tying
+    // rows have no guaranteed sequence, which is exactly the hazard the docs name.
+    // So the pin reads the SQL, and the positive control is the test above.
+    $sql = emittedOrderBy(
+        Table::make('rows')
+            ->query(OrderedRow::query())
+            ->columns([TextColumn::make('name')->sortable()])
+            ->defaultSort('name')
+            ->defaultKeySort(false),
+    );
+
+    expect($sql)->toContain('order by "name" asc')
+        ->and($sql)->not->toContain('"id"');
+});
+
+it('resolves the tiebreaker condition through a closure, as v5 evaluates its own', function () {
+    $sql = emittedOrderBy(
+        Table::make('rows')
+            ->query(OrderedRow::query())
+            ->columns([TextColumn::make('name')->sortable()])
+            ->defaultSort('name')
+            ->defaultKeySort(fn (): bool => false),
+    );
+
+    expect($sql)->not->toContain('"id"');
+});
+
+it('does not order the key twice when the order already reaches it', function () {
+    // Both of v5's checks: the unqualified name an author writes, and the qualified
+    // name the tiebreaker would append. One clause, not two.
+    $sql = emittedOrderBy(
+        Table::make('rows')
+            ->query(OrderedRow::query())
+            ->columns([TextColumn::make('id')->sortable()])
+            ->defaultSort('id', 'desc'),
+    );
+
+    expect($sql)->toContain('order by "id" desc')
+        ->and(substr_count($sql, 'id'))->toBe(1);
+});
+
+it('does not order the key twice when the base query already ordered it', function () {
+    $sql = emittedOrderBy(
+        Table::make('rows')
+            ->query(OrderedRow::query()->orderBy('ordered_rows.id', 'desc'))
+            ->columns([TextColumn::make('name')->sortable()]),
+    );
+
+    expect($sql)->toContain('order by "ordered_rows"."id" desc')
+        ->and(substr_count($sql, 'id'))->toBe(1);
+});
+
+it('keeps the tiebreaker behind an expression order rather than treating it as one', function () {
+    // An ADR-0045 expression compiles to a raw clause, which cannot BE the key
+    // order, so the key is still appended behind it and the null grouping survives.
+    $sql = emittedOrderBy(
+        Table::make('rows')
+            ->query(OrderedRow::query())
+            ->columns([TextColumn::make('read_at')->sortable()])
+            ->defaultSort(SortExpression::column('read_at')->nullsFirst()),
+    );
+
+    expect($sql)->toContain('"ordered_rows"."id" asc')
+        ->and($sql)->toContain('case when');
 });
