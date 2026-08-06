@@ -32,6 +32,23 @@ final class Select extends Field
     use HasPlaceholder;
     use NormalizesOptions;
 
+    /**
+     * The two option-form slots (ADR-0053 D2b). Kebab-case because the protocol
+     * requires it of every slot name, and symmetric because the alternative was one
+     * form in `children` and the other in a slot.
+     */
+    public const string CREATE_OPTION_SLOT = 'create-option';
+
+    public const string EDIT_OPTION_SLOT = 'edit-option';
+
+    /**
+     * The placeholder an editOptionUrl() carries, substituted client side with the
+     * selected value. Deliberately the SAME token a row action's url uses
+     * (ADR-0012 D4), because it means the same thing: the key of the one record
+     * this url addresses.
+     */
+    public const string OPTION_KEY_PLACEHOLDER = '{key}';
+
     private ?string $relationshipName = null;
 
     private ?string $relationshipTitleAttribute = null;
@@ -57,6 +74,22 @@ final class Select extends Field
     private string|Closure|null $createOptionUrl = null;
 
     private string|Closure|null $createOptionModalHeading = null;
+
+    private string|Closure|null $editOptionUrl = null;
+
+    private string|Closure|null $editOptionModalHeading = null;
+
+    /**
+     * The two option-form slots, held here as well as on the node so each guard can
+     * ask whether ITS form was declared: the base class flattens every slot
+     * together, which cannot tell a create form from an edit one.
+     *
+     * @var list<Component>
+     */
+    private array $createOptionComponents = [];
+
+    /** @var list<Component> */
+    private array $editOptionComponents = [];
 
     /** @var class-string<Model>|null */
     private ?string $modelClass = null;
@@ -132,13 +165,18 @@ final class Select extends Field
 
     /**
      * A form for creating a new option without leaving this one (ADR-0046),
-     * following Filament's name. The fields serialize as this node's children,
-     * exactly as an action's modal form does (ADR-0018 D2), and the renderer
-     * opens them in a modal over whatever the field already sits in.
+     * following Filament's name. The renderer opens the fields in a modal over
+     * whatever the field already sits in.
      *
      * The submit is an ordinary Inertia visit to the route createOptionUrl()
      * names, so the form's validation, its error path, and the modal that stays
      * open on failure are the shipped machinery, unchanged.
+     *
+     * BREAKING, ADR-0053 D2b. These fields used to serialize as the node's own
+     * CHILDREN. They now ride the named `create-option` slot, because the edit
+     * form needed a home of its own and one of the two forms sitting in `children`
+     * while the other sat in a slot would have been a shape a reader has to learn
+     * rather than read. The AUTHORING surface is unchanged; what moved is the wire.
      *
      * @param  list<Component>  $components
      */
@@ -148,7 +186,58 @@ final class Select extends Field
             throw new InvalidArgumentException(sprintf('The select "%s" declares createOptionForm() with no fields; a create modal needs at least one field to fill.', $this->fieldName()));
         }
 
-        return $this->schema($components);
+        $this->createOptionComponents = $components;
+
+        return $this->slot(self::CREATE_OPTION_SLOT, $components);
+    }
+
+    /**
+     * A form for editing the option currently selected, without leaving this field
+     * (ADR-0053 D2), following Filament's name. It rides the named `edit-option`
+     * slot beside the create form, and the affordance appears only while something
+     * is selected, which is v5's own `visible(fn () => filled($this->getState()))`.
+     *
+     * HOW THE MODAL COMES UP FILLED, which is the half v5 does differently. v5
+     * reads the selected record server side at open time
+     * (`fillEditOptionActionFormUsing`, defaulting to
+     * `getSelectedRecord()?->attributesToArray()`) inside the live component that
+     * owns the field. Oriel has no live component, so the fill is the shipped
+     * prefill seam (ADR-0018 A2): the renderer GETs editOptionUrl() when the modal
+     * opens and fills the form from the JSON it returns. That keeps v5's actual
+     * property, which is that the values are read FRESH rather than replayed from
+     * whatever the client happened to be holding.
+     *
+     * @param  list<Component>  $components
+     */
+    public function editOptionForm(array $components): static
+    {
+        if ($components === []) {
+            throw new InvalidArgumentException(sprintf('The select "%s" declares editOptionForm() with no fields; an edit modal needs at least one field to fill.', $this->fieldName()));
+        }
+
+        $this->editOptionComponents = $components;
+
+        return $this->slot(self::EDIT_OPTION_SLOT, $components);
+    }
+
+    /**
+     * Both forms at once, following Filament's name and its body: v5's
+     * `manageOptionForm()` is sugar that calls `createOptionForm()` and
+     * `editOptionForm()` with the same schema, and so is this. The two urls are
+     * still named separately, because a create posts to a collection and an edit
+     * addresses one record.
+     *
+     * @param  list<Component>  $components
+     */
+    public function manageOptionForm(array $components): static
+    {
+        // Cloned for the second slot rather than aliased: the same instance in two
+        // slots would be one object the tree reaches twice, and every traversal
+        // that writes to a component (fill(), the reactive walk) would then write
+        // to it twice. A Component's clone is deep through children and slots.
+        return $this->createOptionForm($components)->editOptionForm(
+            array_map(static fn (Component $component): Component => clone $component, $components),
+        );
     }
 
     /**
@@ -183,6 +272,43 @@ final class Select extends Field
     public function createOptionModalHeading(string|Closure $heading): static
     {
         $this->createOptionModalHeading = $heading;
+
+        return $this;
+    }
+
+    /**
+     * The route the edit form reads from and submits to, carrying `{key}` where the
+     * selected value goes. The renderer substitutes it, GETs the url when the modal
+     * opens to fill the form, and submits to the same url, so ONE route states both
+     * halves of an edit and there is nothing to keep in step.
+     *
+     * RULE 10, STATED. v5's setter is `updateOptionUsing()`, not `editOptionUsing()`
+     * (which does not exist at v5.7.5, checked because an earlier annotation
+     * assumed it), and it is a closure run inside the Livewire component that owns
+     * the field, which then mutates its own options array in place. Oriel owns
+     * neither half, so the work moves to a route the app owns and the field names
+     * it, exactly as createOptionUrl() re-shaped createOptionUsing(). The name
+     * follows the shipped url setters rather than v5's `editOptionAction()`, which
+     * takes a closure over an Action object no field here builds.
+     */
+    public function editOptionUrl(string|Closure $url): static
+    {
+        $this->editOptionUrl = $url;
+
+        return $this;
+    }
+
+    /**
+     * The edit modal's heading, following Filament's name. As with the create
+     * modal, it is the only chrome setter v5 has for this one: there is no
+     * editOptionModalSubmitActionLabel() and no width setter (verified at v5.7.5),
+     * v5 reaching both only through the editOptionAction() closure that does not
+     * port. The submit label defaults to the localized `Save`, which is the label
+     * v5 hardcodes on this modal.
+     */
+    public function editOptionModalHeading(string|Closure $heading): static
+    {
+        $this->editOptionModalHeading = $heading;
 
         return $this;
     }
@@ -409,6 +535,12 @@ final class Select extends Field
             $props['createOption'] = $createOption;
         }
 
+        $editOption = $this->resolveEditOption($multiple);
+
+        if ($editOption !== null) {
+            $props['editOption'] = $editOption;
+        }
+
         return $props;
     }
 
@@ -520,8 +652,8 @@ final class Select extends Field
     }
 
     /**
-     * The create-option chrome (ADR-0046), emitted as one object beside the
-     * form that rides the node's children, or null when the field declares no
+     * The create-option chrome (ADR-0046), emitted as one object beside the form
+     * that rides the `create-option` slot, or null when the field declares no
      * create form at all.
      *
      * The three guards are stated here rather than at the setters because the
@@ -535,9 +667,7 @@ final class Select extends Field
      */
     private function resolveCreateOption(): ?array
     {
-        $hasForm = $this->componentChildren() !== [];
-
-        if (! $hasForm) {
+        if ($this->createOptionComponents === []) {
             if ($this->createOptionUrl !== null || $this->createOptionModalHeading !== null) {
                 throw new InvalidArgumentException(sprintf('The select "%s" declares create-option chrome without createOptionForm(), so the modal it describes can never open.', $this->fieldName()));
             }
@@ -559,6 +689,67 @@ final class Select extends Field
             'url' => $url,
             'label' => $this->chrome('forms.create_option_label'),
             'heading' => $this->overriddenChrome($this->createOptionModalHeading, 'forms.create_option_heading'),
+        ];
+    }
+
+    /**
+     * The edit-option chrome (ADR-0053 D2), shaped exactly like its create sibling
+     * so the renderer opens both modals through one path, plus the two guards this
+     * one needs of its own.
+     *
+     * THE PLACEHOLDER IS REQUIRED, not optional. An edit url without `{key}`
+     * addresses the same record whatever is selected, which is not an edit of the
+     * selected option; it is a bug that would look like one only for the first row
+     * an author tried. Refused with the token named.
+     *
+     * MULTIPLE IS REFUSED, and it is refused rather than accepted-and-ignored (D5).
+     * v5 has no edit affordance under `multiple()` at all: `getEditOptionAction()`
+     * returns null when `isMultiple()` and even the label-refresh listener is gated
+     * off (verified at v5.7.5). So the CAPABILITY here matches v5 exactly; what
+     * differs is that v5 accepts the setter and silently renders nothing, and this
+     * says so. There is no per-chip edit in either.
+     *
+     * @return array{url: string, label: string, heading: string, submitLabel: string}|null
+     */
+    private function resolveEditOption(bool $multiple): ?array
+    {
+        if ($this->editOptionComponents === []) {
+            if ($this->editOptionUrl !== null || $this->editOptionModalHeading !== null) {
+                throw new InvalidArgumentException(sprintf('The select "%s" declares edit-option chrome without editOptionForm(), so the modal it describes can never open.', $this->fieldName()));
+            }
+
+            return null;
+        }
+
+        if ($multiple) {
+            throw new InvalidArgumentException(sprintf('The select "%s" declares editOptionForm() beside multiple(), and editing one of several selected options is not a surface this field has: Filament v5 has none either, its edit action returning null for a multiple() select. Drop editOptionForm() or drop multiple().', $this->fieldName()));
+        }
+
+        if ($this->editOptionUrl === null) {
+            throw new InvalidArgumentException(sprintf('The select "%s" declares editOptionForm() without editOptionUrl(), so the form has nowhere to read from or submit to. Point it at a route carrying %s that returns the option\'s values on GET and flashes UpdatedOption::make() on submit.', $this->fieldName(), self::OPTION_KEY_PLACEHOLDER));
+        }
+
+        $url = $this->evaluate($this->editOptionUrl);
+
+        if (! is_string($url) || $url === '') {
+            throw new InvalidArgumentException(sprintf('The select "%s" resolved editOptionUrl() to something other than a non-empty string.', $this->fieldName()));
+        }
+
+        if (! str_contains($url, self::OPTION_KEY_PLACEHOLDER)) {
+            throw new InvalidArgumentException(sprintf('The select "%s" resolved editOptionUrl() to "%s", which carries no %s placeholder, so it would edit the same record whichever option is selected.', $this->fieldName(), $url, self::OPTION_KEY_PLACEHOLDER));
+        }
+
+        return [
+            'url' => $url,
+            'label' => $this->chrome('forms.edit_option_label'),
+            'heading' => $this->overriddenChrome($this->editOptionModalHeading, 'forms.edit_option_heading'),
+            // The one place the two modals differ in chrome: the create modal's
+            // three words are all "Create", so the renderer reuses its label,
+            // while this one is labelled "Edit" and submits with "Save", which is
+            // what v5 hardcodes on it. A default, not a setter, for the same
+            // reason ADR-0046 gave: v5 reaches the label only through the
+            // Action-mutating closure that does not port.
+            'submitLabel' => $this->chrome('forms.edit_option_submit'),
         ];
     }
 

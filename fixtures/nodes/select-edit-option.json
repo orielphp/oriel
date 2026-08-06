@@ -1,0 +1,51 @@
+{
+    "type": "select",
+    "props": {
+        "name": "team_id",
+        "label": "Team",
+        "options": [
+            {
+                "value": 1,
+                "label": "Platform"
+            },
+            {
+                "value": 2,
+                "label": "Design"
+            }
+        ],
+        "default": 1,
+        "createOption": {
+            "url": "/oriel-teams",
+            "label": "Create",
+            "heading": "New team"
+        },
+        "editOption": {
+            "url": "/oriel-teams/{key}",
+            "label": "Edit",
+            "heading": "Rename team",
+            "submitLabel": "Save"
+        }
+    },
+    "slots": {
+        "create-option": [
+            {
+                "type": "text-input",
+                "props": {
+                    "name": "name",
+                    "label": "Name",
+                    "required": true
+                }
+            }
+        ],
+        "edit-option": [
+            {
+                "type": "text-input",
+                "props": {
+                    "name": "name",
+                    "label": "Name",
+                    "required": true
+                }
+            }
+        ]
+    }
+}

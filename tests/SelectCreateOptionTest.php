@@ -7,11 +7,12 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * ADR-0046: the createOptionForm() surface on Select. The form's fields ride
- * the node's own children, exactly as ADR-0018 D2 put a modal form's fields on
- * the action node, and the chrome rides one `createOption` object beside them.
+ * ADR-0046: the createOptionForm() surface on Select, and the ADR-0053 D2b move
+ * of where its fields sit. They used to ride the node's own children; they now
+ * ride the named `create-option` slot, symmetric with the edit form beside it.
+ * The chrome still rides one `createOption` object.
  */
-it('serializes the create form as the select node children and the chrome as one object', function () {
+it('serializes the create form into the create-option slot and the chrome as one object', function () {
     $node = Select::make('team_id')
         ->label('Team')
         ->options(['1' => 'Platform'])
@@ -26,9 +27,10 @@ it('serializes the create form as the select node children and the chrome as one
         'label' => 'Create',
         'heading' => 'Create',
     ])
-        ->and($node['children'])->toHaveCount(1)
-        ->and($node['children'][0]['type'])->toBe('text-input')
-        ->and($node['children'][0]['props']['name'])->toBe('name');
+        ->and($node)->not->toHaveKey('children')
+        ->and($node['slots']['create-option'])->toHaveCount(1)
+        ->and($node['slots']['create-option'][0]['type'])->toBe('text-input')
+        ->and($node['slots']['create-option'][0]['props']['name'])->toBe('name');
 });
 
 it('overrides only the modal heading, which is the one setter v5 has', function () {
@@ -59,6 +61,7 @@ it('emits nothing at all when the field declares no create form', function () {
     $node = Select::make('team_id')->options(['1' => 'Platform'])->toNode();
 
     expect($node)->not->toHaveKey('children')
+        ->and($node)->not->toHaveKey('slots')
         ->and($node['props'])->not->toHaveKey('createOption');
 });
 

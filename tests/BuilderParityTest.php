@@ -546,10 +546,10 @@ function fixtureBuilders(): array
             ->searchable()
             ->optionsUrl('/oriel-projects/options/owner')
             ->getOptionLabelUsing(fn (int $value): string => 'Amara Okafor'),
-        // ADR-0046: the create-option form rides the node's own children, as a
-        // modal action's form does (ADR-0018 D2), and its chrome rides one
-        // createOption object. The scoped result prop the flow returns is not a
-        // node, so no fixture carries it (the ADR-0035 N6 precedent).
+        // ADR-0046: the create-option form rides the named `create-option` slot
+        // since ADR-0053 D2b moved it off the node's children, and its chrome
+        // rides one createOption object. The scoped result prop the flow returns
+        // is not a node, so no fixture carries it (the ADR-0035 N6 precedent).
         'nodes/select-create-option.json' => fn (): Component => Select::make('team_id')
             ->label('Team')
             ->options([
@@ -562,6 +562,30 @@ function fixtureBuilders(): array
             ])
             ->createOptionUrl('/oriel-teams')
             ->createOptionModalHeading('New team'),
+        // ADR-0053 D2: the edit half, and the reason the two forms are symmetric.
+        // Both slots are declared here because a select that can create AND edit is
+        // the shape the pair was designed for, and the fixture is what proves the
+        // two chrome objects and the two slots coexist without either shadowing the
+        // other. It also pins the {key} placeholder reaching the wire UNSUBSTITUTED:
+        // the client puts the selected value in, so a server-side substitution would
+        // be a different feature.
+        'nodes/select-edit-option.json' => fn (): Component => Select::make('team_id')
+            ->label('Team')
+            ->options([
+                ['value' => 1, 'label' => 'Platform'],
+                ['value' => 2, 'label' => 'Design'],
+            ])
+            ->default(1)
+            ->createOptionForm([
+                TextInput::make('name')->label('Name')->required(),
+            ])
+            ->createOptionUrl('/oriel-teams')
+            ->createOptionModalHeading('New team')
+            ->editOptionForm([
+                TextInput::make('name')->label('Name')->required(),
+            ])
+            ->editOptionUrl('/oriel-teams/{key}')
+            ->editOptionModalHeading('Rename team'),
         // ADR-0047: an attach action introduces NO new node type. It is the
         // shipped modal-form action (ADR-0018 D2) whose schema is the record
         // select plus the author's pivot fields, pointed at the attach route, so
