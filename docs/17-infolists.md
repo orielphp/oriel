@@ -88,6 +88,44 @@ use Oriel\Oriel\Schema\Entries\TextEntry;
 TextEntry::make('owner.name')->label('Owner');
 ```
 
+### CodeEntry
+
+Syntax-highlighted code. The highlighting happens on the SERVER, at the moment the schema serializes, so the browser receives markup that is already coloured and there is no highlighter in your JavaScript bundle.
+
+```php
+use Oriel\Oriel\Schema\Entries\CodeEntry;
+use Phiki\Grammar\Grammar;
+
+CodeEntry::make('snippet')->grammar(Grammar::Php);
+```
+
+`grammar()` takes a `Phiki\Grammar\Grammar` case or the string it backs, which is the same type Filament takes, over the same 228 grammars. An unrecognised grammar is refused at serialization with the name quoted, rather than throwing from inside the highlighter.
+
+An array or a JSON column needs no ceremony: the state is encoded and the grammar defaults to JSON.
+
+```php
+use Oriel\Oriel\Schema\Entries\CodeEntry;
+
+CodeEntry::make('payload')->jsonFlags(JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+```
+
+Both themes ship in ONE payload. `lightTheme()` and `darkTheme()` are not alternatives: the light theme renders as inline styles, the dark theme rides beside it as custom properties, and the stylesheet swaps them. So a reader switching modes sees the right colours with no second request and no client-side theme logic.
+
+```php
+use Oriel\Oriel\Schema\Entries\CodeEntry;
+use Phiki\Grammar\Grammar;
+use Phiki\Theme\Theme;
+
+CodeEntry::make('snippet')
+    ->grammar(Grammar::Json)
+    ->lightTheme(Theme::GithubLight)
+    ->darkTheme(Theme::GithubDarkHighContrast);
+```
+
+`copyable()` puts a copy button over the block, and it copies the code rather than the markup that renders it. A blank state shows the `placeholder()`, like any other entry.
+
+Two things this deliberately does not have. There are no line numbers: the highlighter can draw a gutter and Filament exposes no way to ask for one, so neither does this. And there is no code editor: this entry is for reading.
+
 ### Empty values
 
 `placeholder()` sets what shows when the value is blank. When it is not set, nothing renders. That is Filament's behaviour exactly, and it leaves the choice with the author rather than imposing a dash.
