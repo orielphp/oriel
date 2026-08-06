@@ -68,6 +68,8 @@ So the boundary is three layers, and the middle one is the one applications will
 
 The docs say in those words that a resource which does not scope its search query exposes every row of that model to anyone who can reach the endpoint, whatever the resource's own pages do, because the table's query and the search query are separate.
 
+**Amendment, 2026-08-06 (ADR-0053 Part 0c): the `true` default is KEPT, deliberately, and this is where it changes.** Re-read while the next bundle was being planned, and nothing about the reasoning above has moved: layer 2 still has no policy floor to bottom out in, and the two deliberate acts in front of it plus the application's own route middleware are still what carry the boundary. Recorded so the default is a decision with a date rather than an unexamined inheritance. **If a resource authorization layer ever lands in this project, `canGloballySearch()` is its FIRST wiring point** — its default becomes `canViewAny()` (v5's own shape, `Resources/Resource/Concerns/HasAuthorization.php:28-30`), and the `true` here becomes the fallback for a resource that declares no policy rather than the answer for every resource. Nothing else in this record moves when that happens, because layers 1 and 3 are already the application's.
+
 One v5 order is copied deliberately and named rather than absorbed: the limit is applied BEFORE unroutable records are filtered out, so a resource whose records mostly have no URL returns fewer rows than its limit.
 
 ### D4 — the per-Resource surface under v5's names (elected: recommendation)
