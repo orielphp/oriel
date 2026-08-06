@@ -58,6 +58,7 @@ use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Wizard;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
+use Oriel\Oriel\Schema\Entries\CodeEntry;
 use Oriel\Oriel\Schema\Entries\ColorEntry;
 use Oriel\Oriel\Schema\Entries\IconEntry;
 use Oriel\Oriel\Schema\Entries\ImageEntry;
@@ -73,6 +74,7 @@ use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Filters\TernaryFilter;
+use Phiki\Grammar\Grammar;
 
 /**
  * One builder per fixture, keyed by path relative to fixtures/.
@@ -569,6 +571,17 @@ function fixtureBuilders(): array
         // other. It also pins the {key} placeholder reaching the wire UNSUBSTITUTED:
         // the client puts the selected value in, so a server-side substitution would
         // be a different feature.
+        // ADR-0053 D1: the first fixture whose CONTENT depends on a third-party
+        // library version, because the highlighting happens on the server and the
+        // markup is what reaches the wire. A phiki upgrade that changes its output
+        // legitimately updates this file, which is a conscious edit rather than the
+        // forbidden kind (adjusting a fixture so code passes): the code changed
+        // under it. The snippet is deliberately one line so the diff stays readable.
+        'nodes/code-entry.json' => fn (): Component => Infolist::make()
+            ->record(['snippet' => 'echo 1;'])
+            ->schema([
+                CodeEntry::make('snippet')->label('Snippet')->grammar(Grammar::Php)->copyable(),
+            ]),
         'nodes/select-edit-option.json' => fn (): Component => Select::make('team_id')
             ->label('Team')
             ->options([

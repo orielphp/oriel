@@ -396,6 +396,82 @@ The created option is selected as though the reader had picked it, so a `live()`
 
 The heading is the only modal chrome you can set, matching Filament, which reaches the submit label and the width through a closure Oriel does not have an equivalent for.
 
+## Editing the option that is selected
+
+`editOptionForm()` puts a second button beside the field, for renaming or correcting the option the reader has already chosen. It appears only while something is selected, because there is nothing to edit otherwise, and it is a single-select surface: declaring it beside `multiple()` is refused, which is Filament's capability too (its edit action does not render for a multiple select at all).
+
+`editOptionUrl()` names the route, and it carries `{key}` where the selected value goes. One url, two verbs: the modal GETs it when it opens to fill the form, and submits to it to apply the change.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Select::make('team_id')
+    ->label('Team')
+    ->relationship('team', 'name')
+    ->editOptionForm([
+        TextInput::make('name')->label('Team name')->required(),
+    ])
+    ->editOptionUrl('/teams/{key}')
+    ->editOptionModalHeading('Rename team');
+```
+
+The GET returns the values the form opens with, keyed by field name, exactly as any other modal prefill does. The POST applies the change and flashes the new pair with `UpdatedOption::make()`.
+
+```php
+use App\Http\Requests\CreateTeamRequest;
+use App\Models\Team;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Oriel\Oriel\Results\UpdatedOption;
+
+class TeamController
+{
+    public function edit(Team $team): JsonResponse
+    {
+        return response()->json(['name' => $team->name]);
+    }
+
+    public function update(CreateTeamRequest $request, Team $team): RedirectResponse
+    {
+        $team->update($request->validated());
+
+        UpdatedOption::make($team->getKey(), $team->name)->send();
+
+        return back();
+    }
+}
+```
+
+Register both verbs on the one url:
+
+```php
+use App\Http\Controllers\TeamController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('teams/{team}', [TeamController::class, 'edit'])->name('teams.edit');
+Route::post('teams/{team}', [TeamController::class, 'update'])->name('teams.update');
+```
+
+`UpdatedOption` differs from `CreatedOption` in one way, and it is the way that matters: it REPLACES the label of the option whose value it names, and leaves the selection alone. So the reader keeps the team they had chosen and it simply reads correctly afterwards. The value you pass identifies which option was edited; if a route changes the key, it has described a different record, which is a create rather than an edit.
+
+Everything else is the create flow's contract unchanged. An invalid submit keeps the modal open with its errors, a valid one closes exactly that modal, the token is refused if the request carries none, and the modal's heading is the only chrome you set: the submit word is `Save`, which is Filament's default on this modal.
+
+`manageOptionForm()` sets both schemas at once when the two forms are the same, which is what Filament's own method does. The two urls stay separate, because a create posts to a collection and an edit addresses one record.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Select::make('team_id')
+    ->relationship('team', 'name')
+    ->manageOptionForm([
+        TextInput::make('name')->label('Team name')->required(),
+    ])
+    ->createOptionUrl(route('teams.store', absolute: false))
+    ->editOptionUrl('/teams/{key}');
+```
+
 ## Deferred capabilities
 
 `createOptionForm()` on a table's `SelectFilter` is deferred, as is `editOptionForm()` and the rest of Filament's `manageOption*` family. Filament's `native()` flag has no equivalent here: Oriel's select has always been a JS listbox (the wire names intent, not mechanism), and in Filament itself `searchable()` or `multiple()` force the JS select regardless of the flag. Multi-column relationship search (`searchable(['name', 'email'])`), option groups, and `disableOptionWhen()` are also deferred.

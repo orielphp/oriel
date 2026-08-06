@@ -1,0 +1,16 @@
+{
+    "type": "infolist",
+    "children": [
+        {
+            "type": "code-entry",
+            "props": {
+                "label": "Snippet",
+                "copyable": true,
+                "value": {
+                    "code": "echo 1;",
+                    "html": "<pre class=\"phiki language-php github-light phiki-themes github-dark-high-contrast\" data-language=\"php\" style=\"background-color: #fff;color: #24292e;--phiki-dark-background-color: #0a0c10;--phiki-dark-color: #f0f3f6;\"><code><span class=\"line\"><span class=\"token\" style=\"color: #005cc5;--phiki-dark-color: #91cbff;\">echo</span><span class=\"token\"> </span><span class=\"token\" style=\"color: #005cc5;--phiki-dark-color: #91cbff;\">1</span><span class=\"token\">;</span><span class=\"token\">\n</span></span></code></pre>"
+                }
+            }
+        }
+    ]
+}
