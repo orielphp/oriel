@@ -173,7 +173,11 @@ To read past the item, ask for the whole path:
 ->visible(fn (Get $get): bool => $get('mode', isAbsolute: true) === 'detailed')
 ```
 
-Rendering a per-row conditional field is not finished yet. The rule is evaluated correctly and the row's own value is read correctly, but the browser draws every row from one description, so a field that applies to some rows and not others does not currently appear. Conditions at the top level of a form are unaffected.
+Each row is evaluated on its own, so the field appears in the row whose value revealed it and nowhere else. Two lines charged differently show two different sets of fields.
+
+One timing detail is worth knowing, because it is visible. A row you have just ADDED shows the short shape until it has had one reaction: the row is added in the browser with no request, which is what makes adding one instant, and the server has not yet been asked what that row should look like. Choosing the value that reveals a field is itself a reaction, so in practice the reveal arrives with the choice that asks for it.
+
+What you type is never lost to a reveal. Values stay with the browser and only the SHAPE comes from the response, so a reaction that arrives while you are typing in another field on the same row leaves that field alone.
 
 ## Showing a field only on some operations
 
