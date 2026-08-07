@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
+use Oriel\Oriel\Schema\Contracts\ParsesFilterState;
 
 /**
  * The shared filter base (ADR-0030). Like a column, a filter is not a node: it
@@ -167,14 +168,30 @@ abstract class BaseFilter
      * reading too.
      *
      * @param  array<array-key, mixed>  $raw
-     * @return array<string, string|list<string>>|null
+     * @return array<string, mixed>|null
      */
     private function parseSchemaState(array $raw): ?array
     {
         $state = [];
+        $structured = $this->structuredSchemaFields();
 
         foreach ($this->schemaFieldNames() as $field) {
             $value = $raw[$field] ?? null;
+
+            // A component owning a shape the scalar whitelist cannot describe
+            // parses its own slice and refuses what it does not accept
+            // (ADR-0054 D3). The whitelist below is not widened to reach it:
+            // widening it to "any nested array" would remove the check rather
+            // than extend it.
+            if (array_key_exists($field, $structured)) {
+                $parsed = $structured[$field]->parseFilterState($value);
+
+                if ($parsed !== null) {
+                    $state[$field] = $parsed;
+                }
+
+                continue;
+            }
 
             if (is_scalar($value) && (string) $value !== '') {
                 $state[$field] = (string) $value;
@@ -212,6 +229,29 @@ abstract class BaseFilter
     public function schemaFieldNames(): array
     {
         return self::gatherFieldNames($this->schemaNodes());
+    }
+
+    /**
+     * The schema components that own a structured state slice (ADR-0054 D3),
+     * keyed by the state name each claims. Walked over the COMPONENTS rather
+     * than the serialized nodes, because the parser is a PHP capability and a
+     * node is only its wire shadow.
+     *
+     * @return array<string, ParsesFilterState>
+     */
+    private function structuredSchemaFields(): array
+    {
+        $owners = [];
+
+        foreach ($this->schema as $component) {
+            foreach ($component->subtreeComponents() as $descendant) {
+                if ($descendant instanceof ParsesFilterState) {
+                    $owners[$descendant->filterStateName()] = $descendant;
+                }
+            }
+        }
+
+        return $owners;
     }
 
     /**
@@ -322,20 +362,37 @@ abstract class BaseFilter
      * for each pair it is given, and a list value writes one bracketed member
      * per entry.
      *
-     * @return array<string, string|list<string>>
+     * A value that is neither a scalar nor a list of them (the ADR-0054 rule
+     * tree is the first) rides nested, and the client's URL writer recurses
+     * through it. Widening this contract from `string|list<string>` was
+     * additive: no existing filter produces anything else.
+     *
+     * @return array<string, mixed>
      */
     final public function wireValue(mixed $applied): array
     {
         if ($this->schema !== []) {
-            /** @var array<string, string|list<string>> */
-            return is_array($applied) ? $applied : [];
+            if (! is_array($applied)) {
+                return [];
+            }
+
+            $structured = $this->structuredSchemaFields();
+            $wire = [];
+
+            foreach ($applied as $field => $value) {
+                $wire[$field] = array_key_exists($field, $structured)
+                    ? $structured[$field]->filterStateWire($value)
+                    : $value;
+            }
+
+            return $wire;
         }
 
         return $this->typedWireValue($applied);
     }
 
     /**
-     * @return array<string, string|list<string>>
+     * @return array<string, mixed>
      */
     abstract protected function typedWireValue(mixed $applied): array;
 

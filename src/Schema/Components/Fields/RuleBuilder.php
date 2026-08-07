@@ -1,0 +1,194 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Oriel\Oriel\Schema\Components\Fields;
+
+use InvalidArgumentException;
+use Oriel\Oriel\Schema\Contracts\ParsesFilterState;
+use Oriel\Oriel\Schema\QueryBuilder\Constraint;
+use Oriel\Oriel\Schema\QueryBuilder\InvalidRuleTree;
+use Oriel\Oriel\Schema\QueryBuilder\RuleTree;
+
+/**
+ * The recursive rule-tree editor (ADR-0054), mirroring Filament v5's
+ * `Filament\QueryBuilder\Forms\Components\RuleBuilder`.
+ *
+ * v5's `RuleBuilder extends Builder`, so its tree is a Builder whose blocks are
+ * the constraints plus one special `or` block, and the nesting runs Builder →
+ * Block → Repeater → Builder. ORIEL'S RULE BUILDER IS ITS OWN NODE TYPE, and
+ * that is a correction to the depth election's own sizing premise rather than a
+ * preference. The election read v5's `extends Builder` and concluded Oriel had
+ * already shipped the recursion in ADR-0043. It had not: ADR-0043 shipped a
+ * FLAT Builder and refuses nesting outright, through
+ * `ExpandsItemSchemas::guardNoNestedSubtreeState()` and four tests
+ * (`tests/BuilderFieldTest.php:285-314`), because index-stable error routing
+ * across two levels was unverified. The shape v5 nests with is precisely the
+ * shape that guard exists to reject, so riding the Builder here would mean
+ * punching a hole in a deliberate refusal to reuse machinery that does not fit.
+ *
+ * Owning the node type instead costs one adapter and buys a shape with no
+ * Builder vestiges: no `data` wrapper around each rule (v5 carries one because
+ * a Builder row IS `{type, data}`), and no repeater level inside an `or` node.
+ *
+ * A rule tree is NOT form state. It is filter state: it travels in the query
+ * string, it is never submitted through a form POST, and it carries no
+ * validation error bag. That is why it is not an `OwnsSubtreeState` field and
+ * why the guard above does not apply to it.
+ */
+final class RuleBuilder extends Field implements ParsesFilterState
+{
+    /** @var array<string, Constraint> */
+    private array $constraints = [];
+
+    private int $maxRules = RuleTree::DEFAULT_MAX_RULES;
+
+    private int $maxNestingDepth = RuleTree::DEFAULT_MAX_NESTING_DEPTH;
+
+    /**
+     * The authored vocabulary. Every column this tree can ever ask about comes
+     * from here and from nowhere else (ADR-0054 D2).
+     *
+     * @param  array<array-key, mixed>  $constraints
+     */
+    public function constraints(array $constraints): static
+    {
+        $declared = [];
+
+        foreach ($constraints as $constraint) {
+            if (! $constraint instanceof Constraint) {
+                throw new InvalidArgumentException(sprintf('A rule builder takes query builder constraints; %s is not one.', get_debug_type($constraint)));
+            }
+
+            if (array_key_exists($constraint->name(), $declared)) {
+                throw new InvalidArgumentException(sprintf('The constraint "%s" is declared twice. A rule names its constraint, so two with one name make a rule ambiguous.', $constraint->name()));
+            }
+
+            if ($constraint->name() === RuleTree::OR_TYPE) {
+                throw new InvalidArgumentException(sprintf('The constraint name "%s" is reserved: the rule tree spells its OR nodes with it, so a constraint of that name could never be addressed.', RuleTree::OR_TYPE));
+            }
+
+            $declared[$constraint->name()] = $constraint;
+        }
+
+        $this->constraints = $declared;
+
+        return $this;
+    }
+
+    /**
+     * The most leaf rules a submitted tree may carry, Filament v5's
+     * `maxRules()`. Bounded by DEFAULT here, where v5 leaves it null; see the
+     * trust statement on RuleTree.
+     */
+    public function maxRules(int $count): static
+    {
+        if ($count < 1) {
+            throw new InvalidArgumentException(sprintf('maxRules(%d) allows no rules at all. Pass at least 1, or drop the call for the default of %d.', $count, RuleTree::DEFAULT_MAX_RULES));
+        }
+
+        $this->maxRules = $count;
+
+        return $this;
+    }
+
+    /**
+     * How many levels of OR nesting a submitted tree may carry, v5's
+     * `maxNestingDepth()`. The root AND-list is level 1, so 1 forbids OR
+     * groups entirely and the client stops offering them.
+     */
+    public function maxNestingDepth(int $depth): static
+    {
+        if ($depth < 1) {
+            throw new InvalidArgumentException(sprintf('maxNestingDepth(%d) allows no rules at all: the root list is level 1. Pass at least 1, or drop the call for the default of %d.', $depth, RuleTree::DEFAULT_MAX_NESTING_DEPTH));
+        }
+
+        $this->maxNestingDepth = $depth;
+
+        return $this;
+    }
+
+    /**
+     * @return array<string, Constraint>
+     */
+    public function declaredConstraints(): array
+    {
+        return $this->constraints;
+    }
+
+    public function filterStateName(): string
+    {
+        $name = $this->propValue('name');
+
+        assert(is_string($name));
+
+        return $name;
+    }
+
+    /**
+     * The boundary, reached from the filter's state parser. Both authoring
+     * surfaces arrive here (ADR-0054 D3).
+     *
+     * @throws InvalidRuleTree
+     */
+    public function parseFilterState(mixed $raw): ?RuleTree
+    {
+        $tree = RuleTree::fromState($raw, $this->constraints, $this->maxRules, $this->maxNestingDepth);
+
+        return $tree->isEmpty() ? null : $tree;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function filterStateWire(mixed $parsed): array
+    {
+        return $parsed instanceof RuleTree ? $parsed->toWire() : [];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function resolveProps(): array
+    {
+        if ($this->constraints === []) {
+            throw new InvalidArgumentException(sprintf('The rule builder "%s" declares no constraints, so it can build no rule. Call constraints([...]).', $this->filterStateName()));
+        }
+
+        $props = parent::resolveProps();
+
+        $props['constraints'] = array_values(array_map(
+            static fn (Constraint $constraint): array => $constraint->toArray(),
+            $this->constraints,
+        ));
+
+        // Both bounds ride the wire unconditionally, defaults included: the
+        // client disables its add-rule and add-group affordances at the limit,
+        // and a client that had to guess the default would drift from the
+        // server the moment the default moved.
+        $props['maxRules'] = $this->maxRules;
+        $props['maxNestingDepth'] = $this->maxNestingDepth;
+
+        $props['translations'] = [
+            'addRule' => $this->chrome('query-builder.add_rule'),
+            'addGroup' => $this->chrome('query-builder.add_group'),
+            'removeRule' => $this->chrome('query-builder.remove_rule'),
+            'removeGroup' => $this->chrome('query-builder.remove_group'),
+            'constraintPicker' => $this->chrome('query-builder.constraint_picker'),
+            'operatorLabel' => $this->chrome('query-builder.operator_label'),
+            'empty' => $this->chrome('query-builder.empty'),
+            'and' => $this->chrome('query-builder.and'),
+            'or' => $this->chrome('query-builder.or'),
+            'group' => $this->chrome('query-builder.group'),
+            'rule' => $this->chrome('query-builder.rule'),
+            'maxRulesReached' => trans('oriel::query-builder.max_rules_reached', ['count' => $this->maxRules]),
+        ];
+
+        return $props;
+    }
+
+    protected function type(): string
+    {
+        return 'rule-builder';
+    }
+}

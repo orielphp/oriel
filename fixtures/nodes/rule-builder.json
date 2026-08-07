@@ -1,0 +1,314 @@
+{
+    "type": "rule-builder",
+    "props": {
+        "name": "rules",
+        "constraints": [
+            {
+                "name": "name",
+                "label": "Name",
+                "operators": [
+                    {
+                        "name": "contains",
+                        "label": "Contains",
+                        "inverseLabel": "Does not contain",
+                        "settings": [
+                            {
+                                "type": "text-input",
+                                "props": {
+                                    "name": "text",
+                                    "required": true
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "name": "startsWith",
+                        "label": "Starts with",
+                        "inverseLabel": "Does not start with",
+                        "settings": [
+                            {
+                                "type": "text-input",
+                                "props": {
+                                    "name": "text",
+                                    "required": true
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "name": "endsWith",
+                        "label": "Ends with",
+                        "inverseLabel": "Does not end with",
+                        "settings": [
+                            {
+                                "type": "text-input",
+                                "props": {
+                                    "name": "text",
+                                    "required": true
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "name": "equals",
+                        "label": "Equals",
+                        "inverseLabel": "Does not equal",
+                        "settings": [
+                            {
+                                "type": "text-input",
+                                "props": {
+                                    "name": "text",
+                                    "required": true
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "name": "budget",
+                "label": "Budget",
+                "operators": [
+                    {
+                        "name": "isMin",
+                        "label": "Is minimum",
+                        "inverseLabel": "Is less than",
+                        "settings": [
+                            {
+                                "type": "text-input",
+                                "props": {
+                                    "name": "number",
+                                    "placeholder": "0",
+                                    "required": true
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "name": "isMax",
+                        "label": "Is maximum",
+                        "inverseLabel": "Is greater than",
+                        "settings": [
+                            {
+                                "type": "text-input",
+                                "props": {
+                                    "name": "number",
+                                    "placeholder": "0",
+                                    "required": true
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "name": "equals",
+                        "label": "Equals",
+                        "inverseLabel": "Does not equal",
+                        "settings": [
+                            {
+                                "type": "text-input",
+                                "props": {
+                                    "name": "number",
+                                    "placeholder": "0",
+                                    "required": true
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "name": "isFilled",
+                        "label": "Is filled",
+                        "inverseLabel": "Is blank"
+                    }
+                ]
+            },
+            {
+                "name": "is_featured",
+                "label": "Is featured",
+                "operators": [
+                    {
+                        "name": "isTrue",
+                        "label": "Is true",
+                        "inverseLabel": "Is false"
+                    }
+                ]
+            },
+            {
+                "name": "due_date",
+                "label": "Due date",
+                "operators": [
+                    {
+                        "name": "isAfter",
+                        "label": "Is after",
+                        "inverseLabel": "Is not after",
+                        "settings": [
+                            {
+                                "type": "date-picker",
+                                "props": {
+                                    "name": "date",
+                                    "required": true
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "name": "isBefore",
+                        "label": "Is before",
+                        "inverseLabel": "Is not before",
+                        "settings": [
+                            {
+                                "type": "date-picker",
+                                "props": {
+                                    "name": "date",
+                                    "required": true
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "name": "isDate",
+                        "label": "Is date",
+                        "inverseLabel": "Is not date",
+                        "settings": [
+                            {
+                                "type": "date-picker",
+                                "props": {
+                                    "name": "date",
+                                    "required": true
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "name": "isMonth",
+                        "label": "Is month",
+                        "inverseLabel": "Is not month",
+                        "settings": [
+                            {
+                                "type": "select",
+                                "props": {
+                                    "name": "month",
+                                    "options": [
+                                        {
+                                            "value": 1,
+                                            "label": "January"
+                                        },
+                                        {
+                                            "value": 2,
+                                            "label": "February"
+                                        },
+                                        {
+                                            "value": 3,
+                                            "label": "March"
+                                        },
+                                        {
+                                            "value": 4,
+                                            "label": "April"
+                                        },
+                                        {
+                                            "value": 5,
+                                            "label": "May"
+                                        },
+                                        {
+                                            "value": 6,
+                                            "label": "June"
+                                        },
+                                        {
+                                            "value": 7,
+                                            "label": "July"
+                                        },
+                                        {
+                                            "value": 8,
+                                            "label": "August"
+                                        },
+                                        {
+                                            "value": 9,
+                                            "label": "September"
+                                        },
+                                        {
+                                            "value": 10,
+                                            "label": "October"
+                                        },
+                                        {
+                                            "value": 11,
+                                            "label": "November"
+                                        },
+                                        {
+                                            "value": 12,
+                                            "label": "December"
+                                        }
+                                    ],
+                                    "required": true
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "name": "isYear",
+                        "label": "Is year",
+                        "inverseLabel": "Is not year",
+                        "settings": [
+                            {
+                                "type": "text-input",
+                                "props": {
+                                    "name": "year",
+                                    "required": true
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "name": "isFilled",
+                        "label": "Is filled",
+                        "inverseLabel": "Is blank"
+                    }
+                ]
+            },
+            {
+                "name": "status",
+                "label": "Status",
+                "operators": [
+                    {
+                        "name": "is",
+                        "label": "Is",
+                        "inverseLabel": "Is not",
+                        "settings": [
+                            {
+                                "type": "select",
+                                "props": {
+                                    "name": "value",
+                                    "options": [
+                                        {
+                                            "value": "planned",
+                                            "label": "Planned"
+                                        },
+                                        {
+                                            "value": "active",
+                                            "label": "Active"
+                                        }
+                                    ],
+                                    "required": true
+                                }
+                            }
+                        ]
+                    }
+                ]
+            }
+        ],
+        "maxRules": 10,
+        "maxNestingDepth": 2,
+        "translations": {
+            "addRule": "Add rule",
+            "addGroup": "Add rule group",
+            "removeRule": "Remove rule :position",
+            "removeGroup": "Remove group :position",
+            "constraintPicker": "Choose an attribute",
+            "operatorLabel": "Condition",
+            "empty": "No rules yet.",
+            "and": "And",
+            "or": "Or",
+            "group": "Rule group",
+            "rule": "Rule :position",
+            "maxRulesReached": "This query builder allows at most 10 rules."
+        }
+    }
+}
