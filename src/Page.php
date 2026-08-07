@@ -214,6 +214,8 @@ abstract class Page
             );
         }
 
+        $verified = false;
+
         foreach ($content as $component) {
             foreach ($component->subtreeComponents() as $descendant) {
                 if (! $descendant instanceof Form) {
@@ -224,6 +226,13 @@ abstract class Page
                     continue;
                 }
 
+                // Verified ONCE, and only when a form actually needs the
+                // endpoint, so a page with no reactive field pays nothing.
+                if (! $verified) {
+                    self::assertReactiveEndpointIsRouted($url);
+                    $verified = true;
+                }
+
                 $descendant->reactive($url);
 
                 if ($state !== null) {
@@ -231,6 +240,39 @@ abstract class Page
                 }
             }
         }
+    }
+
+    /**
+     * Refuses a reactive form whose re-evaluation endpoint nothing will answer.
+     *
+     * The URL is derived from the request by string arithmetic, so it is a
+     * CLAIM about the route table rather than a reading of it, and until
+     * 2026-08-07 nothing checked the claim: Resource::routes() registered its
+     * page GETs bare while this method advertised the endpoint anyway, so every
+     * resource create and edit form carrying a reactive trigger 404'd on the
+     * reader's first interaction. Registering the twin fixes the case that
+     * existed; this makes the next one impossible to ship silently, which is
+     * the ADR-0039 guardRegionIdentity shape (a derived name is enforced where
+     * it is derived, not documented and hoped for).
+     *
+     * Matching is done without binding: RouteCollection::match() would call
+     * bind() on the matched route and mutate shared state during serialization.
+     */
+    private static function assertReactiveEndpointIsRouted(string $url): void
+    {
+        $probe = Request::create($url, 'POST');
+
+        foreach (RouteFacade::getRoutes()->getRoutes() as $route) {
+            if (in_array('POST', $route->methods(), true) && $route->matches($probe)) {
+                return;
+            }
+        }
+
+        throw new RuntimeException(sprintf(
+            'A reactive form on this page posts state to %s, and no POST route answers it, so re-evaluation would 404 on the first interaction. Register the page through Page::route(), which pairs the GET with its %s twin, or register the twin beside your own route.',
+            $url,
+            self::REACTIVE_SEGMENT,
+        ));
     }
 
     /**

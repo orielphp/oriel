@@ -10,6 +10,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Pages\CreateRecord;
 use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Resources\Pages\ListRecords;
@@ -273,13 +274,28 @@ abstract class Resource
             // Registered before {record}/edit so the literal segment wins.
             Route::get('/options/{field}', SelectOptionsController::class)->name("{$slug}.options")->defaults('resource', $resource);
 
+            // The ADR-0048 re-evaluation POST is registered BESIDE each page GET
+            // that can carry a form, for the reason Page::route() states: a page
+            // and the endpoint that rebuilds its content must not be protectable
+            // apart, and here the surrounding group is what applies middleware to
+            // both. Filed 2026-08-07 by the depth audit as a live defect, since
+            // these GETs were registered bare while prepareReactiveForms()
+            // advertised the endpoint anyway, so a reactive field on a resource
+            // form 404'd on its first interaction.
+            //
+            // Only create and edit get a twin, because they are the only generic
+            // pages that build a Form. That is deliberately narrow rather than
+            // blanket: the serialization guard makes any page that later grows a
+            // reactive form without a twin fail loudly instead of silently.
             if (isset($pages['create'])) {
                 Route::get('/create', $pages['create'])->name("{$slug}.create")->defaults('resource', $resource);
+                Route::post('/create/'.Page::REACTIVE_SEGMENT, $pages['create'])->defaults('resource', $resource);
                 Route::post('/', [$pages['create'], 'store'])->name("{$slug}.store")->defaults('resource', $resource);
             }
 
             if (isset($pages['edit'])) {
                 Route::get('/{record}/edit', $pages['edit'])->name("{$slug}.edit")->defaults('resource', $resource);
+                Route::post('/{record}/edit/'.Page::REACTIVE_SEGMENT, $pages['edit'])->defaults('resource', $resource);
                 Route::put('/{record}', [$pages['edit'], 'update'])->name("{$slug}.update")->defaults('resource', $resource);
                 Route::delete('/{record}', [$pages['edit'], 'destroy'])->name("{$slug}.destroy")->defaults('resource', $resource);
             }
