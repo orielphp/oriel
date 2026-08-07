@@ -36,6 +36,7 @@ use Oriel\Oriel\Schema\Components\Fields\Hidden;
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
 use Oriel\Oriel\Schema\Components\Fields\Radio;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\RuleBuilder;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
@@ -74,6 +75,11 @@ use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Filters\TernaryFilter;
+use Oriel\Oriel\Schema\QueryBuilder\BooleanConstraint;
+use Oriel\Oriel\Schema\QueryBuilder\DateConstraint;
+use Oriel\Oriel\Schema\QueryBuilder\NumberConstraint;
+use Oriel\Oriel\Schema\QueryBuilder\SelectConstraint;
+use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
 use Phiki\Grammar\Grammar;
 
 /**
@@ -336,6 +342,16 @@ function fixtureBuilders(): array
                     TextInput::make('slug')->label('Slug')->live(debounce: 500),
                 ]);
         },
+        'nodes/rule-builder.json' => fn (): Component => RuleBuilder::make('rules')
+            ->constraints([
+                TextConstraint::make('name'),
+                NumberConstraint::make('budget')->integer()->nullable(),
+                BooleanConstraint::make('is_featured'),
+                DateConstraint::make('due_date')->nullable(),
+                SelectConstraint::make('status')->options(['planned' => 'Planned', 'active' => 'Active']),
+            ])
+            ->maxRules(10)
+            ->maxNestingDepth(2),
         'nodes/repeater.json' => function (): Component {
             $field = Repeater::make('items')
                 ->label('Line items')
