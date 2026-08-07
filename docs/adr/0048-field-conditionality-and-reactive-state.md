@@ -177,6 +177,22 @@ The ADR-0033 precedent is why this is not optional: that cell edit shipped green
 - `afterStateUpdatedJs()`. v5's is `eval()` of a server-supplied string, which is a security posture this project has not taken.
 - Per-field partial re-evaluation. v5's equivalent is opt-in and unused by its own fields; a whole-envelope partial is already narrower than v5's default.
 
+## Amendment (2026-08-07): the endpoint was advertised on pages that never registered it
+
+The 2026-08-07 depth audit found this record's transport half broken everywhere except the one place it was demonstrated.
+
+D1's endpoint hangs off `{page-uri}/_oriel/reactive`, and `Page::route()` returns a REGISTRAR rather than a Route precisely so the page GET and the re-evaluation POST cannot be protected apart. That reasoning was sound and the mechanism worked. What nobody checked is that `Page::route()` is not the only way a page gets registered. `Resource::routes()` registers its page GETs with a bare `Route::get(...)`, and `RelationManager::routes()` registers plain controller endpoints, so neither ever produced a twin. Meanwhile `prepareReactiveForms()` derives the endpoint by string arithmetic on `$request->url()` and advertises it unconditionally, so the URL in the envelope was a CLAIM about the route table that nothing verified.
+
+The result: every Resource create and edit form carrying any reactive trigger (`live()`, a `$get` condition, `afterStateUpdated`, re-evaluated `disabled()`) rendered correctly, advertised `/{slug}/create/_oriel/reactive`, and 404'd on the reader's first interaction. Proven rather than reasoned: the advertised URL was `/{slug}/create/_oriel/reactive`, the set of registered routes containing the reactive segment was empty, and the POST returned 404.
+
+Two things kept it invisible. No playground Resource used a reactive field, so no demo exercised the combination; and no test did either, because the reactive tests all ran on pages registered through `Page::route()`, which is the path that works. That is the ADR-0053 D4 shape exactly: a shipped capability silently uncovered at one structural depth, found by asking where the shipped half is NOT exercised rather than by a report.
+
+**The fix has two halves, elected together.** `Resource::routes()` now registers the re-evaluation POST beside the create and edit GETs, inside the same `Route::prefix()->group()`, so the group's middleware reaches both and D1's protect-together property holds by construction on this path too. Only create and edit get a twin, because `CreateRecord` and `EditRecord` are the only generic pages that build a `Form`; that narrowness is safe because of the second half. `prepareReactiveForms()` now REFUSES, once per page and only when a form actually needs the endpoint, when no POST route answers the URL it is about to advertise, naming the URL and how to register it. Matching is done with `Route::matches()` rather than `RouteCollection::match()`, which would `bind()` the matched route and mutate shared state during serialization.
+
+The guard is the load-bearing half, and the reason is the defect's own shape: registering the twin fixes the registration path that exists, while the guard makes the next one impossible to ship silently. This is the ADR-0039 `guardRegionIdentity` pattern, where a derived name is enforced where it is derived rather than documented and hoped for.
+
+**Scope correction to the audit's own framing, established while fixing it.** The defect was filed as reaching "every Resource and RelationManager page". It does not. A modal action's `schema()` is a bare component list rather than a `Form` node, so no action modal was ever affected, and a relation manager's write surfaces are all modals. The affected surface was exactly two routes per resource.
+
 ## Alternatives considered
 
 - **(B) a bounded client-evaluable condition object**, in the ADR-0045 `SortExpression` mould. Rejected on evidence: it cannot express `afterStateUpdated`/`$set` at any size, it needs more wire surface than (A) rather than less, and it makes hidden-field exclusion a client decision. Its 0 ms per keystroke is real and was weighed against (A)'s measured 18 ms.
