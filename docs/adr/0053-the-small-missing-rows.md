@@ -136,6 +136,16 @@ The demos: the edit path lands on the users edit modal's Team select (the modal-
 - A submit-label or width setter for either option modal, still needing the `Action`-reaching seam a field does not have.
 - `createOptionForm()`/`editOptionForm()` on `SelectFilter`, which v5 does not have either.
 
+## Amendment (2026-08-07): the phiki dependency posture, and the constraint the version-bound fixture actually needs
+
+Three lines settling questions this record left implicit about its one new dependency.
+
+**`phiki/phiki` stays a HARD dependency, not a `suggest` with a runtime refusal.** The alternative was weighed and refused because it reproduces the exact v5 defect this record went out of its way to name and not inherit. D1's research found that phiki appears in the `require` of none of the four Filament packages that use it, so a vanilla install renders a `CodeEntry` straight into `Class "Phiki\Phiki" not found`, and that finding is entry sixteen in the inert-or-broken-v5-control streak. A `suggest` plus a construction-time or serialization-time refusal is the same failure wearing a politer message: the author still discovers the missing package at first use, in production, from a node that looked legal when they wrote it. Disk is cheap and first-use fatals are not, so the package is required and `CodeEntry` is always constructible.
+
+**The `Grammar` and `Theme` enum coupling is deliberate.** `grammar()`, `lightTheme()` and `darkTheme()` take phiki's own enums rather than strings, which is what makes them port from v5 by name over v5's own vocabulary instead of acquiring a second one. The consequence is accepted rather than overlooked: a phiki MAJOR that reshapes those enums is author-breaking, because the enum cases appear in application code. That is bounded by the constraint below, and it is revisited at the 1.0 packaging review rather than now.
+
+**The constraint was WRONG and CI proved it, on the one matrix job written to catch exactly this.** This record declared `^2.0` while D6 was simultaneously recording that `nodes/code-entry.json` is the first fixture whose content depends on a third-party library version. Those two statements cannot both stand: phiki's `Support/Styles.php`, the normaliser that collapses duplicate separators and appends the trailing one, first ships at **v2.2.1**, so every version `^2.0` admits below it emits `color: #005cc5;;--phiki-dark-color: #91cbff` where the frozen fixture holds `color: #005cc5;--phiki-dark-color: #91cbff;`. The `prefer-lowest` floor job failed on `BuilderParityTest` at every commit after this record landed, while `prefer-stable` stayed green, which is the signature of a constraint that is looser than the code it describes. Corrected to `^2.2.1`. The general rule, which is what makes this worth recording rather than merely fixing: **a fixture pinned to a library's OUTPUT binds the constraint, not just the lock file.** A version-bound fixture and a permissive range are a contradiction that only the lowest-floor job can see, and `composer.lock` is gitignored here because this is a library, so that job is the only place it was ever going to surface.
+
 ## Alternatives considered
 
 - **A client-side highlighter** for `CodeEntry`: rejected on bundle weight for a read-only display and on losing v5's grammar and theme vocabulary.
