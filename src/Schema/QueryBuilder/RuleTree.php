@@ -484,19 +484,4 @@ final readonly class RuleTree
             $this->nodes,
         );
     }
-
-    public function summary(): string
-    {
-        $parts = [];
-
-        foreach ($this->nodes as $node) {
-            $summary = $node->summary();
-
-            if ($summary !== '') {
-                $parts[] = $summary;
-            }
-        }
-
-        return implode(' '.trans('oriel::query-builder.and').' ', $parts);
-    }
 }

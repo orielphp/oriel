@@ -137,11 +137,43 @@ The value you receive is a `RuleTree` that has already been through every check 
 
 Both surfaces compile through the same code. There is no second, looser path.
 
+## Giving a constraint an icon
+
+Each attribute can carry an icon, shown beside its name in the picker and again on the rule once it is added.
+
+```php
+use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
+
+TextConstraint::make('name')->icon('type')
+```
+
+Icons are opt-in and come from the renderer's icon registry. The names that ship for this are `type` (text), `hash` (numbers), `calendar` (dates), `chevrons-up-down` (a choice list) and `circle-check` (a yes or no), and a host can register more. Leave `icon()` off and the attribute shows its label alone, which reads perfectly well for a short list.
+
+## What the reader does
+
+The interface is a list of rules, and the reader builds it a rule at a time.
+
+**Add rule** opens a list of the attributes you declared. Picking one adds a rule with the first comparison already selected, so a rule is one click away from being useful. The comparison is a dropdown holding both directions of every comparison the attribute offers, which is why "does not contain" costs a reader nothing extra: it sits in the same list as "contains" rather than behind a separate negate control.
+
+Whatever the comparison needs appears beside it, and only then. "Is filled" needs nothing, so it shows nothing. "Is month" shows a month list. "Is after" shows a date field.
+
+**Add rule group** adds an OR group: two slots side by side, each holding its own list of rules, joined by OR. Rules inside one slot are joined by AND, so "name contains api, and either the budget is at least 5000 or the status is planned" is two top-level rules where the second is a group. Groups can hold groups, up to the nesting limit, and each one is labelled with its position ("Rule group 2.1") so a deep query stays readable.
+
+Nothing is applied while any of this is happening. The reader presses **Apply**, and that single press is the only request the whole session makes.
+
+## Unfinished rules
+
+A rule whose value is still empty is not part of the query, and the reader is told so rather than left to work it out. The rule itself is marked as incomplete, and a line above Apply counts them: "2 incomplete rules are not applied."
+
+This matters more than it looks. An unfinished rule that quietly did nothing would give the reader more rows than they thought they had asked for, with nothing on screen saying why, which is the same failure the server refuses on the previous section's reasoning. So the rule stays where the reader put it, keeps whatever they have typed, and simply says it is not in play yet. Filling the value in clears both marks and the next Apply includes it.
+
 ## Applying and clearing
 
-A query builder follows the same rules as every other filter. Building a query does not run it: the reader presses Apply, which is what keeps a half-finished rule from firing a request per keystroke. A rule with an empty value is not part of the query until it is filled in, so an unfinished rule costs nothing and blocks nothing.
+A query builder follows the same rules as every other filter. Building a query does not run it: the reader presses Apply, which is what keeps a half-finished rule from firing a request per keystroke.
 
-The active query shows as a chip above the table describing what was asked, and clearing the chip clears the whole query.
+The applied query shows above the table as one chip per top-level rule, each describing that rule in words ("Query builder: Name contains api"). Clearing one chip removes that rule and leaves the rest applied. A rule inside an OR group is described as part of its group's chip, and is removed by editing the group rather than from the chip row.
+
+The whole query lives in the URL, so a reader who has built something worth keeping can bookmark it or send it to someone, and it opens with every rule back in the editor, ready to be adjusted.
 
 ## What is not here yet
 

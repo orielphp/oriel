@@ -416,18 +416,6 @@ describe('the wire surface', function (): void {
 
         expect($names)->toBe(['equals', 'contains']);
     });
-
-    it('summarises a tree for the filter chip', function (): void {
-        $tree = qbTree([
-            ['type' => 'name', 'operator' => 'contains', 'settings' => ['text' => 'api']],
-            ['type' => 'or', 'groups' => [
-                ['rules' => [['type' => 'budget', 'operator' => 'isMin', 'settings' => ['number' => '5000']]]],
-                ['rules' => [['type' => 'status', 'operator' => 'is', 'settings' => ['value' => 'planned']]]],
-            ]],
-        ]);
-
-        expect($tree->summary())->toBe('Name contains api And Budget is minimum 5000 Or Status is planned');
-    });
 });
 
 // --------------------------------------------------------------------------
