@@ -182,6 +182,10 @@ final class RuleBuilder extends Field implements ParsesFilterState
             'group' => $this->chrome('query-builder.group'),
             'rule' => $this->chrome('query-builder.rule'),
             'maxRulesReached' => trans('oriel::query-builder.max_rules_reached', ['count' => $this->maxRules]),
+            // ADR-0054 D2 (2026-08-08). The count is the client's to know, so
+            // these ride as a template and a word rather than as resolved text.
+            'incompleteRules' => $this->chrome('query-builder.incomplete_rules'),
+            'incompleteRule' => $this->chrome('query-builder.incomplete_rule'),
         ];
 
         return $props;

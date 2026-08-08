@@ -308,7 +308,9 @@
             "or": "Or",
             "group": "Rule group",
             "rule": "Rule :position",
-            "maxRulesReached": "This query builder allows at most 10 rules."
+            "maxRulesReached": "This query builder allows at most 10 rules.",
+            "incompleteRules": ":count incomplete rules are not applied.",
+            "incompleteRule": "Incomplete"
         }
     }
 }

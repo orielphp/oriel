@@ -57,43 +57,4 @@ final readonly class Rule
 
         return $wire;
     }
-
-    /**
-     * The human summary this rule contributes to the filter's chip text, in
-     * v5's own shape: the attribute label, then the operator's label in the
-     * direction it was applied.
-     */
-    public function summary(): string
-    {
-        $operatorLabel = $this->inverse
-            ? $this->constraint->operatorLabel($this->operator->inverseLabelKey)
-            : $this->constraint->operatorLabel($this->operator->labelKey);
-
-        $values = [];
-
-        foreach ($this->settings as $value) {
-            $values[] = implode(', ', array_map(self::stringify(...), is_array($value) ? $value : [$value]));
-        }
-
-        return trim(sprintf(
-            '%s %s %s',
-            $this->constraint->resolvedLabel(),
-            mb_strtolower($operatorLabel),
-            implode(' ', $values),
-        ));
-    }
-
-    /**
-     * A setting value in chip text. Every kind the boundary produces is a
-     * string, an int, a float or a list of those, so anything else would be a
-     * value that never came through parseSettings().
-     */
-    private static function stringify(mixed $value): string
-    {
-        return match (true) {
-            is_string($value) => $value,
-            is_int($value), is_float($value) => (string) $value,
-            default => '',
-        };
-    }
 }

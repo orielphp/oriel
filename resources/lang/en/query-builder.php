@@ -27,6 +27,23 @@ return [
     'group' => 'Rule group',
     'rule' => 'Rule :position',
     'max_rules_reached' => 'This query builder allows at most :count rules.',
+    /*
+     * ADR-0054 D2 (renderer session, 2026-08-08). A rule whose required setting
+     * is still blank never reaches the wire, because the boundary refuses a tree
+     * whose settings are not exactly the declared set. The reader is TOLD that,
+     * which is where Oriel departs from v5: v5 keeps such a rule in state, leaves
+     * Apply enabled, shows nothing at all, and drops the rule silently at compile
+     * time (`ruleSchemaPassesValidation()`, v5.7.6). Silence is the client-side
+     * twin of the widening the boundary exists to refuse.
+     *
+     * Interpolated rather than pluralised, matching `tables.selected_count`
+     * (":count selected") and `resources.bulk_deleted` ("Deleted :count
+     * records"): the count is only known on the client, and no locale-aware
+     * plural engine ships there, so a `trans_choice` string would arrive as an
+     * unresolved "{1} ...|[2,*] ..." literal.
+     */
+    'incomplete_rules' => ':count incomplete rules are not applied.',
+    'incomplete_rule' => 'Incomplete',
 
     'is_filled' => [
         'label' => 'Is filled',

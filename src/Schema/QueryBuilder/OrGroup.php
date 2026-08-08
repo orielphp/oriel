@@ -70,21 +70,6 @@ final readonly class OrGroup
         ];
     }
 
-    public function summary(): string
-    {
-        $parts = [];
-
-        foreach ($this->groups as $group) {
-            $summary = $group->summary();
-
-            if ($summary !== '') {
-                $parts[] = str_contains($summary, ' '.self::andWord().' ') ? "({$summary})" : $summary;
-            }
-        }
-
-        return implode(' '.self::orWord().' ', $parts);
-    }
-
     public function ruleCount(): int
     {
         $count = 0;
@@ -94,15 +79,5 @@ final readonly class OrGroup
         }
 
         return $count;
-    }
-
-    private static function andWord(): string
-    {
-        return (string) trans('oriel::query-builder.and');
-    }
-
-    private static function orWord(): string
-    {
-        return (string) trans('oriel::query-builder.or');
     }
 }

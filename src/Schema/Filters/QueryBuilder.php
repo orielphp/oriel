@@ -129,28 +129,6 @@ final class QueryBuilder extends BaseFilter
     }
 
     /**
-     * The rule tree's summary, for the filter chip. v5 emits one indicator per
-     * TOP-LEVEL rule, individually removable through a QueryBuilder-specific
-     * branch in `removeTableFilter()` that unsets that rule's key
-     * (`Tables/Concerns/HasFilters.php:78-95`, v5.7.6). Oriel emits ONE chip for
-     * the whole tree, and the difference is forced rather than chosen: Oriel's
-     * chips are built client-side from the filter's wire value
-     * (`OrielTableFilterChips.vue`), and the client already holds the tree, so
-     * per-rule removal is a local edit to a structure it owns rather than a
-     * server round trip. Per-rule chips are filed with the relationship slice.
-     */
-    public function summaryFor(mixed $applied): ?string
-    {
-        if (! $applied instanceof RuleTree || $applied->isEmpty()) {
-            return null;
-        }
-
-        $summary = $applied->summary();
-
-        return $summary === '' ? null : $summary;
-    }
-
-    /**
      * @return array<string, mixed>
      */
     public function toArray(): array

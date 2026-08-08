@@ -112,6 +112,52 @@ That is a real gap and it is named rather than smoothed: an author reading the d
 
 The protocol schema needed no change: it declares a node's `type` as an open string rather than an enumeration.
 
+## Amendment, 2026-08-08: the renderer and the demo
+
+The half this record left owed. Filament v5 re-verified at **v5.7.6** (`e220b31a3eb29e6e2ce2f19d86e94be10bdc5703`), confirmed still current stable against packagist and `git ls-remote --tags`, and read from a fresh checkout rather than inherited from the section above.
+
+The feature is now reachable in a browser: the `rule-builder` adapter ships, the playground demo ships at `/oriel-query-builder`, and both interplay pins the Consequences section listed as not shipped are pinned.
+
+### D1 — icons in the picker
+
+**Elected: extend the curated registry**, taken against the recommendation and on the screenshot rather than in advance, which is what the checkpoint asked for. The picker was built with no icons first and reviewed that way.
+
+The five slice-1 families cost **four** new registry entries, not five: v5's boolean glyph is `CheckCircle`, which the registry already carried as `circle-check` for the boolean icon column, so it is reused rather than duplicated under a second name. The four are `type`, `hash`, `calendar` and `chevrons-up-down`, mapped from v5's own `Language` / `Variable` / `Calendar` / `ChevronUpDown` (`packages/query-builder/src/Constraints/*.php`, v5.7.6).
+
+D3's no-server-default stands unchanged: `Constraint::icon()` stays opt-in, the registry entries exist to give an author names to opt in WITH, and the demo is what opting in looks like. A sub-question the verdict left open — whether the icon shows only in the picker (v5's placement) or on the rule as well — was **defaulted to the recommendation and is recorded here**: both, so the thing you chose and the thing you then read look alike, decorative in each place (`aria-hidden`, the label carries the meaning).
+
+### D2 — the incomplete rule
+
+**Elected: excluded from serialization, with a per-rule marker AND a count beside Apply.** D4b is unchanged — an incomplete rule never reaches the wire — and this amendment decides only what the reader sees, which D4b did not.
+
+Two corrections to the shape the question was asked in. First, the operator now **defaults to the constraint's first**, which is v5's own (`Constraint::getOperatorSelectOptions()` feeds a Select carrying `->default(array_key_first(...))`). That deletes the "constraint picked, no operator" state outright, so the only incomplete state left is a required setting still blank. Second, an `or` node left with fewer than two non-empty groups is **flattened** into the surrounding AND-list rather than dropped, because dropping a condition widens the result set and flattening only narrows it — the same asymmetry D2 turns on, one level up.
+
+Apply is NOT disabled, which is v5's shape, so three good rules stay applicable while a fourth is being written. What is not v5's shape is the telling: verified at v5.7.6, an incomplete rule is kept in state, Apply stays enabled, **nothing at all is shown**, and the rule is skipped silently at compile time (`ruleSchemaPassesValidation()`, `packages/tables/src/Filters/QueryBuilder.php:494-507`, whose `catch (ValidationException)` fires before Livewire's own error-bag conversion, so no message, badge or border ever appears). Silence there is the client-side twin of the widening the boundary refuses, so it is the one thing not reproduced. Streak of inert-or-broken v5 controls not reproduced stays at nineteen; the one new confirmation this session (`NumberConstraint::reportAggregateAlias()` / `isExistingAggregateAlias()`, zero callers repo-wide) is the pair D3 already recorded.
+
+### D3 — chips, per-rule removal, and a dead chain of our own
+
+**Elected: the client builds the chip text, and the server's summary chain is deleted.**
+
+The filed reasoning is CONFIRMED against the real component. Chips are built client-side in `OrielTableFilterChips.vue`, and the client holds everything needed: the tree is the filter's value, and every constraint label, operator label, inverse label and option rides in the rule builder's node under `filter.schema`. So **per-rule removal ships here**, at the size it was filed (S) and at v5's own granularity — one chip per TOP-LEVEL node, individually removable, a leaf inside an OR group summarised into its group's chip (`HasIndicators::getIndicators()` keys by rule; `HasFilters::removeTableFilter()` unsets that one key). The filed row moves out of the remainder list.
+
+The renderer work also surfaced a defect in this record's own code, and it is recorded rather than quietly fixed. `QueryBuilder::summaryFor()` had **no caller in any of the three repos**, and with it `RuleTree::summary()`, `Rule::summary()` and `OrGroup::summary()`, one of which `tests/QueryBuilderTest.php` tested. Tested, and unreachable. That is precisely the category the doctrine refuses in Filament, so it is refused here too: the four methods and their test are deleted. The client's summary is also strictly better, because it resolves a select value through the constraint's own option labels ("Status is Planned") where the server held only the coerced value ("Status is planned").
+
+One more defect, in the renderer and older than this record. `useOrielSelection`'s query signature flattened a filter's field map one level and joined array members with `,`. A rule tree is a list of OBJECTS, so it stringified to `"[object Object],[object Object]"` and two different queries produced the identical signature — the exact defect ADR-0051 already shipped once and fixed one level shallower. The flattening is now structural and shared with the URL writer, so a value shape that is new to one is never new to only one.
+
+### D4 — nesting at depth three
+
+**Elected: number the groups and step the indent.** Measured before: the outer group 928px wide at left 176, the inner 902px at left 189 — 13px of nesting, with both headers reading the identical string "RULE GROUP". Measured after, at 390 where the tree is widest: 27px of step, an accent rule per alternative, headers reading "Rule group 2" and "Rule group 2.1.1", and no horizontal overflow (`scrollWidth` 390 against `clientWidth` 390). Every remove control's accessible name carries the same path, which also retires the duplicate "Remove rule 1" that appeared once per level. The default of three levels stands; it was the presentation that was wrong, not the bound.
+
+### D5 — the demo
+
+**Elected: a named seeder, run locally.** `/oriel-query-builder` renders a Projects table with one constraint per slice-1 family, `filtersLayout(AboveContent)` because a tree cannot be read in a popover beside the rows it produces, and `selectable()` with a bulk action. `QueryBuilderSeeder` adds four rows chosen so `name contains "api" AND (budget >= 90000 OR status is planned)` returns three and its FLATTENED form returns one — staging the demo and the mutation check share, because a check staged on data where AND and OR agree passes on a serialiser that has lost the OR.
+
+The table lives in a shared `QueryBuilderProjectsTable` factory rather than on the page, and that is load bearing: the bulk endpoint re-resolves a tracking-mode selection through the SAME definition, and a handler pointed at the projects resource instead would have ignored the rule tree in the ride-along and acted on rows the reader had filtered away.
+
+### D6 — the fixture
+
+**One key, not zero.** `fixtures/nodes/rule-builder.json` gains `translations.incompleteRules` and `translations.incompleteRule`, because D2's marker is user-facing text and ADR-0014 binds. Interpolated rather than pluralised, matching `tables.selected_count` and `resources.bulk_deleted`: the count is only known on the client and no plural engine ships there. Nothing else in the wire moved.
+
 ## Alternatives weighed
 
 **Riding the Builder field.** Rejected once the guard above was read. It would mean exempting the rule tree from a refusal ADR-0043 took deliberately, to reuse machinery whose shape does not fit — a Builder row's `{type, data}` wrapper and a repeater level that carry nothing here.
