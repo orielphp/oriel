@@ -144,7 +144,49 @@ v5's `reorderable(condition:)` and `authorizeReorder()` are deliberately NOT rep
 
 **Two pins changed sides**, on the ADR-0045 precedent: the fixture that proved `owner.name` was refused for sort and for search now proves it works. The fixture is untouched, because it is what exposed the gap; only the expectation inverts, and both are renamed for what they now guarantee. The refusal they were really protecting — a head that is neither a relation nor a JSON cast — keeps its own pin.
 
-**V3 is designed and not built.** The verdicts above are complete and binding on the session that executes them; what remains is code. The parity row records the design verdicts alongside the `missing` status so the next session inherits answers rather than questions.
+**V3 is designed and not built.** ~~The verdicts above are complete and binding on the session that executes them; what remains is code.~~ **SUPERSEDED 2026-08-09: V3 SHIPPED.** See the V3 amendment below, which records the two decisions that session had to make, the three corrections it made to this record, and the one requirement it added.
+
+## Amendment 2026-08-09: V3 executed
+
+Bundle 3 is CLOSED. The design above executed unchanged in every part that was decided; what follows is what the executing session decided, corrected, and added.
+
+### D1 (V3): the drag mechanism is the one already in the building
+
+Elected at a one-round checkpoint. The option set this record anticipated (an external SortableJS dependency as a rule-2 exception, a hand-rolled pointer drag, or native HTML5 DnD) **did not survive contact with the code**: `sortablejs@1.15.7` is already a declared dependency of the renderer, externalized in its Vite config and driving four components through `@vueuse/integrations/useSortable`, and 1.15.7 is the very version Filament v5 bundles into `packages/support/dist/index.js`. There was therefore no rule-2 exception available to elect in any option, and the honest question was narrower than the one this record posed: reuse the mechanism the ADR-0025 column reorder already uses, or write a second one beside it.
+
+Reuse was elected. The row drag is the column drag's shape one axis over: `useSortable` with `handle` and `draggable` scoped, Sortable's DOM move reverted so Vue's keyed render stays the single source of truth, and the resulting order applied to state. **The pointer, the keyboard and the buttons all end at one `step()`**, which is what stops three input paths acquiring three definitions of a move.
+
+### D2 (V3): the glyph was decided by looking, and the strings are record-scoped
+
+`GripVertical` from `@lucide/vue` is already the grip in the Builder, the KeyValue field, the Repeater and the table header, so no ADR-0024 registry addition was needed and the descope ladder's bottom rung was moot.
+
+The announcement strings are **their own keys**, not the ADR-0025 column pair. Two things differ and both are load bearing for a screen reader: the column copy says "use arrow keys to move" about a left/right run where a row moves up and down, and `:label` there is a column heading where here it is a row identity. One key serving both surfaces could not be reworded for either without changing the other. The keys are declared in the renderer's `TableTranslations` type, so a typo is a build failure rather than a silent fall back to the English literal.
+
+### D3 (V3), NEW: WCAG 2.2 SC 2.5.7, which D6 did not cover
+
+D6 required a keyboard path and stopped there. Research done for the execution shows that is not enough, and the gap is normative rather than stylistic.
+
+**There is no APG pattern to cite.** The WAI-ARIA Authoring Practices Guide has no drag-and-drop or reordering pattern at all, and `aria-grabbed` / `aria-dropeffect` were deprecated in ARIA 1.1 having never been implemented by any assistive technology, with no replacement in 1.2 or 1.3. The lift/move/drop/cancel model this renderer uses is **de facto convention** (dnd-kit, react-beautiful-dnd and its maintained fork, GitHub Primer all converge on it), and it is recorded as convention rather than dressed up as a standard. Worth noting against this record's own D1 framing: SortableJS itself ships no keyboard model whatsoever, so the mechanism decision buys nothing here either way.
+
+**What IS normative is WCAG 2.2 SC 2.5.7 Dragging Movements, Level AA**: functionality that uses a dragging movement must be achievable by a single pointer without dragging. Its Understanding document states explicitly that meeting the keyboard criteria (2.1.1, 2.1.3) does **not** satisfy it, and suggests adjacent move-up / move-down controls as the compliant technique, which is also what the APG's only reordering example (`listbox-rearrangeable`) implements. A keyboard-only alternative leaves a touch user who cannot perform a drag gesture with no path at all.
+
+Elected: **move up and move down buttons in the reorder cell**, sharing the keyboard path's `step()`. They satisfy 2.5.7, 2.1.1 and 2.1.3 together. Note that the project's axe gate cannot see this: 2.5.7 is not machine-testable, so it is a decision rather than something the suite would have caught.
+
+### Three corrections to this record's own verified section
+
+1. **D4's authorization claim was wrong about v5.** This record says that absent an explicit `authorizeReorder()` there is "no gate at all" because `$isReorderAuthorized` defaults true. True of the bare `Tables\Table` trait; **false in a panel Resource**, where `Filament\Panels\Resources\Resource::getTable()` wires `->authorizeReorder(static::canReorder(...))` automatically (`Resource.php:80`), as does `InteractsWithRelationshipTable.php:182`. D4's conclusion is unaffected, since Oriel still does not own the write, but the fact was not what the record said it was.
+
+2. **Finding 22 understated itself.** The record says the reorder handle `<button>` "is wired to nothing", which is true. The sharper fact is that the real SortableJS handle is `x-sortable-handle` on the `<tr>` itself (`index.blade.php:2214`, and `1222` in the list layout), so the whole row is the drag surface and the visible button is decoration inside it, not a handle that merely lost its binding.
+
+3. **The streak reaches twenty-four.** A new inert control, found while reading for D1: the Alpine directive reads `group: el.getAttribute('x-sortable-group')` (`packages/support/resources/js/sortable.js:14`), and **no Blade template in the repository ever emits that attribute** (`rg` across `packages` excluding `dist` returns only the read site). The cross-list drag capability it configures is unreachable in a vanilla install.
+
+### What shipped, and what did not
+
+The boundary is `validateReorder()` plus `applyReorder()`, and one thing D4 left unstated became a decision: the scope a claim is checked against is the **filtered** query, not the persistent one. That is what makes the sharpest divergence assertable, and it is what the mutation check targets.
+
+An array-source table is a first-class citizen at the boundary and refused only at the write, on the ADR-0022 D2 precedent: `validateReorder()` serves `records()` through `matchingKeys()`'s array branch, and `applyReorder()` throws, because only the write needs a column. That is what let the wire fixture exist at all, since every fixture in this repository is `records()`-built.
+
+**Not built, and now recorded on the parity row rather than implied:** `reorderRecordsTriggerAction()`, which customises the mode toggle that is renderer chrome here rather than an Action node; and v5's `BelongsToMany` branch, which reorders a PIVOT column keyed by the pivot key, where `applyReorder()`'s update would reach the related model's table instead. The row is `partial` for those two, not `full`. `beforeReordering()` / `afterReordering()` are recorded as structurally unnecessary rather than missing, on exactly D4's reasoning about `authorizeReorder()`: v5 needs hooks around a write it performs, and here the application's own handler is that surrounding code.
 
 ## Alternatives weighed
 
