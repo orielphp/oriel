@@ -68,6 +68,18 @@ final class QueryBuilder extends BaseFilter
     }
 
     /**
+     * This filter's rule builder is composed privately rather than through
+     * schema(), so the schema walk that finds a hand-composed one finds nothing
+     * here. Named explicitly, so both doors are bound by the one caller.
+     *
+     * @return list<RuleBuilder>
+     */
+    public function ruleBuilders(): array
+    {
+        return [$this->ruleBuilder];
+    }
+
+    /**
      * The tree is the filter's whole state, so there is nothing a filter-level
      * default() could describe that a tree does not, and v5 offers none either.
      */

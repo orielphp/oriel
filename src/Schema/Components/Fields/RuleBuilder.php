@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Fields;
 
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Contracts\ParsesFilterState;
 use Oriel\Oriel\Schema\QueryBuilder\Constraint;
@@ -114,6 +115,40 @@ final class RuleBuilder extends Field implements ParsesFilterState
     public function declaredConstraints(): array
     {
         return $this->constraints;
+    }
+
+    /**
+     * Whether any declared constraint reaches a RELATION and so cannot
+     * serialize or parse until it has been told the table's model (ADR-0054
+     * slice 2). False for a tree of scalar constraints, which is why an
+     * existing query builder needs no model and keeps working on a records()
+     * table.
+     */
+    public function needsModel(): bool
+    {
+        foreach ($this->constraints as $constraint) {
+            if ($constraint->needsModel()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Binds the table's model to every constraint that asked for one, BEFORE
+     * anything serializes or resolves a request value. A relationship path the
+     * model does not have is refused here, by name, which is the earliest point
+     * at which it can be: the constraint is authored against a model it is not
+     * handed until the table owns it.
+     */
+    public function bindModel(Model $model): void
+    {
+        foreach ($this->constraints as $constraint) {
+            if ($constraint->needsModel()) {
+                $constraint->bindModel($model);
+            }
+        }
     }
 
     public function filterStateName(): string

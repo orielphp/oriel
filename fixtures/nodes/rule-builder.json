@@ -122,6 +122,144 @@
                 ]
             },
             {
+                "name": "task_estimate",
+                "label": "Task estimate",
+                "operators": [
+                    {
+                        "name": "isMin",
+                        "label": "Is minimum",
+                        "inverseLabel": "Is less than",
+                        "settings": [
+                            {
+                                "type": "text-input",
+                                "props": {
+                                    "name": "number",
+                                    "placeholder": "0",
+                                    "required": true
+                                }
+                            },
+                            {
+                                "type": "select",
+                                "props": {
+                                    "name": "aggregate",
+                                    "options": [
+                                        {
+                                            "value": "any",
+                                            "label": "Any one of"
+                                        },
+                                        {
+                                            "value": "sum",
+                                            "label": "Sum"
+                                        },
+                                        {
+                                            "value": "avg",
+                                            "label": "Average"
+                                        },
+                                        {
+                                            "value": "max",
+                                            "label": "Max"
+                                        },
+                                        {
+                                            "value": "min",
+                                            "label": "Min"
+                                        }
+                                    ],
+                                    "required": true
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "name": "isMax",
+                        "label": "Is maximum",
+                        "inverseLabel": "Is greater than",
+                        "settings": [
+                            {
+                                "type": "text-input",
+                                "props": {
+                                    "name": "number",
+                                    "placeholder": "0",
+                                    "required": true
+                                }
+                            },
+                            {
+                                "type": "select",
+                                "props": {
+                                    "name": "aggregate",
+                                    "options": [
+                                        {
+                                            "value": "any",
+                                            "label": "Any one of"
+                                        },
+                                        {
+                                            "value": "sum",
+                                            "label": "Sum"
+                                        },
+                                        {
+                                            "value": "avg",
+                                            "label": "Average"
+                                        },
+                                        {
+                                            "value": "max",
+                                            "label": "Max"
+                                        },
+                                        {
+                                            "value": "min",
+                                            "label": "Min"
+                                        }
+                                    ],
+                                    "required": true
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "name": "equals",
+                        "label": "Equals",
+                        "inverseLabel": "Does not equal",
+                        "settings": [
+                            {
+                                "type": "text-input",
+                                "props": {
+                                    "name": "number",
+                                    "placeholder": "0",
+                                    "required": true
+                                }
+                            },
+                            {
+                                "type": "select",
+                                "props": {
+                                    "name": "aggregate",
+                                    "options": [
+                                        {
+                                            "value": "any",
+                                            "label": "Any one of"
+                                        },
+                                        {
+                                            "value": "sum",
+                                            "label": "Sum"
+                                        },
+                                        {
+                                            "value": "avg",
+                                            "label": "Average"
+                                        },
+                                        {
+                                            "value": "max",
+                                            "label": "Max"
+                                        },
+                                        {
+                                            "value": "min",
+                                            "label": "Min"
+                                        }
+                                    ],
+                                    "required": true
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
                 "name": "is_featured",
                 "label": "Is featured",
                 "operators": [
@@ -151,6 +289,175 @@
                         ]
                     },
                     {
+                        "name": "isAfterRelative",
+                        "label": "Is after (preset)",
+                        "inverseLabel": "Is not after (preset)",
+                        "settings": [
+                            {
+                                "type": "select",
+                                "props": {
+                                    "name": "preset",
+                                    "options": [
+                                        {
+                                            "value": "past_decade",
+                                            "label": "Past decade"
+                                        },
+                                        {
+                                            "value": "past_5_years",
+                                            "label": "Past 5 years"
+                                        },
+                                        {
+                                            "value": "past_2_years",
+                                            "label": "Past 2 years"
+                                        },
+                                        {
+                                            "value": "past_year",
+                                            "label": "Past year"
+                                        },
+                                        {
+                                            "value": "past_6_months",
+                                            "label": "Past 6 months"
+                                        },
+                                        {
+                                            "value": "past_quarter",
+                                            "label": "Past quarter"
+                                        },
+                                        {
+                                            "value": "past_month",
+                                            "label": "Past month"
+                                        },
+                                        {
+                                            "value": "past_2_weeks",
+                                            "label": "Past 2 weeks"
+                                        },
+                                        {
+                                            "value": "past_week",
+                                            "label": "Past week"
+                                        },
+                                        {
+                                            "value": "this_decade",
+                                            "label": "This decade"
+                                        },
+                                        {
+                                            "value": "this_year",
+                                            "label": "This year"
+                                        },
+                                        {
+                                            "value": "this_quarter",
+                                            "label": "This quarter"
+                                        },
+                                        {
+                                            "value": "this_month",
+                                            "label": "This month"
+                                        },
+                                        {
+                                            "value": "today",
+                                            "label": "Today"
+                                        },
+                                        {
+                                            "value": "next_week",
+                                            "label": "Next week"
+                                        },
+                                        {
+                                            "value": "next_2_weeks",
+                                            "label": "Next 2 weeks"
+                                        },
+                                        {
+                                            "value": "next_month",
+                                            "label": "Next month"
+                                        },
+                                        {
+                                            "value": "next_quarter",
+                                            "label": "Next quarter"
+                                        },
+                                        {
+                                            "value": "next_6_months",
+                                            "label": "Next 6 months"
+                                        },
+                                        {
+                                            "value": "next_year",
+                                            "label": "Next year"
+                                        },
+                                        {
+                                            "value": "next_2_years",
+                                            "label": "Next 2 years"
+                                        },
+                                        {
+                                            "value": "next_5_years",
+                                            "label": "Next 5 years"
+                                        },
+                                        {
+                                            "value": "next_decade",
+                                            "label": "Next decade"
+                                        }
+                                    ],
+                                    "required": true
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "name": "isAfterOffset",
+                        "label": "Is after (custom)",
+                        "inverseLabel": "Is not after (custom)",
+                        "settings": [
+                            {
+                                "type": "select",
+                                "props": {
+                                    "name": "tense",
+                                    "options": [
+                                        {
+                                            "value": "past",
+                                            "label": "Past"
+                                        },
+                                        {
+                                            "value": "future",
+                                            "label": "Future"
+                                        }
+                                    ],
+                                    "required": true
+                                }
+                            },
+                            {
+                                "type": "text-input",
+                                "props": {
+                                    "name": "value",
+                                    "placeholder": "1",
+                                    "required": true
+                                }
+                            },
+                            {
+                                "type": "select",
+                                "props": {
+                                    "name": "unit",
+                                    "options": [
+                                        {
+                                            "value": "day",
+                                            "label": "Days"
+                                        },
+                                        {
+                                            "value": "week",
+                                            "label": "Weeks"
+                                        },
+                                        {
+                                            "value": "month",
+                                            "label": "Months"
+                                        },
+                                        {
+                                            "value": "quarter",
+                                            "label": "Quarters"
+                                        },
+                                        {
+                                            "value": "year",
+                                            "label": "Years"
+                                        }
+                                    ],
+                                    "required": true
+                                }
+                            }
+                        ]
+                    },
+                    {
                         "name": "isBefore",
                         "label": "Is before",
                         "inverseLabel": "Is not before",
@@ -159,6 +466,175 @@
                                 "type": "date-picker",
                                 "props": {
                                     "name": "date",
+                                    "required": true
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "name": "isBeforeRelative",
+                        "label": "Is before (preset)",
+                        "inverseLabel": "Is not before (preset)",
+                        "settings": [
+                            {
+                                "type": "select",
+                                "props": {
+                                    "name": "preset",
+                                    "options": [
+                                        {
+                                            "value": "past_decade",
+                                            "label": "Past decade"
+                                        },
+                                        {
+                                            "value": "past_5_years",
+                                            "label": "Past 5 years"
+                                        },
+                                        {
+                                            "value": "past_2_years",
+                                            "label": "Past 2 years"
+                                        },
+                                        {
+                                            "value": "past_year",
+                                            "label": "Past year"
+                                        },
+                                        {
+                                            "value": "past_6_months",
+                                            "label": "Past 6 months"
+                                        },
+                                        {
+                                            "value": "past_quarter",
+                                            "label": "Past quarter"
+                                        },
+                                        {
+                                            "value": "past_month",
+                                            "label": "Past month"
+                                        },
+                                        {
+                                            "value": "past_2_weeks",
+                                            "label": "Past 2 weeks"
+                                        },
+                                        {
+                                            "value": "past_week",
+                                            "label": "Past week"
+                                        },
+                                        {
+                                            "value": "this_decade",
+                                            "label": "This decade"
+                                        },
+                                        {
+                                            "value": "this_year",
+                                            "label": "This year"
+                                        },
+                                        {
+                                            "value": "this_quarter",
+                                            "label": "This quarter"
+                                        },
+                                        {
+                                            "value": "this_month",
+                                            "label": "This month"
+                                        },
+                                        {
+                                            "value": "today",
+                                            "label": "Today"
+                                        },
+                                        {
+                                            "value": "next_week",
+                                            "label": "Next week"
+                                        },
+                                        {
+                                            "value": "next_2_weeks",
+                                            "label": "Next 2 weeks"
+                                        },
+                                        {
+                                            "value": "next_month",
+                                            "label": "Next month"
+                                        },
+                                        {
+                                            "value": "next_quarter",
+                                            "label": "Next quarter"
+                                        },
+                                        {
+                                            "value": "next_6_months",
+                                            "label": "Next 6 months"
+                                        },
+                                        {
+                                            "value": "next_year",
+                                            "label": "Next year"
+                                        },
+                                        {
+                                            "value": "next_2_years",
+                                            "label": "Next 2 years"
+                                        },
+                                        {
+                                            "value": "next_5_years",
+                                            "label": "Next 5 years"
+                                        },
+                                        {
+                                            "value": "next_decade",
+                                            "label": "Next decade"
+                                        }
+                                    ],
+                                    "required": true
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "name": "isBeforeOffset",
+                        "label": "Is before (custom)",
+                        "inverseLabel": "Is not before (custom)",
+                        "settings": [
+                            {
+                                "type": "select",
+                                "props": {
+                                    "name": "tense",
+                                    "options": [
+                                        {
+                                            "value": "past",
+                                            "label": "Past"
+                                        },
+                                        {
+                                            "value": "future",
+                                            "label": "Future"
+                                        }
+                                    ],
+                                    "required": true
+                                }
+                            },
+                            {
+                                "type": "text-input",
+                                "props": {
+                                    "name": "value",
+                                    "placeholder": "1",
+                                    "required": true
+                                }
+                            },
+                            {
+                                "type": "select",
+                                "props": {
+                                    "name": "unit",
+                                    "options": [
+                                        {
+                                            "value": "day",
+                                            "label": "Days"
+                                        },
+                                        {
+                                            "value": "week",
+                                            "label": "Weeks"
+                                        },
+                                        {
+                                            "value": "month",
+                                            "label": "Months"
+                                        },
+                                        {
+                                            "value": "quarter",
+                                            "label": "Quarters"
+                                        },
+                                        {
+                                            "value": "year",
+                                            "label": "Years"
+                                        }
+                                    ],
                                     "required": true
                                 }
                             }
@@ -290,6 +766,62 @@
                                 }
                             }
                         ]
+                    }
+                ]
+            },
+            {
+                "name": "tasks",
+                "label": "Tasks",
+                "operators": [
+                    {
+                        "name": "hasMin",
+                        "label": "Has minimum",
+                        "inverseLabel": "Has less than",
+                        "settings": [
+                            {
+                                "type": "text-input",
+                                "props": {
+                                    "name": "count",
+                                    "placeholder": "1",
+                                    "required": true
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "name": "hasMax",
+                        "label": "Has maximum",
+                        "inverseLabel": "Has more than",
+                        "settings": [
+                            {
+                                "type": "text-input",
+                                "props": {
+                                    "name": "count",
+                                    "placeholder": "1",
+                                    "required": true
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "name": "equals",
+                        "label": "Has",
+                        "inverseLabel": "Does not have",
+                        "settings": [
+                            {
+                                "type": "text-input",
+                                "props": {
+                                    "name": "count",
+                                    "placeholder": "1",
+                                    "required": true
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "name": "isEmpty",
+                        "label": "Is empty",
+                        "inverseLabel": "Is not empty"
                     }
                 ]
             }

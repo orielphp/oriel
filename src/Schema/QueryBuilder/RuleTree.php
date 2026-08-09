@@ -315,7 +315,63 @@ final readonly class RuleTree
             SettingKind::Year => self::bounded($value, 1000, 9999) ?? $refuse('a four-digit year'),
             SettingKind::Option => self::option($value, $constraint) ?? $refuse('one of the constraint\'s declared options'),
             SettingKind::OptionList => self::optionList($value, $constraint) ?? $refuse('a non-empty list of the constraint\'s declared options'),
+            SettingKind::Count => self::count($value) ?? $refuse('a whole number of at least 1'),
+            SettingKind::Aggregate => self::aggregate($value) ?? $refuse('one of '.implode(', ', array_map(static fn (Aggregate $a): string => $a->value, Aggregate::vocabulary()))),
+            SettingKind::RelatedKey => self::relatedKey($value, $constraint) ?? $refuse('the key of a record this constraint\'s relationship offers'),
+            SettingKind::RelatedKeyList => self::relatedKeyList($value, $constraint) ?? $refuse('a non-empty list of keys this constraint\'s relationship offers'),
+            SettingKind::DatePresetKind => self::datePreset($value, $constraint) ?? $refuse('one of the presets this constraint offers'),
+            SettingKind::Tense => self::tense($value) ?? $refuse('"past" or "future"'),
+            SettingKind::DateUnitKind => self::dateUnit($value, $constraint) ?? $refuse('one of the units this constraint offers'),
+            SettingKind::DateTime => self::dateTime($value) ?? $refuse('a Y-m-d H:i:s date and time'),
         };
+    }
+
+    /**
+     * A related-record count. At least one, which is the minimum v5's own
+     * control declares (`minValue(1)`) and never enforces on the way in.
+     */
+    private static function count(mixed $value): ?int
+    {
+        $integer = self::integer($value);
+
+        return ($integer === null || $integer < 1) ? null : $integer;
+    }
+
+    private static function aggregate(mixed $value): ?Aggregate
+    {
+        return is_string($value) ? Aggregate::tryFrom($value) : null;
+    }
+
+    /**
+     * THE ONE CHECK THAT ASKS THE DATABASE (ADR-0054 D2, slice 2). Every other
+     * kind answers from the request and the authored declaration alone; a
+     * related key can only be answered by the constraint's own scoped query, so
+     * refusal here depends on data as well as on the payload. That is the
+     * extension the slice makes to the boundary, and it is bounded by the same
+     * maxRules the tree already carries: one round trip per relationship rule,
+     * however many keys that rule names.
+     */
+    private static function relatedKey(mixed $value, Constraint $constraint): mixed
+    {
+        if (! is_string($value) && ! is_int($value) && ! is_float($value)) {
+            return null;
+        }
+
+        $resolved = $constraint->resolveRelatedKeys([$value]);
+
+        return $resolved === null ? null : $resolved[0];
+    }
+
+    /**
+     * @return list<mixed>|null
+     */
+    private static function relatedKeyList(mixed $value, Constraint $constraint): ?array
+    {
+        if (! is_array($value) || ! array_is_list($value) || $value === []) {
+            return null;
+        }
+
+        return $constraint->resolveRelatedKeys($value);
     }
 
     private static function numeric(mixed $value): int|float|null
@@ -349,6 +405,71 @@ final readonly class RuleTree
         }
 
         return $value;
+    }
+
+    /**
+     * The widened shape DateConstraint::time() accepts (SettingKind::DateTime):
+     * the same check as date(), against `Y-m-d H:i:s` instead of `Y-m-d`.
+     */
+    private static function dateTime(mixed $value): ?string
+    {
+        if (! is_string($value) || ! Carbon::canBeCreatedFromFormat($value, 'Y-m-d H:i:s')) {
+            return null;
+        }
+
+        return $value;
+    }
+
+    /**
+     * Membership against the OWNING constraint's own preset vocabulary, not
+     * DatePreset's whole case list: a time-only preset is a real enum member
+     * but not one a constraint without time() offers (SettingKind::DatePresetKind).
+     */
+    private static function datePreset(mixed $value, Constraint $constraint): ?DatePreset
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $preset = DatePreset::tryFrom($value);
+
+        if ($preset === null) {
+            return null;
+        }
+
+        $hasTime = $constraint instanceof DateConstraint && $constraint->hasTime();
+
+        return in_array($preset, DatePreset::vocabulary($hasTime), true) ? $preset : null;
+    }
+
+    /**
+     * The DateUnit twin of datePreset(): a time unit (second/minute/hour) is
+     * refused on a constraint without time() (SettingKind::DateUnitKind).
+     */
+    private static function dateUnit(mixed $value, Constraint $constraint): ?DateUnit
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $unit = DateUnit::tryFrom($value);
+
+        if ($unit === null) {
+            return null;
+        }
+
+        $hasTime = $constraint instanceof DateConstraint && $constraint->hasTime();
+
+        return ($hasTime || ! $unit->isTimeUnit()) ? $unit : null;
+    }
+
+    /**
+     * v5's two tenses (SettingKind::Tense), plain strings rather than an enum;
+     * see the kind's own docblock for why.
+     */
+    private static function tense(mixed $value): ?string
+    {
+        return (is_string($value) && in_array($value, ['past', 'future'], true)) ? $value : null;
     }
 
     private static function bounded(mixed $value, int $min, int $max): ?int
