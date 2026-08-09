@@ -3,14 +3,44 @@
     "props": {
         "name": "body",
         "label": "Body",
-        "toolbarButtons": [
-            ["bold", "italic", "link"],
-            ["heading", "blockquote", "codeBlock"],
-            ["attachFiles"]
-        ],
         "previewUrl": "/projects/1/markdown/preview",
         "fileAttachmentsUrl": "/projects/1/markdown/attachments",
-        "fileAttachmentsAcceptedFileTypes": ["image/png", "image/jpeg"],
-        "fileAttachmentsMaxSize": 2048
+        "fileAttachmentsAcceptedFileTypes": [
+            "image/png",
+            "image/jpeg"
+        ],
+        "fileAttachmentsMaxSize": 2048,
+        "toolbarButtons": [
+            [
+                "bold",
+                "italic",
+                "link"
+            ],
+            [
+                "heading",
+                "blockquote",
+                "codeBlock"
+            ],
+            [
+                "attachFiles"
+            ]
+        ],
+        "translations": {
+            "write": "Write",
+            "preview": "Preview",
+            "preview_empty": "Nothing to preview yet.",
+            "preview_failed": "That preview could not be rendered. Try again.",
+            "attachment_failed": "That attachment could not be uploaded. Try again.",
+            "attaching": "Attaching :name",
+            "wrong_type": "That file type is not accepted.",
+            "toolbar": "Formatting",
+            "bold": "Bold",
+            "italic": "Italic",
+            "link": "Link",
+            "heading": "Heading",
+            "blockquote": "Quote",
+            "codeBlock": "Code block",
+            "attachFiles": "Attach a file"
+        }
     }
 }

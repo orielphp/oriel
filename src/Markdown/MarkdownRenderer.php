@@ -43,11 +43,17 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
  *     attribute nobody listed cannot survive it, and it is what catches anything
  *     the first belt was never asked about.
  *
- * The two belts are deliberately redundant. Either alone would very likely be
- * enough; the point is that neither is load-bearing on its own, so a future edit
- * that weakens one does not silently open the door. The mutation check named in
- * ADR-0056 Part F breaks belt one and proves belt two still holds the line, and
- * the hostile-payload matrix asserts both.
+ * THE TWO BELTS ARE NOT SYMMETRIC, and the ADR-0056 mutation check measured the
+ * asymmetry rather than leaving it as an assumption. Turning belt ONE off (both
+ * options back to the library's permissive defaults) leaves all 44 tests green:
+ * the sanitizer alone holds the entire hostile matrix. Turning belt TWO off
+ * fails exactly two, and they name what only it can do — CommonMark deliberately
+ * PERMITS `data:image/*` URLs, and nothing in the parser adds `rel="noopener"`.
+ *
+ * So belt two is the one that stops script execution, and belt one is defence in
+ * depth behind it plus the reason the escaping is visible in the parser's own
+ * output. Neither is removable: the first draft of this docblock claimed they
+ * were interchangeable, and the mutation check disproved it.
  *
  * WHAT IS DELIBERATELY NOT CONFIGURABLE: there is no author-facing switch for
  * either belt. Filament exposes `commonMarkOptions()` and `commonMarkExtensions()`

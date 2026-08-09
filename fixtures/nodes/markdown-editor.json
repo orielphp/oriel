@@ -5,6 +5,28 @@
         "label": "Description",
         "helperText": "Markdown is supported.",
         "placeholder": "Write a few paragraphs…",
-        "minHeight": "16rem"
+        "minHeight": "16rem",
+        "translations": {
+            "write": "Write",
+            "preview": "Preview",
+            "preview_empty": "Nothing to preview yet.",
+            "preview_failed": "That preview could not be rendered. Try again.",
+            "attachment_failed": "That attachment could not be uploaded. Try again.",
+            "attaching": "Attaching :name",
+            "wrong_type": "That file type is not accepted.",
+            "toolbar": "Formatting",
+            "bold": "Bold",
+            "italic": "Italic",
+            "strike": "Strikethrough",
+            "link": "Link",
+            "heading": "Heading",
+            "blockquote": "Quote",
+            "codeBlock": "Code block",
+            "bulletList": "Bulleted list",
+            "orderedList": "Numbered list",
+            "table": "Table",
+            "undo": "Undo",
+            "redo": "Redo"
+        }
     }
 }

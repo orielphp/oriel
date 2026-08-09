@@ -38,8 +38,23 @@ it('serializes as a markdown-editor carrying only what was asked for', function 
     $props = markdownProps(MarkdownEditor::make('description')->label('Description'));
 
     // Canonical form: the v5 default minHeight, the default toolbar and the
-    // default post method are all absent, because the adapter holds them.
-    expect($props)->toBe(['name' => 'description', 'label' => 'Description']);
+    // default post method are all absent, because the adapter holds them. The
+    // chrome is the one thing that always travels, because it is localized on
+    // the server and the toolbar's buttons are icon-only, so those strings ARE
+    // their accessible names.
+    expect(array_keys($props))->toBe(['name', 'label', 'translations'])
+        ->and($props['name'])->toBe('description')
+        ->and($props['label'])->toBe('Description');
+});
+
+it('ships an accessible name for every button its toolbar actually carries, and no others', function () {
+    $translations = markdownProps(MarkdownEditor::make('body')->toolbarButtons([['bold', 'link']]))['translations'];
+
+    expect($translations)->toHaveKey('bold')
+        ->and($translations)->toHaveKey('link')
+        // The other eleven names would be dead weight on every envelope.
+        ->and($translations)->not->toHaveKey('table')
+        ->and($translations)->not->toHaveKey('attachFiles');
 });
 
 it('is a text field, so its state is a plain markdown string', function () {

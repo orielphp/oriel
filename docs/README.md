@@ -50,6 +50,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Time picker](05-forms/18-time-picker.md)
 - [Color picker](05-forms/19-color-picker.md)
 - [Hidden](05-forms/20-hidden.md)
+- [Markdown editor](05-forms/21-markdown-editor.md)
 
 ## Tables
 
