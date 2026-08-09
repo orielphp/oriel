@@ -42,6 +42,25 @@ final readonly class AggregateExpression implements Expression
         );
     }
 
+    /**
+     * Composes `<aggregate>(<wrapped qualified column>)` with NO alias, for the
+     * ADR-0054 slice-2 relationship aggregate, whose sub-select is compared
+     * rather than named. The column is qualified there (`tasks.estimate`), so
+     * each segment is held to the same plain-identifier shape and the grammar
+     * wraps the pair.
+     *
+     * @param  string  $template  a sprintf template such as "sum(%s)"
+     */
+    public static function scalar(Grammar $grammar, string $template, string $qualifiedColumn): self
+    {
+        $wrapped = implode('.', array_map(
+            static fn (string $segment): string => $grammar->wrap(self::identifier($segment)),
+            explode('.', $qualifiedColumn),
+        ));
+
+        return new self(sprintf($template, $wrapped));
+    }
+
     public function getValue(Grammar $grammar): string
     {
         return $this->sql;
@@ -50,8 +69,9 @@ final readonly class AggregateExpression implements Expression
     /**
      * Throws loudly rather than sanitizing. A column key is author written, so a
      * key that is not a plain identifier means the author asked for an aggregate
-     * over something that cannot be one (a dotted relation path, an expression),
-     * and silently escaping it would hide that instead of reporting it.
+     * over something that cannot be one (an expression, an injected fragment),
+     * and silently escaping it would hide that instead of reporting it. A DOTTED
+     * path is refused here too and split before it arrives; see scalar().
      */
     private static function identifier(string $name): string
     {

@@ -160,15 +160,31 @@ trait HasFilters
     private function prepareFilters(): void
     {
         foreach ($this->filters as $filter) {
-            if (! $filter instanceof SelectFilter || ! $filter->hasRelationship()) {
-                continue;
+            if ($filter instanceof SelectFilter && $filter->hasRelationship()) {
+                if ($this->query === null) {
+                    throw new InvalidArgumentException(sprintf('The relationship filter "%s" requires a query() data source.', $filter->name()));
+                }
+
+                $filter->resolveRelationshipOptions($this->query->getModel());
             }
 
-            if ($this->query === null) {
-                throw new InvalidArgumentException(sprintf('The relationship filter "%s" requires a query() data source.', $filter->name()));
-            }
+            // ADR-0054 slice 2. A query builder whose constraints reach a
+            // RELATION needs the same model for the same reason, and needs it
+            // at the same moment: its picker options are resolved from the
+            // related table at serialization, and its boundary resolves a
+            // submitted related key against that model's relation on the way
+            // in. Both authoring doors arrive through ruleBuilders().
+            foreach ($filter->ruleBuilders() as $ruleBuilder) {
+                if (! $ruleBuilder->needsModel()) {
+                    continue;
+                }
 
-            $filter->resolveRelationshipOptions($this->query->getModel());
+                if ($this->query === null) {
+                    throw new InvalidArgumentException(sprintf('The query builder filter "%s" declares a relationship constraint, which requires a query() data source.', $filter->name()));
+                }
+
+                $ruleBuilder->bindModel($this->query->getModel());
+            }
         }
     }
 

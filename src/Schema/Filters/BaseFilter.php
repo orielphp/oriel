@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\RuleBuilder;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 use Oriel\Oriel\Schema\Contracts\ParsesFilterState;
 
@@ -229,6 +230,24 @@ abstract class BaseFilter
     public function schemaFieldNames(): array
     {
         return self::gatherFieldNames($this->schemaNodes());
+    }
+
+    /**
+     * Every rule builder this filter owns (ADR-0054 slice 2), so the table can
+     * bind its model to the constraints that reach a relation before anything
+     * serializes. Found by walking the schema, which covers the hand-composed
+     * door; the QueryBuilder filter composes its rule builder privately and
+     * overrides this to name it, so BOTH authoring surfaces are bound by one
+     * caller rather than by two that could drift.
+     *
+     * @return list<RuleBuilder>
+     */
+    public function ruleBuilders(): array
+    {
+        return array_values(array_filter(
+            $this->structuredSchemaFields(),
+            static fn (ParsesFilterState $field): bool => $field instanceof RuleBuilder,
+        ));
     }
 
     /**

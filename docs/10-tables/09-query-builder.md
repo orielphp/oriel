@@ -175,8 +175,96 @@ The applied query shows above the table as one chip per top-level rule, each des
 
 The whole query lives in the URL, so a reader who has built something worth keeping can bookmark it or send it to someone, and it opens with every rule back in the editor, ready to be adjusted.
 
+## Asking about a relationship
+
+A `RelationshipConstraint` filters on a relation rather than a column: how many related rows there are, whether there are any at all, and whether a particular record is among them. Its **name is the relationship path**, and dots nest it.
+
+```php
+use Oriel\Oriel\Schema\QueryBuilder\RelationshipConstraint;
+
+RelationshipConstraint::make('tasks')
+    ->multiple()
+    ->emptyable()
+    ->selectable('title')
+```
+
+`multiple()` says the relation is a to-many, which is what makes the count comparisons meaningful, so it is what reveals them. `emptyable()` offers "is empty" and "is not empty"; on a to-many it is on unless you turn it off. `selectable('title')` adds the record picker and names the column its options read their labels from.
+
+| Comparison | What it asks |
+| --- | --- |
+| Has minimum / Has less than | at least N related rows, or fewer than N |
+| Has maximum / Has more than | at most N related rows, or more than N |
+| Has / Does not have | exactly N related rows, or not exactly N |
+| Is empty / Is not empty | no related rows at all, or at least one |
+| Contains / Does not contain | a particular record is among them, or is not |
+
+A to-one relation needs no `multiple()`. It offers "is empty" and, if you make it selectable, a single-record picker reading "Is" and "Is not" rather than "Contains".
+
+### Narrowing what can be picked
+
+`modifyOptionsQueryUsing()` shapes the picker's options **and** the set a submitted key may name, with one closure. That is deliberate: a scope that shaped only the options would be a suggestion the server still ignored.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\QueryBuilder\RelationshipConstraint;
+
+RelationshipConstraint::make('tasks')
+    ->multiple()
+    ->selectable('title')
+    ->optionsLimit(20)
+    ->modifyOptionsQueryUsing(fn (Builder $query): Builder => $query->where('done', false))
+```
+
+`optionsLimit()` bounds how many records the picker offers (50 by default). It bounds the LIST, not what the server accepts: a record that is in scope but past the cap is still a valid answer, because otherwise the set a reader may ask about would change as the table grew.
+
+A relationship path the model does not have is refused when the table is built, naming the segment and the model, rather than failing later as SQL.
+
+## Comparing an aggregate of related rows
+
+Point a `NumberConstraint` at a dotted `relation.column` and every comparison grows an **aggregate** control.
+
+```php
+use Oriel\Oriel\Schema\QueryBuilder\NumberConstraint;
+
+NumberConstraint::make('task_estimate')
+    ->attribute('tasks.estimate')
+    ->label('Task estimate')
+    ->integer()
+```
+
+The aggregate is required, and choosing it is choosing the question:
+
+| Aggregate | "Is minimum 50" then means |
+| --- | --- |
+| Any one of | at least one related row is 50 or more |
+| Sum | the related rows total 50 or more |
+| Average | they average 50 or more |
+| Max | the largest is 50 or more |
+| Min | the smallest is 50 or more |
+
+"Any one of" and "Sum" are genuinely different questions, which is why the control cannot be left blank.
+
+One relation deep only, and only for has-one, has-many and belongs-to-many relations, since the comparison compiles to a single correlated sub-select. Both limits are refused when the table is built, by name.
+
+An aggregate over **no** related rows is `NULL`, and `NULL` compares false to everything. A record with no related rows therefore matches neither "sum is minimum 50" nor its inverse. That is SQL's answer rather than a choice made here, and it is worth knowing before you read a row count.
+
+## Relative dates
+
+A date constraint offers three shapes per direction. "Is after" takes a specific date; "Is after (preset)" takes a named period; "Is after (offset)" takes a tense, a number and a unit.
+
+```php
+use Oriel\Oriel\Schema\QueryBuilder\DateConstraint;
+
+DateConstraint::make('due_date')
+    ->label('Due date')
+    ->time()
+    ->nullable()
+```
+
+There are 23 presets, from "Past decade" to "Next decade". `time()` adds six more that name a moment rather than a day (`Past hour`, `This minute`, and so on), switches the specific-date control to a date and time picker, and lets the offset comparisons work in seconds, minutes and hours. Without it, those are not offered at all — and a rule naming one is refused rather than quietly rounded to a day.
+
+Filament spells all of this as one comparison with a mode switch that hides and shows its own fields. Here it is separate comparisons, because the server accepts exactly the fields a comparison declares — no more and no fewer — and a field list that changed depending on another field's value would make "exactly" a moving target. The reader makes the same choice either way; it just happens in the comparison menu they are already using.
+
 ## What is not here yet
 
-Filtering across a relationship (`posts` having at least three rows, or an author selected by name) is the next slice and is not in this one. A dotted `attribute('author.name')` is refused at construction rather than quietly treated as a column name, so you will hear about it immediately rather than through a confusing SQL error.
-
-Relative dates ("in the last 7 days") are also filed: the date comparisons here take a specific date. Number comparisons across a relationship's aggregate (sum, average) are filed with the relationship work, since they only mean something there.
+Options loaded from your own URL, for a `SelectConstraint` whose list is too long to send up front. This one is deferred on purpose rather than for time: the server checks a submitted value against the options **you declared**, and it cannot do that for a list it never sees. Shipping it would mean either dropping that check for those selects or adding a second way to declare options that the server can also resolve. The relationship picker above does not have this problem, because its options come from a relation you named, so the server can always work out the answer for itself.

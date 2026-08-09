@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Fields\RuleBuilder;
@@ -17,6 +20,7 @@ use Oriel\Oriel\Schema\QueryBuilder\Constraint;
 use Oriel\Oriel\Schema\QueryBuilder\DateConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\InvalidRuleTree;
 use Oriel\Oriel\Schema\QueryBuilder\NumberConstraint;
+use Oriel\Oriel\Schema\QueryBuilder\RelationshipConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\RuleTree;
 use Oriel\Oriel\Schema\QueryBuilder\SelectConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
@@ -30,6 +34,34 @@ use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
 class QbProject extends Model
 {
     protected $table = 'qb_projects';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    /**
+     * @return HasMany<QbTask, $this>
+     */
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(QbTask::class, 'project_id');
+    }
+
+    /**
+     * The unsupported side of the aggregate check: an aggregate sub-select is
+     * only correlated for has-one/has-many and belongs-to-many.
+     *
+     * @return BelongsTo<QbProject, $this>
+     */
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'id');
+    }
+}
+
+class QbTask extends Model
+{
+    protected $table = 'qb_tasks';
 
     protected $guarded = [];
 
@@ -51,9 +83,28 @@ beforeEach(function () {
         ['name' => 'Borealis', 'status' => 'active', 'budget' => 8000, 'is_featured' => true, 'due_date' => '2026-06-30'],
         ['name' => 'Cygnus api', 'status' => 'active', 'budget' => 5000, 'is_featured' => false, 'due_date' => null],
     ]);
+
+    // ADR-0054 slice 2. THREE / ONE / ZERO related rows, so has, doesn't-have
+    // and every count comparison return DIFFERENT sets. Staging where they
+    // agreed would pass just as happily on a compiler that had lost the
+    // difference between them, which is the same trap the OR staging avoids.
+    Schema::create('qb_tasks', function (Blueprint $table): void {
+        $table->id();
+        $table->foreignId('project_id');
+        $table->string('title');
+        $table->integer('estimate')->nullable();
+    });
+
+    QbTask::insert([
+        ['project_id' => 1, 'title' => 'Design', 'estimate' => 10],
+        ['project_id' => 1, 'title' => 'Build', 'estimate' => 20],
+        ['project_id' => 1, 'title' => 'Ship', 'estimate' => 30],
+        ['project_id' => 2, 'title' => 'Spike', 'estimate' => 5],
+    ]);
 });
 
 afterEach(function () {
+    Schema::dropIfExists('qb_tasks');
     Schema::dropIfExists('qb_projects');
 });
 
@@ -464,5 +515,426 @@ describe('author errors fail at construction', function (): void {
 
         expect(fn (): RuleBuilder => RuleBuilder::make('r')->maxNestingDepth(0))
             ->toThrow(InvalidArgumentException::class, 'allows no rules at all');
+    });
+});
+
+// --------------------------------------------------------------------------
+// ADR-0054 amendment — DateConstraint's relative mode and time(), split into
+// isAfter/isAfterRelative/isAfterOffset and their isBefore twins so no
+// operator's settings list is conditional on another setting (the boundary's
+// "exactly" requirement, RuleTree::parseSettings()'s docblock).
+// --------------------------------------------------------------------------
+
+/**
+ * @return array<string, Constraint>
+ */
+function qbDateConstraints(bool $hasTime = false): array
+{
+    return ['due_date' => DateConstraint::make('due_date')->nullable()->time($hasTime)];
+}
+
+function qbDateSql(mixed $raw, bool $hasTime = false): string
+{
+    return RuleTree::fromState($raw, qbDateConstraints($hasTime))->apply(QbProject::query())->toSql();
+}
+
+describe('the relative-date and offset operators', function (): void {
+    beforeEach(function (): void {
+        Carbon::setTestNow('2026-08-09 12:00:00');
+    });
+
+    afterEach(function (): void {
+        Carbon::setTestNow();
+    });
+
+    it('compiles a NAMED preset through whereDate, in both directions and both inverses', function (): void {
+        expect(qbDateSql([['type' => 'due_date', 'operator' => 'isAfterRelative', 'settings' => ['preset' => 'past_month']]]))
+            ->toBe('select * from "qb_projects" where (strftime(\'%Y-%m-%d\', "qb_projects"."due_date") >= cast(? as text))');
+
+        expect(qbDateSql([['type' => 'due_date', 'operator' => 'isAfterRelative.inverse', 'settings' => ['preset' => 'past_month']]]))
+            ->toBe('select * from "qb_projects" where (strftime(\'%Y-%m-%d\', "qb_projects"."due_date") < cast(? as text))');
+
+        expect(qbDateSql([['type' => 'due_date', 'operator' => 'isBeforeRelative', 'settings' => ['preset' => 'next_week']]]))
+            ->toBe('select * from "qb_projects" where (strftime(\'%Y-%m-%d\', "qb_projects"."due_date") <= cast(? as text))');
+
+        expect(qbDateSql([['type' => 'due_date', 'operator' => 'isBeforeRelative.inverse', 'settings' => ['preset' => 'next_week']]]))
+            ->toBe('select * from "qb_projects" where (strftime(\'%Y-%m-%d\', "qb_projects"."due_date") > cast(? as text))');
+    });
+
+    it('compiles a custom tense/value/unit offset through whereDate, in both directions and both inverses', function (): void {
+        expect(qbDateSql([['type' => 'due_date', 'operator' => 'isAfterOffset', 'settings' => ['tense' => 'past', 'value' => 3, 'unit' => 'day']]]))
+            ->toBe('select * from "qb_projects" where (strftime(\'%Y-%m-%d\', "qb_projects"."due_date") >= cast(? as text))');
+
+        expect(qbDateSql([['type' => 'due_date', 'operator' => 'isAfterOffset.inverse', 'settings' => ['tense' => 'past', 'value' => 3, 'unit' => 'day']]]))
+            ->toBe('select * from "qb_projects" where (strftime(\'%Y-%m-%d\', "qb_projects"."due_date") < cast(? as text))');
+
+        expect(qbDateSql([['type' => 'due_date', 'operator' => 'isBeforeOffset', 'settings' => ['tense' => 'future', 'value' => 2, 'unit' => 'week']]]))
+            ->toBe('select * from "qb_projects" where (strftime(\'%Y-%m-%d\', "qb_projects"."due_date") <= cast(? as text))');
+
+        expect(qbDateSql([['type' => 'due_date', 'operator' => 'isBeforeOffset.inverse', 'settings' => ['tense' => 'future', 'value' => 2, 'unit' => 'week']]]))
+            ->toBe('select * from "qb_projects" where (strftime(\'%Y-%m-%d\', "qb_projects"."due_date") > cast(? as text))');
+    });
+
+    it('switches isAfter from whereDate to a plain where once time() is on', function (): void {
+        expect(qbDateSql([['type' => 'due_date', 'operator' => 'isAfter', 'settings' => ['date' => '2026-06-01']]], hasTime: false))
+            ->toBe('select * from "qb_projects" where (strftime(\'%Y-%m-%d\', "qb_projects"."due_date") >= cast(? as text))');
+
+        expect(qbDateSql([['type' => 'due_date', 'operator' => 'isAfter', 'settings' => ['date' => '2026-06-01 10:00:00']]], hasTime: true))
+            ->toBe('select * from "qb_projects" where ("qb_projects"."due_date" >= ?)');
+    });
+
+    it('refuses a time-only preset on a constraint without time(), and offers it once time() is on', function (): void {
+        expect(fn (): string => qbDateSql([['type' => 'due_date', 'operator' => 'isAfterRelative', 'settings' => ['preset' => 'past_hour']]]))
+            ->toThrow(InvalidRuleTree::class, 'one of the presets this constraint offers');
+
+        // The positive control: v5 gates `past_hour` behind hasTime(), it does
+        // not refuse it outright, and it is also one of the six presets whose
+        // own isTimeBased() switches whereDate to a plain where.
+        expect(qbDateSql([['type' => 'due_date', 'operator' => 'isAfterRelative', 'settings' => ['preset' => 'past_hour']]], hasTime: true))
+            ->toBe('select * from "qb_projects" where ("qb_projects"."due_date" >= ?)');
+    });
+
+    it('refuses a bad tense and a bad unit on the offset operators', function (): void {
+        expect(fn (): string => qbDateSql([['type' => 'due_date', 'operator' => 'isAfterOffset', 'settings' => ['tense' => 'sideways', 'value' => 1, 'unit' => 'day']]]))
+            ->toThrow(InvalidRuleTree::class, '"past" or "future"');
+
+        expect(fn (): string => qbDateSql([['type' => 'due_date', 'operator' => 'isAfterOffset', 'settings' => ['tense' => 'past', 'value' => 1, 'unit' => 'fortnight']]]))
+            ->toThrow(InvalidRuleTree::class, 'one of the units this constraint offers');
+
+        // The positive control for the unit refusal: "hour" is a real DateUnit
+        // member, refused above only because this constraint carries no time.
+        expect(fn (): string => qbDateSql([['type' => 'due_date', 'operator' => 'isAfterOffset', 'settings' => ['tense' => 'past', 'value' => 1, 'unit' => 'hour']]]))
+            ->toThrow(InvalidRuleTree::class, 'one of the units this constraint offers');
+
+        expect(qbDateSql([['type' => 'due_date', 'operator' => 'isAfterOffset', 'settings' => ['tense' => 'past', 'value' => 1, 'unit' => 'hour']]], hasTime: true))
+            ->toBe('select * from "qb_projects" where ("qb_projects"."due_date" >= ?)');
+    });
+
+    it('refuses an offset value of zero, where v5 declares minValue(1) but never enforces it', function (): void {
+        expect(fn (): string => qbDateSql([['type' => 'due_date', 'operator' => 'isAfterOffset', 'settings' => ['tense' => 'past', 'value' => 0, 'unit' => 'day']]]))
+            ->toThrow(InvalidRuleTree::class, 'a whole number of at least 1');
+    });
+});
+
+// --------------------------------------------------------------------------
+// ADR-0054 slice 2 — the relationship family, and the trust extension.
+// --------------------------------------------------------------------------
+
+/**
+ * @return array<string, Constraint>
+ */
+function qbRelConstraints(): array
+{
+    $constraints = [
+        'tasks' => RelationshipConstraint::make('tasks')->multiple()->selectable('title'),
+        'open_tasks' => RelationshipConstraint::make('tasks')
+            ->multiple()
+            ->selectable('title')
+            ->modifyOptionsQueryUsing(fn (Builder $query): Builder => $query->where('estimate', '>=', 20)),
+        'task_estimate' => NumberConstraint::make('task_estimate')->attribute('tasks.estimate')->integer(),
+    ];
+
+    foreach ($constraints as $constraint) {
+        $constraint->bindModel(new QbProject);
+    }
+
+    return $constraints;
+}
+
+function qbRelTree(mixed $raw): RuleTree
+{
+    return RuleTree::fromState($raw, qbRelConstraints());
+}
+
+function qbRelSql(mixed $raw): string
+{
+    return qbRelTree($raw)->apply(QbProject::query())->toSql();
+}
+
+/**
+ * @return list<string>
+ */
+function qbRelNames(mixed $raw): array
+{
+    return qbRelTree($raw)->apply(QbProject::query())->orderBy('name')->pluck('name')->all();
+}
+
+describe('the relationship family compiles v5 shapes', function (): void {
+    it('separates has, does-not-have and every count comparison over the same rows', function (): void {
+        // Apollo api has three tasks, Borealis one, Cygnus api none. Four
+        // questions, four DIFFERENT answers: the staging is what makes a
+        // mutation of the comparison direction observable at all.
+        expect(qbRelNames([['type' => 'tasks', 'operator' => 'hasMin', 'settings' => ['count' => '2']]]))
+            ->toBe(['Apollo api'])
+            ->and(qbRelNames([['type' => 'tasks', 'operator' => 'hasMin.inverse', 'settings' => ['count' => '2']]]))
+            ->toBe(['Borealis', 'Cygnus api'])
+            ->and(qbRelNames([['type' => 'tasks', 'operator' => 'equals', 'settings' => ['count' => '1']]]))
+            ->toBe(['Borealis'])
+            ->and(qbRelNames([['type' => 'tasks', 'operator' => 'isEmpty']]))
+            ->toBe(['Cygnus api'])
+            ->and(qbRelNames([['type' => 'tasks', 'operator' => 'isEmpty.inverse']]))
+            ->toBe(['Apollo api', 'Borealis']);
+    });
+
+    it('compiles a count rule to v5\'s has() with the comparison on the subquery', function (): void {
+        expect(qbRelSql([['type' => 'tasks', 'operator' => 'hasMax', 'settings' => ['count' => '2']]]))
+            ->toBe(
+                'select * from "qb_projects" where ('
+                .'(select count(*) from "qb_tasks" where "qb_projects"."id" = "qb_tasks"."project_id") <= 2'
+                .')'
+            );
+    });
+
+    it('compiles the picker to whereHas over the related key, and its inverse to whereDoesntHave', function (): void {
+        expect(qbRelNames([['type' => 'tasks', 'operator' => 'isRelatedTo', 'settings' => ['values' => ['4']]]]))
+            ->toBe(['Borealis'])
+            ->and(qbRelNames([['type' => 'tasks', 'operator' => 'isRelatedTo.inverse', 'settings' => ['values' => ['4']]]]))
+            ->toBe(['Apollo api', 'Cygnus api']);
+    });
+
+    it('keeps a relationship rule inside an or-group, nested rather than escaping into the AND-list', function (): void {
+        // The interplay pin. `has()` inside a nested closure works because
+        // Eloquent hands that closure a MODEL builder, not a query one
+        // (Eloquent\Builder::where(), Laravel 13.24), so the exists subquery
+        // lands inside the group's parentheses rather than beside them.
+        $tree = [
+            ['type' => 'task_estimate', 'operator' => 'isMin', 'settings' => ['number' => '1', 'aggregate' => 'any']],
+            ['type' => 'or', 'groups' => [
+                ['rules' => [['type' => 'tasks', 'operator' => 'hasMin', 'settings' => ['count' => '3']]]],
+                ['rules' => [['type' => 'tasks', 'operator' => 'equals', 'settings' => ['count' => '1']]]],
+            ]],
+        ];
+
+        expect(qbRelSql($tree))->toBe(
+            'select * from "qb_projects" where ('
+            .'exists (select * from "qb_tasks" where "qb_projects"."id" = "qb_tasks"."project_id" and "qb_tasks"."estimate" >= ?) '
+            .'and (('
+            .'(select count(*) from "qb_tasks" where "qb_projects"."id" = "qb_tasks"."project_id") >= 3'
+            .') or ('
+            .'(select count(*) from "qb_tasks" where "qb_projects"."id" = "qb_tasks"."project_id") = 1'
+            .'))'
+            .')'
+        );
+
+        expect(qbRelNames($tree))->toBe(['Apollo api', 'Borealis']);
+    });
+});
+
+describe('THE TRUST EXTENSION — a related key is a claim', function (): void {
+    it('refuses a key no record carries, and applies the corrected tree', function (): void {
+        expect(fn (): string => qbRelSql([['type' => 'tasks', 'operator' => 'isRelatedTo', 'settings' => ['values' => ['9999']]]]))
+            ->toThrow(InvalidRuleTree::class, 'keys this constraint\'s relationship offers');
+
+        // The positive control: the same rule naming a key that DOES exist
+        // applies and narrows, so the refusal above is the boundary rather
+        // than a picker that can never resolve anything.
+        expect(qbRelNames([['type' => 'tasks', 'operator' => 'isRelatedTo', 'settings' => ['values' => ['1']]]]))
+            ->toBe(['Apollo api']);
+    });
+
+    it('refuses a key the author\'s own scope excludes, which v5 would bind unchecked', function (): void {
+        // Task 4 ("Spike", estimate 5) exists, but open_tasks scopes the
+        // relationship query to estimate >= 20. Existence is not enough: the
+        // key must exist WHERE THE CONSTRAINT LOOKS.
+        expect(fn (): string => qbRelSql([['type' => 'open_tasks', 'operator' => 'isRelatedTo', 'settings' => ['values' => ['4']]]]))
+            ->toThrow(InvalidRuleTree::class, 'keys this constraint\'s relationship offers');
+
+        expect(qbRelNames([['type' => 'open_tasks', 'operator' => 'isRelatedTo', 'settings' => ['values' => ['3']]]]))
+            ->toBe(['Apollo api']);
+    });
+
+    it('refuses a whole key LIST when any one member is unknown, never the surviving members', function (): void {
+        // Dropping one member of a whereIn WIDENS the set it matches, which is
+        // the same asymmetry the whole-tree refusal turns on, one level down.
+        expect(fn (): string => qbRelSql([['type' => 'tasks', 'operator' => 'isRelatedTo', 'settings' => ['values' => ['1']]]]))
+            ->not->toThrow(InvalidRuleTree::class);
+
+        $constraints = qbRelConstraints();
+        $constraint = $constraints['tasks'];
+        assert($constraint instanceof RelationshipConstraint);
+
+        expect($constraint->resolveRelatedKeys([1, 2]))->toBe([1, 2])
+            ->and($constraint->resolveRelatedKeys([1, 9999]))->toBeNull();
+    });
+
+    it('binds the model\'s own key type, not the client\'s stringification', function (): void {
+        $constraints = qbRelConstraints();
+        $constraint = $constraints['tasks'];
+        assert($constraint instanceof RelationshipConstraint);
+
+        expect($constraint->resolveRelatedKeys(['2']))->toBe([2]);
+    });
+
+    it('bounds a count at v5\'s own declared minimum, which v5 declares and never enforces', function (): void {
+        foreach (['0', '-1', '1.5'] as $bad) {
+            expect(fn (): string => qbRelSql([['type' => 'tasks', 'operator' => 'hasMin', 'settings' => ['count' => $bad]]]))
+                ->toThrow(InvalidRuleTree::class, 'a whole number of at least 1');
+        }
+
+        expect(qbRelNames([['type' => 'tasks', 'operator' => 'hasMin', 'settings' => ['count' => '1']]]))
+            ->toBe(['Apollo api', 'Borealis']);
+    });
+});
+
+describe('the relationship family refuses author errors at construction', function (): void {
+    it('names the relationship the model does not have, rather than failing in SQL', function (): void {
+        expect(function (): void {
+            RelationshipConstraint::make('sponsors')->multiple()->bindModel(new QbProject);
+        })
+            ->toThrow(InvalidArgumentException::class, 'names "sponsors" on '.QbProject::class.', which is not a relationship there');
+    });
+
+    it('refuses attribute(), which v5 invites and then double-wraps the query for', function (): void {
+        expect(fn (): Constraint => RelationshipConstraint::make('tasks')->attribute('title'))
+            ->toThrow(InvalidArgumentException::class, 'filters on a relation rather than a column');
+    });
+
+    it('refuses nullable(), because a relation is empty rather than null', function (): void {
+        expect(fn (): Constraint => RelationshipConstraint::make('tasks')->nullable())
+            ->toThrow(InvalidArgumentException::class, 'a relation is empty rather than null');
+    });
+
+    it('refuses a constraint that offers no operator at all', function (): void {
+        expect(fn (): array => RelationshipConstraint::make('tasks')->emptyable(false)->availableOperators())
+            ->toThrow(InvalidArgumentException::class, 'offers no operators');
+    });
+});
+
+describe('the picker serializes from the scoped query', function (): void {
+    it('reads its options through the constraint\'s own scope, so picker and boundary agree', function (): void {
+        $constraints = qbRelConstraints();
+        $all = $constraints['tasks'];
+        $open = $constraints['open_tasks'];
+        assert($all instanceof RelationshipConstraint && $open instanceof RelationshipConstraint);
+
+        // Ordered by the title column, so a bounded list is a predictable one:
+        // Build is task 2, Design task 1, Ship task 3, Spike task 4.
+        expect($all->pickerOptions())->toBe([2 => 'Build', 1 => 'Design', 3 => 'Ship', 4 => 'Spike'])
+            // The scope keeps only the two tasks estimated at 20 or more.
+            ->and($open->pickerOptions())->toBe([2 => 'Build', 3 => 'Ship']);
+    });
+
+    it('bounds the list without bounding what the boundary accepts, which is the D4 seam', function (): void {
+        $constraint = RelationshipConstraint::make('tasks')->multiple()->selectable('title')->optionsLimit(1);
+        $constraint->bindModel(new QbProject);
+
+        expect($constraint->pickerOptions())->toHaveCount(1)
+            // A key past the display cap is still in scope, so it is accepted.
+            ->and($constraint->resolveRelatedKeys([4]))->toBe([4]);
+    });
+
+    it('never puts the relationship path on the wire, only the vocabulary', function (): void {
+        $constraints = qbRelConstraints();
+        $constraint = $constraints['tasks'];
+        assert($constraint instanceof RelationshipConstraint);
+
+        $wire = $constraint->toArray();
+
+        expect($wire['name'])->toBe('tasks')
+            ->and($wire)->not->toHaveKey('attribute')
+            ->and(array_column($wire['operators'], 'name'))
+            ->toBe(['hasMin', 'hasMax', 'equals', 'isEmpty', 'isRelatedTo']);
+    });
+});
+
+describe('number aggregates over a relationship', function (): void {
+    it('compiles each aggregate to a correlated sub-select', function (): void {
+        expect(qbRelNames([['type' => 'task_estimate', 'operator' => 'isMin', 'settings' => ['number' => '50', 'aggregate' => 'sum']]]))
+            ->toBe(['Apollo api'])
+            ->and(qbRelNames([['type' => 'task_estimate', 'operator' => 'isMin', 'settings' => ['number' => '25', 'aggregate' => 'max']]]))
+            ->toBe(['Apollo api'])
+            ->and(qbRelNames([['type' => 'task_estimate', 'operator' => 'isMax', 'settings' => ['number' => '10', 'aggregate' => 'min']]]))
+            ->toBe(['Apollo api', 'Borealis'])
+            ->and(qbRelNames([['type' => 'task_estimate', 'operator' => 'isMin', 'settings' => ['number' => '20', 'aggregate' => 'avg']]]))
+            ->toBe(['Apollo api']);
+    });
+
+    it('asks a different question under v5\'s blank aggregate, which Oriel names Any', function (): void {
+        // "any task costs at least 25" is not "the tasks cost at least 25 in
+        // total": Apollo passes both, Borealis passes neither, and a sum of 25
+        // would be satisfied by three cheap tasks that no single rule matches.
+        expect(qbRelSql([['type' => 'task_estimate', 'operator' => 'isMin', 'settings' => ['number' => '25', 'aggregate' => 'any']]]))
+            ->toBe(
+                'select * from "qb_projects" where ('
+                .'exists (select * from "qb_tasks" where "qb_projects"."id" = "qb_tasks"."project_id" and "qb_tasks"."estimate" >= ?)'
+                .')'
+            );
+
+        expect(qbRelSql([['type' => 'task_estimate', 'operator' => 'isMin', 'settings' => ['number' => '25', 'aggregate' => 'sum']]]))
+            ->toBe(
+                'select * from "qb_projects" where ('
+                .'(select sum("qb_tasks"."estimate") from "qb_tasks" where "qb_tasks"."project_id" = "qb_projects"."id") >= ?'
+                .')'
+            );
+    });
+
+    it('refuses an aggregate the vocabulary does not carry', function (): void {
+        expect(fn (): string => qbRelSql([['type' => 'task_estimate', 'operator' => 'isMin', 'settings' => ['number' => '5', 'aggregate' => 'median']]]))
+            ->toThrow(InvalidRuleTree::class, 'one of any, sum, avg, max, min');
+    });
+
+    it('requires the aggregate rather than letting a blank one silently change the question', function (): void {
+        expect(fn (): string => qbRelSql([['type' => 'task_estimate', 'operator' => 'isMin', 'settings' => ['number' => '5']]]))
+            ->toThrow(InvalidRuleTree::class, 'must carry exactly the settings aggregate, number');
+    });
+
+    it('offers no aggregate at all on a plain column, so the setting cannot be smuggled in', function (): void {
+        expect(fn (): string => qbSql([['type' => 'budget', 'operator' => 'isMin', 'settings' => ['number' => '5', 'aggregate' => 'sum']]]))
+            ->toThrow(InvalidRuleTree::class, 'must carry exactly the settings number');
+    });
+
+    it('names an unsupported relation TYPE at bind time, where v5 throws from inside a compiler', function (): void {
+        expect(function (): void {
+            NumberConstraint::make('x')->attribute('parent.budget')->bindModel(new QbProject);
+        })
+            ->toThrow(InvalidArgumentException::class, 'which is a BelongsTo');
+    });
+
+    it('refuses a nested aggregate path, which v5 accepts and then calls as a method', function (): void {
+        expect(fn (): Constraint => NumberConstraint::make('x')->attribute('owner.team.size'))
+            ->toThrow(InvalidArgumentException::class, 'nests 2 relationships deep');
+    });
+});
+
+describe('every serialized label is translated', function (): void {
+    /*
+     * The guard that was missing. ADR-0054 slice 2 shipped its operators
+     * before their translations, so every relationship and aggregate label
+     * serialized as its own key — "relationship.has_min.label" rendered in the
+     * picker where "Has minimum" belonged. Nothing failed: a missing key is a
+     * string, an operator label is a string, and every structural assertion
+     * still passed. This asserts the PROPERTY that was actually broken.
+     */
+    it('never serializes a translation key as a label, on any constraint family', function (): void {
+        $constraints = [
+            ...array_values(qbConstraints()),
+            ...array_values(qbRelConstraints()),
+            DateConstraint::make('due_date')->time(),
+        ];
+
+        $labels = [];
+
+        foreach ($constraints as $constraint) {
+            $wire = $constraint->toArray();
+            $labels[] = $wire['label'];
+
+            foreach ($wire['operators'] as $operator) {
+                $labels[] = $operator['label'];
+                $labels[] = $operator['inverseLabel'];
+
+                foreach ($operator['settings'] ?? [] as $setting) {
+                    foreach ($setting['props']['options'] ?? [] as $option) {
+                        $labels[] = $option['label'];
+                    }
+                }
+            }
+        }
+
+        $untranslated = array_values(array_filter(
+            $labels,
+            static fn (mixed $label): bool => is_string($label) && str_contains($label, '.') && ! str_contains($label, ' '),
+        ));
+
+        expect($untranslated)->toBe([]);
     });
 });

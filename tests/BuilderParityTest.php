@@ -78,8 +78,10 @@ use Oriel\Oriel\Schema\Filters\TernaryFilter;
 use Oriel\Oriel\Schema\QueryBuilder\BooleanConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\DateConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\NumberConstraint;
+use Oriel\Oriel\Schema\QueryBuilder\RelationshipConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\SelectConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
+use Oriel\Oriel\Tests\Fixtures\FixtureProject;
 use Phiki\Grammar\Grammar;
 
 /**
@@ -342,16 +344,35 @@ function fixtureBuilders(): array
                     TextInput::make('slug')->label('Slug')->live(debounce: 500),
                 ]);
         },
-        'nodes/rule-builder.json' => fn (): Component => RuleBuilder::make('rules')
-            ->constraints([
-                TextConstraint::make('name'),
-                NumberConstraint::make('budget')->integer()->nullable(),
-                BooleanConstraint::make('is_featured'),
-                DateConstraint::make('due_date')->nullable(),
-                SelectConstraint::make('status')->options(['planned' => 'Planned', 'active' => 'Active']),
-            ])
-            ->maxRules(10)
-            ->maxNestingDepth(2),
+        // ADR-0054 slice 2 grows this fixture rather than forking a second one:
+        // the NODE shape did not branch, only its vocabulary. Three additions,
+        // all pre-flagged at the checkpoint (D6) — the relationship family, a
+        // relationship-qualified number constraint (so the `aggregate` setting
+        // is describable at all, since `budget` is a plain column and never
+        // grows one), and the relative/offset date operators.
+        //
+        // The relationship constraint here is deliberately NOT selectable():
+        // a picker resolves its options from the related table at
+        // serialization, and this suite has no schema. Its wire shape is
+        // pinned in tests/QueryBuilderTest.php against a real table.
+        'nodes/rule-builder.json' => function (): Component {
+            $builder = RuleBuilder::make('rules')
+                ->constraints([
+                    TextConstraint::make('name'),
+                    NumberConstraint::make('budget')->integer()->nullable(),
+                    NumberConstraint::make('task_estimate')->attribute('tasks.estimate')->integer(),
+                    BooleanConstraint::make('is_featured'),
+                    DateConstraint::make('due_date')->nullable(),
+                    SelectConstraint::make('status')->options(['planned' => 'Planned', 'active' => 'Active']),
+                    RelationshipConstraint::make('tasks')->multiple(),
+                ])
+                ->maxRules(10)
+                ->maxNestingDepth(2);
+
+            $builder->bindModel(new FixtureProject);
+
+            return $builder;
+        },
         'nodes/repeater.json' => function (): Component {
             $field = Repeater::make('items')
                 ->label('Line items')

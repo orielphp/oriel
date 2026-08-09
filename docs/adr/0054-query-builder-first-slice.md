@@ -167,3 +167,72 @@ The table lives in a shared `QueryBuilderProjectsTable` factory rather than on t
 **Matching v5's silent skip.** Rejected under "parity is the floor, not the ceiling".
 
 **A JSON blob in one query parameter.** Rejected: it adds a decode step, which is a new parsing surface in front of the security boundary, and leaves the dialect ADR-0051 established.
+
+## Amendment, 2026-08-09: the relationship family, and the boundary's first question for the database
+
+The remainder this record filed, and with it the QueryBuilder row's stated gate. Filament v5 re-verified at **v5.7.6** (`e220b31a3eb29e6e2ce2f19d86e94be10bdc5703`), confirmed still current stable against packagist (released 2026-08-05) and read from a fresh checkout.
+
+**Recorded as an amendment rather than as its own ADR, and the reason is a test this session applied to itself.** A trust-boundary extension that adds a new decision CLASS earns its own record; one that extends the claim-validation pattern already written here does not. The relationship family extends it: the tree is still validated whole against the AUTHORED declaration, still refused whole, still has no quiet third category. What is genuinely new is narrower than a class — the SOURCE of one declaration. Every slice-1 kind answers from the request and the author's literal declaration alone; a related key can only be answered by a query. That is one new sub-decision inside the existing pattern, and it belongs beside the pattern rather than in a record of its own.
+
+### What shipped
+
+`RelationshipConstraint` with v5's four count/existence operators (`hasMin`, `hasMax`, `equals`, `isEmpty`) and the opt-in record picker (`isRelatedTo`), each behind the gate v5 puts it behind. Two of the three filed tuners with it: v5's relative-date mode and `time()` on the date family, and `NumberConstraint`'s relationship aggregates. The rule-builder adapter needed **no changes at all** — every new setting serializes as a `text-input`, `select` or `date-picker` node the node registry already carried, which is the rule-row settings mechanism from the 2026-08-08 amendment turning out to be general rather than a special case. The renderer's only change in the whole slice is ONE curated-icon entry, `waypoints`, and D3 below is why.
+
+### D1 — the slice, and the one rider refused
+
+`SelectConstraint`'s async option surface is **not** shipped, and it was re-filed at **M rather than the S this record filed it at**. The correction is the reason it was cut. This record's own SelectConstraint docblock already saw the problem — "a set that is not fully known at serialization cannot carry the membership check" — but sized it as though it were plumbing. It is not. A plain select's async options come from an author-supplied URL the server cannot re-resolve, so shipping it means either dropping the membership check for async-sourced selects (an explicit hole in D2's point 4, which is the posture this record refused in v5) or inventing a second options channel that serves the route AND answers the boundary. That is a decision, not a port.
+
+The relationship picker does not have this problem and is why it can ship in the same breath: its options come from a relation the AUTHOR named, so the server can always re-derive the accepted set without the client's help.
+
+### D2 — THE TRUST EXTENSION
+
+A submitted related **key** is a claim, and it is accepted only if it exists in the constraint's own authored, scoped query — `modifyOptionsQueryUsing()` shapes the picker's options and the accepted set with one closure, because a scope that shaped only the options would be a suggestion the boundary still ignored. A key list is resolved in ONE round trip and refused WHOLE if any member is unknown, on the same asymmetry the tree turns on one level up: dropping a member of a `whereIn` widens the set it matches.
+
+**The count operators are bounded too.** A `count` must be a whole number of at least 1 — which is the minimum v5's own control declares (`->numeric()->required()->minValue(1)`) and never enforces at compile time, its `getNumericSetting()` accepting any numeric string. So a tampered `count` of `0` or `-1` reaches `has()` unchallenged there.
+
+**Relationship rules may sit inside or-groups**, and what that does to compilation was verified rather than assumed: Eloquent's `Builder::where(Closure)` hands the closure a MODEL builder (`Illuminate/Database/Eloquent/Builder.php:356`, Laravel 13.24), so `has()` and `whereHas()` compose inside a nested group and land inside its parentheses rather than beside them. Pinned as a whole SQL string.
+
+**What v5 trusts that Oriel does not**, continuing the five this record already numbered:
+
+6. **A submitted related key is unchecked.** `IsRelatedToOperator::apply()` passes the value straight to `whereKey()` after a shape-only filter that exists to prevent a `TypeError`, not to answer a question (`IsRelatedToOperator.php:183-221`, v5.7.6). A nonexistent key silently matches zero rows, which cannot widen a result set — but it lets a client probe the related table's key space by reading row counts, and that is point 4 one level out.
+7. **A relationship count is unbounded.** The `minValue(1)` above is form-only.
+
+### D3 — the authoring surface, and a v5 defect avoided by construction
+
+`RelationshipConstraint::make('tasks')->multiple()->emptyable()->selectable('title')`. **The name IS the relationship path**, dots included for nesting, and `attribute()` is refused by name.
+
+**Rule-10 mapping.** Ports by name: `make()`, `multiple()`, `emptyable()`, `selectable()`, `optionsLimit()`, `label()`, `icon()`, `NumberConstraint::attribute()` with v5's dotted `relation.column`, `DateConstraint::time()`. Re-shaped: `selectable()` takes the TITLE ATTRIBUTE where v5 takes an `IsRelatedToOperator` instance, because no Oriel operator has an author-facing class name for a title attribute to hang off (D3's original divergence, now load-bearing). Refused: `nullable()` on the relationship family, because a relation is empty rather than null. Refused as inert in v5: `IsRelatedToOperator::$isStatic`, declared and read nowhere — one hit repo-wide, its own declaration — which takes the streak from nineteen to **twenty**. Also newly confirmed inert, though not reproduced because the surface it sits on was refused: `SelectConstraint::getOptionLabelFromRecordUsing()` is plumbed to the field's setter but can never fire, since `IsOperator::getFormSchema()` never puts that Select into relationship mode and every reader of `getOptionLabelFromRecord()` lives inside a `relationship()`-installed closure.
+
+**The defect this shape avoids.** v5's `IsRelatedToOperator` does not override `applyToBaseQuery()`, unlike its four siblings. So the moment a constraint's attribute is dotted — which `Constraint::relationship($name, $titleAttribute)` does for you — the base class wraps the rule in `whereHas($relationship, …)` and the operator's own `apply()` opens a SECOND `whereHas($relationship, …)` inside it, looking for an `author` relation on the `Author` model. Oriel has no column half to be mistaken for one.
+
+**Two v5 flags collapsed into one.** v5 carries `RelationshipConstraint::$isMultiple` (which gates the count operators, names the settings key `value` vs `values`, and picks the label wording) and `IsRelatedToOperator::$isMultiple` (which drives the actual multi-select) as separate properties that nothing syncs, so setting one and not the other yields a field named `values` rendered as a single select. One flag here, and a to-many relation therefore gets a multi picker.
+
+### D4 — the picker
+
+Options are resolved from the scoped query at serialization and bounded by `optionsLimit()` (v5's default 50). **The cap is a display bound and not the boundary's**, deliberately: a key past it that is genuinely in scope is still accepted, because refusing one would make the set a request may name depend on how many rows happened to serialize.
+
+### The date family: v5's mode becomes three operators
+
+v5 spells relative dates as a `live()` `Select('mode')` whose value HIDES its siblings. That cannot ride this wire: D2 accepts exactly an operator's declared settings, no more and no fewer, so a settings list that changed with another setting's VALUE would make "exactly" conditional on a value — the one thing the whole-tree refusal depends on not being. So the mode is split into operators with fixed settings lists: `isAfter` (absolute), `isAfterRelative` (a named preset), `isAfterOffset` (v5's `custom` tense/value/unit group, all three always visible), and the same three for `isBefore`. Same capability, no conditional settings, and the mode select becomes part of the operator select the reader already uses.
+
+**A correction to this record's own numbers.** The D1 filing said "27 named presets". Counted from `getPresetOptions()`: **23** offered unconditionally plus `custom`, and six more only when `time()` is on — so **29** named presets, or 24 / 30 entries including `custom`. Neither figure was 27.
+
+### The aggregates: v5's blank mode gets a name
+
+`NumberConstraint::attribute('tasks.estimate')` grows a required `aggregate` setting over five members. Four are v5's (`sum`, `avg`, `max`, `min`); the fifth, `any`, NAMES the mode v5 reaches by leaving its aggregate select blank — which is not "no filter" but "at least one related row satisfies", a different question from "the sum satisfies", switched by an unlabelled empty option. Required rather than optional for D2's reason above. Nested aggregate paths are refused at bind time, where v5 accepts one and then calls `$model->{'owner.team'}()` as a method.
+
+### D3 (icons) — taken on the screenshot, and it found a real defect
+
+The family was built with NO icon and reviewed that way, as the decide-by-looking protocol asks. The picker put "Tasks" alone at the LABEL column while every sibling's label sat one slot right of its glyph, so the only unillustrated row read as a section HEADING rather than as a choice. The icon is alignment before it is decoration, which is not what the question anticipated.
+
+One new registry entry, and the one glyph in that block NOT mapped from v5's own. v5 defaults `RelationshipConstraint` to Heroicon `ArrowsPointingOut`, the four-corner "expand" glyph, which says nothing about a relation and would read as a resize control sitting under a list of attributes. `waypoints` is lucide's connected-nodes glyph — the same reads-as-what-it-is reasoning that put v5's `Language` on `type` in the 2026-08-08 amendment.
+
+The comparison compiles through Laravel's own sub-select spelling (`Query\Builder::where()` routing a queryable column through `createSub()`) rather than v5's hand-built `whereRaw("({$sql}) {$op} ?", [...])`, and the new `SubqueryExpression` refuses a sub-select carrying bindings rather than trusting that none ever will.
+
+### Model binding
+
+A constraint that reaches a relation cannot serialize or parse until it has the table's model, so `HasFilters::prepareFilters()` binds it — the same seam, at the same moment, that already resolves a `SelectFilter`'s relationship options, and it refuses loudly on a `records()` table for the same reason. Both authoring doors arrive through one `BaseFilter::ruleBuilders()`, the filter overriding it because it composes its rule builder privately.
+
+### A defect in this session's own work, and the guard that now catches it
+
+The operators shipped before their translations. Every relationship and aggregate label serialized as its own key, so the picker would have read `relationship.has_min.label` where "Has minimum" belonged — and nothing failed, because a missing translation key is a string and an operator label is a string, so every structural assertion still passed. Found by the playground, not by the core. The fix is the translations; the guard is a test asserting the PROPERTY that broke (no serialized label on any family is a dotted token with no spaces), proven to fail with the block removed.

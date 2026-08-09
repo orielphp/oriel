@@ -78,13 +78,20 @@ final readonly class Operator
     }
 
     /**
+     * The `$target` is whatever the owning constraint points its operators at,
+     * and the constraint is the only thing that decides it. A scalar family
+     * passes the QUALIFIED COLUMN; the relationship family passes the
+     * RELATIONSHIP PATH, which must not be qualified because it names a
+     * relation rather than a column. Either way it comes from the authored
+     * constraint and never from the tree (ADR-0054 D2).
+     *
      * @param  Builder<covariant Model>  $query
      * @param  array<string, mixed>  $settings
      * @return Builder<covariant Model>
      */
-    public function apply(Builder $query, string $qualifiedColumn, array $settings, bool $inverse): Builder
+    public function apply(Builder $query, string $target, array $settings, bool $inverse): Builder
     {
-        return ($this->apply)($query, $qualifiedColumn, $settings, $inverse);
+        return ($this->apply)($query, $target, $settings, $inverse);
     }
 
     /**

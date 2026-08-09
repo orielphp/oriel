@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use LogicException;
 
 /**
  * One filterable attribute a query builder offers, and the operators it can be
@@ -51,11 +52,24 @@ abstract class Constraint
             throw new InvalidArgumentException('A query builder constraint requires a non-empty name.');
         }
 
-        if (str_contains($name, '.')) {
-            throw new InvalidArgumentException(sprintf('The constraint name "%s" contains a dot, which the rule tree reserves as a path separator. Name the constraint plainly and point it at the column with attribute().', $name));
+        if (str_contains($name, '.') && ! $this->namesAPath()) {
+            throw new InvalidArgumentException(sprintf('The constraint name "%s" contains a dot, which reads as a relationship path. Name the constraint plainly and point it at the column with attribute(), or use a RelationshipConstraint if you meant a relation.', $name));
         }
 
         $this->attribute = $name;
+    }
+
+    /**
+     * Whether this family's NAME is a relationship path rather than a plain
+     * label. Only the relationship family says yes, and it says yes so that
+     * `RelationshipConstraint::make('owner.team')` can nest the way v5 does
+     * (`IsRelatedToOperator::getRelationship()` explodes on `.` and walks each
+     * segment, v5.7.6). Nothing in the rule tree reads a dot: a rule's `type`
+     * is an equality-compared key, so a dotted one addresses fine.
+     */
+    protected function namesAPath(): bool
+    {
+        return false;
     }
 
     public static function make(string $name): static
@@ -239,6 +253,46 @@ abstract class Constraint
     public function optionWhitelist(): array
     {
         return [];
+    }
+
+    /**
+     * Whether this constraint cannot serialize or parse until it has been told
+     * the table's model. True only for the families that reach a RELATION: the
+     * relationship family always, and a number constraint whose attribute is
+     * relationship-qualified. `HasFilters::prepareFilters()` binds them all
+     * before anything else touches a filter, and refuses loudly on a records()
+     * table where there is no model to bind (ADR-0030 D4's precedent).
+     */
+    public function needsModel(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Binds the table's model, resolving the relation and refusing an unknown
+     * one by name (the ADR-0037 refusal style). A no-op on every family that
+     * filters a plain column.
+     *
+     * @param  Model  $model  the table's own model
+     */
+    public function bindModel(Model $model): void {}
+
+    /**
+     * Resolves a submitted related-record KEY against the constraint's own
+     * authored, scoped relationship query, returning the key when it exists
+     * there and null when it does not (ADR-0054 D2, extended for slice 2).
+     *
+     * Refuses by default rather than returning null, because reaching here on a
+     * family that filters a column would mean an operator declared a
+     * RelatedKey setting the constraint cannot answer for — a bug in this
+     * package, not a bad request, and a 422 would misreport it as one.
+     *
+     * @param  list<mixed>  $keys
+     * @return list<mixed>|null the declared keys, or null when any is unknown
+     */
+    public function resolveRelatedKeys(array $keys): ?array
+    {
+        throw new LogicException(sprintf('The constraint "%s" was asked to resolve related keys, which only the relationship family can answer.', $this->name));
     }
 
     public function resolvedLabel(): string
