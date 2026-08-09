@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Concerns\Display\ResolvesDisplayState;
+use Oriel\Oriel\Schema\Support\RelationPath;
 
 /**
  * Dot-path column keys (ADR-0035 amendment, DB2).
@@ -29,11 +30,14 @@ use Oriel\Oriel\Schema\Concerns\Display\ResolvesDisplayState;
  *    `->`, and `orderBy` compiles through the same `wrap()` as `where`, so the
  *    two cannot diverge.
  *
- * Query resolution is only defined when the path's HEAD is a JSON-cast attribute
- * on the query model. A relation path (`owner.name`) displays perfectly well and
- * has no SQL translation without a join, so marking one sortable or searchable
- * is refused rather than silently compiled into `"owner"."name"`, which is what
- * the un-pathed code did and why it produced a SQL error instead of an answer.
+ * Query resolution is defined when the path's HEAD is a JSON-cast attribute on
+ * the query model, and, since ADR-0055 D1, when it is a RELATION. The relation
+ * arm is what this record's original text refused: "a relation path needs a join
+ * strategy, so it stays display only". `RelationPath` is that strategy, and it
+ * carries the refusal forward only where an answer genuinely does not exist (a
+ * to-many hop under an ORDER, a polymorphic `MorphTo`). What is never done, then
+ * or now, is compiling a relation path into `"owner"."name"`, which is what the
+ * un-pathed code did and why it produced a SQL error instead of an answer.
  *
  * Summarizers over a path are refused too, and that guard already existed:
  * `AggregateExpression::identifier()` throws on any key that is not a plain
@@ -72,7 +76,21 @@ trait ResolvesRecordPaths
             return $key;
         }
 
-        $this->assertPathIsQueryable($key);
+        // A relation path has no column NAME to hand back, so it is refused here
+        // rather than compiled to the arrow form. Reaching this with one means
+        // the caller wanted a name where only a subquery exists: a fallback
+        // chain's second member, or a null order's column (ADR-0055 D1).
+        $model = $this->query?->getModel();
+
+        if ($model !== null && ! $this->columnDeclaresJsonPath($key) && RelationPath::heads($model, $key)) {
+            throw new InvalidArgumentException(sprintf(
+                'The path [%s] reaches a relation on %s, which compiles to a correlated subquery rather than to a column name, so it cannot stand where a name is required: a fallback chain member, or the column of a null order.',
+                $key,
+                $model::class,
+            ));
+        }
+
+        $this->assertPathIsQueryable($key, forOrder: false);
 
         return str_replace('.', '->', $key);
     }
@@ -81,6 +99,12 @@ trait ResolvesRecordPaths
      * Fails a dot-path column that asks for more than display. Called on the
      * render path so a misconfigured table fails on its first request rather
      * than on the first reader who clicks a sort header.
+     *
+     * The two capabilities are checked SEPARATELY rather than together, because
+     * since ADR-0055 D1 they no longer refuse the same set: a to-many relation
+     * path is a legitimate search target and never a legitimate order. Checking
+     * them as one condition would have refused a searchable to-many path that
+     * works, or admitted a sortable one that cannot.
      */
     private function assertPathColumnsAreQueryable(): void
     {
@@ -89,21 +113,29 @@ trait ResolvesRecordPaths
                 continue;
             }
 
-            if ($column->sortable || $column->searchable) {
-                $this->assertPathIsQueryable($column->key);
+            if ($column->sortable) {
+                $this->assertPathIsQueryable($column->key, forOrder: true);
+            }
+
+            if ($column->searchable) {
+                $this->assertPathIsQueryable($column->key, forOrder: false);
             }
         }
     }
 
     /**
-     * A path is queryable when its head is a JSON-cast attribute on the query
-     * model, or when the column DECLARES the head JSON-backed through
-     * jsonPath() (ADR-0038 Q3). The declaration answers the cast question only:
-     * a relation stays refused either way, because it needs a join rather than a
-     * JSON path, and compiling `owner->name` would reach the driver as perfectly
-     * valid SQL over a column that does not exist.
+     * A path is queryable when its head is a RELATION on the query model
+     * (ADR-0055 D1), when it is a JSON-cast attribute, or when the column
+     * DECLARES the head JSON-backed through jsonPath() (ADR-0038 Q3).
+     *
+     * The arms are ordered by how explicit each claim is. An author's own
+     * jsonPath() wins outright, which is why declaring it over a relation head
+     * still fails: the declaration is then simply wrong, and refusing it names a
+     * different fix from the one a missing cast names. A real attribute wins over
+     * a relation of the same name next, mirroring v5's own walk. Only then does a
+     * relation head resolve, and only then does the cast inference run.
      */
-    private function assertPathIsQueryable(string $key): void
+    private function assertPathIsQueryable(string $key, bool $forOrder): void
     {
         $model = $this->query?->getModel();
 
@@ -120,7 +152,7 @@ trait ResolvesRecordPaths
         if ($this->columnDeclaresJsonPath($key)) {
             if ($model->isRelation($head)) {
                 throw new InvalidArgumentException(sprintf(
-                    'The column [%s] declares jsonPath(), but [%s] is a relation on %s rather than a JSON column. A relation path needs a join strategy, so it stays display only: sort or search a column on this table instead.',
+                    'The column [%s] declares jsonPath(), but [%s] is a relation on %s rather than a JSON column. Drop the declaration and the relation path resolves on its own.',
                     $key,
                     $head,
                     $model::class,
@@ -130,17 +162,45 @@ trait ResolvesRecordPaths
             return;
         }
 
+        if (RelationPath::heads($model, $key)) {
+            RelationPath::for($model, $key, $forOrder);
+
+            return;
+        }
+
         if ($model->hasCast($head, self::JSON_CAST_TYPES)) {
             return;
         }
 
         throw new InvalidArgumentException(sprintf(
-            'The column [%s] is a path over [%s], which %s does not cast as JSON, so it can be displayed but not sorted or searched. If [%s] really is JSON behind a cast class, which hasCast() cannot see, declare it with jsonPath(); otherwise sort or search a real column instead.',
+            'The column [%s] is a path over [%s], which is neither a relation nor a JSON cast on %s, so it can be displayed but not sorted or searched. If [%s] really is JSON behind a cast class, which hasCast() cannot see, declare it with jsonPath(); otherwise sort or search a real column instead.',
             $key,
             (string) $head,
             $model::class,
             (string) $head,
         ));
+    }
+
+    /**
+     * The resolved relation chain for a key, or null when the key is not a
+     * relation path at all and the caller should compile it the JSON way.
+     *
+     * Kept beside `qualifyPathForQuery()` rather than inside it because the two
+     * answer in different currencies: a JSON path becomes a column NAME, and a
+     * relation path becomes either a correlated subquery or an EXISTS, neither of
+     * which a string can carry.
+     */
+    private function relationPathFor(string $key, bool $forOrder): ?RelationPath
+    {
+        $model = $this->query?->getModel();
+
+        if ($model === null || ! $this->isPath($key) || $this->columnDeclaresJsonPath($key)) {
+            return null;
+        }
+
+        return RelationPath::heads($model, $key)
+            ? RelationPath::for($model, $key, $forOrder)
+            : null;
     }
 
     /**

@@ -256,6 +256,23 @@ abstract class Constraint
     }
 
     /**
+     * Whether this constraint's vocabulary includes the time-precision members,
+     * which widens both the preset list and the unit list a submitted setting
+     * may name (`DatePreset::vocabulary()`, `DateUnit::isTimeUnit()`).
+     *
+     * Declared here rather than type-tested at the two call sites, following the
+     * hook `resolveRelatedKeys()` established. It defaults to false rather than
+     * refusing, which is where it parts company with that hook: a constraint
+     * that filters a column genuinely HAS no time component, so false is the
+     * true answer, whereas the same constraint genuinely cannot answer for a
+     * related key, so answering at all would be a lie.
+     */
+    public function hasTime(): bool
+    {
+        return false;
+    }
+
+    /**
      * Whether this constraint cannot serialize or parse until it has been told
      * the table's model. True only for the families that reach a RELATION: the
      * relationship family always, and a number constraint whose attribute is

@@ -390,6 +390,10 @@ trait CanSortRecords
             $grammar = $query->getQuery()->getGrammar();
 
             foreach ($order as $expression) {
+                if ($this->applyRelationOrder($query, $expression)) {
+                    continue;
+                }
+
                 $qualified = array_map(
                     $this->qualifyPathForQuery(...),
                     $expression->columns,
@@ -402,6 +406,47 @@ trait CanSortRecords
         }
 
         return $this->applyKeySort($query, $direction);
+    }
+
+    /**
+     * Orders by a RELATION path, or reports that this expression names none
+     * (ADR-0055 D1).
+     *
+     * The subquery goes to `orderBy()` as a BUILDER, not through
+     * `SortExpression::compile()`, and the reason is the seam's own guard rather
+     * than convenience. `OrderExpression` composes a portable CASE by running
+     * every column through `identifier()`, which refuses anything that is not a
+     * plain identifier or a JSON path — that guard is what makes ADR-0045's "no
+     * raw SQL on a surface reachable from `?sort=`" a property instead of a
+     * convention, and a subquery cannot pass it without weakening it. Worse, a
+     * subquery carries BINDINGS (a morph constraint's class string) and an
+     * `Expression` has nowhere to put them, so composing one into a CASE string
+     * would lose them silently.
+     *
+     * So a relation path rides the PLAIN member and the null-ordering members
+     * refuse it, loudly and by name. That limit is bounded and honest, and it is
+     * still strictly more than v5 offers, which has no null-ordering vocabulary
+     * at all. Lifting it means teaching the subquery to select the CASE rather
+     * than teaching the CASE to hold a subquery, and that is a second consumer's
+     * job under the ADR-0045 rule that keeps these seams closed.
+     *
+     * @param  Builder<covariant Model>  $query
+     */
+    private function applyRelationOrder(Builder $query, SortExpression $expression): bool
+    {
+        $path = $this->relationPathFor($expression->primaryColumn(), forOrder: true);
+
+        if ($path === null) {
+            return false;
+        }
+
+        if (! $expression->isPlainColumnReference()) {
+            throw new InvalidArgumentException(sprintf('The order over [%s] reaches a relation, so it can only be a plain column reference: null ordering and fallback chains compile a CASE expression that a correlated subquery cannot travel inside. Order by a column on this table instead, or state the order on your own base query.', $expression->primaryColumn()));
+        }
+
+        $query->orderBy($path->orderSubquery($query), $expression->direction);
+
+        return true;
     }
 
     /**

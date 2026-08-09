@@ -437,9 +437,7 @@ final readonly class RuleTree
             return null;
         }
 
-        $hasTime = $constraint instanceof DateConstraint && $constraint->hasTime();
-
-        return in_array($preset, DatePreset::vocabulary($hasTime), true) ? $preset : null;
+        return in_array($preset, DatePreset::vocabulary($constraint->hasTime()), true) ? $preset : null;
     }
 
     /**
@@ -458,9 +456,7 @@ final readonly class RuleTree
             return null;
         }
 
-        $hasTime = $constraint instanceof DateConstraint && $constraint->hasTime();
-
-        return ($hasTime || ! $unit->isTimeUnit()) ? $unit : null;
+        return ($constraint->hasTime() || ! $unit->isTimeUnit()) ? $unit : null;
     }
 
     /**

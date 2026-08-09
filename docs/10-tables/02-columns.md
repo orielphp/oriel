@@ -49,7 +49,14 @@ TextColumn::make('data.title')
     ->sortable()
 ```
 
-A path over a **relation** is display only. Sorting or searching one needs a join Oriel is not going to guess at, so marking it `sortable()` or `searchable()` throws when the table renders, naming the column and the reason. It fails on the page's first request rather than on the first reader who clicks the header.
+A path over a **relation** sorts and searches too, and needs no declaration to do it. Oriel asks the model whether the head names a relation, and Eloquent answers exactly, so `owner.name` becomes a correlated subquery in the `ORDER BY` and a `whereHas` in the search. Chains of any depth work: `author.company.name` walks both hops.
+
+Two paths are refused, on the render request rather than on the first reader who clicks a header:
+
+- Sorting through a **to-many** relation. An order needs one value per row and a relation with many rows has no answer that is not a guess, so a to-many hop is refused for sort. **Searching one is fine**, because a search asks whether any related row matches, which is exactly what the query says.
+- Sorting through a polymorphic **`MorphTo`**, whose related table differs per row, so there is no single table to read.
+
+A path over a relation can be combined with a null order or a fallback chain only through your own base query. The vocabulary in [ordering](01-getting-started.md) composes a portable `CASE` over column names, and a subquery is not a name.
 
 A path column can never carry a [summarizer](07-summaries.md). Summaries compose SQL rather than binding it, and aggregating a JSON-extracted value answers differently on different databases.
 
@@ -83,7 +90,7 @@ TextColumn::make('metadata.region')
 
 `jsonPath()` declares one thing, that the head is a JSON column, and it relaxes nothing else:
 
-- A **relation** path stays refused. `owner.name` needs a join, not a JSON path, and compiling `owner->name` would send the database valid SQL about a column that does not exist. Declaring `jsonPath()` on a relation path fails with a message saying so.
+- A **relation** path does not need it and refuses it. `owner.name` resolves as a relation on its own, so declaring the head JSON-backed is simply wrong and fails with a message saying to drop the declaration. A relation path and a JSON path do compose, though: `author.meta.title` is one relation hop and then a JSON extraction on the authors table, and it needs `jsonPath()` only if `meta` is behind a class cast.
 - **Summarizing** a path stays refused, because a JSON aggregate answers differently on each driver.
 - A key with **no path at all** refuses the flag, since there would be nothing to compile.
 
