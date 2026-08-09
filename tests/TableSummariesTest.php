@@ -163,7 +163,7 @@ it('runs exactly one aggregate query per summary row however many summarizers th
 });
 
 it('emits a page row and a total row once the filtered set spans more than one page', function () {
-    $table = summaryQueryTable()->defaultPerPage(2)->perPageOptions([2, 10]);
+    $table = summaryQueryTable()->defaultPaginationPageOption(2)->paginationPageOptions([2, 10]);
 
     $summaries = summariesOf($table, new Request(['perPage' => 2]));
 
@@ -176,7 +176,7 @@ it('emits a page row and a total row once the filtered set spans more than one p
 });
 
 it('windows the page row to the page actually being viewed', function () {
-    $table = summaryQueryTable()->defaultPerPage(2)->perPageOptions([2, 10]);
+    $table = summaryQueryTable()->defaultPaginationPageOption(2)->paginationPageOptions([2, 10]);
 
     $summaries = summariesOf($table, new Request(['perPage' => 2, 'page' => 2]));
 
@@ -186,7 +186,7 @@ it('windows the page row to the page actually being viewed', function () {
 });
 
 it('suppresses either summary row on request', function () {
-    $table = summaryQueryTable()->defaultPerPage(2)->perPageOptions([2, 10])->summaries(page: false);
+    $table = summaryQueryTable()->defaultPaginationPageOption(2)->paginationPageOptions([2, 10])->summaries(page: false);
 
     $summaries = summariesOf($table, new Request(['perPage' => 2]));
 
@@ -194,7 +194,7 @@ it('suppresses either summary row on request', function () {
         ->and($summaries[0]['heading'])->toBe('Total');
 
     $noTotal = summariesOf(
-        summaryQueryTable()->defaultPerPage(2)->perPageOptions([2, 10])->summaries(all: false),
+        summaryQueryTable()->defaultPaginationPageOption(2)->paginationPageOptions([2, 10])->summaries(all: false),
         new Request(['perPage' => 2]),
     );
 

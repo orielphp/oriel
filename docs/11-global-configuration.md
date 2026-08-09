@@ -9,7 +9,7 @@ Every builder is configured per instance: a table sets its own page sizes, a fie
 ```php
 use Oriel\Oriel\Schema\Components\Table;
 
-Table::configureUsing(fn (Table $table) => $table->perPageOptions([15, 30, 50]));
+Table::configureUsing(fn (Table $table) => $table->paginationPageOptions([15, 30, 50]));
 ```
 
 With that registered, `Table::make('users')` offers those page sizes without another call. The closure runs inside `make()`, after the type has taken its constructor argument, so it sees a fully built instance.
@@ -21,10 +21,10 @@ A setter you chain after `make()` runs after the global closure, so it wins. The
 ```php
 use Oriel\Oriel\Schema\Components\Table;
 
-Table::configureUsing(fn (Table $table) => $table->perPageOptions([15, 30, 50]));
+Table::configureUsing(fn (Table $table) => $table->paginationPageOptions([15, 30, 50]));
 ```
 
-A table that then calls `->perPageOptions([25, 50, 100])` keeps its own set, while every table that does not falls back to the global one.
+A table that then calls `->paginationPageOptions([25, 50, 100])` keeps its own set, while every table that does not falls back to the global one.
 
 ## Configuring a whole family of components
 

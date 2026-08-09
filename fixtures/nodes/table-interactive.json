@@ -148,7 +148,7 @@
             "perPage": 10,
             "total": 3,
             "lastPage": 1,
-            "perPageOptions": [
+            "pageOptions": [
                 10,
                 25,
                 50
@@ -158,6 +158,7 @@
         "emptyStateDescription": "Members you add will appear here.",
         "translations": {
             "perPage": "Rows per page",
+            "perPageAll": "All",
             "paginationPrevious": "Previous page",
             "paginationNext": "Next page",
             "paginationMore": "More pages",
