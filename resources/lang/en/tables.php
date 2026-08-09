@@ -87,4 +87,32 @@ return [
     'toggle_row_details' => 'Details',
     'edit_column_not_editable' => 'The column ":column" is not editable.',
     'edit_value_not_allowed' => 'That value is not one of the available options.',
+    // Record reordering (ADR-0055 D4/D5/D6). RECORD-SCOPED KEYS OF THEIR OWN,
+    // deliberately not the reorder_* pair above, which belongs to the ADR-0025
+    // COLUMN reorder. Two things differ and both are load bearing for a screen
+    // reader: the column copy says "use arrow keys to move" about a left/right
+    // run where a row moves up and down, and :label there is a column heading
+    // where here it is a row identity. One key serving both surfaces could not be
+    // reworded for either without changing the other.
+    'reorder_records' => 'Reorder rows',
+    'reorder_records_done' => 'Done reordering',
+    'reorder_record' => 'Reorder :label',
+    // The single-pointer, non-drag path (WCAG 2.2 SC 2.5.7, elected at the V3
+    // checkpoint). A keyboard equivalent does NOT satisfy 2.5.7 on its own: it
+    // asks for a path operable by one pointer without dragging, which is what
+    // these two controls are.
+    'reorder_record_up' => 'Move :label up',
+    'reorder_record_down' => 'Move :label down',
+    'reorder_record_grabbed' => 'Grabbed :label. Row :position of :total. Use the up and down arrow keys to move, space to drop, escape to cancel.',
+    'reorder_record_moved' => 'Moved :label to row :position of :total.',
+    'reorder_record_dropped' => 'Dropped :label at row :position of :total.',
+    'reorder_record_cancelled' => 'Reordering cancelled. :label returned to row :position of :total.',
+    'reorder_record_saved' => 'Order saved.',
+    'reorder_record_failed' => 'Could not save the new order.',
+    // Server side only, the ADR-0055 D4 boundary messages, never emitted on the
+    // wire. Each names a refusal that rejects the WHOLE claim.
+    'reorder_not_reorderable' => 'This table cannot be reordered.',
+    'reorder_empty' => 'A reorder needs the list of row keys in their new order.',
+    'reorder_duplicate' => 'That new order names the same row more than once.',
+    'reorder_out_of_scope' => 'That new order names a row this table does not currently show.',
 ];

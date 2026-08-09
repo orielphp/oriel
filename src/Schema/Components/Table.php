@@ -14,6 +14,7 @@ use Oriel\Oriel\Schema\Columns\Layout\Component as LayoutComponent;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanPaginateRecords;
+use Oriel\Oriel\Schema\Components\Table\Concerns\CanReorderRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanSearchRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanSortRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasColumns;
@@ -61,6 +62,7 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
 final class Table extends Component
 {
     use CanPaginateRecords;
+    use CanReorderRecords;
     use CanSearchRecords;
     use CanSortRecords;
     use FindsSelectFields;
@@ -170,6 +172,7 @@ final class Table extends Component
         }
 
         $this->assertSelectionSupportsBulkActions();
+        $this->assertReorderIsComplete();
 
         $state = $this->records !== null
             ? $this->serializeRecords()
@@ -303,6 +306,13 @@ final class Table extends Component
         // which is what keeps every table fixture shipped before this byte
         // identical.
         $props = [...$props, ...$this->selectionProps(), ...$this->filterSelectionProps(), ...$this->filterLayoutProps()];
+
+        // The reorder endpoint and mode (ADR-0055 D4, D5). Emitted only when the
+        // author declared BOTH a sequence column and a URL, so a table that never
+        // asked for reordering stays byte identical and the client draws no
+        // toggle. assertReorderIsComplete() above has already refused half a
+        // declaration, so reaching here with one is impossible.
+        $props = [...$props, ...$this->reorderProps($this->tableState(request()))];
 
         // The survivors of the selection a bulk action just submitted (ADR-0026
         // D4, executed). Present only on the render that follows a handler
@@ -471,6 +481,25 @@ final class Table extends Component
             // cosmetic gain, so the surface keeps its own string, with the same
             // wording, and the shared pair is the contract from here on.
             $translations['editExpired'] = $this->chrome('tables.edit_expired');
+        }
+
+        // The record-reordering chrome (ADR-0055 D6) rides a declared reorder
+        // endpoint, so a table that never asked for it emits none of these and
+        // stays byte identical. Record-scoped keys of their own, never the
+        // ADR-0025 column pair: a row moves on a different axis and :label means
+        // a row identity rather than a column heading.
+        if ($this->isReorderable()) {
+            $translations['reorderRecords'] = $this->chrome('tables.reorder_records');
+            $translations['reorderRecordsDone'] = $this->chrome('tables.reorder_records_done');
+            $translations['reorderRecord'] = $this->chrome('tables.reorder_record');
+            $translations['reorderRecordUp'] = $this->chrome('tables.reorder_record_up');
+            $translations['reorderRecordDown'] = $this->chrome('tables.reorder_record_down');
+            $translations['reorderRecordGrabbed'] = $this->chrome('tables.reorder_record_grabbed');
+            $translations['reorderRecordMoved'] = $this->chrome('tables.reorder_record_moved');
+            $translations['reorderRecordDropped'] = $this->chrome('tables.reorder_record_dropped');
+            $translations['reorderRecordCancelled'] = $this->chrome('tables.reorder_record_cancelled');
+            $translations['reorderRecordSaved'] = $this->chrome('tables.reorder_record_saved');
+            $translations['reorderRecordFailed'] = $this->chrome('tables.reorder_record_failed');
         }
 
         // The column manager chrome (ADR-0025) rides a toggleable column: the
@@ -852,9 +881,22 @@ final class Table extends Component
         // be an expression, and the reader's header affordance is still one
         // column and one direction, so the two are asked for independently
         // rather than derived from each other.
-        $sort = $this->resolveSort($state);
+        // THE REORDER MODE OVERRIDES THE ORDER (ADR-0055 D5). While it is on, the
+        // table is ordered by its sequence column and the reader's sort is not
+        // applied, which is v5's behaviour: `applySortingToTableQuery()`
+        // early-returns an `orderBy(reorderColumn)` before the user sort and the
+        // default sort alike. The wire's `sort` goes null with it, so the header
+        // draws no active column and the renderer suppresses the control.
+        //
+        // Where Oriel diverges is what happens NEXT: applyOrder() still appends
+        // the defaultKeySort tiebreaker behind the sequence column, where v5
+        // returns before its own, leaving rows that tie on a duplicate or null
+        // sequence in an unstable order.
+        $reordering = $this->isReordering($state);
 
-        $query = $this->applyOrder($query, $this->resolveOrder($state));
+        $sort = $reordering ? null : $this->resolveSort($state);
+
+        $query = $this->applyOrder($query, $reordering ? $this->reorderOrder() : $this->resolveOrder($state));
 
         $pageOption = $this->resolvePageOption($state);
         $page = $this->resolvePage($state);
