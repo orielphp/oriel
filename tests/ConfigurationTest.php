@@ -61,14 +61,14 @@ it('applies ancestor configurators before the concrete class', function (): void
 });
 
 it('configures a table with a global default that a fixture-shaped instance carries', function (): void {
-    Table::configureUsing(fn (Table $table) => $table->perPageOptions([15, 30, 50]));
+    Table::configureUsing(fn (Table $table) => $table->paginationPageOptions([15, 30, 50]));
 
     $pagination = Table::make('users')
         ->columns([TextColumn::make('name')])
         ->records([])
         ->toNode()['props']['pagination'];
 
-    expect($pagination['perPageOptions'])->toBe([15, 30, 50]);
+    expect($pagination['pageOptions'])->toBe([15, 30, 50]);
 });
 
 it('shares the mechanism with the notification builder', function (): void {

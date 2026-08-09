@@ -373,6 +373,7 @@ final class Table extends Component
     {
         $translations = [
             'perPage' => $this->chrome('tables.per_page'),
+            'perPageAll' => $this->chrome('tables.per_page_all'),
             'paginationPrevious' => $this->chrome('tables.pagination_previous'),
             'paginationNext' => $this->chrome('tables.pagination_next'),
             'paginationMore' => $this->chrome('tables.pagination_more'),
@@ -707,10 +708,10 @@ final class Table extends Component
 
         $pagination = [
             'page' => 1,
-            'perPage' => $this->defaultPerPage,
+            'perPage' => $this->defaultPaginationPageOption,
             'total' => count($records),
             'lastPage' => 1,
-            'perPageOptions' => $this->perPageOptions,
+            'pageOptions' => $this->paginationPageOptions,
         ];
 
         return [
@@ -855,8 +856,18 @@ final class Table extends Component
 
         $query = $this->applyOrder($query, $this->resolveOrder($state));
 
-        $perPage = $this->resolvePerPage($state);
+        $pageOption = $this->resolvePageOption($state);
         $page = $this->resolvePage($state);
+
+        // `'all'` cannot become a row count until the FILTERED total is known,
+        // so the count runs first and is handed back to the paginator as
+        // `total:` rather than being computed twice (v5 does the same, for the
+        // same reason). Every other option skips the extra query entirely.
+        $total = $pageOption === self::ALL_PAGES
+            ? (clone $query)->toBase()->getCountForPagination()
+            : null;
+
+        $perPage = $this->pageSizeFor($pageOption, $total ?? 0);
 
         // Snapshot the sorted, unpaginated builder BEFORE paginating. Eloquent's
         // paginate() calls forPage() on the same instance rather than a clone, so
@@ -866,20 +877,23 @@ final class Table extends Component
 
         $pageName = $this->pageParameterName();
 
-        $paginator = $query->paginate(perPage: $perPage, pageName: $pageName, page: $page);
+        $paginator = $query->paginate(perPage: $perPage, pageName: $pageName, page: $page, total: $total);
 
         if ($page > $paginator->lastPage()) {
-            $paginator = $query->paginate(perPage: $perPage, pageName: $pageName, page: $paginator->lastPage());
+            $paginator = $query->paginate(perPage: $perPage, pageName: $pageName, page: $paginator->lastPage(), total: $total);
         }
 
         $rows = array_values(array_map($this->serializeModelRow(...), $paginator->items()));
 
+        // The wire carries the selected OPTION, so `'all'` survives the round
+        // trip and the reader's control still shows what they chose. The
+        // renderer reads the row range off page/total when it is `'all'`.
         $pagination = [
             'page' => $paginator->currentPage(),
-            'perPage' => $perPage,
+            'perPage' => $pageOption,
             'total' => $paginator->total(),
             'lastPage' => $paginator->lastPage(),
-            'perPageOptions' => $this->perPageOptions,
+            'pageOptions' => $this->paginationPageOptions,
         ];
 
         return [

@@ -63,8 +63,8 @@ function identityTable(?string $identifier): Table
             TextColumn::make('status'),
         ])
         ->filters([SelectFilter::make('status')->options(['open' => 'Open', 'done' => 'Done'])])
-        ->defaultPerPage(2)
-        ->perPageOptions([2, 3]);
+        ->defaultPaginationPageOption(2)
+        ->paginationPageOptions([2, 3]);
 
     return $identifier === null ? $table : $table->queryStringIdentifier($identifier);
 }

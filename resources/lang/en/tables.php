@@ -26,6 +26,7 @@ return [
     'filtered_empty_description' => 'No records match your search or filters. Reset them to see every record.',
     'filtered_empty_reset' => 'Reset',
     'per_page' => 'Rows per page',
+    'per_page_all' => 'All',
     'pagination_previous' => 'Previous page',
     'pagination_next' => 'Next page',
     'pagination_more' => 'More pages',

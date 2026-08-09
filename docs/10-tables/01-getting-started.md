@@ -250,7 +250,7 @@ The key is skipped when your own order already reaches it, so `defaultSort('id',
 
 ## Choosing the page sizes
 
-By default the table shows ten rows a page and offers ten, twenty five, and fifty in the per page selector. `defaultPerPage()` sets the starting page size, and `perPageOptions()` sets the choices the selector offers.
+By default the table shows ten rows a page and offers ten, twenty five, and fifty in the per page selector. `defaultPaginationPageOption()` sets the starting page size, and `paginationPageOptions()` sets the choices the selector offers. Both follow Filament's names.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -260,14 +260,36 @@ Table::make('members')
     ->columns([
         TextColumn::make('name')->label('Name'),
     ])
-    ->defaultPerPage(25)
-    ->perPageOptions([25, 50, 100])
+    ->defaultPaginationPageOption(25)
+    ->paginationPageOptions([25, 50, 100])
     ->records([
         ['name' => 'Ada Lovelace'],
     ])
 ```
 
 The pagination bar sits beneath the table. A record summary reads on the leading edge, such as Showing 1 to 10 of 57 results, the per page selector sits in the middle, and a numbered pager with its previous and next controls sits on the trailing edge. The summary and the control labels are chrome Oriel owns and localizes; see [Localization](../12-localization.md).
+
+### Offering every row on one page
+
+`'all'` is a page size like any other, and it means every row matching the table's current search and filters.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('members')
+    ->columns([
+        TextColumn::make('name')->label('Name'),
+    ])
+    ->paginationPageOptions([25, 50, 100, 'all'])
+    ->records([
+        ['name' => 'Ada Lovelace'],
+    ])
+```
+
+It is not in the default list, so it appears only where you write it, and that is the whole safety story. **Size the table before you offer it.** Choosing it loads and serializes every matching row, so on a table that can grow without bound it is a page a reader can hang the browser with. Oriel puts no ceiling on it, for the same reason it puts none on `paginationPageOptions([1000000])`: the option list is your declaration, and a request can only choose from it. A `?per_page=all` aimed at a table that never offered the option resolves to the default, exactly like any other value that is not on the list.
+
+With `'all'` selected there is only ever one page, so the numbered pager and the previous and next controls have nothing to draw and disappear. The per page selector stays, which is how a reader gets back out. The two summary rows collapse onto each other too: a page summary over every row and a total summary over every row are the same number, correctly.
 
 ## Naming the table
 

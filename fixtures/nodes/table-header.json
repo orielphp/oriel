@@ -66,7 +66,7 @@
             "perPage": 10,
             "total": 2,
             "lastPage": 1,
-            "perPageOptions": [
+            "pageOptions": [
                 10,
                 25,
                 50
@@ -75,6 +75,7 @@
         "emptyStateHeading": "No records",
         "translations": {
             "perPage": "Rows per page",
+            "perPageAll": "All",
             "paginationPrevious": "Previous page",
             "paginationNext": "Next page",
             "paginationMore": "More pages",
