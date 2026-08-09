@@ -62,6 +62,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Summaries](10-tables/07-summaries.md)
 - [Layout columns](10-tables/08-layout-columns.md)
 - [Query builder](10-tables/09-query-builder.md)
+- [Record reordering](10-tables/10-record-reordering.md)
 
 ## Interaction
 

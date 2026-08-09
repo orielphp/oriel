@@ -38,7 +38,13 @@ function snippetSkipTokens(): array
     // $globalSearchResultsLimit shown without its class) is an app-integration
     // fragment for the same reason a bare method is, and the list had only ever
     // seen the method forms.
-    return ['namespace ', 'class ', 'public function', 'protected function', 'public static function', 'protected static ', 'Route::', 'Inertia::', 'redirect(', '$request', '::query('];
+    // 'Schema::' joined in the ADR-0055 V3 session, on exactly the reasoning
+    // above: a MIGRATION fragment (the sequence column a reorderable table needs)
+    // is an app-integration fragment in the same way a route registration is. It
+    // is also the first fragment that would have executed and thrown rather than
+    // simply not building anything, because a Blueprint closure resolves against
+    // the docs page's own imports rather than the harness's.
+    return ['namespace ', 'class ', 'public function', 'protected function', 'public static function', 'protected static ', 'Route::', 'Inertia::', 'Schema::', 'redirect(', '$request', '::query('];
 }
 
 function isExecutableSnippet(string $code): bool

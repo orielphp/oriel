@@ -691,6 +691,7 @@ function fixtureBuilders(): array
         'nodes/table-grouped-actions.json' => fn (): Component => groupedActionsMembersTable(),
         'nodes/table-record-url.json' => fn (): Component => recordUrlMembersTable(),
         'nodes/table-editable.json' => fn (): Component => editableTasksTable(),
+        'nodes/table-reorder.json' => fn (): Component => reorderableChaptersTable(),
         'nodes/table-cell-links.json' => fn (): Component => cellLinksDocsTable(),
         'nodes/table-bulk-actions.json' => fn (): Component => bulkActionsMembersTable(),
         // ADR-0050: a bulk form modal that prefills from the selection. The wire
@@ -1396,6 +1397,33 @@ function recordUrlMembersTable(): Table
         ->records([
             ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'owner'],
             ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'admin'],
+        ]);
+}
+
+/**
+ * The ADR-0055 D4/D6 record-reordering fixture: the two calls that make a table
+ * reorderable, and nothing else. `reorderable()` names the sequence column and
+ * `reorderUsing()` names the app-owned endpoint, and only the endpoint reaches
+ * the wire, because the column is a server concern the client has no use for.
+ *
+ * A records() source, like every fixture here. That is legal by design: the
+ * ADR-0055 boundary validates an array claim exactly as it validates a query one
+ * (the ADR-0022 D2 precedent), and only applyReorder() refuses an array source,
+ * because only the WRITE needs a column.
+ */
+function reorderableChaptersTable(): Table
+{
+    return Table::make('chapters')
+        ->reorderable('position')
+        ->reorderUsing('/chapters/reorder', 'patch')
+        ->columns([
+            TextColumn::make('title')->label('Title'),
+            TextColumn::make('words')->label('Words'),
+        ])
+        ->records([
+            ['_key' => '1', 'title' => 'The wire', 'words' => '1,204'],
+            ['_key' => '2', 'title' => 'The renderer', 'words' => '980'],
+            ['_key' => '3', 'title' => 'The boundary', 'words' => '1,517'],
         ]);
 }
 

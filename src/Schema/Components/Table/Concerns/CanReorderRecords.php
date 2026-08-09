@@ -1,0 +1,456 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Oriel\Oriel\Schema\Components\Table\Concerns;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+use LogicException;
+use Oriel\Oriel\Schema\Support\SortExpression;
+
+/**
+ * Record reordering (ADR-0055 D4, D5), Oriel's SECOND non-navigating mutation
+ * after the ADR-0033 cell edit, and the security boundary an application's
+ * reorder handler calls before it writes anything.
+ *
+ * TWO CALLS, NOT ONE, and that is the whole authorization design. `reorderable()`
+ * says WHICH column carries the sequence and which way it runs, exactly as v5's
+ * does. `reorderUsing()` says where to post. A reorderable TYPE is never a grant
+ * of write access: the package routes nothing, the app owns the route, and the
+ * app's route is the gate. v5's `reorderable(condition:)` and `authorizeReorder()`
+ * are deliberately NOT reproduced, because v5 re-evaluates them on its OWN write
+ * and Oriel does not own the write, so the same call here could only hide the UI
+ * while the app's route stayed open. That is theatre.
+ *
+ * (Corrected 2026-08-09 against v5.7.6. ADR-0055 D4 said that absent an explicit
+ * `authorizeReorder()` v5 has "no gate at all". True of the bare trait, whose
+ * `$isReorderAuthorized` defaults true, and FALSE in a panel Resource:
+ * `Filament\Panels\Resources\Resource::getTable()` wires
+ * `->authorizeReorder(static::canReorder(...))` automatically, as does
+ * `InteractsWithRelationshipTable`. The conclusion is unchanged, since Oriel still
+ * does not own the write, but the record was wrong about the fact.)
+ *
+ * POSTURE SEVEN: THE WRITE PERMUTES HELD VALUES. v5 assigns `1..N` across the
+ * keys the client sent, scoped by the PERSISTENT query, while filters and search
+ * stay fully active. A reader who filters 100 rows down to 3 and drags renumbers
+ * those 3 to 1, 2, 3 — positions the 97 unfiltered rows already occupy. This
+ * instead reads the sequence values the claimed rows ALREADY HOLD, sorts them,
+ * and reassigns them in the claimed order. The multiset of values in the table is
+ * unchanged; only their assignment permutes. That is correct under an active
+ * filter, under an active search, and across a page boundary, all three of which
+ * v5 corrupts, and it is why this record does not have to forbid any of them.
+ */
+trait CanReorderRecords
+{
+    private ?string $reorderColumn = null;
+
+    /** @var 'asc'|'desc' */
+    private string $reorderDirection = 'asc';
+
+    private ?string $reorderUrl = null;
+
+    private string $reorderMethod = 'post';
+
+    /**
+     * The sequence column and the direction it runs, v5's own name with v5's own
+     * positional meaning, so no v5 parameter changes meaning underneath someone
+     * porting code.
+     *
+     * The column is validated as a plain identifier at construction. It is
+     * author-supplied rather than reader-supplied, so it is not reachable from a
+     * query string the way `?sort=` is, but it reaches SQL as an identifier and
+     * the ADR-0045 rule is that nothing reaches SQL unchecked.
+     */
+    public function reorderable(string $column, ?string $direction = null): static
+    {
+        if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $column) !== 1) {
+            throw new InvalidArgumentException(sprintf(
+                'The reorder column "%s" is not a plain identifier. A sequence column reaches the database by name, so it may hold letters, digits and underscores only.',
+                $column,
+            ));
+        }
+
+        $normalized = strtolower($direction ?? 'asc');
+
+        if (! in_array($normalized, ['asc', 'desc'], true)) {
+            throw new InvalidArgumentException(sprintf('The reorder direction "%s" is not one of asc, desc.', $direction ?? ''));
+        }
+
+        $this->reorderColumn = $column;
+        $this->reorderDirection = $normalized;
+
+        return $this;
+    }
+
+    /**
+     * Where a completed reorder posts, the exact shape `updateStateUsing()`
+     * established for the cell edit (ADR-0033 D1).
+     */
+    public function reorderUsing(string $url, string $method = 'post'): static
+    {
+        $this->reorderUrl = $url;
+        $this->reorderMethod = strtolower($method);
+
+        return $this;
+    }
+
+    /** Whether this table both declares a sequence column and an endpoint to post to. */
+    public function isReorderable(): bool
+    {
+        return $this->reorderColumn !== null && $this->reorderUrl !== null;
+    }
+
+    /** The declared sequence column, or null when the table is not reorderable. */
+    public function getReorderColumn(): ?string
+    {
+        return $this->reorderColumn;
+    }
+
+    /**
+     * Validates a reorder claim and returns the ordered row keys to write, the
+     * twin of `validateEdit()` (ADR-0033 D2). Throws ValidationException on any
+     * failure, so a Laravel handler gets the standard 422 error bag with no
+     * mapping layer.
+     *
+     * IT REFUSES WHOLE. An empty list, a duplicate key, or a key outside the
+     * table's currently scoped query rejects the entire claim: there is no
+     * partial write and no quiet category. A partial write is the worse failure
+     * here, because the reader would be looking at an order the database only
+     * half agreed to.
+     *
+     * SCOPE IS THE FILTERED QUERY, not the base one, and that is the sharpest
+     * divergence from v5, whose `whereIn` runs against the persistent query and
+     * so accepts any key the client cares to name. The reader was looking at a
+     * filtered view; a claim naming a row that view excludes is a forged claim.
+     * The request carries the table's own query string, exactly as the ADR-0022
+     * select-all resolution does, so the filtered set resolved here is the set
+     * that rendered.
+     *
+     * @return list<string>
+     *
+     * @throws ValidationException
+     */
+    public function validateReorder(Request $request): array
+    {
+        if (! $this->isReorderable()) {
+            throw ValidationException::withMessages([
+                'keys' => [__('oriel::tables.reorder_not_reorderable')],
+            ]);
+        }
+
+        $claimed = $request->input('keys');
+
+        if (! is_array($claimed) || $claimed === []) {
+            throw ValidationException::withMessages([
+                'keys' => [__('oriel::tables.reorder_empty')],
+            ]);
+        }
+
+        $keys = [];
+
+        foreach ($claimed as $key) {
+            if (! is_scalar($key)) {
+                throw ValidationException::withMessages([
+                    'keys' => [__('oriel::tables.reorder_empty')],
+                ]);
+            }
+
+            $keys[] = (string) $key;
+        }
+
+        if (count(array_unique($keys)) !== count($keys)) {
+            throw ValidationException::withMessages([
+                'keys' => [__('oriel::tables.reorder_duplicate')],
+            ]);
+        }
+
+        if (! $this->everyKeyIsInScope($request, $keys)) {
+            throw ValidationException::withMessages([
+                'keys' => [__('oriel::tables.reorder_out_of_scope')],
+            ]);
+        }
+
+        return $keys;
+    }
+
+    /**
+     * Whether every claimed key resolves inside the view the reader was looking
+     * at, over EITHER source.
+     *
+     * The query path asks a COUNT over the scoped builder rather than
+     * materializing the matching set, so a claim against a large table costs one
+     * cheap query. The array path reuses `matchingKeys()`, whose records() branch
+     * ADR-0022 D2 built deliberately rather than leaving the array source a
+     * second-class citizen; there is nothing to stream there, so the set is
+     * already in memory.
+     *
+     * @param  list<string>  $keys
+     */
+    private function everyKeyIsInScope(Request $request, array $keys): bool
+    {
+        if ($this->records !== null) {
+            $matching = $this->matchingRecordKeys($request);
+
+            return array_diff($keys, $matching) === [];
+        }
+
+        $query = $this->searchedAndFilteredQuery($request);
+
+        if ($query === null) {
+            return false;
+        }
+
+        return $this->constrainToRowKeys(clone $query, $keys)->count() === count($keys);
+    }
+
+    /**
+     * The permute write (ADR-0055 D4, posture seven). Call it with the keys
+     * `validateReorder()` returned; calling it with anything else writes an
+     * unvalidated claim, which is the one thing this pair exists to prevent.
+     *
+     * Inside one transaction: re-read the claimed rows' current sequence values,
+     * normalise any nulls from the table's current maximum, sort the multiset,
+     * and reassign it in the claimed order. Rows the reader never saw are never
+     * read and never written, so their positions survive a reorder made under a
+     * filter, a search, or on another page.
+     *
+     * STALENESS IS LAST-WRITE-WINS, and that is documented rather than guarded.
+     * The transaction re-reads current values, so the reader gets the order they
+     * asked for regardless of what moved underneath. A version check would need a
+     * sequence snapshot on the wire, which is a bigger claim than the feature
+     * needs.
+     *
+     * KEYS ARE BOUND, NEVER ESCAPED INTO SQL, where v5 interpolates each record
+     * key into a raw `CASE` string through `Connection::escape()`. The write is
+     * one constrained update per row whose value actually changes, which for a
+     * single drag is the span between the source and the destination rather than
+     * the whole page.
+     *
+     * @param  list<string>  $orderedKeys
+     */
+    public function applyReorder(array $orderedKeys): void
+    {
+        // An array source can be VALIDATED (the boundary above serves both, since
+        // ADR-0022 D2 gave records() a real matchingKeys()), but it cannot be
+        // written: there is no column and no connection. Loudly, because an app
+        // that reached here believes something was persisted.
+        if ($this->records !== null) {
+            throw new LogicException('applyReorder() cannot write to a table fed by records(): an array source has no database column to persist a sequence to. Validate the claim with validateReorder() and persist it yourself, or feed the table with query().');
+        }
+
+        if (! $this->isReorderable() || $this->query === null || $orderedKeys === []) {
+            return;
+        }
+
+        $column = (string) $this->reorderColumn;
+
+        // Held in a local rather than read off $this inside the closure: the null
+        // guard above cannot narrow a property across the closure boundary, and
+        // re-reading it there would be a second read of something that must not
+        // change mid-transaction anyway.
+        $base = $this->query;
+
+        DB::connection($base->getModel()->getConnectionName())->transaction(function () use ($base, $orderedKeys, $column): void {
+            /** @var array<string, Model> $models */
+            $models = [];
+
+            foreach ($this->constrainToRowKeys(clone $base, $orderedKeys)->get() as $model) {
+                $models[$this->resolveRowKey($model)] = $model;
+            }
+
+            // A key that vanished between the validation read and this one is a
+            // concurrent delete, not a forged claim. It drops out of the permute
+            // rather than failing the whole write, because the reader's remaining
+            // rows still have a well defined order and refusing would leave them
+            // with none.
+            $present = array_values(array_filter(
+                $orderedKeys,
+                static fn (string $key): bool => isset($models[$key]),
+            ));
+
+            if ($present === []) {
+                return;
+            }
+
+            $values = $this->heldSequenceValues($base, $models, $present, $column);
+
+            sort($values);
+
+            // A descending sequence means the row the reader dragged to the TOP
+            // holds the largest value, so the sorted multiset is handed out from
+            // the other end. Nothing else in the write knows about direction.
+            if ($this->reorderDirection === 'desc') {
+                $values = array_reverse($values);
+            }
+
+            foreach ($present as $index => $key) {
+                $model = $models[$key];
+                $next = $values[$index];
+
+                // Only rows that actually move are written. A single drag inside a
+                // page of twenty five touches the span it crossed, not the page.
+                if ($model->getAttribute($column) === $next) {
+                    continue;
+                }
+
+                $this->constrainToRowKeys(clone $base, [$key])->update([$column => $next]);
+            }
+        });
+    }
+
+    /**
+     * The sequence values the claimed rows hold, with nulls normalised.
+     *
+     * A column nobody has populated holds null everywhere, and a multiset of
+     * nulls cannot express an order, so the first drag on such a table would
+     * otherwise be a no-op. The nulls are filled from the table's CURRENT
+     * MAXIMUM, in the claimed order, so they take fresh values above every row
+     * that already had one and the reader's first drag lands exactly as dropped.
+     *
+     * @param  Builder<covariant Model>  $base
+     * @param  array<string, Model>  $models
+     * @param  list<string>  $present
+     * @return list<int>
+     */
+    private function heldSequenceValues(Builder $base, array $models, array $present, string $column): array
+    {
+        $values = [];
+        $nulls = [];
+
+        foreach ($present as $index => $key) {
+            $held = $models[$key]->getAttribute($column);
+
+            if ($held === null) {
+                $nulls[] = $index;
+
+                continue;
+            }
+
+            // A non-numeric value in a sequence column is not something to guess
+            // at: it is normalised alongside the nulls rather than cast into a
+            // number the author never wrote.
+            if (! is_numeric($held)) {
+                $nulls[] = $index;
+
+                continue;
+            }
+
+            $values[$index] = (int) $held;
+        }
+
+        if ($nulls !== []) {
+            // The maximum across the WHOLE base query, not just the claim, so a
+            // normalised value cannot collide with a row the reader never saw.
+            $max = (clone $base)->max($column);
+            $next = is_numeric($max) ? (int) $max : 0;
+
+            foreach ($nulls as $index) {
+                $values[$index] = ++$next;
+            }
+        }
+
+        ksort($values);
+
+        return array_values($values);
+    }
+
+    /**
+     * The order the table takes while the reorder mode is on: the sequence
+     * column, at its declared direction, and nothing else.
+     *
+     * IT DOES NOT SUPPRESS THE `defaultKeySort` TIEBREAKER, and that is a
+     * deliberate divergence recorded at D5. `applyOrder()` appends the key sort
+     * behind whatever order it was handed, so returning this list puts the
+     * sequence column first and leaves the tiebreaker behind it. v5's
+     * `applySortingToTableQuery()` early-returns BEFORE its own tiebreaker
+     * (`CanSortRecords.php:84-86`, v5.7.6), so rows tying on a duplicate or null
+     * sequence list in an unstable order there, and a reader dragging inside that
+     * tie sees rows jump.
+     *
+     * @return list<SortExpression>
+     */
+    private function reorderOrder(): array
+    {
+        $expression = SortExpression::column((string) $this->reorderColumn);
+
+        return [$this->reorderDirection === 'desc' ? $expression->descending() : $expression->ascending()];
+    }
+
+    /**
+     * Whether the reader has the reorder mode switched on, read from this table's
+     * own slice of the query string (ADR-0037 T1).
+     *
+     * A URL-BOUND MODE, where v5 holds a component boolean. Oriel has no
+     * component state to hold one in, and a mode in the URL is shareable and
+     * survives the back button. v5 URL-binds it too, but only on the panel page,
+     * through `#[Url(as: 'reordering')]` on `ListRecords` and
+     * `ManageRelatedRecords`.
+     *
+     * @param  array<string, mixed>  $state  This table's slice of the query string.
+     */
+    private function isReordering(array $state): bool
+    {
+        if (! $this->isReorderable()) {
+            return false;
+        }
+
+        $raw = $state['reordering'] ?? null;
+
+        return $raw === '1' || $raw === 1 || $raw === true || $raw === 'true';
+    }
+
+    /**
+     * The reorder props. `url` is what makes the mode reachable at all, so a
+     * table that declared no endpoint emits nothing and the client draws no
+     * toggle. `method` is minimized away at its `post` default like every other
+     * verb on the wire.
+     *
+     * @param  array<string, mixed>  $state  This table's slice of the query string.
+     * @return array<string, mixed>
+     */
+    private function reorderProps(array $state): array
+    {
+        if (! $this->isReorderable()) {
+            return [];
+        }
+
+        $reorder = ['url' => (string) $this->reorderUrl];
+
+        if ($this->reorderMethod !== 'post') {
+            $reorder['method'] = $this->reorderMethod;
+        }
+
+        if ($this->isReordering($state)) {
+            $reorder['active'] = true;
+        }
+
+        return ['reorder' => $reorder];
+    }
+
+    /**
+     * Author errors, checked at serialization because the two setters may be
+     * called in either order and only serialization sees both, which is the
+     * `jsonPath()` / `records()` precedent.
+     *
+     * Half a declaration is refused rather than silently ignored. `reorderable()`
+     * with no endpoint would draw a handle that can never persist anything, and
+     * `reorderUsing()` with no column would post a claim the server has nowhere to
+     * write. Both are the author saying something they did not finish saying.
+     */
+    private function assertReorderIsComplete(): void
+    {
+        if ($this->reorderColumn !== null && $this->reorderUrl === null) {
+            throw new InvalidArgumentException('This table calls reorderable() but no reorderUsing(): Oriel routes nothing, so a reorder has nowhere to post and the handle could never persist anything. Declare the endpoint your application owns.');
+        }
+
+        if ($this->reorderUrl !== null && $this->reorderColumn === null) {
+            throw new InvalidArgumentException('This table calls reorderUsing() but no reorderable(): there is no sequence column to write the new order to. Name one, as reorderable(\'position\').');
+        }
+
+    }
+}
