@@ -412,7 +412,44 @@ final class MarkdownEditor extends TextField
             );
         }
 
+        // Chrome is localized on the SERVER and travels resolved, the arrangement
+        // every other field with its own chrome uses (FileUpload, KeyValue, the
+        // repeater family). The toolbar's labels are the accessible names of
+        // thirteen icon-only buttons, so they are not decoration: without them the
+        // toolbar is thirteen unnamed controls.
+        $props['translations'] = [
+            'write' => $this->chrome('forms.markdown_write'),
+            'preview' => $this->chrome('forms.markdown_preview'),
+            'preview_empty' => $this->chrome('forms.markdown_preview_empty'),
+            'preview_failed' => $this->chrome('forms.markdown_preview_failed'),
+            'attachment_failed' => $this->chrome('forms.markdown_attachment_failed'),
+            'attaching' => $this->chrome('forms.markdown_attaching'),
+            'wrong_type' => $this->chrome('forms.file_upload_wrong_type'),
+            'toolbar' => $this->chrome('forms.markdown_toolbar'),
+            ...$this->buttonTranslations(),
+        ];
+
         return $props;
+    }
+
+    /**
+     * One accessible name per button that this field's toolbar actually carries.
+     * Scoped to the resolved set rather than to the whole vocabulary, so an editor
+     * with three buttons ships three names instead of thirteen.
+     *
+     * @return array<string, string>
+     */
+    private function buttonTranslations(): array
+    {
+        $labels = [];
+
+        foreach ($this->resolveToolbarButtons() as $group) {
+            foreach ($group as $button) {
+                $labels[$button] = $this->chrome('forms.markdown_'.$button);
+            }
+        }
+
+        return $labels;
     }
 
     /**
