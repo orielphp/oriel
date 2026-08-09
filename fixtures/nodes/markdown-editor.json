@@ -1,0 +1,10 @@
+{
+    "type": "markdown-editor",
+    "props": {
+        "name": "description",
+        "label": "Description",
+        "helperText": "Markdown is supported.",
+        "placeholder": "Write a few paragraphs…",
+        "minHeight": "16rem"
+    }
+}
