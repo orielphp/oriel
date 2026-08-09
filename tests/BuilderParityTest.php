@@ -34,6 +34,7 @@ use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
 use Oriel\Oriel\Schema\Components\Fields\Hidden;
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
+use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
 use Oriel\Oriel\Schema\Components\Fields\Radio;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\RuleBuilder;
@@ -727,6 +728,27 @@ function fixtureBuilders(): array
             ->placeholder('you@example.com')
             ->helperText('We never share your email.')
             ->required(),
+        // ADR-0056. The preview is an ENDPOINT rather than a wire prop, so unlike
+        // CodeEntry no fixture here carries generated markup: what travels is the
+        // URL the renderer posts to. The rendered HTML's safety is pinned by the
+        // hostile matrix in MarkdownEditorTest and at the playground's two outer
+        // layers, which is where that markup actually exists.
+        'nodes/markdown-editor.json' => fn (): Component => MarkdownEditor::make('description')
+            ->label('Description')
+            ->helperText('Markdown is supported.')
+            ->placeholder('Write a few paragraphs…')
+            ->minHeight('16rem'),
+        'nodes/markdown-editor-preview.json' => fn (): Component => MarkdownEditor::make('body')
+            ->label('Body')
+            ->toolbarButtons([
+                ['bold', 'italic', 'link'],
+                ['heading', 'blockquote', 'codeBlock'],
+                ['attachFiles'],
+            ])
+            ->previewUsing('/projects/1/markdown/preview')
+            ->fileAttachmentsUsing('/projects/1/markdown/attachments')
+            ->fileAttachmentsAcceptedFileTypes(['image/png', 'image/jpeg'])
+            ->fileAttachmentsMaxSize(2048),
         'nodes/textarea.json' => fn (): Component => Textarea::make('message')
             ->label('Message')
             ->helperText('A few sentences is plenty.')

@@ -1,0 +1,16 @@
+{
+    "type": "markdown-editor",
+    "props": {
+        "name": "body",
+        "label": "Body",
+        "toolbarButtons": [
+            ["bold", "italic", "link"],
+            ["heading", "blockquote", "codeBlock"],
+            ["attachFiles"]
+        ],
+        "previewUrl": "/projects/1/markdown/preview",
+        "fileAttachmentsUrl": "/projects/1/markdown/attachments",
+        "fileAttachmentsAcceptedFileTypes": ["image/png", "image/jpeg"],
+        "fileAttachmentsMaxSize": 2048
+    }
+}
