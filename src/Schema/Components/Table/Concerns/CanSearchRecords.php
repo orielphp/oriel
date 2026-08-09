@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Columns\Column;
+use Oriel\Oriel\Schema\Support\RelationPath;
 
 /**
  * Search (ADR-0012 D2, widened by ADR-0051, the search half): the global term,
@@ -29,13 +30,23 @@ use Oriel\Oriel\Schema\Columns\Column;
  * is what keeps an OR from leaking past a scoped base query's own constraint
  * (ADR-0038 Q4).
  *
- * DIVERGENCE FROM v5, recorded. v5 splits a term with a CSV-aware tokenizer so
- * a quoted phrase can carry a space; this splits on whitespace only, which is
- * simpler and covers the ADR's own test vocabulary, at the cost of quoted
- * phrases. v5 also resolves a RELATION target through its full dotted chain
- * (`author.department.name`), walking each segment; this resolves only the
- * LEADING segment as a relation head, matching the ADR's own wording, so a
- * target naming a second-level relation stays unsupported.
+ * DIVERGENCE FROM v5, recorded, and NARROWED by ADR-0055 D1 to the half that
+ * still holds. v5 splits a term with a CSV-aware tokenizer so a quoted phrase
+ * can carry a space; this splits on whitespace only, which is simpler and covers
+ * the ADR's own test vocabulary, at the cost of quoted phrases. That stands.
+ *
+ * The second divergence is GONE: ADR-0051 resolved only a target's LEADING
+ * segment as a relation, so `author.company.name` searched for a column called
+ * `company.name` on the authors table. `RelationPath` now walks the whole chain
+ * for both kinds of target, matching v5.
+ *
+ * One divergence runs the OTHER way and is worth keeping named, because it is a
+ * v5 DEFECT this package does not reproduce. v5 decides whether a target is
+ * relational by testing the COLUMN'S OWN NAME rather than the target string
+ * (`HasCellState::hasRelationship()` reads `getName()`, v5.7.6), so
+ * `TextColumn::make('title')->searchable(['author.name'])` falls into the
+ * non-relation branch and compiles to `author->name`, a JSON arrow over a column
+ * the base table does not have. Every target here is resolved on its own terms.
  */
 trait CanSearchRecords
 {
@@ -49,9 +60,9 @@ trait CanSearchRecords
 
     /**
      * Extra global search targets beyond the declared columns (ADR-0051 D3,
-     * v5's extraSearchableColumns): attribute names, dot paths (a relationship
-     * through whereRelation()/orWhereRelation() when the leading segment is a
-     * real relation, else a JSON path), or closures. Never reaches the wire.
+     * v5's extraSearchableColumns): attribute names, dot paths (a relation chain
+     * of any depth through whereRelation()/orWhereRelation() when the head names
+     * a real relation, else a JSON path), or closures. Never reaches the wire.
      *
      * @var list<string|Closure>
      */
@@ -364,19 +375,23 @@ trait CanSearchRecords
     }
 
     /**
-     * One target's contribution to whatever group it is called from: a
-     * closure evaluated as its own clause. A column's own DEFAULT target (its
-     * key, declared through nothing but searchable()) compiles through
-     * qualifyPathForQuery(), the single source of truth a sort already shares,
-     * so jsonPath() and the relation refusal apply identically here (fixes a
-     * gap where this method's own, narrower validation did not know about
-     * jsonPath()). An EXPLICITLY declared target (a column's own array, or a
-     * table's extra target) has no such column to consult: its leading
-     * segment resolves as a relation through whereRelation()/
-     * orWhereRelation() when it names a real one (ADR-0051 D3, v5's
-     * dotted-relation resolution, narrowed here to the leading segment),
-     * otherwise as a JSON path through qualifySearchTarget(). Returns the next
-     * group's $isFirst.
+     * One target's contribution to whatever group it is called from: a closure
+     * evaluated as its own clause; then, since ADR-0055 D1, a RELATION chain of
+     * any depth as one whereRelation()/orWhereRelation(), which Laravel's own
+     * has() nesting splits on the dot and turns into one EXISTS per hop; then a
+     * JSON path.
+     *
+     * A to-many hop is welcome here and refused for an ORDER, which is not an
+     * inconsistency: an EXISTS asks whether ANY related row matches, which is
+     * what a reader searching a table means, while an order needs one value per
+     * row and a to-many has no non-arbitrary answer.
+     *
+     * A column's own DEFAULT target (its key, declared through nothing but
+     * searchable()) still falls through to qualifyPathForQuery(), the single
+     * source of truth a sort shares, so jsonPath() applies identically here. An
+     * EXPLICITLY declared target (a column's own array, or a table's extra
+     * target) has no column to consult and resolves on its own string. Returns
+     * the next group's $isFirst.
      *
      * @param  Builder<covariant Model>  $query
      */
@@ -395,20 +410,18 @@ trait CanSearchRecords
             return false;
         }
 
-        if ($isDefaultTarget) {
-            $query->{$clause}($this->qualifyPathForQuery($target), 'like', '%'.$word.'%');
+        $path = $this->relationSearchPath($target, $isDefaultTarget);
+
+        if ($path !== null) {
+            $relationClause = $isFirst ? 'whereRelation' : 'orWhereRelation';
+
+            $query->{$relationClause}($path->relationName(), $path->relativeAttribute(), 'like', '%'.$word.'%');
 
             return false;
         }
 
-        $model = $this->query?->getModel();
-        $head = str_contains($target, '.') ? strtok($target, '.') : null;
-
-        if ($head !== null && $model?->isRelation($head) === true) {
-            $relationClause = $isFirst ? 'whereRelation' : 'orWhereRelation';
-            $relationColumn = substr($target, strlen($head) + 1);
-
-            $query->{$relationClause}($head, $relationColumn, 'like', '%'.$word.'%');
+        if ($isDefaultTarget) {
+            $query->{$clause}($this->qualifyPathForQuery($target), 'like', '%'.$word.'%');
 
             return false;
         }
@@ -416,6 +429,41 @@ trait CanSearchRecords
         $query->{$clause}($this->qualifySearchTarget($target, $context), 'like', '%'.$word.'%');
 
         return false;
+    }
+
+    /**
+     * The relation chain behind a search target, or null when it names none
+     * (ADR-0055 D1).
+     *
+     * ONE RESOLUTION FOR BOTH KINDS OF TARGET, which is the correction this
+     * makes to ADR-0051 D3. A column's own dotted KEY reached the relation arm
+     * through nothing at all before this: it went to `qualifyPathForQuery()`,
+     * which refused every relation path, so `TextColumn::make('owner.name')
+     * ->searchable()` failed at construction while `searchable(['owner.name'])`
+     * on the same table worked. An EXPLICIT target did reach it, but only ever
+     * resolved its LEADING segment, so `author.company.name` searched a column
+     * called `company.name` on the authors table. Both are gone: the same walk
+     * answers for both, over the whole chain.
+     *
+     * A default target consults the owning column's `jsonPath()` declaration and
+     * an explicit one cannot, because an explicit target is a string with no
+     * column behind it to have declared anything.
+     */
+    private function relationSearchPath(string|Closure $target, bool $isDefaultTarget): ?RelationPath
+    {
+        if ($target instanceof Closure) {
+            return null;
+        }
+
+        if ($isDefaultTarget) {
+            return $this->relationPathFor($target, forOrder: false);
+        }
+
+        $model = $this->query?->getModel();
+
+        return ($model !== null && RelationPath::heads($model, $target))
+            ? RelationPath::for($model, $target, forOrder: false)
+            : null;
     }
 
     /**

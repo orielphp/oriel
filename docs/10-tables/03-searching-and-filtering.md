@@ -132,7 +132,11 @@ Table::make('members')
     ->searchable(['team.name'])
 ```
 
-Two divergences from Filament are worth knowing. Only the LEADING segment of a dotted target resolves as a relationship, where Filament walks the whole chain, so `team.name` works and `team.owner.name` does not. And a dot path that cannot be qualified throws an actionable error naming the target, where Filament compiles it blindly into a JSON path and returns nothing.
+A dotted target resolves through its whole chain, so `team.name` and `team.owner.name` both work, and so does a column whose own key is a relation path. A to-many hop is welcome here even though sorting refuses one, because a search asks whether any related row matches.
+
+Two divergences from Filament are worth knowing, and both run in Oriel's favour. A dot path that cannot be qualified throws an actionable error naming the target, where Filament compiles it blindly into a JSON path and returns nothing. And every target is resolved on its own terms: Filament decides whether a target is relational by looking at the column's name instead of the target, so `TextColumn::make('title')->searchable(['author.name'])` searches a JSON column called `author` there and searches the relation here.
+
+The one divergence that costs you something: a multi-word term splits on whitespace, where Filament's tokenizer lets a quoted phrase carry a space.
 
 `searchUsing()` replaces the entire global search pass with one closure. It is the escape hatch for a search that no combination of columns and targets expresses, and it is worth saying plainly that it replaces everything: the columns you marked searchable and the extra targets you declared both stop participating.
 

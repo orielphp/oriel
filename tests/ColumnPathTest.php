@@ -184,24 +184,51 @@ it('searches a JSON path by compiling it to the arrow form', function () {
     expect(array_column($rows, 'data.title'))->toBe(['Adapter drift']);
 });
 
-it('refuses to sort a path whose head the model does not cast as JSON', function () {
-    $table = Table::make('envelopes')
-        ->query(PathEnvelope::query())
-        ->columns([TextColumn::make('owner.name')->sortable()]);
+// THESE TWO PINS CHANGED SIDES (ADR-0055 D1), on the ADR-0045 precedent: the
+// FIXTURE is untouched, because it is what exposed the gap, and only the
+// expectation inverts. Both are renamed for what they now guarantee. What they
+// asserted — that a relation path is refused for sort and for search — is
+// exactly the limitation this record exists to lift, and the refusal they were
+// really protecting (a head that is NEITHER a relation NOR a JSON cast) keeps
+// its own pin below, so nothing is lost by inverting these.
+it('sorts a relation path, which used to be refused outright', function () {
+    $request = Request::create('/envelopes', 'GET', ['sort' => 'owner.name']);
 
-    // Refused on the render path, not on the first reader who clicks the header,
-    // so a misconfigured table fails on its first request.
-    expect(fn () => pathRows($table))
-        ->toThrow(InvalidArgumentException::class, 'can be displayed but not sorted or searched');
+    $rows = pathRows(
+        Table::make('envelopes')
+            ->query(PathEnvelope::query())
+            ->columns([TextColumn::make('id'), TextColumn::make('owner.name')->sortable()]),
+        $request,
+    );
+
+    // Row 3 owns no owner, so its subquery yields null and sqlite leads with it;
+    // the two Ada rows then settle on the ADR-0053 key tiebreaker.
+    expect(array_column($rows, 'id'))->toBe([3, 1, 2]);
 });
 
-it('refuses to search a path whose head the model does not cast as JSON', function () {
+it('searches a relation path, which used to be refused outright', function () {
+    $request = Request::create('/envelopes', 'GET', ['search' => 'Ada']);
+
+    $rows = pathRows(
+        Table::make('envelopes')
+            ->query(PathEnvelope::query())
+            ->columns([TextColumn::make('id'), TextColumn::make('owner.name')->searchable()]),
+        $request,
+    );
+
+    expect(array_column($rows, 'id'))->toBe([1, 2]);
+});
+
+it('still refuses a path whose head is neither a relation nor a JSON cast', function () {
+    // The positive control for the pair above: lifting the relation refusal must
+    // not lift the one that has no answer. `owner_id` is a real column, cast as
+    // nothing and relating to nothing, so a path over it means nothing at all.
     $table = Table::make('envelopes')
         ->query(PathEnvelope::query())
-        ->columns([TextColumn::make('owner.name')->searchable()]);
+        ->columns([TextColumn::make('owner_id.name')->sortable()]);
 
     expect(fn () => pathRows($table))
-        ->toThrow(InvalidArgumentException::class, PathEnvelope::class);
+        ->toThrow(InvalidArgumentException::class, 'neither a relation nor a JSON cast');
 });
 
 it('keeps refusing to summarize any path, through the guard that already existed', function () {
