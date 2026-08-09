@@ -346,3 +346,31 @@ it('refuses a direction that is neither asc nor desc', function () {
     expect(fn () => Table::make('rows')->reorderable('position', 'sideways'))
         ->toThrow(InvalidArgumentException::class, 'not one of asc, desc');
 });
+
+it('reorders correctly under an active SEARCH, exactly as under a filter', function () {
+    // The D5 matrix names search as its own cell, on the same reasoning as
+    // filters: it narrows what the reader sees, and the permute write is what
+    // makes narrowing safe. Pinned separately because "same reasoning" is an
+    // argument, not a test.
+    // The term is 'l', not 'a': alpha, bravo, charlie and delta all contain an
+    // 'a', so an 'a' search excludes only echo and the refusal below would have
+    // had nothing to refuse. Caught by the pin rather than by reading it back.
+    app()->instance('request', Request::create('/rows', 'GET', ['search' => 'l']));
+
+    // alpha, charlie and delta match; bravo and echo do not.
+    $keys = reorderTable()->validateReorder(
+        Request::create('/rows/reorder?search=l', 'PATCH', ['keys' => ['4', '1', '3']]),
+    );
+
+    expect($keys)->toBe(['4', '1', '3']);
+
+    // A key the SEARCH excludes is refused exactly as a filtered one is.
+    expect(fn () => reorderTable()->validateReorder(
+        Request::create('/rows/reorder?search=l', 'PATCH', ['keys' => ['4', '2']]),
+    ))->toThrow(ValidationException::class);
+
+    reorderTable()->applyReorder($keys);
+
+    // 10, 30 and 40 permuted across the three matches; bravo and echo untouched.
+    expect(positions())->toBe([1 => 30, 2 => 20, 3 => 40, 4 => 10, 5 => 50]);
+});
