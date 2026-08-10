@@ -1,0 +1,146 @@
+# Grouping records
+
+A grouped table keeps rows that share a value together and puts a heading above each run. The reader picks which value to group by from a control in the toolbar, and the choice lives in the URL, so it survives a reload and can be shared.
+
+## Declaring the groups
+
+`groups()` lists the ways the table may be grouped. Each `Group` is named by an id, which is also the column it reads unless you say otherwise.
+
+<!-- oriel:parity nodes/table-record-groups.json -->
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Table\Group;
+
+Table::make('members')
+    ->columns([
+        TextColumn::make('name')->label('Name'),
+        TextColumn::make('role')->label('Role'),
+        TextColumn::make('team')->label('Team'),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'owner', 'team' => 'Analytical'],
+        ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'owner', 'team' => 'Analytical'],
+        ['_key' => '3', 'name' => 'Alan Turing', 'role' => 'member', 'team' => 'Bletchley'],
+        ['_key' => '4', 'name' => 'Katherine Johnson', 'role' => null, 'team' => 'Langley'],
+    ])
+    ->groups([
+        Group::make('role')
+            ->collapsible()
+            ->getDescriptionFromRecordUsing(fn (array $record): ?string => $record['role'] === null
+                ? null
+                : "Everyone whose role is {$record['role']}"),
+        Group::make('team'),
+    ])
+    ->defaultGroup('role')
+    ->collapsedGroupsByDefault();
+```
+
+Declaring `groups()` without a `defaultGroup()` gives you a table that opens ungrouped, where grouping is something the reader turns on. Declaring `defaultGroup()` opens grouped, and the reader can still pick another group or turn grouping off entirely.
+
+`defaultGroup()` has to name a group you declared. Filament v5 accepts an unrecognised id and quietly builds an ad-hoc group for it, so a typo there silently groups by a column nobody declared and that the selector can never offer again; here it is refused by name.
+
+## What a heading says
+
+The heading is built on the server, and that is not an implementation detail you can route around: the title can come from a closure, and a closure cannot travel to the browser. So the client renders the string it is given and derives nothing.
+
+By default the title is the grouped value, prefixed with the group's label, which gives you `Role: owner`. `titlePrefixedWithLabel(false)` drops the prefix and leaves `owner`. A record whose grouped value is null or empty is a group of its own rather than an error, and its heading reads `None`, because "no owner" is an answer worth showing.
+
+Two methods let you replace what the heading says.
+
+```php
+use App\Models\Project;
+use Oriel\Oriel\Schema\Components\Table\Group;
+
+Group::make('done')
+    ->label('Progress')
+    ->titlePrefixedWithLabel(false)
+    ->getTitleFromRecordUsing(fn (Project $record): string => $record->done ? 'Completed' : 'Outstanding')
+    ->getDescriptionFromRecordUsing(fn (string $title): string => "All the {$title} work");
+```
+
+`getTitleFromRecordUsing()` receives the record and the resolved key. `getDescriptionFromRecordUsing()` receives the record and the resolved title, and returning `null` simply leaves that heading without a description, so you can describe some groups and not others.
+
+There is a third method you will not need often. `getKeyFromRecordUsing()` replaces the group's identity rather than its display. Identity is what decides where one run ends and the next begins, and what a fold remembers, so change it only when the column's own value is the wrong thing to compare.
+
+That split matters more than it looks. Oriel opens a new group when the KEY changes, never when the rendered title changes. Filament v5 compares titles, and keys its fold state on them too, so two neighbouring groups that happen to render the same text merge under a single heading and fold together. A title closure is under no obligation to produce a different string for every group, so that is reachable rather than theoretical. Here two same-titled neighbours render two headings, which looks redundant and is honest.
+
+## Ordering
+
+Grouping states an order, and it states the first one. The reader's own sort still applies, inside each group rather than across the table, which is the only reading under which a group's rows stay together. Filament v5 does the same.
+
+A group can read through a relation, using the same dot path a column does.
+
+```php
+use Oriel\Oriel\Schema\Components\Table\Group;
+
+Group::make('owner.name')->label('Owner');
+```
+
+The path is resolved and ordered exactly the way a sort over the same path is: one correlated sub-select per row, no join on the outer query, and to-one relations only, because an order needs one value per row and a to-many hop offers many. See [Sorting](01-getting-started.md) for the whole contract, which grouping simply reuses.
+
+One case behaves differently from v5 on purpose. If the reader clicks the header of the very column the table is grouped by, that click steers the group's own direction instead of adding a second, unreachable clause behind an identical one. v5 emits both, leaving dead SQL and a header arrow pointing a way the query does not go.
+
+There is no `orderQueryUsing()`. Filament offers one, and Oriel refuses the same escape hatch here that it refuses on `defaultSort()` and `sortable()`: order your own base query and the table leaves that ordering alone. See [Sorting](01-getting-started.md).
+
+## Folding a group away
+
+`collapsible()` puts a control in the heading that folds the group's rows away, and `collapsedGroupsByDefault()` on the table starts every group folded.
+
+```php
+use Oriel\Oriel\Schema\Components\Table\Group;
+
+Group::make('status')->collapsible();
+```
+
+Folding is entirely a browser-side thing. It makes no request, it writes nothing to the URL, and it does not survive a reload, which is exactly what Filament v5 does with its own. Picking a different group clears the folds, since the previous group's runs no longer exist.
+
+## Groups and pages
+
+A group is not a page. Grouping orders the rows so a group's records sit together, and pagination then takes its window over that order without consulting the groups at all, so a group larger than the page splits across pages. Filament v5 does the same.
+
+What Oriel adds is that it says so. The heading at the top of a page whose group started on the previous page reads `Status: active (continued)`, so a reader can tell a group that carries over from one that begins there. v5 re-renders an identical heading and leaves the two indistinguishable.
+
+If a table's groups are the point of it, offering the `all` page size is the natural companion, because it puts every matching row on one page and no group can split at all.
+
+```php
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Table\Group;
+
+Table::make('tasks')
+    ->groups([Group::make('status')])
+    ->paginationPageOptions([10, 25, 'all']);
+```
+
+Offer it where the result set is bounded by something, the way a project's tasks are bounded by the project. A top-level index over a table that grows without limit is where "all" turns one click into an unbounded query. See [Getting started](01-getting-started.md) for the rest of the pagination surface.
+
+## The selector
+
+A grouped table renders a "Group by" control in its toolbar, plus a direction control once a group is chosen. Both write one query-string parameter, `group`, in the same dialect the sort parameter uses: `?group=status` ascending, `?group=-status` descending, and an empty value for ungrouped.
+
+Choosing a group returns the reader to the first page. Every other table control does this, and grouping reshuffles the result set more thoroughly than any of them. Filament v5 does not: its own page-reset hook is misnamed and never fires, so a v5 reader who regroups keeps the page number they were on while every row underneath it changes.
+
+Two methods hide parts of the control.
+
+```php
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Table\Group;
+
+Table::make('tasks')
+    ->groups([Group::make('status')])
+    ->defaultGroup('status')
+    ->groupingSettingsHidden()
+    ->groupingDirectionSettingHidden();
+```
+
+`groupingSettingsHidden()` removes the control entirely, which is how you ship a table that is always grouped one way. `groupingDirectionSettingHidden()` keeps the group selectable but fixes its direction.
+
+## What grouping does not change
+
+Selection still works, and a grouped heading grows a checkbox that ticks that group's rows on the current page. The rest of the selection surface is untouched, so the page-wide select-all and any bulk action keep behaving exactly as they did.
+
+Summaries stay a property of the table. The footer under a grouped table totals the whole filtered result set, not each group separately. Filament v5 also renders a summary row per group; that is not built here yet.
+
+Reordering and grouping can both be declared on one table, and they take turns. While the reader is in reorder mode the table is ordered by its sequence column, so grouping stands aside and its control disappears; leaving the mode brings both back. This is v5's behaviour too.
+
+Grouping is not available in columns-layout mode, which renders a list of records rather than a table body, so there is no row for a heading to sit between. Declaring both is refused at construction rather than silently ignored.
