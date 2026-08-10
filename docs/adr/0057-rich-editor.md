@@ -114,7 +114,22 @@ Every path out goes through `Oriel\Oriel\RichContent\RichContentRenderer`, which
 1. **The allow-list.** `symfony/html-sanitizer` on `allowSafeElements()`, narrowed further than its own defaults: link schemes to http/https/mailto, media schemes to http/https. **This is the belt that stops execution.** Removing it lets a `<script>` through.
 2. **The class filter** (`AlignmentClassSanitizer`). `class` is allowed so alignment survives without a `style` attribute, and its VALUE is filtered to the four tokens the renderer's stylesheet defines, matched exactly rather than by prefix. **This is the belt that stops a reader reaching the host page's own compiled utilities.** Removing it lets `class="fixed inset-0 z-50 bg-red-500"` through, which executes nothing and paints an overlay out of CSS the application already ships.
 
-Neither subsumes the other. The allow-list has no objection to a class attribute, and the class filter has no opinion about a script tag. The evidence is asymmetric and is recorded in the mutation check below.
+Neither subsumes the other. The allow-list has no objection to a class attribute, and the class filter has no opinion about a script tag.
+
+**The mutation check measured that rather than asserting it**, one belt at a time, against committed work:
+
+| | belt 1 weakened (`->allowElement('script')`) | belt 2 removed (no `withAttributeSanitizer`) |
+| --- | --- | --- |
+| core tests red | 4 | 3 |
+| which ones | the execution matrix, plus the formatter-order test | the three class-filter tests only |
+| execution matrix | **RED** | **still green** |
+| class-filter tests | **still green** | **RED** |
+| browser DOM red at | `scripts` (line 248) | `hostClasses` (line 263) |
+| assertions reached before failing | 12 | 18 |
+
+The two mutants fail **disjoint** sets of tests and go red on **different DOM properties**, and belt 2's mutant gets six assertions deeper because every execution check passes before it reaches the class one. That is the asymmetric evidence, and it is what a claim of "two belts" has to produce: if either belt subsumed the other, one of these columns would be empty.
+
+Both mutants were restored and the file verified byte-identical by hash afterwards.
 
 **What v5 trusts that Oriel does not**, both of them named by v5's own documentation as accepted risk rather than found here:
 
