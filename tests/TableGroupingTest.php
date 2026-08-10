@@ -8,6 +8,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Oriel\Oriel\Schema\Columns\Layout\Stack;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
@@ -503,4 +504,18 @@ it('refuses to group through a to-many relation, which has no one value per row'
             ->groups([Group::make('rows.name')])
             ->defaultGroup('rows.name'),
     ))->toThrow(InvalidArgumentException::class);
+});
+
+it('refuses grouping in columns-layout mode, where there is no row to head', function () {
+    // v5 does group in its content-grid branch, and its header there is a bare
+    // div sitting as a direct child of a role="list" beside the role="listitem"
+    // records, which axe reads as aria-required-children. Doing it correctly is a
+    // heading plus a nested list per group, which is a second rendering of the
+    // feature rather than a flag, so it is filed rather than half-built.
+    expect(fn (): array => groupedProps(
+        Table::make('rows')
+            ->query(GroupedRow::query())
+            ->columns([Stack::make([TextColumn::make('name')])])
+            ->groups([Group::make('status')]),
+    ))->toThrow(InvalidArgumentException::class, 'no row to put a group header between');
 });

@@ -136,6 +136,21 @@ final class Table extends Component
             );
         }
 
+        // Refused for the same reason and in the same style as the line above.
+        // v5 DOES group in its content-grid branch, and its group header there is
+        // a bare <div> emitted as a direct child of the `role="list"` container,
+        // a sibling of the `role="listitem"` records (index.blade.php:1128 inside
+        // the list opened at :1063, v5.7.6) — which is an aria-required-children
+        // violation, so reproducing it literally is not open to us. Doing it
+        // CORRECTLY means a heading plus a nested list per group, which is a
+        // second rendering of the whole feature rather than a flag, so it is
+        // filed with its size and refused here rather than silently ignored.
+        if ($this->hasColumnsLayout() && $this->hasGroups()) {
+            throw new InvalidArgumentException(
+                'This table declares groups() and layout columns: columns-layout mode renders a list of records rather than a table body, so there is no row to put a group header between. Drop one or the other.',
+            );
+        }
+
         // jsonPath() is consumed only on the query branch (ResolvesRecordPaths):
         // it declares that a dot path's head is a JSON-cast attribute so the
         // path can compile to SQL. A records() array source has no model and no
