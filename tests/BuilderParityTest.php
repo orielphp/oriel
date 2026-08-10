@@ -55,6 +55,7 @@ use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Components\Tabs;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Components\Text;
@@ -722,6 +723,7 @@ function fixtureBuilders(): array
         'nodes/table-header.json' => fn (): Component => headerRegionMembersTable(),
         'nodes/table-reconciled-selection.json' => fn (): Component => reconciledSelectionMembersTable(),
         'nodes/repeatable-entry-table.json' => fn (): Component => tableRepeatableInfolist(),
+        'nodes/table-record-groups.json' => fn (): Component => groupedMembersTable(),
         'nodes/table-selection.json' => fn (): Component => selectionMembersTable(),
         'nodes/text-color.json' => fn (): Component => Text::make('Last updated just now')->color('gray'),
         'nodes/text-input.json' => fn (): Component => TextInput::make('email')
@@ -1582,6 +1584,41 @@ function selectionMembersTable(): Table
                 ->accessSelectedRecords()
                 ->deselectRecordsAfterCompletion(),
         ]);
+}
+
+/**
+ * ADR-0058. A static source, so the grouping is declared rather than selected and
+ * the descriptors describe the array exactly as handed over. Exercises the whole
+ * wire shape in one node: the selector's options, the ACTIVE group with both
+ * collapse flags, and the three descriptor shapes (plain, described, and the
+ * blank-value group a null gets).
+ */
+function groupedMembersTable(): Table
+{
+    return Table::make('members')
+        ->columns([
+            TextColumn::make('name')->label('Name'),
+            TextColumn::make('role')->label('Role'),
+            TextColumn::make('team')->label('Team'),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'owner', 'team' => 'Analytical'],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'owner', 'team' => 'Analytical'],
+            ['_key' => '3', 'name' => 'Alan Turing', 'role' => 'member', 'team' => 'Bletchley'],
+            ['_key' => '4', 'name' => 'Katherine Johnson', 'role' => null, 'team' => 'Langley'],
+        ])
+        ->groups([
+            Group::make('role')
+                ->collapsible()
+                // Returns null for the blank group, so the same fixture pins both
+                // the described descriptor and the one that omits the key.
+                ->getDescriptionFromRecordUsing(fn (array $record): ?string => $record['role'] === null
+                    ? null
+                    : "Everyone whose role is {$record['role']}"),
+            Group::make('team'),
+        ])
+        ->defaultGroup('role')
+        ->collapsedGroupsByDefault();
 }
 
 function bulkActionsMembersTable(): Table

@@ -80,6 +80,29 @@ return [
     'sort_direction' => 'Direction',
     'sort_ascending' => 'Ascending',
     'sort_descending' => 'Descending',
+    // Record grouping (ADR-0058). The trigger's accessible name, then the two
+    // controls inside its dropdown, which reuse the sort direction strings above
+    // rather than duplicating them: a direction means the same thing in both.
+    // group_none is the empty option, meaning ungrouped, and it has to exist as a
+    // real choice or a table with a defaultGroup() could never be turned off.
+    'group' => 'Group',
+    'group_by' => 'Group by',
+    'group_none' => 'No grouping',
+    // The header's title when the grouped value is null or empty. A record with
+    // no owner is a real group rather than an error, and "Owner: " with nothing
+    // after it is what v5 renders for it.
+    'group_blank' => 'None',
+    // The collapse affordance, interpolated client side with the group's own
+    // title, since a page of groups whose toggles all announce identically is
+    // unusable. One string for both directions: the button carries aria-expanded,
+    // which is what states which way it goes.
+    'group_collapse' => 'Toggle :title',
+    // Appended to a header whose run carries over from the previous page
+    // (ADR-0058 D2). v5 re-emits the header with nothing marking it, so a
+    // continued group reads exactly like a new one.
+    'group_continued' => ':title (continued)',
+    // The per-group selection checkbox, page scoped (ADR-0058 D6).
+    'group_select' => 'Select all in :title',
     // The per-row disclosure for a collapsible layout container. One string
     // rather than an expand/collapse pair: the control is a real button
     // carrying aria-expanded, which is what announces the state, and a label
