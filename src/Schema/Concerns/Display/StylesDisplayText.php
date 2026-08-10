@@ -23,6 +23,8 @@ use Oriel\Oriel\Schema\Enums\TextSize;
  */
 trait StylesDisplayText
 {
+    use ResolvesDisplayClosures;
+
     protected bool|Closure $badge = false;
 
     protected string|Closure|null $color = null;

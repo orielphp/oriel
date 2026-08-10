@@ -25,6 +25,7 @@ use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Badge;
 use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\Chart;
 use Oriel\Oriel\Schema\Components\Fields\Builder as OrielBuilder;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
@@ -54,6 +55,7 @@ use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Components\Stat;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Components\Tabs;
@@ -73,6 +75,7 @@ use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Enums\Alignment;
 use Oriel\Oriel\Schema\Enums\FiltersLayout;
 use Oriel\Oriel\Schema\Enums\HeaderActionsPosition;
+use Oriel\Oriel\Schema\Enums\IconPosition;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Schema\Filters\Filter;
@@ -436,6 +439,35 @@ function fixtureBuilders(): array
                 Text::make('Spans per breakpoint')->columnSpan(['md' => 2, 'xl' => 3]),
                 Text::make('Full width everywhere')->columnSpanFull(),
             ]),
+        // ADR-0059. Three tiles in a Grid, which IS the stats overview: v5's
+        // StatsOverviewWidget is a Section with a computed column count and
+        // contained(false), so the grouping has no node of its own here.
+        'nodes/stat.json' => fn (): Component => Grid::make(3)
+            ->schema([
+                Stat::make('Open projects', 42)
+                    ->description('7% more than last month')
+                    ->descriptionIcon('trending-up')
+                    ->descriptionColor('success')
+                    ->chart([31, 34, 33, 38, 39, 42])
+                    ->chartColor('success')
+                    ->color('success')
+                    ->url('/projects?status=active'),
+                Stat::make('Overdue tasks', 6)
+                    ->description('Down from 11')
+                    ->descriptionIcon('trending-down', IconPosition::Before)
+                    ->color('danger')
+                    ->icon('circle-alert')
+                    ->iconColor('danger'),
+                Stat::make('Budget committed', '$184,500'),
+            ]),
+        'nodes/chart.json' => fn (): Component => Chart::make('Projects created')
+            ->chartType('line')
+            ->labels(['March', 'April', 'May', 'June', 'July', 'August'])
+            ->dataset('Created', [4, 9, 7, 12, 11, 15], 'primary')
+            ->dataset('Archived', [1, 2, 2, 3, 5, 4], 'gray')
+            ->description('The last six months.')
+            ->maxHeight('14rem')
+            ->pollingInterval('30s'),
         'nodes/section.json' => fn (): Component => Section::make('Rate limiting')
             ->description('Prevent abuse by limiting the number of requests per period')
             ->collapsed()
@@ -1025,6 +1057,37 @@ function fixtureBuilders(): array
                     ]),
                 ]),
             ['tasks'],
+        ),
+
+        // ADR-0059. The composition finding made concrete: a dashboard is an
+        // ADR-0021 Page holding an ADR-0028 Grid, and nothing here is a widget
+        // container, because there is no such node. The polling half cannot
+        // appear in a page fixture at all, since a poll is refused outside a
+        // region and region payloads are a sibling prop rather than envelope
+        // content (ADR-0039 R6); the region placeholder is what a fixture can
+        // pin, and the interval itself is pinned on the chart node fixture.
+        'pages/dashboard.json' => fn (): Envelope => Envelope::make(
+            Stack::make()
+                ->gap(6)
+                ->schema([
+                    Heading::make('Dashboard')->level(1),
+                    Grid::make(3)->schema([
+                        Stat::make('Open projects', 12)
+                            ->description('Across every team')
+                            ->descriptionIcon('waypoints'),
+                        Stat::make('Tasks done this week', 37)
+                            ->chart([2, 5, 4, 9, 6, 8, 3])
+                            ->color('success'),
+                        Stat::make('Budget committed', '$184,500')
+                            ->url('/oriel-projects'),
+                    ]),
+                    Chart::make('Projects created')
+                        ->chartType('bar')
+                        ->labels(['May', 'June', 'July', 'August'])
+                        ->dataset('Created', [4, 9, 7, 12]),
+                    Region::make('live'),
+                ]),
+            ['live'],
         ),
     ];
 }

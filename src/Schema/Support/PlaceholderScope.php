@@ -7,10 +7,16 @@ namespace Oriel\Oriel\Schema\Support;
 use InvalidArgumentException;
 
 /**
- * The placeholder rules a table action's url, action, or string prefill obeys,
- * one case per registration context: a row action may carry {key} and nothing
- * else (ADR-0012 D4), a toolbar action acts on the whole table or a selection
- * and so may carry no placeholder at all (ADR-0019 D1).
+ * The placeholder rules a component's url, action, or string prefill obeys, one
+ * case per registration context: a row action may carry {key} and nothing else
+ * (ADR-0012 D4), a toolbar action acts on the whole table or a selection and so
+ * may carry no placeholder at all (ADR-0019 D1), and a standalone display node
+ * has no record in scope at all (ADR-0059 D5).
+ *
+ * `Toolbar` and `Standalone` enforce the same rule and stay separate cases on
+ * purpose, because the case IS the context and the message is what the author
+ * reads: telling the writer of a Stat that a toolbar action acts on a whole
+ * table would name a surface they are nowhere near.
  *
  * The rules live here because they are applied twice against the same value
  * (ADR-0017 amendment 2026-07-25): once at registration for a literal string,
@@ -23,11 +29,14 @@ enum PlaceholderScope
 
     case Toolbar;
 
+    case Standalone;
+
     public function assert(string $value): void
     {
         match ($this) {
             self::Row => $this->assertOnlyKey($value),
             self::Toolbar => $this->assertNone($value),
+            self::Standalone => $this->assertNoneStandalone($value),
         };
     }
 
@@ -51,6 +60,17 @@ enum PlaceholderScope
         if (preg_match('/\{(\w+)\}/', $value, $matches) === 1) {
             throw new InvalidArgumentException(sprintf(
                 'A toolbar action acts on the whole table or a selection, not a single row, so it cannot use the {%s} placeholder in "%s".',
+                $matches[1],
+                $value,
+            ));
+        }
+    }
+
+    private function assertNoneStandalone(string $value): void
+    {
+        if (preg_match('/\{(\w+)\}/', $value, $matches) === 1) {
+            throw new InvalidArgumentException(sprintf(
+                'There is no record in scope here, so nothing can substitute the {%s} placeholder in "%s".',
                 $matches[1],
                 $value,
             ));

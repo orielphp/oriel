@@ -1,0 +1,90 @@
+{
+    "protocol": 1,
+    "schema": {
+        "type": "stack",
+        "props": {
+            "gap": 6
+        },
+        "children": [
+            {
+                "type": "heading",
+                "props": {
+                    "level": 1,
+                    "content": "Dashboard"
+                }
+            },
+            {
+                "type": "grid",
+                "props": {
+                    "columns": 3
+                },
+                "children": [
+                    {
+                        "type": "stat",
+                        "props": {
+                            "label": "Open projects",
+                            "value": 12,
+                            "description": "Across every team",
+                            "descriptionIcon": "waypoints"
+                        }
+                    },
+                    {
+                        "type": "stat",
+                        "props": {
+                            "label": "Tasks done this week",
+                            "value": 37,
+                            "chart": [
+                                2,
+                                5,
+                                4,
+                                9,
+                                6,
+                                8,
+                                3
+                            ],
+                            "color": "success"
+                        }
+                    },
+                    {
+                        "type": "stat",
+                        "props": {
+                            "label": "Budget committed",
+                            "value": "$184,500",
+                            "url": "/oriel-projects"
+                        }
+                    }
+                ]
+            },
+            {
+                "type": "chart",
+                "props": {
+                    "heading": "Projects created",
+                    "type": "bar",
+                    "datasets": [
+                        {
+                            "label": "Created",
+                            "data": [
+                                4,
+                                9,
+                                7,
+                                12
+                            ]
+                        }
+                    ],
+                    "labels": [
+                        "May",
+                        "June",
+                        "July",
+                        "August"
+                    ]
+                }
+            },
+            {
+                "type": "region",
+                "props": {
+                    "name": "live"
+                }
+            }
+        ]
+    }
+}

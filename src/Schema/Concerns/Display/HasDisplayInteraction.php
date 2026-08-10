@@ -37,7 +37,7 @@ trait HasDisplayInteraction
     public function url(string|Closure|null $url, bool|Closure $shouldOpenInNewTab = false): static
     {
         if (is_string($url)) {
-            PlaceholderScope::Row->assert($url);
+            $this->urlPlaceholderScope()->assert($url);
         }
 
         $this->url = $url;
@@ -66,17 +66,32 @@ trait HasDisplayInteraction
      */
     public function action(Action $action): static
     {
+        $scope = $this->urlPlaceholderScope();
+
         foreach ($action->placeholderCandidates() as $candidate) {
-            PlaceholderScope::Row->assert($candidate);
+            $scope->assert($candidate);
         }
 
-        $action->placeholderScope(PlaceholderScope::Row);
+        $action->placeholderScope($scope);
 
         $this->action = $action;
 
         $this->guardExclusiveCellBehaviour();
 
         return $this;
+    }
+
+    /**
+     * The placeholder rules this component's url and action obey (ADR-0059 D5).
+     * A Column and an Entry both resolve against a record, so {key} is theirs to
+     * substitute and Row stays the default that every shipped consumer keeps. A
+     * standalone display node such as a Stat has no record at all, so it selects
+     * Standalone and a {key} it could never fill is refused at construction
+     * rather than shipped as a broken link.
+     */
+    protected function urlPlaceholderScope(): PlaceholderScope
+    {
+        return PlaceholderScope::Row;
     }
 
     /** Whether the component declares its own link. */

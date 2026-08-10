@@ -43,11 +43,40 @@ final readonly class Envelope implements Arrayable, JsonSerializable
 
         self::guardTableIdentities($schema);
         self::guardRegionPlacement($schema, $this->regions);
+        self::guardPollPlacement($schema);
 
         return [
             'protocol' => self::PROTOCOL,
             'schema' => $schema,
         ];
+    }
+
+    /**
+     * A poll refreshes an ADR-0039 REGION, because a region is the only part of
+     * a page a reload can address (ADR-0059 D2). Region content travels in the
+     * page's `regions` prop and is serialized by `Page::regionNodes()`, never
+     * through here, so anything carrying a polling interval that this walk can
+     * see is by construction outside every region and has nothing narrow to
+     * reload.
+     *
+     * Refused rather than degraded to a full-page reload: a widget that
+     * silently re-fetched the entire page on a timer would be a performance
+     * regression an author never opted into, and the ADR-0039 measurement
+     * exists precisely because the whole-envelope rebuild is the expensive
+     * path. Refused rather than silently ignored for the ADR-0053 reason: an
+     * accepted setting that does nothing is the inert control this project
+     * declines to ship, in its own code as much as in v5's.
+     *
+     * @param  array<string, mixed>  $schema
+     */
+    private static function guardPollPlacement(array $schema): void
+    {
+        foreach (self::nodesCarrying($schema, 'pollingInterval') as $node) {
+            throw new LogicException(sprintf(
+                'A "%s" node declares pollingInterval() outside any region. A poll reloads the region its node sits in, so place it inside a Region::make($name) whose content the page declares in regions().',
+                $node['type'],
+            ));
+        }
     }
 
     /**

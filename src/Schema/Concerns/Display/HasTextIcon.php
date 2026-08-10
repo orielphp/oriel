@@ -26,6 +26,8 @@ use Oriel\Oriel\Schema\Enums\IconPosition;
  */
 trait HasTextIcon
 {
+    use ResolvesDisplayClosures;
+
     protected string|Closure|null $icon = null;
 
     protected IconPosition $iconPosition = IconPosition::Before;
