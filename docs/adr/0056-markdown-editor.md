@@ -118,3 +118,13 @@ MarkdownEditor moves from `missing` to `partial` — partial on rule 10, with th
 The renderer gains its first optional peer dependency and its first dynamically imported one, which is a pattern worth reusing: a heavy widget that only some consumers need does not have to be in everyone's bundle.
 
 `league/commonmark` and `symfony/html-sanitizer` join the core's requirements. The first was already present transitively through `laravel/framework` in any Laravel application; the second is new, and it is the same library Filament reaches for.
+
+## Amendment, 2026-08-10: relative URLs survive the allow-list
+
+ADR-0057 filed a defect against this record's renderer, and the verdict is that it is a defect. `MarkdownRenderer::allowList()` now calls `allowRelativeLinks()` and `allowRelativeMedias()`, which v5 calls explicitly and this record omitted.
+
+The reasoning is one sentence, and it is why the change widens nothing: a relative URL cannot carry a scheme, so it is inside the boundary by construction, and `allowLinkSchemes()`/`allowMediaSchemes()` were never the thing refusing it. symfony/html-sanitizer keeps relative-ness on its own axis and defaults it off, so the omission was over-strictness rather than a decision.
+
+The harm was the SILENCE. A writer typing `[docs](/docs/getting-started)` got `<a rel="noopener noreferrer">docs</a>` back, element intact and `href` gone, so an in-app link rendered as ordinary text with nothing anywhere saying why. That is the failure mode the doctrine names, and it is the observed property the regression test asserts rather than an adjacent one (rule 11).
+
+Two tests, red-first against the shipped behaviour: the relative case renders its `href` and `src`, and the `javascript:` case still loses its protocol. The second is the positive control the doctrine requires in the other direction, since a change that allows the scheme-less case has to be shown not to have widened the scheme-bearing one. The full hostile matrix passed unchanged, which is the evidence the two axes really are separate.

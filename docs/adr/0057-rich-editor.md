@@ -163,3 +163,11 @@ Each was researched at v5.7.6 rather than guessed.
 - `html()` is additive on `TextColumn` and `TextEntry`, and adds the protocol's second markup-carrying cell.
 - The renderer's toolbar moves to a shared `editor/` component and takes an icon map as a prop. Both editors gain a field-level class, because a page can now carry two toolbars that are correctly both named "Formatting".
 - The playground gains `projects.body`, a migration, because every other text column was load-bearing for a different demo.
+
+## Amendment, 2026-08-10: the alt-less image is documented as the application's
+
+Deviation 1 recorded that an `<img>` arriving without `alt` is stored verbatim and rendered, and that this is a reachable axe `image-alt` violation on the page displaying it. That consequence now has a reader-facing home: `docs/05-forms/22-rich-editor.md` names the failure under the security section, separates it from the attach flow (which sets alt to the file's own name, so nothing it inserts is ever unnamed), and gives the application its three remedies — constrain who may write raw HTML, audit on the way in where a human can supply the text, or scope where genuinely untrusted content renders.
+
+What is recorded here is why the RENDERER does not fix it, since that is the decision, not the documentation. Forcing `alt=""` declares the image decorative, which is a claim about authorial intent Oriel cannot make and which is false in exactly the case that matters. Dropping the element destroys content the record holds, on a display path whose whole contract is showing what was stored. Both repairs trade a visible accessibility gap for an invisible correctness one, so the gap is left where it can be seen and named, and the responsibility is put where the answer actually exists.
+
+No code changed. This is deviation 1 finishing its sentence.

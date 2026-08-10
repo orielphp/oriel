@@ -360,3 +360,25 @@ it('drops a data: image, which is stricter than CommonMark alone would be', func
     expect((new MarkdownRenderer)->render('![x](data:image/png;base64,iVBORw0KGgo=)'))
         ->not->toContain('data:image');
 });
+
+it('keeps a relative link and a relative image, which carry no scheme to refuse', function () {
+    // The ADR-0056 amendment of 2026-08-10. A scheme allow-list answers "which
+    // protocols may appear", and a relative URL HAS no protocol, so the two never
+    // meet: symfony/html-sanitizer treats relative as its own axis and defaults it
+    // OFF, which silently dropped every in-app href a writer typed. Silence is the
+    // harm here, because the link renders as unlinked text with nothing said.
+    $html = (new MarkdownRenderer)->render("[docs](/docs/getting-started)\n\n![logo](/img/logo.png)");
+
+    expect($html)->toContain('href="/docs/getting-started"')
+        ->and($html)->toContain('src="/img/logo.png"');
+});
+
+it('still refuses an unsafe protocol once relative URLs are allowed', function () {
+    // The positive control's other half, per the standing doctrine: allowing the
+    // scheme-less case must not widen the scheme-bearing one. A relative URL cannot
+    // carry a scheme by construction, so this pair is what proves the boundary moved
+    // exactly as far as the verdict said and no further.
+    $html = (new MarkdownRenderer)->render("[click](javascript:alert('xss'))\n\n![x](javascript:alert(1))");
+
+    expect($html)->not->toContain('javascript:');
+});

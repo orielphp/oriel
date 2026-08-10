@@ -161,6 +161,16 @@ Neither belt is load-bearing on its own, and neither is configurable. This confi
 
 Blank content renders as blank rather than as an empty tag, so an untouched editor produces no stray markup at all.
 
+### An image with no alt text is your page's problem to solve
+
+The belts above decide what markup may appear. They do not, and cannot, decide whether that markup is accessible. An `<img>` is a safe element, so an `<img src="/a.png">` carrying no `alt` passes both belts untouched and renders on your page as written, where it is a real, reachable axe `image-alt` violation on any page displaying that record.
+
+Attachments inserted through this editor are never the cause: the attach flow sets the alt to the uploaded file's own name, so nothing that flow inserts lands unnamed. The gap is content that did not come from the flow, which means a hand-written `<img>` typed by a reader with access to the underlying HTML, a document imported from elsewhere, or a row written before this field existed. Filament v5 has the same gap for the same reason, its own attach action giving alt a length limit and no requirement.
+
+The renderer deliberately does not repair it, and both repairs are worse than the gap. Forcing `alt=""` marks the image decorative, which is a claim about the author's intent that Oriel is in no position to make, and it is a lie precisely when the image carries the meaning. Dropping the element instead destroys content the record legitimately holds, on a display path whose entire contract is that it shows what was stored.
+
+So the remedy belongs to the application, and there are three honest ones. Constrain who may write raw HTML into the column in the first place, which is the real boundary. Audit stored values on the way in, at import or migration time, where a human can supply the missing text. Or, if the content is genuinely untrusted and unfixable, render it somewhere its accessibility is scoped and stated rather than in the middle of an otherwise conforming page. Whichever you pick, pick it deliberately: a page displaying rich content is only as accessible as the content it was given.
+
 ## What Filament v5 has that this does not
 
 - **`json()`.** v5's opt-in ProseMirror-document storage mode. Oriel does not offer it: taking it would make the field compound (a nested document tree does not fit a single string of form state), it would put a document model in front of your `FormRequest`, and it would need a PHP-side document model this field exists specifically without.

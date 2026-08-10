@@ -133,13 +133,24 @@ final readonly class MarkdownRenderer
      * future parser change let one through, and images are limited to http and
      * https, which drops the `data:` images CommonMark's own unsafe-link check
      * deliberately permits.
+     *
+     * RELATIVE URLs ARE ALLOWED, and that widens nothing (ADR-0056 amendment,
+     * 2026-08-10). A scheme allow-list answers "which protocols may appear", and a
+     * relative URL has no protocol to answer with, so the two questions never meet;
+     * symfony/html-sanitizer keeps them on separate axes and defaults the relative
+     * one OFF. The effect of that default was a SILENT drop: `[docs](/docs)` kept
+     * its `<a>` and lost its `href`, rendering as unlinked text with nothing said,
+     * which made every in-app link a writer typed quietly inert. Turning it on
+     * cannot admit a scheme, because a URL carrying one is not relative.
      */
     private function allowList(): HtmlSanitizerConfig
     {
         return (new HtmlSanitizerConfig)
             ->allowSafeElements()
             ->allowLinkSchemes(['http', 'https', 'mailto'])
+            ->allowRelativeLinks()
             ->allowMediaSchemes(['http', 'https'])
+            ->allowRelativeMedias()
             // Rendered markdown is displayed inside the host page, so a link that
             // opens a new tab gets the opener severed for it.
             ->forceAttribute('a', 'rel', 'noopener noreferrer');
