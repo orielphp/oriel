@@ -51,6 +51,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Color picker](05-forms/19-color-picker.md)
 - [Hidden](05-forms/20-hidden.md)
 - [Markdown editor](05-forms/21-markdown-editor.md)
+- [Rich editor](05-forms/22-rich-editor.md)
 
 ## Tables
 
