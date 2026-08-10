@@ -1,0 +1,387 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Oriel\Oriel\Schema\Components\Table\Concerns;
+
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
+use Oriel\Oriel\Schema\Components\Table\Group;
+use Oriel\Oriel\Schema\Support\SortExpression;
+
+/**
+ * Record grouping (ADR-0058), following Filament v5's `groups()` /
+ * `defaultGroup()`.
+ *
+ * THE ORDERING HALF NEEDED NO NEW MACHINERY, and the roadmap's own filing said
+ * otherwise. It claimed ADR-0045's vocabulary served the plain-column case but
+ * not v5's relationship-subquery branch; testing rather than inheriting that
+ * (the standing research-decays rule) found the second half FALSE. ADR-0055 D1
+ * already shipped `RelationPath::orderSubquery()`, Oriel's own equivalent of
+ * v5's `RelationshipOrderer::buildSubquery()`, and `applyRelationOrder()`
+ * already routes any expression whose primary column is a relation path through
+ * it. So a group order is `SortExpression::column()` and nothing more, and the
+ * ADR-0045 closed seam is never even approached: grouping is a second consumer
+ * of an EXISTING member, not a request for a new one.
+ *
+ * Oriel's version is stronger than v5's on both sides of that branch. A morph
+ * constraint's class string travels as a BINDING here, because the subquery
+ * reaches `orderBy()` as a builder and Laravel's `createSub()` lifts its
+ * bindings; v5 interpolates through `Connection::escape()`. And a dotted path is
+ * resolved through `hasAttribute()`/`isRelation()`, where v5's
+ * `Group::getRelationshipName()` is pure string `beforeLast('.')` and
+ * `RelationshipOrderer::buildRelationshipChain()` then calls the segment as a
+ * method unguarded — so `Group::make('meta.title')` over a JSON column throws
+ * there while `groupQuery()` on the same class guards the same question
+ * correctly (verified at v5.7.6).
+ *
+ * THE GROUP OUTRANKS THE READER'S SORT, as v5's does: grouping's clause is
+ * applied first, so a clicked column sorts WITHIN each group rather than across
+ * the table, which is the only reading under which rows stay contiguous.
+ *
+ * ONE DIVERGENCE ON TOP OF THAT. When the reader's sort names the group's OWN
+ * column, v5 emits two clauses over it and the second can never do anything,
+ * leaving the header showing a direction the query does not apply. Here that
+ * click steers the GROUP's direction instead: one clause, no dead SQL, and a
+ * header that tells the truth.
+ */
+trait CanGroupRecords
+{
+    /** @var array<string, Group> */
+    private array $groups = [];
+
+    private ?string $defaultGroupId = null;
+
+    private bool|Closure $collapsedGroupsByDefault = false;
+
+    private bool|Closure $groupingSettingsHidden = false;
+
+    private bool|Closure $groupingDirectionSettingHidden = false;
+
+    /**
+     * The ways this table may be grouped, offered to the reader in the toolbar.
+     *
+     *     ->groups([
+     *         Group::make('status'),
+     *         Group::make('owner.name')->label('Owner')->collapsible(),
+     *     ])
+     *
+     * @param  list<Group>  $groups
+     */
+    public function groups(array $groups): static
+    {
+        if ($groups === []) {
+            throw new InvalidArgumentException('A table that declares groups() needs at least one group.');
+        }
+
+        $keyed = [];
+
+        foreach ($groups as $group) {
+            if (array_key_exists($group->getId(), $keyed)) {
+                throw new InvalidArgumentException(sprintf('The group id "%s" is declared twice, and an id is what the query string and the collapse state ride, so two groups cannot share one.', $group->getId()));
+            }
+
+            $keyed[$group->getId()] = $group;
+        }
+
+        $this->groups = $keyed;
+
+        return $this;
+    }
+
+    /**
+     * The group applied when the request names none.
+     *
+     * DIVERGENCE, recorded: v5 accepts an id matching no declared group and
+     * quietly builds an ad-hoc `Group` for it (`getDefaultGroup()`, v5.7.6), so a
+     * typo becomes a silent grouping by a column nobody declared. Here it is
+     * refused by name, because the selector could never offer such a group and a
+     * reader would have no way back to it once they picked another.
+     */
+    public function defaultGroup(string|Group $group): static
+    {
+        $id = $group instanceof Group ? $group->getId() : $group;
+
+        if ($this->groups === []) {
+            throw new InvalidArgumentException('defaultGroup() names one of the groups this table declares, so groups() comes first.');
+        }
+
+        if (! array_key_exists($id, $this->groups)) {
+            throw new InvalidArgumentException(sprintf('defaultGroup("%s") names no declared group. The declared ids are [%s].', $id, implode(', ', array_keys($this->groups))));
+        }
+
+        $this->defaultGroupId = $id;
+
+        return $this;
+    }
+
+    /** Groups start folded, which is v5's `collapsedGroupsByDefault()`. */
+    public function collapsedGroupsByDefault(bool|Closure $condition = true): static
+    {
+        $this->collapsedGroupsByDefault = $condition;
+
+        return $this;
+    }
+
+    /** Hides the toolbar selector, leaving the default group applied and fixed. */
+    public function groupingSettingsHidden(bool|Closure $condition = true): static
+    {
+        $this->groupingSettingsHidden = $condition;
+
+        return $this;
+    }
+
+    /** Hides the direction control alone, leaving the group itself selectable. */
+    public function groupingDirectionSettingHidden(bool|Closure $condition = true): static
+    {
+        $this->groupingDirectionSettingHidden = $condition;
+
+        return $this;
+    }
+
+    private function hasGroups(): bool
+    {
+        return $this->groups !== [];
+    }
+
+    /**
+     * The active group and its direction, or null when the table is ungrouped.
+     *
+     * REORDERING WINS, which is v5's own one-directional rule
+     * (`Concerns\CanGroupRecords::getTableGrouping()` returns null outright while
+     * reordering, v5.7.6). Declaring both stays legal, because they take turns
+     * rather than conflict: refusing the pair at construction would forbid a
+     * table v5 supports and a reader uses coherently.
+     *
+     * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
+     * @return array{group: Group, direction: 'asc'|'desc'}|null
+     */
+    private function resolveGrouping(array $state): ?array
+    {
+        if (! $this->hasGroups() || $this->isReordering($state)) {
+            return null;
+        }
+
+        $requested = $this->requestedGrouping($state);
+
+        // Read with an explicit branch rather than `??`, because the reader's
+        // "ungrouped" IS a null group and `??` cannot tell it from an absent
+        // parameter: coalescing here silently restored the default group every
+        // time someone turned grouping off on a table that declared one.
+        $group = $requested === null
+            ? ($this->defaultGroupId === null ? null : $this->groups[$this->defaultGroupId])
+            : $requested['group'];
+
+        if ($group === null) {
+            return null;
+        }
+
+        $direction = $requested['direction'] ?? 'asc';
+
+        // A click on the group's own column steers the GROUP rather than adding a
+        // clause behind an identical one. Resolved here so the wire's `group` and
+        // the applied SQL cannot disagree.
+        $sort = $this->requestedSort($state);
+
+        if ($sort !== null && $sort['column'] === $group->getColumn()) {
+            $direction = $sort['direction'];
+        }
+
+        return ['group' => $group, 'direction' => $direction];
+    }
+
+    /**
+     * The reader's own grouping, whitelisted against the declared ids exactly as
+     * a sort is whitelisted against sortable() columns (ADR-0011 D3).
+     *
+     * The dialect is Oriel's own, not v5's (ADR-0058 D4): a leading `-` means
+     * descending, which is what `sort` already says. v5 spells the same state
+     * `status:desc`; the semantics are identical and one dialect per query string
+     * beats two.
+     *
+     * An explicit empty value is the reader turning grouping OFF, and it has to
+     * be distinguishable from an absent parameter, or a table with a
+     * defaultGroup() could never be ungrouped.
+     *
+     * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
+     * @return array{group: Group|null, direction: 'asc'|'desc'}|null
+     */
+    private function requestedGrouping(array $state): ?array
+    {
+        $param = $state['group'] ?? null;
+
+        if (! is_string($param)) {
+            return null;
+        }
+
+        if ($param === '') {
+            return ['group' => null, 'direction' => 'asc'];
+        }
+
+        $descending = str_starts_with($param, '-');
+        $id = ltrim($param, '-');
+
+        return array_key_exists($id, $this->groups)
+            ? ['group' => $this->groups[$id], 'direction' => $descending ? 'desc' : 'asc']
+            : null;
+    }
+
+    /**
+     * The order with the group's clause in front (D3).
+     *
+     * Any resolved expression naming the group's own column is dropped, which is
+     * the same reasoning `assertOrdersEachColumnOnce()` applies at construction,
+     * applied here because the reader supplies one of the two sides.
+     *
+     * @param  array{group: Group, direction: 'asc'|'desc'}|null  $grouping
+     * @param  list<SortExpression>  $order
+     * @return list<SortExpression>
+     */
+    private function groupedOrder(?array $grouping, array $order): array
+    {
+        if ($grouping === null) {
+            return $order;
+        }
+
+        $column = $grouping['group']->getColumn();
+
+        $expression = SortExpression::column($column);
+
+        if ($grouping['direction'] === 'desc') {
+            $expression = $expression->descending();
+        }
+
+        return [$expression, ...array_values(array_filter(
+            $order,
+            static fn (SortExpression $member): bool => $member->primaryColumn() !== $column,
+        ))];
+    }
+
+    /**
+     * Eager-loads the relation a group reads through, so resolving one title per
+     * row does not become one query per row. v5 does the same
+     * (`Group::applyEagerLoading()`).
+     *
+     * @param  Builder<covariant Model>  $query
+     * @param  array{group: Group, direction: 'asc'|'desc'}|null  $grouping
+     * @return Builder<covariant Model>
+     */
+    private function eagerLoadGrouping(Builder $query, ?array $grouping): Builder
+    {
+        if ($grouping === null) {
+            return $query;
+        }
+
+        $path = $this->relationPathFor($grouping['group']->getColumn(), forOrder: true);
+
+        return $path === null ? $query : $query->with($path->relationName());
+    }
+
+    /**
+     * The page's group runs, in order (ADR-0058 D1). One descriptor per
+     * CONTIGUOUS run of records sharing a key, carrying the finished title and
+     * the run's length, so the client renders a header where it is told to and
+     * derives nothing.
+     *
+     * @param  list<Model|array<string, mixed>>  $records
+     * @param  array{group: Group, direction: 'asc'|'desc'}|null  $grouping
+     * @return list<array{key: string, title: string, count: int, description?: string, continued?: true}>
+     */
+    private function groupDescriptors(array $records, ?array $grouping, bool $continuesPreviousPage): array
+    {
+        if ($grouping === null) {
+            return [];
+        }
+
+        $group = $grouping['group'];
+        $blankTitle = $this->chrome('tables.group_blank');
+        $descriptors = [];
+
+        foreach ($records as $record) {
+            $key = $group->resolveKey($record);
+            $last = $descriptors === [] ? null : $descriptors[count($descriptors) - 1];
+
+            // Boundaries ride the KEY, never the rendered title: two neighbours
+            // that happen to read alike are two groups, and v5 merges them.
+            if ($last !== null && $last['key'] === $key) {
+                $descriptors[count($descriptors) - 1]['count']++;
+
+                continue;
+            }
+
+            $title = $group->resolveTitle($record, $key, $blankTitle);
+            $descriptor = ['key' => $key, 'title' => $title, 'count' => 1];
+
+            $description = $group->resolveDescription($record, $title);
+
+            if ($description !== null) {
+                $descriptor['description'] = $description;
+            }
+
+            $descriptors[] = $descriptor;
+        }
+
+        // D2: v5 splits a group at a page boundary and re-emits its header with
+        // nothing marking it, so a continued group is indistinguishable from a new
+        // one. The run that carries over says so.
+        if ($continuesPreviousPage && $descriptors !== []) {
+            $descriptors[0]['continued'] = true;
+        }
+
+        return $descriptors;
+    }
+
+    /**
+     * The active grouping's wire state, mirroring `sort`'s shape.
+     *
+     * @param  array{group: Group, direction: 'asc'|'desc'}|null  $grouping
+     * @return array<string, mixed>|null
+     */
+    private function groupState(?array $grouping): ?array
+    {
+        if ($grouping === null) {
+            return null;
+        }
+
+        $state = ['key' => $grouping['group']->getId()];
+
+        if ($grouping['direction'] === 'desc') {
+            $state['direction'] = 'desc';
+        }
+
+        if ($grouping['group']->isCollapsible()) {
+            $state['collapsible'] = true;
+
+            if ((bool) $this->evaluate($this->collapsedGroupsByDefault)) {
+                $state['collapsedByDefault'] = true;
+            }
+        }
+
+        return $state;
+    }
+
+    /**
+     * The selector's options. Omitted entirely when the settings are hidden, so a
+     * table with a fixed default group ships no control and no option list.
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    private function groupOptions(): array
+    {
+        if (! $this->hasGroups() || (bool) $this->evaluate($this->groupingSettingsHidden)) {
+            return [];
+        }
+
+        return array_values(array_map(
+            static fn (Group $group): array => ['value' => $group->getId(), 'label' => $group->getLabel()],
+            $this->groups,
+        ));
+    }
+
+    private function hidesGroupingDirection(): bool
+    {
+        return (bool) $this->evaluate($this->groupingDirectionSettingHidden);
+    }
+}

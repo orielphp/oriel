@@ -13,6 +13,7 @@ use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Columns\Layout\Component as LayoutComponent;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Table\Concerns\CanGroupRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanPaginateRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanReorderRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanSearchRecords;
@@ -61,6 +62,7 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
  */
 final class Table extends Component
 {
+    use CanGroupRecords;
     use CanPaginateRecords;
     use CanReorderRecords;
     use CanSearchRecords;
@@ -344,6 +346,33 @@ final class Table extends Component
             $props['sort'] = $state['sort'];
         }
 
+        // Grouping (ADR-0058). Three keys, each omitted when it says nothing, so
+        // every pre-ADR-0058 table stays byte identical:
+        //
+        //  - `groupOptions`, the selector's choices, present whenever the table
+        //    declares groups and the settings are not hidden;
+        //  - `group`, the ACTIVE grouping, shaped like `sort` because it answers
+        //    the same question, and carrying the collapse flags because only one
+        //    group is ever active so they cannot vary per descriptor;
+        //  - `groups`, this page's runs (D1), one descriptor per contiguous run.
+        $groupOptions = $this->groupOptions();
+
+        if ($groupOptions !== []) {
+            $props['groupOptions'] = $groupOptions;
+
+            if ($this->hidesGroupingDirection()) {
+                $props['groupDirectionHidden'] = true;
+            }
+        }
+
+        if ($state['group'] !== null) {
+            $props['group'] = $state['group'];
+        }
+
+        if ($state['groups'] !== []) {
+            $props['groups'] = $state['groups'];
+        }
+
         $props['pagination'] = $state['pagination'];
 
         // The empty state heading is a node owned translatable default
@@ -392,6 +421,28 @@ final class Table extends Component
 
         if ($this->hasSearchableColumn()) {
             $translations['search'] = $this->chrome('tables.search');
+        }
+
+        // Grouping chrome rides a table that declares groups (ADR-0058), so an
+        // ungrouped table stays byte identical. The direction strings are the
+        // columns-layout sort ones reused rather than duplicated: a direction
+        // means the same thing whichever control states it.
+        if ($this->hasGroups()) {
+            $translations['group'] = $this->chrome('tables.group');
+            $translations['groupBy'] = $this->chrome('tables.group_by');
+            $translations['groupNone'] = $this->chrome('tables.group_none');
+            $translations['groupCollapse'] = $this->chrome('tables.group_collapse');
+            $translations['groupContinued'] = $this->chrome('tables.group_continued');
+
+            if (! $this->hidesGroupingDirection()) {
+                $translations['sortDirection'] = $this->chrome('tables.sort_direction');
+                $translations['sortAscending'] = $this->chrome('tables.sort_ascending');
+                $translations['sortDescending'] = $this->chrome('tables.sort_descending');
+            }
+
+            if ($this->isSelectionEnabled()) {
+                $translations['groupSelect'] = $this->chrome('tables.group_select');
+            }
         }
 
         if ($this->filters !== []) {
@@ -723,11 +774,21 @@ final class Table extends Component
      * carries a search value or an applied filter, which keeps a records based
      * table deterministic.
      *
-     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, pagination: array<string, mixed>, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
+     * GROUPING IS DECLARED, NOT SELECTED, on this source, for the same reason:
+     * with no request to read, the active group can only be `defaultGroup()` and
+     * the direction can only be ascending. The rows are also emitted in the order
+     * the author handed them over, so the runs a static table groups into are the
+     * ones already present in the array rather than ones an ORDER BY produced.
+     *
+     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, group: array<string, mixed>|null, groups: list<array<string, mixed>>, pagination: array<string, mixed>, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
      */
     private function serializeRecords(): array
     {
         $records = $this->records ?? [];
+
+        $grouping = $this->defaultGroupId === null
+            ? null
+            : ['group' => $this->groups[$this->defaultGroupId], 'direction' => 'asc'];
 
         $rows = [];
 
@@ -746,6 +807,10 @@ final class Table extends Component
         return [
             'rows' => $rows,
             'sort' => $this->defaultSortState(),
+            'group' => $this->groupState($grouping),
+            // A static source is always a single page, so no run can carry over
+            // from one and `continued` never applies here.
+            'groups' => $this->groupDescriptors($records, $grouping, continuesPreviousPage: false),
             'pagination' => $pagination,
             'search' => null,
             'columnSearches' => [],
@@ -852,7 +917,7 @@ final class Table extends Component
     }
 
     /**
-     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, pagination: array<string, mixed>, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
+     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, group: array<string, mixed>|null, groups: list<array<string, mixed>>, pagination: array<string, mixed>, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
      */
     private function serializeQuery(Request $request): array
     {
@@ -896,7 +961,17 @@ final class Table extends Component
 
         $sort = $reordering ? null : $this->resolveSort($state);
 
-        $query = $this->applyOrder($query, $reordering ? $this->reorderOrder() : $this->resolveOrder($state));
+        // Grouping's clause leads the order (ADR-0058 D3), so a reader's sort
+        // orders WITHIN each group rather than across the table, which is the only
+        // reading that keeps a group's rows contiguous. resolveGrouping() returns
+        // null while reordering, which is v5's own one-directional rule.
+        $grouping = $this->resolveGrouping($state);
+
+        $query = $this->eagerLoadGrouping($query, $grouping);
+
+        $query = $this->applyOrder($query, $reordering
+            ? $this->reorderOrder()
+            : $this->groupedOrder($grouping, $this->resolveOrder($state)));
 
         $pageOption = $this->resolvePageOption($state);
         $page = $this->resolvePage($state);
@@ -925,7 +1000,26 @@ final class Table extends Component
             $paginator = $query->paginate(perPage: $perPage, pageName: $pageName, page: $paginator->lastPage(), total: $total);
         }
 
-        $rows = array_values(array_map($this->serializeModelRow(...), $paginator->items()));
+        $items = array_values($paginator->items());
+
+        $rows = array_map($this->serializeModelRow(...), $items);
+
+        // D2, the across-pages verdict. v5 splits a group at the page boundary and
+        // re-emits its header with nothing marking it, because
+        // $previousRecordGroupTitle is re-initialized per page render
+        // (index.blade.php:2001, v5.7.6), so a continued group reads exactly like a
+        // new one. Oriel splits the same way and says so, which costs ONE extra
+        // single-row read of the row immediately before this page: the same shape
+        // v5 already pays for its own next-page summary peek.
+        $continues = false;
+
+        if ($grouping !== null && $paginator->currentPage() > 1) {
+            $previous = (clone $summaryQuery)->skip(($paginator->currentPage() - 1) * $perPage - 1)->first();
+
+            $continues = $previous !== null
+                && $items !== []
+                && $grouping['group']->resolveKey($previous) === $grouping['group']->resolveKey($items[0]);
+        }
 
         // The wire carries the selected OPTION, so `'all'` survives the round
         // trip and the reader's control still shows what they chose. The
@@ -941,6 +1035,8 @@ final class Table extends Component
         return [
             'rows' => $rows,
             'sort' => $sort,
+            'group' => $this->groupState($grouping),
+            'groups' => $this->groupDescriptors($items, $grouping, $continues),
             'pagination' => $pagination,
             'search' => $search,
             'columnSearches' => $columnSearches,
