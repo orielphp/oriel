@@ -1,0 +1,55 @@
+{
+    "type": "rich-editor",
+    "props": {
+        "name": "body",
+        "label": "Body",
+        "fileAttachmentsUrl": "/projects/1/rich/attachments",
+        "fileAttachmentsAcceptedFileTypes": [
+            "image/png",
+            "image/jpeg"
+        ],
+        "fileAttachmentsMaxSize": 2048,
+        "toolbarButtons": [
+            [
+                "bold",
+                "italic",
+                "link"
+            ],
+            [
+                "h2",
+                "blockquote",
+                "codeBlock"
+            ],
+            [
+                "table",
+                "attachFiles"
+            ]
+        ],
+        "translations": {
+            "toolbar": "Formatting",
+            "attachment_failed": "That attachment could not be uploaded. Try again.",
+            "attaching": "Attaching :name",
+            "wrong_type": "That file type is not accepted.",
+            "bold": "Bold",
+            "italic": "Italic",
+            "link": "Link",
+            "h2": "Heading 2",
+            "blockquote": "Quote",
+            "codeBlock": "Code block",
+            "table": "Table",
+            "attachFiles": "Attach a file",
+            "tableToolbar": "Table",
+            "tableAddColumnBefore": "Insert column before",
+            "tableAddColumnAfter": "Insert column after",
+            "tableDeleteColumn": "Delete column",
+            "tableAddRowBefore": "Insert row above",
+            "tableAddRowAfter": "Insert row below",
+            "tableDeleteRow": "Delete row",
+            "tableMergeCells": "Merge cells",
+            "tableSplitCell": "Split cell",
+            "tableToggleHeaderRow": "Toggle header row",
+            "tableToggleHeaderCell": "Toggle header cell",
+            "tableDelete": "Delete table"
+        }
+    }
+}

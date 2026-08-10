@@ -6,11 +6,10 @@ namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
-use InvalidArgumentException;
 use Oriel\Oriel\Markdown\MarkdownRenderer;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\HasFileAttachments;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\InteractsWithToolbarButtons;
 
 /**
  * A markdown editor (ADR-0056), the smaller half of the editor pair the depth
@@ -42,6 +41,13 @@ use Oriel\Oriel\Markdown\MarkdownRenderer;
  * client-side render of reader-supplied HTML. So the shortcuts are unbound
  * deliberately and a test pins it.
  *
+ * THE TOOLBAR AND ATTACHMENT MACHINERY MOVED OUT in ADR-0057, into
+ * `InteractsWithToolbarButtons` and `HasFileAttachments`, which are v5's own names
+ * for the two concerns both editors share. Nothing about this field's behaviour
+ * changed with them: the vocabulary, the default groups and the message wording
+ * all still live here, and the extraction is what stopped RichEditor from being a
+ * second copy of them.
+ *
  * WHAT v5 HAS THAT THIS DOES NOT, each for a stated reason rather than by
  * omission:
  *
@@ -65,6 +71,9 @@ use Oriel\Oriel\Markdown\MarkdownRenderer;
  */
 final class MarkdownEditor extends TextField
 {
+    use HasFileAttachments;
+    use InteractsWithToolbarButtons;
+
     /**
      * v5's toolbar vocabulary, exactly: the thirteen names its Alpine component's
      * `getToolbarButton()` dispatcher recognises, verified at v5.7.6. A name
@@ -82,19 +91,6 @@ final class MarkdownEditor extends TextField
         'table', 'attachFiles',
         'undo', 'redo',
     ];
-
-    /** @var list<list<string>>|Closure|null */
-    private array|Closure|null $toolbarButtons = null;
-
-    private bool $disableAllToolbarButtons = false;
-
-    /** @var list<string> */
-    private array $disabledToolbarButtons = [];
-
-    /** @var list<string> */
-    private array $enabledToolbarButtons = [];
-
-    private bool|Closure|null $fileAttachments = null;
 
     protected function type(): string
     {
@@ -115,82 +111,6 @@ final class MarkdownEditor extends TextField
     public function maxHeight(string|Closure $height): static
     {
         return $this->prop('maxHeight', $height);
-    }
-
-    /**
-     * The toolbar, as v5's grouped list of lists: the grouping is what draws the
-     * separators, so it is structure rather than presentation and it travels.
-     * Filament's own name and its `array|Closure|null` signature.
-     *
-     * @param  list<list<string>>|Closure|null  $buttons
-     */
-    public function toolbarButtons(array|Closure|null $buttons): static
-    {
-        if (is_array($buttons)) {
-            $this->guardButtonGroups($buttons, 'toolbarButtons');
-        }
-
-        $this->toolbarButtons = $buttons;
-        $this->disabledToolbarButtons = [];
-        $this->enabledToolbarButtons = [];
-
-        return $this;
-    }
-
-    /** Filament's name. Leaves the editing surface with no toolbar at all. */
-    public function disableAllToolbarButtons(bool $condition = true): static
-    {
-        $this->disableAllToolbarButtons = $condition;
-
-        return $this;
-    }
-
-    /**
-     * Filament's name: removes buttons from whatever the current set is.
-     *
-     * v5 throws when this is combined with a Closure-valued `toolbarButtons()`,
-     * because the modification has nothing to apply to until the closure resolves.
-     * The same refusal is reproduced, message and all, since it is a genuine
-     * ordering error rather than an inert control.
-     *
-     * @param  list<string>  $buttons
-     */
-    public function disableToolbarButtons(array $buttons = []): static
-    {
-        $this->guardModifiable('disableToolbarButtons');
-        $this->guardButtonNames($buttons, 'disableToolbarButtons');
-
-        $this->disabledToolbarButtons = [...$this->disabledToolbarButtons, ...$buttons];
-
-        return $this;
-    }
-
-    /**
-     * Filament's name: puts buttons back that a `disableToolbarButtons()` or a
-     * `disableAllToolbarButtons()` had removed.
-     *
-     * @param  list<string>  $buttons
-     */
-    public function enableToolbarButtons(array $buttons = []): static
-    {
-        $this->guardModifiable('enableToolbarButtons');
-        $this->guardButtonNames($buttons, 'enableToolbarButtons');
-
-        $this->enabledToolbarButtons = [...$this->enabledToolbarButtons, ...$buttons];
-
-        return $this;
-    }
-
-    /** Whether the resolved toolbar carries a given button. Filament's name. */
-    public function hasToolbarButton(string $button): bool
-    {
-        foreach ($this->resolveToolbarButtons() as $group) {
-            if (in_array($button, $group, true)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**
@@ -247,135 +167,6 @@ final class MarkdownEditor extends TextField
     }
 
     /**
-     * Filament's name: turns attachments on or off explicitly.
-     *
-     * Left alone, attachments follow the endpoint: declaring
-     * `fileAttachmentsUsing()` turns them on and omitting it leaves them off,
-     * because an attach button with nowhere to post is an inert control. v5
-     * reaches the same default from the other direction, keying
-     * `hasFileAttachmentsByDefault()` off whether the `attachFiles` button is in
-     * the toolbar.
-     */
-    public function fileAttachments(bool|Closure $condition = true): static
-    {
-        $this->fileAttachments = $condition;
-
-        return $this;
-    }
-
-    /**
-     * Where the renderer POSTs an attachment, and the application answers with the
-     * URL to embed. Oriel's own dialect, because v5's counterpart seam is
-     * Livewire's temporary-upload channel and Oriel has no counterpart to it.
-     *
-     * THE ADR-0042 TOKEN DELIBERATELY DOES NOT EXTEND HERE, and the reason is v5's
-     * own: a token is field-bound, TTL'd and resolved when the form submits,
-     * whereas a URL embedded in markdown has to outlive the form and resolve in
-     * any renderer that later displays the text. v5 concedes the same point by
-     * making `fileAttachmentsVisibility()` throw — markdown attachments are always
-     * public, because there is nothing left to mint a temporary URL at read time.
-     */
-    public function fileAttachmentsUsing(string|Closure $url, string $method = 'post'): static
-    {
-        $this->prop('fileAttachmentsUrl', $url);
-
-        return $this->propUnlessResolved('fileAttachmentsMethod', strtolower($method), 'post');
-    }
-
-    /**
-     * Filament's name and Filament's default set. It narrows the file picker and
-     * refuses locally before a pointless round trip; `validateFileAttachment()`
-     * is the enforcement.
-     *
-     * @param  list<string>|Closure  $types
-     */
-    public function fileAttachmentsAcceptedFileTypes(array|Closure $types): static
-    {
-        return $this->propUnlessResolved('fileAttachmentsAcceptedFileTypes', $types, self::DEFAULT_ATTACHMENT_TYPES);
-    }
-
-    /** Filament's name, in KILOBYTES as v5's is, and v5's 12288 default. */
-    public function fileAttachmentsMaxSize(int|Closure $kilobytes): static
-    {
-        return $this->propUnlessResolved('fileAttachmentsMaxSize', $kilobytes, self::DEFAULT_ATTACHMENT_MAX_SIZE);
-    }
-
-    /** v5's default accepted types for a markdown attachment, verified at v5.7.6. */
-    public const array DEFAULT_ATTACHMENT_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
-
-    /** v5's default attachment ceiling, in kilobytes, verified at v5.7.6. */
-    public const int DEFAULT_ATTACHMENT_MAX_SIZE = 12288;
-
-    /**
-     * THE ATTACHMENT BOUNDARY, the second twin of `validateReorder()`: the
-     * application's endpoint hands over the request and gets back a file it may
-     * store, or a ValidationException it may return.
-     *
-     * The declared constraints are re-checked HERE, on the server, because the
-     * ones on the wire are an affordance rather than an enforcement — the same
-     * split FileUpload draws (ADR-0042). v5 performs the identical second check in
-     * `getUploadedFileAttachment()`, though it swallows the failure and returns
-     * null where this raises, because a silent null is indistinguishable from a
-     * file that uploaded fine and produced no URL.
-     *
-     * @throws ValidationException
-     */
-    public function validateFileAttachment(Request $request, string $key = 'file'): UploadedFile
-    {
-        if (! $this->hasFileAttachments()) {
-            throw ValidationException::withMessages([
-                $key => [__('oriel::forms.markdown_attachments_unavailable')],
-            ]);
-        }
-
-        $file = $request->file($key);
-
-        if (! $file instanceof UploadedFile) {
-            throw ValidationException::withMessages([
-                $key => [__('oriel::forms.markdown_attachment_missing')],
-            ]);
-        }
-
-        // Resolved rather than read raw: either constraint may be a Closure, and a
-        // Closure compared against a size is a rule that never fires.
-        $resolvedTypes = $this->evaluate($this->propValue('fileAttachmentsAcceptedFileTypes')) ?? self::DEFAULT_ATTACHMENT_TYPES;
-        $maxSize = $this->evaluate($this->propValue('fileAttachmentsMaxSize')) ?? self::DEFAULT_ATTACHMENT_MAX_SIZE;
-
-        // Narrowed to strings rather than trusted: a closure may return anything,
-        // and a non-string smuggled into a `mimetypes:` rule would either break the
-        // rule string or quietly widen it.
-        $types = is_array($resolvedTypes)
-            ? array_values(array_filter($resolvedTypes, is_string(...)))
-            : [];
-
-        $rules = ['file'];
-
-        if (is_int($maxSize)) {
-            $rules[] = 'max:'.$maxSize;
-        }
-
-        if ($types !== []) {
-            $rules[] = 'mimetypes:'.implode(',', $types);
-        }
-
-        Validator::validate([$key => $file], [$key => $rules]);
-
-        return $file;
-    }
-
-    /** Whether attachments are on: an explicit call wins, otherwise the endpoint decides. */
-    public function hasFileAttachments(): bool
-    {
-        $explicit = $this->evaluate($this->fileAttachments);
-
-        if (is_bool($explicit)) {
-            return $explicit;
-        }
-
-        return $this->propValue('fileAttachmentsUrl') !== null;
-    }
-
-    /**
      * The toolbar reaches the wire only when it DIFFERS from the default this
      * field's attachment state implies, which is ADR-0002 canonical form applied
      * to a computed prop rather than a literal one. The adapter holds the same
@@ -388,28 +179,16 @@ final class MarkdownEditor extends TextField
      * serializes as an empty list, which the adapter reads as "no toolbar" instead
      * of "no opinion".
      *
-     * The attachment props drop out entirely when attachments are off, so the
-     * adapter never has to ask two questions to answer one.
-     *
      * @return array<string, mixed>
      */
     protected function resolveProps(): array
     {
-        $props = parent::resolveProps();
+        $props = $this->withoutAttachmentPropsWhenOff(parent::resolveProps());
 
         $buttons = $this->resolveToolbarButtons();
 
         if ($buttons !== $this->defaultToolbarButtons()) {
             $props['toolbarButtons'] = $buttons;
-        }
-
-        if (! $this->hasFileAttachments()) {
-            unset(
-                $props['fileAttachmentsUrl'],
-                $props['fileAttachmentsMethod'],
-                $props['fileAttachmentsAcceptedFileTypes'],
-                $props['fileAttachmentsMaxSize'],
-            );
         }
 
         // Chrome is localized on the SERVER and travels resolved, the arrangement
@@ -433,33 +212,13 @@ final class MarkdownEditor extends TextField
     }
 
     /**
-     * One accessible name per button that this field's toolbar actually carries.
-     * Scoped to the resolved set rather than to the whole vocabulary, so an editor
-     * with three buttons ships three names instead of thirteen.
-     *
-     * @return array<string, string>
-     */
-    private function buttonTranslations(): array
-    {
-        $labels = [];
-
-        foreach ($this->resolveToolbarButtons() as $group) {
-            foreach ($group as $button) {
-                $labels[$button] = $this->chrome('forms.markdown_'.$button);
-            }
-        }
-
-        return $labels;
-    }
-
-    /**
      * The default toolbar, v5's five groups verbatim (verified at v5.7.6,
      * `MarkdownEditor::getDefaultToolbarButtons()`), with `attachFiles` present
      * only when attachments are, which is v5's own conditional.
      *
      * @return list<list<string>>
      */
-    private function defaultToolbarButtons(): array
+    protected function defaultToolbarButtons(): array
     {
         return [
             ['bold', 'italic', 'strike', 'link'],
@@ -471,107 +230,25 @@ final class MarkdownEditor extends TextField
     }
 
     /**
-     * The toolbar after every modification, in v5's order: the declared (or
-     * default) set, then disableAll, then the removals, then the restorations.
-     * Emptied groups collapse so a separator never draws around nothing.
-     *
-     * @return list<list<string>>
+     * @return list<string>
      */
-    private function resolveToolbarButtons(): array
+    protected function toolbarVocabulary(): array
     {
-        $declared = $this->evaluate($this->toolbarButtons);
-
-        $groups = $this->disableAllToolbarButtons
-            ? []
-            : $this->normalizeGroups(is_array($declared) ? $declared : $this->defaultToolbarButtons());
-
-        $resolved = [];
-
-        foreach ($groups as $group) {
-            $kept = array_values(array_filter(
-                $group,
-                fn (string $button): bool => ! in_array($button, $this->disabledToolbarButtons, true),
-            ));
-
-            if ($kept !== []) {
-                $resolved[] = $kept;
-            }
-        }
-
-        // Restorations land in a group of their own, because a button that was
-        // removed has no group left to go back to.
-        $present = array_merge(...($resolved === [] ? [[]] : $resolved));
-
-        $restored = array_values(array_filter(
-            $this->enabledToolbarButtons,
-            static fn (string $button): bool => ! in_array($button, $present, true),
-        ));
-
-        if ($restored !== []) {
-            $resolved[] = $restored;
-        }
-
-        return $resolved;
+        return self::BUTTONS;
     }
 
-    /**
-     * A closure-returned toolbar has not been through the construction guard, so
-     * it is validated here on the way out rather than trusted.
-     *
-     * @param  array<array-key, mixed>  $groups
-     * @return list<list<string>>
-     */
-    private function normalizeGroups(array $groups): array
+    protected function toolbarTranslationKey(string $button): string
     {
-        $this->guardButtonGroups($groups, 'toolbarButtons');
-
-        $normalized = [];
-
-        foreach ($groups as $group) {
-            /** @var array<array-key, string> $group */
-            $normalized[] = array_values($group);
-        }
-
-        return $normalized;
+        return 'forms.markdown_'.$button;
     }
 
-    /**
-     * @param  array<array-key, mixed>  $groups
-     */
-    private function guardButtonGroups(array $groups, string $setter): void
+    protected function toolbarNoun(): string
     {
-        foreach ($groups as $group) {
-            if (! is_array($group)) {
-                throw new InvalidArgumentException(sprintf('%s() on the markdown editor "%s" takes a list of GROUPS, each of them a list of button names, because the grouping is what draws the toolbar separators.', $setter, $this->stateKey()));
-            }
-
-            $this->guardButtonNames($group, $setter);
-        }
+        return 'markdown editor';
     }
 
-    /**
-     * @param  array<array-key, mixed>  $buttons
-     */
-    private function guardButtonNames(array $buttons, string $setter): void
+    protected function attachmentMessageKey(string $suffix): string
     {
-        foreach ($buttons as $button) {
-            if (! is_string($button) || ! in_array($button, self::BUTTONS, true)) {
-                throw new InvalidArgumentException(sprintf('%s() on the markdown editor "%s" names "%s", which is not one of the toolbar buttons [%s].', $setter, $this->stateKey(), is_string($button) ? $button : get_debug_type($button), implode(', ', self::BUTTONS)));
-            }
-        }
-    }
-
-    private function guardModifiable(string $setter): void
-    {
-        if ($this->toolbarButtons instanceof Closure) {
-            throw new InvalidArgumentException(sprintf('You cannot use %s() when the toolbar buttons are returned from a closure: the modification has nothing to apply to until that closure resolves. Leave the buttons out of what the closure returns instead.', $setter));
-        }
-    }
-
-    private function stateKey(): string
-    {
-        $name = $this->propValue('name');
-
-        return is_string($name) ? $name : '';
+        return 'oriel::forms.markdown_'.$suffix;
     }
 }

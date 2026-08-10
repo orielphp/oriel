@@ -200,6 +200,22 @@ TextColumn::make('email')
     ->tooltip(fn ($state) => $state)
 ```
 
+## Displaying rich content
+
+`html()` renders a `TextColumn`'s value as markup instead of as escaped text, which is what a [rich editor](../05-forms/22-rich-editor.md)'s stored HTML needs in order to display as anything other than a wall of visible tags.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('body')
+    ->label('Body')
+    ->html()
+```
+
+The value is sanitized on the server through `Oriel\Oriel\RichContent\RichContentRenderer`, the same renderer and the same trust statement the rich editor's own [Security](../05-forms/22-rich-editor.md#security) section documents in full. The sanitized cell then travels under an `html` key instead of the ordinary `value` key, so the renderer never has to guess which one it is holding; a `TextEntry` carries the identical method for the same reason, documented in [Infolists](../17-infolists.md#displaying-rich-content).
+
+`html()` cannot be combined with `limit()`, `words()`, or `badge()`, whichever order they were declared in. Truncating markup at a character or a word count cuts a tag in half rather than shortening prose, and a badge is a scalar chip with no room for a document; both combinations are refused when the table serializes, naming the conflicting call.
+
 ## Icon columns
 
 `IconColumn` renders an icon per row. By default it is a boolean column: a truthy value renders a check icon in the success color and a falsy value a cross icon in the danger color, matching Filament's defaults. Every icon cell also carries an accessible label the renderer exposes to a screen reader, so the state is announced rather than conveyed by the icon alone. For a boolean column that label defaults to a localized Yes or No, resolved from the `oriel::tables.boolean_true` and `boolean_false` keys at serialization, so a non-English locale announces the state in its own language.

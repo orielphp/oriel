@@ -1,0 +1,14 @@
+{
+    "type": "infolist",
+    "children": [
+        {
+            "type": "text-entry",
+            "props": {
+                "label": "Body",
+                "value": {
+                    "html": "<h2 class=\"oriel-align-center\">Kickoff</h2><p>Ship <strong>early</strong>.</p>"
+                }
+            }
+        }
+    ]
+}

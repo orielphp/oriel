@@ -37,6 +37,7 @@ use Oriel\Oriel\Schema\Components\Fields\KeyValue;
 use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
 use Oriel\Oriel\Schema\Components\Fields\Radio;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Components\Fields\RuleBuilder;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
@@ -749,6 +750,32 @@ function fixtureBuilders(): array
             ->fileAttachmentsUsing('/projects/1/markdown/attachments')
             ->fileAttachmentsAcceptedFileTypes(['image/png', 'image/jpeg'])
             ->fileAttachmentsMaxSize(2048),
+        // ADR-0057. The default toolbar carries `table`, which is v5's default too,
+        // so even the minimal fixture ships the eleven floating cell-operation
+        // labels: the floating toolbar exists whenever a table can.
+        'nodes/rich-editor.json' => fn (): Component => RichEditor::make('body')
+            ->label('Body')
+            ->helperText('Formatting is supported.')
+            ->placeholder('Write something…'),
+        'nodes/rich-editor-attachments.json' => fn (): Component => RichEditor::make('body')
+            ->label('Body')
+            ->toolbarButtons([
+                ['bold', 'italic', 'link'],
+                ['h2', 'blockquote', 'codeBlock'],
+                ['table', 'attachFiles'],
+            ])
+            ->fileAttachmentsUsing('/projects/1/rich/attachments')
+            ->fileAttachmentsAcceptedFileTypes(['image/png', 'image/jpeg'])
+            ->fileAttachmentsMaxSize(2048),
+        // ADR-0057 D5, and this fixture is itself a security assertion rather than
+        // only a shape: the record's body carries a <script> and the fixture does
+        // not, because html() sanitizes at serialization. A fixture that started
+        // passing with the script present would be the regression.
+        'nodes/text-entry-html.json' => fn (): Component => Infolist::make()
+            ->record(['body' => '<h2 class="oriel-align-center">Kickoff</h2><p>Ship <strong>early</strong>.</p><script>alert(1)</script>'])
+            ->schema([
+                TextEntry::make('body')->label('Body')->html(),
+            ]),
         'nodes/textarea.json' => fn (): Component => Textarea::make('message')
             ->label('Message')
             ->helperText('A few sentences is plenty.')

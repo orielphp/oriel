@@ -33,6 +33,7 @@ trait HasTextDisplay
     use FormatsDateTimeState;
     use FormatsNumericState;
     use HasTextIcon;
+    use RendersHtmlState;
     use StylesDisplayText;
     use TruncatesDisplayText;
 
@@ -44,10 +45,33 @@ trait HasTextDisplay
      */
     protected function textDisplayProps(): array
     {
+        // Checked here rather than in a setter because the conflicting call may
+        // come after html(), and here is the one point both surfaces pass through
+        // exactly once per serialization, with or without any rows.
+        $this->guardHtmlCombinations();
+
         return $this->textStyleProps()
             + $this->truncationProps()
             + $this->textIconProps()
             + $this->copyDisplayProps();
+    }
+
+    /**
+     * The wire value. Rich content takes the ADR-0053 markup key and nothing else;
+     * everything else is the shared scalar-or-decorated rule (ADR-0024 D2).
+     *
+     * This override lands on TextColumn and TextEntry through the trait rather
+     * than on each of them, which is the whole point of this concern: an html()
+     * that worked on one surface and not the other is exactly the fork
+     * TextColumnEntryParityTest exists to prevent.
+     */
+    public function serializeCell(mixed $value, mixed $record = null): mixed
+    {
+        if (! $this->isHtml()) {
+            return parent::serializeCell($value, $record);
+        }
+
+        return $this->htmlCell($value, $record);
     }
 
     /**
