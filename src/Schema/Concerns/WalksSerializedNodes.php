@@ -40,6 +40,32 @@ trait WalksSerializedNodes
     }
 
     /**
+     * Every node carrying the given prop, as `[type, props]` pairs in document
+     * order. The type comes back with the props because the guards that use
+     * this name the offending node in their message, and a prop can appear on
+     * more than one type (ADR-0059: both `stat` and `chart` carry a poll).
+     *
+     * @param  array<string, mixed>  $node
+     * @return list<array{type: string, props: array<string, mixed>}>
+     */
+    protected static function nodesCarrying(array $node, string $prop): array
+    {
+        $found = [];
+        $props = is_array($node['props'] ?? null) ? $node['props'] : [];
+
+        if (array_key_exists($prop, $props)) {
+            $type = $node['type'] ?? null;
+            $found[] = ['type' => is_string($type) ? $type : '', 'props' => $props];
+        }
+
+        foreach (self::childNodes($node) as $child) {
+            $found = [...$found, ...self::nodesCarrying($child, $prop)];
+        }
+
+        return $found;
+    }
+
+    /**
      * A node's serialized children and named-slot contents as one list.
      *
      * @param  array<string, mixed>  $node

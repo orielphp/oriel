@@ -1,0 +1,49 @@
+{
+    "type": "grid",
+    "props": {
+        "columns": 3
+    },
+    "children": [
+        {
+            "type": "stat",
+            "props": {
+                "label": "Open projects",
+                "value": 42,
+                "description": "7% more than last month",
+                "descriptionIcon": "trending-up",
+                "descriptionColor": "success",
+                "chart": [
+                    31,
+                    34,
+                    33,
+                    38,
+                    39,
+                    42
+                ],
+                "chartColor": "success",
+                "color": "success",
+                "url": "/projects?status=active"
+            }
+        },
+        {
+            "type": "stat",
+            "props": {
+                "label": "Overdue tasks",
+                "value": 6,
+                "description": "Down from 11",
+                "descriptionIcon": "trending-down",
+                "descriptionIconPosition": "before",
+                "color": "danger",
+                "icon": "circle-alert",
+                "iconColor": "danger"
+            }
+        },
+        {
+            "type": "stat",
+            "props": {
+                "label": "Budget committed",
+                "value": "$184,500"
+            }
+        }
+    ]
+}
