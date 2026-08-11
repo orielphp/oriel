@@ -119,6 +119,20 @@ TagsInput::make('skills')
     ->disabled()
 ```
 
+
+## Storing tags as a delimited string
+
+Oriel does not offer Filament's `separator()`, and this is a decision rather than a gap.
+
+In Filament the tags are joined into one string on the way out and split again on the way in, both inside Livewire's own hydration cycle. Oriel has no equivalent step: the array the field holds is exactly what your controller receives, with nothing in between to transform it. Adding `separator()` would mean inventing a client-side transformation layer for one option.
+
+The array is the canonical shape, and joining it is one line in your own code:
+
+```php
+// In your FormRequest or controller.
+$project->update(['skills' => implode(',', $request->validated('skills'))]);
+```
+
 Design rationale: [ADR-0027 Form field wave](../adr/0027-form-field-wave.md) and [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md).
 
 Related pages: [Forms getting started](01-getting-started.md), [Validation](07-validation.md), [Checkbox list](10-checkbox-list.md), [Key value](12-key-value.md).

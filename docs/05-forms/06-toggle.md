@@ -35,6 +35,37 @@ Toggle::make('subscribe')
     ->helperText('You can turn this off at any time.')
 ```
 
+
+## Showing an icon in the switch
+
+`onIcon()` and `offIcon()` put an icon inside the switch, one per state, named from the icon registry.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Toggle;
+
+Toggle::make('published')
+    ->label('Published')
+    ->onIcon('check')
+    ->offIcon('circle-x')
+```
+
+The icons are decorative and hidden from assistive technology. The switch already announces whether it is on, so an icon that announced it too would say the state twice.
+
+## Colouring the switch
+
+`onColor()` and `offColor()` set the track colour per state, from the shared colour vocabulary (`primary`, `danger`, `success`, `warning`, `info`, `gray`). The defaults are `primary` when on and `gray` when off.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Toggle;
+
+Toggle::make('published')
+    ->label('Published')
+    ->onColor('success')
+    ->offColor('danger')
+```
+
+Both options work the same way on a [ToggleColumn](../10-tables/02-columns.md) in a table, because they are one shared capability rather than two.
+
 Design rationale: [ADR-0006 Choice fields](../adr/0006-choice-fields.md).
 
 Related pages: [Checkbox](05-checkbox.md), [Validation](07-validation.md), [Forms getting started](01-getting-started.md).

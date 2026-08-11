@@ -128,3 +128,13 @@ The reasoning is one sentence, and it is why the change widens nothing: a relati
 The harm was the SILENCE. A writer typing `[docs](/docs/getting-started)` got `<a rel="noopener noreferrer">docs</a>` back, element intact and `href` gone, so an in-app link rendered as ordinary text with nothing anywhere saying why. That is the failure mode the doctrine names, and it is the observed property the regression test asserts rather than an adjacent one (rule 11).
 
 Two tests, red-first against the shipped behaviour: the relative case renders its `href` and `src`, and the `javascript:` case still loses its protocol. The second is the positive control the doctrine requires in the other direction, since a change that allows the scheme-less case has to be shown not to have widened the scheme-bearing one. The full hostile matrix passed unchanged, which is the evidence the two axes really are separate.
+
+## Amendment (2026-08-11): the length refusal read ADR-0005 too widely
+
+This record refused `length()`/`minLength()`/`maxLength()` on the grounds that "no Oriel field carries validation rules on the wire (ADR-0005)". The premise is right; the conclusion covered more than the premise supports, and ADR-0060 corrects it.
+
+v5's `maxLength()` does **two** separate things: it writes a `maxlength` attribute onto the control, and it registers a Laravel `max:` rule. Only the second is a validation rule. The first is an input constraint the browser enforces while typing, and Oriel had been shipping exactly that shape since ADR-0027 D4 — `DatePicker::minDate()`/`maxDate()` become HTML `min`/`max` attributes while the FormRequest stays the authority. So the rule being cited already had a live exception in the codebase when this refusal was written.
+
+`maxLength()` and `minLength()` therefore ship on all four of v5's length consumers, including this editor, through the shared `CanBeLengthConstrained`. **`length($n)` stays refused, and now for a reason that survives the distinction**: it registers `size:`/`digits:` and writes no attribute at all, so it is a validation rule wearing a tuner's name and there is nothing of it a wire can carry.
+
+The generalisable part is not about length. It is the fourth time a claim about ORIEL'S OWN code, taken from a record's summary rather than from the code, has turned out false — after three bundle sizings — and the first that was not a sizing. A record's prose outlives the code it describes.

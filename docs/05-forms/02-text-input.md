@@ -103,6 +103,66 @@ TextInput::make('email')
     ->disabled()
 ```
 
+
+## Adding a prefix or a suffix
+
+`prefix()` and `suffix()` put text on either side of the field, such as a currency symbol or a unit. `prefixIcon()` and `suffixIcon()` do the same with an icon from the icon registry, and `prefixIconColor()` / `suffixIconColor()` colour it from the shared vocabulary.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+TextInput::make('budget')
+    ->label('Budget')
+    ->prefix('$')
+    ->suffix('USD')
+    ->prefixIcon('hash')
+    ->prefixIconColor('info')
+```
+
+Affix text is content, so it is read out normally. Affix icons are decorative and hidden from assistive technology: the field already has a label, and an announced icon would give it a second name.
+
+The same options are available on the [select](04-select.md), the [tags input](11-tags-input.md), the [date picker](08-date-picker.md), the [date-time picker](17-date-time-picker.md), the [time picker](18-time-picker.md), the [colour picker](19-color-picker.md), and the infolist text entry, because they are one shared capability rather than seven copies.
+
+## Limiting the length
+
+`maxLength()` and `minLength()` set the browser's `maxlength` and `minlength` attributes.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+TextInput::make('name')
+    ->label('Name')
+    ->maxLength(80)
+```
+
+These constrain typing; they are not validation. Your FormRequest remains the authority on what the server accepts. Filament's `length()` has no equivalent here, because it adds a rule and writes no attribute at all, so there is nothing of it for a wire to carry.
+
+## Choosing the input type and keyboard
+
+`inputType()` sets the input's `type` attribute, from `text`, `number`, `email`, `url`, `tel` and `password`. `inputMode()` asks a touch keyboard for a particular layout, and `step()` sets the granularity of a numeric input.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+TextInput::make('price')
+    ->label('Price')
+    ->inputType('number')
+    ->inputMode('decimal')
+    ->step('0.01')
+```
+
+It is `inputType()` rather than Filament's `type()` because `type` already names the node's own kind in the wire protocol, the same reason a chart takes `chartType()`.
+
+Filament's `email()`, `numeric()`, `url()`, `tel()` and `password()` shorthands are deliberately absent. Each of them also registers a validation rule, and `numeric()` goes further and changes the PHP type of the submitted value. Declare those in your FormRequest, where you can see them, and set the attribute here.
+
+## Input masks
+
+There is no `mask()`, and there will not be one.
+
+Filament's mask is an Alpine.js directive: the server writes an `x-mask` attribute and a JavaScript plugin rewrites the value as the user types. Oriel has no such behaviour layer, and the consequence is the part worth knowing. Filament's own documentation states that "Alpine.js will send the entire masked value to the server", which is why it also offers a separate `stripCharacters()` you have to remember to call. A masked field submits what it displays.
+
+If you need a formatted value, format it where you can test it: accept the plain value here and normalise it in your FormRequest.
+
 Design rationale: [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md).
 
 Related pages: [Textarea](03-textarea.md), [Validation](07-validation.md), [Forms getting started](01-getting-started.md).

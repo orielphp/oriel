@@ -38,6 +38,21 @@ Checkbox::make('terms')
 
 If you want a switch style control instead of a box, use a [toggle](06-toggle.md), which stores the same boolean value.
 
+
+## Placing the label
+
+By default the label sits beside the box, which is what Filament does too. `inline(false)` stacks it above instead, which reads better when the label is a long sentence.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Checkbox;
+
+Checkbox::make('terms')
+    ->label('I have read the terms of service and accept them')
+    ->inline(false)
+```
+
+There is no `accepted()`. Filament's is a validation rule rather than a presentation option, so it belongs in your FormRequest as `'terms' => 'accepted'`. See [Validation](07-validation.md).
+
 Design rationale: [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md).
 
 Related pages: [Toggle](06-toggle.md), [Validation](07-validation.md), [Forms getting started](01-getting-started.md).

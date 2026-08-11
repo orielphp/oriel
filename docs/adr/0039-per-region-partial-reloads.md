@@ -94,6 +94,8 @@ The errors bag was a real pre-existing defect, found by auditing rather than by 
 
 Regions are content, not a perceived-performance feature, so the first paint is complete and a region reload is purely an optimisation for later interactions. `Inertia::defer()` per region is verified to work and is left as a possible later opt-in; adopting it now would make every region-bearing page a two-request page and demand a skeleton contract per region.
 
+**MERGED 2026-08-11 (ADR-0060 Part 0c).** This deferral and ADR-0059's separately filed "widget-level lazy loading" are now ONE filed item, **deferred region loading**, carried in ADR-0059's "Filed, not built" list. They were always the same decision approached from two ends: v5 defers per WIDGET (`CanBeLazy`, `$isLazy = true` by default), this record defers per REGION, and in Oriel a widget is a node inside a region, so there is exactly one unit that can be deferred and it is the one named here. Keeping them apart carried a real hazard rather than just duplication — taking the widget half on its own would have meant inventing a second deferral mechanism beside this one. The election is unchanged in substance: it is built when a real page's first paint asks for it, and the per-region skeleton contract named above is still what it costs.
+
 ### R5: `Effect::refresh($region)` ships, on a consumer that was built to fail without it
 
 Parked twice (ADR-0018 D5, ADR-0021 D6) on reasoning that held while every effect arrived on a visit carrying fresh props. What changed is not the effects channel but the substrate: an ADR-0033 cell edit does not navigate at all, so nothing outside the edited cell refreshes, and a region is the first thing narrow enough to refresh cheaply.

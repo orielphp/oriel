@@ -1,0 +1,145 @@
+# ADR-0060: Field tuner breadth
+
+Status: accepted (2026-08-11)
+
+## Context
+
+The depth election's bundle 7, and the one it described as having "the best rows-per-session ratio in the remainder": about seven `partial` rows in `Forms: fields`, each a tuner on a leaf field that already ships. The election's premise was that they all sit on the seam ADR-0049 ran, so a tuner lands once in a shared concern and every carrying surface acquires it together.
+
+Filament was re-verified live at **v5.7.6** (`e220b31a3eb29e6e2ce2f19d86e94be10bdc5703`), confirmed current stable through the releases API. That is the same commit ADR-0058 and ADR-0059 cite, so nothing decayed since; every claim below was still re-read from source rather than inherited, and three of them came out differently from the record that motivated them.
+
+## The cluster, reconciled
+
+The seven rows this session read as bundle 7 are exactly the seven the election named: TextInput, Textarea, Checkbox, Toggle, CheckboxList, TagsInput, KeyValue. **This is the first bundle in the sequence whose scope reconciled with no correction at all**, which is worth recording precisely because the previous three did not.
+
+Five differences between the rows and the election's phrasing are worth naming, and two of them changed what got built:
+
+1. **`inline()` is an opt-OUT, not an opt-in.** v5 declares `protected bool | Closure $isInline = true` (`CanBeInline.php:9`) and neither Checkbox nor Toggle overrides it, so label-beside-control is already both frameworks' default — Oriel's checkbox adapter has rendered `orientation="horizontal"` since ADR-0006. What was missing was `inline(false)`.
+2. **Toggle's icons and colours are not a field tuner.** They are shared with `ToggleColumn` in v5 and in Oriel. See D2.
+3. **The Checkbox row names `accepted()`**, which the election does not. It is a bare Laravel validation rule, so it is an ADR-0005 refusal rather than a gap.
+4. **KeyValue has a fourth lock**, `editableValues()`, which neither the row nor the election names. Shipped anyway: it is the exact sibling of `editableKeys()` on the same v5 trait.
+5. **The TagsInput row named two v5 methods where the class carries six.** `splitKeys()`, `tagPrefix()`/`tagSuffix()`, `color()` and v5's tag `reorderable()` were invisible to the inventory. They are now recorded as unbuilt, which is why that row alone stays `partial`.
+
+## Checkpoint verdicts
+
+Two rounds, protocol v3. Every decision was elected as recommended.
+
+### D1a — the mask
+
+**Elected: (c), the HTML subset ships and the mask proper is refused with the seam named.**
+
+The research came back with the mask reported INERT — no `@alpinejs/mask` dependency, no mask plugin registered, no occurrence in any built bundle — and **that finding was refuted on re-verification**, which is the standing rule about negative claims earning its keep in a single session. The refutation is that Filament does not ship the runtime because it does not have to: Livewire's own Alpine bundle registers `directive("mask")`, verified against `anchor`, `collapse`, `intersect`, `navigate`, `resize`, `sort` and `trap` in the same file. The first two positive controls tried were themselves broken (the `dist/` tree in a source checkout is not the built runtime), which is what a positive control is for.
+
+So the mask is live, and it lives exactly where rule 10 says to look: a JS behaviour layer that Filament writes an attribute for (`TextInput.php:370`) and someone else executes. Oriel has no such layer.
+
+**What decided it was not the seam but the value.** v5's own documentation states the consequence: "Alpine.js will send the entire masked value to the server, so you may need to strip certain characters from the state before validating" (`packages/forms/docs/02-text-input.md:306`). `mask()` and `stripCharacters()` are unlinked — nothing inside `mask()` reaches the other — so a masked field submits its DISPLAY string and the author is expected to remember a second, separate call to clean it. Porting that means importing a value contract this project would then have to defend on every field that used it.
+
+Option (a), a bounded mask vocabulary Oriel implements, was refused on the same ground plus a second: v5's dynamic half is `RawJs`, and executable source on a JSON wire is the script-injection channel ADR-0059 already refused for `Chart::options()`.
+
+What ships instead is the part of that row that was never a behaviour layer: `maxLength()`, `minLength()`, `inputMode()`, `step()` and `inputType()`. Each is a plain HTML attribute the browser already honours, and none changes the submitted value's shape.
+
+### D1b — `separator()`
+
+**Elected: (b), refused, and the array stays canonical.**
+
+ADR-0027 D7 deferred this. It is now refused, with a reason rather than a deferral. In v5 the join and split are pure PHP — `implode()` in `dehydrateStateUsing` (`TagsInput.php:67-73`), explode in `hydrateTags()` (`:80-92`), with the Alpine layer only ever seeing an array — but they happen inside Livewire's dehydration cycle. **Oriel has no dehydration step at all**: `OrielForm` posts `form.data` verbatim, so the array the field holds is exactly what the controller receives.
+
+Shipping `separator()` would therefore mean inventing a client-side transformation layer for one option, and every future field-level transform would then ride it. The application's own FormRequest is one `implode()` away, and the docs say so.
+
+This is the same shape as D1a: the tuner is cheap in v5 because v5 owns a stage Oriel does not have.
+
+### D2 — the shared placement
+
+**Elected: follow v5's own trait boundaries exactly.**
+
+The election calls this bundle "field tuner breadth", and two of its seven rows are not field tuners:
+
+- **`HasToggleAppearance`** serves `Toggle` AND `ToggleColumn`. v5 splits it across `HasToggleIcons` and `HasToggleColors` and uses both on both classes; `ToggleColumn.php:45-47` reads `getOffIcon()`/`getOnIcon()` exactly as `Toggle.php:44-46` does. Oriel ships both surfaces, so filing it under the form field alone would have been the per-surface fork ADR-0049 exists to prevent. The two v5 traits are one concern here, because they have identical consumers and are always configured together; ADR-0016's grouping rule follows the capability, not the upstream file count.
+- **`HasAffixes`** is wider still: six v5 declarations spanning `TextInput`, `TagsInput`, `Select`, `DateTimePicker` (and so `DatePicker` and `TimePicker`), `ColorPicker`, and `TextEntry` — an infolist entry rather than a field. It is filed in the parity document as a TextInput tuner, which is a third of the truth. It lives under `Schema/Concerns/` rather than the fields' own concern directory precisely because one consumer is not a field.
+
+`CanBeLengthConstrained` cost nothing to place correctly: v5 uses it on `TextInput`, `Textarea`, `MarkdownEditor` and `RichEditor`, and all four Oriel equivalents already extend `TextField`, so the concern lands once on the base and the consumer set matches without anyone enumerating it.
+
+Two concerns emit through a props method (`toggleAppearanceProps()`, `affixProps()`) rather than the `prop()` helper, because their consumers assemble differently: a Component resolves a props bag while a Column hand-builds its array in `toArray()`. That is the shape `displayPresentationProps()` already uses, and it is what lets one concern serve both without either surface knowing about the other.
+
+**The enforcement is reflective**, following `TextColumnEntryParityTest`: the tests derive each shared API from the concern and assert every consumer exposes all of it, so a tuner added to one surface fails without anyone remembering to extend a fixture. Each reach assertion ships beside a **negative control** — the affix surface must be absent from the textarea and the boolean fields — because a concern simply dumped on the base class would satisfy the reach test and nothing else.
+
+### D3 — the reactive interplay
+
+**Elected: serialization-time closures only; no tuner contributes to the reactive marker.**
+
+Every tuner accepts a Closure, resolved at serialization through the ADR-0017 path exactly as `Stat`'s closures are (ADR-0059 D5). None is handed form state, so adding `prefixIcon()` to a field can never make a static form start advertising the ADR-0048 re-evaluation endpoint.
+
+Two of the four concerns get this structurally rather than by discipline: `HasAffixes` and `HasToggleAppearance` store their closures in their own properties rather than in `$this->props`, and `Component::needsReactivity()` scans `$this->props`, so they are invisible to the marker by construction.
+
+**The test that pins this failed on its own positive control first**, and the failure is the useful part. `Form::needsReactivity()` asks only about the form's OWN props; the form-level entry point is `needsReactiveEvaluation()`. Asserting `false` against the wrong method would have passed vacuously and pinned nothing, which is precisely what the positive control exists to catch.
+
+### D4 — the rule-10 table, and the ADR-0056 correction
+
+**Elected: length ships as HTML attributes, and ADR-0056 is corrected in a dated amendment.**
+
+ADR-0056 refused the length family on `MarkdownEditor`, citing ADR-0005: "no Oriel field carries validation rules on the wire". The premise is right and the conclusion read it too widely. `DatePicker::minDate()`/`maxDate()` have shipped since ADR-0027 D4 as precisely this shape — an author-set bound that becomes an HTML `min`/`max` attribute while the FormRequest stays the authority — so the rule being cited already had an exception in the codebase before the refusal was written.
+
+**This is the fourth time a claim about Oriel's own code, taken from a record's summary rather than from the code, has been found false**, after the bundle 2, 5 and 6 sizings. Unlike those three it is not a sizing error, which makes it the more useful instance: the pattern is not "the roadmap mis-estimates", it is "a record's prose outlives the code it describes".
+
+v5's `length($n)` **is** refused, and consistently: it registers `size:`/`digits:` and writes no attribute at all, so it is a validation rule wearing a tuner's name and there is nothing of it this wire can carry.
+
+### D5 — demos and fixtures
+
+**Elected: extend the two existing pages; six fixtures pre-flagged by name.**
+
+Every cluster field already had a demo home across the contact form and the profile form, so no new route was needed. Six additive fixtures: `text-input-affixes`, `textarea-autosize`, `checkbox-inline`, `toggle-icons`, `checkbox-list-searchable`, `key-value-locked`. `contact-form.json` and `profile-form.json` stay byte-frozen, per ADR-0027 D10's additive posture.
+
+### D6 — the mutation seam
+
+**Elected: `bulkToggleable()` scoped to the filtered subset, asserted at the submitted value.**
+
+With masks and `separator()` both refused, the most behaviour-bearing tuner left is CheckboxList's select-all, and it is behaviour-bearing in exactly rule 9's shape. v5's `toggleAllCheckboxes()` iterates `visibleCheckboxListOptions`, not every option, and skips a disabled box. So select-all under an active search selects exactly what the reader can see, and leaves an already-selected option that the filter has hidden alone.
+
+An implementation that took every option instead looks identical until someone searches first, and then submits values the reader never saw. Presence assertions, axe, and a "the checkbox is checked" assertion all pass on it. The submitted array does not.
+
+## Where Oriel goes past v5
+
+- **A locked KeyValue key is `readonly`, not `disabled`.** v5 disables it, which removes it from the tab order, so a keyboard reader traversing a locked map would skip every key and hear a column of values with nothing naming them. `readonly` refuses the edit just as firmly and keeps the key focusable and announced.
+- **The toggle colour vocabulary is bounded.** v5 hands any string to `ColorManager::getComponentClasses()`, which emits a bare `fi-color-<name>` and no custom properties at all when the name is unregistered (`ColorManager.php:131-136`), so an unregistered colour is a silent visual no-op. Here an unknown name warns in development and falls back.
+- **Both CheckboxList affordances are refused at construction on a list with no options.** v5 draws a search box that filters nothing and a select-all that selects nothing.
+- **Autosize needs no JavaScript.** v5 uses a `ResizeObserver` plus `scrollHeight` arithmetic; the CSS `field-sizing` property does the same job with no observer and no layout read, and degrades to the `rows()` height rather than to something broken.
+
+## Inert or broken v5 controls, not reproduced
+
+Three, each verified with a positive control. The streak stood at twenty-five after ADR-0059 reported the widgets package clean.
+
+1. **`Toggle::hasOnIcon()` / `hasOffIcon()`** (`HasToggleIcons.php:39-47`). A repository-wide search finds no consumer for either — their own declarations are the only hits — while `getOnIcon()` has four call sites across the field and the column.
+2. **`Textarea::cols()`.** v5 writes a real `cols` attribute (`Textarea.php:92`), and its own shipped stylesheet applies `w-full` to every textarea inside `.fi-fo-textarea` unconditionally (`textarea.css:5`), so the attribute can never affect the rendered width. This is the subtler category: the attribute reaches the DOM, and its declared purpose is what is dead.
+3. **Five `CanBeSearchable` members `CheckboxList` inherits and never reads**: `getNoOptionsMessage`, `getSearchingMessage`, `shouldSearchLabels`, `shouldSearchValues`, `getSearchableOptionFields` — against the consumed `getSearchPrompt()` (`CheckboxList.php:531`) and `getNoSearchResultsMessage()` (`:635`) as positive controls. Same shape as ADR-0049 D7's finding that v5's `DatePicker` carries five dead time methods.
+
+## Consequences
+
+- The dashboard moves from 123 full / 31 partial to **129 full / 25 partial** over an unchanged 194 rows: no row was added, so the movement is a pure status shift. Six of the seven cluster rows reach `full`.
+- `Forms: fields` stops being the domain dominated by `partial`, which is what the closing summary had named as the first thing standing between here and 1.0.
+- Four new shared concerns exist, two of which cross the field boundary. The reflective tests that guard them cover tuners nobody has written yet, which is the durable output rather than any individual tuner.
+- **`TagsInput` alone stays `partial`**, and its row now names four v5 methods the inventory had never recorded, so the residue is visible rather than implied.
+
+## Rejected
+
+- **`mask()` and `RawJs` dynamic masks** (D1a), with the seam named.
+- **`separator()`** (D1b), reversing ADR-0027 D7's deferral into a refusal with a reason.
+- **v5's `length()`**, `accepted()`, `declined()`, and the `email()`/`numeric()`/`url()`/`tel()`/`password()` sugar: every one is a validation rule under ADR-0005, and `numeric()` also changes the submitted value's PHP type.
+- **`Textarea::cols()`**, inert in v5's own theme.
+- **`inlinePrefix()`/`inlineSuffix()`**: they choose between two of v5's own CSS compositions, and Oriel draws one, so the setter would be a flag with one live state. Reaching v5's inline rendering would mean vendoring shadcn-vue's `input-group` and threading it through eight surfaces, which is its own decision rather than a rider on this one.
+- **`prefixAction()`/`suffixAction()`**: a real button in the affix slot is an Action, with its own dispatch, authorization and modal surface, which Oriel already models as an Action node rather than as chrome on a field.
+
+## References
+
+Filament v5.7.6, verified from source on 2026-08-11:
+
+- `packages/forms/src/Components/Concerns/HasAffixes.php`, and the six classes that use it.
+- `packages/forms/src/Components/Concerns/CanBeInline.php:9` (`$isInline = true`).
+- `packages/forms/src/Components/Concerns/HasToggleIcons.php:29-47`, `HasToggleColors.php`, `Toggle.php:43-46`, `tables/src/Columns/ToggleColumn.php:45-47`.
+- `packages/forms/src/Components/TextInput.php:370` (`x-mask`), `packages/forms/docs/02-text-input.md:306` (the submitted value).
+- `packages/forms/src/Components/TagsInput.php:67-92`, `:124` (`separator()` defaulting to `,`).
+- `packages/forms/src/Components/Concerns/CanBeSearchable.php:89,94`; `CheckboxList.php:531,635`; `resources/js/components/checkbox-list.js` (`toggleAllCheckboxes`, `updateVisibleCheckboxListOptions`).
+- `packages/forms/src/Components/Textarea.php:92`, `resources/css/components/textarea.css:5`.
+- `packages/support/src/Colors/ColorManager.php:104-136`.
+- Livewire's bundled Alpine (`vendor/livewire/livewire/dist/livewire.min.js`), which registers `directive("mask")`.
+
+Builds on ADR-0002 (canonical minimisation), ADR-0005 (the FormRequest as validation authority), ADR-0016 (concern grouping), ADR-0017 (serialization-time closures), ADR-0024 (the curated icon registry), ADR-0027 (the field contract, and the D6/D7/D8 deferrals this closes or converts), ADR-0048 (the reactive marker), ADR-0049 (the shared-concern seam and its reflective enforcement), and ADR-0056 (corrected here).
