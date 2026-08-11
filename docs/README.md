@@ -14,6 +14,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Relation managers](18-relation-managers.md)
 - [Infolists](17-infolists.md)
 - [Global search](19-global-search.md)
+- [Widgets](20-widgets.md)
 
 ## Components
 
