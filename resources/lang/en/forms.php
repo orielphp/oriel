@@ -29,6 +29,18 @@ return [
     'key_value_reorder' => 'Reorder row',
     'key_value_duplicate' => 'Keys must be unique.',
 
+    // ADR-0060, and only TWO keys rather than four. v5's own
+    // filament-forms::components.checkbox_list block declares nothing but these
+    // two action labels, because its search chrome falls back to the SELECT's
+    // keys: getSearchPrompt() and getNoSearchResultsMessage() resolve
+    // `components.select.search_prompt` and
+    // `components.select.no_search_results_message`
+    // (`packages/forms/src/Components/Concerns/CanBeSearchable.php:89,94`). The
+    // searchable checkbox list therefore reuses `select_search_prompt` and
+    // `select_no_results` here, exactly as v5 reuses its own.
+    'checkbox_list_select_all' => 'Select all',
+    'checkbox_list_deselect_all' => 'Deselect all',
+
     'builder_add' => 'Add block',
     'builder_add_first' => 'No blocks yet.',
     'builder_item_position' => 'Block :position',

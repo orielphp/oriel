@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
+use Oriel\Oriel\Schema\Concerns\HasAffixes;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 use Oriel\Oriel\Schema\Support\OptionList;
 
@@ -29,6 +30,7 @@ use Oriel\Oriel\Schema\Support\OptionList;
  */
 final class Select extends Field
 {
+    use HasAffixes;
     use HasPlaceholder;
     use NormalizesOptions;
 
@@ -541,7 +543,7 @@ final class Select extends Field
             $props['editOption'] = $editOption;
         }
 
-        return $props;
+        return $props + $this->affixProps();
     }
 
     private function fieldName(): string

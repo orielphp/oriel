@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeInline;
 
 /**
  * Base for the boolean field builders (checkbox and toggle). They are
@@ -14,6 +15,8 @@ use Closure;
  */
 abstract class BooleanField extends Field
 {
+    use CanBeInline;
+
     public function default(bool|Closure $default = true): static
     {
         return $this->propUnlessResolved('default', $default, false);

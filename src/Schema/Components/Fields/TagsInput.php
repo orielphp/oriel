@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
+use Oriel\Oriel\Schema\Concerns\HasAffixes;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 
 /**
@@ -19,6 +20,7 @@ use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
  */
 final class TagsInput extends Field
 {
+    use HasAffixes;
     use HasPlaceholder;
 
     /**
@@ -95,6 +97,6 @@ final class TagsInput extends Field
 
         $props['translations'] = $translations;
 
-        return $props;
+        return $props + $this->affixProps();
     }
 }

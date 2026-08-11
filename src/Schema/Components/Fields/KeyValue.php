@@ -75,6 +75,51 @@ final class KeyValue extends Field
         return $this->propUnlessResolved('reorderable', $reorderable, false);
     }
 
+    /**
+     * Whether the reader may rename an existing key (Filament's
+     * `editableKeys()`). Locking the keys turns the field into a fixed form over
+     * a known shape — a settings map whose keys the application owns — while
+     * leaving every value writable.
+     *
+     * v5 renders the locked key as a `disabled` input (`KeyValue.php`, the
+     * `editableKeys` branch). Oriel renders it `readonly` instead, and the
+     * difference is not cosmetic: a disabled input is removed from the tab order,
+     * so a keyboard reader traversing a locked map would skip every key and hear
+     * only a column of values with nothing naming them. `readonly` keeps the
+     * field focusable and announced, and refuses the edit just as firmly.
+     *
+     * All four locks default to permitted and are omitted at that default per
+     * ADR-0002 canonical form, matching v5's own `true` defaults.
+     */
+    public function editableKeys(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('editableKeys', $condition, true);
+    }
+
+    /**
+     * Whether the reader may edit a value (Filament's `editableValues()`).
+     *
+     * NOT NAMED BY THE PARITY ROW OR THE ELECTION, and shipped anyway: it is the
+     * exact sibling of `editableKeys()` on the same v5 trait, and shipping one
+     * without the other would leave the pair asymmetric for no reason.
+     */
+    public function editableValues(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('editableValues', $condition, true);
+    }
+
+    /** Whether the add-row button is offered at all (Filament's `addable()`). */
+    public function addable(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('addable', $condition, true);
+    }
+
+    /** Whether a row may be removed (Filament's `deletable()`). */
+    public function deletable(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('deletable', $condition, true);
+    }
+
     protected function type(): string
     {
         return 'key-value';
@@ -94,7 +139,17 @@ final class KeyValue extends Field
 
         $props['keyLabel'] ??= $this->chrome('forms.key_value_key');
         $props['valueLabel'] ??= $this->chrome('forms.key_value_value');
-        $props['addActionLabel'] ??= $this->chrome('forms.key_value_add');
+
+        // The add button's label only means something when there is an add
+        // button, so addable(false) takes it off the wire with it — the same
+        // canonical-form rule that drops an icon colour with no icon (ADR-0060)
+        // and a chart colour with no chart (ADR-0059).
+        if (($props['addable'] ?? true) !== false) {
+            $props['addActionLabel'] ??= $this->chrome('forms.key_value_add');
+        } else {
+            unset($props['addActionLabel']);
+        }
+
         $props['translations'] = $this->rowChrome($props);
 
         return $props;
@@ -106,10 +161,18 @@ final class KeyValue extends Field
      */
     private function rowChrome(array $props): array
     {
-        $chrome = [
-            'remove' => $this->chrome('forms.key_value_remove'),
-            'duplicate' => $this->chrome('forms.key_value_duplicate'),
-        ];
+        $chrome = [];
+
+        // Each aria is gated on the affordance it names, so a locked field does
+        // not ship strings for controls it never draws (ADR-0060). The order is
+        // the one the pre-ADR-0060 wire already had, so an untuned field stays
+        // byte identical. The duplicate message is unconditional: a duplicate key
+        // is reachable by editing one as readily as by adding one.
+        if (($props['deletable'] ?? true) !== false) {
+            $chrome['remove'] = $this->chrome('forms.key_value_remove');
+        }
+
+        $chrome['duplicate'] = $this->chrome('forms.key_value_duplicate');
 
         if (($props['reorderable'] ?? false) === true) {
             $chrome['reorder'] = $this->chrome('forms.key_value_reorder');

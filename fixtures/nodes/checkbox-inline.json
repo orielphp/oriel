@@ -1,0 +1,8 @@
+{
+    "type": "checkbox",
+    "props": {
+        "name": "terms",
+        "label": "I have read the unusually long terms of service and accept every one of them",
+        "inline": false
+    }
+}

@@ -1,0 +1,207 @@
+<?php
+
+declare(strict_types=1);
+
+use Oriel\Oriel\Schema\Columns\ToggleColumn;
+use Oriel\Oriel\Schema\Components\Fields\Checkbox;
+use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
+use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
+use Oriel\Oriel\Schema\Components\Fields\KeyValue;
+use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TagsInput;
+use Oriel\Oriel\Schema\Components\Fields\Textarea;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fields\TimePicker;
+use Oriel\Oriel\Schema\Components\Fields\Toggle;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+// ADR-0060, the field tuner breadth: the seven `partial` rows the depth election
+// clustered onto the ADR-0049 shared-concern seam.
+
+// ---------------------------------------------------------------------------
+// The shared placement (D2), enforced reflectively rather than by a hand-kept
+// list, following tests/TextColumnEntryParityTest.php. A tuner added to one
+// consumer and not the others fails here without anyone remembering to extend a
+// fixture, which is the whole reason the concern exists.
+// ---------------------------------------------------------------------------
+
+/** Every class v5 gives the capability to, so the two sets are compared rather than asserted separately. */
+$affixConsumers = [TextInput::class, TagsInput::class, Select::class, DatePicker::class, DateTimePicker::class, TimePicker::class, ColorPicker::class, TextEntry::class];
+
+$lengthConsumers = [TextInput::class, Textarea::class, MarkdownEditor::class, RichEditor::class];
+
+$toggleConsumers = [Toggle::class, ToggleColumn::class];
+
+$inlineConsumers = [Checkbox::class, Toggle::class];
+
+it('exposes the whole affix surface on every consumer v5 gives it to', function () use ($affixConsumers) {
+    $shared = ['prefix', 'suffix', 'prefixIcon', 'suffixIcon', 'prefixIconColor', 'suffixIconColor'];
+
+    foreach ($affixConsumers as $class) {
+        foreach ($shared as $method) {
+            expect(method_exists($class, $method))->toBeTrue("{$class} is missing {$method}()");
+        }
+    }
+});
+
+it('keeps the affix surface OFF the fields v5 does not affix', function () {
+    // The positive control for the assertion above: a shared concern that had
+    // simply been put on the base class would pass the reach test and fail this
+    // one. v5 affixes neither a textarea nor a boolean control.
+    foreach ([Textarea::class, Checkbox::class, Toggle::class, CheckboxList::class, KeyValue::class] as $class) {
+        expect(method_exists($class, 'prefixIcon'))->toBeFalse("{$class} should carry no affixes");
+    }
+});
+
+it('exposes the length surface on exactly v5\'s four length consumers', function () use ($lengthConsumers) {
+    foreach ($lengthConsumers as $class) {
+        expect(method_exists($class, 'maxLength'))->toBeTrue("{$class} is missing maxLength()")
+            ->and(method_exists($class, 'minLength'))->toBeTrue("{$class} is missing minLength()");
+    }
+
+    // Not a rule-bearing field, so not a length consumer.
+    expect(method_exists(Select::class, 'maxLength'))->toBeFalse();
+});
+
+it('shares the toggle appearance across the FIELD and the COLUMN, which is the placement the parity row missed', function () use ($toggleConsumers) {
+    foreach ($toggleConsumers as $class) {
+        foreach (['onIcon', 'offIcon', 'onColor', 'offColor'] as $method) {
+            expect(method_exists($class, $method))->toBeTrue("{$class} is missing {$method}()");
+        }
+    }
+});
+
+it('shares inline() across both boolean fields and nothing else', function () use ($inlineConsumers) {
+    foreach ($inlineConsumers as $class) {
+        expect(method_exists($class, 'inline'))->toBeTrue("{$class} is missing inline()");
+    }
+
+    expect(method_exists(TextInput::class, 'inline'))->toBeFalse();
+});
+
+it('declares no getter v5 declares and never reads', function () {
+    // v5's hasOnIcon()/hasOffIcon() have no consumer anywhere in its tree while
+    // getOnIcon() has four. Not reproduced, and pinned so nobody adds them back
+    // for symmetry.
+    foreach ([Toggle::class, ToggleColumn::class] as $class) {
+        expect(method_exists($class, 'hasOnIcon'))->toBeFalse()
+            ->and(method_exists($class, 'hasOffIcon'))->toBeFalse();
+    }
+});
+
+// ---------------------------------------------------------------------------
+// Canonical minimisation: every tuner omits itself at v5's own default.
+// ---------------------------------------------------------------------------
+
+it('omits every tuner at its verified v5 default', function () {
+    expect(TextInput::make('a')->toNode()['props'])->toBe(['name' => 'a'])
+        ->and(Textarea::make('a')->autosize(false)->toNode()['props'])->toBe(['name' => 'a'])
+        ->and(Checkbox::make('a')->inline()->toNode()['props'])->toBe(['name' => 'a'])
+        // v5 resolves getOnColor() ?? 'primary' and getOffColor() ?? 'gray'.
+        ->and(Toggle::make('a')->onColor('primary')->offColor('gray')->toNode()['props'])->toBe(['name' => 'a'])
+        ->and(CheckboxList::make('a')->options(['x' => 'X'])->searchable(false)->bulkToggleable(false)->toNode()['props'])
+        ->toHaveKeys(['name', 'options'])
+        ->and(KeyValue::make('a')->editableKeys()->editableValues()->addable()->deletable()->toNode()['props'])
+        ->not->toHaveKeys(['editableKeys', 'editableValues', 'addable', 'deletable']);
+});
+
+it('drops an affix icon colour that has no icon to colour', function () {
+    expect(TextInput::make('a')->prefixIconColor('danger')->toNode()['props'])->toBe(['name' => 'a'])
+        ->and(TextInput::make('a')->prefixIcon('hash')->prefixIconColor('danger')->toNode()['props'])
+        ->toBe(['name' => 'a', 'prefixIcon' => 'hash', 'prefixIconColor' => 'danger']);
+});
+
+it('drops the add-row label when there is no add row button', function () {
+    expect(KeyValue::make('a')->addable(false)->toNode()['props'])->not->toHaveKey('addActionLabel')
+        ->and(KeyValue::make('a')->toNode()['props'])->toHaveKey('addActionLabel');
+});
+
+it('drops the remove aria when rows cannot be removed', function () {
+    expect(KeyValue::make('a')->deletable(false)->toNode()['props']['translations'])->not->toHaveKey('remove')
+        ->and(KeyValue::make('a')->toNode()['props']['translations'])->toHaveKey('remove');
+});
+
+// ---------------------------------------------------------------------------
+// Construction guards.
+// ---------------------------------------------------------------------------
+
+it('refuses a search box or a select-all over a list with no options', function () {
+    expect(fn () => CheckboxList::make('interests')->searchable()->toNode())
+        ->toThrow(InvalidArgumentException::class, 'no options() to search')
+        ->and(fn () => CheckboxList::make('interests')->bulkToggleable()->toNode())
+        ->toThrow(InvalidArgumentException::class, 'no options() to toggle');
+});
+
+it('refuses a length bound nobody can satisfy', function () {
+    expect(fn () => TextInput::make('a')->maxLength(0))
+        ->toThrow(InvalidArgumentException::class, 'positive character count')
+        ->and(fn () => TextInput::make('a')->minLength(-3))
+        ->toThrow(InvalidArgumentException::class, 'positive character count');
+});
+
+it('refuses an input type or inputmode the renderer has never drawn', function () {
+    expect(fn () => TextInput::make('a')->inputType('color'))
+        ->toThrow(InvalidArgumentException::class, 'Unknown input type "color"')
+        ->and(fn () => TextInput::make('a')->inputMode('shouty'))
+        ->toThrow(InvalidArgumentException::class, 'Unknown inputmode "shouty"')
+        ->and(fn () => TextInput::make('a')->step('soon'))
+        ->toThrow(InvalidArgumentException::class, 'a number or "any"');
+});
+
+// ---------------------------------------------------------------------------
+// D3: no tuner may make a form reactive. A closure here resolves at
+// serialization (ADR-0017), and none of them is handed form state, so adding a
+// prefix icon can never start a static form advertising a reactive endpoint.
+// ---------------------------------------------------------------------------
+
+it('never marks a form reactive through a tuner closure', function () {
+    $form = Form::make('/save')->schema([
+        TextInput::make('budget')->prefix(fn (): string => '$')->maxLength(fn (): int => 20),
+        Toggle::make('live')->onIcon(fn (): string => 'check')->onColor(fn (): string => 'success'),
+        Textarea::make('notes')->autosize(fn (): bool => true),
+        CheckboxList::make('tags')->options(['a' => 'A'])->searchable(fn (): bool => true),
+        KeyValue::make('limits')->editableKeys(fn (): bool => false),
+    ]);
+
+    // needsReactiveEvaluation() is the FORM-level entry point; needsReactivity()
+    // on the form asks only about the form's own props and would pass here
+    // vacuously, which is how the first cut of this test went green while
+    // asserting nothing.
+    expect($form->needsReactiveEvaluation())->toBeFalse();
+
+    // The positive control: the marker still fires for something that really is
+    // reactive, so the assertion above is not passing on a broken detector.
+    expect(Form::make('/save')->schema([
+        TextInput::make('a')->live(),
+        TextInput::make('b')->disabled(fn (callable $get): bool => (bool) $get('a')),
+    ])->needsReactiveEvaluation())->toBeTrue();
+});
+
+it('resolves every tuner closure at serialization', function () {
+    $node = TextInput::make('budget')
+        ->prefix(fn (): string => '$')
+        ->prefixIcon(fn (): string => 'hash')
+        ->maxLength(fn (): int => 20)
+        ->toNode();
+
+    expect($node['props'])->toBe(['name' => 'budget', 'maxLength' => 20, 'prefix' => '$', 'prefixIcon' => 'hash']);
+});
+
+// ---------------------------------------------------------------------------
+// The shared toggle concern really is one implementation, not two copies.
+// ---------------------------------------------------------------------------
+
+it('serializes the same toggle appearance vocabulary on the field and the column', function () {
+    $field = Toggle::make('done')->onIcon('check')->offIcon('circle-x')->onColor('success')->offColor('danger')->toNode()['props'];
+    $column = ToggleColumn::make('done')->onIcon('check')->offIcon('circle-x')->onColor('success')->offColor('danger')->toArray();
+
+    $appearance = ['onIcon' => 'check', 'offIcon' => 'circle-x', 'onColor' => 'success', 'offColor' => 'danger'];
+
+    expect(array_intersect_key($field, $appearance))->toBe($appearance)
+        ->and(array_intersect_key($column, $appearance))->toBe($appearance);
+});

@@ -145,6 +145,25 @@ it('requires point maps for a scatter chart and no labels', function () {
         ->toThrow(InvalidArgumentException::class, 'must hold {x, y} points');
 });
 
+// ADR-0059 amendment (2026-08-11): the data table is VISUALLY opt-in. The
+// default keeps the table in the DOM for assistive technology and takes the
+// visible disclosure away, so the assertable surface is unchanged while the
+// canvas stops being followed by a control most readers never open.
+it('omits the data-table posture at its screen-reader default', function () {
+    expect(Chart::make('P')->chartType('bar')->labels(['a'])->dataset('d', [1])->toNode()['props'])
+        ->not->toHaveKey('dataTable');
+});
+
+it('promotes the data table to a visible disclosure when asked', function () {
+    expect(Chart::make('P')->chartType('bar')->labels(['a'])->dataset('d', [1])->dataTable()->toNode()['props']['dataTable'])
+        ->toBe('visible');
+});
+
+it('removes the data table entirely when refused', function () {
+    expect(Chart::make('P')->chartType('bar')->labels(['a'])->dataset('d', [1])->dataTable(false)->toNode()['props']['dataTable'])
+        ->toBe('none');
+});
+
 it('converts a polling interval to milliseconds on the wire', function () {
     expect(Chart::make('P')->chartType('bar')->labels(['a'])->dataset('d', [1])->pollingInterval('30s')->toNode()['props']['pollingInterval'])
         ->toBe(30000)

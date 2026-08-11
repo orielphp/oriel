@@ -1,0 +1,15 @@
+{
+    "type": "text-input",
+    "props": {
+        "name": "budget",
+        "label": "Budget",
+        "maxLength": 12,
+        "minLength": 2,
+        "inputMode": "decimal",
+        "step": "0.01",
+        "prefix": "$",
+        "suffix": "USD",
+        "prefixIcon": "hash",
+        "prefixIconColor": "info"
+    }
+}

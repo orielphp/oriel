@@ -9,6 +9,7 @@ use DateTimeInterface;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeNative;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasDateTuners;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasTimeTuners;
+use Oriel\Oriel\Schema\Concerns\HasAffixes;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 
 /**
@@ -28,6 +29,7 @@ use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 final class DateTimePicker extends Field
 {
     use CanBeNative;
+    use HasAffixes;
     use HasDateTuners;
     use HasPlaceholder;
     use HasTimeTuners;
@@ -63,5 +65,13 @@ final class DateTimePicker extends Field
     protected function type(): string
     {
         return 'date-time-picker';
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function resolveProps(): array
+    {
+        return parent::resolveProps() + $this->affixProps();
     }
 }

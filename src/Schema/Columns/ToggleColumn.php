@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Columns;
 
 use Oriel\Oriel\Schema\Columns\Concerns\IsEditable;
 use Oriel\Oriel\Schema\Columns\Contracts\Editable;
+use Oriel\Oriel\Schema\Concerns\HasToggleAppearance;
 
 /**
  * An inline boolean switch in a table cell (ADR-0033 C1), Filament v5's
@@ -21,6 +22,7 @@ use Oriel\Oriel\Schema\Columns\Contracts\Editable;
  */
 final class ToggleColumn extends Column implements Editable
 {
+    use HasToggleAppearance;
     use IsEditable;
 
     public string $type {
@@ -40,7 +42,7 @@ final class ToggleColumn extends Column implements Editable
      */
     public function toArray(): array
     {
-        return [...parent::toArray(), ...$this->editableWire()];
+        return [...parent::toArray(), ...$this->editableWire(), ...$this->toggleAppearanceProps()];
     }
 
     /**

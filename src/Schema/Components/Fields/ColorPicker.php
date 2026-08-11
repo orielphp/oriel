@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Concerns\HasAffixes;
 
 /**
  * A colour field (ADR-0049). It renders a text input plus a swatch trigger
@@ -18,6 +19,8 @@ use InvalidArgumentException;
  */
 final class ColorPicker extends Field
 {
+    use HasAffixes;
+
     /** The colour formats the field understands. */
     private const array FORMATS = ['hex', 'hsl', 'rgb', 'rgba'];
 
@@ -86,5 +89,13 @@ final class ColorPicker extends Field
     protected function type(): string
     {
         return 'color-picker';
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function resolveProps(): array
+    {
+        return parent::resolveProps() + $this->affixProps();
     }
 }
