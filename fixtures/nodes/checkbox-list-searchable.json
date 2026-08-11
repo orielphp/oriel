@@ -1,0 +1,30 @@
+{
+    "type": "checkbox-list",
+    "props": {
+        "name": "interests",
+        "label": "Interests",
+        "options": [
+            {
+                "value": "php",
+                "label": "PHP"
+            },
+            {
+                "value": "vue",
+                "label": "Vue"
+            },
+            {
+                "value": "rust",
+                "label": "Rust"
+            }
+        ],
+        "columns": 2,
+        "searchable": true,
+        "bulkToggleable": true,
+        "translations": {
+            "search": "Start typing to search…",
+            "no_search_results": "No results found",
+            "select_all": "Select all",
+            "deselect_all": "Deselect all"
+        }
+    }
+}

@@ -1,0 +1,15 @@
+{
+    "type": "key-value",
+    "props": {
+        "name": "limits",
+        "label": "Limits",
+        "keyLabel": "Setting",
+        "valueLabel": "Value",
+        "editableKeys": false,
+        "addable": false,
+        "deletable": false,
+        "translations": {
+            "duplicate": "Keys must be unique."
+        }
+    }
+}

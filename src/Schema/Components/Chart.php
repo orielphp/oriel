@@ -58,6 +58,12 @@ final class Chart extends Component
 
     protected ?string $maxHeight = null;
 
+    /**
+     * Null is the screen-reader default, so the state is genuinely three-valued
+     * rather than a boolean with an interesting false.
+     */
+    protected ?bool $dataTable = null;
+
     /** @var array<string, mixed> */
     protected array $options = [];
 
@@ -163,6 +169,33 @@ final class Chart extends Component
     }
 
     /**
+     * How the ADR-0059 D6 long description is presented. Three states, and the
+     * DEFAULT is neither of the two this setter reaches: with no call the table
+     * renders screen-reader-only, so the numbers stay in the DOM (and stay the
+     * surface assertions read) while the canvas is not followed by a disclosure
+     * control most readers never open.
+     *
+     * `dataTable()` promotes it to the visible `<details>` ADR-0059 shipped as
+     * the default. `dataTable(false)` removes it from the document altogether,
+     * and the author then OWES the canvas an equivalent of its own; nothing here
+     * can check that, which is why it is stated in the docs rather than guarded.
+     *
+     * Amends ADR-0059 D6 (2026-08-11). v5 has no equivalent at any version, so
+     * there is no name to follow: the whole feature is an Oriel extension.
+     *
+     * The wire carries a STRING rather than a boolean because the state is
+     * three-valued and Vue coerces an absent boolean prop to `false` rather than
+     * `undefined` — the trap ADR-0027 and ADR-0032 both recorded — which would
+     * silently collapse the default into the "removed" case.
+     */
+    public function dataTable(bool $visible = true): static
+    {
+        $this->dataTable = $visible;
+
+        return $this;
+    }
+
+    /**
      * Chart.js options, merged over the renderer's own defaults client side.
      *
      * v5's equivalent accepts `RawJs`, an escape hatch that emits an
@@ -203,6 +236,10 @@ final class Chart extends Component
 
         if ($this->maxHeight !== null) {
             $props['maxHeight'] = $this->maxHeight;
+        }
+
+        if ($this->dataTable !== null) {
+            $props['dataTable'] = $this->dataTable ? 'visible' : 'none';
         }
 
         if ($this->options !== []) {

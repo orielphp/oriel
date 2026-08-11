@@ -1,0 +1,11 @@
+{
+    "type": "toggle",
+    "props": {
+        "name": "published",
+        "label": "Published",
+        "onIcon": "check",
+        "offIcon": "circle-x",
+        "onColor": "success",
+        "offColor": "danger"
+    }
+}

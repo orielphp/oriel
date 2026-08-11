@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Entries;
 
 use Closure;
 use Oriel\Oriel\Schema\Concerns\Display\HasTextDisplay;
+use Oriel\Oriel\Schema\Concerns\HasAffixes;
 
 /**
  * A text entry (ADR-0036 E3), the infolist sibling of TextColumn.
@@ -23,6 +24,7 @@ use Oriel\Oriel\Schema\Concerns\Display\HasTextDisplay;
  */
 final class TextEntry extends Entry
 {
+    use HasAffixes;
     use HasTextDisplay;
 
     protected bool|Closure $listWithLineBreaks = false;
@@ -104,5 +106,13 @@ final class TextEntry extends Entry
     protected function cellDecoration(mixed $value, mixed $record): array
     {
         return parent::cellDecoration($value, $record) + $this->textCellDecoration($value, $record);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function resolveProps(): array
+    {
+        return parent::resolveProps() + $this->affixProps();
     }
 }

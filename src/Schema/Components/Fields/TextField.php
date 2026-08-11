@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeLengthConstrained;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 use Stringable;
 
@@ -16,6 +17,7 @@ use Stringable;
  */
 abstract class TextField extends Field
 {
+    use CanBeLengthConstrained;
     use HasPlaceholder;
 
     public function default(string|Closure $default): static

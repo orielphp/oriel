@@ -1,0 +1,10 @@
+{
+    "type": "textarea",
+    "props": {
+        "name": "summary",
+        "label": "Summary",
+        "rows": 3,
+        "autosize": true,
+        "maxLength": 500
+    }
+}

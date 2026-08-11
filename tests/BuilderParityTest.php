@@ -248,6 +248,46 @@ function fixtureBuilders(): array
             ->addActionLabel('Add property')
             ->reorderable()
             ->default(['role' => 'admin']),
+
+        // ADR-0060, the field tuner breadth. Six additive fixtures, one per
+        // tuned surface; every pre-ADR-0060 fixture stays byte identical.
+        'nodes/text-input-affixes.json' => fn (): Component => TextInput::make('budget')
+            ->label('Budget')
+            ->prefix('$')
+            ->suffix('USD')
+            ->prefixIcon('hash')
+            ->prefixIconColor('info')
+            ->maxLength(12)
+            ->minLength(2)
+            ->inputMode('decimal')
+            ->step('0.01'),
+        'nodes/textarea-autosize.json' => fn (): Component => Textarea::make('summary')
+            ->label('Summary')
+            ->rows(3)
+            ->autosize()
+            ->maxLength(500),
+        'nodes/checkbox-inline.json' => fn (): Component => Checkbox::make('terms')
+            ->label('I have read the unusually long terms of service and accept every one of them')
+            ->inline(false),
+        'nodes/toggle-icons.json' => fn (): Component => Toggle::make('published')
+            ->label('Published')
+            ->onIcon('check')
+            ->offIcon('circle-x')
+            ->onColor('success')
+            ->offColor('danger'),
+        'nodes/checkbox-list-searchable.json' => fn (): Component => CheckboxList::make('interests')
+            ->label('Interests')
+            ->options(['php' => 'PHP', 'vue' => 'Vue', 'rust' => 'Rust'])
+            ->columns(2)
+            ->searchable()
+            ->bulkToggleable(),
+        'nodes/key-value-locked.json' => fn (): Component => KeyValue::make('limits')
+            ->label('Limits')
+            ->keyLabel('Setting')
+            ->valueLabel('Value')
+            ->editableKeys(false)
+            ->addable(false)
+            ->deletable(false),
         // ADR-0043. Two fixtures rather than one, because the wire branches in
         // two independent places: the translations bag gains a key per opted-in
         // control, and prefixing a field nested inside a layout component is a
