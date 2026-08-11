@@ -125,6 +125,27 @@ KeyValue::make('metadata')
     ->disabled()
 ```
 
+
+## Locking the rows
+
+Four options control what the user may change. Each permits the action by default.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\KeyValue;
+
+KeyValue::make('limits')
+    ->label('Limits')
+    ->keyLabel('Setting')
+    ->valueLabel('Value')
+    ->editableKeys(false)
+    ->addable(false)
+    ->deletable(false)
+```
+
+That combination turns the field into a fixed form over a shape your application owns: the user edits the values and nothing else. `editableValues(false)` is the mirror image, and locking both makes the field read-only.
+
+A locked key renders as a read-only input rather than a disabled one. A disabled input leaves the tab order, so someone moving through the form with a keyboard would skip every key and hear a column of values with nothing naming them. Read-only refuses the edit just as firmly and keeps the key announced.
+
 Design rationale: [ADR-0027 Form field wave](../adr/0027-form-field-wave.md) and [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md).
 
 Related pages: [Forms getting started](01-getting-started.md), [Validation](07-validation.md), [Tags input](11-tags-input.md), [Checkbox list](10-checkbox-list.md).
