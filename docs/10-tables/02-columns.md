@@ -354,7 +354,7 @@ Filament surfaces a failed edit differently: it shows no toast, hangs the messag
 $table = ProjectResource::getTable();
 
 try {
-    $value = $table->validateEdit($request->string('column')->toString(), $request->input('value'));
+    $value = $table->validateEdit($request->string('column')->toString(), $request->input('value'), $project);
 } catch (ValidationException $exception) {
     return response()->json(['errors' => $exception->errors()], 422);
 }
@@ -362,11 +362,13 @@ try {
 $project->forceFill([$column => $value])->save();
 ```
 
+The **record is required**, and it is the record you are about to write to. A `SelectColumn` may declare its options per row (below), and the whitelist is then that declaration re-run against this record, so a value another row was offered is refused here. Passing an explicit `null` is allowed for a table whose editable columns all declare table-wide options; a per-row column reached with `null` raises, because quietly falling back to a wider whitelist is the failure this signature exists to prevent.
+
 It refuses, in order:
 
 1. a column name the table never declared;
 2. a declared column the author never made editable (both refusals look identical to a caller, because both mean "you may not write this");
-3. for a `SelectColumn`, a value outside the declared options, checked before any rule runs so a forged value cannot pass through a permissive rule set;
+3. for a `SelectColumn`, a value outside the options declared **for that row**, checked before any rule runs so a forged value cannot pass through a permissive rule set;
 4. anything the column's own rules reject.
 
 The record's existence and **who may write at all** stay yours. The package routes nothing and authorizes nothing; authorization is not a framework decision.
@@ -376,6 +378,96 @@ The record's existence and **who may write at all** stay yours. The package rout
 `rules()`, `validationMessages()`, and `validationAttribute()` work as they do in Filament. They **never reach the wire**: they are resolved and enforced server side, and a failure comes back through the standard Laravel error bag keyed by the column name.
 
 This is a deliberate exception to the rule that [validation](../05-forms/07-validation.md) lives in the application's FormRequest. That rule was written for forms, where a field has no endpoint of its own to enforce anything against; an editable column does. Note the asymmetry it creates: a table column may declare its rules, a form field may not. What has **not** changed is that the client is never the authority — only where a table's rules may be *declared* moved, not where they are *enforced*.
+
+### Options that belong to one row
+
+A `SelectColumn`'s options can be **table-wide** or **per row**, and the shape of what you pass decides which:
+
+```php
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+// Table-wide: one list, serialized once, every row offers it.
+SelectColumn::make('status')
+    ->options(['planned' => 'Planned', 'active' => 'Active', 'done' => 'Done'])
+    ->updateStateUsing('/projects/{key}/cell', 'patch');
+
+// Per row: resolved once per cell, with that row's record.
+SelectColumn::make('status')
+    ->options(fn ($record) => match ($record->status) {
+        'planned' => ['planned' => 'Planned', 'active' => 'Active'],
+        'active' => ['active' => 'Active', 'done' => 'Done'],
+        default => ['done' => 'Done'],
+    })
+    ->updateStateUsing('/projects/{key}/cell', 'patch');
+```
+
+A closure is per row. That is Filament's rule too, and it is the same split `url()` already makes on any column: a static string is column-wide, a closure is per record.
+
+The closure receives the **record**, and deliberately not the submitted value. A closure that keyed its options off the value being written could approve whatever it was given, which would make the check below decorative; read what you need off the record instead.
+
+**Why this matters beyond presentation.** `validateEdit()` re-runs the same closure against the record being written to, so the options a row offers are exactly the options it accepts. A value that is a perfectly real option of the column, but belongs to a different row, is refused. Nothing the client saw is consulted.
+
+A per-row list may be **empty** for a row that has nothing to offer; the cell says so. A table-wide list may not, because a column with no options at all is a column that cannot be edited, and that is refused at serialization.
+
+### Fetching a row's options instead of embedding them
+
+Embedding a per-row list costs payload for every row. `optionsUrl()` moves it to a request the cell makes when it is first opened:
+
+```php
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('reviewer_id')
+    ->label('Reviewer')
+    ->options(fn ($record) => User::query()
+        ->whereKeyNot($record->owner_id)
+        ->pluck('name', 'id')
+        ->all())
+    ->optionsUrl('/projects/{key}/reviewer-options')
+    ->getOptionLabelUsing(fn ($record) => $record->reviewer?->name)
+    ->placeholder('Unassigned')
+    ->updateStateUsing('/projects/{key}/cell', 'patch');
+```
+
+The route is yours, and it is one line, because the column's own declaration is what answers it:
+
+```php
+Route::get('projects/{project}/reviewer-options', function (Request $request, Project $project) {
+    return ProjectResource::getTable()->editOptions('reviewer_id', $project, (string) $request->query('search', ''));
+});
+```
+
+That is the whole point of the arrangement: the list a reader is offered and the list the server will accept come out of one closure, so they cannot drift apart. `editOptions()` filters on the label, case-insensitively, when a search term is given.
+
+The cell fetches `GET {url}?search=` once per open, and re-opening does not ask again. Nothing is fetched on mount: `getOptionLabelUsing()` supplies the label for the value the row already holds, so a table of these renders with no requests at all. Without it the label falls back to resolving the row's whole list, which is what the fetch was avoiding.
+
+Three shapes are refused rather than shipped broken, each naming its fix:
+
+- `optionsUrl()` with no `options()` behind it. The server would have nothing to re-derive the accepted set from, and the answer to a url the server cannot re-resolve is to refuse the url, not to drop the check.
+- `optionsUrl()` over a table-wide array. That list already ships once for the whole table, so fetching it per row costs a request and saves nothing.
+- `optionsUrl()` without `{key}`. Every row would ask for the same options.
+
+### Creating an option from a cell
+
+A cell can also add to its own list, using the same names the [form select](../05-forms/04-select.md) uses:
+
+```php
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+SelectColumn::make('reviewer_id')
+    ->options(fn ($record) => User::query()->whereKeyNot($record->owner_id)->pluck('name', 'id')->all())
+    ->createOptionForm([
+        TextInput::make('name')->label('Name')->required(),
+        TextInput::make('email')->label('Email')->required(),
+    ])
+    ->createOptionUrl('/projects/{key}/reviewers')
+    ->createOptionModalHeading('New reviewer')
+    ->updateStateUsing('/projects/{key}/cell', 'patch');
+```
+
+Filament has no equivalent here: its `SelectColumn` cannot create. The route is the ordinary [create-option route](../05-forms/04-select.md) unchanged, validating, creating, flashing `CreatedOption::make($value, $label)` and redirecting back; the url may carry `{key}`, so a create can be scoped to the row it happened in.
+
+The created option joins the cell's list and is then **committed through the cell's own edit endpoint**, which means the per-row whitelist still governs it. If your route creates something the column would not have offered that row, the commit is refused and the cell rolls back, rather than showing a value that was never saved.
 
 ## Per-cell links and actions
 
