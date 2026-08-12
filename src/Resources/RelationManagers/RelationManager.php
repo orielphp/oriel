@@ -540,12 +540,44 @@ abstract class RelationManager
      * relation manager owns, so this is where an author can reach the query at
      * all. Same capability, one seam over.
      *
+     * IT SHAPES THE ACCEPTED SET AS WELL AS THE PICKER (ADR-0061 B1). Until
+     * 2026-08-12 this ran on the options route alone, so a manager that narrowed
+     * its picker still attached whatever key the client posted: the picker was a
+     * suggestion and the boundary was elsewhere. That is the ADR-0054 rule
+     * ("a scoped options source is also the accepted set") broken on a shipped
+     * surface, and v5 was not behind it either, since AttachAction re-applies its
+     * own closure in the action handler before resolving the record
+     * (`AttachAction.php:94-105`, v5.7.6).
+     *
+     * The write path calls it with an EMPTY search, which is the same call the
+     * unsearched picker makes, so a closure sees one shape rather than a special
+     * write-time case. v5 passes `null` there instead; Oriel's signature has no
+     * null to pass and the unsearched read already means "".
+     *
      * @param  Builder<covariant Model>  $query
      * @return Builder<covariant Model>
      */
     public static function modifyPickerQuery(Builder $query, string $search): Builder
     {
         return $query;
+    }
+
+    /**
+     * The accepted set for a write into the relation: the related model's own
+     * query, narrowed by the same closure the picker is narrowed by.
+     *
+     * Attach and associate resolve their submitted keys through this rather than
+     * through a bare `newQuery()`, so an out-of-scope key resolves to nothing and
+     * is dropped exactly as a forged key already was. Detach and dissociate do
+     * NOT: the scope governs what may ENTER the relation, never what may leave
+     * it, or a record attached before the scope existed would be stuck in the
+     * relation permanently.
+     *
+     * @return Builder<covariant Model>
+     */
+    protected static function pickableQuery(Model $related): Builder
+    {
+        return static::modifyPickerQuery($related->newQuery(), '');
     }
 
     /** v5's `optionsLimit`, defaulted the same way the Select's is. */
@@ -1046,7 +1078,7 @@ abstract class RelationManager
         $related = $relation->getRelated();
 
         /** @var list<int|string> $existing */
-        $existing = $related->newQuery()->whereKey($keys)->pluck($related->getKeyName())->all();
+        $existing = static::pickableQuery($related)->whereKey($keys)->pluck($related->getKeyName())->all();
 
         if (! static::allowsDuplicates()) {
             /** @var list<int|string> $attached */
@@ -1131,7 +1163,7 @@ abstract class RelationManager
     {
         $related = $relation->getRelated();
 
-        $models = $related->newQuery()->whereKey($keys)->get();
+        $models = static::pickableQuery($related)->whereKey($keys)->get();
 
         if ($models->isEmpty()) {
             return [];
