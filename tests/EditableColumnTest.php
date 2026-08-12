@@ -11,6 +11,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Columns\TextInputColumn;
 use Oriel\Oriel\Schema\Columns\ToggleColumn;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Table;
 
 // ADR-0033: editable columns, the D2 security posture, and cell links/actions.
@@ -616,4 +617,65 @@ it('lets one row offer nothing while its neighbour offers choices', function ():
         // ...and a row that offers nothing accepts nothing.
         ->and(fn () => $table->validateEdit('status', 'a', ['_key' => '2', 'status' => 'a', 'locked' => true]))
         ->toThrow(ValidationException::class);
+});
+
+// ---- ADR-0061 D5: the create-option surface on a cell (past v5) ----
+
+it('serializes the create-option modal with its fields on the column', function (): void {
+    $wire = editableColumnWire(
+        SelectColumn::make('owner_id')
+            ->updateStateUsing('/cell')
+            ->options(fn (mixed $record): array => ['1' => 'Ada'])
+            ->createOptionForm([TextInput::make('name')->label('Name')])
+            ->createOptionUrl('/tasks/{key}/owners'),
+    );
+
+    expect($wire['createOption'])->toBe([
+        'url' => '/tasks/{key}/owners',
+        'label' => 'Create',
+        'heading' => 'Create',
+        // The fields ride the object rather than a slot: a Column is not a
+        // Component and has none.
+        'fields' => [
+            ['type' => 'text-input', 'props' => ['name' => 'name', 'label' => 'Name']],
+        ],
+    ]);
+});
+
+it('takes an overridden create-option heading and keeps the label', function (): void {
+    $wire = editableColumnWire(
+        SelectColumn::make('owner_id')
+            ->updateStateUsing('/cell')
+            ->options(['a' => 'A'])
+            ->createOptionForm([TextInput::make('name')])
+            ->createOptionUrl('/owners')
+            ->createOptionModalHeading('New owner'),
+    );
+
+    expect($wire['createOption']['heading'])->toBe('New owner')
+        ->and($wire['createOption']['label'])->toBe('Create');
+});
+
+it('omits the create-option object when the column declares none', function (): void {
+    expect(editableColumnWire(SelectColumn::make('s')->options(['a' => 'A'])))
+        ->not->toHaveKey('createOption');
+});
+
+it('refuses create-option chrome that describes a modal which cannot open', function (): void {
+    $column = static fn (): SelectColumn => SelectColumn::make('s')->updateStateUsing('/cell')->options(['a' => 'A']);
+
+    expect(fn () => editableColumnWire($column()->createOptionUrl('/owners')))
+        ->toThrow(InvalidArgumentException::class, 'without createOptionForm()')
+        ->and(fn () => editableColumnWire($column()->createOptionModalHeading('New')))
+        ->toThrow(InvalidArgumentException::class, 'without createOptionForm()')
+        // ...and a form with nowhere to submit.
+        ->and(fn () => editableColumnWire($column()->createOptionForm([TextInput::make('name')])))
+        ->toThrow(InvalidArgumentException::class, 'without createOptionUrl()')
+        // An empty form is refused where it is written.
+        ->and(fn () => $column()->createOptionForm([]))
+        ->toThrow(InvalidArgumentException::class, 'no fields')
+        // A create url obeys the same row placeholder rule as every other column
+        // url, so a stray token is refused at declaration.
+        ->and(fn () => $column()->createOptionUrl('/teams/{team}/owners'))
+        ->toThrow(InvalidArgumentException::class, '{team}');
 });

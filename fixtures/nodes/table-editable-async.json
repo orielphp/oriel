@@ -27,7 +27,22 @@
                 },
                 "optionsPerRecord": true,
                 "optionsUrl": "/tasks/{key}/owner-options",
-                "placeholder": "Unassigned"
+                "placeholder": "Unassigned",
+                "createOption": {
+                    "url": "/tasks/{key}/owners",
+                    "label": "Create",
+                    "heading": "Create",
+                    "fields": [
+                        {
+                            "type": "text-input",
+                            "props": {
+                                "name": "name",
+                                "label": "Name",
+                                "required": true
+                            }
+                        }
+                    ]
+                }
             },
             {
                 "key": "escalation",

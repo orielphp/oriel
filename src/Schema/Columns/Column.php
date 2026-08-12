@@ -15,6 +15,7 @@ use Oriel\Oriel\Schema\Concerns\Display\HasDisplayLabel;
 use Oriel\Oriel\Schema\Concerns\Display\HasDisplayPresentation;
 use Oriel\Oriel\Schema\Concerns\Display\SerializesDisplayValue;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
+use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Support\SortExpression;
 
 /**
@@ -45,6 +46,7 @@ abstract class Column
     use HasDisplayInteraction;
     use HasDisplayLabel;
     use HasDisplayPresentation;
+    use ResolvesChrome;
     use SerializesDisplayValue;
 
     /**

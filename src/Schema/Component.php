@@ -14,6 +14,7 @@ use Oriel\Oriel\Schema\Concerns\CanOrderColumns;
 use Oriel\Oriel\Schema\Concerns\CanSpanColumns;
 use Oriel\Oriel\Schema\Concerns\Configurable;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
+use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
@@ -33,6 +34,7 @@ abstract class Component
     use CanSpanColumns;
     use Configurable;
     use EvaluatesClosures;
+    use ResolvesChrome;
 
     /**
      * The protocol schema's slotName pattern: kebab-case, same shape as an
@@ -561,31 +563,6 @@ abstract class Component
      * against the declaring class, and the caller is Form.
      */
     protected function fillDefault(mixed $value): void {}
-
-    /**
-     * A node owned chrome string (ADR-0014), resolved through the package
-     * translation namespace at serialization. Its call sites emit it even when
-     * it equals the English default, so the wire carries the active locale's
-     * copy and the renderer keeps English only as a tolerance fallback.
-     */
-    protected function chrome(string $key): string
-    {
-        $namespaced = "oriel::{$key}";
-        $resolved = trans($namespaced);
-
-        // Laravel answers a missing key with the KEY, so an unresolved chrome
-        // string used to reach the browser as the literal text
-        // "oriel::forms.select_loading" (ADR-0061 Part 0b). That is the
-        // string-fallback lesson: a miss must be loud where it is caused, not
-        // rendered as itself in a listbox where only a reader notices. Landed on
-        // the shared helper rather than on the node that prompted it, so every
-        // call site is covered by one check.
-        if (! is_string($resolved) || $resolved === $namespaced) {
-            throw new InvalidArgumentException(sprintf('The chrome string "%s" has no translation. Publish the package translations or add the key; a missing one would otherwise render as its own name.', $namespaced));
-        }
-
-        return $resolved;
-    }
 
     /**
      * Sets a prop unless the value equals its wire default, in which case the
