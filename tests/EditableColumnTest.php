@@ -100,21 +100,34 @@ it('normalizes select options through the shared ADR-0006 encoding', function ()
         ->and($pairs['options'])->toBe([['value' => 1, 'label' => 'One']]);
 });
 
-it('resolves a closure options list once at serialization', function (): void {
+it('resolves a closure options list per row and never at column level', function (): void {
+    // BREAKING, ADR-0061 V1: a Closure source used to resolve once for the whole
+    // table. It is now the per-row declaration the whitelist re-derives from, so
+    // the column serialization never runs it and each cell runs it once.
     $calls = 0;
-    $column = SelectColumn::make('s')->options(function () use (&$calls): array {
+    $column = SelectColumn::make('s')->options(function (mixed $record) use (&$calls): array {
         $calls++;
 
-        return ['a' => 'A'];
+        return [$record['allowed'] => 'A'];
     });
 
-    editableColumnWire($column);
+    $wire = editableColumnWire($column);
 
-    expect($calls)->toBe(1);
+    expect($calls)->toBe(0)
+        ->and($wire['optionsPerRecord'])->toBeTrue()
+        ->and($wire)->not->toHaveKey('options');
+
+    $column->serializeCell('a', ['allowed' => 'a']);
+    $column->serializeCell('b', ['allowed' => 'b']);
+
+    expect($calls)->toBe(2);
 });
 
 it('rejects a select column that declares no options', function (): void {
     expect(fn () => editableColumnWire(SelectColumn::make('status')))
+        ->toThrow(InvalidArgumentException::class, 'declares no options')
+        // An empty array is the same statement as no array at all.
+        ->and(fn () => editableColumnWire(SelectColumn::make('status')->options([])))
         ->toThrow(InvalidArgumentException::class, 'declares no options');
 });
 
@@ -189,6 +202,18 @@ it('falls back to the column label as the validation attribute', function (): vo
 
 // ---- D2: the server-side security gate ----
 
+/**
+ * The one row the fixture table holds. An array-backed table's "record" IS the
+ * row array, and validateEdit() now requires it (ADR-0061 V1), so the tests pass
+ * the same thing the serializer would.
+ *
+ * @return array<string, mixed>
+ */
+function editableTasksRow(): array
+{
+    return ['_key' => '1', 'title' => 'a', 'done' => false, 'status' => 'todo', 'estimate' => 1, 'archived' => false];
+}
+
 function editableTasksFixtureTable(): Table
 {
     return Table::make('tasks')
@@ -202,11 +227,11 @@ function editableTasksFixtureTable(): Table
             TextInputColumn::make('estimate')->updateStateUsing('/cell')->rules(['numeric', 'max:99']),
             ToggleColumn::make('archived'),
         ])
-        ->records([['_key' => '1', 'title' => 'a', 'done' => false, 'status' => 'todo', 'estimate' => 1, 'archived' => false]]);
+        ->records([editableTasksRow()]);
 }
 
 it('refuses a column name the table never declared', function (): void {
-    expect(fn () => editableTasksFixtureTable()->validateEdit('password', 'x'))
+    expect(fn () => editableTasksFixtureTable()->validateEdit('password', 'x', editableTasksRow()))
         ->toThrow(ValidationException::class);
 });
 
@@ -214,19 +239,19 @@ it('refuses a declared column the author never made editable', function (): void
     // title is a plain TextColumn and archived is a ToggleColumn with no
     // endpoint. Neither is writable, and both refuse identically: an editable
     // TYPE is not a grant of write access.
-    expect(fn () => editableTasksFixtureTable()->validateEdit('title', 'x'))
+    expect(fn () => editableTasksFixtureTable()->validateEdit('title', 'x', editableTasksRow()))
         ->toThrow(ValidationException::class)
-        ->and(fn () => editableTasksFixtureTable()->validateEdit('archived', true))
+        ->and(fn () => editableTasksFixtureTable()->validateEdit('archived', true, editableTasksRow()))
         ->toThrow(ValidationException::class);
 });
 
 it('refuses a select value outside the declared options', function (): void {
-    expect(fn () => editableTasksFixtureTable()->validateEdit('status', 'deleted'))
+    expect(fn () => editableTasksFixtureTable()->validateEdit('status', 'deleted', editableTasksRow()))
         ->toThrow(ValidationException::class);
 });
 
 it('accepts a declared select option', function (): void {
-    expect(editableTasksFixtureTable()->validateEdit('status', 'doing'))->toBe('doing');
+    expect(editableTasksFixtureTable()->validateEdit('status', 'doing', editableTasksRow()))->toBe('doing');
 });
 
 it('matches a declared option across the JSON string and integer boundary', function (): void {
@@ -238,7 +263,7 @@ it('matches a declared option across the JSON string and integer boundary', func
 
     // A wire value arrives as the string "3" where the declared option is the
     // integer 3; rejecting that is a false negative, not a security win.
-    expect($table->validateEdit('level', '3'))->toBe('3');
+    expect($table->validateEdit('level', '3', ['_key' => '1', 'level' => 3]))->toBe('3');
 });
 
 it('refuses clearing a select whose placeholder is not selectable', function (): void {
@@ -249,12 +274,12 @@ it('refuses clearing a select whose placeholder is not selectable', function ():
         ])
         ->records([['_key' => '1', 'status' => 'todo']]);
 
-    expect(fn () => $table->validateEdit('status', null))->toThrow(ValidationException::class);
+    expect(fn () => $table->validateEdit('status', null, ['_key' => '1', 'status' => 'todo']))->toThrow(ValidationException::class);
 });
 
 it('runs the column rules and reports them through the standard error bag', function (): void {
     try {
-        editableTasksFixtureTable()->validateEdit('estimate', 'not-a-number');
+        editableTasksFixtureTable()->validateEdit('estimate', 'not-a-number', editableTasksRow());
         $this->fail('Expected a ValidationException.');
     } catch (ValidationException $exception) {
         expect($exception->errors())->toHaveKey('estimate');
@@ -352,4 +377,243 @@ it('runs the copyable disqualifier from the base for every column type', functio
         ->and(TextColumn::make('t')->url('/d')->hasCellUrl())->toBeTrue()
         ->and(ImageColumn::make('a')->url('/d')->hasCellUrl())->toBeTrue()
         ->and(IconColumn::make('i')->url('/d')->hasCellUrl())->toBeTrue();
+});
+
+// ---- ADR-0061 V1: per-row options, the lazy transport, and the boundary ----
+
+/**
+ * Two rows whose allowed sets do not overlap, which is what makes every
+ * assertion below non-degenerate: a check that ignored the record would still
+ * pass against a table whose rows all offered the same thing.
+ */
+function transitionTable(): Table
+{
+    return Table::make('projects')
+        ->columns([
+            SelectColumn::make('status')
+                ->updateStateUsing('/cell')
+                // The allowed NEXT statuses, read off the row. planned may become
+                // active but never done.
+                ->options(fn (mixed $record): array => match ($record['status']) {
+                    'planned' => ['planned' => 'Planned', 'active' => 'Active'],
+                    'active' => ['active' => 'Active', 'done' => 'Done'],
+                    default => ['done' => 'Done'],
+                }),
+        ])
+        ->records([
+            ['_key' => '1', 'status' => 'planned'],
+            ['_key' => '2', 'status' => 'active'],
+        ]);
+}
+
+it('carries a per-row option list on the cell rather than the column', function (): void {
+    $wire = transitionTable()->toNode();
+    $column = $wire['props']['columns'][0];
+    $rows = $wire['props']['rows'];
+
+    expect($column['optionsPerRecord'])->toBeTrue()
+        ->and($column)->not->toHaveKey('options')
+        ->and($rows[0]['status']['options'])->toBe([
+            ['value' => 'planned', 'label' => 'Planned'],
+            ['value' => 'active', 'label' => 'Active'],
+        ])
+        ->and($rows[1]['status']['options'])->toBe([
+            ['value' => 'active', 'label' => 'Active'],
+            ['value' => 'done', 'label' => 'Done'],
+        ]);
+});
+
+it('keeps a table-wide array source on the column, unchanged', function (): void {
+    // The positive control for the split: a shipped static column moves nowhere.
+    $wire = editableColumnWire(SelectColumn::make('s')->options(['a' => 'A']));
+
+    expect($wire['options'])->toBe([['value' => 'a', 'label' => 'A']])
+        ->and($wire)->not->toHaveKey('optionsPerRecord')
+        ->and(SelectColumn::make('s')->options(['a' => 'A'])->serializeCell('a', ['x' => 1]))
+        ->toBe(['value' => 'a']);
+});
+
+it('refuses a value that belongs to another row', function (): void {
+    // THE BOUNDARY. done is a real declared option of this column, offered to the
+    // row below; it is refused here because this row does not offer it.
+    $table = transitionTable();
+
+    expect(fn () => $table->validateEdit('status', 'done', ['_key' => '1', 'status' => 'planned']))
+        ->toThrow(ValidationException::class)
+        ->and($table->validateEdit('status', 'active', ['_key' => '1', 'status' => 'planned']))
+        ->toBe('active')
+        // ...and the same value the first row was refused is accepted for the row
+        // that does offer it, which is what makes the refusal per-row rather than
+        // a narrower table-wide list.
+        ->and($table->validateEdit('status', 'done', ['_key' => '2', 'status' => 'active']))
+        ->toBe('done');
+});
+
+it('refuses to validate a per-row column with no record', function (): void {
+    // A wiring bug, not traffic: an InvalidArgumentException rather than a
+    // ValidationException, because silently falling back to a table-wide list is
+    // the hole this vertical closes.
+    expect(fn () => transitionTable()->validateEdit('status', 'done', null))
+        ->toThrow(InvalidArgumentException::class, 'resolves its options per row');
+});
+
+it('serves the row own options through the table accessor, filtered by label', function (): void {
+    $table = transitionTable();
+
+    expect($table->editOptions('status', ['_key' => '2', 'status' => 'active']))
+        ->toBe([
+            ['value' => 'active', 'label' => 'Active'],
+            ['value' => 'done', 'label' => 'Done'],
+        ])
+        // Label, case-insensitively, which is what the renderer filters on.
+        ->and($table->editOptions('status', ['_key' => '2', 'status' => 'active'], 'DON'))
+        ->toBe([['value' => 'done', 'label' => 'Done']])
+        ->and($table->editOptions('status', ['_key' => '2', 'status' => 'active'], 'zzz'))
+        ->toBe([]);
+});
+
+it('refuses to serve options for a column the table does not declare editable', function (): void {
+    $table = Table::make('t')
+        ->columns([
+            TextColumn::make('title'),
+            SelectColumn::make('status')->options(['a' => 'A']),
+        ])
+        ->records([['_key' => '1', 'title' => 'x', 'status' => 'a']]);
+
+    expect(fn () => $table->editOptions('title', ['_key' => '1']))
+        ->toThrow(InvalidArgumentException::class, 'no editable select column')
+        // Declared, a select, but never made writable: refused identically.
+        ->and(fn () => $table->editOptions('status', ['_key' => '1']))
+        ->toThrow(InvalidArgumentException::class, 'no editable select column');
+});
+
+it('embeds nothing but the current pair under the lazy mode', function (): void {
+    $table = Table::make('projects')
+        ->columns([
+            SelectColumn::make('owner_id')
+                ->updateStateUsing('/cell')
+                ->options(fn (mixed $record): array => [['value' => $record['owner_id'], 'label' => 'Ada']])
+                ->optionsUrl('/projects/{key}/owner-options'),
+        ])
+        ->records([['_key' => '7', 'owner_id' => 3]]);
+
+    $wire = $table->toNode();
+    $column = $wire['props']['columns'][0];
+
+    expect($column['optionsUrl'])->toBe('/projects/{key}/owner-options')
+        ->and($column['optionsPerRecord'])->toBeTrue()
+        ->and($column)->not->toHaveKey('options')
+        // The ADR-0031 D5 edit-value guarantee at cell scale: the pair for the
+        // value this row holds, and nothing else, so the label renders with no
+        // fetch while the list still costs a request only when opened.
+        ->and($wire['props']['rows'][0]['owner_id'])->toBe([
+            'value' => 3,
+            'selectedOptions' => [['value' => 3, 'label' => 'Ada']],
+        ])
+        ->and($wire['props']['rows'][0]['owner_id'])->not->toHaveKey('options');
+});
+
+it('resolves the current label through getOptionLabelUsing, and falls back to the source', function (): void {
+    $resolverCalls = 0;
+    $sourceCalls = 0;
+
+    $resolved = SelectColumn::make('owner_id')
+        ->updateStateUsing('/cell')
+        ->options(function (mixed $record) use (&$sourceCalls): array {
+            $sourceCalls++;
+
+            return [['value' => 3, 'label' => 'From the source']];
+        })
+        ->optionsUrl('/p/{key}/o')
+        ->getOptionLabelUsing(function (mixed $state) use (&$resolverCalls): string {
+            $resolverCalls++;
+
+            return "Owner {$state}";
+        });
+
+    $fallback = SelectColumn::make('owner_id')
+        ->updateStateUsing('/cell')
+        ->options(fn (mixed $record): array => [['value' => 3, 'label' => 'From the source']])
+        ->optionsUrl('/p/{key}/o');
+
+    expect($resolved->serializeCell(3, ['owner_id' => 3]))
+        ->toBe(['value' => 3, 'selectedOptions' => [['value' => 3, 'label' => 'Owner 3']]])
+        ->and($resolverCalls)->toBe(1)
+        // The resolver exists to avoid resolving the whole source for one label,
+        // so the source must not have run at all.
+        ->and($sourceCalls)->toBe(0)
+        ->and($fallback->serializeCell(3, ['owner_id' => 3]))
+        ->toBe(['value' => 3, 'selectedOptions' => [['value' => 3, 'label' => 'From the source']]])
+        // An empty value names nothing, and an unresolvable one is omitted
+        // honestly rather than guessed at.
+        ->and($fallback->serializeCell(null, ['owner_id' => null]))->toBe(['value' => null])
+        ->and($fallback->serializeCell(99, ['owner_id' => 99]))->toBe(['value' => 99]);
+});
+
+it('refuses a lazy url the server could not answer from a declaration', function (): void {
+    $lazy = static fn (SelectColumn $column): Table => Table::make('t')
+        ->columns([$column->updateStateUsing('/cell')])
+        ->records([['_key' => '1', 'status' => 'a']]);
+
+    expect(fn () => $lazy(SelectColumn::make('status')->optionsUrl('/o/{key}'))->toNode())
+        ->toThrow(InvalidArgumentException::class, 'with no options() source')
+        // A table-wide array already ships once for the whole table, so a
+        // per-row fetch of it costs a request and saves nothing.
+        ->and(fn () => $lazy(SelectColumn::make('status')->options(['a' => 'A'])->optionsUrl('/o/{key}'))->toNode())
+        ->toThrow(InvalidArgumentException::class, 'table-wide options() array')
+        // No {key}: every row would ask for the same options.
+        ->and(fn () => $lazy(
+            SelectColumn::make('status')->options(fn (mixed $record): array => ['a' => 'A'])->optionsUrl('/options'),
+        )->toNode())
+        ->toThrow(InvalidArgumentException::class, 'carries no {key} placeholder')
+        // Resolved to a non-string.
+        ->and(fn () => $lazy(
+            SelectColumn::make('status')->options(fn (mixed $record): array => ['a' => 'A'])->optionsUrl(fn (): int => 7),
+        )->toNode())
+        ->toThrow(InvalidArgumentException::class, 'other than a non-empty string');
+});
+
+it('rejects a placeholder other than {key} in an options url, at declaration', function (): void {
+    expect(fn () => SelectColumn::make('s')->optionsUrl('/teams/{team}/options'))
+        ->toThrow(InvalidArgumentException::class, '{team}');
+});
+
+it('emits the per-row option chrome only for a table that has one', function (): void {
+    $perRow = transitionTable()->toNode()['props']['translations'];
+    $tableWide = Table::make('t')
+        ->columns([SelectColumn::make('s')->updateStateUsing('/cell')->options(['a' => 'A'])])
+        ->records([['_key' => '1', 's' => 'a']])
+        ->toNode()['props']['translations'];
+
+    expect($perRow['editOptionsLoading'])->toBe('Loading…')
+        ->and($perRow['editOptionsEmpty'])->toBe('No options')
+        // The positive control sits beside it: the same table still emits the
+        // editable chrome it always did, so this is a narrower gate rather than a
+        // broken one.
+        ->and($tableWide['editCell'])->toBe(':label for :record')
+        ->and($tableWide)->not->toHaveKey('editOptionsLoading')
+        ->and($tableWide)->not->toHaveKey('editOptionsEmpty');
+});
+
+it('lets one row offer nothing while its neighbour offers choices', function (): void {
+    // A per-row list may legitimately be empty, unlike a table-wide one, which is
+    // refused at serialization. The chrome above is what names that state.
+    $table = Table::make('t')
+        ->columns([
+            SelectColumn::make('status')
+                ->updateStateUsing('/cell')
+                ->options(fn (mixed $record): array => $record['locked'] ? [] : ['a' => 'A']),
+        ])
+        ->records([
+            ['_key' => '1', 'status' => 'a', 'locked' => false],
+            ['_key' => '2', 'status' => 'a', 'locked' => true],
+        ]);
+
+    $rows = $table->toNode()['props']['rows'];
+
+    expect($rows[0]['status']['options'])->toBe([['value' => 'a', 'label' => 'A']])
+        ->and($rows[1]['status']['options'])->toBe([])
+        // ...and a row that offers nothing accepts nothing.
+        ->and(fn () => $table->validateEdit('status', 'a', ['_key' => '2', 'status' => 'a', 'locked' => true]))
+        ->toThrow(ValidationException::class);
 });

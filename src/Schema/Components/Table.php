@@ -549,6 +549,16 @@ final class Table extends Component
             $translations['editExpired'] = $this->chrome('tables.edit_expired');
         }
 
+        // The per-row option chrome (ADR-0061 V1), gated on a select that
+        // resolves its options per row: a fetched list is briefly absent while it
+        // is in flight, and a per-row list can legitimately be empty for one row
+        // and full for the next. Both states need a word; a table-wide list
+        // reaches neither, so it emits neither and stays byte-identical.
+        if ($this->hasPerRecordOptionsColumn()) {
+            $translations['editOptionsLoading'] = $this->chrome('tables.edit_options_loading');
+            $translations['editOptionsEmpty'] = $this->chrome('tables.edit_options_empty');
+        }
+
         // The record-reordering chrome (ADR-0055 D6) rides a declared reorder
         // endpoint, so a table that never asked for it emits none of these and
         // stays byte identical. Record-scoped keys of their own, never the

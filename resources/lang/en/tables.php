@@ -55,6 +55,13 @@ return [
     // the other two non-visit calls; the wording is the same, and Part B
     // records the residue.
     'edit_expired' => 'Your session has expired. Reload the page and try again.',
+    // The per-row option states (ADR-0061 V1). A lazy cell has no list until it
+    // fetches one, and a per-row list can be empty for one row while its
+    // neighbour has choices, so both states need a word rather than an empty
+    // dropdown that reads as broken. Emitted only for a select whose options
+    // resolve per row.
+    'edit_options_loading' => 'Loading…',
+    'edit_options_empty' => 'No options',
     // The ADR-0034 footer summary region. summary names the region itself; the
     // two headings label the rows and are resolved server side onto the wire,
     // since which rows exist is a server decision (page row only when the
