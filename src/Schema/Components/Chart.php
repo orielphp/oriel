@@ -246,7 +246,30 @@ final class Chart extends Component
             $props['options'] = $this->options;
         }
 
+        $props['translations'] = $this->tableChrome();
+
         return $props + $this->pollProps();
+    }
+
+    /**
+     * The data table's chrome (ADR-0061 Part 0b), server-resolved like every
+     * other node's. Emitted UNCONDITIONALLY, which is ADR-0014's rule rather
+     * than an oversight: a bag that appears only in some locales would make the
+     * wire's SHAPE depend on the request's language. It rides even under
+     * `dataTable(false)`, where nothing renders it, for the same reason.
+     *
+     * @return array<string, string>
+     */
+    private function tableChrome(): array
+    {
+        return [
+            'data_table' => $this->chrome('widgets.chart_data_table'),
+            'label' => $this->chrome('widgets.chart_label'),
+            'point' => $this->chrome('widgets.chart_point'),
+            'value' => $this->chrome('widgets.chart_value'),
+            'no_data' => $this->chrome('widgets.chart_no_data'),
+            'series' => $this->chrome('widgets.chart_series'),
+        ];
     }
 
     /**

@@ -107,8 +107,46 @@ it('serializes a chart with its datasets and labels', function () {
             'type' => 'line',
             'datasets' => [['label' => 'Created', 'data' => [4, 9]]],
             'labels' => ['June', 'July'],
+            // ADR-0061 Part 0b: the data table's chrome is server-resolved and
+            // rides every chart, the same rule the select's combobox chrome
+            // follows. Asserted in full here rather than as a key check, so a
+            // key that silently stops resolving fails this test as well as the
+            // guard in Component::chrome().
+            'translations' => [
+                'data_table' => 'View as data table',
+                'label' => 'Label',
+                'point' => 'Point',
+                'value' => 'Value',
+                'no_data' => 'No data',
+                'series' => 'Series :number',
+            ],
         ],
     ]);
+});
+
+it('resolves the chart chrome through the active locale rather than painting English', function () {
+    app('translator')->addLines(['widgets.chart_data_table' => 'Voir le tableau'], 'fr', 'oriel');
+    app()->setLocale('fr');
+
+    $node = Chart::make('Projets')->labels(['Juin'])->dataset('Créés', [4])->toNode();
+
+    expect($node['props']['translations']['data_table'])->toBe('Voir le tableau')
+        // ...and the untranslated siblings fall back to the English lines rather
+        // than to their own key names, which is the ADR-0014 tolerance.
+        ->and($node['props']['translations']['label'])->toBe('Label');
+
+    app()->setLocale('en');
+});
+
+it('refuses a chrome string with no translation instead of rendering its own key', function () {
+    // The string-fallback lesson (ADR-0061 Part 0b). Laravel answers a missing
+    // key with the key, so without this guard the browser renders the literal
+    // "oriel::widgets.chart_data_table" and only a reader notices.
+    app('translator')->setLoaded([]);
+    app('translator')->addNamespace('oriel', __DIR__.'/../resources/lang-missing');
+
+    expect(fn (): array => Chart::make('Projects')->labels(['June'])->dataset('Created', [4])->toNode())
+        ->toThrow(InvalidArgumentException::class, 'has no translation');
 });
 
 it('refuses a chart with no heading, because a canvas has no other accessible name', function () {
