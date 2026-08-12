@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -139,6 +140,47 @@ class TasksRelationManager extends RelationManager
     public function form(Form $form): Form
     {
         return $form->schema([TextInput::make('title')]);
+    }
+}
+
+/**
+ * A picker narrowed by modifyPickerQuery(), which nothing in this file had
+ * (ADR-0061 Part B1). The scope excludes Gamma, so the read path and the write
+ * path can be asked the same question separately and answer differently.
+ */
+class ScopedTagsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'tags';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?string $attachRequest = RmTagRequest::class;
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('name')]);
+    }
+
+    public static function modifyPickerQuery(Builder $query, string $search): Builder
+    {
+        return $query->where('name', '!=', 'Gamma');
+    }
+}
+
+class ScopedTasksRelationManager extends RelationManager
+{
+    protected static string $relationship = 'tasks';
+
+    protected static ?string $recordTitleAttribute = 'title';
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('title')]);
+    }
+
+    public static function modifyPickerQuery(Builder $query, string $search): Builder
+    {
+        return $query->where('title', '!=', 'Unassignable');
     }
 }
 
@@ -745,6 +787,73 @@ it('searches the picker by the declared record title attribute', function () {
 it('answers the picker in the ADR-0031 pairs encoding', function () {
     expect(TagsRelationManager::attachableOptions(RmProject::find(1), 'Alpha'))
         ->toBe([['value' => 100, 'label' => 'Alpha']]);
+});
+
+// THE PICKER SCOPE, on both of its paths (ADR-0061 B1). modifyPickerQuery()
+// shaped the options route and nothing else, so a manager that narrowed its
+// picker still accepted anything the client posted. v5 re-applies its own
+// scope in the action handler before resolving the record
+// (AttachAction.php:94-105), so this was Oriel behind v5 rather than a
+// divergence. Each refusal below ships beside the positive control that proves
+// the path can still write at all.
+
+it('narrows the picker options by modifyPickerQuery', function () {
+    expect(array_column(ScopedTagsRelationManager::attachableOptions(RmProject::find(1), ''), 'label'))
+        ->toBe(['Alpha', 'Beta']);
+});
+
+it('refuses an attach of a key the picker scope excludes', function () {
+    $relation = ScopedTagsRelationManager::getRelationship(RmProject::find(1));
+
+    expect(ScopedTagsRelationManager::handleAttach($relation, [300], ['role' => 'sneak']))->toBe([])
+        ->and(DB::table('rm_project_tag')->where('tag_id', 300)->count())->toBe(0);
+});
+
+it('still attaches a key the picker scope allows', function () {
+    $relation = ScopedTagsRelationManager::getRelationship(RmProject::find(1));
+
+    expect(ScopedTagsRelationManager::handleAttach($relation, [100], ['role' => 'reviewer']))->toBe([100])
+        ->and(DB::table('rm_project_tag')->where('tag_id', 100)->count())->toBe(1);
+});
+
+it('refuses an attach that mixes an allowed key with an excluded one', function () {
+    $relation = ScopedTagsRelationManager::getRelationship(RmProject::find(1));
+
+    expect(ScopedTagsRelationManager::handleAttach($relation, [100, 300], ['role' => 'mixed']))->toBe([100])
+        ->and(DB::table('rm_project_tag')->where('tag_id', 300)->count())->toBe(0);
+});
+
+it('refuses an associate of a key the picker scope excludes', function () {
+    RmTask::insert([
+        ['id' => 40, 'project_id' => null, 'title' => 'Unassignable'],
+        ['id' => 50, 'project_id' => null, 'title' => 'Assignable'],
+    ]);
+
+    $relation = ScopedTasksRelationManager::getRelationship(RmProject::find(1));
+
+    expect(ScopedTasksRelationManager::handleAssociate($relation, [40]))->toBe([])
+        ->and(RmTask::find(40)->project_id)->toBeNull();
+});
+
+it('still associates a key the picker scope allows', function () {
+    RmTask::insert([['id' => 50, 'project_id' => null, 'title' => 'Assignable']]);
+
+    $relation = ScopedTasksRelationManager::getRelationship(RmProject::find(1));
+
+    expect(ScopedTasksRelationManager::handleAssociate($relation, [50]))->toBe([50])
+        ->and(RmTask::find(50)->project_id)->toBe(1);
+});
+
+it('leaves detach unscoped, so an already-related record the scope now excludes can still be removed', function () {
+    // The scope narrows what may ENTER the relation, never what may leave it.
+    // A record attached before the scope existed, or before it changed, must
+    // stay removable or it would be stuck in the relation permanently.
+    DB::table('rm_project_tag')->insert(['project_id' => 1, 'tag_id' => 300, 'role' => 'legacy']);
+
+    $relation = ScopedTagsRelationManager::getRelationship(RmProject::find(1));
+
+    expect(ScopedTagsRelationManager::handleDetach($relation, [300]))->toBe(1)
+        ->and(DB::table('rm_project_tag')->where('tag_id', 300)->count())->toBe(0);
 });
 
 it('refuses a picker with no record title attribute declared', function () {
