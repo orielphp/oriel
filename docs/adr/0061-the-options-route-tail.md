@@ -102,3 +102,60 @@ Descoped, first rung first, each re-filed with its verdicts attached: `SelectCol
 ## Dashboard
 
 194 rows unchanged. full 129 → **130**, partial 25 → **24**, missing 1, rejected 25, oriel-only 14. Measured both sides with `dev/ParityParser.php` against the session-start commit.
+
+---
+
+# Completion, 2026-08-12 (the debts, and five corrections to this record)
+
+A second session against this ADR. Filament re-verified at the same reference: **v5.7.6, commit `e220b31`**, confirmed current stable by version-sorting the remote tags again (nothing above it) and cloned at the tag. No version decay since the record above; the corrections below are all read-errors in this document, not upstream movement.
+
+## The debts, cleared
+
+**Part 0b — the visual pass this record owed.** agent-browser, light and dark, 1280 and 390, on both targets: the lazy-open select state and the translated chart data table. Measured rather than eyeballed — popover alignment and width against the trigger, viewport overflow, option row heights, `scrollHeight` against `clientHeight`, and document `scrollWidth` against the viewport. **No defects.** The listbox is trigger-aligned and trigger-width in all four combinations, sits inside the viewport, paints uniform 32px rows, and carries no spurious scroll extent; the chart tables are the sr-only accessible fallback with server-resolved headings and captions, zero `oriel::` keys leaked into the rendered text, and canvases that are either `role="img"` with a name or correctly `aria-hidden` decorative. An empty result is the honest one for a guard, exactly as Part 0b's own chrome guard reported.
+
+One process note worth keeping: `agent-browser set viewport` needs a settle beat before the next `open`, or the page loads at the previous size and the review silently happens at 1280. The first pass here read `vw: 1280` under a nominal 390 and was re-run. This is the same failure mode the playground brief already records for the wrong subcommand, reached by a different route.
+
+**Part 0c — the browser-layer request assertion.** The feature tests that shipped with D1 pin the SERIALIZED shape (options present for eager, absent for lazy). They cannot see the lifecycle, because the rendered list is byte-identical whether the page fetched once, twice, or on every open. Two browser tests now assert the requests off `performance.getEntriesByType('resource')` across **both transports** (`fetch` and `xmlhttprequest`), completing this record's rule-9 evidence:
+
+| state | mount | first open | re-open |
+| --- | --- | --- | --- |
+| lazy (`owner_id`) | 0 | **1** | **1 total** — deduped |
+| eager (`reviewer_id`) | 0 | **0**, with options rendered | — |
+
+The eager control is its own test rather than an assertion in the first, because "fires no request" and "failed to open" are the same reading without a positive control; it asserts an option is actually painted beside the zero.
+
+**Part 0d — the SelectFilter re-annotation, which inverted under verification.** See correction 5.
+
+## Five corrections to this record
+
+1. **`SelectFilter`'s preload is a PORT, not an Oriel-only lever, and the row was not `full`.** Correction 5 above filed the unconditional preload as a divergence, on the assumption that `preload(false)` would be an Oriel-only extension. v5 has the lever: `Filters/Concerns/HasRelationship.php:19,41,46` carries a real `preload()` defaulting to **false**, and `getFormField()` hands it to the underlying field at `SelectFilter.php:326`. A searchable relationship filter is therefore **lazy by default in v5 and opts in**, exactly like the field D1 realigned. Oriel preloads unconditionally with no switch, so a v5 author relying on the lazy default gets different behaviour and one writing `->preload()` gets a no-op. The seam is wholly Oriel's, which makes this an absent port rather than a justified divergence: the row moves **`full` → `partial`**, and the dashboard moves with it.
+
+2. **`SelectColumn`'s vocabulary is 22 author-facing setters, not "about fifteen".** Correction 4 above and the parity row under-counted by omitting `wrapOptionLabels()`, `transformOptionsForJsUsing()`, `getOptionLabelFromRecordUsing()`, `getOptionLabelUsing()`, `optionsSearchDebounce()` and `forceOptionsSearchCaseInsensitive()`. The head of the surface is bigger than the head this record measured.
+
+3. **The membership check has a second arm.** The parity row named one: a blank option label forces `Rule::in([])`. `SelectColumn::getRules()` (`:149-178`) has two — a **disabled** option forces `Rule::in([])` as well (`:175-178`). A re-derived whitelist that ports only the first arm would accept a value the column offered but disabled.
+
+4. **v5's inline-edit path bypasses Model Policies, and says so.** `HasColumns::callTableColumnMethod()` carries an explicit security comment at `:83-86`: it "does not perform per-record policy checks. Inline editable columns called through here bypass Model Policies." This is the per-row threading V1 was to port, and it is a self-documented v5 security defect. Under the standing doctrine it is fixed rather than mirrored, which makes it a boundary statement the descoped V1 now inherits rather than a detail of its plumbing.
+
+5. **`searchLabels()`/`searchValues()` are inert on the dynamic-SEARCH path only.** This record refused them as "inert on the async path". The gate is real (`support/resources/js/utilities/select.js:1806-1813` skips `filterOptions()` when `hasDynamicSearchResults`), but there is a **second call site at `:1485`** on the dynamic-OPTIONS path where `filterOptions()` does run — which is the shape of Oriel's own lazy select, options fetched and filtering local. Oriel filters on label only (`orielOptionsCombobox.ts:78` passes `option.label` and never `option.value`), and v5's defaults (`shouldSearchLabels = true`, `shouldSearchValues = false`) match that exactly, so `searchValues()` is a real absent capability on a path Oriel has, not an inert control. **On the maintainer's election the blanket refusal stands**; the reasoning is corrected here so the refusal rests on a true statement rather than a decayed one.
+
+## D1 of the completion — `allowHtml()`, REFUSED with the seam named
+
+The one design decision the descope ladder left open. Where it renders, at v5.7.6: the form `Select` and `SelectColumn` share one JS class, and `isHtmlAllowed` drives five raw `innerHTML` sites — the option-list item label (`select.js:582`), the single selected display (`:936`), the multi-select badge label (`:794`), the live label update after a state change (`:1097`), and the option-label update in the list (`:1136`). `CheckboxList.php:606-610` is the server-side twin (`<?= $label ?>` against `<?= e($label) ?>`).
+
+**Nothing sanitizes any of it.** `Str::sanitizeHtml` appears nowhere on this path, and `CanAllowHtml.php:9-11` says so itself: the content "will not be escaped… never for raw user input without proper sanitization." So the v5-literal option was off the table before it was offered, under the doctrine that v5's security defects are fixed rather than mirrored.
+
+Refused, for three reasons that compound:
+
+- **Option labels are a data channel.** Oriel's relationship path resolves them straight out of a database column, so `allowHtml()` on a relationship select is a stored-XSS primitive whose trigger is a one-word setter.
+- **The sanitizing door does not fit the socket.** Routing labels through the ADR-0057 `RichContentRenderer` costs a sanitize per option per render, and its output is block-level content — a `<p>` or an `<a>` — which is wrong inside a listbox option.
+- **The safe port still imports an accessibility defect.** `sanitizeHtml` permits `<a href>`, and interactive content inside `role="option"` breaks the listbox pattern. Fixing that needs a second, narrower allowlist that is no longer the shipped door.
+
+**The seam:** reader-facing HTML belongs on the display surfaces that already have the `html()` door, not in a listbox option. An author wanting decorated choices is asking for option descriptions, icons or badges — a different feature, on a surface that can carry them.
+
+Two things v5 gets right here and worth crediting rather than only faulting: it strips tags into a plain-text `aria-label` on each option (`:559-566`) and on the badge remove button (`:820`).
+
+## Confirmations carried, and what remains
+
+Re-verified against current source, each HELD: **V1** (per-row threading is real — `HasColumns.php:81-121` rebinds `$column->record($record)`, and every async closure in `SelectColumn::toEmbeddedHtml()` carries `$recordKey`, `:951-966`); **V3** (both absent setters re-run personally with a working positive control — `createOptionModalHeading` matches 4 times, `createOptionModalSubmitActionLabel` and `createOptionModalWidth` match nowhere in `packages/`; the `multiple()` gate is real at `Select.php:288-292`, and "Create & create another" is exactly `$action->halt()` plus `$schema->fill()`, which is Oriel's `keepOpen()` plus a form reset); **V4** (`AttachAction.php:349-350` unchanged).
+
+**The four verticals remain descoped**, their verdicts intact and now resting on re-verified premises rather than inherited ones. Bundle 8 stays open. The debts this record owed are paid, which was the precondition for building on it.
