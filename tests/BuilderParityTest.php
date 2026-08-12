@@ -766,6 +766,14 @@ function fixtureBuilders(): array
         'nodes/table-grouped-actions.json' => fn (): Component => groupedActionsMembersTable(),
         'nodes/table-record-url.json' => fn (): Component => recordUrlMembersTable(),
         'nodes/table-editable.json' => fn (): Component => editableTasksTable(),
+        // ADR-0061 V1. Its own fixture rather than a wider table-editable.json,
+        // on that record's own reasoning: the two features are independent and a
+        // focused fixture fails more legibly. What it pins is the split — a
+        // per-row source rides the CELLS while the column carries only the
+        // marker, and under the lazy mode the cell carries just the pair for the
+        // value it holds — plus the empty per-row list, which is a legal state
+        // here and a refusal for a table-wide array.
+        'nodes/table-editable-async.json' => fn (): Component => perRecordOptionsTasksTable(),
         'nodes/table-reorder.json' => fn (): Component => reorderableChaptersTable(),
         'nodes/table-cell-links.json' => fn (): Component => cellLinksDocsTable(),
         'nodes/table-bulk-actions.json' => fn (): Component => bulkActionsMembersTable(),
@@ -1611,6 +1619,62 @@ function editableTasksTable(): Table
         ->records([
             ['_key' => '1', 'title' => 'Ship the wire', 'done' => true, 'status' => 'doing', 'estimate' => '3', 'locked' => false, 'archived' => false],
             ['_key' => '2', 'title' => 'Write the guide', 'done' => false, 'status' => 'todo', 'estimate' => null, 'locked' => true, 'archived' => true],
+        ]);
+}
+
+/**
+ * The ADR-0061 V1 per-row options fixture, in three columns that are
+ * deliberately different from each other.
+ *
+ * `status` is per-row and EAGER: the allowed transitions from the value the row
+ * currently holds, so row 1 may become active and row 2 may become done and
+ * neither may become the other. Its list rides each cell and the column carries
+ * only `optionsPerRecord`, which is the same split ADR-0033 L1 drew for a
+ * Closure url.
+ *
+ * `owner_id` is per-row and LAZY: the column carries `optionsUrl` with `{key}`
+ * and each cell carries nothing but the pair for the value it holds, resolved
+ * through `getOptionLabelUsing()` so one label costs one lookup rather than the
+ * whole source.
+ *
+ * `escalation` pins the state a table-wide list cannot reach: row 2 offers
+ * NOTHING, which is legal per-row and is what the two new chrome strings name.
+ * `title` stays a plain TextColumn, so it keeps carrying the row identity that
+ * names every editable control (ADR-0033 C1).
+ */
+function perRecordOptionsTasksTable(): Table
+{
+    $owners = [1 => 'Ada Lovelace', 2 => 'Grace Hopper'];
+
+    return Table::make('tasks')
+        ->columns([
+            TextColumn::make('title')->label('Title'),
+            SelectColumn::make('status')
+                ->label('Status')
+                ->updateStateUsing('/tasks/{key}/cell', 'patch')
+                ->options(fn (mixed $record): array => match ($record['status']) {
+                    'todo' => ['todo' => 'To do', 'doing' => 'Doing'],
+                    'doing' => ['doing' => 'Doing', 'done' => 'Done'],
+                    default => ['done' => 'Done'],
+                }),
+            SelectColumn::make('owner_id')
+                ->label('Owner')
+                ->updateStateUsing('/tasks/{key}/cell', 'patch')
+                ->options(fn (mixed $record): array => array_map(
+                    static fn (int $id): array => ['value' => $id, 'label' => $owners[$id]],
+                    array_values(array_filter(array_keys($owners), static fn (int $id): bool => $id !== $record['reviewer_id'])),
+                ))
+                ->optionsUrl('/tasks/{key}/owner-options')
+                ->getOptionLabelUsing(fn (mixed $state): ?string => $owners[$state] ?? null)
+                ->placeholder('Unassigned'),
+            SelectColumn::make('escalation')
+                ->label('Escalate to')
+                ->updateStateUsing('/tasks/{key}/cell', 'patch')
+                ->options(fn (mixed $record): array => $record['locked'] ? [] : ['ops' => 'Operations']),
+        ])
+        ->records([
+            ['_key' => '1', 'title' => 'Ship the wire', 'status' => 'todo', 'owner_id' => 1, 'reviewer_id' => 2, 'locked' => false, 'escalation' => null],
+            ['_key' => '2', 'title' => 'Write the guide', 'status' => 'doing', 'owner_id' => null, 'reviewer_id' => 1, 'locked' => true, 'escalation' => null],
         ]);
 }
 

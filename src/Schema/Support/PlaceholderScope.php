@@ -25,6 +25,13 @@ use InvalidArgumentException;
  */
 enum PlaceholderScope
 {
+    /**
+     * The one placeholder any scope permits, spelled once. A caller that needs
+     * the token to be PRESENT rather than merely permitted (a per-row options
+     * url, ADR-0061 V1) checks against this instead of repeating the literal.
+     */
+    public const string KEY_PLACEHOLDER = '{key}';
+
     case Row;
 
     case Toolbar;
