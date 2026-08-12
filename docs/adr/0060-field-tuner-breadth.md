@@ -93,6 +93,10 @@ It is shipped that way rather than the other way round, on ADR-0049 D8(b)'s prec
 
 **This is the FIFTH claim about Oriel's own code to fail on inspection**, and the second in this record after the ADR-0056 correction. The others were bundle sizings read off summaries; these two were behaviours read off a component's own surface without reading the vendored base underneath it. `tailwind-merge` registers `field-sizing` as one conflict group, so `cn()` evicts the vendored default rather than stacking against it, which is why the restore works at all.
 
+**MIGRATION NOTE, for the 1.0 breaking sweep (added 2026-08-12, ADR-0061 Part 0c).** This record described the reshape and its reasoning but never wrote down what a consumer has to DO about it, which is the line a breaking-changes sweep collects. Stated here so the sweep reads it from the record rather than re-deriving it from the prose above: **a textarea that relied on the inherited always-growing behaviour keeps the height `rows()` gives it from ADR-0060 onward, and restoring growth is one call, `->autosize()`.** Nothing warns, because nothing can: the old behaviour was a vendored class string rather than a declared state, so there is no deprecated setter to fire on and no serialized prop whose absence means "was relying on this". The user-facing half already shipped with the feature (`docs/05-forms/03-textarea.md`), so this note adds the sweep's own entry, not new guidance.
+
+Measured rather than inherited, 2026-08-12: the workspace holds **three** textareas (`OrielFormPage.php:71`, `ProjectResource.php:536`, `ProjectResource.php:545`), of which **one** opted back in, so **two** changed behaviour under the reshape. The session brief carrying this item forward said "one consumer today", which is the count of `autosize()` CALL SITES rather than the count of affected fields; the affected count is the one a migration note needs.
+
 ### D5 — demos and fixtures
 
 **Elected: extend the two existing pages; six fixtures pre-flagged by name.**
