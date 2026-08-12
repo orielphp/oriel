@@ -159,3 +159,95 @@ Two things v5 gets right here and worth crediting rather than only faulting: it 
 Re-verified against current source, each HELD: **V1** (per-row threading is real — `HasColumns.php:81-121` rebinds `$column->record($record)`, and every async closure in `SelectColumn::toEmbeddedHtml()` carries `$recordKey`, `:951-966`); **V3** (both absent setters re-run personally with a working positive control — `createOptionModalHeading` matches 4 times, `createOptionModalSubmitActionLabel` and `createOptionModalWidth` match nowhere in `packages/`; the `multiple()` gate is real at `Select.php:288-292`, and "Create & create another" is exactly `$action->halt()` plus `$schema->fill()`, which is Oriel's `keepOpen()` plus a form reset); **V4** (`AttachAction.php:349-350` unchanged).
 
 **The four verticals remain descoped**, their verdicts intact and now resting on re-verified premises rather than inherited ones. Bundle 8 stays open. The debts this record owed are paid, which was the precondition for building on it.
+
+---
+
+# V1 execution, 2026-08-12 (the options a row offers, and the boundary that follows)
+
+The first of bundle 8's descoped verticals, built. Filament re-verified at the same reference: **v5.7.6, commit `e220b31`**, confirmed current stable by version-sorting the remote tags again (`v5.7.6` is the highest; nothing above it) and read from a clone at the tag. No upstream movement since the completion section above.
+
+## Two premises re-verified, and one cite corrected
+
+Both load-bearing claims this vertical was built on hold, and one of the two was cited at the wrong lines.
+
+**The disabled arm is real, at `:170-175` rather than `:175-178`.** `SelectColumn::getRules()` is `packages/tables/src/Columns/SelectColumn.php:149-178` and has two arms that force `Rule::in([])`: a blank option label at `:159-164`, and a disabled option at **`:170-175`**. The range correction 3 above gives is the closing brace plus the base-rules return. The substance is unchanged.
+
+Worth stating precisely, because it shapes what a port can even mean: **v5 never materialises an accepted set.** It resolves the submitted value's LABEL for this record (`getOptionLabel(withDefault: false)`, `:392-440`, flattening grouped options at `:404-417`) and uses `Rule::in([])` purely as an always-fail sentinel when that resolution comes back blank. Membership is proven by resolvability, not by comparison against a list.
+
+**The Policy bypass is real three times over, and correction 4's cite names the read side.** `HasColumns::callTableColumnMethod()` carries the comment at `:83-86` exactly as quoted — but that method is the **read-side** dispatcher, the one the async option and label calls travel through. The **write** path is `updateTableColumnState()` (`:43-76`), which carries no comment of its own; its equivalents are `Columns/Concerns/CanUpdateState.php:12-16` ("do not automatically check Laravel Model Policies before saving. Only the `disabled()` state is checked") and `SelectColumn.php:42-44`, which offers `disabled()` as the mitigation. Grepping `authorize|Gate::|->can(|policy` across the whole write path returns nothing. So the claim is stronger than the record had it, and its citation is now the right one.
+
+The write path's order, which the design below mirrors: resolve the record (`:55`), **bind it to the column** (`:61`), check `isDisabled()` (`:63`), validate (`:68`), only then write (`:75`).
+
+## The vocabulary, triaged
+
+Counted rather than estimated: `SelectColumn` declares exactly **22 fluent setters in its own class body** (`rg 'public function \w+\(...\): static'`), which is the number correction 2 names; `options()`, `disableOptionWhen()`, `selectablePlaceholder()`, `rules()`, `updateStateUsing()` and `enum()` come from the seven traits it composes on top of those.
+
+Shipped here: the per-row `options()` source, `getOptionLabelUsing()`, an `optionsUrl()` of Oriel's own shape, and `disableOptionWhen()`'s **obligation** (recorded, below).
+
+Filed with sizes: the searchable-cell family (`searchableOptions()`, `getOptionsSearchResultsUsing()`, `optionsSearchDebounce()`, `searchOptionLabels()`/`searchOptionValues()`, `forceOptionsSearchCaseInsensitive()`, `optionsLimit()`) at **M**, since it is one combobox-in-a-cell surface rather than six levers; the relationship family (`optionsRelationship()`, `preloadOptions()`, `getOptionLabelFromRecordUsing()`) at **M**; `disableOptionWhen()` at **S**; `rememberOptions()` at **S**; the chrome and presentation setters (`native()`, `position()`, `wrapOptionLabels()`, the five message strings) at **S**.
+
+Not reproduced: `allowOptionsHtml()`, already REFUSED with the seam named in the completion section's D1, and `transformOptionsForJsUsing()`, which shapes v5's Alpine payload and has no Oriel analogue. **No inert control was found**: the ~12 widget setters are inert only under v5's `native` default, which is a configuration rather than a dead control, so the streak of refused-because-inert rows does not move.
+
+## D1 — the endpoint shape: REUSE, elected
+
+`SelectColumn::optionsUrl(string|Closure)`, asserted through the same `PlaceholderScope::Row` guard `updateStateUsing()` uses, so a placeholder other than `{key}` is refused the moment it is written. The renderer substitutes the row key through the same helper the cell edit already uses and fetches `GET {url}?search=` on the shipped `useAsyncOptions` composable in its ADR-0061 D1 lazy mode, so the dedupe, the throttle cool-off, and the ADR-0035 Part B failure classification arrive already built. **No new wire contract and no protocol change.**
+
+What the route receives is the row key in the path and a search term in the query. How the server scopes it is the part worth naming: `Table::editOptions($columnName, $record, $search)` re-runs **the column's own declared source** with that record. So the route is one line in the application, and the list a reader is offered is the same declaration the submitted value is checked against. They cannot drift, because there is only one of them.
+
+v5's own per-row transport carries exactly the same three things — column name, record key, search — through `callTableColumnMethod` (`SelectColumn::toEmbeddedHtml()`, `:951-966`, every async closure carrying `$recordKey`). Option (b), a new per-row contract, was therefore not reopened.
+
+## D2 — the boundary as built
+
+**A Closure `options()` source is per row.** It resolves once per cell with that row's record and rides the cell; the column carries `optionsPerRecord` and no list. An array source is untouched. The split is the one ADR-0033 L1 drew for a Closure `url()` and `urlPerRecord`, and it is v5's own predicate: `hasDynamicOptions()` is literally `$this->options instanceof Closure` (`:507-514`).
+
+**The whitelist re-derives.** `validateEdit()` runs that same closure against the record being written to, so a value belonging to a different row is refused even though it is a perfectly real option of the column. The tests pin both halves — the refusal, and the same value accepted for the row that offers it — because a refusal without its positive control is indistinguishable from a narrower list.
+
+**One deliberate divergence in what the closure receives.** `record` and the column, never `state`. v5 evaluates its options against the SUBMITTED value at validation time (`CanBeValidated::validate()`, `:64-80`, swaps the state accessor to the raw input), so a closure keyed off `$state` there approves whatever it was handed. Oriel injects the record only; a closure declaring `$state` fails loudly at evaluation. This is the parity-is-the-floor line: v5's shape would have made the check decorative for anyone who wrote the obvious closure.
+
+**Both v5 arms, dispositions separately.**
+
+- The blank-label arm is **BUILT**, as an unresolvable value: out of the row's set is out.
+- The disabled arm is **RECORDED, not built.** Its setter is `disableOptionWhen()`, from `Filament\Forms\Components\Concerns\CanDisableOptions` (composed at `SelectColumn.php:46`), and Oriel has no disabled-option concept on any select. **The obligation travels with that future feature**: whoever ships `disableOptionWhen()` must subtract disabled options from the accepted set in the same change, or the whitelist will accept a value the column offered and disabled. Filed at S with this arm linked.
+
+**Refusal semantics, observed.** Out of the row's set raises `ValidationException` → the ADR-0033 D4 `422 {message, errors, oriel?}` → the cell rolls back and a toast speaks. Unchanged from D2's original shape; what changed is which set it is checked against. The browser layer reaches it the way a reader really can — a page that went stale while the row moved underneath it — because the listbox itself cannot offer an out-of-row value.
+
+**Three construction refusals for the lazy url**, all naming their fix: no `options()` source behind it (ADR-0054's rule extended, and the reason this vertical exists), a table-wide array behind it (already shipped once for the whole table, so a per-row fetch costs a request and saves nothing), and no `{key}` in it (every row would ask the same question). They fire at **serialization** rather than in the setter, because each is about a COMPANION declaration and a fluent chain offers no earlier decidable point — the placement ADR-0061 D1 already used for the lazy select with no resolvable endpoint. The maintainer elected that placement over a paired-argument API and over a two-setter cross-check that could not catch the real case.
+
+**The Policy divergence, stated rather than implied.** v5's inline edit bypasses Model Policies and says so in three places. Oriel INHERITS the application's authorization instead of mirroring the gap: the cell edit and the options fetch are both ordinary routes inside the app's own middleware, so a Gate, a Policy, or a FormRequest is reachable where v5's Livewire RPC has none. That is the app's to apply, exactly as ADR-0033 D2's last clause says. What this package guarantees is the whitelist, not the authorization — and the demo, like v5, relies on scoping rather than a Policy call, which is stated here rather than left to be assumed either way.
+
+## The BREAKING signature, HELD
+
+```php
+public function validateEdit(string $columnName, mixed $value, mixed $record): mixed
+```
+
+Required, not defaulted. An optional record would have been additive and would have left exactly the hole this closes: a caller who omitted it would silently get a table-wide whitelist back. `mixed` still admits an explicit `null` for a table whose editable columns all declare table-wide options, and a per-row column reached with `null` throws — a wiring bug rather than traffic, which is the posture `OptionResult::make()` already takes toward a missing token.
+
+**Migration.** Every `validateEdit($column, $value)` becomes `validateEdit($column, $value, $record)`: two playground controllers, which already had the bound record in hand, and eight core test call sites. A Closure `options()` list stops serializing once at column level and serializes per cell instead, which moved one core test's expectation and no author-written code. No frozen fixture changed.
+
+## D5 — the channel, and the minting site the maintainer elected
+
+The recommendation was to ladder this with the dependency recorded: the channel is token-routed by construction (`OptionResult::make()` refuses a tokenless request, ADR-0046), a token is minted only by whatever opens a create or edit modal, and a `SelectColumn` cell had no such surface — which is D4's chrome, descoped. **The maintainer elected to ship the minting site**, so it ships.
+
+`createOptionForm()`, `createOptionUrl()` and `createOptionModalHeading()` on the column, the ADR-0046 names unchanged. The fields ride the serialized `createOption` object rather than a named slot, because a Column is not a Component and has none. ADR-0046's two guards are restated at cell scale. This goes past v5, whose `SelectColumn` cannot create at all.
+
+Two things the cell had to do differently from the field, both recorded because they are not preference:
+
+- **The affordance is a real `<button>` inside the listbox, not a `SelectItem`.** An option that opens a modal instead of selecting itself would announce as a choice and then not behave like one, which is the objection that kept interactive content out of `role="option"` in the completion section's D1. It sits inside the content because a 32px cell has no room beside the trigger.
+- **The listbox closes before the dialog opens.** reka's `SelectContentImpl` calls `useHideOthers()` unconditionally, so a dialog opened from inside an open select would sit in the region that select has just marked `aria-hidden`. The cell therefore controls its own open state.
+
+A created pair joins the list and is then COMMITTED through the cell's own edit endpoint, which is what makes it an edit rather than a local decoration — and the per-row whitelist still governs it, so an option the app created but the row does not offer is refused and the cell rolls back. Both handlers are registered against one token, so the KEY a pair arrives on decides append-or-relabel, which is ADR-0053's rule unchanged. **The two-candidate staging is two cells**: the pair reaches the one that minted the token and its neighbour does not move.
+
+`updatedOptions` reaching a cell is consumed but cannot yet be MINTED from one: an edit-option url needs both the row key and the option's own key, and `{key}` already means the row on every column url. That collision is filed with the edit surface rather than resolved by inventing a second placeholder token in passing.
+
+## Layers, and one boundary between them
+
+The two per-row option states (a list in flight, and a row that offers nothing) live inside reka's portal, which renders only while the listbox is really open, and emitting `update:open` on the root does not open it. So the renderer layer pins the requests, the sources and the labels they produce, and the two words are asserted in the playground browser suite where the listbox opens for real. Recorded because it is the kind of split that otherwise reads as a gap.
+
+## Dashboard, and the honest reading of it
+
+rows 194 → **195**, full 129, partial 25, missing 1, rejected 25, oriel-only 14 → **15**. Measured both sides with `dev/ParityParser.php` against the session-start commit; `b+d+f+h+j = 195`.
+
+**No status moved, and that is the correct outcome rather than a disappointing one.** The `SelectColumn` row was `partial` before this vertical and is `partial` after it, because the searchable-cell family and the relationship family are still absent — that is most of the 22-setter vocabulary, and this vertical was the async, threading and boundary slice of it rather than the whole surface. A row is the unit of the dashboard, so a vertical that closes part of a row moves its annotation and not its status. The bundle-8 lesson about counting ITEMS as convertible ROWS is the same lesson one level down.
+
+The single row that appears is the D5 capability, filed `oriel-only` because v5's `SelectColumn` cannot create an option at all. Bundle 8 stays open with three verticals to go.
