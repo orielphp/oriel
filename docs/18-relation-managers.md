@@ -250,6 +250,8 @@ Four things are worth knowing about that.
 
 **The picker is an ordinary async select.** `attachAction()` builds a modal whose first field is a `recordId` select pointed at a parent-scoped options route, using the same `optionsUrl` contract any [searchable select](05-forms/04-select.md) uses. Already-attached records are excluded from it. Override `modifyPickerQuery()` on the manager to narrow the selectable set further, and `getPickerOptionsLimit()` to change the 50-record cap.
 
+`modifyPickerQuery()` narrows what may be attached, not only what the picker shows. A key that the scope excludes is dropped on submit exactly as an unknown key is, so the picker is a boundary rather than a suggestion. Detaching is deliberately not scoped: a record attached before you added the scope, or before you changed it, stays removable.
+
 **Pivot fields are flat, and named for their columns.** A field called `role` writes the pivot's `role` column, because the write keeps only the keys that match the relationship's declared `withPivot()` columns. Passing pivot fields without an `$attachRequest` is refused when the action is built, so validated pivot data can never silently vanish.
 
 **A pivot attribute reads as `pivot.<column>` in a table column,** and it is editable through the ordinary edit action: the prefill merges the pivot's attributes flat beside the record's own, and the save splits them back apart, writing the pivot row and the related record separately.

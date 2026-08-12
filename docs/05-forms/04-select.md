@@ -286,6 +286,33 @@ $form = Form::make('/projects')->schema([
 $form->model(Project::class);
 ```
 
+### Preloading, and when the options are fetched instead
+
+A relationship select has two modes, and which one you get depends on `searchable()`.
+
+A select that is not searchable renders its whole list, so its options always ride the page. A **searchable** one does not: its options are fetched from the endpoint as you type, and the list starts empty. `preload()` opts back into shipping them with the page.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+// Lazy: no options on the page, one request when the list is first opened.
+Select::make('owner_id')
+    ->relationship('owner', 'name')
+    ->searchable();
+
+// Eager: the options ride the page, so opening the list costs nothing.
+Select::make('reviewer_id')
+    ->relationship('reviewer', 'name')
+    ->searchable()
+    ->preload();
+```
+
+**This changed in ADR-0061, and it changes what your existing selects do.** Before, every relationship select preloaded, whether or not it was searchable. Now a searchable one does not unless you say so, which is Filament's own default. If you were relying on the old behaviour, add `->preload()`.
+
+In the lazy mode the endpoint is asked once, when the list is first opened, and not again when it is reopened; clearing the search box brings that first page back without another request. A select whose current value is not in the fetched list still shows its label, because that pair is resolved separately (see below).
+
+Two shapes are refused rather than quietly doing nothing. `preload()` without `relationship()` has nothing to preload, since declared options already ride the page. `preload(false)` without `searchable()` has no lazy mode to ask for, since the whole list renders anyway. A searchable relationship select that cannot reach an endpoint (no `optionsUrl()`, not on a resource) is refused too, rather than rendering an empty dropdown with no way to fill it.
+
 ## The edit value always renders its label
 
 A prefilled select renders its current value's label with zero fetches, even when that value is missing from the serialized options — an `optionsLimit()`-truncated relationship preload, or an async select whose options only arrive on search. The missing pair rides a dedicated `selectedOptions` wire prop, resolved at serialization: a relationship select resolves it with one targeted query, and an async select uses `getOptionLabelUsing()` (or `getOptionLabelsUsing()` under `multiple()`), the Filament names:

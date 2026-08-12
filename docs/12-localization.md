@@ -12,7 +12,7 @@ The defaults live inside the package. To translate them, publish them into your 
 php artisan vendor:publish --tag=oriel-translations
 ```
 
-The files land under your application's vendor language path, grouped as `tables.php`, `forms.php`, and `actions.php`, each returning a map of key to string.
+The files land under your application's vendor language path, grouped as `tables.php`, `forms.php`, `actions.php`, and `widgets.php` among others, each returning a map of key to string.
 
 ## Overriding a string
 
