@@ -83,6 +83,16 @@ ADR-0056 refused the length family on `MarkdownEditor`, citing ADR-0005: "no Ori
 
 v5's `length($n)` **is** refused, and consistently: it registers `size:`/`digits:` and writes no attribute at all, so it is a validation rule wearing a tuner's name and there is nothing of it this wire can carry.
 
+### D4b — `autosize()` turned out to be a behaviour RESHAPE, found during execution
+
+**Not a checkpoint decision, because it was not visible until the adapter was written.** The vendored shadcn-vue `ui/textarea/Textarea.vue` carries `field-sizing-content` in its own base class string, and has since the day it was vendored. So **every Oriel textarea has been autosizing all along**, inherited from a vendored default nobody chose, while `rows()` read like a fixed height and the docs implied one.
+
+That makes `autosize()` an opt-in over a default that has to be actively restored rather than simply left alone: the untuned adapter now pins `field-sizing-fixed`, and every existing textarea in the workspace stops growing.
+
+It is shipped that way rather than the other way round, on ADR-0049 D8(b)'s precedent. v5's `Textarea` does not autosize unless asked, so the inherited always-on behaviour was **neither of v5's two states**, and there was no "keep Oriel's default" option that was also a defensible design. Aligning to v5 makes the setter mean what its name says in both frameworks.
+
+**This is the FIFTH claim about Oriel's own code to fail on inspection**, and the second in this record after the ADR-0056 correction. The others were bundle sizings read off summaries; these two were behaviours read off a component's own surface without reading the vendored base underneath it. `tailwind-merge` registers `field-sizing` as one conflict group, so `cn()` evicts the vendored default rather than stacking against it, which is why the restore works at all.
+
 ### D5 — demos and fixtures
 
 **Elected: extend the two existing pages; six fixtures pre-flagged by name.**

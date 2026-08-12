@@ -53,6 +53,8 @@ Textarea::make('message')
 
 Filament reaches this with a resize observer and some height arithmetic in JavaScript. Oriel uses the CSS `field-sizing` property instead, which needs no observer and no layout measurement. Where a browser does not support it the field simply keeps its `rows()` height, which is the ordinary rendering rather than a broken one.
 
+**This changed in ADR-0060, and it may change what your existing textareas do.** The underlying component Oriel renders had always been set to grow with its content, so every textarea autosized whether you asked for it or not, and `rows()` behaved as a starting height rather than a fixed one. That was an inherited default rather than a decision, and it matched neither of Filament's two states. From ADR-0060 a textarea keeps the height `rows()` gives it unless you call `autosize()`. If you were relying on the old behaviour, add `->autosize()`.
+
 ## Limiting the length
 
 `maxLength()` and `minLength()` set the browser's own `maxlength` and `minlength` attributes, which stop the field accepting more (or fewer) characters as the user types.
