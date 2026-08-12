@@ -8,6 +8,7 @@ use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Columns\Concerns\IsEditable;
 use Oriel\Oriel\Schema\Columns\Contracts\Editable;
+use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Support\OptionList;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
@@ -73,6 +74,13 @@ final class SelectColumn extends Column implements Editable
     private string|Closure|null $placeholder = null;
 
     private bool|Closure $selectablePlaceholder = true;
+
+    /** @var list<Component> */
+    private array $createOptionComponents = [];
+
+    private string|Closure|null $createOptionUrl = null;
+
+    private string|Closure|null $createOptionModalHeading = null;
 
     public string $type {
         get => 'select';
@@ -160,6 +168,66 @@ final class SelectColumn extends Column implements Editable
     public function selectablePlaceholder(bool|Closure $condition = true): static
     {
         $this->selectablePlaceholder = $condition;
+
+        return $this;
+    }
+
+    /**
+     * A form for creating a new option from inside a cell (ADR-0061 D5), the
+     * ADR-0046 create-option surface at cell scale.
+     *
+     * PAST v5, DELIBERATELY. v5's SelectColumn has no create-option surface at
+     * all: the whole family lives on the form Select. This ships on the
+     * maintainer's election, with the names ADR-0046 already established, so an
+     * author moving between a form select and a table cell writes the same thing.
+     *
+     * The fields ride the serialized `createOption` object rather than a named
+     * slot, because a Column is not a Component and has no slots; the renderer
+     * assembles the same action-shaped modal node from them either way.
+     *
+     * @param  list<Component>  $components
+     */
+    public function createOptionForm(array $components): static
+    {
+        if ($components === []) {
+            throw new InvalidArgumentException(sprintf(
+                'The select column "%s" declares createOptionForm() with no fields; a create modal needs at least one field to fill.',
+                $this->key,
+            ));
+        }
+
+        $this->createOptionComponents = $components;
+
+        return $this;
+    }
+
+    /**
+     * The route the create form submits to, which validates, creates, flashes the
+     * pair with CreatedOption::make() and redirects back. It may carry `{key}`,
+     * because a cell's create happens in the context of one row and an author may
+     * want the parent in the url (a row-scoped collection); the same
+     * PlaceholderScope::Row rule every other column url obeys.
+     */
+    public function createOptionUrl(string|Closure $url): static
+    {
+        if (is_string($url)) {
+            PlaceholderScope::Row->assert($url);
+        }
+
+        $this->createOptionUrl = $url;
+
+        return $this;
+    }
+
+    /**
+     * The create modal's heading, following Filament's name for the form-select
+     * equivalent. As there, it is the only chrome setter that ports: v5 reaches a
+     * submit label and a width only through the Action-mutating closure ADR-0046
+     * and ADR-0053 both refused.
+     */
+    public function createOptionModalHeading(string|Closure $heading): static
+    {
+        $this->createOptionModalHeading = $heading;
 
         return $this;
     }
@@ -281,6 +349,12 @@ final class SelectColumn extends Column implements Editable
             $column['selectablePlaceholder'] = false;
         }
 
+        $createOption = $this->resolveCreateOption();
+
+        if ($createOption !== null) {
+            $column['createOption'] = $createOption;
+        }
+
         return $column;
     }
 
@@ -342,6 +416,58 @@ final class SelectColumn extends Column implements Editable
         }
 
         return null;
+    }
+
+    /**
+     * The create-option chrome, or null when the column declares none. The two
+     * guards are ADR-0046's, restated at cell scale: a form with no url has
+     * nowhere to submit, and a url or heading with no form describes a modal that
+     * can never open, which is the silently-inert setter ADR-0018 D8 existed to
+     * delete.
+     *
+     * @return array{url: string, label: string, heading: string, fields: list<array<string, mixed>>}|null
+     */
+    private function resolveCreateOption(): ?array
+    {
+        if ($this->createOptionComponents === []) {
+            if ($this->createOptionUrl !== null || $this->createOptionModalHeading !== null) {
+                throw new InvalidArgumentException(sprintf(
+                    'The select column "%s" declares create-option chrome without createOptionForm(), so the modal it describes can never open.',
+                    $this->key,
+                ));
+            }
+
+            return null;
+        }
+
+        if ($this->createOptionUrl === null) {
+            throw new InvalidArgumentException(sprintf(
+                'The select column "%s" declares createOptionForm() without createOptionUrl(), so the form has nowhere to submit. Point it at a route that creates the record and flashes CreatedOption::make().',
+                $this->key,
+            ));
+        }
+
+        $url = $this->evaluate($this->createOptionUrl);
+
+        if (! is_string($url) || $url === '') {
+            throw new InvalidArgumentException(sprintf(
+                'The select column "%s" resolved createOptionUrl() to something other than a non-empty string.',
+                $this->key,
+            ));
+        }
+
+        PlaceholderScope::Row->assert($url);
+
+        $heading = $this->createOptionModalHeading === null
+            ? $this->chrome('forms.create_option_heading')
+            : $this->evaluate($this->createOptionModalHeading);
+
+        return [
+            'url' => $url,
+            'label' => $this->chrome('forms.create_option_label'),
+            'heading' => is_string($heading) && $heading !== '' ? $heading : $this->chrome('forms.create_option_heading'),
+            'fields' => array_map(static fn (Component $component): array => $component->toNode(), $this->createOptionComponents),
+        ];
     }
 
     /**

@@ -1666,7 +1666,15 @@ function perRecordOptionsTasksTable(): Table
                 ))
                 ->optionsUrl('/tasks/{key}/owner-options')
                 ->getOptionLabelUsing(fn (mixed $state): ?string => $owners[$state] ?? null)
-                ->placeholder('Unassigned'),
+                ->placeholder('Unassigned')
+                // ADR-0061 D5, past v5: the cell can mint a new option. The fields
+                // ride the createOption object because a Column has no slots, and
+                // the url may carry {key} like every other column url, so a create
+                // can be scoped to the row it happened in.
+                ->createOptionForm([
+                    TextInput::make('name')->label('Name')->required(),
+                ])
+                ->createOptionUrl('/tasks/{key}/owners'),
             SelectColumn::make('escalation')
                 ->label('Escalate to')
                 ->updateStateUsing('/tasks/{key}/cell', 'patch')
