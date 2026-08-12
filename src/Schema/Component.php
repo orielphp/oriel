@@ -570,7 +570,21 @@ abstract class Component
      */
     protected function chrome(string $key): string
     {
-        return (string) trans("oriel::{$key}");
+        $namespaced = "oriel::{$key}";
+        $resolved = trans($namespaced);
+
+        // Laravel answers a missing key with the KEY, so an unresolved chrome
+        // string used to reach the browser as the literal text
+        // "oriel::forms.select_loading" (ADR-0061 Part 0b). That is the
+        // string-fallback lesson: a miss must be loud where it is caused, not
+        // rendered as itself in a listbox where only a reader notices. Landed on
+        // the shared helper rather than on the node that prompted it, so every
+        // call site is covered by one check.
+        if (! is_string($resolved) || $resolved === $namespaced) {
+            throw new InvalidArgumentException(sprintf('The chrome string "%s" has no translation. Publish the package translations or add the key; a missing one would otherwise render as its own name.', $namespaced));
+        }
+
+        return $resolved;
     }
 
     /**

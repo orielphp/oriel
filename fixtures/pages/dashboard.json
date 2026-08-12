@@ -76,7 +76,15 @@
                         "June",
                         "July",
                         "August"
-                    ]
+                    ],
+                    "translations": {
+                        "data_table": "View as data table",
+                        "label": "Label",
+                        "point": "Point",
+                        "value": "Value",
+                        "no_data": "No data",
+                        "series": "Series :number"
+                    }
                 }
             },
             {
