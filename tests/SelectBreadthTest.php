@@ -246,6 +246,79 @@ describe('the edit-value guarantee (selectedOptions)', function () {
     });
 });
 
+/**
+ * preload() (ADR-0061 D1), BREAKING against ADR-0031's preload-by-construction.
+ *
+ * The eager half below was never pinned for a SEARCHABLE relationship select,
+ * which is how a breaking change to it broke no test: the only two tests that
+ * paired relationship() with searchable() called searchResults() directly or
+ * asserted the injected url, and neither read the serialized options. Both modes
+ * are pinned here so the next change to this gate is loud.
+ */
+describe('preload()', function () {
+    it('does not embed the options of a searchable relationship select, and says so on the wire', function () {
+        $select = Select::make('team_id')->relationship('team', 'name')->searchable()->optionsUrl('/teams/options');
+        $select->resolveUsingModel(SelectBreadthUser::class);
+
+        $props = $select->toNode()['props'];
+
+        expect($props)->not->toHaveKey('options')
+            ->and($props['lazyOptions'])->toBeTrue()
+            ->and($props['optionsUrl'])->toBe('/teams/options');
+    });
+
+    it('embeds them again under preload(), with no lazy flag', function () {
+        $select = Select::make('team_id')->relationship('team', 'name')->searchable()->optionsUrl('/teams/options')->preload();
+        $select->resolveUsingModel(SelectBreadthUser::class);
+
+        $props = $select->toNode()['props'];
+
+        expect($props['options'])->toBe([
+            ['value' => 1, 'label' => 'Platform'],
+            ['value' => 2, 'label' => 'Design'],
+            ['value' => 3, 'label' => 'Support'],
+        ])->and($props)->not->toHaveKey('lazyOptions');
+    });
+
+    it('still embeds when the select is not searchable, which is v5s behaviour and needs no opt-in', function () {
+        $select = Select::make('team_id')->relationship('team', 'name');
+        $select->resolveUsingModel(SelectBreadthUser::class);
+
+        $props = $select->toNode()['props'];
+
+        expect($props['options'])->toHaveCount(3)
+            ->and($props)->not->toHaveKey('lazyOptions');
+    });
+
+    it('keeps the edit-value guarantee in the lazy mode, resolving the selected pair with no options list', function () {
+        $select = Select::make('team_id')->relationship('team', 'name')->searchable()->optionsUrl('/teams/options')->default(3);
+        $select->resolveUsingModel(SelectBreadthUser::class);
+
+        $props = $select->toNode()['props'];
+
+        expect($props)->not->toHaveKey('options')
+            ->and($props['selectedOptions'])->toBe([['value' => 3, 'label' => 'Support']]);
+    });
+
+    it('refuses a lazy relationship select with no endpoint to be lazy against', function () {
+        $select = Select::make('team_id')->relationship('team', 'name')->searchable();
+        $select->resolveUsingModel(SelectBreadthUser::class);
+
+        $select->toNode();
+    })->throws(InvalidArgumentException::class, 'does not preload');
+
+    it('refuses preload() without relationship(), where v5 costs a round trip per open and changes nothing', function () {
+        Select::make('status')->options(['a' => 'A'])->preload()->toNode();
+    })->throws(InvalidArgumentException::class, 'nothing to preload');
+
+    it('refuses preload(false) without searchable(), where v5 accepts it and does nothing', function () {
+        $select = Select::make('team_id')->relationship('team', 'name')->preload(false);
+        $select->resolveUsingModel(SelectBreadthUser::class);
+
+        $select->toNode();
+    })->throws(InvalidArgumentException::class, 'would do nothing');
+});
+
 describe('relationship() and model context', function () {
     it('preloads the related titleAttribute keyed by primary key with native value types', function () {
         $select = Select::make('team_id')->relationship('team', 'name');

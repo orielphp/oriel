@@ -65,6 +65,14 @@ final class Select extends Field
 
     private int|Closure $optionsLimit = 50;
 
+    /**
+     * Tri-state on purpose (ADR-0061 D1). Null is "the author never said", which
+     * is not the same fact as `preload(false)`: the first takes v5's default and
+     * the second is an explicit request the guards can refuse where v5 would
+     * accept it and do nothing.
+     */
+    private bool|Closure|null $preloaded = null;
+
     private string|Closure|null $searchPrompt = null;
 
     private string|Closure|null $loadingMessage = null;
@@ -163,6 +171,38 @@ final class Select extends Field
     public function optionsUrl(string|Closure $url): static
     {
         return $this->prop('optionsUrl', $url);
+    }
+
+    /**
+     * Whether a relationship's options are embedded at serialization, following
+     * Filament's name and, from 2026-08-12, Filament's default (ADR-0061 D1).
+     *
+     * BREAKING against ADR-0031, which preloaded by CONSTRUCTION: a
+     * `relationship()` select always plucked its options into the node, so the
+     * parity row read "preload() as a lazy/eager switch not shipped". There are
+     * now two modes and v5's default is the lazy one, so **a searchable
+     * relationship select no longer ships its options** and needs `preload()` to
+     * get them back. Nothing else changes: a select that is not searchable still
+     * embeds, because that is v5's behaviour too and there is nothing to be lazy
+     * about when the whole list renders anyway.
+     *
+     * WHAT v5 DOES, verified at v5.7.6: the flag is read only on the
+     * relationship options path (`Select.php:1065`, `1592-1599`, `1613-1619`),
+     * gating a `return null` that leaves the list empty until a search. Two
+     * things it does there are NOT reproduced, per the inert-controls doctrine.
+     * On a non-searchable select every one of those three sites short-circuits
+     * on `! isSearchable()`, so v5 accepts `preload()` and changes nothing; here
+     * an explicit `preload(false)` on such a field is refused instead. And on a
+     * STATIC-options select v5's non-relationship branch flips
+     * `hasDynamicOptions()` true, costing a round trip per dropdown open that
+     * re-fetches the identical array it already rendered; here `preload()`
+     * without `relationship()` is refused rather than reproduced.
+     */
+    public function preload(bool|Closure $condition = true): static
+    {
+        $this->preloaded = $condition;
+
+        return $this;
     }
 
     /**
@@ -502,12 +542,26 @@ final class Select extends Field
     {
         $props = parent::resolveProps();
 
+        $searchable = (bool) ($props['searchable'] ?? false);
+
+        $this->guardPreload($searchable);
+
         if ($this->relationshipName !== null) {
             if (array_key_exists('options', $props)) {
                 throw new InvalidArgumentException(sprintf('The select "%s" declares both options() and relationship(); they are mutually exclusive.', $this->fieldName()));
             }
 
-            $props['options'] = $this->pluckPairs($this->relationshipQuery()->limit($this->resolvedOptionsLimit()));
+            if ($this->preloadsOptions($searchable)) {
+                $props['options'] = $this->pluckPairs($this->relationshipQuery()->limit($this->resolvedOptionsLimit()));
+            } else {
+                if (! array_key_exists('optionsUrl', $props)) {
+                    throw new InvalidArgumentException(sprintf('The select "%s" is a searchable relationship select that does not preload, so its options come from the async endpoint, and it has none. Give it optionsUrl(), put it on a resource-owned schema (which injects the resource options route), or call preload() to embed the options as before.', $this->fieldName()));
+                }
+
+                // A POSITIVE flag: Vue coerces an absent boolean prop to false,
+                // so "lazy" is what travels and "preloaded" is the absence.
+                $props['lazyOptions'] = true;
+            }
         }
 
         $props = $this->withNormalizedOptions($props);
@@ -576,11 +630,49 @@ final class Select extends Field
     }
 
     /**
+     * Whether the options ride the node (ADR-0061 D1). v5's own gate, read the
+     * other way up: it returns null from the options query when searchable and
+     * not preloaded, which is the one case that does not embed.
+     */
+    private function preloadsOptions(bool $searchable): bool
+    {
+        if (! $searchable) {
+            return true;
+        }
+
+        return $this->preloaded !== null && (bool) $this->evaluate($this->preloaded);
+    }
+
+    /**
+     * The two shapes where v5 accepts preload() and nothing happens. Both are
+     * refused rather than reproduced, per the inert-controls doctrine, and both
+     * name the state the author is actually in.
+     */
+    private function guardPreload(bool $searchable): void
+    {
+        if ($this->preloaded === null) {
+            return;
+        }
+
+        if ($this->relationshipName === null) {
+            throw new InvalidArgumentException(sprintf('The select "%s" declares preload() without relationship(), and there is nothing to preload: declared options already ride the node, and an author-supplied optionsUrl cannot be resolved server-side. Drop preload().', $this->fieldName()));
+        }
+
+        if (! $searchable && ! (bool) $this->evaluate($this->preloaded)) {
+            throw new InvalidArgumentException(sprintf('The select "%s" declares preload(false) without searchable(), which would do nothing: a select that renders its whole list has no lazy mode to elect. Add searchable(), or drop preload(false).', $this->fieldName()));
+        }
+    }
+
+    /**
      * The edit-value guarantee (ADR-0031 D5): every current value's pair is
      * present at serialization. Values already among the options need
      * nothing; the rest resolve through a targeted relationship whereIn or
      * the author's getOptionLabel(s)Using closure. With neither surface the
      * prop is honestly omitted and the renderer falls back to the raw value.
+     *
+     * Under ADR-0061 D1's lazy mode there ARE no options, so every current
+     * value takes the resolution path and the pair is the only thing that can
+     * render the label. The guarantee gets stronger there, not weaker.
      *
      * @param  array<string, mixed>  $props
      * @return list<array{value: mixed, label: mixed}>
