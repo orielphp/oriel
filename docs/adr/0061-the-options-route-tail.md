@@ -231,14 +231,26 @@ The recommendation was to ladder this with the dependency recorded: the channel 
 
 `createOptionForm()`, `createOptionUrl()` and `createOptionModalHeading()` on the column, the ADR-0046 names unchanged. The fields ride the serialized `createOption` object rather than a named slot, because a Column is not a Component and has none. ADR-0046's two guards are restated at cell scale. This goes past v5, whose `SelectColumn` cannot create at all.
 
-Two things the cell had to do differently from the field, both recorded because they are not preference:
+**Where the affordance sits, and the two measurements that decided it.** It shipped inside the listbox, on the reasoning that a 32px cell has no room beside the trigger and that a real `<button>` was the honest control (an option that opens a modal instead of selecting itself would announce as a choice and then not behave like one — the objection that kept interactive content out of `role="option"` in the completion section's D1). **Both halves of that were wrong, and only measuring the open cell said so.**
 
-- **The affordance is a real `<button>` inside the listbox, not a `SelectItem`.** An option that opens a modal instead of selecting itself would announce as a choice and then not behave like one, which is the objection that kept interactive content out of `role="option"` in the completion section's D1. It sits inside the content because a 32px cell has no room beside the trigger.
-- **The listbox closes before the dialog opens.** reka's `SelectContentImpl` calls `useHideOthers()` unconditionally, so a dialog opened from inside an open select would sit in the region that select has just marked `aria-hidden`. The cell therefore controls its own open state.
+- Axe on the open cell reports a **critical `aria-required-children`** violation for a `<button>` inside `role="listbox"`: a listbox's children must be options, whatever the button is for.
+- The vendored `SelectContent` renders its slot **inside** reka's scroll viewport, so on a fifty-option list the affordance sat at y=2017 in a 900px viewport — present, focusable, and unreachable without scrolling past every option.
+
+It now sits **beside the trigger**, which is the shape `OrielSelect` already uses for the form field, so one vocabulary serves both surfaces. Measured after the move: `aria-required-children` gone, the button 32px and optically centred against a 28px trigger inside its own 226px cell, and the row still one line high at 49px. The listbox still closes before the dialog opens, because reka marks the rest of the page `aria-hidden` while a select is open and a dialog inside that region is unreachable.
+
+What remains on the open cell, measured rather than assumed: `aria-hidden-focus` (serious, 17 nodes) and `scrollable-region-focusable` (serious, 1 node), both properties of the vendored reka select that apply identically to the form field, plus two moderate host-level findings (`page-has-heading-one`, `region`). The suite's open-select scan stays the documented skip it has been since ADR-0033. On the scroll-region finding: the listbox IS keyboard operable — arrowing forty items deep keeps the highlighted option inside the painted box, verified live — because `item-aligned` mode repositions the content rather than scrolling it, which is what axe cannot see.
 
 A created pair joins the list and is then COMMITTED through the cell's own edit endpoint, which is what makes it an edit rather than a local decoration — and the per-row whitelist still governs it, so an option the app created but the row does not offer is refused and the cell rolls back. Both handlers are registered against one token, so the KEY a pair arrives on decides append-or-relabel, which is ADR-0053's rule unchanged. **The two-candidate staging is two cells**: the pair reaches the one that minted the token and its neighbour does not move.
 
 `updatedOptions` reaching a cell is consumed but cannot yet be MINTED from one: an edit-option url needs both the row key and the option's own key, and `{key}` already means the row on every column url. That collision is filed with the edit surface rather than resolved by inventing a second placeholder token in passing.
+
+## Two defects the live pass found, and neither test layer could
+
+Both were invisible to a green suite, which is why rule 3(b) exists.
+
+**The affordance's placement**, above: a critical a11y violation and an unreachable control, found by opening the cell and measuring it.
+
+**The row's new option set was discarded.** A committed edit's response carries the cell the server re-serialized, and for a per-row select that includes the options the row offers NOW — a status that has just become active offers a different transition set than it did a moment ago. `useCellEdit` extracted only the VALUE from that response and dropped the rest, so reopening the cell showed the stale list until a real navigation. The feature test asserting the response's shape passed the whole time, because the server was doing its half correctly: this is exactly the payload-versus-effect gap rule 9 names, met from the other side. The composable now exposes the answering cell, a real re-serialization clears it, and the select cell prefers it. Pinned at both layers, and observed live: planned offers `Planned | Active`, and after committing Active the same cell offers `Active | Done` with no navigation.
 
 ## Layers, and one boundary between them
 
