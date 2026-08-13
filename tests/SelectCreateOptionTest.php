@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
@@ -31,6 +32,67 @@ it('serializes the create form into the create-option slot and the chrome as one
         ->and($node['slots']['create-option'])->toHaveCount(1)
         ->and($node['slots']['create-option'][0]['type'])->toBe('text-input')
         ->and($node['slots']['create-option'][0]['props']['name'])->toBe('name');
+});
+
+// ADR-0061 V3: the two Oriel-only chrome setters, ONE PAIR SERVING BOTH MODALS
+// (the dated ADR-0053 amendment). v5 has neither name, verified three times.
+
+describe('the option modal chrome (ADR-0061 V3)', function () {
+    $withBoth = fn (): Select => Select::make('team_id')
+        ->options(['1' => 'Platform'])
+        ->default('1')
+        ->createOptionForm([TextInput::make('name')])
+        ->createOptionUrl('/teams')
+        ->editOptionForm([TextInput::make('name')])
+        ->editOptionUrl('/teams/{key}');
+
+    it('serializes neither by default, so no frozen fixture moves', function () use ($withBoth) {
+        $props = $withBoth()->toNode()['props'];
+
+        expect($props['createOption'])->not->toHaveKeys(['submitLabel', 'width'])
+            // The edit modal keeps its hardcoded default, unchanged.
+            ->and($props['editOption']['submitLabel'])->toBe('Save')
+            ->and($props['editOption'])->not->toHaveKey('width');
+    });
+
+    it('applies ONE declared submit label to BOTH modals', function () use ($withBoth) {
+        $props = $withBoth()->optionModalSubmitActionLabel('Add it')->toNode()['props'];
+
+        expect($props['createOption']['submitLabel'])->toBe('Add it')
+            ->and($props['editOption']['submitLabel'])->toBe('Add it')
+            // The create modal's own label is untouched: it names the affordance,
+            // not the submit button.
+            ->and($props['createOption']['label'])->toBe('Create');
+    });
+
+    it('applies ONE declared width to BOTH modals, over the Action modal vocabulary', function () use ($withBoth) {
+        $props = $withBoth()->optionModalWidth(Width::TwoExtraLarge)->toNode()['props'];
+
+        expect($props['createOption']['width'])->toBe('2xl')
+            ->and($props['editOption']['width'])->toBe('2xl');
+    });
+
+    it('resolves the submit label from a closure at serialization', function () use ($withBoth) {
+        $props = $withBoth()->optionModalSubmitActionLabel(fn (): string => 'From a closure')->toNode()['props'];
+
+        expect($props['createOption']['submitLabel'])->toBe('From a closure');
+    });
+
+    it('tunes a create-only select without needing an edit form beside it', function () {
+        // The common case, and the reason the setter is shared rather than doubled:
+        // a select with one form should not have to name the other.
+        $props = Select::make('team_id')
+            ->options(['1' => 'Platform'])
+            ->createOptionForm([TextInput::make('name')])
+            ->createOptionUrl('/teams')
+            ->optionModalSubmitActionLabel('Add it')
+            ->optionModalWidth(Width::Small)
+            ->toNode()['props'];
+
+        expect($props['createOption']['submitLabel'])->toBe('Add it')
+            ->and($props['createOption']['width'])->toBe('sm')
+            ->and($props)->not->toHaveKey('editOption');
+    });
 });
 
 it('overrides only the modal heading, which is the one setter v5 has', function () {

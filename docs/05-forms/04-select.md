@@ -530,9 +530,32 @@ Select::make('team_id')
     ->editOptionUrl('/teams/{key}');
 ```
 
+### Tuning the option modal
+
+Two setters change how either option modal looks, and each applies to both of them:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Enums\Width;
+
+Select::make('owner_id')
+    ->relationship('owner', 'name')
+    ->createOptionForm([TextInput::make('name')->required()])
+    ->createOptionUrl(route('people.store', absolute: false))
+    ->optionModalSubmitActionLabel('Add person')
+    ->optionModalWidth(Width::TwoExtraLarge);
+```
+
+`optionModalSubmitActionLabel()` replaces the submit button's default, which is "Create" on the create modal and "Save" on the edit one. `optionModalWidth()` takes the same `Width` enum an action's `modalWidth()` takes, so one vocabulary describes every modal.
+
+One setter serves both modals on purpose. They render through one path, so tuning one and not its twin would leave a form looking deliberately different from the form beside it, and a select that declares only one of the two forms would still have to name which. Filament has neither setter, on either modal: both are generic action chrome there, reachable only through a closure that mutates a live action, so these carry Oriel's own names rather than borrowed ones.
+
 ## Deferred capabilities
 
-`createOptionForm()` on a table's `SelectFilter` is deferred, as is `editOptionForm()` and the rest of Filament's `manageOption*` family. Filament's `native()` flag has no equivalent here: Oriel's select has always been a JS listbox (the wire names intent, not mechanism), and in Filament itself `searchable()` or `multiple()` force the JS select regardless of the flag. Multi-column relationship search (`searchable(['name', 'email'])`), option groups, and `disableOptionWhen()` are also deferred.
+`createOptionForm()` on a table's `SelectFilter` is deferred, as is `editOptionForm()` and the rest of Filament's `manageOption*` family. Filament's `native()` flag has no equivalent here: Oriel's select has always been a JS listbox (the wire names intent, not mechanism), and in Filament itself `searchable()` or `multiple()` force the JS select regardless of the flag. Option groups and `disableOptionWhen()` are deferred.
+
+**"Create & create another" is deferred, and it needs new machinery rather than the composition it looks like.** Filament's version is a second submit button that keeps the modal open and resets the form, and it only appears under `multiple()`. Oriel's `keepOpen()` is a property of the *modal* rather than of a button, so it cannot make one submit close and another stay; and an extra footer action performs its own action rather than submitting the form it sits under. Building it means a per-submit close decision threaded from the button through the modal to the form.
 
 Design rationale: [ADR-0006 Choice fields](../adr/0006-choice-fields.md), [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md), [ADR-0031 Select breadth](../adr/0031-select-breadth.md), and [ADR-0046 The created-option channel](../adr/0046-created-option-channel.md).
 

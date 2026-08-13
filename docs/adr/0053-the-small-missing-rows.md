@@ -157,3 +157,50 @@ Three lines settling questions this record left implicit about its one new depen
 ## References
 
 Filament v5 verified live at **v5.7.5**; every path in the table above. `phiki/phiki` v2.2.1 (MIT, `php ^8.2`, 228 grammars, 60 themes) verified as installed. Builds on ADR-0046 (the channel this extends, its token routing and its when-to-mint test), ADR-0048 (the reactive mechanism, the deferral this closes, and the reading it recorded), ADR-0045 and ADR-0038 (the ordering vocabulary and the O1 composition rule the key tiebreaker composes with), ADR-0043 (item paths, the template/expansion split, index-stable identity), ADR-0036 and ADR-0049 (the entry family and the shared display concerns `CodeEntry` uses), ADR-0018 (the modal stack, the prefill seam, and the no-inert-setter rule), ADR-0031 D5 (the display contract a pair satisfies), and ADR-0016 (conventions and checkpoint protocol v3).
+
+---
+
+# Amendment, 2026-08-13: the option modal's chrome is tunable, on both modals
+
+ADR-0061 V3 adds two chrome setters to the option modals D2 shipped. This
+amendment records them here, rather than only in ADR-0061, because the thing
+being amended is D2's own decision that the two modals render through one path:
+a lever on one and not its twin would be a fork inside that shared seam, and the
+symmetry D2 chose over the additive asymmetric shape is the reason there is only
+one path to tune.
+
+**The setters.** `optionModalSubmitActionLabel(string|Closure)` and
+`optionModalWidth(Width)`, both on `Select`, both applying to the create modal
+and the edit modal alike. Width rides the same wire key and the same `Width` enum
+an Action's `modalWidth()` uses, so `OrielModal` maps it with no renderer change
+at all.
+
+**One setter rather than a create/edit pair.** v5 offers neither name, so there
+was no vocabulary to follow (`createOptionModalSubmitActionLabel` and
+`createOptionModalWidth` match nowhere in `packages/` at v5.7.6, verified against
+`createOptionModalHeading` as a working positive control, which matches four
+times). Given a free choice: a select that declares only one of the two forms is
+the common case, and doubling the setters would make such an author name the
+modal they do not have, or write the same string twice when they have both. v5's
+own symmetry agrees on the part it does have — `createOptionModalHeading()` and
+`editOptionModalHeading()` both exist.
+
+**What the wire does.** The edit modal has always serialized a `submitLabel`
+default of "Save", and still does. The create modal serializes `submitLabel` and
+`width` **only when declared**, because its three words are all "Create" and the
+renderer already falls back to its `label`: a serialized default would be the
+same string twice, which canonical minimisation forbids. That is also why no
+frozen fixture moves.
+
+**What did not ship, and why it is not a descope of nothing.** "Create & create
+another" was elected as composition over `extraModalFooterActions()` plus
+`keepOpen()` plus the `createdOptions` channel. Neither part fits.
+`keepOpen` is a property of the MODAL and is snapshotted into the modal context at
+provide time (`OrielModal.vue:280` passes `keepOpen.value`, a plain boolean), so
+it cannot make one submit button close while another stays open; and an extra
+footer action is an ordinary `Action` with its own url, not a second submit for
+the form it sits beneath. A faithful port needs a per-submit close decision
+threaded from the button through the modal into the form's success handler, which
+is new machinery on a shipped seam rather than composition. Filed with that
+finding attached, so the next session sizes it from the code rather than from the
+row.

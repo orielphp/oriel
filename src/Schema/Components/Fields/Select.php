@@ -13,6 +13,7 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
 use Oriel\Oriel\Schema\Concerns\HasAffixes;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
+use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Support\OptionList;
 use Oriel\Oriel\Schema\Support\OptionSearch;
 
@@ -99,6 +100,28 @@ final class Select extends Field
     private string|Closure|null $editOptionUrl = null;
 
     private string|Closure|null $editOptionModalHeading = null;
+
+    /**
+     * The option modal's submit label and width (ADR-0061 V3).
+     *
+     * ORIEL-ONLY EXTENSIONS RATHER THAN PORTS, on the maintainer's election, and
+     * the reason is worth keeping beside them: v5 has NO
+     * `createOptionModalSubmitActionLabel()` and NO `createOptionModalWidth()` —
+     * verified three times now, most recently at v5.7.6, against
+     * `createOptionModalHeading` as a working positive control. Both are generic
+     * `Action` chrome in v5 (`CanOpenModal.php:266` and `:336`), reachable only
+     * through `createOptionAction(fn (Action))`, the closure-over-a-live-Action
+     * seam ADR-0046 refused and ADR-0053 refused again.
+     *
+     * ONE PAIR SERVES BOTH MODALS, which is the ADR-0053 amendment this carries:
+     * the create and edit modals render through one path, so a lever on one and
+     * not its twin would be a fork inside a shared seam. v5's own symmetry agrees
+     * on the part it has — `createOptionModalHeading()` and
+     * `editOptionModalHeading()` both exist (`Select.php:309` and `:316`).
+     */
+    private string|Closure|null $optionModalSubmitActionLabel = null;
+
+    private ?Width $optionModalWidth = null;
 
     /**
      * The two option-form slots, held here as well as on the node so each guard can
@@ -355,16 +378,43 @@ final class Select extends Field
     }
 
     /**
-     * The create modal's heading, following Filament's name exactly. It is the
-     * only chrome setter v5 has for this modal: v5 has no
-     * createOptionModalSubmitActionLabel() and no width setter (verified at
-     * v5.7.4), reaching both only through the createOptionAction() closure that
-     * does not port. Oriel therefore ships the heading alone rather than
-     * inventing setters on a field for controls that belong to an action.
+     * The create modal's heading, following Filament's name exactly. It is the only
+     * chrome setter v5 has for this modal (re-verified at v5.7.6), which is why the
+     * two beside it carry Oriel's own names rather than v5's absent ones.
      */
     public function createOptionModalHeading(string|Closure $heading): static
     {
         $this->createOptionModalHeading = $heading;
+
+        return $this;
+    }
+
+    /**
+     * The label on the option modal's submit button, replacing the localized
+     * default ("Create" on the create modal, "Save" on the edit one).
+     *
+     * ONE SETTER FOR BOTH MODALS, not `createOptionModalSubmitActionLabel()` and a
+     * twin: v5 has neither name to follow (ADR-0061 V3), both modals render through
+     * one path, and a select that declares only one of the two forms is the common
+     * case, so the shared name says what it does without an author having to write
+     * the same string twice. The ADR-0053 amendment records this.
+     */
+    public function optionModalSubmitActionLabel(string|Closure $label): static
+    {
+        $this->optionModalSubmitActionLabel = $label;
+
+        return $this;
+    }
+
+    /**
+     * The option modal's width, over the same `Width` enum and the same wire key an
+     * Action's `modalWidth()` uses (ADR-0061 V3), so one vocabulary describes every
+     * modal Oriel opens. An enum rather than a string because the renderer maps a
+     * fixed set of tokens to classes and a free string would silently paint nothing.
+     */
+    public function optionModalWidth(Width $width): static
+    {
+        $this->optionModalWidth = $width;
 
         return $this;
     }
@@ -831,7 +881,7 @@ final class Select extends Field
      * opens, which is the silently-inert setter the ADR-0018 D8 unification
      * existed to delete.
      *
-     * @return array{url: string, label: string, heading: string}|null
+     * @return array<string, mixed>|null
      */
     private function resolveCreateOption(): ?array
     {
@@ -853,11 +903,39 @@ final class Select extends Field
             throw new InvalidArgumentException(sprintf('The select "%s" resolved createOptionUrl() to something other than a non-empty string.', $this->fieldName()));
         }
 
-        return [
+        $chrome = [
             'url' => $url,
             'label' => $this->chrome('forms.create_option_label'),
             'heading' => $this->overriddenChrome($this->createOptionModalHeading, 'forms.create_option_heading'),
         ];
+
+        // ONLY WHEN DECLARED, unlike the edit modal's. The create modal's three
+        // words are all "Create", so the renderer reuses `label` as the submit
+        // label and a serialized default would be the same string twice — the
+        // canonical-minimisation rule, and the reason no frozen fixture moves.
+        if ($this->optionModalSubmitActionLabel !== null) {
+            $chrome['submitLabel'] = $this->overriddenChrome($this->optionModalSubmitActionLabel, 'forms.create_option_label');
+        }
+
+        return $this->withOptionModalChrome($chrome);
+    }
+
+    /**
+     * The chrome both option modals share (ADR-0061 V3). Width is the only member
+     * that can be genuinely absent, so it is the only one this adds conditionally,
+     * keeping canonical minimisation: a modal with no declared width takes the
+     * renderer's default exactly as an Action's does.
+     *
+     * @param  array<string, mixed>  $chrome
+     * @return array<string, mixed>
+     */
+    private function withOptionModalChrome(array $chrome): array
+    {
+        if ($this->optionModalWidth !== null) {
+            $chrome['width'] = $this->optionModalWidth->value;
+        }
+
+        return $chrome;
     }
 
     /**
@@ -877,7 +955,7 @@ final class Select extends Field
      * differs is that v5 accepts the setter and silently renders nothing, and this
      * says so. There is no per-chip edit in either.
      *
-     * @return array{url: string, label: string, heading: string, submitLabel: string}|null
+     * @return array<string, mixed>|null
      */
     private function resolveEditOption(bool $multiple): ?array
     {
@@ -907,18 +985,17 @@ final class Select extends Field
             throw new InvalidArgumentException(sprintf('The select "%s" resolved editOptionUrl() to "%s", which carries no %s placeholder, so it would edit the same record whichever option is selected.', $this->fieldName(), $url, self::OPTION_KEY_PLACEHOLDER));
         }
 
-        return [
+        return $this->withOptionModalChrome([
             'url' => $url,
             'label' => $this->chrome('forms.edit_option_label'),
             'heading' => $this->overriddenChrome($this->editOptionModalHeading, 'forms.edit_option_heading'),
-            // The one place the two modals differ in chrome: the create modal's
-            // three words are all "Create", so the renderer reuses its label,
-            // while this one is labelled "Edit" and submits with "Save", which is
-            // what v5 hardcodes on it. A default, not a setter, for the same
-            // reason ADR-0046 gave: v5 reaches the label only through the
-            // Action-mutating closure that does not port.
-            'submitLabel' => $this->chrome('forms.edit_option_submit'),
-        ];
+            // The two modals' submit defaults still differ — the create modal's
+            // three words are all "Create", while this one is labelled "Edit" and
+            // submits with "Save", which is what v5 hardcodes on it. What changed
+            // in ADR-0061 V3 is that both are now OVERRIDABLE, through one setter,
+            // rather than the edit modal alone carrying a hardcoded default.
+            'submitLabel' => $this->overriddenChrome($this->optionModalSubmitActionLabel, 'forms.edit_option_submit'),
+        ]);
     }
 
     private function overriddenChrome(string|Closure|null $override, string $key): string
