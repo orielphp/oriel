@@ -14,6 +14,7 @@ use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
 use Oriel\Oriel\Schema\Concerns\HasAffixes;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 use Oriel\Oriel\Schema\Support\OptionList;
+use Oriel\Oriel\Schema\Support\OptionSearch;
 
 /**
  * A choice field (ADR-0006, broadened by ADR-0031). Options serialize as an
@@ -64,6 +65,16 @@ final class Select extends Field
     private ?Closure $getOptionLabelsUsing = null;
 
     private int|Closure $optionsLimit = 50;
+
+    /**
+     * The declared server-side search columns (ADR-0061 V2). Null is "the
+     * author never said", which the accessor answers with the relationship's
+     * title attribute; an empty array cannot arise, because the setter only
+     * writes this from a non-empty array literal it also validates.
+     *
+     * @var list<string>|null
+     */
+    private ?array $searchColumns = null;
 
     /**
      * Tri-state on purpose (ADR-0061 D1). Null is "the author never said", which
@@ -153,10 +164,50 @@ final class Select extends Field
      * Swaps the presentation from the listbox to a combobox with a filter
      * input (ADR-0031 D5). Static options filter client-side; an optionsUrl
      * adds the async path.
+     *
+     * An ARRAY declares the columns the server-side search ORs across
+     * (ADR-0061 V2), v5's own overload (`Select.php:504-515` at v5.7.6) and the
+     * dialect `Column::searchable(['a', 'b'])` already speaks. The columns are
+     * SQL and nothing else: they shape the query the options route runs and
+     * never reach the wire, because a client that knew them could not use them.
+     * A dot traverses, per OptionSearch's one dialect.
+     *
+     * @param  bool|array<array-key, string>|Closure  $condition
      */
-    public function searchable(bool|Closure $condition = true): static
+    public function searchable(bool|array|Closure $condition = true): static
     {
+        if (is_array($condition)) {
+            if ($condition === []) {
+                throw new InvalidArgumentException(sprintf('The select "%s" declares searchable([]) with no columns to search. v5 accepts this and silently matches every record; pass the columns, or call searchable() to search the relationship title attribute.', $this->fieldName()));
+            }
+
+            $this->searchColumns = array_values($condition);
+
+            return $this->propUnlessResolved('searchable', true, false);
+        }
+
+        $this->searchColumns = null;
+
         return $this->propUnlessResolved('searchable', $condition, false);
+    }
+
+    /**
+     * The columns the server-side search ORs across: those the author declared,
+     * else the relationship's own title attribute, which is the one column the
+     * built-in search has always used. v5's fallback is the same `??=`
+     * (`Select.php:696-705`).
+     *
+     * @return list<string>|null
+     */
+    public function searchColumns(): ?array
+    {
+        $columns = $this->searchColumns;
+
+        if ($this->relationshipName !== null && $this->relationshipTitleAttribute !== null) {
+            $columns ??= [$this->relationshipTitleAttribute];
+        }
+
+        return $columns;
     }
 
     /**
@@ -520,12 +571,12 @@ final class Select extends Field
             return is_array($results) ? OptionList::normalize($results) : [];
         }
 
-        $query = $this->relationshipQuery();
-
-        if ($search !== '') {
-            $escaped = addcslashes($search, '%_\\');
-            $query->where($query->qualifyColumn((string) $this->relationshipTitleAttribute), 'like', "%{$escaped}%");
-        }
+        $query = OptionSearch::apply(
+            $this->relationshipQuery(),
+            $this->searchColumns() ?? [],
+            $search,
+            sprintf('search column on the select "%s"', $this->fieldName()),
+        );
 
         return $this->pluckPairs($query->limit($this->resolvedOptionsLimit()));
     }
@@ -545,6 +596,7 @@ final class Select extends Field
         $searchable = (bool) ($props['searchable'] ?? false);
 
         $this->guardPreload($searchable);
+        $this->guardSearchColumns();
 
         if ($this->relationshipName !== null) {
             if (array_key_exists('options', $props)) {
@@ -660,6 +712,28 @@ final class Select extends Field
 
         if (! $searchable && ! (bool) $this->evaluate($this->preloaded)) {
             throw new InvalidArgumentException(sprintf('The select "%s" declares preload(false) without searchable(), which would do nothing: a select that renders its whole list has no lazy mode to elect. Add searchable(), or drop preload(false).', $this->fieldName()));
+        }
+    }
+
+    /**
+     * The two shapes where declared search columns would compile to no SQL
+     * (ADR-0061 V2). Both are about a COMPANION declaration, so neither is
+     * decidable in the setter, which is the placement ADR-0061 D1 and V1 both
+     * used. v5 accepts the first and searches nothing; the second it resolves
+     * silently in the closure's favour.
+     */
+    private function guardSearchColumns(): void
+    {
+        if ($this->searchColumns === null) {
+            return;
+        }
+
+        if ($this->relationshipName === null) {
+            throw new InvalidArgumentException(sprintf('The select "%s" declares searchable() with columns but no relationship(), and there is no query for those columns to search: declared options filter client-side on their labels, and an author-supplied optionsUrl is the app\'s own route. Drop the columns, or add relationship().', $this->fieldName()));
+        }
+
+        if ($this->getSearchResultsUsing !== null) {
+            throw new InvalidArgumentException(sprintf('The select "%s" declares searchable() with columns and getSearchResultsUsing(); the closure owns the whole search, so the columns would never run. Drop one of the two.', $this->fieldName()));
         }
     }
 

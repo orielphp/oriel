@@ -313,6 +313,37 @@ In the lazy mode the endpoint is asked once, when the list is first opened, and 
 
 Two shapes are refused rather than quietly doing nothing. `preload()` without `relationship()` has nothing to preload, since declared options already ride the page. `preload(false)` without `searchable()` has no lazy mode to ask for, since the whole list renders anyway. A searchable relationship select that cannot reach an endpoint (no `optionsUrl()`, not on a resource) is refused too, rather than rendering an empty dropdown with no way to fill it.
 
+### Searching more than one column
+
+By default the server-side search looks at the one column `relationship()` names, the `titleAttribute`. Pass an array to `searchable()` to search several, and a record matches when any one of them does.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('owner_id')
+    ->relationship('owner', 'name')
+    ->searchable(['name', 'email']);
+```
+
+The columns are SQL and nothing else. They shape the query the options endpoint runs, they never reach the browser, and they are unrelated to what a label shows: the select above still displays names, and a reader who types part of an email finds the person anyway.
+
+A column may be a dot path, resolved the same way a table column's search target is. A leading segment naming a relation on the related model searches through it, and one naming a JSON-cast attribute reads inside the JSON:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('team_id')
+    ->relationship('team', 'name')
+    // The team's own name, its region's name, and a key inside its JSON metadata.
+    ->searchable(['name', 'region.name', 'meta.tag']);
+```
+
+This is wider than Filament, which treats a dot as SQL table qualification on this field and joins nothing for it, so `region.name` there compiles to SQL no database can run. A dot path whose leading segment is neither a relation nor a JSON-cast attribute is refused with a message naming both, rather than compiled into something that fails at the driver.
+
+Three shapes are refused. `searchable([])` declares a search with nothing to search, which Filament accepts and then silently matches every record. Columns without `relationship()` have no query to run against, since declared options filter in the browser on their labels and an `optionsUrl()` you supplied is your own route. And columns beside `getSearchResultsUsing()` would never run, because that closure owns the whole search.
+
+A search term is escaped before it reaches `LIKE`, so a reader searching for `%` or `_` matches records containing those characters rather than every record.
+
 ## The edit value always renders its label
 
 A prefilled select renders its current value's label with zero fetches, even when that value is missing from the serialized options — an `optionsLimit()`-truncated relationship preload, or an async select whose options only arrive on search. The missing pair rides a dedicated `selectedOptions` wire prop, resolved at serialization: a relationship select resolves it with one targeted query, and an async select uses `getOptionLabelUsing()` (or `getOptionLabelsUsing()` under `multiple()`), the Filament names:
