@@ -1,0 +1,145 @@
+<?php
+
+declare(strict_types=1);
+
+use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\Fields\Builder;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Enums\Alignment;
+
+/**
+ * ADR-0063, executing ADR-0062's item-chrome verdicts. The chrome both compound
+ * fields draw around their expanded items, in one shared concern because v5
+ * declares every member of it twice.
+ *
+ * Filament v5 re-verified at v5.7.6 (`e220b31`), which is where every cite below
+ * comes from. Two of ADR-0062's five entries were corrected in the re-reading:
+ * `truncateItemLabel()` and `itemHeaders()` are Repeater names whose Builder
+ * equivalents are spelled `truncateBlockLabel()` and `blockHeaders()`, so the
+ * capability is a PAIR of setters rather than one.
+ *
+ * The two block-picker levers this bundle also elected are NOT here: they were
+ * built, found visually broken in the rule-3(b) pass, and shed at the ladder's
+ * first two rungs rather than half-shipped. See ADR-0063 for the diagnosis.
+ */
+function chromeRepeater(): Repeater
+{
+    return Repeater::make('items')->schema([TextInput::make('title')]);
+}
+
+function chromeBuilder(): Builder
+{
+    return Builder::make('content')->blocks([Block::make('heading')->schema([TextInput::make('text')])]);
+}
+
+describe('the label truncation pair', function (): void {
+    it('omits itself at its true default, so an untuned field stays byte identical', function (): void {
+        // The default is v5's and it is also what both renderers already did
+        // unconditionally, so ON must not reach the wire at all.
+        expect(chromeRepeater()->truncateItemLabel()->toNode()['props'])->not->toHaveKey('truncateLabel')
+            ->and(chromeBuilder()->truncateBlockLabel()->toNode()['props'])->not->toHaveKey('truncateLabel');
+    });
+
+    it('emits the false case, which is the only new one', function (): void {
+        expect(chromeRepeater()->truncateItemLabel(false)->toNode()['props']['truncateLabel'])->toBeFalse()
+            ->and(chromeBuilder()->truncateBlockLabel(false)->toNode()['props']['truncateLabel'])->toBeFalse();
+    });
+
+    it('resolves a closure, and still omits when that closure returns the default', function (): void {
+        expect(chromeRepeater()->truncateItemLabel(fn (): bool => false)->toNode()['props']['truncateLabel'])->toBeFalse()
+            ->and(chromeRepeater()->truncateItemLabel(fn (): bool => true)->toNode()['props'])->not->toHaveKey('truncateLabel');
+    });
+
+    it('keeps each field to v5 own name, so the pair is not interchangeable', function (): void {
+        // Rule 1: the author-facing name is Filament's, and Filament spells this
+        // differently per field. A shared method would have been tidier and wrong.
+        expect(method_exists(Repeater::class, 'truncateItemLabel'))->toBeTrue()
+            ->and(method_exists(Repeater::class, 'truncateBlockLabel'))->toBeFalse()
+            ->and(method_exists(Builder::class, 'truncateBlockLabel'))->toBeTrue()
+            ->and(method_exists(Builder::class, 'truncateItemLabel'))->toBeFalse();
+    });
+});
+
+describe('the item header pair', function (): void {
+    it('omits itself at its true default and emits the false case', function (): void {
+        expect(chromeRepeater()->toNode()['props'])->not->toHaveKey('itemHeaders')
+            ->and(chromeRepeater()->itemHeaders(false)->toNode()['props']['itemHeaders'])->toBeFalse()
+            ->and(chromeBuilder()->blockHeaders(false)->toNode()['props']['itemHeaders'])->toBeFalse();
+    });
+
+    it('refuses a header-less item beside a control the header is the only place to draw', function (): void {
+        // v5 ships NO guard here: itemHeaders(false) beside reorderable() leaves a
+        // repeater whose reorder state exists in Alpine and whose handle is never
+        // drawn (`Repeater.php:1641` AND-gates the whole header block away).
+        // Refusing is the deliberate divergence.
+        foreach (['reorderable', 'collapsible', 'cloneable'] as $control) {
+            expect(fn (): array => chromeRepeater()->itemHeaders(false)->{$control}()->toNode())
+                ->toThrow(InvalidArgumentException::class, 'unreachable');
+        }
+
+        expect(fn (): array => chromeBuilder()->blockHeaders(false)->reorderable()->toNode())
+            ->toThrow(InvalidArgumentException::class, 'blockHeaders(false)');
+    });
+
+    it('refuses whichever order the two calls arrive in, and reports every offender', function (): void {
+        expect(fn (): array => chromeRepeater()->reorderable()->cloneable()->itemHeaders(false)->toNode())
+            ->toThrow(InvalidArgumentException::class, 'reorderable() and cloneable()');
+    });
+
+    it('refuses a control a CLOSURE turns on, which is why the guard runs at resolve time', function (): void {
+        expect(fn (): array => chromeRepeater()->itemHeaders(false)->reorderable(fn (): bool => true)->toNode())
+            ->toThrow(InvalidArgumentException::class, 'unreachable');
+    });
+
+    it('allows a header-less item whose controls are all off, including one a closure turned off', function (): void {
+        // The positive control the refusals need: the combination that IS legal
+        // still serializes, so the guard is not simply refusing everything.
+        expect(chromeRepeater()->itemHeaders(false)->reorderable(fn (): bool => false)->toNode()['props']['itemHeaders'])
+            ->toBeFalse();
+
+        // And the coherent use the docs name: a fixed-length list.
+        expect(chromeRepeater()->itemHeaders(false)->minItems(3)->maxItems(3)->defaultItems(3)->toNode()['props']['itemHeaders'])
+            ->toBeFalse();
+    });
+});
+
+describe('the add action alignment', function (): void {
+    it('lives on both fields, from one concern', function (): void {
+        expect(chromeRepeater()->addActionAlignment(Alignment::Center)->toNode()['props']['addActionAlignment'])->toBe('center')
+            ->and(chromeBuilder()->addActionAlignment(Alignment::End)->toNode()['props']['addActionAlignment'])->toBe('end');
+    });
+
+    it('accepts a bare string as well as the enum, and normalises the pairs v5 treats alike', function (): void {
+        // v5's own block-picker placement match maps Start and Left to one
+        // placement and End and Right to another, so they are the same intent and
+        // ADR-0002 canonical form says one wire value.
+        expect(chromeRepeater()->addActionAlignment('right')->toNode()['props']['addActionAlignment'])->toBe('end')
+            ->and(chromeRepeater()->addActionAlignment(Alignment::Left)->toNode()['props'])->not->toHaveKey('addActionAlignment')
+            ->and(chromeRepeater()->addActionAlignment('start')->toNode()['props'])->not->toHaveKey('addActionAlignment');
+    });
+
+    it('refuses the two members that describe several controls rather than one', function (): void {
+        // v5 accepts its whole seven-case enum here and emits a class for it. A
+        // single button cannot be justified or spaced between, so the prop would
+        // be inert: the ADR-0051 D2 bounded-vocabulary precedent.
+        foreach ([Alignment::Justify, Alignment::Between] as $alignment) {
+            expect(fn (): Repeater => chromeRepeater()->addActionAlignment($alignment))
+                ->toThrow(InvalidArgumentException::class, 'it is one control');
+        }
+    });
+
+    it('refuses a string outside the vocabulary', function (): void {
+        expect(fn (): Repeater => chromeRepeater()->addActionAlignment('middle'))
+            ->toThrow(InvalidArgumentException::class, 'Unknown add action alignment');
+    });
+});
+
+it('leaves an untuned field byte identical, so every default above is genuinely omitted', function (): void {
+    // The whole-node control: none of the five members may widen the wire for a
+    // field that declared none of them.
+    expect(array_keys(chromeRepeater()->toNode()['props']))
+        ->toBe(['name', 'addActionLabel', 'translations'])
+        ->and(array_keys(chromeBuilder()->toNode()['props']))
+        ->toBe(['name', 'addActionLabel', 'translations']);
+});

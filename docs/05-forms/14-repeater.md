@@ -70,6 +70,32 @@ Any field, with one exception.
 
 A `FileUpload` works, including on an edit form: the row's field resolves the record's stored path into a retained token under its own name, so a file already attached to row 2 renders its filename with no extra request. A `Select` with `optionsUrl()` works, because the options route belongs to the field rather than to a position. Layout components work, so a row can be a `Grid` of two columns.
 
+**A compound field works too, including one whose value is an object.** A `KeyValue` inside a row holds its map under that row's own key, so its pairs submit at `steps.0.notes.colour` and its rules read `steps.*.notes` and `steps.*.notes.*`. A `TagsInput`, whose value is a list, behaves the same way one level shallower. Both are worth stating because Filament nests neither in its own tests or documentation, so the behaviour here is Oriel's contract rather than a mirror of one:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\KeyValue;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('steps')
+    ->schema([
+        TextInput::make('label'),
+        KeyValue::make('notes')->keyLabel('Attribute')->valueLabel('Detail'),
+    ])
+```
+
+```php
+public function rules(): array
+{
+    return [
+        'steps.*.notes' => ['array', 'max:4'],
+        'steps.*.notes.*' => ['string', 'max:60'],
+    ];
+}
+```
+
+A failure inside one row's map comes back keyed to that map member under that row (`steps.1.notes.owner`), so it lands on the field the reader is looking at rather than on the repeater.
+
 **A Repeater cannot contain another Repeater** in this version, and asking for one fails immediately rather than rendering something subtly wrong. The error routing above generalises to two levels in principle (`line_items.0.parts.2.sku` is just a longer path), but a reorder inside a reorder is unverified, and shipping a guess there would mean the routing is trustworthy at one depth and unknown at another.
 
 ## Inside a modal or a relation manager
@@ -108,6 +134,61 @@ Repeater::make('steps')
     ->collapsed()
     ->cloneable()
 ```
+
+### Where the add button sits
+
+`addActionAlignment()` moves it: `start` (the default), `center`, or `end`. It takes the `Alignment` enum or the bare string, and `left` and `right` are accepted as aliases of `start` and `end`.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Enums\Alignment;
+
+Repeater::make('steps')->schema([TextInput::make('label')])->addActionAlignment(Alignment::End)
+```
+
+Filament accepts its whole seven-case alignment vocabulary here. `justify` and `between` are refused, because they distribute several items along an axis and there is one button: the setter would be accepted and do nothing.
+
+### A row heading that wraps
+
+Headings truncate to one line by default, which is Filament's behaviour and was already Oriel's. `truncateItemLabel(false)` lets a long heading wrap instead:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('steps')->schema([TextInput::make('label')])->truncateItemLabel(false)
+```
+
+### Rows with no header at all
+
+`itemHeaders(false)` removes the header row from every item. **Everything the header carried goes with it**: the heading, the reorder handle, the collapse toggle, the clone button, and the remove button. Filament does the same and relocates nothing, so this is a port rather than a divergence.
+
+What is different here is that Oriel **refuses** the combination Filament merely permits. Turning the header off beside `reorderable()`, `collapsible()` or `cloneable()` throws at build time, because those controls are drawn in the header and nowhere else, so Filament leaves them existing in state and unreachable on screen:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+// Throws: the drag handle would have nowhere to be drawn.
+Repeater::make('steps')->schema([TextInput::make('label')])->itemHeaders(false)->reorderable()
+```
+
+Removal is the one control that goes quietly, because there is no `deletable()` here to turn it off with. That makes the coherent use a **fixed-length** list, where there is nothing to add and nothing to remove anyway:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('references')
+    ->itemHeaders(false)
+    ->minItems(2)
+    ->maxItems(2)
+    ->defaultItems(2)
+    ->schema([TextInput::make('name'), TextInput::make('email')])
+```
+
+A header-less row is otherwise unchanged: its fields render, edit, submit, and receive their own errors exactly as before.
 
 ### Row headings
 

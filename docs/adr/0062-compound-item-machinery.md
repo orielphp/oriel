@@ -86,3 +86,17 @@ The correct fix emits an explicit `ESCAPE` on every LIKE, across all three surfa
 ## What is filed
 
 Everything in the rule-10 table marked "unbuilt", each with its semantics and v5 cites recorded above, plus: `persistCollapsed()` and `addActionAlignment()` as newly-named rows; the KeyValue depth-coverage gap (D5, elected and unbuilt); and the LIKE `ESCAPE` defect at S/M, which now blocks the Part 0b carry.
+
+## Execution, 2026-08-13 (ADR-0063)
+
+Written the same day this record was, by the session that executed it. Three things here were WRONG and are corrected there rather than left standing.
+
+**The rule-10 table's Repeater names are Repeater-only.** `truncateItemLabel()` and `itemHeaders()` have Builder equivalents spelled `truncateBlockLabel()` and `blockHeaders()`, so each row member is a PAIR of setters. `Builder` does not extend `Repeater` in v5 at all: both extend `Field`, which is why every shared-looking member is two parallel declarations.
+
+**`addBetweenAction()` is not refused twice over on the Builder.** The hardcoded `->visible(false)` this record cites is `Repeater.php:322` only; `Builder.php:299` is `visible(fn (Builder $c) => $c->isAddable())`. So the add-between BUTTON is a live v5 affordance on that field and Oriel simply lacks it. The closure-seam refusal for customising the action stands; the inertness claim does not.
+
+**The clone-scope claim is false.** This record says a repeater escaped the defect on depth and warns that "the moment a repeater row grows a nested value it would have joined the builder". Building exactly that row (a KeyValue, D5's own subject) and reverting `deepCloneRow` to the shallow copy leaves it GREEN while all three builder tests go red. The property was never the value's shape, it is the write path: `addressOf()` gives `items.0.meta` a one-segment path, so a repeater replaces at the row's top level whatever the value is, and `bindItemFields()` refuses a dotted field name at construction. The immunity is structural.
+
+**`blockPickerWidth()` derives itself** from the column count when undeclared (`Builder.php:1192-1214`), which this table did not record and without which `blockPickerColumns()` is broken by construction. Both levers were built and then shed on the visual pass; see ADR-0063.
+
+**The LIKE `ESCAPE` defect filed above is fixed**, and it was wider than the filing: five compilers over six authoring surfaces, the global search palette and the QueryBuilder's text constraint having been named by nothing. D5's KeyValue depth gap is closed. The nine members' remaining state, and the identity blocker that keeps `relationship()` unbuilt, are in ADR-0063.
