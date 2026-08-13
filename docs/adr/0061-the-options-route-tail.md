@@ -1,6 +1,6 @@
 # ADR-0061: the options-route tail
 
-Status: accepted (partial execution, ladder taken)
+Status: accepted (fully executed across three sessions; bundle 8 shut 2026-08-13, one rung of the ladder taken on evidence)
 Date: 2026-08-12
 Supersedes: ADR-0031's preload-by-construction (D1, BREAKING)
 Amends: ADR-0047 (the picker scope), ADR-0014 (the chart's chrome), ADR-0060 (the autosize migration note)
@@ -263,3 +263,195 @@ rows 194 → **195**, full 129, partial 25, missing 1, rejected 25, oriel-only 1
 **No status moved, and that is the correct outcome rather than a disappointing one.** The `SelectColumn` row was `partial` before this vertical and is `partial` after it, because the searchable-cell family and the relationship family are still absent — that is most of the 22-setter vocabulary, and this vertical was the async, threading and boundary slice of it rather than the whole surface. A row is the unit of the dashboard, so a vertical that closes part of a row moves its annotation and not its status. The bundle-8 lesson about counting ITEMS as convertible ROWS is the same lesson one level down.
 
 The single row that appears is the D5 capability, filed `oriel-only` because v5's `SelectColumn` cannot create an option at all. Bundle 8 stays open with three verticals to go.
+
+---
+
+# Bundle 8 SHUT, 2026-08-13 (V2, V5, V4, V3)
+
+The four descoped verticals, built in ascending order of how much shipped
+machinery each touched. Filament re-verified at the same reference: **v5.7.6,
+commit `e220b31`**, confirmed current stable by version-sorting the remote tags a
+fourth time (`v5.7.6` is the highest; nothing above it) and read from a clone at
+the tag. No upstream movement.
+
+## Confirmations, and two premises that did not survive
+
+Every kept verdict was re-read against source before it was built. Three held
+outright, one held with its cite corrected, and one collapsed.
+
+**V2 HELD, plus a scoping fact the record never stated.** The SQL is
+`Select.php:1443-1469`, applied from **exactly one site** (`:1011-1014`, the
+relationship options path). So `searchable(['cols'])` on a *static-options* select
+sets columns no SQL ever reads: inert, and refused here rather than reproduced,
+the same posture D1 took toward `preload()` on that surface.
+
+**V5 HELD, chain confirmed end to end.** `SelectFilter::getFormField():326` hands
+`preload()` to the field; `:338` hands it an options closure; and the filter's own
+`getOptionsFromRelationship()` (`SelectFilter.php:394-411`) *delegates* to the
+field's, which returns `null` when searchable and not preloaded
+(`Select.php:1063-1067`). A real delegation, not a decoration.
+
+**V3 HELD, third verification.** `createOptionModalSubmitActionLabel` and
+`createOptionModalWidth` match nowhere in `packages/`, against
+`createOptionModalHeading`'s four matches as a working positive control.
+
+**V4 HELD, and D3's reading of v5 is CORRECTED.** D3 said v5 "runs its own options
+closure eagerly and forces `dynamicOptions(false)`" (`AttachAction.php:349-350`).
+The lines are right and the branch is inverted: `:350` is
+`isRecordSelectPreloaded() ? null : false`, so the `false` is forced on the
+**not**-preloaded branch. A preloaded picker passes `null`, falls through
+`hasDynamicOptions()` to `Select.php:1601` (`options instanceof Closure`, true
+because `:349` passes one), and therefore **re-fetches its list on every open**.
+The elected shape still holds — Oriel's no-refetch is already D1's recorded
+divergence — but it rested on a backwards premise. v5 also caps its eager list at
+`optionsLimit` (`:237-239`), which the record did not mention.
+
+**"Create & create another" COLLAPSED, and it is the one rung the ladder took.**
+The row called it composition over `extraModalFooterActions()` plus `keepOpen()`
+plus the `createdOptions` channel. Two of the three parts do not fit. `keepOpen`
+is a property of the MODAL, snapshotted into the modal context at provide time
+(`OrielModal.vue:280` passes `keepOpen.value`, a plain boolean), so it cannot make
+one submit close while another stays open; and `extraModalFooterActions()` renders
+ordinary `Action` nodes with their own urls, not a second submit for the form
+beneath them. A faithful port needs a per-submit close decision threaded from the
+button through the modal into the form's success handler: new machinery on a
+shipped seam. Descoped on that evidence, with the finding filed so the next
+session sizes it from the code rather than from the row.
+
+## V2 — one dialect for a dotted column
+
+`searchable(bool|array|Closure)` takes v5's overload and argument meaning. The
+columns are SQL and never reach the wire, because a client that knew them could
+not use them. The compiler is new and SHARED — `Schema/Support/OptionSearch` —
+because V4b asks the same question of the same kind of query, and one dialect for
+both was the maintainer's election over v5's two.
+
+**v5 keeps two dialects and both are broken for a relation path.** Its form select
+passes a declared column straight into an expression that reads a dot as SQL
+qualification (`Select.php:1457`); its picker qualifies the string FIRST
+(`AttachAction.php:260`), so `author.name` becomes `related.author.name`. Nothing
+joins for either. Oriel resolves a dot the way its own table search already does
+(the `RelationPath` walk of ADR-0055 D1): a relation head traverses, a JSON-cast
+head compiles to the arrow form, anything else is refused naming both. That is a
+superset of v5, not a departure from it.
+
+**Escaping is a second divergence, and it is a fix.** The term is passed through
+`addcslashes($search, '%_\\')`, which v5 does on neither surface, so a v5 reader
+searching `%` matches every row.
+
+Three refusals: `searchable([])` (v5 accepts it and its empty OR group matches
+everything), columns with no `relationship()` behind them, and columns beside
+`getSearchResultsUsing()` whose closure owns the whole search.
+
+## V5 — the port that needed two things the row did not predict
+
+The lever is small. What it rested on was not.
+
+**The filter had no server-side search at all.** `searchable()` was a client-side
+filter over preloaded options and `optionsUrl()` was author-supplied. A lazy
+filter needs an endpoint that answers `?search=`, so the filter grew one
+(`searchResults()`), over the V2 compiler and the same `modifyQueryUsing` scope
+its preload uses — so the list a reader is offered and the list the preload would
+have embedded cannot drift.
+
+**The resource options route had to reach filters.** `prepareAsyncOptionUrls()`
+walked action-schema selects only, and `searchOptions()` consulted the form and
+the table's action schemas. Without extending both, the breaking default would
+have refused **every** `relationship()->searchable()` filter with no fix an author
+could reach — which is not a loud break, it is a broken package. The field has had
+this affordance since ADR-0031 D2; the filter has it now, consulted after the
+selects so an existing field keeps a name it already owns.
+
+**Two divergences from v5, both deliberate, and the second is a defect I
+introduced and caught.** `optionsLimit()` caps a search page and NOT the preload,
+where v5 caps a searchable eager list (`Select.php:1145`): Oriel's preloaded list
+doubles as the ADR-0012 D3 membership whitelist, which v5 has no equivalent of, so
+truncating it would refuse values the filter really offers. And the whitelist gate
+is now **completeness** rather than "has no `optionsUrl`" — because injecting a
+route into every searchable relationship filter would otherwise have silently
+stripped the check from *preloaded* filters too. Both are pinned by tests named
+for them.
+
+**A consequence recorded rather than absorbed.** A lazy filter has no complete
+list, so it applies an unknown key and matches nothing where the whitelist used to
+ignore it. A stale URL value therefore shows an empty table rather than every
+record. That is the ADR-0031 D7 posture an `optionsUrl` filter already had,
+reaching a surface that previously had a whitelist.
+
+**A defect only the browser layer could find.** With no options on the wire, the
+active-filter chip read `Team: 4` — the raw key — where it had read
+`Team: Platform`. That is ADR-0031 D5's edit-value guarantee, and it now reaches
+the filter as `selectedOptions`: the applied value's own pair, resolved through a
+targeted `whereKey` at serialization. Resolved in `Table::resolveProps()` rather
+than in `toArray()`, because the applied value is not known until after
+`toArray()` has run. The option list consults it too, so reopening the panel shows
+which option is selected even when the fetched page omits it.
+
+## V4 — two levers, and two defects beside them
+
+`$preloadRecordSelect` and `$recordSelectSearchColumns`, static properties beside
+`$recordTitleAttribute`. v5 puts both on the ACTION and declares each twice
+(`AttachAction` and `AssociateAction` carry identical copies); Oriel puts them on
+the manager, which is what knows the relationship, the route and the scope, so one
+declaration serves both families.
+
+The preloaded picker carries `options` AND `optionsUrl` on one node, which is
+exactly the shape D3 predicted and needs no protocol change: the field declares no
+`relationship()`, so its own lazy gate never fires and there is no `lazyOptions`
+flag to reconcile. The embedded list is literally `attachableOptions($parent, '')`,
+so the already-attached exclusion and any `modifyPickerQuery()` scope travel with
+it, capped at `getPickerOptionsLimit()`. Unlike the filter's preload that cap is
+safe, because the picker's accepted set is re-derived from the scope on submit
+(B1's `pickableQuery()`) rather than read off the embedded list.
+
+**Two defects fixed in the same change, both visible only by reading the picker
+beside the field it was meant to mirror.** The search term was interpolated raw,
+so a reader searching `%` matched every attachable record where
+`Select::searchResults()` had escaped since ADR-0031; and the column was passed
+unqualified beside a `whereNotIn` subquery over the relation. Both are gone
+through the shared compiler.
+
+## V3 — one pair of levers, on both modals
+
+`optionModalSubmitActionLabel()` and `optionModalWidth(Width)`, recorded in a
+dated ADR-0053 amendment because what they amend is D2's decision that both
+modals render through one path. One setter rather than a create/edit pair: v5
+offers neither name, and given a free choice, a select declaring only one of the
+two forms is the common case, so doubling them would make such an author name the
+modal they do not have.
+
+Width rides the same wire key and the same `Width` enum an Action's
+`modalWidth()` uses, so `OrielModal` maps it unchanged. The create modal
+serializes both keys **only when declared**, because its submit label already
+falls back to its own `label` and a serialized default would be the same string
+twice — which is also why no frozen fixture moves.
+
+## The layout defect V5 caused, and rule 3(c)
+
+The filters popover had `max-height: none` and `overflow-y: visible`. Adding V5's
+eager twin made five filters, which pushed the panel 69px past a 900px viewport:
+the last filter's option rows were painted, focusable, and **unreachable**,
+because a fixed popover cannot be scrolled into view by the page. Presence passed.
+Axe passed. Only measuring the box said so. It now takes the height reka
+publishes (`--reka-popover-content-available-height`) and scrolls inside it,
+pinned by a geometry assertion rather than a class check.
+
+## Dashboard, and the honest ceiling
+
+rows 195 unchanged. full 129 → **130**, partial 25 → **24**, missing 1, rejected
+25, oriel-only 15. Measured both sides with `dev/ParityParser.php` against the
+session-start commit; `b+d+f+h+j = 195`.
+
+**One row converted, and the bundle's real ceiling was one.** Only `SelectFilter
+with relationship binding` reaches `full`. The other four rows this bundle touched
+stay `partial` for reasons that were always outside it: `Select searchable/async`
+keeps two refusals (`searchLabels()`/`searchValues()`, `allowHtml()`), `Select
+createOptionForm()` keeps create-another, `SelectColumn` keeps most of a
+22-setter surface, and RelationManagers keeps three of its five reasons. The
+election sized this bundle at five convertible rows, the first session corrected
+that to four, and execution corrects it to one. That is the same lesson one level
+further down: a row is the unit of the dashboard, and a vertical that closes part
+of a row moves its annotation rather than its status.
+
+**Bundle 8 is SHUT.** Every vertical it named is now built, refused, or filed with
+its verdict and its evidence attached.
