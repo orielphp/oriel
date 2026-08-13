@@ -31,6 +31,21 @@ use InvalidArgumentException;
  * ADR-0038 verified for the table's own search). The term is escaped for LIKE
  * metacharacters, which v5 does not do on either surface: an unescaped `%`
  * makes a search for it match every row.
+ *
+ * DEFECT, found 2026-08-13 (ADR-0062 Part 0b) and NOT yet fixed. The escape
+ * below is incomplete: it writes a backslash and never emits an `ESCAPE`
+ * clause. MySQL takes backslash as its DEFAULT LIKE escape, so this works
+ * there; SQLite has no default escape character at all, so the escaped term
+ * matches NOTHING rather than matching the literal. Verified directly: on
+ * SQLite an unescaped `%` matches every row, `addcslashes` alone matches none,
+ * and only `LIKE ? ESCAPE '\'` is correct. The playground runs SQLite.
+ *
+ * Filed rather than patched here because the fix belongs to all three search
+ * surfaces at once (this one, the table's own search, which is still
+ * unescaped, and the picker), and because Laravel's fluent `where()` has no
+ * ESCAPE affordance while dropping to `whereRaw` would lose the JSON-arrow
+ * compilation the dotted-path branch depends on. That is a decision, not a
+ * patch. See ADR-0062.
  */
 final class OptionSearch
 {
