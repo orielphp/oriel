@@ -62,6 +62,8 @@ return [
     'repeater_clone' => 'Duplicate item :position',
     'repeater_collapse' => 'Collapse item :position',
     'repeater_expand' => 'Expand item :position',
+    'repeater_reorder_column' => 'Reorder',
+    'repeater_actions_column' => 'Actions',
     'tab_has_errors' => 'Contains errors',
     'step_has_errors' => 'Contains errors',
     'wizard_next' => 'Next',

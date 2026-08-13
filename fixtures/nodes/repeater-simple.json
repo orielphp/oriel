@@ -1,0 +1,59 @@
+{
+    "type": "repeater",
+    "props": {
+        "name": "attendees",
+        "label": "Attendees",
+        "simple": true,
+        "addActionLabel": "Add item",
+        "translations": {
+            "remove": "Remove item :position",
+            "add_first": "No items yet.",
+            "item_position": "Item :position",
+            "removed_item": "Row :position was removed after it failed validation."
+        }
+    },
+    "slots": {
+        "template": [
+            {
+                "type": "repeater-item",
+                "children": [
+                    {
+                        "type": "text-input",
+                        "props": {
+                            "name": "attendees.*",
+                            "label": "Email address"
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "children": [
+        {
+            "type": "repeater-item",
+            "children": [
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "attendees.0",
+                        "label": "Email address",
+                        "default": "ada@example.com"
+                    }
+                }
+            ]
+        },
+        {
+            "type": "repeater-item",
+            "children": [
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "attendees.1",
+                        "label": "Email address",
+                        "default": "grace@example.com"
+                    }
+                }
+            ]
+        }
+    ]
+}

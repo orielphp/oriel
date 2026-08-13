@@ -53,6 +53,7 @@ use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Region;
+use Oriel\Oriel\Schema\Components\Repeater\TableColumn as RepeaterTableColumn;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Stat;
@@ -463,6 +464,44 @@ function fixtureBuilders(): array
 
             Form::make('/p')->schema([$field])->fill([
                 'steps' => [['label' => 'Kick-off', 'owner' => 'ana'], ['label' => 'Handover', 'owner' => 'bo']],
+            ]);
+
+            return $field;
+        },
+        // ADR-0064 D1. The bare-path shape is the fixture's whole point: the
+        // one field simple() repeats is named `attendees.0` (the template's
+        // `attendees.*`) with NO trailing segment, so the node name is the
+        // rule key an author writes and the flat list is the submitted body.
+        'nodes/repeater-simple.json' => function (): Component {
+            $field = Repeater::make('attendees')
+                ->label('Attendees')
+                ->simple(TextInput::make('email')->label('Email address'));
+
+            Form::make('/p')->schema([$field])->fill([
+                'attendees' => ['ada@example.com', 'grace@example.com'],
+            ]);
+
+            return $field;
+        },
+        // ADR-0064 D2. The children and template are byte-identical to what
+        // the stacked rendering would build (the ADR-0049 read-only twin's own
+        // pin): table() adds tableColumns and its two chrome keys and nothing
+        // else, which is what submit-neutrality looks like on the wire.
+        'nodes/repeater-table.json' => function (): Component {
+            $field = Repeater::make('lines')
+                ->label('Budget lines')
+                ->schema([
+                    TextInput::make('item')->label('Item')->required(),
+                    TextInput::make('amount')->label('Amount'),
+                ])
+                ->table([
+                    RepeaterTableColumn::make('Item'),
+                    RepeaterTableColumn::make('Amount')->alignment('end')->width('8rem'),
+                ])
+                ->reorderable();
+
+            Form::make('/p')->schema([$field])->fill([
+                'lines' => [['item' => 'Venue', 'amount' => '1200'], ['item' => 'Catering', 'amount' => '800']],
             ]);
 
             return $field;
