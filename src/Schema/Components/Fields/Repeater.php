@@ -9,6 +9,7 @@ use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Repeater\RepeaterItem;
+use Oriel\Oriel\Schema\Components\Repeater\TableColumn;
 use Oriel\Oriel\Schema\Concerns\ExpandsItemSchemas;
 use Oriel\Oriel\Schema\Concerns\HasItemChrome;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
@@ -66,9 +67,31 @@ final class Repeater extends Field implements OwnsSubtreeState
      * empty list mean different things: null falls back to defaultItems, an
      * empty list is a record that genuinely has no rows.
      *
-     * @var list<array<string, mixed>>|null
+     * A row is a keyed array in schema mode and the bare value itself in
+     * simple mode (ADR-0064 D1), because a simple repeater's stored shape IS
+     * the flat list.
+     *
+     * @var list<mixed>|null
      */
     private ?array $itemState = null;
+
+    /**
+     * The one field a simple() repeater repeats, or null when schema mode is
+     * in effect. Held apart from $itemSchema deliberately: v5 lets simple()
+     * and schema() silently desync (schema() after simple() overwrites the
+     * child schema while isSimple() keeps answering true, v5.7.6
+     * Repeater.php:1294-1305), and keeping two properties is what lets each
+     * setter refuse the other.
+     */
+    private ?Field $simpleField = null;
+
+    /**
+     * The column headings that turn the expanded items into table rows
+     * (ADR-0064 D2), or null for the ordinary stacked items.
+     *
+     * @var list<TableColumn>|Closure|null
+     */
+    private array|Closure|null $tableColumns = null;
 
     private int $defaultItems = 1;
 
@@ -94,9 +117,88 @@ final class Repeater extends Field implements OwnsSubtreeState
      */
     public function schema(array $components): static
     {
+        if ($this->simpleField !== null) {
+            throw new InvalidArgumentException('schema() cannot follow simple(): the one field simple() declared IS the item schema. Filament v5 accepts this call and silently desyncs (isSimple() keeps answering true over the replaced schema); this refuses instead. Drop one of the two.');
+        }
+
         $this->guardNoNestedSubtreeState($components);
 
         $this->itemSchema = array_values($components);
+
+        return $this;
+    }
+
+    /**
+     * ONE field, repeated as a flat list of bare values (Filament's name,
+     * ADR-0064 D1). The stored and submitted shape is `["a", "b"]` rather than
+     * a list of keyed rows, so the rules an author writes are `items` and
+     * `items.*` against the values themselves.
+     *
+     * THE NAME IS THE PATH, BARE. The expanded field nodes are named
+     * `items.0`, `items.1`, and the template's is `items.*` — ADR-0043's
+     * one-string-three-jobs doctrine kept: the node name is the rule key an
+     * author writes and the Precognition pattern a container sends. The
+     * field's own authored name never reaches the wire. v5 instead wraps each
+     * value under the field's name inside its Livewire state
+     * (`Repeater.php:188`, v5.7.6) and plucks it back out on dehydrate; that
+     * wrap is bookkeeping for a server state Oriel does not hold (rule 10),
+     * and the flat list is what v5 itself stores and submits.
+     *
+     * The field must carry a label. It renders visually hidden, as v5 forces
+     * via `hiddenLabel()`, but it stays in the DOM as each row's accessible
+     * name — v5 drops the per-row name entirely, which is the a11y defect the
+     * parity-is-the-floor doctrine exists for.
+     */
+    public function simple(Field $field): static
+    {
+        if ($this->itemSchema !== []) {
+            throw new InvalidArgumentException('simple() cannot follow schema(): the one field simple() declares IS the item schema. Filament v5 accepts the pair and silently desyncs; this refuses instead. Drop one of the two.');
+        }
+
+        if ($this->tableColumns !== null) {
+            throw new InvalidArgumentException('simple() cannot combine with table(): one renders bare values, the other rows under column headings. Filament v5 accepts the pair and renders the table over simple()\'s reshaped state; this refuses instead.');
+        }
+
+        $this->guardNoNestedSubtreeState([$field]);
+
+        $label = $field->propValue('label');
+
+        if ($label === null || $label === '') {
+            throw new InvalidArgumentException('The field simple() repeats needs a label: it is each row\'s accessible name, rendered visually hidden. Filament v5 drops the per-row name entirely; this requires one instead.');
+        }
+
+        $this->simpleField = $field;
+
+        return $this;
+    }
+
+    /**
+     * Render the items as table ROWS under column headings rather than as
+     * stacked items, mirroring Filament v5's
+     * `Repeater::table([TableColumn::make(...)])` (ADR-0064 D2).
+     *
+     * Columns pair with the item schema BY POSITION, as in v5 and as in the
+     * ADR-0049 read-only twin: the nth non-Hidden child field of every item
+     * lands under the nth heading. A Hidden field occupies no column and is
+     * always emitted — v5 exempts a Hidden from the pairing only until the
+     * declared columns run out and then silently drops it from the DOM
+     * entirely (`Repeater.php:2059-2061`, v5.7.6), which loses the value it
+     * exists to carry.
+     *
+     * IT IS A PRESENTATION PROP. The expanded children and the template are
+     * byte-identical to the stacked rendering's, and the submitted payload
+     * does not move (ADR-0060's posture: chrome never changes the value's
+     * shape).
+     *
+     * @param  array<TableColumn>|Closure|null  $columns
+     */
+    public function table(array|Closure|null $columns): static
+    {
+        if ($this->simpleField !== null) {
+            throw new InvalidArgumentException('table() cannot combine with simple(): one renders rows under column headings, the other bare values. Filament v5 accepts the pair and renders the table over simple()\'s reshaped state; this refuses instead.');
+        }
+
+        $this->tableColumns = is_array($columns) ? array_values($columns) : $columns;
 
         return $this;
     }
@@ -225,6 +327,16 @@ final class Repeater extends Field implements OwnsSubtreeState
             return;
         }
 
+        if ($this->simpleField !== null) {
+            // A simple repeater's stored value IS the flat list (ADR-0064 D1),
+            // whatever each value's own shape — a TagsInput's rows are lists
+            // themselves — so the rows are kept verbatim rather than filtered
+            // to keyed arrays.
+            $this->itemState = $value;
+
+            return;
+        }
+
         $rows = array_values(array_filter($value, static fn (mixed $row): bool => is_array($row)));
 
         /** @var list<array<string, mixed>> $rows */
@@ -239,7 +351,7 @@ final class Repeater extends Field implements OwnsSubtreeState
      */
     protected function itemTemplateComponents(): array
     {
-        return $this->itemSchema;
+        return $this->simpleField instanceof Field ? [$this->simpleField] : $this->itemSchema;
     }
 
     /**
@@ -249,7 +361,30 @@ final class Repeater extends Field implements OwnsSubtreeState
      */
     protected function writeItemState(int $index, string $path, mixed $value): void
     {
-        if ($index < 0 || $path === '') {
+        if ($index < 0) {
+            return;
+        }
+
+        if ($this->simpleField !== null) {
+            // A simple row IS the value (ADR-0064 D1), so only the bare path
+            // writes: there is nothing inside a row for a deeper path to land in.
+            if ($path !== '') {
+                return;
+            }
+
+            $rows = $this->itemState ?? [];
+
+            for ($i = count($rows); $i <= $index; $i++) {
+                $rows[$i] = null;
+            }
+
+            $rows[$index] = $value;
+            $this->itemState = array_values($rows);
+
+            return;
+        }
+
+        if ($path === '') {
             return;
         }
 
@@ -259,7 +394,7 @@ final class Repeater extends Field implements OwnsSubtreeState
             $rows[$i] = [];
         }
 
-        $row = $rows[$index];
+        $row = is_array($rows[$index]) ? $rows[$index] : [];
         Arr::set($row, $path, $value);
         $rows[$index] = $row;
 
@@ -286,31 +421,199 @@ final class Repeater extends Field implements OwnsSubtreeState
      */
     protected function resolveProps(): array
     {
-        if ($this->itemSchema === []) {
-            throw new InvalidArgumentException('Repeater::make(\''.($this->fieldName() ?? '').'\') requires schema(): a repeater with no item schema is a control with nothing to repeat.');
+        if ($this->itemSchema === [] && $this->simpleField === null) {
+            throw new InvalidArgumentException('Repeater::make(\''.($this->fieldName() ?? '').'\') requires schema() or simple(): a repeater with no item schema is a control with nothing to repeat.');
         }
 
-        $rows = $this->itemState ?? array_fill(0, $this->defaultItems, []);
+        if ($this->simpleField instanceof Field) {
+            $source = $this->simpleField;
+            $rows = $this->itemState ?? array_fill(0, $this->defaultItems, null);
+            $filled = $this->itemState !== null;
 
-        // Reached past this class's own schema() override, so the children
-        // toNodeGuarded reads next are these items rather than the template.
-        parent::schema(array_map(
-            fn (int $index): Component => $this->itemFor((string) $index, $rows[$index]),
-            array_keys($rows),
-        ));
+            // Reached past this class's own schema() override, so the children
+            // toNodeGuarded reads next are these items rather than the template.
+            parent::schema(array_map(
+                fn (int $index): Component => $this->simpleItemFor($source, (string) $index, $rows[$index], $filled),
+                array_keys($rows),
+            ));
 
-        $this->slot('template', [$this->itemFor(self::INDEX_WILDCARD, [])]);
+            $this->slot('template', [$this->simpleItemFor($source, self::INDEX_WILDCARD, null, false)]);
+        } else {
+            $rows = $this->itemState ?? array_fill(0, $this->defaultItems, []);
+
+            parent::schema(array_map(
+                fn (int $index): Component => $this->itemFor((string) $index, is_array($rows[$index]) ? $rows[$index] : []),
+                array_keys($rows),
+            ));
+
+            $this->slot('template', [$this->itemFor(self::INDEX_WILDCARD, [])]);
+        }
 
         $props = parent::resolveProps();
 
+        $tableColumns = $this->resolveTableColumns();
+
+        $this->guardModeLegality($props, $tableColumns !== []);
         $this->guardBounds($props);
         $this->guardDefaultItems($props);
         $this->guardItemHeaders($props);
 
+        if ($this->simpleField !== null) {
+            $props['simple'] = true;
+        }
+
+        if ($tableColumns !== []) {
+            $props['tableColumns'] = $tableColumns;
+        }
+
         $props['addActionLabel'] ??= $this->chrome('forms.repeater_add');
         $props['translations'] = $this->itemChrome('repeater', $props);
 
+        if ($tableColumns !== []) {
+            // Reachable only in table mode, so the keys ride only there
+            // (the setterless-chrome doctrine, ADR-0014 D3): the actions
+            // column always exists because removal is always drawn, and the
+            // reorder column exists exactly when a handle does.
+            $props['translations']['actions_column'] = $this->chrome('forms.repeater_actions_column');
+
+            if (($props['reorderable'] ?? false) === true) {
+                $props['translations']['reorder_column'] = $this->chrome('forms.repeater_reorder_column');
+            }
+        }
+
         return $props;
+    }
+
+    /**
+     * One item of a simple() repeater: the one declared field cloned, renamed
+     * to the BARE path `items.0` (the template's to `items.*`), and handed the
+     * row's own value when a fill() supplied one.
+     *
+     * A blank row is deliberately NOT filled, so the field's own default (or
+     * its type's empty value, resolved client-side through the per-type
+     * registry machinery — the ADR-0063 seam) applies. v5 is inconsistent
+     * here: its Add button applies the inner field's default while its
+     * defaultItems() seeds null over it (`Repeater.php:734` against
+     * `HasState.php:566`, v5.7.6); Oriel resolves both the same way.
+     */
+    private function simpleItemFor(Field $source, string $index, mixed $value, bool $filled): RepeaterItem
+    {
+        $field = clone $source;
+
+        $field->name(($this->fieldName() ?? '').'.'.$index);
+
+        if ($filled) {
+            $field->fillDefault($value);
+        }
+
+        return RepeaterItem::make()->schema([$field]);
+    }
+
+    /**
+     * Refuses a lever neither mode can draw (ADR-0064 D3). Every one of these
+     * renders nothing in v5's simple and table branches — zero reads in either
+     * embed body (v5.7.6 `Repeater.php:1764-1898`, `:1900-2130`) — and a
+     * control that cannot render is author misuse under the
+     * guardItemHeaders() posture, so each is refused naming the fix rather
+     * than silently dropped.
+     *
+     * Checked against RESOLVED props, since every lever may be a closure.
+     * reorderable() and cloneable() stay legal: both modes draw them.
+     *
+     * @param  array<string, mixed>  $props
+     */
+    private function guardModeLegality(array $props, bool $isTable): void
+    {
+        $mode = match (true) {
+            $this->simpleField !== null => 'simple()',
+            $isTable => 'table()',
+            default => null,
+        };
+
+        if ($mode === null) {
+            return;
+        }
+
+        $dead = match (true) {
+            ($props['collapsed'] ?? false) === true => ['collapsed()', 'a header to collapse into'],
+            ($props['collapsible'] ?? false) === true => ['collapsible()', 'a header to draw its toggle in'],
+            $this->itemLabel !== null => ['itemLabel()', 'a heading to render'],
+            ($props['itemHeaders'] ?? true) === false => ['itemHeaders(false)', 'a header row to remove'],
+            ($props['truncateLabel'] ?? true) === false => ['truncateItemLabel(false)', 'a heading to stop truncating'],
+            default => null,
+        };
+
+        if ($dead === null) {
+            return;
+        }
+
+        throw new InvalidArgumentException(sprintf(
+            '%s draws no item header, so %s has no %s. Filament renders the pair and silently ignores %s; this refuses instead. Drop one of the two.',
+            $mode,
+            $dead[0],
+            $dead[1],
+            $dead[0],
+        ));
+    }
+
+    /**
+     * The headings, resolved and guarded, exactly as the ADR-0049 read-only
+     * twin resolves its own (`RepeatableEntry::resolveTableColumns()`).
+     *
+     * THE ONE REFUSAL is the ADR-0062 verdict executed: v5 pairs cells to
+     * columns positionally and then SILENTLY DISCARDS every schema component
+     * past `count($tableColumns)` — Hidden included, losing the value it
+     * exists to carry (`Repeater.php:2059-2061`, v5.7.6). A mismatch throws
+     * here and names both counts. Hidden fields are excluded from the count:
+     * they occupy no column and are always emitted.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function resolveTableColumns(): array
+    {
+        $columns = $this->evaluate($this->tableColumns);
+
+        if ($columns === null) {
+            return [];
+        }
+
+        if (! is_array($columns) || $columns === []) {
+            throw new InvalidArgumentException(sprintf(
+                'The repeater [%s] calls table() with no columns. Pass one TableColumn per non-hidden schema field, or drop the call to keep the stacked items.',
+                $this->fieldName() ?? '',
+            ));
+        }
+
+        $resolved = [];
+
+        foreach (array_values($columns) as $column) {
+            if (! $column instanceof TableColumn) {
+                throw new InvalidArgumentException(sprintf(
+                    'The repeater [%s] passed a [%s] to table(), which takes TableColumn instances.',
+                    $this->fieldName() ?? '',
+                    get_debug_type($column),
+                ));
+            }
+
+            $resolved[] = $column;
+        }
+
+        $pairable = count(array_filter(
+            $this->itemSchema,
+            static fn (Component $component): bool => ! $component instanceof Hidden,
+        ));
+
+        if (count($resolved) !== $pairable) {
+            throw new InvalidArgumentException(sprintf(
+                'The repeater [%s] declares %d table column(s) for %d non-hidden schema field%s. They pair by position, so a mismatch would silently drop the extras, which is what Filament v5 does and what this refuses.',
+                $this->fieldName() ?? '',
+                count($resolved),
+                $pairable,
+                $pairable === 1 ? '' : 's',
+            ));
+        }
+
+        return array_map(static fn (TableColumn $column): array => $column->toArray(), $resolved);
     }
 
     /**

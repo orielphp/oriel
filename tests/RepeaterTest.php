@@ -8,12 +8,15 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+use Oriel\Oriel\Schema\Components\Fields\Hidden;
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Repeater\TableColumn as RepeaterTableColumn;
 
 /**
  * ADR-0043. A field whose children are variable in number and whose item schema
@@ -568,4 +571,273 @@ describe('the Precognition patterns a step containing a repeater must send (I1)'
         // a dead pattern list.
         validateRepeaterOnly(['items'], ['items' => []])->assertStatus(422);
     });
+});
+
+describe('simple mode (ADR-0064 D1)', function (): void {
+    function simpleField(string $name = 'attendees'): Repeater
+    {
+        return Repeater::make($name)
+            ->simple(TextInput::make('email')->label('Email address'));
+    }
+
+    it('names the one field with the BARE path, so the node name is the rule key', function (): void {
+        $field = simpleField();
+
+        Form::make('/p')->schema([$field])->fill(['attendees' => ['a@x.test', 'b@x.test']]);
+
+        expect(fieldNamesIn($field->toNode()))->toBe(['attendees', 'attendees.0', 'attendees.1', 'attendees.*']);
+    });
+
+    it('marks the node simple and hands each row its bare value', function (): void {
+        $field = simpleField();
+
+        Form::make('/p')->schema([$field])->fill(['attendees' => ['a@x.test', 'b@x.test']]);
+
+        $node = $field->toNode();
+
+        expect($node['props']['simple'])->toBeTrue()
+            ->and($node['children'][0]['children'][0]['props']['default'])->toBe('a@x.test')
+            ->and($node['children'][1]['children'][0]['props']['default'])->toBe('b@x.test');
+    });
+
+    it('keeps a non-scalar row verbatim, because a TagsInput row IS a list', function (): void {
+        $field = Repeater::make('tag_sets')->simple(
+            TagsInput::make('tags')->label('Tags'),
+        );
+
+        Form::make('/p')->schema([$field])->fill(['tag_sets' => [['a', 'b'], ['c']]]);
+
+        $node = $field->toNode();
+
+        expect($node['children'][0]['children'][0]['props']['default'])->toBe(['a', 'b'])
+            ->and($node['children'][1]['children'][0]['props']['default'])->toBe(['c']);
+    });
+
+    it('leaves a blank row to the field\'s own default rather than filling it', function (): void {
+        // v5 is inconsistent here: its Add button applies the inner field's
+        // default while its defaultItems() seeds null over it. Oriel resolves
+        // both the same way: a blank row is simply not filled, so the clone
+        // keeps the author's default and the client's per-type machinery
+        // covers the rest.
+        $field = Repeater::make('attendees')
+            ->simple(TextInput::make('email')->label('Email address')->default('me@x.test'))
+            ->defaultItems(2);
+
+        $node = $field->toNode();
+
+        expect($node['children'])->toHaveCount(2)
+            ->and($node['children'][0]['children'][0]['props']['default'])->toBe('me@x.test')
+            ->and($node['children'][1]['children'][0]['props']['default'])->toBe('me@x.test');
+    });
+
+    it('expands a filled empty list to zero items', function (): void {
+        $field = simpleField();
+
+        Form::make('/p')->schema([$field])->fill(['attendees' => []]);
+
+        expect($field->toNode()['children'] ?? [])->toBeEmpty();
+    });
+
+    it('serializes twice byte-identically', function (): void {
+        $field = simpleField();
+
+        Form::make('/p')->schema([$field])->fill(['attendees' => ['a@x.test']]);
+
+        expect(json_encode($field->toNode()))->toBe(json_encode($field->toNode()));
+    });
+
+    it('refuses schema() after simple(), which v5 lets silently desync', function (): void {
+        simpleField()->schema([TextInput::make('title')]);
+    })->throws(InvalidArgumentException::class, 'schema() cannot follow simple()');
+
+    it('refuses simple() after schema()', function (): void {
+        itemsField()->simple(TextInput::make('email')->label('Email'));
+    })->throws(InvalidArgumentException::class, 'simple() cannot follow schema()');
+
+    it('refuses a label-less simple field: the label is each row\'s accessible name', function (): void {
+        Repeater::make('attendees')->simple(TextInput::make('email'));
+    })->throws(InvalidArgumentException::class, 'needs a label');
+
+    it('refuses a simple field that owns subtree state', function (): void {
+        Repeater::make('outer')->simple(simpleField('inner'));
+    })->throws(InvalidArgumentException::class, 'cannot nest');
+
+    it('refuses table() after simple()', function (): void {
+        simpleField()->table([RepeaterTableColumn::make('Email')]);
+    })->throws(InvalidArgumentException::class, 'table() cannot combine with simple()');
+
+    it('refuses simple() after table()', function (): void {
+        Repeater::make('attendees')
+            ->table([RepeaterTableColumn::make('Email')])
+            ->simple(TextInput::make('email')->label('Email'));
+    })->throws(InvalidArgumentException::class, 'simple() cannot combine with table()');
+});
+
+describe('the mode legality guards (ADR-0064 D3)', function (): void {
+    it('refuses a lever neither mode can draw', function (callable $configure, string $expected): void {
+        $field = $configure();
+
+        expect(fn (): array => $field->toNode())
+            ->toThrow(InvalidArgumentException::class, $expected);
+    })->with([
+        'simple × collapsible' => [
+            fn (): Repeater => simpleField()->collapsible(),
+            'simple() draws no item header, so collapsible()',
+        ],
+        'simple × collapsed' => [
+            fn (): Repeater => simpleField()->collapsed(),
+            'simple() draws no item header, so collapsed()',
+        ],
+        'simple × itemLabel' => [
+            fn (): Repeater => simpleField()->itemLabel('Row'),
+            'simple() draws no item header, so itemLabel()',
+        ],
+        'simple × itemHeaders(false)' => [
+            fn (): Repeater => simpleField()->itemHeaders(false),
+            'simple() draws no item header, so itemHeaders(false)',
+        ],
+        'simple × truncateItemLabel(false)' => [
+            fn (): Repeater => simpleField()->truncateItemLabel(false),
+            'simple() draws no item header, so truncateItemLabel(false)',
+        ],
+        'table × collapsible' => [
+            fn (): Repeater => tableField()->collapsible(),
+            'table() draws no item header, so collapsible()',
+        ],
+        'table × collapsed' => [
+            fn (): Repeater => tableField()->collapsed(),
+            'table() draws no item header, so collapsed()',
+        ],
+        'table × itemLabel' => [
+            fn (): Repeater => tableField()->itemLabel('Row'),
+            'table() draws no item header, so itemLabel()',
+        ],
+        'table × itemHeaders(false)' => [
+            fn (): Repeater => tableField()->itemHeaders(false),
+            'table() draws no item header, so itemHeaders(false)',
+        ],
+        'table × truncateItemLabel(false)' => [
+            fn (): Repeater => tableField()->truncateItemLabel(false),
+            'table() draws no item header, so truncateItemLabel(false)',
+        ],
+    ]);
+
+    it('keeps reorderable and cloneable legal in both modes: both are drawn', function (): void {
+        expect(simpleField()->reorderable()->cloneable()->toNode()['props'])
+            ->toHaveKeys(['reorderable', 'cloneable'])
+            ->and(tableField()->reorderable()->cloneable()->toNode()['props'])
+            ->toHaveKeys(['reorderable', 'cloneable']);
+    });
+});
+
+describe('table mode (ADR-0064 D2)', function (): void {
+    function tableField(string $name = 'lines'): Repeater
+    {
+        return Repeater::make($name)
+            ->schema([
+                TextInput::make('item')->label('Item'),
+                TextInput::make('amount')->label('Amount'),
+            ])
+            ->table([
+                RepeaterTableColumn::make('Item'),
+                RepeaterTableColumn::make('Amount'),
+            ]);
+    }
+
+    it('is a presentation prop: the children and template do not move', function (): void {
+        $stacked = Repeater::make('lines')->schema([
+            TextInput::make('item')->label('Item'),
+            TextInput::make('amount')->label('Amount'),
+        ]);
+
+        $tabled = tableField();
+
+        Form::make('/p')->schema([$stacked])->fill(['lines' => [['item' => 'Venue', 'amount' => '1200']]]);
+        Form::make('/p')->schema([$tabled])->fill(['lines' => [['item' => 'Venue', 'amount' => '1200']]]);
+
+        $stackedNode = $stacked->toNode();
+        $tabledNode = $tabled->toNode();
+
+        expect(json_encode($tabledNode['children']))->toBe(json_encode($stackedNode['children']))
+            ->and(json_encode($tabledNode['slots']))->toBe(json_encode($stackedNode['slots']))
+            ->and($tabledNode['props']['tableColumns'])->toBe([['label' => 'Item'], ['label' => 'Amount']]);
+    });
+
+    it('carries the two chrome keys only a table can reach, and the reorder one only with a handle', function (): void {
+        $plain = tableField()->toNode();
+        $reorderable = tableField()->reorderable()->toNode();
+        $stacked = itemsField()->toNode();
+
+        expect($plain['props']['translations'])->toHaveKey('actions_column')
+            ->and($plain['props']['translations'])->not->toHaveKey('reorder_column')
+            ->and($reorderable['props']['translations'])->toHaveKey('reorder_column')
+            ->and($stacked['props']['translations'])->not->toHaveKey('actions_column');
+    });
+
+    it('refuses a column count that does not match the schema, naming both sides', function (): void {
+        Repeater::make('lines')
+            ->schema([
+                TextInput::make('item')->label('Item'),
+                TextInput::make('amount')->label('Amount'),
+                TextInput::make('note')->label('Note'),
+            ])
+            ->table([
+                RepeaterTableColumn::make('Item'),
+                RepeaterTableColumn::make('Amount'),
+            ])
+            ->toNode();
+    })->throws(InvalidArgumentException::class, 'declares 2 table column(s) for 3 non-hidden schema field');
+
+    it('excludes a Hidden field from the pairing and keeps emitting it', function (): void {
+        $field = Repeater::make('lines')
+            ->schema([
+                TextInput::make('item')->label('Item'),
+                Hidden::make('kind')->default('line'),
+            ])
+            ->table([RepeaterTableColumn::make('Item')]);
+
+        $node = $field->toNode();
+
+        // One column for one non-hidden field is accepted, and the Hidden node
+        // still rides the item — v5 drops a trailing Hidden from the DOM
+        // entirely once the columns run out (Repeater.php:2059-2061, v5.7.6).
+        expect($node['props']['tableColumns'])->toHaveCount(1)
+            ->and(fieldNamesIn($node))->toContain('lines.0.kind');
+    });
+
+    it('refuses table() with no columns', function (): void {
+        itemsField()->table([])->toNode();
+    })->throws(InvalidArgumentException::class, 'calls table() with no columns');
+
+    it('refuses a column that is not a TableColumn', function (): void {
+        itemsField()->table(['Item'])->toNode();
+    })->throws(InvalidArgumentException::class, 'which takes TableColumn instances');
+
+    it('resolves a closure column list at serialization', function (): void {
+        $field = Repeater::make('lines')
+            ->schema([TextInput::make('item')->label('Item')])
+            ->table(fn (): array => [RepeaterTableColumn::make('Item')]);
+
+        expect($field->toNode()['props']['tableColumns'])->toBe([['label' => 'Item']]);
+    });
+
+    it('minimises the column descriptor to the keys that were set', function (): void {
+        $column = RepeaterTableColumn::make('Amount')
+            ->alignment('end')
+            ->width('8rem')
+            ->wrapHeader()
+            ->hiddenHeaderLabel();
+
+        expect($column->toArray())->toBe([
+            'label' => 'Amount',
+            'alignment' => 'end',
+            'width' => '8rem',
+            'wrapHeader' => true,
+            'hiddenHeaderLabel' => true,
+        ])->and(RepeaterTableColumn::make('Item')->toArray())->toBe(['label' => 'Item']);
+    });
+
+    it('refuses a column whose label resolves empty', function (): void {
+        RepeaterTableColumn::make(fn (): string => '')->toArray();
+    })->throws(InvalidArgumentException::class, 'requires a label');
 });

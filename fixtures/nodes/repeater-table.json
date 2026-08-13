@@ -1,0 +1,98 @@
+{
+    "type": "repeater",
+    "props": {
+        "name": "lines",
+        "label": "Budget lines",
+        "reorderable": true,
+        "tableColumns": [
+            {
+                "label": "Item"
+            },
+            {
+                "label": "Amount",
+                "alignment": "end",
+                "width": "8rem"
+            }
+        ],
+        "addActionLabel": "Add item",
+        "translations": {
+            "remove": "Remove item :position",
+            "add_first": "No items yet.",
+            "item_position": "Item :position",
+            "removed_item": "Row :position was removed after it failed validation.",
+            "reorder": "Reorder item :position",
+            "actions_column": "Actions",
+            "reorder_column": "Reorder"
+        }
+    },
+    "slots": {
+        "template": [
+            {
+                "type": "repeater-item",
+                "children": [
+                    {
+                        "type": "text-input",
+                        "props": {
+                            "name": "lines.*.item",
+                            "label": "Item",
+                            "required": true
+                        }
+                    },
+                    {
+                        "type": "text-input",
+                        "props": {
+                            "name": "lines.*.amount",
+                            "label": "Amount"
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "children": [
+        {
+            "type": "repeater-item",
+            "children": [
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "lines.0.item",
+                        "label": "Item",
+                        "required": true,
+                        "default": "Venue"
+                    }
+                },
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "lines.0.amount",
+                        "label": "Amount",
+                        "default": "1200"
+                    }
+                }
+            ]
+        },
+        {
+            "type": "repeater-item",
+            "children": [
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "lines.1.item",
+                        "label": "Item",
+                        "required": true,
+                        "default": "Catering"
+                    }
+                },
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "lines.1.amount",
+                        "label": "Amount",
+                        "default": "800"
+                    }
+                }
+            ]
+        }
+    ]
+}
