@@ -10,6 +10,7 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Concerns\ExpandsItemSchemas;
+use Oriel\Oriel\Schema\Concerns\HasItemChrome;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 
 /**
@@ -47,6 +48,7 @@ use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 final class Builder extends Field implements OwnsSubtreeState
 {
     use ExpandsItemSchemas;
+    use HasItemChrome;
 
     /**
      * The wildcard segment a template field's name carries in place of an index.
@@ -159,10 +161,24 @@ final class Builder extends Field implements OwnsSubtreeState
         return $this->propUnlessResolved('cloneable', $condition, false);
     }
 
-    /** The label on the block picker's trigger (Filament's name), translated by default. */
-    public function addActionLabel(string|Closure $label): static
+    /**
+     * Whether each block draws its header row (Filament's name for the Builder's
+     * half of this; a Repeater calls the same behaviour itemHeaders()).
+     */
+    public function blockHeaders(bool|Closure $condition = true): static
     {
-        return $this->prop('addActionLabel', $label);
+        return $this->showItemHeaders($condition);
+    }
+
+    /** Whether a block's heading truncates to one line (Filament's name). */
+    public function truncateBlockLabel(bool|Closure $condition = true): static
+    {
+        return $this->truncateLabel($condition);
+    }
+
+    protected function itemHeadersSetterName(): string
+    {
+        return 'blockHeaders(false)';
     }
 
     /**
@@ -263,6 +279,7 @@ final class Builder extends Field implements OwnsSubtreeState
         $props = parent::resolveProps();
 
         $this->guardBounds($props);
+        $this->guardItemHeaders($props);
 
         $props['addActionLabel'] ??= $this->chrome('forms.builder_add');
         $props['translations'] = $this->blockChrome($props);

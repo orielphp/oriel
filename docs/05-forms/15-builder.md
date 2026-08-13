@@ -133,11 +133,16 @@ Builder::make('sections')
     ->collapsible()
     ->collapsed()
     ->cloneable()
+    ->truncateBlockLabel(false)
+    ->blockHeaders(false)
+    ->addActionAlignment('end')
 ```
+
+The last three are the block chrome, and they are the same three the repeater page documents under [the controls](14-repeater.md#where-the-add-button-sits), with Filament's own naming difference preserved: a Repeater says `truncateItemLabel()` and `itemHeaders()`, a Builder says `truncateBlockLabel()` and `blockHeaders()`. `blockHeaders(false)` carries the same refusal: it will not combine with `reorderable()`, `collapsible()` or `cloneable()`, because those controls are drawn in the header and nowhere else.
 
 ## Not shipped yet
 
-`blockNumbers()` has no Oriel equivalent: Oriel numbers every block unconditionally, the same departure the repeater page records for `itemNumbers()`, rather than leaving unlabelled blocks the reader cannot refer to. `blockPickerColumns()` and `blockPickerWidth()`, which shape the picker menu's own layout, are absent. `addBetweenAction()`, inserting a block between two existing ones rather than only at the end, is absent. `preview()` and `blockPreviews()`, rendering a read-only preview of a block's content instead of its form, are absent. And `defaultItems()`, which the Repeater has, is deliberately not here at all: there is no answer to which type a default block would be, so a `Builder` always starts empty and the reader picks the first type themselves.
+`blockNumbers()` has no Oriel equivalent: Oriel numbers every block unconditionally, the same departure the repeater page records for `itemNumbers()`, rather than leaving unlabelled blocks the reader cannot refer to. `blockPickerColumns()` and `blockPickerWidth()`, which shape the picker menu's own layout, are absent. `addBetweenAction()`, inserting a block between two existing ones rather than only at the end, is absent: Filament draws that button by default on a Builder, so this is a gap rather than a decision. `preview()` and `blockPreviews()`, rendering a read-only preview of a block's content instead of its form, are absent. And `defaultItems()`, which the Repeater has, is deliberately not here at all: there is no answer to which type a default block would be, so a `Builder` always starts empty and the reader picks the first type themselves.
 
 ## Where this differs from Filament
 

@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+use Oriel\Oriel\Schema\Components\Fields\KeyValue;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -191,6 +192,77 @@ describe('fill (ADR-0029)', function (): void {
             ->and($photo['default'])->toBeString()
             ->and($photo['default'])->not->toBe('shots/a.png')
             ->and($photo['files'][0]['name'])->toBe('a.png');
+    });
+
+    /**
+     * ADR-0062 D5, built in ADR-0063. Carried across three sessions and closed
+     * here. KeyValue appeared nowhere inside a Repeater item or Builder block in
+     * any of the three repos, and Filament v5 never nests it either — verified
+     * with a command-backed negative across its tests, its demo app and its docs —
+     * so these assertions DEFINE the contract rather than mirroring one.
+     *
+     * It is the interesting compound field at depth for a reason ADR-0062 named
+     * without following up: a repeater's leaf write replaces at the row's top
+     * level and never descends, which is exactly why the Builder's clone defect
+     * spared the Repeater. A KeyValue is the first repeater value that is itself
+     * an OBJECT, so it is the case that would have joined that defect, and it is
+     * now covered rather than reasoned about.
+     */
+    it('carries a KeyValue at depth: an object-valued field inside an item', function (): void {
+        $field = Repeater::make('items')->schema([
+            TextInput::make('title'),
+            KeyValue::make('meta')->keyLabel('Attribute'),
+        ]);
+
+        Form::make('/p')->schema([$field])->fill([
+            'items' => [
+                ['title' => 'First', 'meta' => ['colour' => 'red', 'size' => 'L']],
+                ['title' => 'Second', 'meta' => []],
+            ],
+        ]);
+
+        $items = itemNodes($field);
+        $first = $items[0]['children'][1]['props'];
+        $second = $items[1]['children'][1]['props'];
+
+        // The name is the item's path, so the object sits at items.0.meta and the
+        // pairs below it are that object's own keys rather than form state keys.
+        expect($first['name'])->toBe('items.0.meta')
+            ->and($first['default'])->toBe(['colour' => 'red', 'size' => 'L'])
+            // Its own chrome resolves at depth exactly as it does at the top
+            // level: an authored label wins, the rest fall back to translations.
+            ->and($first['keyLabel'])->toBe('Attribute')
+            ->and($first['valueLabel'])->toBeString()
+            ->and($first['translations'])->toHaveKey('duplicate')
+            // An empty map minimises away per ADR-0002, so the second item's
+            // field carries no default at all rather than an empty object. That
+            // is the canonical form, not a fill that missed.
+            ->and($second['name'])->toBe('items.1.meta')
+            ->and($second)->not->toHaveKey('default');
+
+        // And the template's copy is blank and wildcard-named, so a row the reader
+        // adds with no round trip gets an empty map rather than the first item's.
+        $template = $field->toNode()['slots']['template'][0]['children'][1]['props'];
+
+        expect($template['name'])->toBe('items.*.meta')
+            ->and($template)->not->toHaveKey('default');
+    });
+
+    it('keeps a KeyValue at depth independent per item, so two rows cannot share one map', function (): void {
+        // The aliasing question the Builder's clone defect was: two items whose
+        // object-valued fields are the SAME object would write through to each
+        // other. Asserted on the serialized nodes, which is where a shared
+        // reference would show up as a shared value.
+        $field = Repeater::make('items')->schema([KeyValue::make('meta')]);
+
+        Form::make('/p')->schema([$field])->fill([
+            'items' => [['meta' => ['a' => '1']], ['meta' => ['b' => '2']]],
+        ]);
+
+        $items = itemNodes($field);
+
+        expect($items[0]['children'][0]['props']['default'])->toBe(['a' => '1'])
+            ->and($items[1]['children'][0]['props']['default'])->toBe(['b' => '2']);
     });
 
     it('keeps the template blank when the record filled the items', function (): void {
