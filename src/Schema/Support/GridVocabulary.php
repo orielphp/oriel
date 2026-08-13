@@ -45,12 +45,16 @@ final class GridVocabulary
     private const int MAX = 12;
 
     /**
+     * Never an EMPTY array: normalizeValue() throws when every entry drops,
+     * and minimisation only ever removes a "default" entry from an array that
+     * still holds another key (or collapses the array to its bare value).
+     *
      * @param  int|array<mixed>  $columns
-     * @return int|array<string, int>
+     * @return int|non-empty-array<string, int>
      */
     public static function normalizeColumns(int|array $columns): int|array
     {
-        /** @var int|array<string, int> */
+        /** @var int|non-empty-array<string, int> */
         return self::normalizeValue($columns, 'columns', self::assertColumnCount(...), implicitBase: 1);
     }
 

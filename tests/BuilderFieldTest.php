@@ -15,6 +15,7 @@ use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Enums\Width;
 
 /**
  * ADR-0043 B1. A Builder is a Repeater whose items are TYPED, built on
@@ -537,5 +538,68 @@ describe('the error keys a real request produces, per block type (Rule::forEach)
         // The condition never fired, so the required rule was never applied,
         // even though `data.text` is empty on a `heading` row.
         expect($validator->errors()->keys())->toBe([]);
+    });
+});
+
+describe('the block picker levers (ADR-0063 V2)', function (): void {
+    it('emits neither picker prop until one is declared', function (): void {
+        $props = contentField()->toNode()['props'];
+
+        expect($props)->not->toHaveKey('blockPickerColumns')
+            ->and($props)->not->toHaveKey('blockPickerWidth');
+    });
+
+    it('carries a bare column count through, with the width derived from it, and defaults the argument to 2 as v5 does', function (): void {
+        $props = contentField()->blockPickerColumns()->toNode()['props'];
+
+        expect($props['blockPickerColumns'])->toBe(2)
+            ->and($props['blockPickerWidth'])->toBe('md');
+    });
+
+    it('carries a breakpoint-keyed count and derives the width from the LARGEST declared count', function (): void {
+        $props = contentField()->blockPickerColumns(['default' => 2, 'lg' => 3])->toNode()['props'];
+
+        expect($props['blockPickerColumns'])->toBe(['default' => 2, 'lg' => 3])
+            ->and($props['blockPickerWidth'])->toBe('2xl');
+    });
+
+    it('derives exactly the v5 table, and nothing outside it', function (): void {
+        // Builder.php:1192-1214 at v5.7.6: 2 to md, 3 to 2xl, 4 to 4xl,
+        // 5 to 6xl, 6 to 7xl, anything else to no width at all.
+        $widthFor = fn (int $count): mixed => contentField()->blockPickerColumns($count)
+            ->toNode()['props']['blockPickerWidth'] ?? null;
+
+        expect($widthFor(2))->toBe('md')
+            ->and($widthFor(3))->toBe('2xl')
+            ->and($widthFor(4))->toBe('4xl')
+            ->and($widthFor(5))->toBe('6xl')
+            ->and($widthFor(6))->toBe('7xl')
+            ->and($widthFor(1))->toBeNull()
+            ->and($widthFor(7))->toBeNull();
+    });
+
+    it('lets a declared width win over the derivation', function (): void {
+        $props = contentField()
+            ->blockPickerColumns(3)
+            ->blockPickerWidth(Width::Small)
+            ->toNode()['props'];
+
+        expect($props['blockPickerWidth'])->toBe('sm');
+    });
+
+    it('accepts a width with no columns, widening the single-column menu', function (): void {
+        $props = contentField()->blockPickerWidth(Width::Large)->toNode()['props'];
+
+        expect($props['blockPickerWidth'])->toBe('lg')
+            ->and($props)->not->toHaveKey('blockPickerColumns');
+    });
+
+    it('refuses a column count outside the bounded vocabulary at the call site', function (): void {
+        expect(fn (): Builder => contentField()->blockPickerColumns(0))
+            ->toThrow(InvalidArgumentException::class)
+            ->and(fn (): Builder => contentField()->blockPickerColumns(13))
+            ->toThrow(InvalidArgumentException::class)
+            ->and(fn (): Builder => contentField()->blockPickerColumns(['huge' => 2]))
+            ->toThrow(InvalidArgumentException::class);
     });
 });

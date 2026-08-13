@@ -1,0 +1,59 @@
+{
+    "type": "builder",
+    "props": {
+        "name": "sections",
+        "label": "Landing sections",
+        "addActionLabel": "Add block",
+        "blockPickerColumns": {
+            "default": 2,
+            "lg": 3
+        },
+        "blockPickerWidth": "2xl",
+        "translations": {
+            "remove": "Remove block :position",
+            "add_first": "No blocks yet.",
+            "item_position": "Block :position",
+            "removed_item": "Block :position was removed after it failed validation.",
+            "picker_label": "Choose a block type",
+            "unknown_block": "This block type (:type) is no longer available, and its content is kept as it was saved."
+        }
+    },
+    "slots": {
+        "template": [
+            {
+                "type": "builder-item",
+                "props": {
+                    "blockType": "hero",
+                    "label": "Hero banner",
+                    "icon": "image"
+                },
+                "children": [
+                    {
+                        "type": "text-input",
+                        "props": {
+                            "name": "sections.*.data.headline",
+                            "label": "Headline"
+                        }
+                    }
+                ]
+            },
+            {
+                "type": "builder-item",
+                "props": {
+                    "blockType": "pull-quote",
+                    "icon": "quote",
+                    "label": "Pull Quote"
+                },
+                "children": [
+                    {
+                        "type": "textarea",
+                        "props": {
+                            "name": "sections.*.data.quote",
+                            "label": "Quote"
+                        }
+                    }
+                ]
+            }
+        ]
+    }
+}
