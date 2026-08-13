@@ -12,6 +12,8 @@ use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Concerns\ExpandsItemSchemas;
 use Oriel\Oriel\Schema\Concerns\HasItemChrome;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
+use Oriel\Oriel\Schema\Enums\Width;
+use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
  * A field holding an ordered list of TYPED blocks, each type a schema of its own
@@ -78,6 +80,16 @@ final class Builder extends Field implements OwnsSubtreeState
      * @var list<array<string, mixed>>|null
      */
     private ?array $itemState = null;
+
+    /**
+     * The picker menu's own column count, normalized, or null when undeclared.
+     *
+     * @var int|non-empty-array<string, int>|null
+     */
+    private array|int|null $blockPickerColumns = null;
+
+    /** The picker menu's declared width, or null to derive it (see below). */
+    private ?Width $blockPickerWidth = null;
 
     /**
      * The block types this field accepts, Filament's own name and position.
@@ -174,6 +186,63 @@ final class Builder extends Field implements OwnsSubtreeState
     public function truncateBlockLabel(bool|Closure $condition = true): static
     {
         return $this->truncateLabel($condition);
+    }
+
+    /**
+     * The block picker menu's own grid (Filament's name, default and bare-int
+     * semantics: v5 stores a bare integer as its lg entry, which is exactly the
+     * lg-up shorthand the layout vocabulary already speaks). The width the menu
+     * needs to hold those columns derives from the count unless
+     * blockPickerWidth() declares one, which is v5's own coupling — a
+     * multi-column grid inside a menu still sized for one column is broken by
+     * construction, the first thing ADR-0063's shed build demonstrated.
+     *
+     * @param  int|array<string, int|null>  $columns
+     */
+    public function blockPickerColumns(int|array $columns = 2): static
+    {
+        $this->blockPickerColumns = GridVocabulary::normalizeColumns($columns);
+
+        return $this;
+    }
+
+    /**
+     * The block picker menu's width, over the same bounded Width vocabulary a
+     * modal's width and a table's filtersFormWidth() speak (Filament's name).
+     */
+    public function blockPickerWidth(Width $width): static
+    {
+        $this->blockPickerWidth = $width;
+
+        return $this;
+    }
+
+    /**
+     * v5's own derivation, verified at v5.7.6 (Builder.php:1192-1214): an
+     * undeclared width follows the largest declared column count. Counts
+     * outside 2-6 derive nothing there and derive nothing here, so a
+     * one-column picker keeps the menu's own default width.
+     */
+    private function resolvedBlockPickerWidth(): ?string
+    {
+        if ($this->blockPickerWidth !== null) {
+            return $this->blockPickerWidth->value;
+        }
+
+        if ($this->blockPickerColumns === null) {
+            return null;
+        }
+
+        $count = is_int($this->blockPickerColumns) ? $this->blockPickerColumns : max($this->blockPickerColumns);
+
+        return match ($count) {
+            2 => Width::Medium->value,
+            3 => Width::TwoExtraLarge->value,
+            4 => Width::FourExtraLarge->value,
+            5 => Width::SixExtraLarge->value,
+            6 => Width::SevenExtraLarge->value,
+            default => null,
+        };
     }
 
     protected function itemHeadersSetterName(): string
@@ -282,6 +351,17 @@ final class Builder extends Field implements OwnsSubtreeState
         $this->guardItemHeaders($props);
 
         $props['addActionLabel'] ??= $this->chrome('forms.builder_add');
+
+        if ($this->blockPickerColumns !== null) {
+            $props['blockPickerColumns'] = $this->blockPickerColumns;
+        }
+
+        $pickerWidth = $this->resolvedBlockPickerWidth();
+
+        if ($pickerWidth !== null) {
+            $props['blockPickerWidth'] = $pickerWidth;
+        }
+
         $props['translations'] = $this->blockChrome($props);
 
         return $props;

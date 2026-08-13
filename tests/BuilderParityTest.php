@@ -346,6 +346,21 @@ function fixtureBuilders(): array
 
             return $field;
         },
+        // ADR-0063 V2. The picker levers: a breakpoint-keyed column count and
+        // the width DERIVED from its largest count (3 to 2xl, v5's own table),
+        // both riding the wire only when declared.
+        'nodes/builder-picker.json' => fn (): Component => OrielBuilder::make('sections')
+            ->label('Landing sections')
+            ->blocks([
+                Block::make('hero')
+                    ->label('Hero banner')
+                    ->icon('image')
+                    ->schema([TextInput::make('headline')->label('Headline')]),
+                Block::make('pull-quote')
+                    ->icon('quote')
+                    ->schema([Textarea::make('quote')->label('Quote')]),
+            ])
+            ->blockPickerColumns(['default' => 2, 'lg' => 3]),
         'nodes/builder-unknown-type.json' => function (): Component {
             $field = OrielBuilder::make('content')
                 ->label('Page content')
