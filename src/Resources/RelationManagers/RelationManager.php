@@ -25,6 +25,7 @@ use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Support\OptionSearch;
 use RuntimeException;
 
 /**
@@ -98,6 +99,29 @@ abstract class RelationManager
 
     /** The related model's label, as `Resource::$modelLabel` is to a resource. */
     protected static ?string $recordLabel = null;
+
+    /**
+     * Whether the picker's options ride the attach or associate modal rather than
+     * arriving from the options route (v5's `preloadRecordSelect()`, ADR-0061 V4).
+     *
+     * A PORT RE-SHAPED ONTO THE MANAGER, and re-verified at v5.7.6: v5 puts this
+     * on the ACTION (`AttachAction.php:169-174`, and identically on
+     * `AssociateAction.php:155-160`) and does NOT delegate to the field's own
+     * `preload()` — it runs its own options closure eagerly. Oriel's picker is
+     * built by the manager, which is what knows the relationship, the route and
+     * the scope, so the lever lives with them.
+     */
+    protected static bool $preloadRecordSelect = false;
+
+    /**
+     * The columns the picker's search ORs across (v5's
+     * `recordSelectSearchColumns()`, `AttachAction.php:201-206`). Null takes the
+     * declared `$recordTitleAttribute`, which is v5's own `??=` fallback and the
+     * one column this search has always used.
+     *
+     * @var list<string>|null
+     */
+    protected static ?array $recordSelectSearchColumns = null;
 
     /** The child table. Receives a Table already scoped, identified, and named. */
     abstract public function table(Table $table): Table;
@@ -496,9 +520,17 @@ abstract class RelationManager
             );
         }
 
-        if ($search !== '') {
-            $query->where($title, 'like', '%'.$search.'%');
-        }
+        // ADR-0061 V4. This used to be one unescaped, unqualified
+        // `where($title, 'like', '%'.$search.'%')`: a reader searching for `%`
+        // matched every record, and the bare column was ambiguous beside the
+        // subquery above. Both are gone with the shared compiler, which the form
+        // select already used, and the declared columns now OR across it.
+        $query = OptionSearch::apply(
+            $query,
+            static::getRecordSelectSearchColumns(),
+            $search,
+            sprintf('picker search column on %s', static::class),
+        );
 
         $query = static::modifyPickerQuery($query, $search);
 
@@ -584,6 +616,33 @@ abstract class RelationManager
     public static function getPickerOptionsLimit(): int
     {
         return 50;
+    }
+
+    /** v5's `isRecordSelectPreloaded()` (`AttachAction.php:181-184`). */
+    public static function preloadsRecordSelect(): bool
+    {
+        return static::$preloadRecordSelect;
+    }
+
+    /**
+     * The picker's search columns, falling back to the record title attribute
+     * exactly as v5's `$searchColumns ??= [$titleAttribute]` does
+     * (`AttachAction.php:251`). A dot traverses, per the one OptionSearch dialect.
+     *
+     * @return list<string>
+     */
+    public static function getRecordSelectSearchColumns(): array
+    {
+        $columns = static::$recordSelectSearchColumns;
+
+        if ($columns === []) {
+            throw new RuntimeException(sprintf(
+                '%s declares $recordSelectSearchColumns as an empty array, so its picker search would match every record. Name the columns, or drop the property to search $recordTitleAttribute.',
+                static::class,
+            ));
+        }
+
+        return $columns ?? [static::getRecordTitleAttribute()];
     }
 
     public static function getRecordTitleAttribute(): string
@@ -922,11 +981,32 @@ abstract class RelationManager
     {
         $isPivot = static::getRelationship($parent) instanceof BelongsToMany;
 
-        return Select::make('recordId')
+        $select = Select::make('recordId')
             ->label((string) trans('oriel::resources.record'))
             ->searchable()
             ->multiple($multiple)
             ->optionsUrl(static::getUrl($resource, $isPivot ? 'attachable' : 'associatable', $parent));
+
+        // ADR-0061 V4: `options` and `optionsUrl` COEXIST, which is exactly the
+        // shape D3 predicted and needs no protocol change — the list rides the
+        // modal and the url still serves search. The picker declares no
+        // relationship() on the field, so the field's own lazy gate never fires
+        // and there is no lazyOptions flag to reconcile.
+        //
+        // Capped at the picker's optionsLimit, as v5 caps its own eager list
+        // (`AttachAction.php:349` passes `optionsLimit`, applied at `:237-239`).
+        // Unlike the filter's preload this list is NOT a whitelist — the write
+        // path re-derives the accepted set through pickableQuery() (ADR-0061 B1) —
+        // so truncating it costs nothing but a scroll.
+        if (! static::preloadsRecordSelect()) {
+            return $select;
+        }
+
+        return $select->options(array_slice(
+            static::attachableOptions($parent, ''),
+            0,
+            static::getPickerOptionsLimit(),
+        ));
     }
 
     /**

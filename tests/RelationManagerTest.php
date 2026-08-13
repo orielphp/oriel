@@ -205,6 +205,61 @@ class TagsRelationManager extends RelationManager
     }
 }
 
+/**
+ * ADR-0061 V4: a picker whose search reads ONE declared column that is not the
+ * title attribute. "alpha" is Beta's code, so this manager must answer Beta
+ * where a fallback to the title answers Alpha.
+ */
+class CodeSearchTagsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'tags';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    /** @var list<string>|null */
+    protected static ?array $recordSelectSearchColumns = ['code'];
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('name')]);
+    }
+}
+
+/** The same, ORing the title attribute and the code. */
+class BothColumnsTagsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'tags';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    /** @var list<string>|null */
+    protected static ?array $recordSelectSearchColumns = ['name', 'code'];
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('name')]);
+    }
+}
+
+/** ADR-0061 V4: the picker whose options ride the modal. */
+class PreloadedTagsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'tags';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?string $storeRequest = RmTagRequest::class;
+
+    protected static ?string $updateRequest = RmTagRequest::class;
+
+    protected static bool $preloadRecordSelect = true;
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('name')]);
+    }
+}
+
 /** The same relationship, managed under the duplicates regime (ADR-0047 D4). */
 class DuplicateTagsRelationManager extends RelationManager
 {
@@ -341,6 +396,11 @@ beforeEach(function () {
     Schema::create('rm_tags', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
+        // ADR-0061 V4's staging column. Each code names a DIFFERENT tag than its
+        // own row's name would match, so a search that reads the title attribute
+        // instead of the declared columns returns the wrong record rather than
+        // none — which is what makes the mutation check non-degenerate.
+        $table->string('code')->nullable();
     });
 
     // An id on the pivot, because the duplicates regime keys rows by it.
@@ -369,9 +429,14 @@ beforeEach(function () {
         ['id' => 20, 'project_id' => 2, 'title' => 'Theirs'],
     ]);
     RmTag::insert([
-        ['id' => 100, 'name' => 'Alpha'],
-        ['id' => 200, 'name' => 'Beta'],
-        ['id' => 300, 'name' => 'Gamma'],
+        // "alpha" is BETA's code and ALPHA's name. A picker searching its declared
+        // column must therefore answer Beta, and one that fell back to the title
+        // attribute answers Alpha: both non-empty, and different records. That is
+        // the ADR-0061 V4 mutation staging, and it is why a mutant here cannot
+        // pass by returning nothing.
+        ['id' => 100, 'name' => 'Alpha', 'code' => 'zeta'],
+        ['id' => 200, 'name' => 'Beta', 'code' => 'alpha'],
+        ['id' => 300, 'name' => 'Gamma', 'code' => 'omega'],
     ]);
     RmLabel::insert([['id' => 1, 'name' => 'Urgent'], ['id' => 2, 'name' => 'Later']]);
 });
@@ -787,6 +852,92 @@ it('searches the picker by the declared record title attribute', function () {
 it('answers the picker in the ADR-0031 pairs encoding', function () {
     expect(TagsRelationManager::attachableOptions(RmProject::find(1), 'Alpha'))
         ->toBe([['value' => 100, 'label' => 'Alpha']]);
+});
+
+// ADR-0061 V4: the two picker levers, ports re-shaped onto the manager.
+
+describe('the picker levers (ADR-0061 V4)', function () {
+    it('searches the DECLARED columns rather than the record title attribute', function () {
+        // "alpha" is Beta's code and Alpha's name. Reading the declared column
+        // answers Beta; falling back to the title answers Alpha. Both are
+        // non-empty, which is what makes this a real reading.
+        expect(array_column(CodeSearchTagsRelationManager::attachableOptions(RmProject::find(1), 'alpha'), 'label'))
+            ->toBe(['Beta'])
+            // The control, on the manager that declares nothing: the same term
+            // answers Alpha, through v5's own title-attribute fallback.
+            ->and(array_column(TagsRelationManager::attachableOptions(RmProject::find(1), 'alpha'), 'label'))
+            ->toBe(['Alpha']);
+    });
+
+    it('ORs across every declared column', function () {
+        expect(array_column(BothColumnsTagsRelationManager::attachableOptions(RmProject::find(1), 'alpha'), 'label'))
+            ->toBe(['Alpha', 'Beta']);
+    });
+
+    it('escapes LIKE metacharacters, which the picker search did not', function () {
+        // The adjacent defect V4 fixed: the picker interpolated the term raw, so
+        // a reader searching for % matched every record. The form select had
+        // escaped since ADR-0031.
+        expect(TagsRelationManager::attachableOptions(RmProject::find(1), '%'))->toBe([])
+            ->and(TagsRelationManager::attachableOptions(RmProject::find(1), '_'))->toBe([]);
+    });
+
+    it('refuses an empty declared column list rather than matching everything', function () {
+        $manager = new class extends RelationManager
+        {
+            protected static string $relationship = 'tags';
+
+            protected static ?string $recordTitleAttribute = 'name';
+
+            /** @var list<string>|null */
+            protected static ?array $recordSelectSearchColumns = [];
+
+            public function table(Table $table): Table
+            {
+                return $table->columns([TextColumn::make('name')]);
+            }
+        };
+
+        $manager::attachableOptions(RmProject::find(1), 'x');
+    })->throws(RuntimeException::class, 'match every record');
+
+    it('embeds the picker options in the modal under preloadRecordSelect, keeping the url for search', function () {
+        PreloadedTagsRelationManager::routes(RmProjectResource::class);
+
+        $node = PreloadedTagsRelationManager::attachAction(RmProjectResource::class, RmProject::find(1))->toNode();
+        $picker = $node['children'][0];
+
+        // options AND optionsUrl coexist, which is the shape ADR-0061 D3 predicted
+        // and which needs no protocol change.
+        expect($picker['props']['name'])->toBe('recordId')
+            ->and(array_column($picker['props']['options'], 'label'))->toBe(['Alpha', 'Beta', 'Gamma'])
+            ->and($picker['props']['optionsUrl'])->toContain('attachable')
+            // The field's own lazy gate never fires here: the picker declares no
+            // relationship(), so there is no lazyOptions flag to reconcile.
+            ->and($picker['props'])->not->toHaveKey('lazyOptions');
+    });
+
+    it('leaves the default picker empty on the wire, the positive control', function () {
+        TagsRelationManager::routes(RmProjectResource::class);
+
+        $picker = TagsRelationManager::attachAction(RmProjectResource::class, RmProject::find(1))->toNode()['children'][0];
+
+        expect($picker['props'])->not->toHaveKey('options')
+            ->and($picker['props']['optionsUrl'])->toContain('attachable');
+    });
+
+    it('excludes already-attached records from a PRELOADED picker too', function () {
+        // The preload runs the same attachableOptions() the route does, so the
+        // exclusion subquery and the scope travel with it rather than being
+        // reimplemented for the eager path.
+        RmProject::find(1)->tags()->attach(100, ['role' => 'primary']);
+
+        PreloadedTagsRelationManager::routes(RmProjectResource::class);
+
+        $picker = PreloadedTagsRelationManager::attachAction(RmProjectResource::class, RmProject::find(1))->toNode()['children'][0];
+
+        expect(array_column($picker['props']['options'], 'label'))->toBe(['Beta', 'Gamma']);
+    });
 });
 
 // THE PICKER SCOPE, on both of its paths (ADR-0061 B1). modifyPickerQuery()

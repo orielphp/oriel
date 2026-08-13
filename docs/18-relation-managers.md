@@ -252,6 +252,37 @@ Four things are worth knowing about that.
 
 `modifyPickerQuery()` narrows what may be attached, not only what the picker shows. A key that the scope excludes is dropped on submit exactly as an unknown key is, so the picker is a boundary rather than a suggestion. Detaching is deliberately not scoped: a record attached before you added the scope, or before you changed it, stays removable.
 
+**The picker searches one column, or several.** By default it searches `$recordTitleAttribute`, the attribute that also labels each option. Declare `$recordSelectSearchColumns` to search more than one, and a record matches when any of them does:
+
+```php
+class CollaboratorsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'collaborators';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    /** @var list<string>|null */
+    protected static ?array $recordSelectSearchColumns = ['name', 'email'];
+}
+```
+
+The columns never reach the browser and are unrelated to what an option shows: the picker above still lists people by name, and a reader who types part of an email finds the person anyway. A column may be a dot path, resolved the same way a [select field's](05-forms/04-select.md) search columns are, so a leading segment naming a relation searches through it. A search term is escaped before it reaches `LIKE`, so searching for `%` matches records containing one rather than every record.
+
+**The picker's options can ride the modal instead.** Set `$preloadRecordSelect` to embed them at serialization, which suits a small fixed catalogue: opening the picker then costs no request at all, and the search endpoint stays available for typing.
+
+```php
+class ProjectLabelsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'labels';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static bool $preloadRecordSelect = true;
+}
+```
+
+The embedded list is the same one the options route serves, so the already-attached exclusion and any `modifyPickerQuery()` scope apply to it unchanged, and it is capped at `getPickerOptionsLimit()`. That cap costs nothing but a scroll, because the picker's accepted set is re-derived from the scope on submit rather than read off the embedded list.
+
 **Pivot fields are flat, and named for their columns.** A field called `role` writes the pivot's `role` column, because the write keeps only the keys that match the relationship's declared `withPivot()` columns. Passing pivot fields without an `$attachRequest` is refused when the action is built, so validated pivot data can never silently vanish.
 
 **A pivot attribute reads as `pivot.<column>` in a table column,** and it is editable through the ordinary edit action: the prefill merges the pivot's attributes flat beside the record's own, and the save splits them back apart, writing the pivot row and the related record separately.
