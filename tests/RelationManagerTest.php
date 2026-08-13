@@ -874,12 +874,33 @@ describe('the picker levers (ADR-0061 V4)', function () {
             ->toBe(['Alpha', 'Beta']);
     });
 
-    it('escapes LIKE metacharacters, which the picker search did not', function () {
-        // The adjacent defect V4 fixed: the picker interpolated the term raw, so
-        // a reader searching for % matched every record. The form select had
-        // escaped since ADR-0031.
-        expect(TagsRelationManager::attachableOptions(RmProject::find(1), '%'))->toBe([])
-            ->and(TagsRelationManager::attachableOptions(RmProject::find(1), '_'))->toBe([]);
+    /**
+     * REWRITTEN in ADR-0063, the third test in this suite to have asserted the
+     * escape defect as the feature. V4 was right that the raw interpolation was a
+     * defect and wrong about what fixing it looks like: it borrowed the shared
+     * compiler's `addcslashes` posture, which emits no `ESCAPE` clause, so on
+     * SQLite this picker went from matching every record to matching none. The
+     * `[]` this test expected was the second wrong answer, and it looked correct
+     * only because no seeded tag held a metacharacter.
+     */
+    it('matches a LIKE metacharacter literally, in the picker as in the form select', function () {
+        RmTag::insert([
+            ['id' => 400, 'name' => 'Delta 50% off', 'code' => 'pct'],
+            ['id' => 500, 'name' => 'Delta 50 percent off', 'code' => 'decoy'],
+            ['id' => 600, 'name' => 'Epsilon_1', 'code' => 'score'],
+        ]);
+
+        expect(array_column(TagsRelationManager::attachableOptions(RmProject::find(1), '%'), 'label'))
+            ->toBe(['Delta 50% off'])
+            ->and(array_column(TagsRelationManager::attachableOptions(RmProject::find(1), '_'), 'label'))
+            ->toBe(['Epsilon_1'])
+            // The decoy separates the literal from the wildcard expansion.
+            ->and(array_column(TagsRelationManager::attachableOptions(RmProject::find(1), '50% off'), 'label'))
+            ->toBe(['Delta 50% off'])
+            // The positive control. The picker orders by its title attribute, and
+            // a space sorts before a percent sign, so the decoy leads.
+            ->and(array_column(TagsRelationManager::attachableOptions(RmProject::find(1), 'Delta'), 'label'))
+            ->toBe(['Delta 50 percent off', 'Delta 50% off']);
     });
 
     it('refuses an empty declared column list rather than matching everything', function () {

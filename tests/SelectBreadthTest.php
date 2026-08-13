@@ -473,9 +473,45 @@ describe('the declared search columns (ADR-0061 V2)', function () {
             ->and($select->searchResults('plt'))->toBe([['value' => 1, 'label' => 'Platform']]);
     });
 
-    it('escapes LIKE metacharacters, so a search for % matches nothing rather than everything', function () use ($searchable) {
-        expect($searchable(['name', 'code'])->searchResults('%'))->toBe([])
-            ->and($searchable(['name', 'code'])->searchResults('_'))->toBe([]);
+    /**
+     * REWRITTEN in ADR-0063, and the test it replaces is worth recording because
+     * it asserted the defect as the feature. Its name read "so a search for %
+     * matches nothing rather than everything" and it expected `[]` — but nothing
+     * is the wrong answer too, and the reason it looked right is that no seeded
+     * team held a metacharacter, so `[]` was ALSO what a correct implementation
+     * returned. The assertion could not tell the two apart in either direction:
+     * rule 11's shape, one level out.
+     */
+    it('matches a LIKE metacharacter literally, rather than as a wildcard or not at all', function () use ($searchable) {
+        // Seeded here rather than in the shared fixture, so every other
+        // assertion in this file keeps the option list it was written against.
+        SelectBreadthTeam::insert([
+            ['id' => 4, 'name' => 'Growth 50% off', 'code' => 'GR%', 'meta' => '{"tag":"pct"}', 'region_id' => 1],
+            ['id' => 5, 'name' => 'Growth 50 percent off', 'code' => 'GRD', 'meta' => '{"tag":"decoy"}', 'region_id' => 1],
+            ['id' => 6, 'name' => 'Ops_2000', 'code' => 'OP_', 'meta' => '{"tag":"score"}', 'region_id' => 1],
+        ]);
+
+        // Only the literal-% rows come back: not every row (unescaped) and not
+        // none (escaped into a clause with no ESCAPE, which is what SQLite did).
+        expect($searchable(['name', 'code'])->searchResults('%'))
+            ->toBe([['value' => 4, 'label' => 'Growth 50% off']]);
+
+        expect($searchable(['name', 'code'])->searchResults('_'))
+            ->toBe([['value' => 6, 'label' => 'Ops_2000']]);
+
+        // The decoy is what makes the mixed term non-degenerate: unescaped, the
+        // inner `%` spans "percent" and returns both.
+        expect($searchable(['name', 'code'])->searchResults('50% off'))
+            ->toBe([['value' => 4, 'label' => 'Growth 50% off']]);
+
+        // The positive control: every narrowing above is satisfied by a search
+        // that returns nothing at all, so one assertion has to prove it still
+        // finds ordinary text.
+        expect($searchable(['name', 'code'])->searchResults('Growth'))
+            ->toBe([
+                ['value' => 4, 'label' => 'Growth 50% off'],
+                ['value' => 5, 'label' => 'Growth 50 percent off'],
+            ]);
     });
 
     it('traverses a dot through the relation, per the one Oriel dialect (D4)', function () use ($searchable) {

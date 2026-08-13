@@ -140,6 +140,12 @@ The one divergence that costs you something: a multi-word term splits on whitesp
 
 `searchUsing()` replaces the entire global search pass with one closure. It is the escape hatch for a search that no combination of columns and targets expresses, and it is worth saying plainly that it replaces everything: the columns you marked searchable and the extra targets you declared both stop participating.
 
+## Searching for a percent sign
+
+`%` and `_` are wildcards in SQL's `LIKE`, and a reader typing one means the character. Oriel escapes both, along with the escape character itself, and declares the escape on the comparison, so searching for `50% off` finds the rows containing that text and not every row whose name happens to start with "50" and end with "off". The same holds for the search box on a table, a select field, a relation manager's picker, the global search palette, and a query builder text rule: one compiler answers for all of them.
+
+Filament escapes none of these, so a reader who types `%` there matches every row. Escaping without declaring the escape character is worse than not escaping at all on SQLite and any other engine with no default escape, because the term then matches nothing; that is a defect Oriel shipped for one release on the select field and the picker, and it is fixed in every place at once.
+
 ## Searching more than one word
 
 A search term with more than one word is split into words, and every word must match something. Each word matches across all the searchable columns and targets, so "ada platform" finds the row whose name matches "ada" and whose team matches "platform", which is usually what a reader typing two words means.

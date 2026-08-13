@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\QueryBuilder;
 
 use Illuminate\Database\Eloquent\Builder;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Support\LikeTerm;
 
 /**
  * A text column and the four ways v5 compares one (ADR-0054 D1), in v5's own
@@ -23,6 +24,11 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
  * a value of `%` reaches v5's `where(..., 'like', "%%%")` and matches every
  * row, so a contains-rule the author offered as a substring search doubles as
  * a match-anything. That is a widening the D2 boundary exists to stop.
+ *
+ * The escaping goes through `LikeTerm` as of ADR-0063, and it had to: this class
+ * escaped with `addcslashes` and emitted no `ESCAPE` clause, so on SQLite it
+ * closed the widening by matching NOTHING instead — a rule the author offered as
+ * a substring search returned an empty set for any value carrying `%` or `_`.
  */
 final class TextConstraint extends Constraint
 {
@@ -55,11 +61,16 @@ final class TextConstraint extends Constraint
                 $text = $settings['text'];
                 assert(is_string($text));
 
-                $value = $pattern(addcslashes($text, '%_\\'));
+                // The pattern's own wildcards are added AFTER the escape, so a
+                // startsWith of `50%` escapes the reader's percent and keeps the
+                // one this operator appends.
+                $value = $pattern(LikeTerm::escape($text, $query));
 
-                return $inverse
-                    ? $query->whereNot($column, 'like', $value)
-                    : $query->where($column, 'like', $value);
+                // `and not` is whereNot()'s own boolean, so the negation composes
+                // exactly as it did rather than putting NOT into the raw SQL.
+                LikeTerm::where($query, $column, $value, $inverse ? 'and not' : 'and');
+
+                return $query;
             },
         );
     }

@@ -157,6 +157,10 @@ There are two independent controls, and they answer different questions:
 
 Oriel resources carry no authorization layer of their own, so neither is inferred from a policy the way Filament's is. Both are yours to write, and the middleware on the route you registered is the outermost of the three.
 
+## Searching for a wildcard character
+
+A term's `LIKE` wildcards are escaped and the escape is declared on the comparison, so a reader typing `%` finds the records containing a percent sign rather than every record. This is the same compiler a table's own search uses, on the plain attributes and through the dotted relationship paths alike. See [Searching for a percent sign](10-tables/03-searching-and-filtering.md#searching-for-a-percent-sign).
+
 ## Limits and ordering
 
 Each resource contributes at most 50 results, set per resource:

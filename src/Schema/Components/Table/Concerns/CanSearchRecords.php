@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Columns\Column;
+use Oriel\Oriel\Schema\Support\LikeTerm;
 use Oriel\Oriel\Schema\Support\RelationPath;
 
 /**
@@ -412,21 +413,31 @@ trait CanSearchRecords
 
         $path = $this->relationSearchPath($target, $isDefaultTarget);
 
+        // ADR-0063. Every comparison below goes through LikeTerm, so a reader's
+        // `%` matches a literal percent sign rather than every row. It was
+        // unescaped here until then, which is the Part 0b carry ADR-0062 filed
+        // and could not close: escaping alone made the same search match NOTHING
+        // on SQLite, because the escape needs a clause that reads it.
         if ($path !== null) {
             $relationClause = $isFirst ? 'whereRelation' : 'orWhereRelation';
 
-            $query->{$relationClause}($path->relationName(), $path->relativeAttribute(), 'like', '%'.$word.'%');
+            $attribute = $path->relativeAttribute();
+
+            $query->{$relationClause}(
+                $path->relationName(),
+                static function (Builder $related) use ($attribute, $word): void {
+                    LikeTerm::contains($related, $attribute, $word);
+                },
+            );
 
             return false;
         }
 
-        if ($isDefaultTarget) {
-            $query->{$clause}($this->qualifyPathForQuery($target), 'like', '%'.$word.'%');
+        $column = $isDefaultTarget
+            ? $this->qualifyPathForQuery($target)
+            : $this->qualifySearchTarget($target, $context);
 
-            return false;
-        }
-
-        $query->{$clause}($this->qualifySearchTarget($target, $context), 'like', '%'.$word.'%');
+        LikeTerm::contains($query, $column, $word, $clause === 'where' ? 'and' : 'or');
 
         return false;
     }

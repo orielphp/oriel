@@ -32,20 +32,12 @@ use InvalidArgumentException;
  * metacharacters, which v5 does not do on either surface: an unescaped `%`
  * makes a search for it match every row.
  *
- * DEFECT, found 2026-08-13 (ADR-0062 Part 0b) and NOT yet fixed. The escape
- * below is incomplete: it writes a backslash and never emits an `ESCAPE`
- * clause. MySQL takes backslash as its DEFAULT LIKE escape, so this works
- * there; SQLite has no default escape character at all, so the escaped term
- * matches NOTHING rather than matching the literal. Verified directly: on
- * SQLite an unescaped `%` matches every row, `addcslashes` alone matches none,
- * and only `LIKE ? ESCAPE '\'` is correct. The playground runs SQLite.
- *
- * Filed rather than patched here because the fix belongs to all three search
- * surfaces at once (this one, the table's own search, which is still
- * unescaped, and the picker), and because Laravel's fluent `where()` has no
- * ESCAPE affordance while dropping to `whereRaw` would lose the JSON-arrow
- * compilation the dotted-path branch depends on. That is a decision, not a
- * patch. See ADR-0062.
+ * The escaping is `LikeTerm`'s as of ADR-0063, and until then it was wrong here
+ * rather than merely absent: this class escaped with `addcslashes` and emitted no
+ * `ESCAPE` clause, so on SQLite a term containing `%` or `_` matched NOTHING —
+ * a different wrong answer from the unescaped one, and one that made a shipped
+ * select search silently return no options for those terms. The escape and the
+ * clause that can read it now travel together, in one place, for every surface.
  */
 final class OptionSearch
 {
@@ -60,13 +52,11 @@ final class OptionSearch
             return $query;
         }
 
-        $escaped = addcslashes($search, '%_\\');
-
-        return $query->where(static function (Builder $group) use ($columns, $escaped, $context): void {
+        return $query->where(static function (Builder $group) use ($columns, $search, $context): void {
             $isFirst = true;
 
             foreach ($columns as $column) {
-                self::applyColumn($group, $column, $escaped, $isFirst, $context);
+                self::applyColumn($group, $column, $search, $isFirst, $context);
 
                 $isFirst = false;
             }
@@ -76,7 +66,7 @@ final class OptionSearch
     /**
      * @param  Builder<covariant Model>  $group
      */
-    private static function applyColumn(Builder $group, string $column, string $escaped, bool $isFirst, string $context): void
+    private static function applyColumn(Builder $group, string $column, string $search, bool $isFirst, string $context): void
     {
         $model = $group->getModel();
 
@@ -85,14 +75,28 @@ final class OptionSearch
 
             $clause = $isFirst ? 'whereRelation' : 'orWhereRelation';
 
-            $group->{$clause}($path->relationName(), $path->relativeAttribute(), 'like', '%'.$escaped.'%');
+            // The closure form, because the comparison now carries an ESCAPE
+            // clause and the four-argument form can only pass an operator. The
+            // relation and the boolean stay whereRelation's own, so the OR still
+            // composes exactly as it did.
+            $attribute = $path->relativeAttribute();
+
+            $group->{$clause}(
+                $path->relationName(),
+                static function (Builder $related) use ($attribute, $search): void {
+                    LikeTerm::contains($related, $attribute, $search);
+                },
+            );
 
             return;
         }
 
-        $clause = $isFirst ? 'where' : 'orWhere';
-
-        $group->{$clause}(self::qualify($group, $column, $context), 'like', '%'.$escaped.'%');
+        LikeTerm::contains(
+            $group,
+            self::qualify($group, $column, $context),
+            $search,
+            $isFirst ? 'and' : 'or',
+        );
     }
 
     /**

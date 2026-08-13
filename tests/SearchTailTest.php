@@ -171,7 +171,10 @@ it('ANDs two individual column searches together', function () {
     $request = Request::create('/widgets', 'GET', ['column_search' => ['name' => 'Ada', 'email' => 'ada@example.com']]);
     $sql = $table->filteredQuery($request)->toRawSql();
 
-    expect($sql)->toContain('where ("name" like \'%Ada%\') and ("email" like \'%ada@example.com%\')');
+    // The ESCAPE clause rides every comparison as of ADR-0063; the composition
+    // this test is about — two AND-ed groups rather than one OR chain — is
+    // unchanged by it.
+    expect($sql)->toContain('where ("name" like \'%Ada%\' escape \'!\') and ("email" like \'%ada@example.com%\' escape \'!\')');
 });
 
 it('ANDs an individual column search with the global term', function () {
@@ -417,4 +420,82 @@ it('lets a plain string extra target and an individual column search resolve in 
 
     expect($table->matchingKeys(Request::create('/widgets', 'GET', ['column_search' => ['name' => 'Ada']])))
         ->toBe(['1']);
+});
+
+// --- A LIKE metacharacter in the reader's own term -----------------------
+
+/**
+ * ADR-0063. Every assertion here is at the RESULTS surface rather than the SQL
+ * string, because the three states this fix moves between are indistinguishable
+ * in a term's own text and differ only in what comes back: unescaped, a `%`
+ * matched EVERY row; escaped with no `ESCAPE` clause it matched NONE on SQLite;
+ * escaped with the clause it matches the literal. A SQL assertion passes on two
+ * of those three.
+ *
+ * The decoy row is what makes the mixed-term case non-degenerate. `50% off`
+ * against an unescaped LIKE compiles to `%50% off%`, whose inner `%` spans any
+ * text at all, so it matches "Ada 50 percent off" too; only the escaped form
+ * separates them. Without that row the assertion would pass on the defect.
+ */
+describe('LIKE metacharacters in a search term', function () {
+    beforeEach(function () {
+        SwWidget::insert([
+            ['id' => 4, 'owner_id' => 1, 'name' => 'Ada 50% off', 'email' => 'p@example.com', 'first_name' => 'Ada', 'last_name' => 'Pct', 'secret_code' => 'X4', 'meta' => null],
+            ['id' => 5, 'owner_id' => 1, 'name' => 'Ada_2000', 'email' => 'u@example.com', 'first_name' => 'Ada', 'last_name' => 'Score', 'secret_code' => 'X5', 'meta' => null],
+            ['id' => 6, 'owner_id' => 1, 'name' => 'Ada 50 percent off', 'email' => 'd@example.com', 'first_name' => 'Ada', 'last_name' => 'Decoy', 'secret_code' => 'X6', 'meta' => null],
+            ['id' => 7, 'owner_id' => 1, 'name' => 'Ada! bang', 'email' => 'b@example.com', 'first_name' => 'Ada', 'last_name' => 'Bang', 'secret_code' => 'X7', 'meta' => null],
+            ['id' => 8, 'owner_id' => 1, 'name' => 'Ada \\ slash', 'email' => 's@example.com', 'first_name' => 'Ada', 'last_name' => 'Slash', 'secret_code' => 'X8', 'meta' => null],
+        ]);
+    });
+
+    $searchableTable = fn (): Table => swTable()->columns([TextColumn::make('name')->searchable()]);
+
+    it('matches a percent sign literally rather than as a wildcard', function () use ($searchableTable) {
+        expect(swNames($searchableTable(), ['search' => '%']))->toBe(['Ada 50% off']);
+    });
+
+    it('matches an underscore literally rather than as a single-character wildcard', function () use ($searchableTable) {
+        expect(swNames($searchableTable(), ['search' => '_']))->toBe(['Ada_2000']);
+    });
+
+    it('keeps a metacharacter inside a longer term from spanning arbitrary text', function () use ($searchableTable) {
+        // The decoy differs from the match only in the text the unescaped `%`
+        // would have spanned.
+        expect(swNames($searchableTable(), ['search' => '50% off']))->toBe(['Ada 50% off']);
+    });
+
+    it('matches its own escape character literally, whichever character that is', function () use ($searchableTable) {
+        // Holds under any correct escape character: an implementation that
+        // escapes `%` and `_` but not the escape character itself emits a
+        // dangling escape, which is an error or a dropped character depending on
+        // the engine, and never this row alone.
+        expect(swNames($searchableTable(), ['search' => '!']))->toBe(['Ada! bang']);
+        expect(swNames($searchableTable(), ['search' => '\\']))->toBe(['Ada \\ slash']);
+    });
+
+    it('still matches ordinary text, so the escaping did not disable the search', function () use ($searchableTable) {
+        // The positive control. Every assertion above is a narrowing, and a
+        // search that matched nothing at all would satisfy all of them.
+        expect(swNames($searchableTable(), ['search' => 'Ada']))
+            ->toBe(['Ada Lovelace', 'Adamant Ltd', 'Ada 50% off', 'Ada_2000', 'Ada 50 percent off', 'Ada! bang', 'Ada \\ slash']);
+    });
+
+    it('gives a records() source the same answers as the query source', function () {
+        // The in-memory twin has always matched literally, so before this fix
+        // the two sources DISAGREED on a metacharacter term: the SQL path
+        // widened to every row and this one did not. Pinning them together is
+        // what stops either half drifting again.
+        $records = [
+            ['_key' => '1', 'name' => 'Ada 50% off'],
+            ['_key' => '2', 'name' => 'Ada 50 percent off'],
+            ['_key' => '3', 'name' => 'Ada_2000'],
+        ];
+
+        $table = Table::make('widgets')
+            ->columns([TextColumn::make('name')->searchable()])
+            ->records($records);
+
+        expect($table->matchingKeys(Request::create('/widgets', 'GET', ['search' => '50% off'])))->toBe(['1'])
+            ->and($table->matchingKeys(Request::create('/widgets', 'GET', ['search' => '_'])))->toBe(['3']);
+    });
 });

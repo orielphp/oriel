@@ -295,6 +295,35 @@ it('matches on a plain attribute and on a dot relationship path', function () {
         ->toBe(['Quiet Widget']);
 });
 
+/**
+ * ADR-0063. Global search was the fourth LIKE surface and the second unescaped
+ * one; nothing in the bundle-9 filing named it, because the filing was written
+ * from the three surfaces the select and the table between them own. Asserted at
+ * the results surface for the reason recorded in SearchTailTest: the three states
+ * differ only in what comes back.
+ */
+it('matches a LIKE metacharacter literally, on the plain attribute and through the dot path', function () {
+    GsTeam::insert([['id' => 3, 'name' => 'Pay_ments']]);
+    GsWidget::insert([
+        ['id' => 4, 'team_id' => 1, 'name' => 'Nova 50% off', 'is_archived' => false],
+        ['id' => 5, 'team_id' => 1, 'name' => 'Nova 50 percent off', 'is_archived' => false],
+        ['id' => 6, 'team_id' => 3, 'name' => 'Underscore Widget', 'is_archived' => false],
+    ]);
+
+    // The plain attribute, with the decoy that an unescaped `%` would span.
+    expect(array_column(GsWidgetResource::getGlobalSearchResults('50% off'), 'title'))
+        ->toBe(['Nova 50% off']);
+
+    // And the dot path, which compiles through a different clause
+    // (whereHas rather than a qualified where) and therefore needs its own pin.
+    expect(array_column(GsWidgetResource::getGlobalSearchResults('Pay_ments'), 'title'))
+        ->toBe(['Underscore Widget']);
+
+    // The positive control.
+    expect(array_column(GsWidgetResource::getGlobalSearchResults('Nova'), 'title'))
+        ->toBe(['Nova Widget', 'Archived Nova', 'Nova 50% off', 'Nova 50 percent off']);
+});
+
 it('ANDs split words, reusing the table search rule rather than forking one', function () {
     // "Nova Widget" as two words must narrow to the row carrying both, not
     // return every row matching either.
