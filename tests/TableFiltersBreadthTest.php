@@ -293,6 +293,147 @@ it('rejects an unknown relationship name at resolution', function () {
     breadthNames(breadthTable([SelectFilter::make('squad')->relationship('squad', 'name')]), '');
 })->throws(InvalidArgumentException::class, 'unknown relationship');
 
+// ADR-0061 V5: the filter's preload(), which is v5's own lever and v5's own
+// default. BREAKING against ADR-0030 D4's preload-by-construction.
+
+describe('the filter preload port (ADR-0061 V5)', function () {
+    it('keeps a non-searchable relationship filter eager, because it renders its whole list', function () {
+        $node = breadthTable([SelectFilter::make('team')->relationship('team', 'name')])->toNode();
+
+        expect($node['props']['filters'][0]['options'])->toHaveCount(2)
+            ->and($node['props']['filters'][0])->not->toHaveKey('lazyOptions');
+    });
+
+    it('makes a SEARCHABLE relationship filter lazy by default, v5s own default', function () {
+        $wire = breadthTable([
+            SelectFilter::make('team')->relationship('team', 'name')->searchable()->optionsUrl('/teams'),
+        ])->toNode()['props']['filters'][0];
+
+        // The BREAKING half: no options ride the node any more.
+        expect($wire['options'])->toBe([])
+            ->and($wire['lazyOptions'])->toBeTrue()
+            ->and($wire['searchable'])->toBeTrue()
+            ->and($wire['optionsUrl'])->toBe('/teams');
+    });
+
+    it('embeds the options again on an explicit preload(), the positive control', function () {
+        $wire = breadthTable([
+            SelectFilter::make('team')->relationship('team', 'name')->searchable()->optionsUrl('/teams')->preload(),
+        ])->toNode()['props']['filters'][0];
+
+        expect($wire['options'])->toHaveCount(2)
+            ->and($wire)->not->toHaveKey('lazyOptions');
+    });
+
+    it('refuses a lazy filter with no endpoint to be lazy against', function () {
+        breadthTable([SelectFilter::make('team')->relationship('team', 'name')->searchable()])->toNode();
+    })->throws(InvalidArgumentException::class, 'it has none');
+
+    it('refuses preload() without relationship()', function () {
+        breadthTable([SelectFilter::make('role')->options(['admin' => 'Admin'])->preload()])->toNode();
+    })->throws(InvalidArgumentException::class, 'nothing to preload');
+
+    it('refuses preload(false) without searchable()', function () {
+        breadthTable([SelectFilter::make('team')->relationship('team', 'name')->preload(false)])->toNode();
+    })->throws(InvalidArgumentException::class, 'would do nothing');
+
+    it('still applies a lazy filter value, through the async whitelist opt-out', function () {
+        $table = fn () => breadthTable([
+            SelectFilter::make('team')->relationship('team', 'name')->searchable()->optionsUrl('/teams'),
+        ]);
+
+        // The value applies even though no options rode the node: a lazy filter's
+        // declared list is incomplete by design, which is the ADR-0031 D7 posture
+        // an optionsUrl filter already had.
+        expect(breadthNames($table(), 'filter[team][value]=1'))->toBe(['Ada', 'Adele'])
+            // And an unknown key still matches nothing, through whereHas.
+            ->and(breadthNames($table(), 'filter[team][value]=999'))->toBe([]);
+    });
+
+    it('serves the filters own server-side search from the same declaration', function () {
+        $filter = SelectFilter::make('team')->relationship('team', 'name')->searchable()->optionsUrl('/teams');
+
+        expect($filter->searchResults(new BreadthUser, 'desi'))->toBe([['value' => '2', 'label' => 'Design']])
+            ->and($filter->searchResults(new BreadthUser, ''))->toHaveCount(2)
+            // The scope travels with the search, not only with the preload.
+            ->and(SelectFilter::make('team')
+                ->relationship('team', 'name', fn (Builder $query) => $query->where('name', 'Platform'))
+                ->searchable()
+                ->optionsUrl('/teams')
+                ->searchResults(new BreadthUser, 'desi'))->toBe([]);
+    });
+
+    it('caps one search page at optionsLimit and deliberately leaves the preload whole', function () {
+        $wire = breadthTable([
+            SelectFilter::make('team')->relationship('team', 'name')->optionsLimit(1),
+        ])->toNode()['props']['filters'][0];
+
+        // The preload is UNCAPPED, where v5 caps a searchable eager list: this
+        // list doubles as the membership whitelist, and a truncated whitelist
+        // would refuse values the filter really offers.
+        expect($wire['options'])->toHaveCount(2)
+            ->and(SelectFilter::make('team')->relationship('team', 'name')->searchable()->optionsUrl('/x')->optionsLimit(1)
+                ->searchResults(new BreadthUser, ''))->toHaveCount(1);
+    });
+
+    it('keeps the membership whitelist on a PRELOADED filter, even once a route rides beside it', function () {
+        // The defect this pins: V5 injects an options route into every searchable
+        // relationship filter, and the whitelist gate used to be "has no url", so
+        // a preloaded filter would have silently started accepting any key.
+        $eager = fn () => breadthTable([
+            SelectFilter::make('team')->relationship('team', 'name')->searchable()->optionsUrl('/teams')->preload(),
+        ]);
+
+        expect(breadthNames($eager(), 'filter[team][value]=999'))->toHaveCount(4)
+            // The positive control: a real key still narrows.
+            ->and(breadthNames($eager(), 'filter[team][value]=1'))->toBe(['Ada', 'Adele']);
+    });
+
+    it('sends the applied values own pair, so a lazy filter can still be named', function () {
+        // The defect the browser layer found: with no options on the wire, the
+        // active-filter chip read the raw key ("Team: 1") where it had read
+        // "Team: Platform". This is the field's ADR-0031 D5 guarantee, on a filter.
+        app()->instance('request', Request::create('/users?filter[team][value]=1'));
+
+        $wire = breadthTable([
+            SelectFilter::make('team')->relationship('team', 'name')->searchable()->optionsUrl('/teams'),
+        ])->toNode()['props']['filters'][0];
+
+        expect($wire['options'])->toBe([])
+            ->and($wire['selectedOptions'])->toBe([['value' => '1', 'label' => 'Platform']]);
+    });
+
+    it('omits selectedOptions on an eager filter, whose own options already name everything', function () {
+        app()->instance('request', Request::create('/users?filter[team][value]=1'));
+
+        $wire = breadthTable([
+            SelectFilter::make('team')->relationship('team', 'name')->searchable()->optionsUrl('/teams')->preload(),
+        ])->toNode()['props']['filters'][0];
+
+        expect($wire['options'])->toHaveCount(2)
+            ->and($wire)->not->toHaveKey('selectedOptions');
+    });
+
+    it('resolves every member of a multiple lazy filter', function () {
+        app()->instance('request', Request::create('/users?filter[team][values][]=1&filter[team][values][]=2'));
+
+        $wire = breadthTable([
+            SelectFilter::make('team')->relationship('team', 'name')->multiple()->searchable()->optionsUrl('/teams'),
+        ])->toNode()['props']['filters'][0];
+
+        expect($wire['selectedOptions'])->toBe([
+            ['value' => '1', 'label' => 'Platform'],
+            ['value' => '2', 'label' => 'Design'],
+        ]);
+    });
+
+    it('never serializes optionsLimit, which is a server-side cap', function () {
+        $wire = breadthTable([SelectFilter::make('team')->relationship('team', 'name')->optionsLimit(1)])->toNode()['props']['filters'][0];
+
+        expect($wire)->not->toHaveKey('optionsLimit');
+    });
+});
+
 // D4: default() and the explicit-clear dialect
 
 it('applies a select default when the parameter is absent', function () {

@@ -374,13 +374,39 @@ A relationship filter needs the table's `query()` data source, since the options
 
 ## Searching a filter's options
 
-`searchable()` turns the filter's control in the panel into a combobox: a small search box above the option list, narrowing the options as the reader types. The declared or relationship loaded options filter in the browser with no server traffic, which suits a list long enough to scan but short enough to serialize.
+`searchable()` turns the filter's control in the panel into a combobox: a small search box above the option list, narrowing the options as the reader types. Declared options filter in the browser with no server traffic, which suits a list long enough to scan but short enough to serialize.
 
 ```php
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 SelectFilter::make('team')->relationship('team', 'name')->searchable()
 ```
+
+### Preloading a searchable relationship filter's options
+
+A searchable **relationship** filter does not ship its options with the page. Its list comes from an endpoint as the reader types, and its first page is fetched when the filters panel opens. `preload()` opts back into shipping the options with the page.
+
+```php
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+// Lazy: no options on the page, one request when the panel opens.
+SelectFilter::make('team')->relationship('team', 'name')->searchable();
+
+// Eager: the options ride the page, so opening the panel costs nothing.
+SelectFilter::make('team')->relationship('team', 'name')->searchable()->preload();
+```
+
+**This changed in ADR-0061, and it changes what your existing filters do.** Before, every relationship filter preloaded. Now a searchable one does not unless you say so, which is Filament's own default. If you were relying on the old behaviour, add `->preload()`.
+
+On a resource you need nothing else: the resource injects its own options route, the same one it already injects into an async select. Off a resource, give the filter an `optionsUrl()`. A searchable relationship filter that cannot reach an endpoint is refused rather than rendering a list that can never fill.
+
+There is one behaviour change worth knowing about beyond the extra request. A lazy filter has no complete list of options on the server, so it cannot check an applied value against one, and it applies the value as a bound query parameter instead (the same thing an `optionsUrl()` filter has always done). For a relationship filter that stays safe, because an unknown key matches nothing, but the reader sees an empty table rather than an unfiltered one when a stale value is in the URL. A preloaded filter keeps the check, because its list really is complete.
+
+The applied value still reads by name. The filter sends that one value's own label with the page, so the active-filter chip says `Team: Platform` rather than `Team: 4`, and reopening the panel shows which option is selected even when the fetched page does not contain it.
+
+`optionsLimit()` caps one page of search results. It deliberately does not cap a preloaded list, because that list doubles as the check above and a truncated one would start refusing values the filter really offers.
+
+Two shapes are refused rather than quietly doing nothing. `preload()` without `relationship()` has nothing to preload, since declared options already ride the page. `preload(false)` without `searchable()` has no lazy mode to ask for, since the whole list renders anyway.
 
 For a set too large to serialize at all, give the filter an endpoint with `optionsUrl()`, the same async options contract the [select field](../05-forms/04-select.md) uses: the browser issues a read-only GET to the URL with a `search` query parameter once the reader has typed at least one character, and the response is a JSON array of `{value, label}` pairs. An async filter's declared options are incomplete by design, so its applied values skip the usual declared options check and apply as bound query parameters. For a relationship filter that stays safe by construction (an unknown key simply matches nothing), and for a column filter the binding keeps the query safe while the match decides the rest. The endpoint is your route to authorize, exactly as on the form side.
 

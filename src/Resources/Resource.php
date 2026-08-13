@@ -141,9 +141,20 @@ abstract class Resource
         $form = static::form(Form::make());
         $form->model(static::getModel());
 
-        $select = $form->findAsyncSelect($field) ?? static::getTable()->findAsyncSelect($field);
+        $table = static::getTable();
 
-        return $select?->searchResults($search);
+        $select = $form->findAsyncSelect($field) ?? $table->findAsyncSelect($field);
+
+        if ($select !== null) {
+            return $select->searchResults($search);
+        }
+
+        // The table's own filters, since ADR-0061 V5: a lazy relationship filter
+        // answers from the same declaration its preload would have used. Consulted
+        // AFTER the selects, so an existing field keeps a name it already owns.
+        $model = static::getModel();
+
+        return $table->findAsyncFilter($field)?->searchResults(new $model, $search);
     }
 
     /**

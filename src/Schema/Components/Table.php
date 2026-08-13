@@ -37,6 +37,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\ResolvesRecordPaths;
 use Oriel\Oriel\Schema\Components\Table\Concerns\ResolvesSelection;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
 use Oriel\Oriel\Schema\Filters\BaseFilter;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
@@ -267,10 +268,20 @@ final class Table extends Component
                     // applied value that reduces to no fields carries nothing,
                     // which keeps canonical minimisation.
                     if (array_key_exists($filter->name(), $state['filters'])) {
-                        $value = $filter->wireValue($state['filters'][$filter->name()]);
+                        $applied = $state['filters'][$filter->name()];
+                        $value = $filter->wireValue($applied);
 
                         if ($value !== []) {
                             $wire['value'] = $value;
+                        }
+
+                        // The edit-value guarantee on a LAZY filter (ADR-0061 V5):
+                        // its options did not ride the node, so the applied value's
+                        // own pair travels or nothing can name it. Resolved here
+                        // rather than in toArray(), which runs before the applied
+                        // value is known.
+                        if ($filter instanceof SelectFilter && ($pairs = $filter->selectedOptions($applied)) !== []) {
+                            $wire['selectedOptions'] = $pairs;
                         }
                     }
 
@@ -1114,7 +1125,35 @@ final class Table extends Component
     {
         $this->injectAsyncOptionUrls($this->actionSchemaSelects(), $urlFor);
 
+        // The filters too, since ADR-0061 V5. A lazy relationship filter needs an
+        // endpoint the way a lazy select does, and a filter's optionsUrl used to
+        // be author-supplied only — so without this the breaking lazy default
+        // would refuse every relationship()->searchable() filter on a resource
+        // with no fix the author could reach for.
+        foreach ($this->filters as $filter) {
+            if ($filter instanceof SelectFilter && $filter->hasAsyncSearch()) {
+                $filter->injectOptionsUrl($urlFor($filter->name()));
+            }
+        }
+
         return $this;
+    }
+
+    /**
+     * The async-search FILTER the resource options route was asked for
+     * (ADR-0061 V5), or null so the route falls through to the selects and then
+     * 404s. A filter resolves its own relationship against the table's query
+     * model, exactly as the field does.
+     */
+    public function findAsyncFilter(string $name): ?SelectFilter
+    {
+        foreach ($this->filters as $filter) {
+            if ($filter instanceof SelectFilter && $filter->name() === $name && $filter->hasAsyncSearch()) {
+                return $filter;
+            }
+        }
+
+        return null;
     }
 
     /**
