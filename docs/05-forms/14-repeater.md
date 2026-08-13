@@ -70,31 +70,9 @@ Any field, with one exception.
 
 A `FileUpload` works, including on an edit form: the row's field resolves the record's stored path into a retained token under its own name, so a file already attached to row 2 renders its filename with no extra request. A `Select` with `optionsUrl()` works, because the options route belongs to the field rather than to a position. Layout components work, so a row can be a `Grid` of two columns.
 
-**A compound field works too, including one whose value is an object.** A `KeyValue` inside a row holds its map under that row's own key, so its pairs submit at `steps.0.notes.colour` and its rules read `steps.*.notes` and `steps.*.notes.*`. A `TagsInput`, whose value is a list, behaves the same way one level shallower. Both are worth stating because Filament nests neither in its own tests or documentation, so the behaviour here is Oriel's contract rather than a mirror of one:
+**A compound field works too, and one whose value is an OBJECT has a known defect.** A `TagsInput`, whose value is a list, works inside a row and is demoed inside a Builder block. A `KeyValue`, whose value is a map, is correct in the protocol and in the renderer (its pairs belong to the row's own key, so they submit at `steps.0.notes.colour` and its rules read `steps.*.notes` and `steps.*.notes.*`), but **a row whose map is still empty currently submits the empty string rather than an empty object**, so a `['array']` rule on it rejects a blank row. A top-level `KeyValue` is unaffected. This is filed with its measurements in ADR-0063; until it is fixed, either give the field a `default()` or write the rule to accept the empty case.
 
-```php
-use Oriel\Oriel\Schema\Components\Fields\KeyValue;
-use Oriel\Oriel\Schema\Components\Fields\Repeater;
-use Oriel\Oriel\Schema\Components\Fields\TextInput;
-
-Repeater::make('steps')
-    ->schema([
-        TextInput::make('label'),
-        KeyValue::make('notes')->keyLabel('Attribute')->valueLabel('Detail'),
-    ])
-```
-
-```php
-public function rules(): array
-{
-    return [
-        'steps.*.notes' => ['array', 'max:4'],
-        'steps.*.notes.*' => ['string', 'max:60'],
-    ];
-}
-```
-
-A failure inside one row's map comes back keyed to that map member under that row (`steps.1.notes.owner`), so it lands on the field the reader is looking at rather than on the repeater.
+Filament nests a `KeyValue` in a repeater nowhere in its own tests or documentation, so this behaviour is Oriel's contract rather than a mirror of one, defect included.
 
 **A Repeater cannot contain another Repeater** in this version, and asking for one fails immediately rather than rendering something subtly wrong. The error routing above generalises to two levels in principle (`line_items.0.parts.2.sku` is just a longer path), but a reorder inside a reorder is unverified, and shipping a guess there would mean the routing is trustworthy at one depth and unknown at another.
 

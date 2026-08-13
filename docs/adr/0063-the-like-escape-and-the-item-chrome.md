@@ -78,7 +78,19 @@ Two lessons worth keeping. **A geometry assertion can still be the wrong geometr
 
 ### D5 — KeyValue at depth, and a correction to ADR-0062's clone scope
 
-Verified again at the tag: v5 nests a `KeyValue` inside a Repeater or Builder **nowhere** in its tests, its demo app, or its docs, in either direction. The assertions therefore define the contract rather than mirroring one. Coverage now runs core (wire shape, fill at depth, per-item independence, a blank wildcard template), renderer (a duplicated row's map is its own), and playground (fill, persist, and a failure inside one item's map routed to `checklist_items.1.meta.owner`).
+Verified again at the tag: v5 nests a `KeyValue` inside a Repeater or Builder **nowhere** in its tests, its demo app, or its docs, in either direction. The assertions therefore define the contract rather than mirroring one. Coverage ships at TWO layers, core (wire shape, fill at depth, per-item independence, a blank wildcard template) and renderer (a blank map commits `{}`, and a duplicated row's map is its own).
+
+**The playground demo was written, and reverted, because it found a defect this session could not isolate.** Putting a `KeyValue` in the project form's checklist repeater turned the browser suite red in eleven places with one message, `The checklist_items.0.meta field must be an array`. Measured, in this order:
+
+- a **top-level** `KeyValue` on the profile form submits `{}`, and the same field **inside a repeater item** submits `""`;
+- a text input inside an item is unaffected, because `""` is already its correct empty value, which is why no existing demo could have surfaced this;
+- `rowFromNodes` over a `key-value` node seeds `{}` correctly against the real default registry (asserted in isolation), and mounting the real `OrielRepeater` with a blank `key-value` child commits `{title: "", meta: {}}` correctly too;
+- the built playground bundle does contain the `key-value` resolver, and the playground registers no registry override;
+- the server sends the node as `key-value` with no `default` prop, and the request accepts an ABSENT `meta` while rejecting both `""` and `null`.
+
+So the renderer is right in isolation and the running app is wrong, and the step between them is not yet identified. Filed at S with those measurements attached. It is a real defect in a shipped compound-field path rather than a demo problem, which is why the demo is not merely made to pass with a tolerant rule: `['nullable', 'array']` would have turned the suite green while persisting `""` into the column.
+
+**This is what D5 was for.** The gap was carried three times on the argument that nothing exercised the combination; the first thing that exercised it found a defect.
 
 **ADR-0062's clone-scope claim is FALSE and the check is what showed it.** That record said a repeater escaped the clone defect on depth and warned that "the moment a repeater row grows a nested value it would have joined the builder". Building exactly such a row and then reverting `deepCloneRow` to the shallow `{...row}` leaves the new test **green** while all three builder tests go red. The distinguishing property was never the value's shape, it is the **write path**: `addressOf()` resolves `items.0.meta` to the one-segment path `['meta']`, so a repeater's write replaces at the row's top level whatever the value's shape is, while `content.0.data.text` resolves to `['data','text']` and descends into the shared object. A repeater item's field can never carry more than one segment, because `bindItemFields()` refuses a dotted name at construction. **The immunity is structural, not luck and not depth.**
 
