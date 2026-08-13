@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Support\LikeTerm;
 use Oriel\Oriel\Search\GlobalSearchResult;
 
 /**
@@ -196,12 +197,19 @@ trait HasGlobalSearch
     /**
      * @param  Builder<covariant Model>  $query
      */
+    /**
+     * ADR-0063: the comparison is LikeTerm's, so a reader's `%` matches a literal
+     * percent sign here as it does in a table's own search. This was the fourth
+     * LIKE surface and the second unescaped one, and nothing in the ADR-0062
+     * filing named it — the filing was written from the three surfaces the select
+     * and the table between them own.
+     *
+     * @param  Builder<covariant Model>  $query
+     */
     protected static function applyGlobalSearchAttributeConstraint(Builder $query, string $attribute, string $word, bool $isFirst): void
     {
-        $term = '%'.$word.'%';
-
         if (! str_contains($attribute, '.')) {
-            $query->{$isFirst ? 'where' : 'orWhere'}($query->qualifyColumn($attribute), 'like', $term);
+            LikeTerm::contains($query, $query->qualifyColumn($attribute), $word, $isFirst ? 'and' : 'or');
 
             return;
         }
@@ -211,7 +219,9 @@ trait HasGlobalSearch
 
         $query->{$isFirst ? 'whereHas' : 'orWhereHas'}(
             $relationship,
-            static fn (Builder $related): Builder => $related->where($related->qualifyColumn($column), 'like', $term),
+            static function (Builder $related) use ($column, $word): void {
+                LikeTerm::contains($related, $related->qualifyColumn($column), $word);
+            },
         );
     }
 

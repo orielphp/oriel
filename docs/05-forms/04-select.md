@@ -342,7 +342,7 @@ This is wider than Filament, which treats a dot as SQL table qualification on th
 
 Three shapes are refused. `searchable([])` declares a search with nothing to search, which Filament accepts and then silently matches every record. Columns without `relationship()` have no query to run against, since declared options filter in the browser on their labels and an `optionsUrl()` you supplied is your own route. And columns beside `getSearchResultsUsing()` would never run, because that closure owns the whole search.
 
-A search term is escaped before it reaches `LIKE`, so a reader searching for `%` or `_` matches records containing those characters rather than every record.
+A search term is escaped before it reaches `LIKE`, so a reader searching for `%` or `_` matches records containing those characters rather than every record. The comparison declares its own escape character, which is what makes that true on every supported database rather than only on the ones that assume one. See [Searching for a percent sign](../10-tables/03-searching-and-filtering.md#searching-for-a-percent-sign).
 
 ## The edit value always renders its label
 

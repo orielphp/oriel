@@ -256,12 +256,46 @@ describe('the compilation boundary refuses a tree whole', function (): void {
         expect(qbTree(array_slice($many, 0, 25))->ruleCount())->toBe(25);
     });
 
-    it('escapes LIKE wildcards a submitted value carries, where v5 passes them through', function (): void {
-        // v5 builds "%{$text}%" verbatim, so a value of "%" matches every row
-        // and a contains-rule becomes a match-anything.
-        expect(qbNames([['type' => 'name', 'operator' => 'contains', 'settings' => ['text' => '%']]]))
-            ->toBe([]);
+    /**
+     * REWRITTEN in ADR-0063. The expectation was `[]`, which was the SQLite
+     * symptom of the escape defect rather than the intended answer: this
+     * constraint escaped with `addcslashes` and emitted no `ESCAPE` clause, so
+     * the term matched nothing. No seeded project held a metacharacter, so `[]`
+     * was also what a correct compiler returned and the assertion could not tell
+     * the two apart. v5's own behaviour, which the old comment described
+     * correctly, is the third state: it passes `%` through and matches every row.
+     */
+    it('matches a LIKE wildcard a submitted value carries literally, where v5 passes it through', function (): void {
+        QbProject::insert([
+            ['name' => 'Delta 50% off', 'status' => 'active', 'budget' => 10, 'is_featured' => false, 'due_date' => null],
+            ['name' => 'Delta 50 percent off', 'status' => 'active', 'budget' => 10, 'is_featured' => false, 'due_date' => null],
+            ['name' => 'Echo_1', 'status' => 'active', 'budget' => 10, 'is_featured' => false, 'due_date' => null],
+        ]);
 
+        expect(qbNames([['type' => 'name', 'operator' => 'contains', 'settings' => ['text' => '%']]]))
+            ->toBe(['Delta 50% off']);
+
+        expect(qbNames([['type' => 'name', 'operator' => 'contains', 'settings' => ['text' => '_']]]))
+            ->toBe(['Echo_1']);
+
+        // The decoy separates a literal `%` from the wildcard expansion.
+        expect(qbNames([['type' => 'name', 'operator' => 'contains', 'settings' => ['text' => '50% off']]]))
+            ->toBe(['Delta 50% off']);
+
+        // startsWith and endsWith wrap the term on one side only, so each
+        // composes the escape with a different pattern and needs its own pin.
+        expect(qbNames([['type' => 'name', 'operator' => 'startsWith', 'settings' => ['text' => 'Delta 50%']]]))
+            ->toBe(['Delta 50% off']);
+
+        expect(qbNames([['type' => 'name', 'operator' => 'endsWith', 'settings' => ['text' => '_1']]]))
+            ->toBe(['Echo_1']);
+
+        // equals compiles to a wildcard-free LIKE, so an escaped metacharacter
+        // has to survive with nothing around it.
+        expect(qbNames([['type' => 'name', 'operator' => 'equals', 'settings' => ['text' => 'Echo_1']]]))
+            ->toBe(['Echo_1']);
+
+        // The positive control.
         expect(qbNames([['type' => 'name', 'operator' => 'contains', 'settings' => ['text' => 'api']]]))
             ->toBe(['Apollo api', 'Cygnus api']);
     });
@@ -283,10 +317,13 @@ describe('compilation', function (): void {
 
         // Both levels of parentheses are load bearing: the outer one keeps the
         // OR out of the surrounding AND-list, the inner ones keep each group's
-        // own conjunction bound.
+        // own conjunction bound. The ESCAPE clause on the LIKE is ADR-0063's and
+        // sits inside the same group the fluent comparison did, which is the
+        // property this assertion protects: a raw clause that had escaped its
+        // group would show up here as a moved parenthesis.
         expect(qbSql($tree))->toBe(
             'select * from "qb_projects" where ('
-            .'"qb_projects"."name" like ? '
+            .'"qb_projects"."name" like ? escape \'!\' '
             .'and (("qb_projects"."budget" >= ?) or ("qb_projects"."status" = ?))'
             .')'
         );
