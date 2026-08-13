@@ -66,6 +66,26 @@ The consequence that matters most to an author: because a block's fields sit nes
 
 The add control is a menu listing every declared block type by its label and icon, reachable by pointer and by keyboard, exactly like every other Oriel menu. There is no add-between affordance in this version: a new block is always appended, never inserted between two existing ones. That is deferred, along with the rest of the [defer list](#not-shipped-yet) below. The empty state, before any block has been added, is a line of text rather than a placeholder row.
 
+A builder with many block types can lay the menu's entries out in columns, and give the menu the width those columns need:
+
+```php
+use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\Fields\Builder;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Enums\Width;
+
+Builder::make('sections')
+    ->blocks([
+        Block::make('hero')->schema([TextInput::make('headline')]),
+        Block::make('pull-quote')->schema([TextInput::make('quote')]),
+        Block::make('gallery')->schema([TextInput::make('caption')]),
+    ])
+    ->blockPickerColumns(2)
+    ->blockPickerWidth(Width::Large)
+```
+
+`blockPickerColumns()` speaks the same layout vocabulary as every container `columns()`: a bare integer applies from the `lg` breakpoint upward (Filament's own semantics), and a breakpoint-keyed array such as `['default' => 2, 'lg' => 3]` maps each tier explicitly. `blockPickerWidth()` takes the same bounded `Width` enum a modal's width takes. When you declare columns and no width, the width derives from the largest declared count exactly as Filament's does (2 columns imply `md`, 3 imply `2xl`, 4 imply `4xl`, 5 imply `6xl`, 6 imply `7xl`), because a multi-column menu still sized for one column clips its own entries. A single-column count, or one above six, derives nothing and keeps the menu's own default width. The picker's label always spans the menu above the entry grid, whatever the column count.
+
 ## The validation pattern
 
 This is the part of the page to read closely, and the reason the page exists. Your rules alone decide what a submitted `Builder` value has to look like, so write them once and you know exactly what a reader can get past your form.
@@ -142,7 +162,7 @@ The last three are the block chrome, and they are the same three the repeater pa
 
 ## Not shipped yet
 
-`blockNumbers()` has no Oriel equivalent: Oriel numbers every block unconditionally, the same departure the repeater page records for `itemNumbers()`, rather than leaving unlabelled blocks the reader cannot refer to. `blockPickerColumns()` and `blockPickerWidth()`, which shape the picker menu's own layout, are absent. `addBetweenAction()`, inserting a block between two existing ones rather than only at the end, is absent: Filament draws that button by default on a Builder, so this is a gap rather than a decision. `preview()` and `blockPreviews()`, rendering a read-only preview of a block's content instead of its form, are absent. And `defaultItems()`, which the Repeater has, is deliberately not here at all: there is no answer to which type a default block would be, so a `Builder` always starts empty and the reader picks the first type themselves.
+`blockNumbers()` has no Oriel equivalent: Oriel numbers every block unconditionally, the same departure the repeater page records for `itemNumbers()`, rather than leaving unlabelled blocks the reader cannot refer to. `addBetweenAction()`, inserting a block between two existing ones rather than only at the end, is absent: Filament draws that button by default on a Builder, so this is a gap rather than a decision. `preview()` and `blockPreviews()`, rendering a read-only preview of a block's content instead of its form, are absent. And `defaultItems()`, which the Repeater has, is deliberately not here at all: there is no answer to which type a default block would be, so a `Builder` always starts empty and the reader picks the first type themselves.
 
 ## Where this differs from Filament
 
