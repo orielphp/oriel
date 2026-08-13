@@ -26,6 +26,15 @@ use Oriel\Oriel\Schema\Filters\SelectFilter;
  * combobox, on a real in-memory sqlite model per the TableResolutionTest
  * pattern.
  */
+class SelectBreadthRegion extends Model
+{
+    protected $table = 'select_breadth_regions';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
 class SelectBreadthTeam extends Model
 {
     protected $table = 'select_breadth_teams';
@@ -33,6 +42,14 @@ class SelectBreadthTeam extends Model
     protected $guarded = [];
 
     public $timestamps = false;
+
+    /** @var array<string, string> */
+    protected $casts = ['meta' => 'array'];
+
+    public function region(): BelongsTo
+    {
+        return $this->belongsTo(SelectBreadthRegion::class, 'region_id');
+    }
 }
 
 class SelectBreadthUser extends Model
@@ -90,9 +107,19 @@ class SelectBreadthUserResource extends Resource
 }
 
 beforeEach(function () {
+    Schema::create('select_breadth_regions', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+
     Schema::create('select_breadth_teams', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
+        // The second search column, deliberately holding a token NO name holds,
+        // so a search that only ever reads the first column returns nothing.
+        $table->string('code')->nullable();
+        $table->json('meta')->nullable();
+        $table->foreignId('region_id')->nullable();
     });
 
     Schema::create('select_breadth_users', function (Blueprint $table): void {
@@ -101,10 +128,15 @@ beforeEach(function () {
         $table->foreignId('team_id')->nullable();
     });
 
+    SelectBreadthRegion::insert([
+        ['id' => 1, 'name' => 'Nordics'],
+        ['id' => 2, 'name' => 'Iberia'],
+    ]);
+
     SelectBreadthTeam::insert([
-        ['id' => 1, 'name' => 'Platform'],
-        ['id' => 2, 'name' => 'Design'],
-        ['id' => 3, 'name' => 'Support'],
+        ['id' => 1, 'name' => 'Platform', 'code' => 'PLT', 'meta' => '{"tag":"core"}', 'region_id' => 1],
+        ['id' => 2, 'name' => 'Design', 'code' => 'DSN', 'meta' => '{"tag":"craft"}', 'region_id' => 2],
+        ['id' => 3, 'name' => 'Support', 'code' => 'SUP', 'meta' => '{"tag":"care"}', 'region_id' => 1],
     ]);
 
     SelectBreadthUser::insert([
@@ -116,6 +148,7 @@ beforeEach(function () {
 afterEach(function () {
     Schema::dropIfExists('select_breadth_users');
     Schema::dropIfExists('select_breadth_teams');
+    Schema::dropIfExists('select_breadth_regions');
 });
 
 describe('wire emission and minimisation', function () {
@@ -399,6 +432,98 @@ describe('the server-side search (ADR-0031 D2)', function () {
     it('throws at serialization when getSearchResultsUsing has no URL to ride', function () {
         Select::make('mentor')->getSearchResultsUsing(fn (string $search): array => [])->toNode();
     })->throws(InvalidArgumentException::class, 'outside a resource context');
+});
+
+describe('the declared search columns (ADR-0061 V2)', function () {
+    $searchable = function (array|bool $condition = true): Select {
+        $select = Select::make('team_id')->relationship('team', 'name')->searchable($condition);
+        $select->resolveUsingModel(SelectBreadthUser::class);
+
+        return $select;
+    };
+
+    it('ORs the search across every declared column', function () use ($searchable) {
+        // "dsn" is the Design team's CODE and no team's NAME, so a search that
+        // only ever reads the first declared column comes back empty. This is
+        // the ADR-0061 V2 mutation staging, asserted here at the SQL layer.
+        expect($searchable(['name', 'code'])->searchResults('dsn'))
+            ->toBe([['value' => 2, 'label' => 'Design']]);
+    });
+
+    it('still matches on the first column, so the OR is a union and not a swap', function () use ($searchable) {
+        expect($searchable(['name', 'code'])->searchResults('platf'))
+            ->toBe([['value' => 1, 'label' => 'Platform']]);
+    });
+
+    it('falls back to the relationship title attribute when no columns are declared', function () use ($searchable) {
+        // The positive control for the fallback: identical results either way.
+        expect($searchable()->searchResults('desi'))->toBe([['value' => 2, 'label' => 'Design']])
+            ->and($searchable(['name'])->searchResults('desi'))->toBe([['value' => 2, 'label' => 'Design']]);
+    });
+
+    it('keeps the OR group nested, so it cannot leak past a sibling constraint', function () {
+        // modifyQueryUsing narrows to region 1; "dsn" matches only the Design
+        // team, which is region 2. An un-nested OR would resurrect it.
+        $select = Select::make('team_id')
+            ->relationship('team', 'name', fn (Builder $query): Builder => $query->where('region_id', 1))
+            ->searchable(['name', 'code']);
+        $select->resolveUsingModel(SelectBreadthUser::class);
+
+        expect($select->searchResults('dsn'))->toBe([])
+            ->and($select->searchResults('plt'))->toBe([['value' => 1, 'label' => 'Platform']]);
+    });
+
+    it('escapes LIKE metacharacters, so a search for % matches nothing rather than everything', function () use ($searchable) {
+        expect($searchable(['name', 'code'])->searchResults('%'))->toBe([])
+            ->and($searchable(['name', 'code'])->searchResults('_'))->toBe([]);
+    });
+
+    it('traverses a dot through the relation, per the one Oriel dialect (D4)', function () use ($searchable) {
+        // "iberia" lives on the REGION of the team, two models from the field.
+        expect($searchable(['name', 'region.name'])->searchResults('iberi'))
+            ->toBe([['value' => 2, 'label' => 'Design']]);
+    });
+
+    it('compiles a dot whose head is a JSON-cast attribute to the arrow form', function () use ($searchable) {
+        expect($searchable(['meta.tag'])->searchResults('craft'))
+            ->toBe([['value' => 2, 'label' => 'Design']]);
+    });
+
+    it('refuses a dot that names neither a relation nor a JSON-cast attribute', function () use ($searchable) {
+        $searchable(['name', 'nope.name'])->searchResults('x');
+    })->throws(InvalidArgumentException::class, 'neither a relation nor a JSON-cast attribute');
+
+    it('never puts the columns on the wire: they are SQL and the client cannot use them', function () use ($searchable) {
+        $props = $searchable(['name', 'code'])->preload()->toNode()['props'];
+
+        expect($props['searchable'])->toBeTrue()
+            ->and($props)->not->toHaveKeys(['searchColumns', 'searchable_columns']);
+    });
+
+    it('refuses searchable([]), which v5 accepts and silently matches everything', function () {
+        Select::make('team_id')->searchable([]);
+    })->throws(InvalidArgumentException::class, 'no columns to search');
+
+    it('refuses declared columns with no relationship() for them to search', function () {
+        Select::make('topic')->options(['a' => 'A'])->searchable(['name'])->toNode();
+    })->throws(InvalidArgumentException::class, 'no relationship()');
+
+    it('refuses declared columns beside getSearchResultsUsing, whose closure owns the whole search', function () {
+        Select::make('team_id')
+            ->relationship('team', 'name')
+            ->searchable(['name'])
+            ->getSearchResultsUsing(fn (string $search): array => [])
+            ->optionsUrl('/x')
+            ->toNode();
+    })->throws(InvalidArgumentException::class, 'would never run');
+
+    it('lets a later bool searchable() clear the columns, as v5 does', function () {
+        $select = Select::make('team_id')->relationship('team', 'name')->searchable(['code'])->searchable();
+        $select->resolveUsingModel(SelectBreadthUser::class);
+
+        expect($select->searchColumns())->toBe(['name'])
+            ->and($select->searchResults('dsn'))->toBe([]);
+    });
 });
 
 describe('the resource async plumbing', function () {
