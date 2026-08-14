@@ -5,6 +5,7 @@
         "label": "Time slot",
         "placeholder": "Select a time",
         "minutesStep": 15,
-        "seconds": false
+        "seconds": false,
+        "format": "H:i:s"
     }
 }

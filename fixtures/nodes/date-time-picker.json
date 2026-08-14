@@ -9,6 +9,7 @@
         "maxDate": "2026-12-31",
         "displayFormat": "d/m/Y H:i",
         "seconds": false,
-        "minutesStep": 15
+        "minutesStep": 15,
+        "format": "Y-m-d\\TH:i"
     }
 }

@@ -1,6 +1,8 @@
 # Date-time picker
 
-A date-time picker collects a single calendar date together with a time of day, such as an appointment slot. The value that reaches form state and your server is always an ISO local string (`Y-m-d\TH:i:s`), with no timezone, whichever way the field renders.
+A date-time picker collects a single calendar date together with a time of day, such as an appointment slot. The value that reaches form state and your server is a local date-time string with no timezone. By default it is `Y-m-d H:i:s` (`2026-08-14 09:30:00`), which is a MySQL `DATETIME` literal and what Carbon's own `toDateTimeString()` produces.
+
+Two things change that string, and both are deliberate: `seconds(false)` shortens it to `Y-m-d H:i`, and `format()` can switch the separator to the `T` the HTML5 control uses. Whichever it ends up as, your `FormRequest` names exactly that with `date_format`. See [Choosing the stored format](#choosing-the-stored-format) and [The format your FormRequest names](#the-format-your-formrequest-names) below.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
@@ -74,6 +76,8 @@ DateTimePicker::make('appointment')
 
 `displayFormat()` sets how the calendar shows the picked date and time, using PHP date tokens such as `d/m/Y H:i`. It applies to the calendar only, exactly as on DatePicker, and has no effect unless you also call `native(false)`.
 
+It changes only what the reader sees, never what the field stores. The two are separate settings on purpose: `displayFormat()` is for the reader and `format()` is for your column. The supported tokens are listed on the [Date picker](08-date-picker.md#formatting-the-calendars-display) page.
+
 Putting a label, a placeholder, a calendar, and a range together looks like this.
 
 <!-- oriel:parity nodes/date-time-picker.json -->
@@ -89,6 +93,7 @@ DateTimePicker::make('appointment')
     ->displayFormat('d/m/Y H:i')
     ->seconds(false)
     ->minutesStep(15)
+    ->format('Y-m-d\TH:i')
 ```
 
 ## Reaching a far-off date quickly
@@ -161,5 +166,58 @@ DateTimePicker::make('appointment')
 ```
 
 Design rationale: ADR-0049 (leaf-field ride-along), riding [ADR-0027 Form field wave](../adr/0027-form-field-wave.md) and [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md). `native()`, `minDate()`, `maxDate()`, `displayFormat()`, and `captionLayout()` live on the same shared concern DatePicker uses; DatePicker never carries a time control, so those methods stay off it.
+
+## Choosing the stored format
+
+`format()` sets the string this field reads and writes. It accepts four values, and each is a format the field can compose on both sides:
+
+| `format()` | Stored value | When |
+| --- | --- | --- |
+| `Y-m-d H:i:s` | `2026-08-14 09:30:00` | The default. A MySQL `DATETIME` literal. |
+| `Y-m-d H:i` | `2026-08-14 09:30` | What `seconds(false)` derives on its own. |
+| `Y-m-d\TH:i:s` | `2026-08-14T09:30:00` | An ISO-8601 local string, and what the browser's own control uses. |
+| `Y-m-d\TH:i` | `2026-08-14T09:30` | The same, to the minute. |
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
+
+DateTimePicker::make('follow_up_at')
+    ->format('Y-m-d\TH:i:s')
+```
+
+Note the backslash. In a PHP date format `\T` escapes a literal `T`, and it has to be written that way in your validation rule too.
+
+You usually do not need this call. The default matches what an Eloquent `datetime` cast writes and what a `DATETIME` column expects, so reach for `format()` when a column already holds ISO-8601 strings, or when something downstream parses the value strictly.
+
+The precision has to agree with `seconds()`. A format with no seconds beside a control that still offers a seconds unit is refused when you build the field, because every write would throw away whatever the reader picked there. The other direction is allowed: `seconds(false)` beside `format('Y-m-d H:i:s')` edits to the minute and stores `:00`, which is what a `DATETIME` column wants from a control that has no seconds box.
+
+Arbitrary date tokens are not accepted here. A format like `d/m/Y H:i` describes how a value should LOOK, which is `displayFormat()`'s job, not how it should be stored.
+
+## The format your FormRequest names
+
+Oriel never sees your form's submit, so the format above is a contract your `FormRequest` enforces with `date_format`. Name the format the field actually stores, which means accounting for `seconds()` and `format()`:
+
+```php
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class AppointmentRequest extends FormRequest
+{
+    public function rules(): array
+    {
+        return [
+            // the default
+            'appointment' => ['required', 'date_format:Y-m-d H:i:s'],
+            // ->seconds(false)
+            'call_at' => ['nullable', 'date_format:Y-m-d H:i'],
+            // ->format('Y-m-d\TH:i:s')
+            'follow_up_at' => ['nullable', 'date_format:Y-m-d\TH:i:s'],
+        ];
+    }
+}
+```
+
+Use `date_format` rather than the tolerant `date` rule. A `date` rule accepts either separator and any precision, so a mismatch between the field and your column never fails and never gets fixed. Add `nullable` to every optional field: `date_format` alone passes an empty string but fails an explicit `null`.
 
 Related pages: [Date picker](08-date-picker.md), [Time picker](18-time-picker.md), [Validation](07-validation.md).

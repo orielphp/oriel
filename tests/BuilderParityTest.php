@@ -209,7 +209,11 @@ function fixtureBuilders(): array
             ->maxDate('2026-12-31')
             ->displayFormat('d/m/Y H:i')
             ->seconds(false)
-            ->minutesStep(15),
+            ->minutesStep(15)
+            // ADR-0066: the separator is this field's free storage axis, so the
+            // fixture carries the DIVERGENT choice. The derived format emits no
+            // prop at all, which the bare-field tests cover instead.
+            ->format('Y-m-d\TH:i'),
         // ADR-0049: the time-only leaf, carrying none of DatePicker's date
         // tuners (no native flag, no min/max date, no display format, no
         // caption layout).
@@ -217,7 +221,10 @@ function fixtureBuilders(): array
             ->label('Time slot')
             ->placeholder('Select a time')
             ->minutesStep(15)
-            ->seconds(false),
+            ->seconds(false)
+            // ADR-0066: the one legal disagreement between the unit shown and the
+            // unit stored — edit to the minute, store the :00 a TIME column wants.
+            ->format('H:i:s'),
         // ADR-0049: format() sugar, non-default so the prop actually reaches
         // the wire (hex is the omitted default).
         'nodes/color-picker.json' => fn (): Component => ColorPicker::make('brand_color')
