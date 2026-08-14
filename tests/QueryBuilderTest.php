@@ -612,6 +612,14 @@ describe('the relative-date and offset operators', function (): void {
             ->toBe('select * from "qb_projects" where (strftime(\'%Y-%m-%d\', "qb_projects"."due_date") > cast(? as text))');
     });
 
+    /*
+     * The space-separated string below is now the one DateConstraint::time()'s own
+     * DateTimePicker produces, but it was hand-authored here before that was true:
+     * until ADR-0066 the picker emitted `Y-m-d\TH:i:s` and this boundary refused
+     * it, so this test asserted the working half of a broken pair. What ties the
+     * two halves together is asserted in tests/StorageFormatTest.php, which reads
+     * the format off the builder rather than restating it.
+     */
     it('switches isAfter from whereDate to a plain where once time() is on', function (): void {
         expect(qbDateSql([['type' => 'due_date', 'operator' => 'isAfter', 'settings' => ['date' => '2026-06-01']]], hasTime: false))
             ->toBe('select * from "qb_projects" where (strftime(\'%Y-%m-%d\', "qb_projects"."due_date") >= cast(? as text))');
