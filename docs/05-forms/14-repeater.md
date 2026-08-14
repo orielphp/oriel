@@ -188,9 +188,69 @@ If you want a positional heading explicitly rather than as a fallback, ask for o
 
 `live()` on a field inside a row validates the array's rules rather than that one row's, which is the same contract every compound field follows: a Precognition check is scoped to the key it asks about, so asking about one row's field would leave the array rules unrun.
 
+## One field, a flat list: simple()
+
+`simple()` repeats **one field** and stores a **flat list of values** rather than a list of keyed rows. It replaces `schema()`: pass the field in, and calling both throws, in either order.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('attendee_emails')
+    ->label('Attendee emails')
+    ->simple(TextInput::make('email')->label('Attendee email'))
+    ->maxItems(5)
+```
+
+The submitted body is `attendee_emails: ["ada@example.com", "grace@example.com"]`, so the FormRequest's rules address the values themselves:
+
+```php
+$rules = [
+    'attendee_emails' => ['array', 'max:5'],
+    'attendee_emails.*' => ['required', 'email'],
+];
+```
+
+That wildcard is also the wire: each expanded field is named by the row's own bare path (`attendee_emails.0`), and the template's is `attendee_emails.*` — the node name, the rule key you write, and the Precognition pattern a wizard step sends are one string, the same doctrine every repeater name follows. A validation error comes back keyed `attendee_emails.1` and lands on the row that occupied index 1 when the request left, wherever it has moved since.
+
+The field's own label is required and renders **visually hidden**: it is each row's accessible name. Filament hides the label too, but drops the accessible name with it. There is no item header in simple mode — no heading, no collapse — so `collapsible()`, `collapsed()`, `itemLabel()`, `itemHeaders(false)` and `truncateItemLabel(false)` are all refused at build time, where Filament accepts each and silently renders nothing. `reorderable()` and `cloneable()` stay available: their controls sit inline beside each value.
+
+A blank row takes the field's **own** default (or its type's empty value). Filament is inconsistent here — its Add button applies the inner field's default while its `defaultItems()` seeds `null` over it — and Oriel resolves both the same way, which is recorded as a divergence.
+
+The field can be a multi-value one: `simple(TagsInput::make('tags')->label('Tags'))` stores a list of lists. Filament accepts the same shape without documenting it; its docs and tests use scalar fields only.
+
+## Rows under headings: table()
+
+`table()` renders the rows as a real table, one column per schema field. It is **presentation only**: the stored value, the rules, and the error keys are exactly what the stacked rendering produces, and the submitted body does not move by one byte.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Repeater\TableColumn;
+
+Repeater::make('budget_lines')
+    ->label('Budget lines')
+    ->schema([
+        TextInput::make('item')->label('Item')->required(),
+        TextInput::make('amount')->label('Amount'),
+    ])
+    ->table([
+        TableColumn::make('Item'),
+        TableColumn::make('Amount')->alignment('end')->width('8rem'),
+    ])
+```
+
+Columns pair with the schema **by position**, and the counts must match: Filament silently discards every schema field past the last column — a trailing `Hidden` vanishes from the DOM entirely, losing the value it exists to carry — where Oriel throws naming both counts. A `Hidden` field occupies no column here and is always emitted.
+
+A column takes `alignment()` (applied to the heading **and** its cells, where Filament styles the heading only), a verbatim CSS `width()`, `wrapHeader()` for a heading that may wrap, and `hiddenHeaderLabel()` to hide the heading text visually while it keeps naming the column. There is no `markAsRequired()`: the heading's asterisk derives from the paired field's own `required()`, so the two can never disagree — Filament ships them as separate flags an author must keep aligned by hand.
+
+Each cell's field renders with its label visually hidden and keeps it as the control's accessible name. Filament suppresses nothing — a cell shows the column heading **and** the field's label — and its documented `hiddenLabel()` workaround erases the mobile view's only visible labels, because Filament reshapes the table into stacked cards below its `xl` breakpoint. Oriel keeps the table at every viewport and lets a squeezed one scroll **inside its own box**, never the page.
+
+Table mode draws no item header, so the same levers simple mode refuses are refused here too, and `simple()` and `table()` refuse each other — Filament accepts the pair and renders the table over `simple()`'s reshaped state. `reorderable()` puts a drag handle in the leading cell; clone and remove sit in the trailing one; the add button stays below the table. A field hidden per row by a condition keeps its column heading and empties exactly its own cell.
+
 ## Builder
 
-Not shipped. A Builder is a repeater whose rows are heterogeneous, chosen from a set of block types, and its design is recorded in [ADR-0043](../adr/0043-repeater.md) rather than guessed at here.
+A Builder is a repeater whose rows are heterogeneous, chosen from a set of block types. It shipped with the shared item machinery (ADR-0043 B1) and has [its own page](15-builder.md).
 
 ## Where this differs from Filament
 
