@@ -89,7 +89,39 @@ The fetch can fail, and the modal is honest about which way. It always shows its
 
 This is one contract shared by all three of Oriel's non-visit requests: this fetch, the [async options fetch](05-forms/04-select.md), and the [inline cell edit](10-tables/02-columns.md). Rate limiting the prefill route is your decision, since it is your route.
 
-The verb is `prefill()`, not Filament's `fillForm()`. Filament's `fillForm()` takes inline data the server already holds, while Oriel's marker is a fetch instruction for data the table does not carry when it serializes, so the name states what it does.
+### Prefilling from data you already have
+
+Fetching is right when the values are not known at serialization time, which is the row-action case above. When you already hold them, pass the data itself and no request is made at all:
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+$draft = ['id' => 7, 'title' => 'Quarterly report', 'summary' => 'Numbers are up.'];
+
+Action::make('Edit the draft')
+    ->action('/drafts/'.$draft['id'])
+    ->method('put')
+    ->prefill(['title' => $draft['title'], 'summary' => $draft['summary']])
+    ->schema([
+        TextInput::make('title')->label('Title'),
+        TextInput::make('summary')->label('Summary'),
+    ])
+```
+
+The modal opens on those values instantly, with no loading state and no failure state to reach, because there is nothing to fail. A closure works too, and is resolved when the node serializes.
+
+Nested data rides, so a form holding a repeater can be prefilled whole:
+
+```
+->prefill(['lines' => [['kind' => 'hours'], ['kind' => 'fixed']]])
+```
+
+A field the data does not name keeps its own default, and a key naming no field is ignored, which is the same tolerance the fetched values get.
+
+One setter holds both readings, so there is no way to ask for a literal and a url at once: a later `prefill()` replaces an earlier one, as any fluent setter does. Choose by where the values live. Data the server holds when the page renders belongs inline; data that depends on which row was clicked has to be fetched, because the table serializes one action template for every row. For the same reason a literal cannot depend on a table selection, which is made in the browser after the node was built. A bulk action that needs the selection uses the url mode, which [carries the selection](06-actions.md) on the fetch.
+
+The verb is `prefill()` for both, not Filament's `fillForm()`. The literal mode is exactly what `fillForm()` does; the fetching mode has no Filament equivalent, because Filament's live component already holds the row. One verb covers both rather than splitting them, which is also how Filament holds its own two prefill mechanisms: `fillForm()` is implemented as a `mountUsing()` call, so they share one slot there too.
 
 ## Handling the submit
 
@@ -184,6 +216,58 @@ Effect::refresh('tasks')->send();
 Pass an identity rather than a literal string wherever one exists, so a relation manager's region reads `Effect::refresh(TasksRelationManager::getQueryStringIdentifier())`. The name has to match the region the page declared, and deriving it from the same method the region was named with means a typo is impossible. A malformed name is refused when the effect is built; a name the current page does not declare is ignored with a development warning, since an effect can outlive the page shape that raised it.
 
 You do not need this after an ordinary action. A mutating action posts, redirects, and the follow-up visit already carries fresh props, so a refresh on top of it would repeat work the redirect just did.
+
+## Telling the page's own JavaScript that something happened
+
+`Effect::event($name, $payload)` dispatches a DOM `CustomEvent` on `window`. Nothing in Oriel renders from it. It exists so a handler can hand a fact to code Oriel knows nothing about: a chart library you mounted yourself, an analytics call, a third-party widget that needs telling.
+
+```php
+use Oriel\Oriel\Effects\Effect;
+
+Effect::event('shop:cart-updated', ['count' => 3])->send();
+```
+
+Your own listener receives it the ordinary way, with the payload on `detail`:
+
+```js
+window.addEventListener('shop:cart-updated', (event) => {
+    document.querySelector('#cart-count').textContent = event.detail.count;
+});
+```
+
+The payload is arbitrary JSON and reaches your listener exactly as the server built it. **Nothing about it executes.** It is data handed to a listener you registered, so what it can reach is whatever your own listener does with it. That is worth stating plainly, because it is where the responsibility sits: if your listener writes `event.detail.label` into `innerHTML`, or assigns `event.detail.url` to `location`, then the payload reaches an HTML sink or a navigation, and Oriel cannot know that. Treat `detail` as data, and let your listener decide what is safe to do with it.
+
+The name is checked when the effect is built. It must start with a letter and use only letters, digits, `-`, `_` or `:`, so `shop:cart-updated` is fine and a name with a space, a quote, or a dot is refused. The check exists because a window event name is not inert the way a payload is: an unconstrained one could be spelled `click` or `submit`, and a listener watching `window` cannot tell that apart from the real thing. Namespace your names, as the example does.
+
+Passing no payload is normal and the event then carries an empty `detail`:
+
+```php
+use Oriel\Oriel\Effects\Effect;
+
+Effect::event('report:printed')->send();
+```
+
+## Closing a notification the server sent
+
+`Effect::closeNotification($id)` dismisses a toast that is already on screen, by the id it was sent under.
+
+That id has to be one you chose, because an id you did not choose is random and nothing can name it afterwards. Give the notification an id when you send it, and pair it with `persistent()`: a toast that dismisses itself after a few seconds gives the server nothing to close.
+
+```php
+use Oriel\Oriel\Effects\Effect;
+use Oriel\Oriel\Notifications\Notification;
+
+// While the export runs.
+Notification::make('export-progress')
+    ->title('Export in progress')
+    ->persistent()
+    ->send();
+
+// In the request that finishes it.
+Effect::closeNotification('export-progress')->send();
+```
+
+Closing an id that is not on screen does nothing and reports nothing. That is deliberate rather than lenient: the reader may have dismissed it by hand a moment earlier, which is not a problem anyone needs telling about. Sending the same notification again after closing it works normally, so a progress notice can come and go as often as the work requires.
 
 ## When a payload is for one field, not the whole page
 

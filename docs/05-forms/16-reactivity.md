@@ -177,6 +177,30 @@ Each row is evaluated on its own, so the field appears in the row whose value re
 
 One timing detail is worth knowing, because it is visible. A row you have just ADDED shows the short shape until it has had one reaction: the row is added in the browser with no request, which is what makes adding one instant, and the server has not yet been asked what that row should look like. Choosing the value that reveals a field is itself a reaction, so in practice the reveal arrives with the choice that asks for it.
 
+A row you FILLED is different, and this is the distinction worth holding on to. A form filled from a record, the ordinary edit screen, paints each row in its correct shape on the first render, before anything has been sent. The values are already on the server when the schema is built, so the conditions resolve there rather than waiting for a round trip, and there is no flash of the wrong shape for the reader to see. This holds for a [Builder](15-builder.md)'s blocks and for a `simple()` repeater's rows in the same way.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
+
+Form::make(route('accounts.store'))
+    ->reactive(route('accounts.build'))
+    ->schema([
+        Repeater::make('lines')->schema([
+            Select::make('kind')->options(['hours' => 'Hours', 'fixed' => 'Fixed'])->live(),
+            TextInput::make('rate')->visible(fn (Get $get): bool => $get('kind') === 'hours'),
+        ]),
+    ])
+    // The saved rows. The hourly line shows its rate immediately; the fixed one
+    // does not, and neither waits for a request.
+    ->fill(['lines' => [['kind' => 'hours'], ['kind' => 'fixed']]])
+```
+
+The one thing a first render cannot see is a value produced by a closure default, because evaluating that closure is what needs the state in the first place. Writing a closure default AND reading that same field from another closure on the same first render is the only case where a condition has nothing to read.
+
 What you type is never lost to a reveal. Values stay with the browser and only the SHAPE comes from the response, so a reaction that arrives while you are typing in another field on the same row leaves that field alone.
 
 ## Showing a field only on some operations

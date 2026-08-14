@@ -193,6 +193,20 @@ The guard is the load-bearing half, and the reason is the defect's own shape: re
 
 **Scope correction to the audit's own framing, established while fixing it.** The defect was filed as reaching "every Resource and RelationManager page". It does not. A modal action's `schema()` is a bare component list rather than a `Form` node, so no action modal was ever affected, and a relation manager's write surfaces are all modals. The affected surface was exactly two routes per resource.
 
+## Amendment (2026-08-14): the first-render seed can see subtree state
+
+D1's seed was described here as "the fields' LITERAL defaults, which on an edit screen is the record itself, because fill() has already written each value through fillDefault() by then". That was true of ordinary fields and false of the two that own state below themselves, and the gap was filed with ADR-0064 before being fixed in ADR-0065 D4.
+
+A `Repeater` or `Builder` carries no `default` prop at all: its values live in item state, so the seed collected `items => null` and a per-row `$get('kind')` read nothing on a FIRST render. The condition resolved correctly on any reactive round trip, where the posted state routes through `fill()`, which is exactly why this survived: an edit screen painted the wrong shape and then corrected itself, and every existing test read the corrected one.
+
+A second defect sat in the same lines and was found while fixing the first. The walk was `reactiveComponents()`, which descends into an item template on purpose, and each template child was seeded under its BARE name. A repeater child called `kind` therefore wrote a top-level `kind` key, overwriting the seeded value of a real top-level field of that name and breaking a condition that had nothing to do with the repeater.
+
+The seed now walks `seedComponents()`, which stops at an `OwnsSubtreeState` field and asks it for `subtreeSeed()` instead of descending. `OwnsSubtreeState` was a pure marker interface until this; it has one member now, and the reason it had to speak is recorded above. The paths it returns are flat and dotted, matching `FormState` and matching what a re-evaluation posts, so a closure resolves identically on the first render and the fifth round trip.
+
+The limit this record states next to the original sentence is unchanged and remains correct: a Closure default contributes nothing to the seed, since evaluating it is what needs the seed.
+
+Filament has no equivalent gap and the reason is structural rather than better engineering. Its `Get` reads the live component's own container, which `fill()` already wrote, so there is one state source and no separate seed to fall out of step with it. Oriel has a seed precisely because it has no live component.
+
 ## Alternatives considered
 
 - **(B) a bounded client-evaluable condition object**, in the ADR-0045 `SortExpression` mould. Rejected on evidence: it cannot express `afterStateUpdated`/`$set` at any size, it needs more wire surface than (A) rather than less, and it makes hidden-field exclusion a client decision. Its 0 ms per keystroke is real and was weighed against (A)'s measured 18 ms.
