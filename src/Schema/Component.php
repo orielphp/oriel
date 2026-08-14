@@ -15,6 +15,7 @@ use Oriel\Oriel\Schema\Concerns\CanSpanColumns;
 use Oriel\Oriel\Schema\Concerns\Configurable;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
+use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
@@ -316,6 +317,44 @@ abstract class Component
 
         foreach ([...$this->componentChildren(), ...$this->slotComponents(), ...$this->itemTemplateComponents()] as $child) {
             foreach ($child->reactiveComponents() as $descendant) {
+                $found[] = $descendant;
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * Every component the FIRST-RENDER state seed may read (ADR-0065 D4). The same
+     * walk as reactiveComponents(), with one difference: a field that owns state
+     * below itself is a LEAF here rather than a branch.
+     *
+     * The reason is that the two walks want opposite things from an item template.
+     * Reactivity wants to REACH those fields, because that is where a per-row
+     * condition is declared. The seed must not read them, because their names are
+     * authoring names rather than state paths: a repeater child is declared as
+     * `kind` and only ever becomes `items.0.kind` on the clone the serializer
+     * makes. Seeding `kind` therefore did two wrong things at once, both measured
+     * before this was written. It never produced the path any condition reads, so a
+     * prefilled row's condition resolved against nothing on the first render. And
+     * it wrote a TOP-LEVEL key, so a repeater whose item field happened to share a
+     * name with a real top-level field overwrote that field's seeded value and
+     * broke an entirely unrelated condition.
+     *
+     * The owner is asked for `subtreeSeed()` instead, which knows its own paths.
+     *
+     * @return list<Component>
+     */
+    public function seedComponents(): array
+    {
+        $found = [$this];
+
+        if ($this instanceof OwnsSubtreeState) {
+            return $found;
+        }
+
+        foreach ([...$this->componentChildren(), ...$this->slotComponents()] as $child) {
+            foreach ($child->seedComponents() as $descendant) {
                 $found[] = $descendant;
             }
         }

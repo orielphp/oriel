@@ -98,6 +98,31 @@ trait ExpandsItemSchemas
     }
 
     /**
+     * Seeds one row's fields at $prefix, ONE LEVEL DEEP and no deeper (ADR-0065 D4).
+     *
+     * The depth is the point. A row's keys are field names, and a field's value may
+     * itself be an array: a KeyValue holds a map, a TagsInput and a CheckboxList
+     * hold lists. Descending into those would seed `tags.0.0` and hand
+     * `$get('tags')` a fragment instead of the list the field actually holds, so
+     * the walk stops where the fields are.
+     *
+     * The two owners still differ in what sits above this, which is why they call
+     * it rather than inherit one seed: a repeater's fields are the row, while a
+     * builder's are one segment further down, under `data` beside the `type`
+     * discriminator. That is the same prefix difference this trait was extracted
+     * for.
+     *
+     * @param  array<string, mixed>  $seed
+     * @param  array<array-key, mixed>  $row
+     */
+    protected static function seedRowFields(array &$seed, string $prefix, array $row): void
+    {
+        foreach ($row as $name => $value) {
+            $seed[$prefix.$name] = $value;
+        }
+    }
+
+    /**
      * Deep-clones a declared subtree so each item can be renamed without
      * touching the template every other item is derived from.
      *
