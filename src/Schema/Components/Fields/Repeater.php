@@ -355,6 +355,43 @@ final class Repeater extends Field implements OwnsSubtreeState
     }
 
     /**
+     * The rows this repeater is holding, at the paths a condition inside one of
+     * them reads (ADR-0065 D4). `items` itself carries the whole ordered array, and
+     * each row's fields sit at `items.0.kind`, which is exactly the shape a posted
+     * state arrives in, so the first render and every round trip after it resolve
+     * the same closure the same way.
+     *
+     * A simple() row IS its value (ADR-0064 D1), so it seeds at the bare `tags.0`
+     * with nothing beneath it, matching the node names that mode serialises.
+     *
+     * @return array<string, mixed>
+     */
+    public function subtreeSeed(): array
+    {
+        $name = $this->fieldName();
+
+        if ($name === null || $name === '') {
+            return [];
+        }
+
+        $seed = [$name => $this->itemState];
+
+        foreach ($this->itemState ?? [] as $index => $row) {
+            if ($this->simpleField !== null) {
+                $seed[$name.'.'.$index] = $row;
+
+                continue;
+            }
+
+            if (is_array($row)) {
+                self::seedRowFields($seed, $name.'.'.$index.'.', $row);
+            }
+        }
+
+        return $seed;
+    }
+
+    /**
      * ADR-0048 D4: a $set on an item path lands in this field's own row state.
      * Rows short of the index are created so a hook may populate a row the reader
      * has just added, which is the ordinary case for a repeater.

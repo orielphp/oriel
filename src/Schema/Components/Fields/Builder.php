@@ -286,6 +286,45 @@ final class Builder extends Field implements OwnsSubtreeState
     }
 
     /**
+     * The blocks this builder is holding, at the paths a condition inside one of
+     * them reads (ADR-0065 D4).
+     *
+     * A block's row carries its `type` discriminator beside a `data` bag, and its
+     * fields live inside that bag, so the seed is one segment deeper than a
+     * repeater's: `content.0.type` names the block and `content.0.data.text` names
+     * a field in it. That is the same prefix difference boundClone() applies, read
+     * off the row's own shape rather than restated.
+     *
+     * @return array<string, mixed>
+     */
+    public function subtreeSeed(): array
+    {
+        $name = $this->fieldName();
+
+        if ($name === null || $name === '') {
+            return [];
+        }
+
+        $seed = [$name => $this->itemState];
+
+        foreach ($this->itemState ?? [] as $index => $row) {
+            $prefix = $name.'.'.$index.'.';
+
+            foreach ($row as $key => $value) {
+                if ($key === self::DATA_SEGMENT && is_array($value)) {
+                    self::seedRowFields($seed, $prefix.self::DATA_SEGMENT.'.', $value);
+
+                    continue;
+                }
+
+                $seed[$prefix.$key] = $value;
+            }
+        }
+
+        return $seed;
+    }
+
+    /**
      * ADR-0048 D4: a $set on an item path lands in this field's own row state.
      * Rows short of the index are created so a hook may populate a row the reader
      * has just added, which is the ordinary case for a repeater.

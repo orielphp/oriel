@@ -11,6 +11,7 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
+use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
@@ -418,21 +419,48 @@ final class Form extends Component
     }
 
     /**
+     * The state a FIRST render evaluates its conditions against (ADR-0065 D4).
+     *
+     * Two kinds of field answer differently, which is the whole of this method.
+     * An ordinary field's value on a first render is its literal `default` prop,
+     * because fill() has already written the record through fillDefault() by the
+     * time this runs. A field that OWNS state below itself never carries one: its
+     * values live in item state, so it is asked for `subtreeSeed()`, which returns
+     * them at the dotted paths a condition inside a row actually reads.
+     *
+     * The walk is seedComponents() rather than reactiveComponents(), and the
+     * difference is not a detail. Reactivity descends into an item template so a
+     * per-row condition can be found; seeding must not, because those fields are
+     * named for authoring (`kind`) rather than for state (`items.0.kind`). Reading
+     * them here seeded the wrong key AND clobbered any top-level field of the same
+     * name, which broke a condition that had nothing to do with the repeater.
+     *
      * @return array<string, mixed>
      */
     private function seedState(): array
     {
         $seed = [];
 
-        foreach ($this->reactiveComponents() as $component) {
+        foreach ($this->seedComponents() as $component) {
             if (! $component instanceof Field) {
                 continue;
             }
 
             $name = $component->propValue('name');
+
+            if (! is_string($name)) {
+                continue;
+            }
+
+            if ($component instanceof OwnsSubtreeState) {
+                $seed = [...$seed, ...$component->subtreeSeed()];
+
+                continue;
+            }
+
             $default = $component->propValue('default');
 
-            if (is_string($name) && ! $default instanceof Closure) {
+            if (! $default instanceof Closure) {
                 $seed[$name] = $default;
             }
         }

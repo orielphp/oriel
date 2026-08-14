@@ -6,8 +6,11 @@ namespace Tests;
 
 use InvalidArgumentException;
 use LogicException;
+use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
@@ -508,4 +511,140 @@ it('refuses a reactive form with no re-evaluation url', function () {
 
 it('carries the re-evaluation url on the wire', function () {
     expect(Form::make('/store')->reactive('/pages/1')->toNode()['props']['reactive'])->toBe('/pages/1');
+});
+
+// ADR-0065 D4: the FIRST-RENDER seed, and what it can see.
+//
+// Every case here asserts a paint that happens before any round trip. The
+// reactive cases above post state explicitly, which is the second render onward;
+// these pass none, which is what a reader's first paint actually is.
+
+it('resolves a prefilled row condition on the FIRST render, with no state posted', function () {
+    // THE REGRESSION. `items.0` charges by the hour, so its rate belongs on screen
+    // the moment the page paints, not after the first reactive round trip. Row 1
+    // is the positive control: it charges a fixed price, so it must NOT gain one,
+    // which is what fails a seed that simply reveals everything.
+    $form = Form::make('/store')
+        ->reactive('/re-evaluate')
+        ->schema([
+            Repeater::make('items')->schema([
+                Select::make('kind')->options(['hours' => 'Hours', 'fixed' => 'Fixed'])->live(),
+                TextInput::make('rate')->visible(fn (Get $get): bool => $get('kind') === 'hours'),
+            ]),
+        ])
+        ->fill(['items' => [['kind' => 'hours'], ['kind' => 'fixed']]]);
+
+    $names = fieldNames($form->toNode());
+
+    expect($names)->toContain('items.0.rate')
+        ->and($names)->not->toContain('items.1.rate');
+});
+
+it('keeps a top-level seed a repeater child of the same name used to overwrite', function () {
+    // The second defect this seam carried, and the one with the wider blast
+    // radius: the repeater's `kind` is an AUTHORING name, never a state path, but
+    // it was seeded as a top-level key and so replaced the real top-level `kind`.
+    // The condition it broke has nothing to do with the repeater.
+    $form = Form::make('/store')
+        ->reactive('/re-evaluate')
+        ->schema([
+            Select::make('kind')->options(['hours' => 'Hours'])->live(),
+            TextInput::make('rate')->visible(fn (Get $get): bool => $get('kind', isAbsolute: true) === 'hours'),
+            Repeater::make('items')->schema([
+                Select::make('kind')->options(['a' => 'A'])->live(),
+            ]),
+        ])
+        ->fill(['kind' => 'hours', 'items' => [['kind' => 'a']]]);
+
+    expect(fieldNames($form->toNode()))->toContain('rate');
+});
+
+it('leaves the top-level condition false when the top-level value really is other', function () {
+    // The positive control for the assertion above: `rate` appearing is only
+    // meaningful if it stays away when the value it reads does not match.
+    $form = Form::make('/store')
+        ->reactive('/re-evaluate')
+        ->schema([
+            Select::make('kind')->options(['hours' => 'Hours', 'fixed' => 'Fixed'])->live(),
+            TextInput::make('rate')->visible(fn (Get $get): bool => $get('kind', isAbsolute: true) === 'hours'),
+            Repeater::make('items')->schema([
+                Select::make('kind')->options(['a' => 'A'])->live(),
+            ]),
+        ])
+        ->fill(['kind' => 'fixed', 'items' => [['kind' => 'a']]]);
+
+    expect(fieldNames($form->toNode()))->not->toContain('rate');
+});
+
+it('seeds a simple repeater row at its bare path', function () {
+    $form = Form::make('/store')
+        ->reactive('/re-evaluate')
+        ->schema([
+            Repeater::make('tags')->simple(TextInput::make('tag')->label('Tag')),
+            TextInput::make('note')->visible(fn (Get $get): bool => $get('tags.0', isAbsolute: true) === 'urgent'),
+        ])
+        ->fill(['tags' => ['urgent', 'later']]);
+
+    expect(fieldNames($form->toNode()))->toContain('note');
+
+    $other = Form::make('/store')
+        ->reactive('/re-evaluate')
+        ->schema([
+            Repeater::make('tags')->simple(TextInput::make('tag')->label('Tag')),
+            TextInput::make('note')->visible(fn (Get $get): bool => $get('tags.0', isAbsolute: true) === 'urgent'),
+        ])
+        ->fill(['tags' => ['later']]);
+
+    expect(fieldNames($other->toNode()))->not->toContain('note');
+});
+
+it('resolves a prefilled block condition on the FIRST render, one segment deeper', function () {
+    // A Builder's fields sit under `data` beside the type discriminator, so its
+    // seed is `content.0.data.tone` where a repeater's is `items.0.kind`.
+    $form = Form::make('/store')
+        ->reactive('/re-evaluate')
+        ->schema([
+            Builder::make('content')->blocks([
+                Block::make('hero')->schema([
+                    Select::make('tone')->options(['loud' => 'Loud', 'soft' => 'Soft'])->live(),
+                    TextInput::make('sub')->visible(fn (Get $get): bool => $get('tone') === 'loud'),
+                ]),
+            ]),
+        ])
+        ->fill(['content' => [['type' => 'hero', 'data' => ['tone' => 'loud']]]]);
+
+    expect(fieldNames($form->toNode()))->toContain('content.0.data.sub');
+
+    $soft = Form::make('/store')
+        ->reactive('/re-evaluate')
+        ->schema([
+            Builder::make('content')->blocks([
+                Block::make('hero')->schema([
+                    Select::make('tone')->options(['loud' => 'Loud', 'soft' => 'Soft'])->live(),
+                    TextInput::make('sub')->visible(fn (Get $get): bool => $get('tone') === 'loud'),
+                ]),
+            ]),
+        ])
+        ->fill(['content' => [['type' => 'hero', 'data' => ['tone' => 'soft']]]]);
+
+    expect(fieldNames($soft->toNode()))->not->toContain('content.0.data.sub');
+});
+
+it('hands a condition the whole value of an array-valued field in a row, not a fragment', function () {
+    // The seed stops at the fields. Descending into a KeyValue's map or a
+    // TagsInput's list would hand `$get('tags')` a piece of itself.
+    $form = Form::make('/store')
+        ->reactive('/re-evaluate')
+        ->schema([
+            Repeater::make('items')->schema([
+                TagsInput::make('tags')->live(),
+                TextInput::make('why')->visible(fn (Get $get): bool => $get('tags') === ['red', 'blue']),
+            ]),
+        ])
+        ->fill(['items' => [['tags' => ['red', 'blue']], ['tags' => ['red']]]]);
+
+    $names = fieldNames($form->toNode());
+
+    expect($names)->toContain('items.0.why')
+        ->and($names)->not->toContain('items.1.why');
 });
