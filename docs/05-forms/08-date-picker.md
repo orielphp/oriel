@@ -1,6 +1,8 @@
 # Date picker
 
-A date picker collects a single calendar date, such as a birthday or a booking day. The value that reaches form state and your server is always an ISO `Y-m-d` string, with no time component and no timezone, whichever way the field renders.
+A date picker collects a single calendar date, such as a birthday or a booking day. The value that reaches form state and your server is always an ISO `Y-m-d` string, with no time component and no timezone, whichever way the field renders. That string is the field's storage contract, and your `FormRequest` names it with `date_format:Y-m-d`. See [The format your FormRequest names](#the-format-your-formrequest-names) below.
+
+Unlike the date-time and time pickers, this field has no `format()`. A date-only value has exactly one storage shape, so there is nothing to choose. When you want a reader to SEE a date differently, that is `displayFormat()`, and when a column stores something other than an ISO date, an accessor on your model is the place to convert it.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
@@ -88,6 +90,10 @@ DatePicker::make('birthday')
 
 `displayFormat()` sets how the calendar shows a picked date, using PHP date tokens such as `d/m/Y`. It applies to the calendar only. The native input's display is owned by the browser, so `displayFormat()` has no effect unless you also call `native(false)`.
 
+It changes only what the reader sees. The value your server receives is the ISO `Y-m-d` string either way, so a `displayFormat()` never changes the rule you validate with.
+
+The supported tokens are `d j m n M F Y y D l` for dates and `H G i s h g A a` for times, plus a backslash to escape a literal character. Anything else is refused when you declare it, rather than rendered as a stray letter inside a date. Month and weekday names follow the reader's own locale.
+
 Putting a label, a placeholder, a calendar, a range, and a display format together looks like this.
 
 <!-- oriel:parity nodes/date-picker.json -->
@@ -165,5 +171,32 @@ DatePicker::make('birthday')
 ```
 
 Design rationale: [ADR-0027 Form field wave](../adr/0027-form-field-wave.md) and [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md).
+
+## The format your FormRequest names
+
+Oriel never sees your form's submit. The browser posts straight to your route, so the storage format above is a contract your `FormRequest` enforces, and `date_format` is the rule that enforces it.
+
+Use `date_format`, not `date`. A `date` rule is tolerant: it accepts almost anything Carbon can interpret, so a value in the wrong shape passes validation and lands in your column. `date_format` re-formats what it parsed and compares it back to what was submitted, which is what makes it reject an unpadded `2026-8-4` and a calendar-impossible `2026-02-30` that a tolerant parse quietly rolls forward to March.
+
+```php
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class BookingRequest extends FormRequest
+{
+    public function rules(): array
+    {
+        return [
+            'birthday' => ['required', 'date_format:Y-m-d'],
+            'reminder' => ['nullable', 'date_format:Y-m-d'],
+        ];
+    }
+}
+```
+
+Add `nullable` to every optional date field. On its own, `date_format` treats an empty string as nothing to check and passes it, but fails an explicit `null`, so the two spellings of "no value" behave differently until `nullable` is there.
+
+`minDate()` and `maxDate()` are browser-side bounds, exactly as `required()` is a browser-side hint. Pair them with `after_or_equal` and `before_or_equal` rules if the range has to hold on the server too.
 
 Related pages: [Forms getting started](01-getting-started.md), [Validation](07-validation.md), [Select](04-select.md).

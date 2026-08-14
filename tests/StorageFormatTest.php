@@ -150,6 +150,77 @@ describe('the date-only field has one legal storage shape', function (): void {
     });
 });
 
+describe('the date_format rule the docs hand the FormRequest', function (): void {
+    /*
+     * The docs' FormRequest snippets carry `class` and `public function`, so
+     * DocsSnippetsTest skips them and DocsGuardTest only checks `Oriel\` imports —
+     * neither would catch a rule string that does not match the field in front of
+     * it. This closes that gap mechanically: for each configuration, the rule is
+     * BUILT from the field's own declared format and run against the field's own
+     * output, so the documented pattern cannot drift from the builders.
+     */
+    $accepts = function (object $field, string $value): bool {
+        $format = $field->storageFormat();
+
+        return validator(['at' => $value], ['at' => ['date_format:'.$format]])->passes();
+    };
+
+    it('accepts each picker\'s own stored string under a rule built from its own format', function () use ($accepts): void {
+        $moment = new DateTimeImmutable('2026-08-14 13:45:30');
+
+        $cases = [
+            DateTimePicker::make('at'),
+            DateTimePicker::make('at')->seconds(false),
+            DateTimePicker::make('at')->format('Y-m-d\TH:i:s'),
+            DateTimePicker::make('at')->seconds(false)->format('Y-m-d\TH:i'),
+            TimePicker::make('at'),
+            TimePicker::make('at')->seconds(false),
+            TimePicker::make('at')->seconds(false)->format('H:i:s'),
+        ];
+
+        foreach ($cases as $field) {
+            $stored = filledDefault($field, $moment);
+
+            expect($stored)->toBeString();
+            expect($accepts($field, (string) $stored))
+                ->toBeTrue("{$field->storageFormat()} should accept ".var_export($stored, true));
+        }
+    });
+
+    it('rejects the neighbouring format, so the rule is doing the work', function () use ($accepts): void {
+        // The positive control's twin. If date_format were tolerant, every
+        // assertion above would pass whatever the field stored.
+        expect($accepts(DateTimePicker::make('at'), '2026-08-14T13:45:30'))->toBeFalse()
+            ->and($accepts(DateTimePicker::make('at')->format('Y-m-d\TH:i:s'), '2026-08-14 13:45:30'))->toBeFalse()
+            ->and($accepts(DateTimePicker::make('at')->seconds(false), '2026-08-14 13:45:30'))->toBeFalse()
+            ->and($accepts(TimePicker::make('at')->seconds(false), '13:45:30'))->toBeFalse();
+    });
+
+    it('rejects an overflow a tolerant parse would roll forward', function () use ($accepts): void {
+        // Why the docs say date_format rather than date: createFromFormat accepts
+        // 2026-02-30 with only a warning and rolls it into March, where the rule's
+        // own re-format-and-compare refuses it.
+        expect($accepts(DateTimePicker::make('at'), '2026-02-30 13:45:30'))->toBeFalse()
+            ->and($accepts(DateTimePicker::make('at'), '2026-8-4 13:45:30'))->toBeFalse();
+    });
+
+    it('states the DatePicker rule the docs name, which has no format() to read', function (): void {
+        expect(validator(['at' => '2026-08-14'], ['at' => ['date_format:Y-m-d']])->passes())->toBeTrue()
+            ->and(validator(['at' => '14/08/2026'], ['at' => ['date_format:Y-m-d']])->passes())->toBeFalse();
+
+        // And the field really does store that, so the rule matches the builder.
+        expect(filledDefault(DatePicker::make('at'), new DateTimeImmutable('2026-08-14 13:45:30')))->toBe('2026-08-14');
+    });
+
+    it('documents the nullable trap the docs warn about', function (): void {
+        // An optional date field behaves differently for the two spellings of "no
+        // value" until nullable is present, which is why every snippet has it.
+        expect(validator(['at' => ''], ['at' => ['date_format:Y-m-d']])->passes())->toBeTrue()
+            ->and(validator(['at' => null], ['at' => ['date_format:Y-m-d']])->passes())->toBeFalse()
+            ->and(validator(['at' => null], ['at' => ['nullable', 'date_format:Y-m-d']])->passes())->toBeTrue();
+    });
+});
+
 describe('the query builder reads the format its own picker writes', function (): void {
     /*
      * The defect ADR-0066 found and closed. DateConstraint::time() renders a

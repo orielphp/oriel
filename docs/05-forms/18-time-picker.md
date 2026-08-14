@@ -1,6 +1,6 @@
 # Time picker
 
-A time picker collects a single time of day, such as a delivery slot, with no date and no timezone. The value that reaches form state and your server is always an ISO `H:i:s` string, whichever way the field renders.
+A time picker collects a single time of day, such as a delivery slot, with no date and no timezone. The value that reaches form state and your server is `H:i:s` by default (`09:30:00`), shortened to `H:i` by `seconds(false)`. Whichever it is, your `FormRequest` names exactly that with `date_format`. See [Choosing the stored format](#choosing-the-stored-format) and [The format your FormRequest names](#the-format-your-formrequest-names) below.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TimePicker;
@@ -70,11 +70,12 @@ TimePicker::make('slot')
     ->placeholder('Select a time')
     ->minutesStep(15)
     ->seconds(false)
+    ->format('H:i:s')
 ```
 
 ## Setting an initial time
 
-`default()` sets the initial time, an ISO `H:i:s` string. When you omit it, the field starts empty.
+`default()` sets the initial time, a string in whichever format the field stores (`H:i:s` unless `seconds(false)` or `format()` says otherwise). When you omit it, the field starts empty.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TimePicker;
@@ -106,5 +107,49 @@ TimePicker::make('slot')
 ```
 
 Design rationale: ADR-0049 (leaf-field ride-along), riding [ADR-0027 Form field wave](../adr/0027-form-field-wave.md) and [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md).
+
+## Choosing the stored format
+
+`format()` accepts `H:i:s` or `H:i`. Both are what `seconds()` already derives on its own, so most fields never need this call: `seconds(false)` stores `H:i` and the default stores `H:i:s`.
+
+The one thing `format()` buys you is the legal mismatch. A `TIME` column often wants three components even when the reader only picks hours and minutes, and this is how you ask for that:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TimePicker;
+
+// Edits to the minute, stores 09:30:00.
+TimePicker::make('slot')
+    ->seconds(false)
+    ->format('H:i:s')
+```
+
+The reverse is refused when you build the field. `format('H:i')` while the seconds unit is still shown would discard the reader's seconds on every write, so instead of storing a value that silently loses data, the field tells you to hide the unit too.
+
+Declaring the format also pins it. If someone later flips `seconds()` on a field that names its format, the field refuses to build rather than quietly changing the string your validation rule was written against.
+
+## The format your FormRequest names
+
+Oriel never sees your form's submit, so the format above is a contract your `FormRequest` enforces:
+
+```php
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class DeliveryRequest extends FormRequest
+{
+    public function rules(): array
+    {
+        return [
+            // the default
+            'slot' => ['required', 'date_format:H:i:s'],
+            // ->seconds(false)
+            'reminder_at' => ['nullable', 'date_format:H:i'],
+        ];
+    }
+}
+```
+
+Use `date_format` rather than `date`, which for a bare time is not tolerant so much as wrong: `date` reads `09:30` as today at half past nine and accepts it, so a malformed time never fails. `date_format:H:i` also rejects an impossible `25:70`, which a tolerant parse rolls forward into the next day. Add `nullable` to every optional field: `date_format` alone passes an empty string but fails an explicit `null`.
 
 Related pages: [Date-time picker](17-date-time-picker.md), [Date picker](08-date-picker.md), [Validation](07-validation.md).
