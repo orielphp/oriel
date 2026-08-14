@@ -18,6 +18,18 @@ use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
  * vendored calendar. The flag is omitted at its true default and emitted only
  * when the calendar is chosen. It is date only, so no timezone is carried.
  *
+ * DIVERGENCE (ADR-0066): this field carries NO format(), where v5's DatePicker
+ * inherits one from the DateTimePicker it extends. Under ADR-0066's bounded
+ * storage vocabulary a date-only field has exactly one legal storage shape,
+ * `Y-m-d` — v5's own derived default and the only value a one-member vocabulary
+ * could offer — so a setter here would be a no-op with a guard attached. A
+ * legacy column holding `d/m/Y` is the case this refuses, and it is refused
+ * deliberately: rearranging a stored date is a presentation concern that
+ * displayFormat() covers for the reader, and a conversion the application's own
+ * accessor covers for the column. Same reasoning as ADR-0049 declining to give
+ * TimePicker the date tuners it cannot render: each leaf keeps exactly the
+ * surface it has.
+ *
  * native(), minDate(), maxDate(), displayFormat(), and captionLayout() live on
  * the shared HasDateTuners concern (ADR-0049), reused as-is by DateTimePicker.
  */
