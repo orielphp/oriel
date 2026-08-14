@@ -241,14 +241,22 @@ describe('the query builder reads the format its own picker writes', function ()
         expect($isAfter)->not->toBeNull();
         expect($isAfter['settings'][0]['type'])->toBe('date-time-picker');
 
-        // The control's own contract, read off the same builder the constraint uses.
-        $format = DateTimePicker::make('date')->storageFormat();
-        expect($format)->toBe('Y-m-d H:i:s');
+        // The format is read off THE CONSTRAINT'S OWN CONTROL, reached through the
+        // same public path the serializer uses, rather than off a picker this test
+        // built for itself. That distinction is the whole test: a fresh
+        // DateTimePicker would report the default no matter what the constraint
+        // declares, so asserting against one is a tautology that a mutation to
+        // DateConstraint sails straight through. It did, when this was written that
+        // way, and the mutation check is what caught it.
+        $control = $constraint->operator('isAfter')?->setting('date')?->component($constraint);
 
-        $fromThePicker = (new DateTimeImmutable('2026-06-01 10:00:00'))->format($format);
+        expect($control)->toBeInstanceOf(DateTimePicker::class);
+
+        $format = $control->storageFormat();
+        $fromThatControl = (new DateTimeImmutable('2026-06-01 10:00:00'))->format($format);
 
         expect(RuleTree::fromState(
-            [['type' => 'due_date', 'operator' => 'isAfter', 'settings' => ['date' => $fromThePicker]]],
+            [['type' => 'due_date', 'operator' => 'isAfter', 'settings' => ['date' => $fromThatControl]]],
             ['due_date' => DateConstraint::make('due_date')->time()],
         ))->toBeInstanceOf(RuleTree::class);
     });
