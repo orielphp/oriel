@@ -114,6 +114,91 @@ it('omits prefill when explicitly false', function () {
     expect((array) $node['props']['modal'])->not->toHaveKey('prefill');
 });
 
+// ADR-0065 D1: the literal mode, on the same key.
+
+it('carries literal prefill data on the same wire key the url modes use', function () {
+    $node = Action::make('Edit')
+        ->action('/users/{key}')
+        ->prefill(['name' => 'Ada', 'role' => 'admin'])
+        ->schema([TextInput::make('name')])
+        ->toNode();
+
+    // ONE key, three readings, discriminated by type. The client is what decides
+    // whether to fetch, and an object tells it not to.
+    expect($node['props']['modal']->prefill)->toBe(['name' => 'Ada', 'role' => 'admin']);
+});
+
+it('keeps nested literal prefill data whole, so a repeater row can ride it', function () {
+    $node = Action::make('Edit')
+        ->action('/orders/{key}')
+        ->prefill(['lines' => [['kind' => 'hours'], ['kind' => 'fixed']]])
+        ->schema([TextInput::make('name')])
+        ->toNode();
+
+    expect($node['props']['modal']->prefill)->toBe(['lines' => [['kind' => 'hours'], ['kind' => 'fixed']]]);
+});
+
+it('resolves a prefill closure that returns literal data', function () {
+    $node = Action::make('Edit')
+        ->action('/users/{key}')
+        ->prefill(fn (): array => ['name' => 'Grace'])
+        ->schema([TextInput::make('name')])
+        ->toNode();
+
+    expect($node['props']['modal']->prefill)->toBe(['name' => 'Grace']);
+});
+
+it('omits an empty literal, since prefilling with no values is declaring no prefill', function () {
+    $node = Action::make('Edit')
+        ->action('/x')
+        ->prefill([])
+        ->modalHeading('Edit user')
+        ->schema([TextInput::make('name')])
+        ->toNode();
+
+    expect((array) $node['props']['modal'])->not->toHaveKey('prefill');
+});
+
+it('lets a later prefill call replace an earlier one in either direction', function () {
+    // The legality line (ADR-0065 D1). A literal and a url cannot BOTH be set,
+    // because one setter holds one value, so there is no illegal pairing to
+    // refuse: the last call wins the way every fluent setter's does. v5 behaves
+    // identically for the same structural reason, fillForm() being a mountUsing()
+    // call on one slot.
+    $literalWins = Action::make('Edit')
+        ->action('/users/{key}')
+        ->prefill('/users/{key}/data')
+        ->prefill(['name' => 'Ada'])
+        ->schema([TextInput::make('name')])
+        ->toNode();
+
+    $urlWins = Action::make('Edit')
+        ->action('/users/{key}')
+        ->prefill(['name' => 'Ada'])
+        ->prefill('/users/{key}/data')
+        ->schema([TextInput::make('name')])
+        ->toNode();
+
+    expect($literalWins['props']['modal']->prefill)->toBe(['name' => 'Ada'])
+        ->and($urlWins['props']['modal']->prefill)->toBe('/users/{key}/data');
+});
+
+it('rejects literal prefill on an action with no form modal, as the url modes are rejected', function () {
+    Action::make('Edit')->action('/x')->prefill(['name' => 'Ada'])->toNode();
+})->throws(InvalidArgumentException::class, 'apply only to a form modal');
+
+it('does not scan a literal prefill for placeholders, which only a url can carry', function () {
+    // The ADR-0012 D4 guard reads urls. A literal is data, and a value inside it
+    // that happens to look like a token is a value, not a route to substitute.
+    $node = Action::make('Edit')
+        ->action('/users/{key}')
+        ->prefill(['label' => 'Row {key}'])
+        ->schema([TextInput::make('name')])
+        ->toNode();
+
+    expect($node['props']['modal']->prefill)->toBe(['label' => 'Row {key}']);
+});
+
 it('emits the keepOpen marker in the modal object', function () {
     $node = Action::make('New user')
         ->keepOpen()
