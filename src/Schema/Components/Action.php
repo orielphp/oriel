@@ -38,7 +38,8 @@ class Action extends Component
 
     private bool $hasForm = false;
 
-    private bool|string|Closure|null $prefill = null;
+    /** @var bool|string|array<string, mixed>|Closure|null */
+    private bool|string|array|Closure|null $prefill = null;
 
     private bool $keepOpen = false;
 
@@ -199,16 +200,38 @@ class Action extends Component
     }
 
     /**
-     * Opt in prefill for a form modal (ADR-0018 amendment A2/A4). Left unset the
-     * modal opens instantly on the schema's field defaults with no fetch. The
-     * bare marker fetches the action's own url with a content negotiated GET, the
-     * one-route edit pattern; a string, or a closure that returns one, fetches
-     * that url instead. The verb is prefill(), not Filament's fillForm(), because
-     * this is a fetch instruction rather than the inline data fillForm() carries.
+     * Opt in prefill for a form modal (ADR-0018 amendment A2/A4, widened by
+     * ADR-0065 D1). Left unset the modal opens instantly on the schema's field
+     * defaults with no fetch. The bare marker fetches the action's own url with a
+     * content negotiated GET, the one-route edit pattern; a string, or a closure
+     * that returns one, fetches that url instead.
+     *
+     * An ARRAY is the literal mode: the data is carried inline on the node and the
+     * modal opens on it with no round trip at all. This is what Filament spells
+     * `fillForm([...])`, and the verb stays prefill() because one setter now holds
+     * both readings, exactly as v5 holds both of its own on one `mountUsing` slot
+     * (`fillForm()` IS a `mountUsing()` call, verified at v5.7.6
+     * `packages/actions/src/Concerns/CanBeMounted.php`). Holding one slot is what
+     * makes "a literal and a url together" unrepresentable rather than refused:
+     * there is no both-state to guard, and a later call replaces an earlier one
+     * the way every other fluent setter does.
+     *
+     * Nested data rides: v5's `Schema::fill()` writes an array through
+     * `data_set()` and keeps its hierarchy, so a repeater's rows are legal here.
+     * An empty array emits nothing, matching the empty-string case, since
+     * prefilling with no values is what declaring no prefill already does.
+     *
+     * A literal cannot depend on a table selection, because the server resolves it
+     * when the node serialises and a selection is made afterwards on the client. A
+     * bulk action wanting the selection uses the ADR-0050 selection-carrying GET,
+     * which is the url mode.
+     *
      * Meaningful only on a form modal; guarded in resolveProps() so it may be
      * declared before schema() in the chain.
+     *
+     * @param  bool|string|array<string, mixed>|Closure  $prefill
      */
-    public function prefill(bool|string|Closure $prefill = true): static
+    public function prefill(bool|string|array|Closure $prefill = true): static
     {
         $this->prefill = $prefill;
 
@@ -405,6 +428,12 @@ class Action extends Component
             if ($prefill === true) {
                 $chrome['prefill'] = true;
             } elseif (is_string($prefill) && $prefill !== '') {
+                $chrome['prefill'] = $prefill;
+            } elseif (is_array($prefill) && $prefill !== []) {
+                // The literal mode (ADR-0065 D1). One wire key holds all three
+                // readings and the client discriminates on type, so the dialect
+                // stays single: true fetches this action's url, a string fetches
+                // that url, an object IS the data and fetches nothing.
                 $chrome['prefill'] = $prefill;
             }
         }
