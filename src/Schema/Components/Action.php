@@ -405,6 +405,13 @@ class Action extends Component
     {
         $props = parent::resolveProps();
 
+        // An action's schema is a component list rather than a Form, so there is
+        // no re-evaluation endpoint anywhere beneath it (the fifth election, 0c
+        // C2). Marked here rather than in schema(), because resolveProps() runs
+        // before the children serialize and the schema may still be mutated
+        // after the setter returns.
+        $this->markReactivityUnavailable('a modal action schema');
+
         if ($this->hasForm && ! array_key_exists('action', $props)) {
             throw new InvalidArgumentException('An action with a modal form declares the action() it submits to.');
         }

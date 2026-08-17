@@ -69,6 +69,20 @@ abstract class Component
      */
     private ?ReactiveContext $reactiveContext = null;
 
+    /**
+     * The container that has declared reactivity unavailable to this component's
+     * position, or null when nothing has claimed either way (the fifth election,
+     * 0c C2). Named rather than boolean so the refusal can say WHICH container
+     * refused, which is the difference between a message an author can act on
+     * and one they have to go and read the source for.
+     *
+     * Null is deliberately NOT the same as "reactivity is unavailable". A bare
+     * component serialized on its own is in no container at all, and every
+     * `fixtures/nodes/**` entry is exactly that, so an absent mark means
+     * unclaimed rather than refused.
+     */
+    private ?string $reactivityUnavailableIn = null;
+
     final private function __construct() {}
 
     /**
@@ -502,6 +516,33 @@ abstract class Component
     protected function reactiveContext(): ?ReactiveContext
     {
         return $this->reactiveContext;
+    }
+
+    /**
+     * Declares that nothing in this subtree can be reactive, because the caller
+     * is a container that owns no re-evaluation endpoint (the fifth election,
+     * 0c C2). The walk is reactiveComponents() and not subtreeComponents(), for
+     * the reason that method records: a Repeater keeps its item schema to one
+     * side, and a `live()` field in an item template is exactly as inert as a
+     * top-level one.
+     *
+     * Called from the container's own resolveProps(), which runs before its
+     * children serialize, so the mark is in place by the time a field resolves
+     * its `live` prop and can refuse.
+     */
+    public function markReactivityUnavailable(string $container): void
+    {
+        foreach ($this->reactiveComponents() as $component) {
+            $component->reactivityUnavailableIn ??= $container;
+        }
+    }
+
+    /**
+     * The container that refused reactivity for this position, if one has.
+     */
+    protected function reactivityUnavailableIn(): ?string
+    {
+        return $this->reactivityUnavailableIn;
     }
 
     /**

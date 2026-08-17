@@ -321,7 +321,14 @@ abstract class BaseFilter
      */
     protected function schemaNodes(): array
     {
-        return array_map(static fn (Component $component): array => $component->toNode(), $this->schema);
+        return array_map(static function (Component $component): array {
+            // A filter's schema travels field-keyed through the query string and
+            // is re-read per request; there is no re-evaluation endpoint behind
+            // it, so a live() field here is inert (the fifth election, 0c C2).
+            $component->markReactivityUnavailable('a filter schema');
+
+            return $component->toNode();
+        }, $this->schema);
     }
 
     /**
