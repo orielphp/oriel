@@ -93,6 +93,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Documentation style guide](STYLE.md)
 - [Filament parity and API comparison](filament-parity.md) (`composer parity:html` renders it as a filterable dashboard)
 - [The Force audit](force-audit.md) (the parity inventory read against a live consumer application, dated and correctable)
+- [Security audit](security-audit.md) (the threat model, the per-surface findings, and the postures held by design, dated and correctable)
 - [Architecture decision records](adr/README.md)
 
 The architecture decision records explain why Oriel is built the way it is. These pages explain how to use what those decisions produced, and each links the record behind it.
