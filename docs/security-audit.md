@@ -157,7 +157,7 @@ Each of these is a deliberate decision with a security surface. None is a defect
 
 ## Remediation ladder
 
-Nothing shipped this session, because nothing found required a code fix. The audit's product is this record.
+No behaviour changed this session, because nothing found required a code fix. The audit's product is this record. One comment shipped: `RichContentRenderer` still described `MarkdownRenderer` as omitting `allowRelativeLinks()` and `allowRelativeMedias()` and named it an open ADR-0057 defect, which the ADR-0056 amendment of 2026-08-10 had already closed. Stale prose inside a sanitizer earns a correction, because that comment is what a future session reads to learn where the two belts diverge, and it pointed at a divergence that no longer exists.
 
 | Priority | Item | Action |
 | --- | --- | --- |
