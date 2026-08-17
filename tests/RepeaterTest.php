@@ -13,6 +13,7 @@ use Oriel\Oriel\Schema\Components\Fields\KeyValue;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
+use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
@@ -824,6 +825,7 @@ describe('table mode (ADR-0064 D2)', function (): void {
     it('minimises the column descriptor to the keys that were set', function (): void {
         $column = RepeaterTableColumn::make('Amount')
             ->alignment('end')
+            ->verticalAlignment('center')
             ->width('8rem')
             ->wrapHeader()
             ->hiddenHeaderLabel();
@@ -831,6 +833,7 @@ describe('table mode (ADR-0064 D2)', function (): void {
         expect($column->toArray())->toBe([
             'label' => 'Amount',
             'alignment' => 'end',
+            'verticalAlignment' => 'center',
             'width' => '8rem',
             'wrapHeader' => true,
             'hiddenHeaderLabel' => true,
@@ -840,4 +843,76 @@ describe('table mode (ADR-0064 D2)', function (): void {
     it('refuses a column whose label resolves empty', function (): void {
         RepeaterTableColumn::make(fn (): string => '')->toArray();
     })->throws(InvalidArgumentException::class, 'requires a label');
+});
+
+describe('repeater table column vertical alignment', function (): void {
+    // ADR-0064 amendment 2026-08-17 (V0). v5.7.6 reads getVerticalAlignment()
+    // in exactly one place, on the cell (Repeater.php:2070), where the header
+    // reads getAlignment()/getWidth() at :1966-67 — so this is cell-only, and
+    // that is verified rather than inherited from the filing.
+    it('carries each of the three cross-axis values on the wire', function (string $value): void {
+        $column = RepeaterTableColumn::make('Notes')->verticalAlignment($value);
+
+        expect($column->toArray())->toBe(['label' => 'Notes', 'verticalAlignment' => $value]);
+    })->with(['center', 'end']);
+
+    it('omits "start", which is what the cells already paint', function (): void {
+        // The negative control for the two positives above: start is the wire
+        // default because the renderer's cells carry align-top unconditionally,
+        // so a column that names it explicitly must serialize identically to one
+        // that says nothing at all.
+        expect(RepeaterTableColumn::make('Notes')->verticalAlignment('start')->toArray())
+            ->toBe(['label' => 'Notes'])
+            ->toBe(RepeaterTableColumn::make('Notes')->toArray());
+    });
+
+    it('reaches the field node beside the alignment it does not replace', function (): void {
+        $node = Repeater::make('lines')
+            ->schema([TextInput::make('item')->label('Item'), Textarea::make('note')->label('Note')])
+            ->table([
+                RepeaterTableColumn::make('Item')->alignment('end'),
+                RepeaterTableColumn::make('Note')->verticalAlignment('center'),
+            ])
+            ->toNode();
+
+        // Both axes travel independently: the first column carries only the
+        // horizontal key and the second only the vertical one, so neither
+        // setter is quietly writing the other's slot.
+        expect($node['props']['tableColumns'])->toBe([
+            ['label' => 'Item', 'alignment' => 'end'],
+            ['label' => 'Note', 'verticalAlignment' => 'center'],
+        ]);
+    });
+
+    it('refuses a value outside the bounded vocabulary', function (): void {
+        RepeaterTableColumn::make('Notes')->verticalAlignment('middle');
+    })->throws(InvalidArgumentException::class, 'Unknown flex vertical alignment "middle"');
+
+    it('refuses a value a closure resolves to outside the vocabulary', function (): void {
+        // A Closure escapes the setter, so the guard has to run again at
+        // serialization (the ADR-0017 deferred-guard shape). Without this the
+        // renderer would receive a value with no class-table row.
+        RepeaterTableColumn::make('Notes')->verticalAlignment(fn (): string => 'baseline')->toArray();
+    })->throws(InvalidArgumentException::class, 'Unknown flex vertical alignment "baseline"');
+
+    it('resolves a closure value and folds a resolved start onto the default', function (): void {
+        expect(RepeaterTableColumn::make('Notes')->verticalAlignment(fn (): string => 'end')->toArray())
+            ->toBe(['label' => 'Notes', 'verticalAlignment' => 'end'])
+            ->and(RepeaterTableColumn::make('Notes')->verticalAlignment(fn (): string => 'start')->toArray())
+            ->toBe(['label' => 'Notes']);
+    });
+
+    it('tolerates the two writing-direction aliases FlexVocabulary folds', function (): void {
+        // A DELIBERATE TOLERANCE, recorded rather than accidental. This is
+        // FlexVocabulary's third consumer and it takes the concern whole,
+        // aliases included, so Flex::verticalAlignment() and this method behave
+        // identically. v5 is narrower here (VerticalAlignment::tryFrom('left')
+        // fails, and its string branch then emits "left" as a raw CSS class),
+        // but Flex already carries the same tolerance and one shared normaliser
+        // beats two that disagree on two values nobody writes.
+        expect(RepeaterTableColumn::make('Notes')->verticalAlignment('right')->toArray())
+            ->toBe(['label' => 'Notes', 'verticalAlignment' => 'end'])
+            ->and(RepeaterTableColumn::make('Notes')->verticalAlignment('left')->toArray())
+            ->toBe(['label' => 'Notes']);
+    });
 });
