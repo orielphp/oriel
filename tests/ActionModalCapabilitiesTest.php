@@ -4,10 +4,16 @@ declare(strict_types=1);
 
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\Fields\Builder;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
+use Oriel\Oriel\Testing\SchemaAssertions;
 
 /**
  * ADR-0040 M1, M2, and M3: the presentation flag, the two dismissal flags, the
@@ -166,4 +172,92 @@ it('forwards the registration scope into a footer action', function () {
     // A toolbar has no row, so any token is refused, and the refusal has to
     // reach a Closure that only resolves inside the footer action.
     expect(fn () => $action->toNode())->toThrow(InvalidArgumentException::class);
+});
+
+/**
+ * COMPOUND AND REACTIVE FIELDS IN A MODAL SCHEMA (the depth-coverage sweep,
+ * 2026-08-17).
+ *
+ * The sweep's charter said every modal-action schema test uses a bare TextInput,
+ * "so nothing combines a modal schema with a Repeater, a Builder or a live()
+ * field". Re-verified: one third of that is now false — a Repeater IS exercised
+ * in a relation-manager modal (`../oriel-playground` TasksRelationManager, pinned
+ * by OrielRepeaterTest's "grows, routes an error, and persists a repeater inside a
+ * relation manager modal"). The Builder and the live() field were both still
+ * absent, confirmed with a command over all three repos.
+ *
+ * Why this composition is worth a test rather than an assumption: a modal
+ * schema is a bare component LIST rather than a Form node (the scoping ADR-0048's
+ * reactive-endpoint fix turned on), and ADR-0031 walks that list separately to
+ * preload relationship options. So a field whose machinery lives BELOW itself
+ * travels a path here that a top-level Form never takes.
+ */
+it('carries a Builder inside a modal schema, blocks and template intact', function () {
+    $node = Action::make('Compose')
+        ->action('/posts/7')
+        ->schema([
+            TextInput::make('subject')->label('Subject'),
+            Builder::make('body')->blocks([
+                Block::make('paragraph')->schema([Textarea::make('text')->label('Text')]),
+                Block::make('quote')->schema([TextInput::make('cite')->label('Cite')]),
+            ]),
+        ])
+        ->toNode();
+
+    // The builder reached the modal body at all, which is the claim.
+    expect($node['children'][1]['type'])->toBe('builder');
+
+    // And it brought its own subtree machinery with it: a wildcard template per
+    // block, in a SLOT, which is the half a modal-schema walk could drop while
+    // the node itself still looked present.
+    SchemaAssertions::assertSchemaComponentExists($node, 'body.*.data.text');
+    SchemaAssertions::assertSchemaComponentExists($node, 'body.*.data.cite');
+
+    // The can-fail control: an undeclared block's field is not there.
+    SchemaAssertions::assertSchemaComponentDoesNotExist($node, 'body.*.data.heading');
+});
+
+it('refuses a state-reading conditional inside a modal schema, loudly', function () {
+    // The charter's third sub-claim was "nothing combines a modal schema with a
+    // live() field", and the answer is not a coverage gap: a modal schema is a
+    // bare component LIST rather than a Form node, so there is no reactive form
+    // for a state-reading closure to resolve against, and the ADR-0048 guard
+    // says so instead of resolving it against nothing. This is disposition (iv):
+    // the combination is illegal by design, and the guard is cited rather than
+    // a test being written around it.
+    expect(fn (): array => Action::make('Filter')
+        ->action('/reports/run')
+        ->schema([
+            Select::make('scope')->options(['all' => 'All', 'mine' => 'Mine'])->live(),
+            TextInput::make('owner')->label('Owner')->visible(fn (Get $get): bool => $get('scope') === 'mine'),
+        ])
+        ->toNode())
+        ->toThrow(LogicException::class, 'needs a reactive form');
+});
+
+it('serializes live() in a modal schema with no endpoint to consume it', function () {
+    // The other half, pinned because it is currently SILENT and should not be
+    // discovered again from scratch. `live()` alone does not throw: the flag
+    // reaches the wire while the action node carries no reactive endpoint, so it
+    // is a live marker with nothing on the other end.
+    //
+    // FILED 2026-08-17 rather than fixed here, with the measurement above it: the
+    // consistent treatment is the one ADR-0048's amendment already chose for a
+    // Form advertising an unregistered endpoint, which is to be loud. Adding that
+    // refusal is small but it REFUSES something that works silently today, so it
+    // is a labelled breaking option for a checkpoint rather than a quiet guard.
+    $node = Action::make('Filter')
+        ->action('/reports/run')
+        ->schema([Select::make('scope')->options(['all' => 'All'])->live()])
+        ->toNode();
+
+    SchemaAssertions::assertSchemaComponentExists(
+        $node,
+        'scope',
+        static fn (array $c): bool => ($c['props']['live'] ?? false) === true,
+    );
+
+    // The action node owns no reactive endpoint. This is the assertion that
+    // makes the flag's inertness a FACT rather than an inference.
+    expect(array_keys($node['props']))->toBe(['label', 'action']);
 });

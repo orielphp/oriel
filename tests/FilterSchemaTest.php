@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Table;
@@ -260,4 +261,77 @@ it('drops a pre-ADR-0051 scalar parameter rather than guessing at its field', fu
     // The old form is not an array, so the whitelist drops it and the filter
     // falls back to its default. It does not apply "Beta".
     expect(schemaFilterTitles($table, 'filter[title]=Beta'))->toBe(['Alpha']);
+});
+
+/**
+ * A COMPOUND FIELD IN A FILTER SCHEMA (the depth-coverage sweep, 2026-08-17).
+ *
+ * The sweep's charter said a Repeater never appears in a filter schema. It does
+ * not, and looking at why found a live defect rather than a coverage hole, so
+ * these tests pin CURRENT behaviour and the finding is filed with the
+ * measurements below rather than fixed here — the two candidate fixes are a
+ * construction-time refusal (S) and making the Repeater a structured filter
+ * participant (M), and both change what an author can write.
+ *
+ * The mechanism: `parseSchemaState()` whitelists by the names the schema
+ * SERIALIZED, and accepts scalars or lists of scalars only. A repeater declares
+ * `terms` (an array of objects, which the scalar whitelist cannot describe) and
+ * `terms.0.word` for the one item the server expanded. So the compound value has
+ * no representation that survives, and a row the reader ADDS carries an index the
+ * server never emitted. ADR-0053 D4's shape, one domain over: it worked in the
+ * first row and nowhere else.
+ *
+ * ADR-0054 D3 already built the seam a fix would use — `structuredSchemaFields()`,
+ * where a component owning a shape the whitelist cannot describe parses its own
+ * slice — which is why the M option is an extension rather than a widening.
+ */
+describe('a compound field in a filter schema', function (): void {
+    it('constructs without complaint, which is the reason this is filed', function (): void {
+        // The positive control for the two drops below: nothing refuses this
+        // today, so an author gets a filter that looks built.
+        $filter = Filter::make('tags')
+            ->schema([Repeater::make('terms')->schema([TextInput::make('word')])])
+            ->query(fn (Builder $query): Builder => $query);
+
+        expect($filter->schemaFieldNames())->toBe(['terms', 'terms.0.word']);
+    });
+
+    it('drops the whole filter when the compound value arrives in its own shape', function (): void {
+        $filter = Filter::make('tags')
+            ->schema([Repeater::make('terms')->schema([TextInput::make('word')])])
+            ->query(fn (Builder $query): Builder => $query);
+
+        $parse = new ReflectionMethod($filter, 'parseSchemaState');
+
+        // What the field's own wire contract submits (ADR-0027: an array of row
+        // objects) resolves to nothing at all, so the filter reads as absent.
+        expect($parse->invoke($filter, ['terms' => [['word' => 'alpha'], ['word' => 'beta']]]))
+            ->toBeNull();
+    });
+
+    it('keeps only the row the server expanded, dropping every row the reader added', function (): void {
+        $filter = Filter::make('tags')
+            ->schema([Repeater::make('terms')->schema([TextInput::make('word')])])
+            ->query(fn (Builder $query): Builder => $query);
+
+        $parse = new ReflectionMethod($filter, 'parseSchemaState');
+
+        // The dotted form does survive the whitelist — for index 0 only. This is
+        // the assertion that makes the defect a measurement: `beta` is not
+        // rejected loudly, it is simply not there.
+        expect($parse->invoke($filter, ['terms.0.word' => 'alpha', 'terms.1.word' => 'beta']))
+            ->toBe(['terms.0.word' => 'alpha']);
+    });
+
+    it('still carries a scalar filter field, so the whitelist itself is not broken', function (): void {
+        // The positive control that keeps the three above from passing on a
+        // whitelist that dropped everything.
+        $filter = Filter::make('published')
+            ->schema([TextInput::make('from')])
+            ->query(fn (Builder $query): Builder => $query);
+
+        $parse = new ReflectionMethod($filter, 'parseSchemaState');
+
+        expect($parse->invoke($filter, ['from' => '2026-06-01']))->toBe(['from' => '2026-06-01']);
+    });
 });
