@@ -1,0 +1,484 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Repeater\TableColumn;
+
+/**
+ * ADR-0067: the Repeater's relationship() and orderColumn().
+ *
+ * EVERY TEST HERE TRAVERSES THE REAL JOIN, which is ADR-0066's lesson taken
+ * literally: a test named after a relation that builds its own rows and asserts
+ * against them is a tautology wearing the feature's name. So the rows are read
+ * back out of the database through the relation itself, and every refusal ships
+ * beside an assertion about what was NOT written.
+ */
+class RrProject extends Model
+{
+    protected $table = 'rr_projects';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    /**
+     * @return HasMany<RrTask, $this>
+     */
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(RrTask::class, 'project_id');
+    }
+
+    /**
+     * The relation type the boundary refuses: v5 accepts one here and then
+     * DELETES the related model rather than detaching it.
+     *
+     * @return BelongsToMany<RrTag, $this>
+     */
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(RrTag::class, 'rr_project_tag', 'project_id', 'tag_id');
+    }
+}
+
+class RrTask extends Model
+{
+    protected $table = 'rr_tasks';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    /**
+     * @return BelongsTo<RrProject, $this>
+     */
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(RrProject::class, 'project_id');
+    }
+}
+
+class RrTag extends Model
+{
+    protected $table = 'rr_tags';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+beforeEach(function (): void {
+    Schema::create('rr_projects', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+
+    Schema::create('rr_tasks', function (Blueprint $table): void {
+        $table->id();
+        $table->foreignId('project_id');
+        $table->string('title');
+        $table->integer('position')->nullable();
+    });
+
+    Schema::create('rr_tags', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+
+    Schema::create('rr_project_tag', function (Blueprint $table): void {
+        $table->foreignId('project_id');
+        $table->foreignId('tag_id');
+    });
+});
+
+/**
+ * Two parents whose children are distinguishable, which is what makes the
+ * cross-parent claim assertable at all. The positions are stamped in TENS, as
+ * `ProjectSeeder` stamps the playground's, so a permute that preserves the
+ * multiset and a renumber that collapses it to 1..N are told apart.
+ */
+function rrSeed(): array
+{
+    $ours = RrProject::create(['name' => 'Ours']);
+    $theirs = RrProject::create(['name' => 'Theirs']);
+
+    $a = RrTask::create(['project_id' => $ours->id, 'title' => 'Alpha', 'position' => 10]);
+    $b = RrTask::create(['project_id' => $ours->id, 'title' => 'Beta', 'position' => 20]);
+    $c = RrTask::create(['project_id' => $ours->id, 'title' => 'Gamma', 'position' => 30]);
+
+    $foreign = RrTask::create(['project_id' => $theirs->id, 'title' => 'Not ours', 'position' => 10]);
+
+    return [$ours, $theirs, $a, $b, $c, $foreign];
+}
+
+function rrRepeater(): Repeater
+{
+    return Repeater::make('tasks')
+        ->schema([TextInput::make('title')])
+        ->relationship('tasks')
+        ->orderColumn('position');
+}
+
+function rrRequest(array $items): Request
+{
+    return Request::create('/', 'POST', ['tasks' => $items]);
+}
+
+// ---------------------------------------------------------------------------
+// D1 — the wire identity
+// ---------------------------------------------------------------------------
+
+it('carries each existing row identity on the item node, beside the index', function (): void {
+    [$ours] = rrSeed();
+
+    $node = rrRepeater()->fillFromRelationship($ours->tasks()->orderBy('position')->get())->toNode();
+
+    $items = $node['children'];
+
+    expect(array_column($items, 'type'))->toBe(['repeater-item', 'repeater-item', 'repeater-item'])
+        ->and(array_map(fn (array $i): mixed => $i['props']['recordKey'], $items))
+        ->toBe([1, 2, 3]);
+
+    // Identity rides BESIDE the index and never replaces it: the field names are
+    // still built from position, which is what error routing resolves through.
+    expect($items[1]['children'][0]['props']['name'])->toBe('tasks.1.title');
+});
+
+it('gives the template no identity, because every row built from it is new', function (): void {
+    [$ours] = rrSeed();
+
+    $node = rrRepeater()->fillFromRelationship($ours->tasks()->orderBy('position')->get())->toNode();
+
+    expect($node['slots']['template'][0])->not->toHaveKey('props.recordKey')
+        ->and($node['slots']['template'][0]['props'] ?? [])->not->toHaveKey('recordKey');
+});
+
+it('puts no identity on a repeater that is not relationship-backed', function (): void {
+    $plain = Repeater::make('items')->schema([TextInput::make('title')]);
+
+    Form::make('/p')->schema([$plain])->fill([
+        'items' => [['title' => 'One'], ['title' => 'Two']],
+    ]);
+
+    $node = $plain->toNode();
+
+    foreach ($node['children'] as $item) {
+        expect($item['props'] ?? [])->not->toHaveKey('recordKey');
+    }
+
+    // The positive control the suppression needs: the same assertion on the
+    // relationship-backed build finds the key, so "absent" above means absent
+    // rather than broken.
+    [$ours] = rrSeed();
+    $backed = rrRepeater()->fillFromRelationship($ours->tasks()->get())->toNode();
+
+    expect($backed['children'][0]['props'])->toHaveKey('recordKey');
+});
+
+it('never binds the reserved key as one of the item fields', function (): void {
+    [$ours] = rrSeed();
+
+    $node = rrRepeater()->fillFromRelationship($ours->tasks()->orderBy('position')->get())->toNode();
+
+    $names = array_map(
+        static fn (array $child): mixed => $child['props']['name'],
+        $node['children'][0]['children'],
+    );
+
+    expect($names)->toBe(['tasks.0.title'])
+        ->and($names)->not->toContain('tasks.0.'.Repeater::RECORD_KEY);
+});
+
+// ---------------------------------------------------------------------------
+// D3 — the membership boundary
+// ---------------------------------------------------------------------------
+
+it('refuses WHOLE when a row claims another parent\'s child, and writes nothing', function (): void {
+    [$ours, $theirs, $a, $b, $c, $foreign] = rrSeed();
+
+    $request = rrRequest([
+        [Repeater::RECORD_KEY => $a->id, 'title' => 'Renamed'],
+        [Repeater::RECORD_KEY => $foreign->id, 'title' => 'Stolen'],
+    ]);
+
+    expect(fn () => rrRepeater()->validateRelationship($request, $ours))
+        ->toThrow(ValidationException::class);
+
+    // The refusal is only worth something if nothing moved. Asserted at the
+    // rows, on BOTH sides of the boundary.
+    expect($foreign->fresh()->title)->toBe('Not ours')
+        ->and($foreign->fresh()->project_id)->toBe($theirs->id)
+        ->and($a->fresh()->title)->toBe('Alpha')
+        ->and($ours->tasks()->count())->toBe(3)
+        ->and($theirs->tasks()->count())->toBe(1);
+});
+
+it('accepts the same shape when every claim is a member, which is the refusal\'s positive control', function (): void {
+    [$ours, , $a, $b] = rrSeed();
+
+    $rows = rrRepeater()->validateRelationship(rrRequest([
+        [Repeater::RECORD_KEY => $a->id, 'title' => 'Renamed'],
+        [Repeater::RECORD_KEY => $b->id, 'title' => 'Beta'],
+    ]), $ours);
+
+    expect($rows)->toHaveCount(2)
+        ->and($rows[0][Repeater::RECORD_KEY])->toBe($a->id);
+});
+
+it('refuses a key that names no record at all', function (): void {
+    [$ours] = rrSeed();
+
+    expect(fn () => rrRepeater()->validateRelationship(rrRequest([
+        [Repeater::RECORD_KEY => 99999, 'title' => 'Ghost'],
+    ]), $ours))->toThrow(ValidationException::class);
+
+    expect($ours->tasks()->count())->toBe(3);
+});
+
+it('refuses two rows claiming one record', function (): void {
+    [$ours, , $a] = rrSeed();
+
+    expect(fn () => rrRepeater()->validateRelationship(rrRequest([
+        [Repeater::RECORD_KEY => $a->id, 'title' => 'First'],
+        [Repeater::RECORD_KEY => $a->id, 'title' => 'Second'],
+    ]), $ours))->toThrow(ValidationException::class);
+
+    expect($a->fresh()->title)->toBe('Alpha');
+});
+
+it('refuses items that are not a list, and rows that are not fields', function (): void {
+    [$ours] = rrSeed();
+
+    expect(fn () => rrRepeater()->validateRelationship(Request::create('/', 'POST', []), $ours))
+        ->toThrow(ValidationException::class);
+
+    expect(fn () => rrRepeater()->validateRelationship(rrRequest(['not-a-row']), $ours))
+        ->toThrow(ValidationException::class);
+});
+
+it('treats a missing key and an explicit null key alike, as a create', function (): void {
+    [$ours] = rrSeed();
+
+    $rows = rrRepeater()->validateRelationship(rrRequest([
+        ['title' => 'No key at all'],
+        [Repeater::RECORD_KEY => null, 'title' => 'Null key'],
+    ]), $ours);
+
+    expect($rows)->toHaveCount(2);
+});
+
+// ---------------------------------------------------------------------------
+// D2a — the diff
+// ---------------------------------------------------------------------------
+
+it('updates the keyed, creates the keyless, and deletes the absent', function (): void {
+    [$ours, $theirs, $a, $b, $c, $foreign] = rrSeed();
+
+    $repeater = rrRepeater();
+
+    $rows = $repeater->validateRelationship(rrRequest([
+        [Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha renamed'],
+        ['title' => 'Brand new'],
+        [Repeater::RECORD_KEY => $c->id, 'title' => 'Gamma'],
+    ]), $ours);
+
+    $repeater->saveRelationship($ours, $rows);
+
+    $titles = $ours->tasks()->orderBy('position')->pluck('title')->all();
+
+    expect($titles)->toBe(['Alpha renamed', 'Brand new', 'Gamma']);
+
+    // UPDATED IN PLACE, not deleted and recreated: the primary key survives,
+    // which is the whole reason the identity exists.
+    expect(RrTask::find($a->id))->not->toBeNull()
+        ->and(RrTask::find($a->id)->title)->toBe('Alpha renamed');
+
+    // The absent one is gone, and the other parent's row is untouched.
+    expect(RrTask::find($b->id))->toBeNull()
+        ->and($theirs->tasks()->count())->toBe(1)
+        ->and($foreign->fresh()->title)->toBe('Not ours');
+});
+
+it('deletes through the relation, so another parent\'s identical row survives', function (): void {
+    [$ours, $theirs, , , , $foreign] = rrSeed();
+
+    $repeater = rrRepeater();
+    $repeater->saveRelationship($ours, $repeater->validateRelationship(rrRequest([]), $ours));
+
+    expect($ours->tasks()->count())->toBe(0)
+        ->and($theirs->tasks()->count())->toBe(1)
+        ->and($foreign->fresh())->not->toBeNull();
+});
+
+// ---------------------------------------------------------------------------
+// D2b — the order stamping
+// ---------------------------------------------------------------------------
+
+it('permutes the values the rows already hold rather than renumbering them', function (): void {
+    [$ours, , $a, $b, $c] = rrSeed();
+
+    $repeater = rrRepeater();
+
+    // Reversed order. Posture seven hands the SAME multiset back out, so the
+    // tens stay tens; a 1..N renumber would collapse them.
+    $repeater->saveRelationship($ours, $repeater->validateRelationship(rrRequest([
+        [Repeater::RECORD_KEY => $c->id, 'title' => 'Gamma'],
+        [Repeater::RECORD_KEY => $b->id, 'title' => 'Beta'],
+        [Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha'],
+    ]), $ours));
+
+    expect($ours->tasks()->orderBy('position')->pluck('title')->all())
+        ->toBe(['Gamma', 'Beta', 'Alpha'])
+        ->and($ours->tasks()->orderBy('position')->pluck('position')->all())
+        ->toBe([10, 20, 30]);
+});
+
+it('writes no order at all when the set is unchanged', function (): void {
+    [$ours, , $a, $b, $c] = rrSeed();
+
+    $repeater = rrRepeater();
+
+    $writes = 0;
+    DB::listen(function ($query) use (&$writes): void {
+        if (str_starts_with(strtolower(trim($query->sql)), 'update')) {
+            $writes++;
+        }
+    });
+
+    $repeater->saveRelationship($ours, $repeater->validateRelationship(rrRequest([
+        [Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha'],
+        [Repeater::RECORD_KEY => $b->id, 'title' => 'Beta'],
+        [Repeater::RECORD_KEY => $c->id, 'title' => 'Gamma'],
+    ]), $ours));
+
+    expect($writes)->toBe(0)
+        ->and($ours->tasks()->orderBy('position')->pluck('position')->all())->toBe([10, 20, 30]);
+
+    // THE POSITIVE CONTROL the suppression needs: the same listener, the same
+    // rows, one changed title. Zero updates above means "nothing needed
+    // writing", not "the write path is broken" — without this, a
+    // saveRelationship() that silently did nothing at all would pass.
+    $repeater->saveRelationship($ours, $repeater->validateRelationship(rrRequest([
+        [Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha moved'],
+        [Repeater::RECORD_KEY => $b->id, 'title' => 'Beta'],
+        [Repeater::RECORD_KEY => $c->id, 'title' => 'Gamma'],
+    ]), $ours));
+
+    expect($writes)->toBeGreaterThan(0)
+        ->and($a->fresh()->title)->toBe('Alpha moved');
+});
+
+it('gives a newly created row a value above every row that had one', function (): void {
+    [$ours, , $a, $b, $c] = rrSeed();
+
+    $repeater = rrRepeater();
+
+    $repeater->saveRelationship($ours, $repeater->validateRelationship(rrRequest([
+        [Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha'],
+        [Repeater::RECORD_KEY => $b->id, 'title' => 'Beta'],
+        [Repeater::RECORD_KEY => $c->id, 'title' => 'Gamma'],
+        ['title' => 'Appended'],
+    ]), $ours));
+
+    expect($ours->tasks()->orderBy('position')->pluck('title')->all())
+        ->toBe(['Alpha', 'Beta', 'Gamma', 'Appended'])
+        ->and($ours->tasks()->orderBy('position')->pluck('position')->all())
+        ->toBe([10, 20, 30, 31]);
+});
+
+it('leaves the order column alone when none was declared', function (): void {
+    [$ours, , $a, $b] = rrSeed();
+
+    $repeater = Repeater::make('tasks')->schema([TextInput::make('title')])->relationship('tasks');
+
+    $repeater->saveRelationship($ours, $repeater->validateRelationship(rrRequest([
+        [Repeater::RECORD_KEY => $b->id, 'title' => 'Beta'],
+        [Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha'],
+    ]), $ours));
+
+    expect($ours->tasks()->orderBy('id')->pluck('position')->all())->toBe([10, 20]);
+});
+
+// ---------------------------------------------------------------------------
+// D4b — the guards v5 lacks
+// ---------------------------------------------------------------------------
+
+it('refuses simple() beside relationship(), because a bare row cannot carry identity', function (): void {
+    expect(fn (): array => Repeater::make('tasks')
+        ->simple(TextInput::make('title')->label('Title'))
+        ->relationship('tasks')
+        ->toNode())->toThrow(InvalidArgumentException::class, 'nowhere to carry the record key');
+});
+
+it('refuses a relationship-backed reorderable() with no order column', function (): void {
+    expect(fn (): array => Repeater::make('tasks')
+        ->schema([TextInput::make('title')])
+        ->relationship('tasks')
+        ->reorderable()
+        ->toNode())->toThrow(InvalidArgumentException::class, 'nowhere to persist its order');
+
+    // The positive control: the same build with an order column serializes.
+    expect(Repeater::make('tasks')
+        ->schema([TextInput::make('title')])
+        ->relationship('tasks')
+        ->orderColumn('position')
+        ->reorderable()
+        ->toNode()['props']['reorderable'])->toBeTrue();
+});
+
+it('refuses a relation that does not exist on the parent', function (): void {
+    [$ours] = rrSeed();
+
+    expect(fn (): array => Repeater::make('nope')
+        ->schema([TextInput::make('title')])
+        ->relationship('nope')
+        ->validateRelationship(rrRequest([]), $ours))->toThrow(LogicException::class, 'does not exist on');
+});
+
+it('refuses a BelongsToMany, which v5 accepts and then deletes the related model through', function (): void {
+    [$ours] = rrSeed();
+
+    expect(fn (): array => Repeater::make('tags')
+        ->schema([TextInput::make('name')])
+        ->relationship('tags')
+        ->validateRelationship(Request::create('/', 'POST', ['tags' => []]), $ours))
+        ->toThrow(LogicException::class, 'needs a HasMany or HasOne relation');
+});
+
+it('refuses a relation name that is not a plain identifier', function (): void {
+    expect(fn (): Repeater => Repeater::make('tasks')->relationship('tasks; drop table'))
+        ->toThrow(InvalidArgumentException::class);
+
+    expect(fn (): Repeater => Repeater::make('tasks')->orderColumn('position desc'))
+        ->toThrow(InvalidArgumentException::class);
+});
+
+// ---------------------------------------------------------------------------
+// The modes matrix cell that IS legal
+// ---------------------------------------------------------------------------
+
+it('allows table() beside relationship(), presentation being orthogonal to persistence', function (): void {
+    [$ours] = rrSeed();
+
+    $node = Repeater::make('tasks')
+        ->schema([TextInput::make('title')])
+        ->table([TableColumn::make('Title')])
+        ->relationship('tasks')
+        ->orderColumn('position')
+        ->fillFromRelationship($ours->tasks()->orderBy('position')->get())
+        ->toNode();
+
+    expect($node['props']['tableColumns'])->toHaveCount(1)
+        ->and($node['children'][0]['props']['recordKey'])->toBe(1);
+});

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\CanSaveToRelationship;
 use Oriel\Oriel\Schema\Components\Repeater\RepeaterItem;
 use Oriel\Oriel\Schema\Components\Repeater\TableColumn;
 use Oriel\Oriel\Schema\Concerns\ExpandsItemSchemas;
@@ -43,6 +45,7 @@ use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
  */
 final class Repeater extends Field implements OwnsSubtreeState
 {
+    use CanSaveToRelationship;
     use ExpandsItemSchemas;
     use HasItemChrome;
 
@@ -344,6 +347,43 @@ final class Repeater extends Field implements OwnsSubtreeState
     }
 
     /**
+     * The read half (ADR-0067 D4): existing children become items that carry
+     * their own record key.
+     *
+     * Filling from a relation goes through here rather than through
+     * fillDefault(), because a Collection of models is not the list of arrays a
+     * stored JSON column hands over, and because the key has to survive the
+     * conversion. Each record contributes its whole attribute set, as v5's
+     * `getStateFromRelatedRecords()` does (`attributesToArray()`,
+     * Repeater.php:1141-1148 at v5.7.6); only declared fields are ever bound
+     * from it, so an undeclared attribute is inert rather than leaked — the
+     * client builds each submitted row from the NODES, never from this array.
+     *
+     * ORDER IS THE RELATION'S, not this method's. v5 sorts inside
+     * getCachedExistingRecords() (`:1228` in PHP, `:1254-1256` in SQL); Oriel
+     * has no query of its own here, so the app orders the relation it passes and
+     * the docs say so. Ordering silently here would mean re-sorting a collection
+     * the app may already have ordered deliberately.
+     *
+     * @param  iterable<int|string, Model>  $records
+     */
+    public function fillFromRelationship(iterable $records): static
+    {
+        $rows = [];
+
+        foreach ($records as $record) {
+            $rows[] = [
+                ...$record->attributesToArray(),
+                self::RECORD_KEY => $record->getKey(),
+            ];
+        }
+
+        $this->itemState = $rows;
+
+        return $this;
+    }
+
+    /**
      * ADR-0048: the item template is where a repeated field's own conditions live,
      * and it sits outside children/slots, so the reactive walk is told about it.
      *
@@ -491,6 +531,7 @@ final class Repeater extends Field implements OwnsSubtreeState
         $tableColumns = $this->resolveTableColumns();
 
         $this->guardModeLegality($props, $tableColumns !== []);
+        $this->guardRelationshipLegality($props);
         $this->guardBounds($props);
         $this->guardDefaultItems($props);
         $this->guardItemHeaders($props);
@@ -594,6 +635,51 @@ final class Repeater extends Field implements OwnsSubtreeState
     }
 
     /**
+     * The two relationship guards v5 lacks entirely (ADR-0067 D4b).
+     *
+     * v5's whole Repeater carries exactly two throws, and neither is about
+     * these: a missing relation name (`Repeater.php:1183`) and a table
+     * repeater's non-schema child (`:2055`). `simple()` beside `relationship()`
+     * and `reorderable()` without an order column are both silently accepted
+     * there.
+     *
+     * SIMPLE MODE IS REFUSED BECAUSE THE WIRE CANNOT CARRY THE IDENTITY. A
+     * simple row IS its value (ADR-0064 D1), a bare scalar on a bare path, so
+     * there is nowhere in it for a record key to ride. The alternative was to
+     * make simple rows objects when relationship-backed, which would have made
+     * one field submit two different shapes depending on a call the client
+     * cannot see.
+     *
+     * REORDERING WITHOUT AN ORDER COLUMN IS REFUSED because the reader would be
+     * dragging rows whose order nothing persists. v5 reaches the same subject
+     * and lands on an accident: `relationship()` sets `reorderable(false)` and
+     * `orderColumn()` sets it back, both writing one property, so which wins
+     * depends on which the author called last.
+     *
+     * @param  array<string, mixed>  $props
+     */
+    private function guardRelationshipLegality(array $props): void
+    {
+        if (! $this->hasRelationship()) {
+            return;
+        }
+
+        if ($this->simpleField !== null) {
+            throw new InvalidArgumentException(sprintf(
+                'Repeater::make(\'%s\') cannot be both simple() and relationship(): a simple row is a bare value, so it has nowhere to carry the record key that matches it to a row of the relation.',
+                $this->fieldName() ?? '',
+            ));
+        }
+
+        if (($props['reorderable'] ?? false) === true && $this->getOrderColumn() === null) {
+            throw new InvalidArgumentException(sprintf(
+                'Repeater::make(\'%s\') is relationship-backed and reorderable() but declares no orderColumn(), so a reordered list has nowhere to persist its order. Add orderColumn(), or drop reorderable().',
+                $this->fieldName() ?? '',
+            ));
+        }
+    }
+
+    /**
      * The headings, resolved and guarded, exactly as the ADR-0049 read-only
      * twin resolves its own (`RepeatableEntry::resolveTableColumns()`).
      *
@@ -663,11 +749,23 @@ final class Repeater extends Field implements OwnsSubtreeState
     {
         $prefix = ($this->fieldName() ?? '').'.'.$index.'.';
 
+        // Identity is lifted OUT of the row before the fields are bound, so it
+        // can never be mistaken for one: bindItemFields() renames declared
+        // fields against this row, and a reserved key it did not declare has no
+        // business reaching that walk. It rides the item NODE instead, which is
+        // the boundary the client already has per item (ADR-0043 N1).
+        $recordKey = $row[self::RECORD_KEY] ?? null;
+        unset($row[self::RECORD_KEY]);
+
         $components = $this->cloneItemSchema($this->itemSchema);
 
         $this->bindItemFields($components, $prefix, $row);
 
         $item = RepeaterItem::make()->schema($components);
+
+        if (is_scalar($recordKey)) {
+            $item = $item->recordKey($recordKey);
+        }
 
         $label = $this->evaluate($this->itemLabel, [
             'state' => $row,

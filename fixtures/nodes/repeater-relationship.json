@@ -1,0 +1,66 @@
+{
+    "type": "repeater",
+    "props": {
+        "name": "tasks",
+        "label": "Tasks",
+        "reorderable": true,
+        "addActionLabel": "Add item",
+        "translations": {
+            "remove": "Remove item :position",
+            "add_first": "No items yet.",
+            "item_position": "Item :position",
+            "removed_item": "Row :position was removed after it failed validation.",
+            "reorder": "Reorder item :position"
+        }
+    },
+    "slots": {
+        "template": [
+            {
+                "type": "repeater-item",
+                "children": [
+                    {
+                        "type": "text-input",
+                        "props": {
+                            "name": "tasks.*.title",
+                            "label": "Title"
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "children": [
+        {
+            "type": "repeater-item",
+            "props": {
+                "recordKey": 7
+            },
+            "children": [
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "tasks.0.title",
+                        "label": "Title",
+                        "default": "Draft the brief"
+                    }
+                }
+            ]
+        },
+        {
+            "type": "repeater-item",
+            "props": {
+                "recordKey": 12
+            },
+            "children": [
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "tasks.1.title",
+                        "label": "Title",
+                        "default": "Book the room"
+                    }
+                }
+            ]
+        }
+    ]
+}

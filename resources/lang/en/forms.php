@@ -53,6 +53,14 @@ return [
     'builder_picker_label' => 'Choose a block type',
     'builder_unknown_block' => 'This block type (:type) is no longer available, and its content is kept as it was saved.',
 
+    // ADR-0067: the relationship repeater's boundary refusals. Each names what
+    // the SUBMISSION was wrong about and nothing about the relation's contents,
+    // so a prober learns no more than an author does.
+    'relationship_items_missing' => 'This field needs its list of items.',
+    'relationship_item_shape' => 'This item was not sent as a set of fields.',
+    'relationship_item_key' => 'This item claims a record in a form the server cannot read.',
+    'relationship_duplicate_claim' => 'Two items claim the same record.',
+    'relationship_out_of_scope' => 'An item claims a record this list does not hold.',
     'repeater_add' => 'Add item',
     'repeater_add_first' => 'No items yet.',
     'repeater_item_position' => 'Item :position',
