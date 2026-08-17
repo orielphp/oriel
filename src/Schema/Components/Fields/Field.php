@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
 use InvalidArgumentException;
+use LogicException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Enums\Operation;
@@ -230,6 +231,27 @@ abstract class Field extends Component
 
         if (($props['live'] ?? false) !== true) {
             unset($props['liveOnBlur'], $props['liveDebounce']);
+
+            return $props;
+        }
+
+        // THE INERT-FLAG REFUSAL (the fifth election, 0c C2). A container that
+        // owns no re-evaluation endpoint has marked this position, so the flag
+        // would reach the wire with nothing on the other end. A state-READING
+        // conditional in the same position already throws through FormState, and
+        // this is the half that used to be silent.
+        //
+        // The condition is resolved by now, so `live(condition: fn () => false)`
+        // in a modal schema is legal and serializes nothing, which is the whole
+        // point of checking the resolved prop rather than the setter.
+        if (($container = $this->reactivityUnavailableIn()) !== null && $this->reactiveContext() === null) {
+            $name = $props['name'] ?? null;
+
+            throw new LogicException(sprintf(
+                'The field "%s" cannot be live() inside %s, which owns no re-evaluation endpoint, so the flag would reach the wire with nothing to consume it. Put the field in a Form that declares reactive(), or drop live().',
+                is_string($name) ? $name : '?',
+                $container,
+            ));
         }
 
         return $props;

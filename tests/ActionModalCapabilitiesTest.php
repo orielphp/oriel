@@ -225,39 +225,36 @@ it('refuses a state-reading conditional inside a modal schema, loudly', function
     // says so instead of resolving it against nothing. This is disposition (iv):
     // the combination is illegal by design, and the guard is cited rather than
     // a test being written around it.
+    //
+    // The `live()` that used to sit on the Select here was REMOVED 2026-08-17 by
+    // the fifth election's 0c C2: that flag is now refused in this position too,
+    // and it is refused FIRST, so leaving it here would have turned this test's
+    // subject into the other guard without the test's name changing. Rule 11's
+    // shape at the level of which guard a test is actually exercising.
     expect(fn (): array => Action::make('Filter')
         ->action('/reports/run')
         ->schema([
-            Select::make('scope')->options(['all' => 'All', 'mine' => 'Mine'])->live(),
+            Select::make('scope')->options(['all' => 'All', 'mine' => 'Mine']),
             TextInput::make('owner')->label('Owner')->visible(fn (Get $get): bool => $get('scope') === 'mine'),
         ])
         ->toNode())
         ->toThrow(LogicException::class, 'needs a reactive form');
 });
 
-it('serializes live() in a modal schema with no endpoint to consume it', function () {
-    // The other half, pinned because it is currently SILENT and should not be
-    // discovered again from scratch. `live()` alone does not throw: the flag
-    // reaches the wire while the action node carries no reactive endpoint, so it
-    // is a live marker with nothing on the other end.
+it('refuses live() in a modal schema, the half that used to be silent', function () {
+    // REWRITTEN 2026-08-17 by the fifth election's 0c C2. This test used to pin
+    // the opposite: `live()` alone serialized here, reaching the wire while the
+    // action node carried no reactive endpoint, and the pin existed so the
+    // silence would not be rediscovered from scratch. The maintainer elected the
+    // loud refusal over stripping the flag, so the two halves of one capability
+    // now agree — the state-reading conditional above and the bare flag here are
+    // both illegal in a container that cannot be reactive.
     //
-    // FILED 2026-08-17 rather than fixed here, with the measurement above it: the
-    // consistent treatment is the one ADR-0048's amendment already chose for a
-    // Form advertising an unregistered endpoint, which is to be loud. Adding that
-    // refusal is small but it REFUSES something that works silently today, so it
-    // is a labelled breaking option for a checkpoint rather than a quiet guard.
-    $node = Action::make('Filter')
+    // The refusal's own coverage, including the positive controls that keep it
+    // from over-refusing, lives in tests/InertReactivityTest.php.
+    expect(fn (): array => Action::make('Filter')
         ->action('/reports/run')
         ->schema([Select::make('scope')->options(['all' => 'All'])->live()])
-        ->toNode();
-
-    SchemaAssertions::assertSchemaComponentExists(
-        $node,
-        'scope',
-        static fn (array $c): bool => ($c['props']['live'] ?? false) === true,
-    );
-
-    // The action node owns no reactive endpoint. This is the assertion that
-    // makes the flag's inertness a FACT rather than an inference.
-    expect(array_keys($node['props']))->toBe(['label', 'action']);
+        ->toNode())
+        ->toThrow(LogicException::class, 'cannot be live');
 });
