@@ -89,6 +89,7 @@ use Oriel\Oriel\Schema\QueryBuilder\RelationshipConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\SelectConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
 use Oriel\Oriel\Tests\Fixtures\FixtureProject;
+use Oriel\Oriel\Tests\Fixtures\FixtureTask;
 use Phiki\Grammar\Grammar;
 
 /**
@@ -474,6 +475,24 @@ function fixtureBuilders(): array
             ]);
 
             return $field;
+        },
+        // ADR-0067 D1. The identity is the fixture's whole point: each EXPANDED
+        // item carries the key of the record it stands for, the TEMPLATE carries
+        // none (every row built from it is new, so absence is the create
+        // marker), and `relationship()`/`orderColumn()` themselves stay off the
+        // wire entirely — they describe a persistence step the client has no
+        // part in, and the per-item key is the whole client-visible contract.
+        'nodes/repeater-relationship.json' => function (): Component {
+            return Repeater::make('tasks')
+                ->label('Tasks')
+                ->schema([TextInput::make('title')->label('Title')])
+                ->relationship('tasks')
+                ->orderColumn('position')
+                ->reorderable()
+                ->fillFromRelationship([
+                    new FixtureTask(['id' => 7, 'title' => 'Draft the brief', 'position' => 10]),
+                    new FixtureTask(['id' => 12, 'title' => 'Book the room', 'position' => 20]),
+                ]);
         },
         // ADR-0064 D1. The bare-path shape is the fixture's whole point: the
         // one field simple() repeats is named `attendees.0` (the template's

@@ -23,11 +23,31 @@ use Oriel\Oriel\Schema\Concerns\HasLabel;
  * other.
  *
  * Not part of the authoring surface: only Repeater constructs one, which is why
- * it takes no item state and carries no setters beyond its label.
+ * it takes no item state and carries no setters beyond its label and, when the
+ * repeater is relationship-backed, the key of the record it stands for.
  */
 final class RepeaterItem extends Component
 {
     use HasLabel;
+
+    /**
+     * The related record this item IS (ADR-0067 D1).
+     *
+     * Present only on a relationship-backed repeater's expanded items, which is
+     * canonical minimisation doing real work here rather than saving bytes: its
+     * ABSENCE is the create marker, so a plain repeater's items and a
+     * relationship repeater's newly added rows say the same thing by carrying
+     * nothing. The template item never carries one either, for the same reason —
+     * every row instantiated from it is new.
+     *
+     * It rides BESIDE the index, never replacing it. The index remains what
+     * every field name is built from and what a validation error routes
+     * through (ADR-0043 N2); this is what a row MEANS, not where it sits.
+     */
+    public function recordKey(string|int|float|bool $key): static
+    {
+        return $this->prop('recordKey', is_bool($key) ? (int) $key : $key);
+    }
 
     protected function type(): string
     {
