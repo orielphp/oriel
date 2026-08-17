@@ -4,11 +4,17 @@ declare(strict_types=1);
 
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\TimePicker;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Wizard;
+use Oriel\Oriel\Schema\Components\Wizard\Step;
 use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Schema\QueryBuilder\DateConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\InvalidRuleTree;
 use Oriel\Oriel\Schema\QueryBuilder\RuleTree;
+use Oriel\Oriel\Testing\SchemaAssertions;
 
 /**
  * ADR-0066, the shared date and time STORAGE format. The subject is a value
@@ -268,5 +274,123 @@ describe('the query builder reads the format its own picker writes', function ()
             [['type' => 'due_date', 'operator' => 'isAfter', 'settings' => ['date' => '01/06/2026 10:00']]],
             ['due_date' => DateConstraint::make('due_date')->time()],
         ))->toThrow(InvalidRuleTree::class);
+    });
+});
+
+/**
+ * THE TEMPORAL CONTRACT AT DEPTH (the depth-coverage sweep, 2026-08-17).
+ *
+ * The sweep's charter listed eight field types exercised only at top level. Two
+ * of the eight have since closed (Hidden and KeyValue, the latter by ADR-0063
+ * D5) and six were still open, and rather than write eighteen cells the triage
+ * grouped them by the CONTRACT depth can break. Compound state already has a
+ * representative at depth (KeyValue), booleans have one via Checkbox in a wizard
+ * step, options have two via Radio and Select. The temporal storage format had
+ * NONE at any depth, and it is the highest-stakes of the four: ADR-0066 found a
+ * live end-to-end defect in exactly this contract, surviving because no test
+ * anywhere pinned a picker's storage string.
+ *
+ * What makes these non-tautological is which paths they traverse. An expanded
+ * item and the wildcard template are two separate serialization paths through
+ * ADR-0043's item expansion, so a format derived per instance could agree with
+ * itself flat and still diverge between them. The test reads both.
+ */
+describe('the storage format survives depth', function (): void {
+    it('derives the same format inside a repeater item as it does flat', function (): void {
+        $field = Repeater::make('shifts')->schema([
+            TextInput::make('label'),
+            DateTimePicker::make('starts_at'),
+            TimePicker::make('break_at')->seconds(false),
+        ]);
+
+        Form::make('/p')->schema([$field])->fill([
+            'shifts' => [
+                ['label' => 'Morning', 'starts_at' => new DateTimeImmutable('2026-06-01 09:30:15'), 'break_at' => new DateTimeImmutable('2026-06-01 11:45:30')],
+            ],
+        ]);
+
+        $node = $field->toNode();
+
+        // The flat derivation, as the top of this file already pins it, is the
+        // control this comparison is against rather than a second expectation.
+        expect(DateTimePicker::make('x')->storageFormat())->toBe('Y-m-d H:i:s')
+            ->and(TimePicker::make('y')->seconds(false)->storageFormat())->toBe('H:i');
+
+        // And the same two strings at depth, addressed by name rather than by a
+        // positional index chain.
+        SchemaAssertions::assertSchemaStateSet($node, [
+            'shifts.0.starts_at' => '2026-06-01 09:30:15',
+            'shifts.0.break_at' => '11:45',
+        ]);
+
+        // seconds(false) shortened what is STORED, at depth, which is the half of
+        // ADR-0066's breaking change that a display-only reading would miss.
+        SchemaAssertions::assertSchemaComponentExists(
+            $node,
+            'shifts.0.break_at',
+            static fn (array $c): bool => ! str_contains((string) ($c['props']['default'] ?? ''), ':30'),
+        );
+    });
+
+    it('gives the wildcard template the same contract and no borrowed value', function (): void {
+        $field = Repeater::make('shifts')->schema([
+            DateTimePicker::make('starts_at'),
+        ]);
+
+        Form::make('/p')->schema([$field])->fill([
+            'shifts' => [['starts_at' => new DateTimeImmutable('2026-06-01 09:30:15')]],
+        ]);
+
+        $node = $field->toNode();
+
+        // The template is reached through a SLOT, which is the traversal a
+        // positional walk over `children` misses entirely.
+        SchemaAssertions::assertSchemaComponentExists($node, 'shifts.*.starts_at');
+
+        // A row the reader adds starts empty rather than inheriting item 0's
+        // moment — the ADR-0063 shared-default landmine, in the temporal field.
+        SchemaAssertions::assertSchemaComponentExists(
+            $node,
+            'shifts.*.starts_at',
+            static fn (array $c): bool => ! array_key_exists('default', $c['props']),
+        );
+
+        // The positive control for that suppression: the expanded item DOES
+        // carry it, so the template's emptiness is canonical form and not a
+        // fill that never ran.
+        SchemaAssertions::assertSchemaStateSet($node, ['shifts.0.starts_at' => '2026-06-01 09:30:15']);
+    });
+
+    it('derives the same format inside a wizard step', function (): void {
+        // The second nesting kind. A step is a concealing container (ADR-0032),
+        // so a field inside one travels a different path from a field beside it.
+        $picker = DatePicker::make('due_on');
+
+        $wizard = Wizard::make()->steps([
+            Step::make('When')->schema([$picker, TimePicker::make('at')]),
+        ]);
+
+        Form::make('/p')->schema([$wizard])->fill([
+            'due_on' => new DateTimeImmutable('2026-06-01 09:30:15'),
+            'at' => new DateTimeImmutable('2026-06-01 09:30:15'),
+        ]);
+
+        $node = $wizard->toNode();
+
+        SchemaAssertions::assertSchemaStateSet($node, [
+            // A date-only value has exactly one legal shape (ADR-0066 refuses
+            // format() on DatePicker outright), and depth does not change it.
+            'due_on' => '2026-06-01',
+            'at' => '09:30:15',
+        ]);
+    });
+
+    it('finds nothing under a name no field carries, so the walk can fail', function (): void {
+        // The can-fail proof for the three assertions above: the finder returns
+        // null rather than the first node it happens to reach.
+        $field = Repeater::make('shifts')->schema([DateTimePicker::make('starts_at')]);
+
+        SchemaAssertions::assertSchemaComponentDoesNotExist($field->toNode(), 'shifts.0.ends_at');
+        SchemaAssertions::assertSchemaComponentDoesNotExist($field->toNode(), 'starts_at');
     });
 });
