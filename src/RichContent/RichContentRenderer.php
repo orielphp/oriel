@@ -114,8 +114,10 @@ final readonly class RichContentRenderer
             // Both are v5's setting too, and without them an internal link and an
             // attachment served from the app's own disk both lose their attribute
             // silently — the quietly-missing-control failure the doctrine says to
-            // fix. `MarkdownRenderer` omits both, which ADR-0057 files as a defect
-            // in ADR-0056's renderer rather than changing its posture in passing.
+            // fix. `MarkdownRenderer` omitted both when ADR-0057 filed that as a
+            // defect in ADR-0056's renderer; the ADR-0056 amendment of 2026-08-10
+            // closed it, so both renderers now carry the pair and the two belts
+            // agree on relative URLs (verified by the 2026-08-17 security audit).
             ->allowRelativeLinks()
             ->allowRelativeMedias()
             // Allowed as an attribute, then narrowed to four literal tokens by the
