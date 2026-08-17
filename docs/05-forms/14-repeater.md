@@ -248,6 +248,106 @@ Each cell's field renders with its label visually hidden and keeps it as the con
 
 Table mode draws no item header, so the same levers simple mode refuses are refused here too, and `simple()` and `table()` refuse each other — Filament accepts the pair and renders the table over `simple()`'s reshaped state. `reorderable()` puts a drag handle in the leading cell; clone and remove sit in the trailing one; the add button stays below the table. A field hidden per row by a condition keeps its column heading and empties exactly its own cell.
 
+## Rows that are database records: relationship()
+
+By default a repeater's value is one column: you store the whole ordered array and read it back. `relationship()` changes what a row IS. Each row becomes a row of a `hasMany` (or `hasOne`) relation, so adding a row creates a record, editing one updates that record in place, and removing one deletes it.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('tasks')
+    ->schema([TextInput::make('title')->required()])
+    ->relationship('tasks')
+    ->orderColumn('position')
+    ->reorderable()
+```
+
+Then hand it the existing children, wherever you build the page:
+
+```php
+protected function content(): array
+{
+    $project = Project::where('name', 'Renderer audit')->firstOrFail();
+
+    return [
+        Repeater::make('tasks')
+            ->schema([TextInput::make('title')->required()])
+            ->relationship('tasks')
+            ->orderColumn('position')
+            ->reorderable()
+            ->fillFromRelationship($project->tasks()->orderBy('position')->get()),
+    ];
+}
+```
+
+`fillFromRelationship()` is the read half, and the order is yours to choose. The field takes the relation exactly as you hand it over rather than sorting behind your back, so if the order matters, order the query.
+
+### The controller does the write
+
+Oriel never submits anything on your behalf, so persistence stays where all persistence lives in Oriel: in your own controller. The field gives you two calls, and they are deliberately two rather than one, so nothing is written until you have decided the claims are legitimate.
+
+```php
+public function store(UpdateProjectTasksRequest $request): RedirectResponse
+{
+    $project = /* the parent you are editing */;
+
+    $repeater = Repeater::make('tasks')
+        ->schema([TextInput::make('title')->required()])
+        ->relationship('tasks')
+        ->orderColumn('position');
+
+    $rows = $repeater->validateRelationship($request, $project);
+
+    $repeater->saveRelationship($project, $rows);
+
+    return back();
+}
+```
+
+`validateRelationship()` reads the submitted rows and checks every record key against the relation's own scoped query. If any row claims a record the relation does not hold, it throws a `ValidationException` and **nothing is written** — not the offending row, not the legitimate ones beside it. `saveRelationship()` then reconciles: update the rows that claim a record, create the rows that claim none, delete the records nothing claimed.
+
+Declare the same `relationship()` and `orderColumn()` in the controller that you declared on the page. The boundary reads them off the field, so a controller that built a different repeater would be validating against a different relation than the reader was editing.
+
+### The one rule your FormRequest must add
+
+Each submitted row carries its record key under a reserved name, `Repeater::RECORD_KEY`. Give it a rule, or `validated()` will strip it:
+
+```php
+public function rules(): array
+{
+    return [
+        'tasks' => ['present', 'array'],
+        'tasks.*.'.Repeater::RECORD_KEY => ['nullable', 'integer'],
+        'tasks.*.title' => ['required', 'string', 'max:120'],
+    ];
+}
+```
+
+It is `nullable` because a row you just added has no key yet, and that absence is exactly how the field knows to create rather than update. Without this rule every existing record would look like a new one, and every save would duplicate the lot.
+
+### Rows nothing claims are deleted
+
+This is what a relationship repeater means, and it is worth being deliberate about: if a record exists in the relation and no submitted row claims it, `saveRelationship()` deletes it. Deletion goes through the relation and through the model, one at a time, so model events fire and a soft-deleting model soft-deletes.
+
+The practical consequence is that a submit which omits the array empties the relation. Mark the field `present` in your rules, as above, so a missing key is a validation failure rather than a silent clearing.
+
+Records are never deleted and recreated. A row that claims a record is updated in place, so its primary key, its timestamps, its soft-delete state and every foreign key pointing at it all survive a save that changed nothing.
+
+### Ordering
+
+`orderColumn()` names the column each row's position is written to. Oriel permutes the values the rows already hold rather than renumbering them: three rows holding 10, 20 and 30 still hold 10, 20 and 30 after a drag, in their new order, and a newly added row takes a value above every row that had one. A set nobody reordered writes nothing at all.
+
+That matters when something else writes the same column. A table's own drag reorder ([record reordering](../10-tables/10-record-reordering.md)) uses the same permutation, so a repeater and a table can order the same rows without one flattening what the other arranged.
+
+`reorderable()` needs `orderColumn()` when the field is relationship-backed, and is refused at construction without it, because a drag whose result nothing persists is a control that lies.
+
+### What is refused
+
+`simple()` cannot be combined with `relationship()`. A simple row is a bare value with no room to carry a record key, so there would be nothing to match a row to a record. `table()` is fine — it is presentation only.
+
+The relation must be a `hasMany` or `hasOne`. A `belongsToMany` is refused: Filament accepts one and then deletes the related **model** rather than detaching the pivot row, which takes a record shared with other parents down with it.
+
 ## Builder
 
 A Builder is a repeater whose rows are heterogeneous, chosen from a set of block types. It shipped with the shared item machinery (ADR-0043 B1) and has [its own page](15-builder.md).
