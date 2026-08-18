@@ -375,4 +375,30 @@ abstract class Constraint
     {
         return $operator->apply($query, $query->qualifyColumn($this->attribute), $settings, $inverse);
     }
+
+    /**
+     * A vocabulary enum's cases as `value => translated label`, reading each
+     * case's own `labelKey()` under the query-builder translation namespace.
+     *
+     * ONE COPY. DateConstraint's presets and units and NumberConstraint's
+     * aggregates each wrote this loop out, so the `oriel::query-builder.` prefix
+     * was stated in three places and a fourth family would have restated it.
+     * The parameter is a union of the three vocabularies rather than a new
+     * interface: three enums sharing two members do not need a contract type to
+     * satisfy level 9, and ADR-0016's anti-ceremony rule prefers no abstraction
+     * where none is needed.
+     *
+     * @param  iterable<Aggregate|DatePreset|DateUnit>  $cases
+     * @return array<string, string>
+     */
+    protected static function translatedOptions(iterable $cases): array
+    {
+        $options = [];
+
+        foreach ($cases as $case) {
+            $options[$case->value] = (string) trans("oriel::query-builder.{$case->labelKey()}");
+        }
+
+        return $options;
+    }
 }
