@@ -277,11 +277,4 @@ final class FileUpload extends Field
 
         return is_string($disk) && $disk !== '' ? $disk : null;
     }
-
-    private function fieldName(): ?string
-    {
-        $name = $this->propValue('name');
-
-        return is_string($name) && $name !== '' ? $name : null;
-    }
 }
