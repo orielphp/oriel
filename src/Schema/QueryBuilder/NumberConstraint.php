@@ -234,12 +234,6 @@ final class NumberConstraint extends Constraint
      */
     private static function aggregateOptions(): array
     {
-        $options = [];
-
-        foreach (Aggregate::vocabulary() as $aggregate) {
-            $options[$aggregate->value] = (string) trans("oriel::query-builder.{$aggregate->labelKey()}");
-        }
-
-        return $options;
+        return self::translatedOptions(Aggregate::vocabulary());
     }
 }

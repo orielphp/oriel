@@ -287,13 +287,7 @@ final class DateConstraint extends Constraint
      */
     private static function presetOptions(bool $hasTime): array
     {
-        $options = [];
-
-        foreach (DatePreset::vocabulary($hasTime) as $preset) {
-            $options[$preset->value] = (string) trans("oriel::query-builder.{$preset->labelKey()}");
-        }
-
-        return $options;
+        return self::translatedOptions(DatePreset::vocabulary($hasTime));
     }
 
     /**
@@ -304,17 +298,10 @@ final class DateConstraint extends Constraint
      */
     private static function unitOptions(bool $hasTime): array
     {
-        $options = [];
-
-        foreach (DateUnit::cases() as $unit) {
-            if ((! $hasTime) && $unit->isTimeUnit()) {
-                continue;
-            }
-
-            $options[$unit->value] = (string) trans("oriel::query-builder.{$unit->labelKey()}");
-        }
-
-        return $options;
+        return self::translatedOptions(array_filter(
+            DateUnit::cases(),
+            static fn (DateUnit $unit): bool => $hasTime || ! $unit->isTimeUnit(),
+        ));
     }
 
     /**
