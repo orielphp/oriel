@@ -86,6 +86,18 @@ Form::make(route('accounts.store'))
 
 Because the hook runs on the server, the rule that decides the value never travels to the browser. A lookup table, a database query, or a pricing calculation all work here, and the reader's page only ever receives the answer.
 
+**Reactive state is a claim, not a fact.** The values your hook receives through `$state`, `$old` and `$get` were posted by the browser, so they are reader controlled input in exactly the way a request parameter is. Oriel guards the endpoint itself (it inherits every middleware the page declares, so a page behind `auth` has a reactive endpoint behind `auth` too) and it does not act on the posted state in any way of its own. What it cannot guard is what your closure does with the values. A hook that resolves a posted identifier into a query must scope that query itself, the same way a controller would:
+
+```
+->afterStateUpdated(function (Set $set, mixed $state): void {
+    $project = auth()->user()->projects()->find($state);
+
+    $set('budget', $project?->budget);
+})
+```
+
+Reaching for `Project::find($state)` instead would answer for any id the reader cares to post, and the echo returns the answer. Treat a reactive hook as an endpoint you wrote, because it is one.
+
 The closure can receive `$state` (the new value), `$old` (the previous one), `$get`, `$set`, `$operation`, and `$component`. Hooks are added rather than replaced, so calling `afterStateUpdated()` twice registers two hooks; passing `null` clears them.
 
 **Setting a field does not trigger that field's own hook.** This is what stops two fields that compute each other from looping. If you want the cascade, ask for it:
