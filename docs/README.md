@@ -91,7 +91,9 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 ## About these docs
 
 - [Documentation style guide](STYLE.md)
+- [Parity, the short version](parity-summary.md) (a one screen have and missing overview, derived from the inventory below and guarded against drifting from it)
 - [Filament parity and API comparison](filament-parity.md) (`composer parity:html` renders it as a filterable dashboard)
+- [The rejection re-examination](parity-reexamination.md) (every `rejected` row sorted into constrained, policy choice, or wrong-or-stale, with a path to parity for the revisitable ones)
 - [The Force audit](force-audit.md) (the parity inventory read against a live consumer application, dated and correctable)
 - [Security audit](security-audit.md) (the threat model, the per-surface findings, and the postures held by design, dated and correctable)
 - [Architecture decision records](adr/README.md)

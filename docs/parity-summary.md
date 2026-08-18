@@ -1,0 +1,121 @@
+# Oriel vs Filament v5: the short version
+
+A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 241 rows.
+
+This page is a VIEW, never the record. `docs/filament-parity.md` stays the source of truth: it holds the per row Filament and Oriel cells, the dates, the corrections and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any number on this page disagrees with the rows it summarises, or if a domain is added there and not here. That guard exists because this inventory has already produced three rotted summaries, each true when written and never re derived: a headline calling global search absent, one claiming every v5 field type had a counterpart, and one saying the layout domain was down to container queries alone. The security audit produced a fourth in its own remediation ladder. Every one of them was a hand-written summary line about counts, which is exactly what this page is.
+
+Written 2026-08-18 against 241 rows. Filament claims are grounded at v5.7.6 (monorepo `filamentphp/filament`, `e220b31`).
+
+_241 rows: 131 full, 25 partial, 44 missing, 26 rejected, 15 oriel-only._
+
+## How to read the numbers
+
+`full` and `oriel-only` are coverage (146 rows, 61%). `partial` and `missing` are pre 1.0 work, because the bar the maintainer holds for 1.0 is feature completeness against Filament v5 rather than a defensible subset. `rejected` is different in kind: 26 decisions NOT to build, each stating its reason in its own row, and they are not 1.0 debt.
+
+A `rejected` row is a decision, not a wall. Which of those decisions are revisitable, and which rest on a seam that is genuinely Filament's rather than Oriel's, is the subject of [the rejection re-examination](parity-reexamination.md).
+
+One caution the counts cannot carry: a domain reporting zero `missing` is a claim about its ROWS, never about its capabilities, because the inventory can only count what someone wrote down. The 2026-08-17 coverage sweep added 46 rows for capabilities that had no row at all.
+
+## Schema / layout
+
+_21 rows: 8 full, 4 partial, 6 missing, 1 rejected, 2 oriel-only._
+
+**Whole.** The base component API (make, schema, visible/hidden, key), Grid, Fieldset, Flex, Tabs, the columnSpan/columnOrder/columnStart family, collapsible state with persistence, and named slots. Stack and Heading are Oriel's own.
+
+**Gap.** Section and Wizard are `partial` on named members rather than on structure (Section lacks the header icon family, `compact()`/`secondary()`/`divided()`, `contained()`, `afterHeader()` and section scoped header/footer actions; Wizard lacks `submitAction()`, `cancelAction()` and `hiddenHeader()`). Absent outright: Callout, the Icon/Image/UnorderedList primes, a generic EmptyState prime, FusedGroup, container level `relationship()`, and client side JS expressions.
+
+**Refused.** Embedding a live Livewire component or an arbitrary Blade view in a schema.
+
+## Tables: columns
+
+_39 rows: 22 full, 4 partial, 9 missing, 2 rejected, 2 oriel-only._
+
+**Whole.** The widest domain in the document. TextColumn decorations, IconColumn, ImageColumn, ColorColumn, editable columns (Toggle/Select/TextInput) with ported `rules()`, per cell `url()`/`action()`, summarizers over one filtered query, the five layout column classes, and the column manager.
+
+**Gap.** The four `partial` rows are presentation twins and sources rather than holes (CheckboxColumn's capability is covered by ToggleColumn). Absent: `verticalAlignment()`, ColumnGroup, relationship aggregate columns, width/headerTooltip/wrapHeader/disabledClick, striping and per row classes, responsive layout, column manager sub levers, editable column lifecycle hooks, and `pushColumns()`.
+
+**Refused.** Narrowing search to visible columns (a stated divergence with its consequence recorded), and `Layout\View`.
+
+## Tables: query (filters, sort, search, pagination)
+
+_31 rows: 16 full, 3 partial, 7 missing, 2 rejected, 3 oriel-only._
+
+**Whole.** All four of v5's filter families including the QueryBuilder, deferred by default Apply, filter forms in all nine placements, sort with composite defaults and expression ordering, global search, per column search with term splitting, and pagination.
+
+**Gap.** Grouping, filter form layout and record reordering are `partial`. Absent: disabling pagination wholesale, pagination modes and extreme links, async and live loading, search chrome and persistence, filter chrome and indicators, filter query seams, and custom constraint authoring.
+
+**Refused.** Grouping inside columns layout mode, and persisting filters, search, sort and page in the session.
+
+## Tables: actions and selection
+
+_20 rows: 15 full, 0 partial, 2 missing, 2 rejected, 1 oriel-only._
+
+**Whole.** Row, bulk and header actions, selection with per row predicates and select all matching, bulk form modals, bulk prefill carrying the selection, and submenus. Selection reconciliation after a bulk action goes past v5 rather than matching it. Zero `partial` rows.
+
+**Gap.** Record action placement, and bulk selection and processing limits.
+
+**Refused.** Per record authorization and chunked processing, both of which v5 performs inside an action pipeline Oriel does not run.
+
+## Actions and modals
+
+_25 rows: 14 full, 1 partial, 7 missing, 2 rejected, 1 oriel-only._
+
+**Whole.** The common path is near drop in. Closures become POST endpoints and prefill a GET round trip; slideOver, modal content as schema, extra footer actions, `Action::steps()`, the effects channel, and prefill in both its literal and fetching modes.
+
+**Gap.** The single `partial` is the structural one, the modal form's stateless POST transport. Absent: ReplicateAction, the soft delete family, Import/Export, trigger chrome, the modal chrome tail, ActionGroup dropdown chrome, and `Actions::make()` as a schema node.
+
+**Refused.** Action lifecycle hooks, and automatic success or failure notifications.
+
+## Forms: fields
+
+_40 rows: 21 full, 9 partial, 6 missing, 4 rejected, 0 oriel-only._
+
+**Whole.** Sixteen field types, Select breadth (multiple, searchable, async over one options URL contract, relationship, create and edit option), one date and time storage contract, Repeater and Builder including relationship persistence and item identity, and reactive state through a Precognition round trip.
+
+**Gap.** The nine `partial` rows are depth inside fields that already ship, which makes this the domain where the counts most understate the work remaining. Three documented v5 field types have no counterpart at all: ToggleButtons, Slider and CodeEditor. Also absent: MorphToSelect, ModalTableSelect, and `extraAttributes()` passthrough.
+
+**Refused.** Field level validation (`required()` as a rule, `rules()`, `validationAttribute()`), save time state shaping (`dehydrated()`), and `FileUpload::deleteUploadedFileUsing()`. The app's FormRequest is the single validation authority.
+
+## Notifications
+
+_13 rows: 8 full, 0 partial, 1 missing, 3 rejected, 1 oriel-only._
+
+**Whole.** Flash and toast covering persistence, icons, a predictable id that updates its toast in place, interactive actions, close by id from PHP, and database notifications over Laravel's own table with a documented reader. Zero `partial` rows.
+
+**Gap.** Notification placement.
+
+**Refused.** The app shell bell, actions replayed from a stored payload, and broadcast over websockets.
+
+## Infolists / entries
+
+_17 rows: 10 full, 0 partial, 2 missing, 1 rejected, 4 oriel-only._
+
+**Whole.** Seven entry types built over display concerns SHARED with table columns rather than duplicated, an explicit record container that works on any Page, server side code highlighting, and the no leak wire property. Zero `partial` rows.
+
+**Gap.** The `inlineLabel()` cascade, and extra content injection.
+
+**Refused.** ViewEntry.
+
+## Pages and panels
+
+_23 rows: 7 full, 4 partial, 4 missing, 7 rejected, 1 oriel-only._
+
+**Whole.** The Page primitive, Resources building List/Create/View/Edit from one class, RelationManagers with pivot data and the associate family, global search as a manifest plus a controller, widgets as two node types over composition, and per region partial reloads.
+
+**Gap.** Resources, the view page, RelationManagers and global search chrome are all `partial`. Absent: nested resources, resource page widgets, soft delete resource support, and widget lazy loading with chart chrome.
+
+**Refused.** The largest refusal cluster in the document, seven rows: the Panel builder, navigation, the user menu and plugins, multi tenancy, framework owned authorization, global search result actions, and the Blade page escape hatch.
+
+## API idioms (make / configureUsing / closures)
+
+_12 rows: 10 full, 0 partial, 0 missing, 2 rejected, 0 oriel-only._
+
+**Whole.** Fluent conventions ported closely, `$get` and `$set` included since ADR-0048. Zero `partial` and zero `missing` rows, the only domain with both.
+
+**Refused.** `$livewire` component injection, and `mountUsing` with the before/after lifecycle hooks.
+
+## Where the work is
+
+By count, the pre 1.0 work concentrates in three places: **Forms: fields** (15 rows of depth plus three absent field types), **Tables: columns** (13 rows, almost all chrome and levers), and **Tables: query** (10 rows). **Pages and panels** looks comparable at 8 rows but reads differently, because 7 of its 23 rows are refusals rather than backlog.
+
+Two domains are closed on their own rows: **API idioms** carries no `partial` and no `missing`, and **Notifications** and **Infolists** carry no `partial`.
