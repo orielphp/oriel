@@ -207,6 +207,18 @@ The limit this record states next to the original sentence is unchanged and rema
 
 Filament has no equivalent gap and the reason is structural rather than better engineering. Its `Get` reads the live component's own container, which `fill()` already wrote, so there is one state source and no separate seed to fall out of step with it. Oriel has a seed precisely because it has no live component.
 
+## Amendment (2026-08-18): the trust class the author's closure inherits
+
+Filed as M1 by `docs/security-audit.md` and remediated in documentation here and in `docs/05-forms/16-reactivity.md`. No code changes, and none is proposed: the finding is that a trust boundary this record already reasons about on two axes was never stated on a third.
+
+What this record already guards is intact and was re-verified rather than inherited. D1 returns a `PageRoutes` registrar from `Page::route()` instead of a single `Route` precisely so a page's middleware reaches its re-evaluation endpoint, because that endpoint rebuilds the page's content and would otherwise have been a way to read a page you cannot visit. Confirmed at `src/Routing/PageRoutes.php:37-43`, where `middleware()` applies to both routes, as does every other registrar method. D2 separately keeps validation off the client's visibility claim.
+
+What neither this record nor the guide said is that `_oriel_reactive[state]` is an arbitrary nested array the browser posts, and that it reaches the author's `Get` and `Set` closures unvalidated. Oriel does nothing with those values itself, persists nothing, and echoes back only what the closures produce, so the machinery leaks nothing on its own. The exposure needs author code: the guide's own sentence inviting "a lookup table, a database query, or a pricing calculation" inside a hook can be followed literally into a closure that resolves a posted identifier into an unscoped read, and the echo then returns data for a scope the reader does not own.
+
+So the trust class is now named where an author will meet it. A reactive hook is an endpoint the author wrote, the posted state is reader controlled input in the way a request parameter is, and a hook that resolves it into a query scopes that query itself. This is medium severity and documentation shaped for the reason the audit gives: the precondition is author code, not Oriel's.
+
+Filament has no counterpart to state because it has no counterpart to the seam. Livewire's property hydration is the trust boundary there, and its component is the thing being authorized; Oriel has a second route to the same content, which is why the boundary had to be reasoned about explicitly three times rather than once.
+
 ## Alternatives considered
 
 - **(B) a bounded client-evaluable condition object**, in the ADR-0045 `SortExpression` mould. Rejected on evidence: it cannot express `afterStateUpdated`/`$set` at any size, it needs more wire surface than (A) rather than less, and it makes hidden-field exclusion a client decision. Its 0 ms per keystroke is real and was weighed against (A)'s measured 18 ms.

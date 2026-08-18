@@ -79,7 +79,7 @@ No critical finding. No high finding. Four medium and low findings, each with it
 
 **Evidence:** `PageRoutes.php:37-43` read directly (the guard holds). `docs/05-forms/16-reactivity.md` and `docs/adr/0048-field-conditionality-and-reactive-state.md` searched for trust language; both carry it for the endpoint and validation axes and neither carries it for closure input.
 
-**Verdict:** filed. The remediation is documentation plus an explicit trust sentence in the reactivity guide, stating that reactive state is a claim and that a hook resolving it into a query must scope that query itself. Not shipped this session because it is a documentation change to a surface no code defect touches, and the ADR amendment belongs with the session that writes it.
+**Verdict:** filed. The remediation is documentation plus an explicit trust sentence in the reactivity guide, stating that reactive state is a claim and that a hook resolving it into a query must scope that query itself. Not shipped this session because it is a documentation change to a surface no code defect touches, and the ADR amendment belongs with the session that writes it. **CLOSED 2026-08-18** by the parity re-read session, which wrote both halves and re-verified the `PageRoutes` guard by reading it rather than citing this record.
 
 ### M2. Content-negotiated prefill shares a URL with its mutation (medium, defense in depth)
 
@@ -161,7 +161,7 @@ No behaviour changed this session, because nothing found required a code fix. Th
 
 | Priority | Item | Action |
 | --- | --- | --- |
-| 1 | M1, reactive closure input | Add an explicit trust sentence to the reactivity guide and an ADR-0048 amendment stating that reactive state is a claim and a hook resolving it into a query scopes that query itself. |
+| 1 | M1, reactive closure input | **DONE 2026-08-18** (the parity re-read session). The trust sentence is in `docs/05-forms/16-reactivity.md`, immediately after the sentence that invited the unscoped read, with the scoped form shown beside it; the dated amendment is in ADR-0048. `PageRoutes.php:37-43` was re-verified rather than inherited and the guard holds. No code changed, as filed. |
 | 2 | M2, prefill sharing a mutation URL | Warn in the actions documentation that a content-negotiated prefill is a second authorization surface on one route. |
 | 3 | L1, divergent scheme allow-lists | Align the rich editor's Link protocols with the display belt so one stored value renders identically through both parsers. |
 | 4 | L2, option-correlation token | Document the token as explicitly non-authorizing; consider dropping the `Math.random()` fallback. |
