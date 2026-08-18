@@ -171,3 +171,34 @@ Deviation 1 recorded that an `<img>` arriving without `alt` is stored verbatim a
 What is recorded here is why the RENDERER does not fix it, since that is the decision, not the documentation. Forcing `alt=""` declares the image decorative, which is a claim about authorial intent Oriel cannot make and which is false in exactly the case that matters. Dropping the element destroys content the record holds, on a display path whose whole contract is showing what was stored. Both repairs trade a visible accessibility gap for an invisible correctness one, so the gap is left where it can be seen and named, and the responsibility is put where the answer actually exists.
 
 No code changed. This is deviation 1 finishing its sentence.
+
+## Amendment (2026-08-18, the refactoring pass): the link belt narrowed to the display belt's schemes
+
+The 2026-08-17 security audit's finding L1. This ADR's D5 stores reader HTML
+verbatim and runs the belts outbound, which means one stored value is read by TWO
+parsers: `symfony/html-sanitizer` on display, and Tiptap's own schema on the edit
+surface. Their link allow-lists disagreed. Tiptap's is http, https, ftp, ftps,
+mailto, tel, callto, sms, cid and xmpp; the display belt is http, https and mailto
+plus relative URLs. None of the divergent schemes executes script, so this was a
+FIDELITY gap rather than a vulnerability: a stored `tel:` link survived an edit
+round trip and then vanished on display.
+
+The editor is now narrowed to the display belt's three, in
+`oriel-vue3/src/lib/richLinkBelt.ts`. It is an INTERSECTION with Tiptap's own
+validator, not a replacement, because the `protocols` option can only ADD, and
+because running the default validator first is what preserves its
+unicode-whitespace strip — the defence that defeats `java\tscript:`. Reimplementing
+that strip here would have been a second copy of a security-relevant
+normalisation.
+
+Labelled as a behaviour change on stored data: a `tel:`, `ftp:`, `sms:`, `callto:`,
+`cid:` or `xmpp:` link now loses its anchor on the edit surface too, keeping its
+text. Pinned in the renderer's unit layer (the belt's own truth table, including
+the control that it can only ever narrow) and at the playground's browser layer
+(the round trip, with an `https:` positive control), and mutation-checked.
+
+THE GENERAL RULE THIS SESSION PROMOTED OUT OF HERE: markup on the wire is
+generated or sanitized, never passed through, and a client-side parser counts as a
+second reading of the same stored value. It is now a doctrine line in all three
+`CLAUDE.md` files, where the three parity rows that rested on the falsified "no
+honest wire representation" reason can cite it instead.

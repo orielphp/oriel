@@ -79,6 +79,25 @@ public function show(Request $request, User $user)
 }
 ```
 
+One route now serves two data directions, and that is a second authorization
+surface. Authorizing "the Edit action" is a decision about the WRITE; the branch
+above reads the record out and answers with its fields, so it needs its own
+check. Put that check on the BRANCH rather than on the route, or the detail page
+goes with it:
+
+```php
+if ($request->wantsJson()) {
+    Gate::authorize('prefill', $user);
+
+    return response()->json([...]);
+}
+```
+
+Prefer a policy ability named for the read rather than reusing the write's, since
+the two answer different questions. If you would rather not share a url at all,
+pass `prefill()` a different one, which keeps the two flows on separate routes
+that each carry their own middleware.
+
 ### When the prefill fetch fails
 
 The fetch can fail, and the modal is honest about which way. It always shows its own "could not be loaded" state, because the form genuinely has no values to show, and on two of those failures it also raises a [notification](07-notifications.md) saying which failure it was:

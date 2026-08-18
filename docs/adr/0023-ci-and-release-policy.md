@@ -52,6 +52,17 @@ A root `SECURITY.md` funnels vulnerability reports to a private channel, GitHub 
 
 The push policy, the CI topology, and the token verdict now have a single citable home, so a session can confirm the posture from a record rather than reconstructing it from three CLAUDE.md files and memory. Because the repositories are public, the previously documented cross repo blocker is resolved and the renderer and playground workflows can pass on GitHub without any secret. The retained `ORIEL_CHECKOUT_TOKEN` fallback keeps a re-privatization cheap. The supply chain hardening of D5 means an unpinned action reference or an omitted `permissions` block is now a regression a future session must not reintroduce, and the branch ruleset makes an unreviewed non admin merge impossible without weakening the record. Release remains a known gap with a named owner rather than an unbounded question.
 
+## Correction (2026-08-18, found by the standing-instruction audit)
+
+The support-matrix sentence in this record is stale. It says `run-tests.yml` runs
+"PHP 8.5 on Laravel 11, 12, and 13, plus a prefer lowest floor on Laravel 11".
+ADR-0016's M1 dropped out-of-support Laravel 11 and moved the prefer-lowest floor
+onto Laravel 12, and the workflow was updated with it: `run-tests.yml` declares
+`php: ['8.5']`, `laravel: ['12.*', '13.*']`, with the prefer-lowest cell on
+Laravel 12 and testbench 10. ADR-0016 executed the change and never came back to
+correct this sentence. The workflow is the source of truth; this note is the
+correction the sentence needed.
+
 ## References
 
 - ADR-0001 Repository topology and local linking (the sibling layout CI recreates, the package scopes a release record will use).

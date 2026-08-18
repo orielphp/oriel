@@ -88,6 +88,73 @@ M2 (property hook conventions). Fluent setters remain the sole mutation API, and
 
 M3 (Alignment enum). A new backed enum `Schema\Enums\Alignment` mirrors the verified Filament v5 `Filament\Support\Enums\Alignment` member set (Start, Left, Center, End, Right, Justify, Between). `alignment()` now accepts `Alignment|string|Closure|null`, mirroring Filament's own signature: a bare string normalises through `Alignment::tryFrom()` and an unknown string still throws at construction, so the hand rolled `in_array` guard retires in favour of enum membership while the tolerant string API of ADR-0024 D4 is preserved. The wire still emits the backed string, so every column bearing fixture is byte identical; the reference renderer maps start, center, and end, and the remaining members ride the wire and degrade per the ADR-0002 tolerant runtime until a renderer maps them. `color()` deliberately stays a free string per ADR-0008's tolerance rationale (an open, renderer mapped, named palette where an unknown value warns rather than throws), recorded here as the deliberate non conversion. The enum candidates scan: alignment converts, color stays a string, and the HTTP method, the icon and image size, and the sort direction stay strings for now. Defaulted sub questions recorded per protocol v3: the enum carries all seven Filament members even though the renderer maps three, the sugar methods stay `alignStart()`, `alignCenter()`, and `alignEnd()`, and `VerticalAlignment` is out of scope.
 
+## Amendment (2026-08-18, the refactoring pass): what the conventions measured against the code
+
+A whole-codebase measurement pass ran the conventions in this record against
+`src/**` rather than the other way round. The topology held: 75 traits, none dead,
+and NOT ONE case of a trait's logic also written out inline in a class that does
+not use it — the failure mode the "concern traits group capabilities" section was
+written to prevent did not occur. 39 of the 75 have a single consumer and every one
+of those mirrors a Filament v5 concern name or a v5 base capability, which is the
+shape this ADR intends and not indirection. What the pass found instead was
+duplication ABOVE the trait layer, in classes that had never grouped a shared
+capability at all, plus two claims in this record that the code had drifted from.
+
+**Five extractions, all behaviour-preserving, all proven by the existing suite
+holding at 2632 tests.**
+
+1. `fieldName()` was declared privately and identically on Repeater, Builder and
+   FileUpload, while `CanSaveToRelationship` called `$this->fieldName()` and
+   declared nothing — a trait resting on an implicit contract three classes
+   happened to satisfy. It moves to the `Field` base every field extends. Select
+   keeps a variant narrowing the return to a non-null string for message
+   interpolation.
+2. minItems, maxItems, collapsible, collapsed and cloneable were byte identical on
+   Repeater and Builder, differing only in whether a docblock said "item" or
+   "block". They become three concerns named from v5's own source read on the 5.x
+   branch: `CanLimitItemsLength`, `CanBeCollapsed`, `CanBeCloned`. `reorderable()`
+   stays written out on both, because v5 keeps it on the class and there is no v5
+   name to mirror, which makes rule 1's naming half the binding one.
+3. The two `TableColumn` twins (ADR-0064, ADR-0036) shared 95 byte-identical body
+   lines. They now share `Schema\Concerns\HasTableColumnHeading` and stay two
+   classes, which is what ADR-0064 decided; the per-surface differences are handed
+   in as a subject noun and an extra key, so the wire key order is unchanged.
+4. Four pairs of methods that ADR-0049 Part B's display concerns were meant to own
+   sat on the Column and the Entry instead. See the ADR-0049 note of the same date
+   for the false claim that kept the text pair duplicated.
+5. Three vocabulary enums' translated-options loops collapse onto one helper on the
+   `Constraint` base.
+
+**Two drifts from this record, corrected in opposite directions.**
+
+The Rejected section of this ADR says the `propUnless()` win "is limited to the
+byte identical `method()` and `color()` pair, which `propUnless()` already
+covers". Text and Badge were still hand-rolling that exact ternary; they now call
+the helper, so the claim is true.
+
+The Decision section names three protections that must not move into a trait,
+keeping them with the serialization spine: "a row exposes only declared column
+keys plus `_key`, sorting is confined to sortable columns, the page and page size
+are clamped". Two of the three had drifted. The page and page-size clamps
+(`resolvePage()`, `resolvePageOption()`, `pageSizeFor()`) move back onto `Table`
+beside `serializeQuery()`, their only caller. `isSortableColumn()` deliberately
+STAYS in `CanSortRecords`, and this amendment narrows the rule rather than the
+code: its only caller is `requestedSort()`, which is called only from the sort and
+group concerns and never from the spine, so the whole chain sits inside "the
+request to query step of its capability" that the same paragraph grants a trait.
+The rule the two cases share is that the boundary travels with its CALLER: a check
+the spine performs belongs on the class, and a predicate a concern performs on its
+own request state belongs with that concern. Moving a nine-line predicate away
+from its only caller would scatter the boundary, which is what the rule exists to
+prevent.
+
+**The suite's assertion count is not purely a behaviour metric, and a refactor
+session needs to know that.** `DatabaseNotificationTest`'s migration sweep runs one
+`expect()` per `.php` file under `src/`, so adding or removing a source file moves
+the assertion total while the test count stands still. Four new files this session
+moved it 5358 to 5362. Proven rather than assumed, by adding two throwaway files
+and watching that one test go 238 to 240.
+
 ## References
 
 Filament v5 concern topology verified live against `filamentphp/filament` at `ref=5.x`. Builds on ADR-0002 (canonical form), ADR-0009 (the test layers that are the behavior freeze oracle), ADR-0011 and ADR-0012 (the table and its security boundary), ADR-0013 (global configuration timing), ADR-0014 (node owned chrome), and ADR-0015 (the `useOrielAction` internal refactor precedent).

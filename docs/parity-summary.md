@@ -1,16 +1,16 @@
 # Oriel vs Filament v5: the short version
 
-A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 241 rows.
+A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 242 rows.
 
 This page is a VIEW, never the record. `docs/filament-parity.md` stays the source of truth: it holds the per row Filament and Oriel cells, the dates, the corrections and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any number on this page disagrees with the rows it summarises, or if a domain is added there and not here. That guard exists because this inventory has already produced three rotted summaries, each true when written and never re derived: a headline calling global search absent, one claiming every v5 field type had a counterpart, and one saying the layout domain was down to container queries alone. The security audit produced a fourth in its own remediation ladder. Every one of them was a hand-written summary line about counts, which is exactly what this page is.
 
-Written 2026-08-18 against 241 rows. Filament claims are grounded at v5.7.6 (monorepo `filamentphp/filament`, `e220b31`).
+Written 2026-08-18 against 242 rows (the hidden()/visible() column row was filed the same day, after this page was first written). Filament claims are grounded at v5.7.6 (monorepo `filamentphp/filament`, `e220b31`).
 
-_241 rows: 131 full, 25 partial, 44 missing, 26 rejected, 15 oriel-only._
+_242 rows: 131 full, 25 partial, 45 missing, 26 rejected, 15 oriel-only._
 
 ## How to read the numbers
 
-`full` and `oriel-only` are coverage (146 rows, 61%). `partial` and `missing` are pre 1.0 work, because the bar the maintainer holds for 1.0 is feature completeness against Filament v5 rather than a defensible subset. `rejected` is different in kind: 26 decisions NOT to build, each stating its reason in its own row, and they are not 1.0 debt.
+`full` and `oriel-only` are coverage (146 rows, 60%). `partial` and `missing` are pre 1.0 work, because the bar the maintainer holds for 1.0 is feature completeness against Filament v5 rather than a defensible subset. `rejected` is different in kind: 26 decisions NOT to build, each stating its reason in its own row, and they are not 1.0 debt.
 
 A `rejected` row is a decision, not a wall. Which of those decisions are revisitable, and which rest on a seam that is genuinely Filament's rather than Oriel's, is the subject of [the rejection re-examination](parity-reexamination.md).
 
@@ -28,13 +28,13 @@ _21 rows: 8 full, 4 partial, 6 missing, 1 rejected, 2 oriel-only._
 
 ## Tables: columns
 
-_39 rows: 22 full, 4 partial, 9 missing, 2 rejected, 2 oriel-only._
+_40 rows: 22 full, 4 partial, 10 missing, 2 rejected, 2 oriel-only._
 
 **Whole.** The widest domain in the document. TextColumn decorations, IconColumn, ImageColumn, ColorColumn, editable columns (Toggle/Select/TextInput) with ported `rules()`, per cell `url()`/`action()`, summarizers over one filtered query, the five layout column classes, and the column manager.
 
-**Gap.** The four `partial` rows are presentation twins and sources rather than holes (CheckboxColumn's capability is covered by ToggleColumn). Absent: `verticalAlignment()`, ColumnGroup, relationship aggregate columns, width/headerTooltip/wrapHeader/disabledClick, striping and per row classes, responsive layout, column manager sub levers, editable column lifecycle hooks, and `pushColumns()`.
+**Gap.** The four `partial` rows are presentation twins and sources rather than holes (CheckboxColumn's capability is covered by ToggleColumn). Absent: `verticalAlignment()`, ColumnGroup, relationship aggregate columns, width/headerTooltip/wrapHeader/disabledClick, striping and per row classes, responsive layout, column manager sub levers, editable column lifecycle hooks, `pushColumns()`, and an author-declared `hidden()`/`visible()` condition on a column (filed 2026-08-18; the reader's column manager is a different flag in v5 too).
 
-**Refused.** Narrowing search to visible columns (a stated divergence with its consequence recorded), and `Layout\View`.
+**Refused.** Narrowing search to visible columns (a row whose stated premise the 2026-08-18 re-examination falsified: v5's search consults the AUTHOR's `hidden()` and not the reader's toggle either, so the two already agree on that axis — the status is left for the election that reads these counts), and `Layout\View`.
 
 ## Tables: query (filters, sort, search, pagination)
 
@@ -116,6 +116,6 @@ _12 rows: 10 full, 0 partial, 0 missing, 2 rejected, 0 oriel-only._
 
 ## Where the work is
 
-By count, the pre 1.0 work concentrates in three places: **Forms: fields** (15 rows of depth plus three absent field types), **Tables: columns** (13 rows, almost all chrome and levers), and **Tables: query** (10 rows). **Pages and panels** looks comparable at 8 rows but reads differently, because 7 of its 23 rows are refusals rather than backlog.
+By count, the pre 1.0 work concentrates in three places: **Forms: fields** (15 rows of depth plus three absent field types), **Tables: columns** (14 rows, almost all chrome and levers), and **Tables: query** (10 rows). **Pages and panels** looks comparable at 8 rows but reads differently, because 7 of its 23 rows are refusals rather than backlog.
 
 Two domains are closed on their own rows: **API idioms** carries no `partial` and no `missing`, and **Notifications** and **Infolists** carry no `partial`.
