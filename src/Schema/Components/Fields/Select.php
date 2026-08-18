@@ -702,7 +702,12 @@ final class Select extends Field
         return $props + $this->affixProps();
     }
 
-    private function fieldName(): string
+    /**
+     * The base's helper, narrowed to a non-null string: every call site here
+     * interpolates the name into an exception message, so '' is the useful
+     * answer for an unnamed select rather than null.
+     */
+    protected function fieldName(): string
     {
         $name = $this->propValue('name');
 

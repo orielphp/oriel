@@ -796,11 +796,4 @@ final class Repeater extends Field implements OwnsSubtreeState
             throw new InvalidArgumentException('defaultItems('.$this->defaultItems.') is below minItems('.$min.'), so the field would render under its own limit.');
         }
     }
-
-    private function fieldName(): ?string
-    {
-        $name = $this->propValue('name');
-
-        return is_string($name) && $name !== '' ? $name : null;
-    }
 }

@@ -479,11 +479,4 @@ final class Builder extends Field implements OwnsSubtreeState
             'unknown_block' => $this->chrome('forms.builder_unknown_block'),
         ];
     }
-
-    private function fieldName(): ?string
-    {
-        $name = $this->propValue('name');
-
-        return is_string($name) && $name !== '' ? $name : null;
-    }
 }

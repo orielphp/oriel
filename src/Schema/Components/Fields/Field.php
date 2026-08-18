@@ -258,6 +258,24 @@ abstract class Field extends Component
     }
 
     /**
+     * The field's declared name, or null when it has none yet.
+     *
+     * ONE COPY, on the base. Repeater, Builder and FileUpload each declared this
+     * private helper with a byte-identical body, and `CanSaveToRelationship`
+     * called `$this->fieldName()` while declaring nothing, so the trait rested
+     * on an implicit contract three separate classes happened to satisfy. Every
+     * field extends this class, so the base is where the contract belongs.
+     * Select narrows the return to a non-null string for message interpolation,
+     * which a return type may legally do.
+     */
+    protected function fieldName(): ?string
+    {
+        $name = $this->propValue('name');
+
+        return is_string($name) && $name !== '' ? $name : null;
+    }
+
+    /**
      * ADR-0029 fill: the base mapping serves the always-stored scalar
      * defaults (Select, Radio). A boolean maps to int 1/0, matching Radio's
      * boolean() sugar; any other scalar passes through; a value that does not
