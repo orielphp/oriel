@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Repeater;
 
 use Closure;
-use InvalidArgumentException;
-use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
-use Oriel\Oriel\Schema\Enums\Alignment;
+use Oriel\Oriel\Schema\Concerns\HasTableColumnHeading;
 use Oriel\Oriel\Schema\Support\FlexVocabulary;
 
 /**
@@ -50,38 +48,9 @@ use Oriel\Oriel\Schema\Support\FlexVocabulary;
  */
 final class TableColumn
 {
-    use EvaluatesClosures;
-
-    private string|Closure $label;
-
-    private Alignment|Closure|null $alignment = null;
+    use HasTableColumnHeading;
 
     private string|Closure|null $verticalAlignment = null;
-
-    private string|Closure|null $width = null;
-
-    private bool|Closure $wrapsHeader = false;
-
-    private bool|Closure $isHeaderLabelHidden = false;
-
-    private function __construct(string|Closure $label)
-    {
-        $this->label = $label;
-    }
-
-    public static function make(string|Closure $label): self
-    {
-        return new self($label);
-    }
-
-    public function alignment(Alignment|string|Closure $alignment): self
-    {
-        $this->alignment = is_string($alignment)
-            ? Alignment::tryFrom($alignment) ?? throw new InvalidArgumentException(sprintf('Unknown alignment "%s".', $alignment))
-            : $alignment;
-
-        return $this;
-    }
 
     /**
      * Cross-axis alignment of the column's CELLS (ADR-0064 amendment
@@ -116,90 +85,32 @@ final class TableColumn
     }
 
     /**
-     * A CSS width for the column, passed through verbatim exactly as v5 passes
-     * it into an inline `style`.
-     */
-    public function width(string|Closure|null $width): self
-    {
-        $this->width = $width;
-
-        return $this;
-    }
-
-    /**
-     * Let the heading wrap. v5's headings are `whitespace-nowrap` by default
-     * and this is the opt-out, so the flag rides the wire only when set.
-     */
-    public function wrapHeader(bool|Closure $condition = true): self
-    {
-        $this->wrapsHeader = $condition;
-
-        return $this;
-    }
-
-    /**
-     * Draw the heading visually hidden rather than dropping it. The label stays
-     * in the DOM as the column's accessible name, the same semantics the
-     * ADR-0049 entries column carries: dropping the text would leave a `<th>`
-     * naming nothing, and every cell beneath it unlabelled.
-     */
-    public function hiddenHeaderLabel(bool|Closure $condition = true): self
-    {
-        $this->isHeaderLabelHidden = $condition;
-
-        return $this;
-    }
-
-    /**
-     * Resolves every closure (ADR-0017 D2) with an empty named bag: a heading
-     * names a column, never a record. Only the label is unconditional; the rest
-     * is minimised away, so the common column is one key on the wire.
-     *
      * @return array<string, mixed>
      */
     public function toArray(): array
     {
-        $label = $this->evaluate($this->label);
+        return $this->headingArray('repeater table column', $this->verticalAlignmentKey());
+    }
 
-        if (! is_string($label) || $label === '') {
-            throw new InvalidArgumentException('A repeater table column requires a label: it is the only name the cells beneath it have.');
-        }
-
-        $column = ['label' => $label];
-
-        $alignment = $this->evaluate($this->alignment);
-
-        if ($alignment instanceof Alignment) {
-            $column['alignment'] = $alignment->value;
-        }
-
+    /**
+     * The one key this twin emits that the infolists twin does not, positioned
+     * between `alignment` and `width` exactly where it has always ridden.
+     *
+     * @return array<string, mixed>
+     */
+    private function verticalAlignmentKey(): array
+    {
         $verticalAlignment = $this->evaluate($this->verticalAlignment);
 
-        if (is_string($verticalAlignment) && $verticalAlignment !== '') {
-            // A Closure escapes the setter's guard, so it is bounded on the way
-            // out instead (the ADR-0017 deferred-guard shape Flex::boundedProp
-            // uses), and "start" folds onto the omitted default either way.
-            $verticalAlignment = FlexVocabulary::normalizeVerticalAlignment($verticalAlignment);
-
-            if ($verticalAlignment !== 'start') {
-                $column['verticalAlignment'] = $verticalAlignment;
-            }
+        if (! is_string($verticalAlignment) || $verticalAlignment === '') {
+            return [];
         }
 
-        $width = $this->evaluate($this->width);
+        // A Closure escapes the setter's guard, so it is bounded on the way
+        // out instead (the ADR-0017 deferred-guard shape Flex::boundedProp
+        // uses), and "start" folds onto the omitted default either way.
+        $verticalAlignment = FlexVocabulary::normalizeVerticalAlignment($verticalAlignment);
 
-        if (is_string($width) && $width !== '') {
-            $column['width'] = $width;
-        }
-
-        if ((bool) $this->evaluate($this->wrapsHeader)) {
-            $column['wrapHeader'] = true;
-        }
-
-        if ((bool) $this->evaluate($this->isHeaderLabelHidden)) {
-            $column['hiddenHeaderLabel'] = true;
-        }
-
-        return $column;
+        return $verticalAlignment === 'start' ? [] : ['verticalAlignment' => $verticalAlignment];
     }
 }
