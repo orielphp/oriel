@@ -33,7 +33,7 @@ final class Badge extends Component
      */
     public function color(string $color): static
     {
-        return $color === 'primary' ? $this : $this->prop('color', $color);
+        return $this->propUnless('color', $color, 'primary');
     }
 
     protected function type(): string
