@@ -232,19 +232,55 @@ final class SchemaAssertions
         $subtrees = [];
 
         foreach ((array) ($schema['children'] ?? []) as $child) {
-            if (is_array($child)) {
-                $subtrees[] = $child;
+            $node = self::asSchemaNode($child);
+
+            if ($node !== null) {
+                $subtrees[] = $node;
             }
         }
 
         foreach ((array) ($schema['slots'] ?? []) as $slot) {
             foreach ((array) $slot as $child) {
-                if (is_array($child)) {
-                    $subtrees[] = $child;
+                $node = self::asSchemaNode($child);
+
+                if ($node !== null) {
+                    $subtrees[] = $node;
                 }
             }
         }
 
         return $subtrees;
+    }
+
+    /**
+     * A wire node is a JSON object, so its keys are strings, and `is_array()`
+     * alone proves only `array<mixed, mixed>`. Rebuilding the node from its
+     * string keys is the real guard ADR-0016 asks for where a mixed
+     * serialization boundary meets level 9, rather than an inline `@var`. It is
+     * also behaviour identical: an int keyed array reaching here carries no
+     * `type`, no `props` and no `children`, so it contributed nothing to a walk
+     * before and contributes nothing now.
+     *
+     * The imprecision was invisible locally and failed CI, because CI resolves
+     * PHPStan fresh (2.2.8 reports it, 2.2.5 does not) while the core package
+     * gitignores its lock by design.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function asSchemaNode(mixed $child): ?array
+    {
+        if (! is_array($child)) {
+            return null;
+        }
+
+        $node = [];
+
+        foreach ($child as $key => $value) {
+            if (is_string($key)) {
+                $node[$key] = $value;
+            }
+        }
+
+        return $node;
     }
 }
