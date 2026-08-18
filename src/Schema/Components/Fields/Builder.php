@@ -9,6 +9,9 @@ use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeCloned;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeCollapsed;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\CanLimitItemsLength;
 use Oriel\Oriel\Schema\Concerns\ExpandsItemSchemas;
 use Oriel\Oriel\Schema\Concerns\HasItemChrome;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
@@ -49,6 +52,9 @@ use Oriel\Oriel\Schema\Support\GridVocabulary;
  */
 final class Builder extends Field implements OwnsSubtreeState
 {
+    use CanBeCloned;
+    use CanBeCollapsed;
+    use CanLimitItemsLength;
     use ExpandsItemSchemas;
     use HasItemChrome;
 
@@ -132,45 +138,10 @@ final class Builder extends Field implements OwnsSubtreeState
         return $this;
     }
 
-    /** The fewest blocks the reader may leave. A client affordance; the FormRequest enforces (ADR-0005). */
-    public function minItems(int|Closure $count): static
-    {
-        return $this->prop('minItems', $count);
-    }
-
-    /** The most blocks the reader may add, across all types. A client affordance; the FormRequest enforces (ADR-0005). */
-    public function maxItems(int|Closure $count): static
-    {
-        return $this->prop('maxItems', $count);
-    }
-
     /** Opts into drag-and-keyboard block reordering (Filament's name). */
     public function reorderable(bool|Closure $condition = true): static
     {
         return $this->propUnlessResolved('reorderable', $condition, false);
-    }
-
-    /** Opts blocks into collapsing (Filament's name). */
-    public function collapsible(bool|Closure $condition = true): static
-    {
-        return $this->propUnlessResolved('collapsible', $condition, false);
-    }
-
-    /**
-     * Starts every block collapsed. As in v5, asking for this implies
-     * collapsible(): a collapsed block nobody can expand is an inert control.
-     */
-    public function collapsed(bool|Closure $condition = true): static
-    {
-        $this->propUnlessResolved('collapsed', $condition, false);
-
-        return $condition === false ? $this : $this->collapsible();
-    }
-
-    /** Opts into a per-block duplicate control (Filament's name). */
-    public function cloneable(bool|Closure $condition = true): static
-    {
-        return $this->propUnlessResolved('cloneable', $condition, false);
     }
 
     /**
