@@ -154,6 +154,15 @@ Three lines settling questions this record left implicit about its one new depen
 - **The additive asymmetric wire shape for the two option forms** (the D2b recommendation): overridden by the maintainer in favour of symmetry.
 - **Narrowing `defaultKeySort` to tables that state an order**: rejected because the case pagination instability is worst in is a pre-ordered relation with ties and no table sort, which is exactly the case that narrowing would leave unstable.
 
+## Note (2026-08-18): the sanitization posture is now stated once, outside this record
+
+CodeEntry is the first generated-markup prop, and its safety argument (phiki
+escapes every token and emits a fixed tag set) was one half of an unstated rule
+that three parity rows were quietly resting on. The rule is now a doctrine line in
+all three `CLAUDE.md` files: markup on the wire is generated or sanitized, never
+passed through. Nothing here changes; the reasoning simply has one home instead of
+being re-derived per row. See the ADR-0057 amendment of the same date.
+
 ## References
 
 Filament v5 verified live at **v5.7.5**; every path in the table above. `phiki/phiki` v2.2.1 (MIT, `php ^8.2`, 228 grammars, 60 themes) verified as installed. Builds on ADR-0046 (the channel this extends, its token routing and its when-to-mint test), ADR-0048 (the reactive mechanism, the deferral this closes, and the reading it recorded), ADR-0045 and ADR-0038 (the ordering vocabulary and the O1 composition rule the key tiebreaker composes with), ADR-0043 (item paths, the template/expansion split, index-stable identity), ADR-0036 and ADR-0049 (the entry family and the shared display concerns `CodeEntry` uses), ADR-0018 (the modal stack, the prefill seam, and the no-inert-setter rule), ADR-0031 D5 (the display contract a pair satisfies), and ADR-0016 (conventions and checkpoint protocol v3).

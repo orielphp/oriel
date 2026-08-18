@@ -106,6 +106,22 @@ Modal footer action customisation beyond the form's own submit, Filament's `moda
 
 Combining a form modal with a confirmation step, a form whose submit itself confirms, which Filament allows and v1 keeps mutually exclusive.
 
+## Note (2026-08-18): the prefill url is a second authorization surface
+
+A2's prefill sends a GET to the action's own url and reads the record out, while
+the mutation sends its verb to the same url and writes it. The 2026-08-17 security
+audit's finding M2 is that this collapses two authorization surfaces onto one
+route, and that an author authorizing "the action" is making a decision about the
+WRITE. Nothing in this design changes: sharing the url is what makes a per-row
+prefill expressible from one serialized action template, and `prefill()` already
+accepts a different url for an author who would rather split them.
+
+What was missing was the warning. `docs/14-modals-and-effects.md` now states it
+beside the snippet that teaches the shared-url shape, with the check on the BRANCH
+rather than the route, and the playground's own demo has stopped merely admitting
+the gap in a docblock and now guards the read (`UserPolicy::prefill()`), so the
+demo teaches the guarded shape rather than the bare one.
+
 ## References
 
 Filament v5 modal APIs verified live against `filamentphp/filament` at v5.6.8 and the modals guide at filamentphp.com/docs/5.x/actions/modals. Inertia v3 `useHttp` and error bag behaviour verified against inertiajs.com/docs/v3. Builds on ADR-0002 (node shape and tolerance), ADR-0007 (the notification channel and client seen id dedupe this extends), ADR-0008 (the deferred effects payload this fulfils), ADR-0014 (localization), ADR-0015 (confirmation and its hoisting, whose shape D8 supersedes), and ADR-0017 (closures and visibility). Decided under the checkpoint protocol recorded in the ADR-0016 amendment of 2026-07-17.

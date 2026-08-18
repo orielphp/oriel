@@ -108,6 +108,19 @@ The renderer keeps the ADR-0064 specificity lesson: the start default is EXPLICI
 
 **A capability with no row fell out of this research** and is recorded in the completeness half rather than here: v5 ships the same `verticalAlignment()` on `Tables\Columns\Column` (`Column.php:197`, documented at `tables/docs/02-columns/01-overview.md:706-735`), Oriel does not, and the Tables `alignment()` row read `full` while naming only the horizontal family.
 
+## Note (2026-08-18, the refactoring pass): the shared vocabulary is now shared in code
+
+D-whichever kept TWO `TableColumn` classes, one per surface, on the reasoning that
+v5 ships two and that the surfaces already diverge, and said the VOCABULARY "is
+shared instead". It was shared in prose only: 95 of the infolists twin's body lines
+were byte identical to the forms twin's, so every fix landed twice or once. Both
+now compose `Schema\Concerns\HasTableColumnHeading` and remain two classes, which
+is the decision this ADR made. The two real differences are handed to the shared
+assembly rather than forked out of it: the subject noun in the missing-label
+message, so both messages stay byte identical, and the one key the forms twin emits
+between `alignment` and `width`, so wire key order is unchanged on both surfaces.
+Fixtures byte identical; 2632 tests unchanged.
+
 ## References
 
 Filament v5.7.6 at `e220b31`: `packages/forms/src/Components/Repeater.php` (`simple()` :1294-1305, `getSimpleField()` :1330-1332, the wrap :169-199/:205-215, `defaultItems()` :725-740, `table()` :1310-1328, dispatch :1515/:1528, the simple embed :1764-1898, the table embed :1900-2130, the overflow gate :2059, header cells :1955-1994, the outer group labelling :1928-1934), `packages/forms/src/Components/Repeater/TableColumn.php` (whole file), `packages/schemas/src/Components/Concerns/HasChildComponents.php` :42-58, `packages/schemas/src/Components/Concerns/HasState.php` :558-581, `packages/forms/resources/css/components/repeater.css` :155-390, `packages/forms/docs/12-repeater.md` :599-770. Laravel v13's wildcard keying as measured in ADR-0043.

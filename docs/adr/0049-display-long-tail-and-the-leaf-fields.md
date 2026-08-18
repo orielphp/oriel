@@ -127,3 +127,22 @@ The shared-concern seam is now enforced rather than asserted, and the enforcemen
 Relative time is the first thing Oriel renders that changes without a request. It is a display concern that owns a timer, which is a genuinely new shape for this renderer, and its correctness is time-dependent — which is why the fixture that pins it freezes the clock, and why Laravel's `TestCase` teardown clearing `Carbon::setTestNow()` is what makes that safe rather than leaky.
 
 `contained()`'s new default is the second breaking reshape this project has taken for v5 fidelity in two sessions (after `live()`'s signature in ADR-0048). Both were elected rather than silent, and both were cheap only because the workspace is the only consumer. That stops being true at 1.0.
+
+## Note (2026-08-18, the refactoring pass): the residue Part B left, and the false claim that kept it
+
+Part B extracted the whole text display surface into `HasTextDisplay` under
+ADR-0036 E1's contract, "extraction, never duplication". Four pairs of methods
+stayed behind, hand-copied onto the Column and the Entry: the one-line
+`serializeCell()` delegations for icon, image and colour, and the
+`cellDecoration()` merge on the text pair. All four now sit in the trait that owns
+their delegate.
+
+THE TEXT PAIR HAD A STATED REASON, AND IT WAS FALSE. `HasTextDisplay`'s own
+docblock said the merge "cannot live in a trait" because "PHP resolves `parent::`
+against a class" — while the `serializeCell()` override a few lines above it had
+been calling `parent::serializeCell()` from inside that same trait for as long as
+the claim stood. A trait is inlined into the composing class at compile time, so
+`parent::` resolves against Column or Entry exactly as if written there. The
+docblock is corrected in place rather than deleted, because that comment is what a
+future session reads to learn where the two surfaces diverge. `TextColumnEntryParityTest`
+still keeps them honest; 2632 tests unchanged.
