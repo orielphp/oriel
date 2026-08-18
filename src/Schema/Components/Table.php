@@ -1171,4 +1171,64 @@ final class Table extends Component
 
         return $this->asyncSelectNamed($this->actionSchemaSelects(), $name);
     }
+
+    // ---------------------------------------------------------------------
+    // The ADR-0011 D3 page and page-size clamps. ADR-0016 keeps the security
+    // boundary on the spine, naming these among the three protections that must
+    // not move into a trait; they had drifted into CanPaginateRecords, whose own
+    // request-to-query step never calls them. `serializeQuery()` does, and it is
+    // here (moved back 2026-08-18).
+    // ---------------------------------------------------------------------
+
+    /**
+     * The requested page number, floored at 1 (ADR-0011 D3 bounds the upper end
+     * against the paginator's own last page).
+     *
+     * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
+     */
+    private function resolvePage(array $state): int
+    {
+        $raw = $state['page'] ?? null;
+
+        return max(1, is_scalar($raw) ? (int) $raw : 1);
+    }
+
+    /**
+     * The selected page OPTION, taken from the request only when it is one of
+     * the declared options, and clamped to the default otherwise (ADR-0011 D3).
+     *
+     * Returns the option rather than a row count, because `'all'` cannot become
+     * a count until the filtered total is known, which is one query later.
+     *
+     * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
+     * @return int|'all'
+     */
+    private function resolvePageOption(array $state): int|string
+    {
+        $raw = $state['per_page'] ?? null;
+
+        if ($raw === self::ALL_PAGES) {
+            return in_array(self::ALL_PAGES, $this->paginationPageOptions, true)
+                ? self::ALL_PAGES
+                : $this->defaultPaginationPageOption;
+        }
+
+        $requested = is_scalar($raw) ? (int) $raw : 0;
+
+        return in_array($requested, $this->paginationPageOptions, true) ? $requested : $this->defaultPaginationPageOption;
+    }
+
+    /**
+     * The row count one page holds, which is what the paginator needs.
+     *
+     * FLOORED AT 1, and that is not defensive tidiness. `'all'` resolves to the
+     * filtered total, an empty table's total is zero, and Laravel's
+     * `LengthAwarePaginator::lastPage()` divides by the page size — so a zero
+     * would throw `DivisionByZeroError` on an empty table the moment a reader
+     * chose "All". v5 has the same shape and no floor.
+     */
+    private function pageSizeFor(int|string $option, int $total): int
+    {
+        return $option === self::ALL_PAGES ? max(1, $total) : max(1, (int) $option);
+    }
 }
