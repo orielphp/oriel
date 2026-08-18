@@ -170,4 +170,16 @@ trait HasIconDisplay
     {
         return (string) trans('oriel::tables.'.($truthy ? 'boolean_true' : 'boolean_false'));
     }
+
+    /**
+     * The icon cell: `{ icon, color?, label }`. Always structured (ADR-0024 D2).
+     *
+     * The wiring lands through the trait rather than once per surface: it was
+     * byte identical on IconColumn and IconEntry, which is the fork this concern
+     * exists to prevent (ADR-0036 E1, "extraction, never duplication").
+     */
+    public function serializeCell(mixed $value, mixed $record = null): mixed
+    {
+        return $this->serializeIconCell($value, $record);
+    }
 }

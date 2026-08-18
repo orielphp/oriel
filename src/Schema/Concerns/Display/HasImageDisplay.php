@@ -320,4 +320,16 @@ trait HasImageDisplay
         // the raw `avatar_url` a screen reader would spell out.
         return $this->getLabel();
     }
+
+    /**
+     * The image cell: `{ value, alt }`. value is the (formatted) image source
+     * and alt is always present and non-empty. Always structured (ADR-0024 D2).
+     *
+     * Wired through the trait rather than once per surface, for the reason
+     * ADR-0036 E1 gives: it was byte identical on ImageColumn and ImageEntry.
+     */
+    public function serializeCell(mixed $value, mixed $record = null): mixed
+    {
+        return $this->serializeImageCell($value, $record);
+    }
 }

@@ -29,13 +29,4 @@ final class ImageEntry extends Entry
     {
         return $this->imageDisplayProps();
     }
-
-    /**
-     * The image cell: `{ value, alt }`. value is the (formatted) image source
-     * and alt is always present and non-empty. Always structured (ADR-0024 D2).
-     */
-    public function serializeCell(mixed $value, mixed $record = null): mixed
-    {
-        return $this->serializeImageCell($value, $record);
-    }
 }

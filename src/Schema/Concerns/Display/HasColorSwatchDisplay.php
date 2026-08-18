@@ -91,4 +91,17 @@ trait HasColorSwatchDisplay
 
         return ['value' => $colour, 'label' => $label] + $this->cellDecoration($value, $record);
     }
+
+    /**
+     * The colour cell: `{ value, label }`, plus whatever per-record decoration
+     * the base contributes (a Closure tooltip, a Closure url). Always structured,
+     * because a bare colour string could not carry its own accessible name.
+     *
+     * Wired through the trait rather than once per surface, for the reason
+     * ADR-0036 E1 gives: it was byte identical on ColorColumn and ColorEntry.
+     */
+    public function serializeCell(mixed $value, mixed $record = null): mixed
+    {
+        return $this->serializeColorSwatchCell($value, $record);
+    }
 }
