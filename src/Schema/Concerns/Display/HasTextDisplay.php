@@ -75,11 +75,21 @@ trait HasTextDisplay
     }
 
     /**
-     * Every per-record text decoration, in one canonical assembly. The caller
-     * merges this onto the base decoration (a closure tooltip, a closure url),
-     * which is the only line TextColumn and TextEntry each write for themselves:
-     * PHP resolves `parent::` against a class, so the two-line wiring cannot live
-     * in a trait, and the parity test above is what keeps the two honest.
+     * Every per-record text decoration, in one canonical assembly, merged onto
+     * the base decoration (a closure tooltip, a closure url) by the override
+     * below.
+     *
+     * THIS DOCBLOCK USED TO CLAIM the merge "cannot live in a trait" because
+     * "PHP resolves `parent::` against a class". That is wrong, and the
+     * `serializeCell()` override a few lines above this one had already been
+     * calling `parent::serializeCell()` from inside this trait for as long as
+     * the claim stood: a trait is inlined into the composing class at compile
+     * time, so `parent::` resolves against Column or Entry exactly as it would
+     * if written there. The claim was the only reason TextColumn and TextEntry
+     * each still carried a hand-copy of the merge, which is what ADR-0036 E1's
+     * "extraction, never duplication" contract exists to stop, so the copies are
+     * gone and TextColumnEntryParityTest still keeps the two surfaces honest
+     * (corrected 2026-08-18).
      *
      * @return array<string, mixed>
      */
@@ -88,5 +98,13 @@ trait HasTextDisplay
         return $this->textStyleCellDecoration($value, $record)
             + $this->textIconCellDecoration($value, $record)
             + $this->dateTimeCellDecoration($value, $record);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function cellDecoration(mixed $value, mixed $record): array
+    {
+        return parent::cellDecoration($value, $record) + $this->textCellDecoration($value, $record);
     }
 }

@@ -45,14 +45,4 @@ final class ColorColumn extends Column
     {
         return parent::toArray() + $this->colorSwatchDisplayProps();
     }
-
-    /**
-     * The colour cell: `{ value, label }`, plus whatever per-record decoration
-     * the base contributes (a Closure tooltip, a Closure url). Always structured,
-     * because a bare colour string could not carry its own accessible name.
-     */
-    public function serializeCell(mixed $value, mixed $record = null): mixed
-    {
-        return $this->serializeColorSwatchCell($value, $record);
-    }
 }

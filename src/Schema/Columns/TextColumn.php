@@ -44,12 +44,4 @@ final class TextColumn extends Column
     {
         return parent::toArray() + $this->textDisplayProps();
     }
-
-    /**
-     * @return array<string, mixed>
-     */
-    protected function cellDecoration(mixed $value, mixed $record): array
-    {
-        return parent::cellDecoration($value, $record) + $this->textCellDecoration($value, $record);
-    }
 }

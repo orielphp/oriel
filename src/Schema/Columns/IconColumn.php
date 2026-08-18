@@ -41,10 +41,4 @@ final class IconColumn extends Column
     {
         return parent::toArray() + $this->iconDisplayProps();
     }
-
-    /** The icon cell: `{ icon, color?, label }`. Always structured (ADR-0024 D2). */
-    public function serializeCell(mixed $value, mixed $record = null): mixed
-    {
-        return $this->serializeIconCell($value, $record);
-    }
 }
