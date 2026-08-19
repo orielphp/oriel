@@ -84,6 +84,8 @@ RichEditor::make('body')
 
 `fileAttachmentsMaxSize()` is in kilobytes. Both constraints narrow the file picker in the browser and refuse a file before a pointless round trip, and both are re-checked on the server, which is where the enforcement actually lives.
 
+An EMPTY accepted-types list means you declared no restriction, so every type is accepted. That is what the server does too (it adds a `mimetypes:` rule only when the list is non-empty), and it matches HTML's own `accept=""`. To refuse attachments altogether, declare no attachment endpoint rather than an empty list. Both editors answered this the same way from 2026-08-19; before that the rich editor refused every file on an empty list while the markdown editor and the server accepted them all, so the same wire produced opposite behaviour in the two editors.
+
 Your endpoint validates through the field and stores the file wherever you like:
 
 ```php

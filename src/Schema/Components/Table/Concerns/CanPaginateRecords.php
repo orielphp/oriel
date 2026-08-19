@@ -75,7 +75,11 @@ trait CanPaginateRecords
     // `serializeQuery()`, which is their only caller, because ADR-0016 keeps the
     // ADR-0011 D3 security boundary on the serialization spine by name: "the page
     // and page size are clamped" is one of the three protections it lists. This
-    // concern owns the DECLARATION (`paginated()`, `paginationPageOptions()`,
+    // concern owns the DECLARATION (`paginationPageOptions()` and
     // `defaultPaginationPageOption()`); the spine owns what it does with a
-    // reader's claim (moved back 2026-08-18).
+    // reader's claim (moved back 2026-08-18). This list named a third,
+    // `paginated()`, which does not exist anywhere in `src/`: disabling
+    // pagination wholesale is the `missing` parity row ADR-0055 D3 held out of
+    // scope, so the comment was promising a seam no election has built
+    // (corrected 2026-08-19).
 }
