@@ -132,12 +132,52 @@ class Action extends Component
     }
 
     /**
+     * The button commits its enclosing form through that form's non-navigating
+     * save endpoint (ADR-0068 D4), instead of navigating or posting to a url of
+     * its own. This is the trigger three of the audit's four consumers use: the
+     * entry form's "Save and next", the review screen's Next and Previous, and
+     * the checkout's discount apply are all a button that writes and stays.
+     *
+     * It carries NO url, and that is the point: the endpoint belongs to the form,
+     * declared once by `Form::saveUsing()`, so two buttons saving the same form
+     * cannot disagree about where it writes. That makes this a THIRD click
+     * behaviour alongside url() and action(), and it is guarded exclusive with
+     * both for the same reason they are guarded against each other.
+     */
+    public function savesForm(bool $condition = true): static
+    {
+        if (! $condition) {
+            return $this;
+        }
+
+        foreach (['url', 'action'] as $conflicting) {
+            if ($this->hasProp($conflicting)) {
+                throw new InvalidArgumentException('An action that saves its form has no url of its own: the endpoint is the form\'s, declared by Form::saveUsing().');
+            }
+        }
+
+        return $this->prop('savesForm', true);
+    }
+
+    public function savesEnclosingForm(): bool
+    {
+        return $this->propValue('savesForm') === true;
+    }
+
+    /**
      * Guards the url()/action() exclusivity: an action carries exactly one
      * click behaviour, so setting the second when the first is present is
      * author misuse and fails fast.
+     *
+     * savesForm() is the third behaviour and guards itself in both directions,
+     * since it is reached from either side.
      */
     private function guardExclusive(string $conflicting): void
     {
+        if ($this->hasProp('savesForm')) {
+            throw new InvalidArgumentException('An action that saves its form has no url of its own: the endpoint is the form\'s, declared by Form::saveUsing().');
+        }
+
         if ($this->hasProp($conflicting)) {
             throw new InvalidArgumentException('An action declares either url() or action(), never both.');
         }

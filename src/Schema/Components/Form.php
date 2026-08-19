@@ -10,6 +10,7 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Form\Concerns\CanSaveWithoutNavigating;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 use Oriel\Oriel\Schema\Enums\Operation;
@@ -18,6 +19,7 @@ use Oriel\Oriel\Schema\Support\ReactiveContext;
 
 final class Form extends Component
 {
+    use CanSaveWithoutNavigating;
     use FindsSelectFields;
 
     private ?Operation $operation = null;
@@ -272,6 +274,7 @@ final class Form extends Component
     protected function resolveProps(): array
     {
         $this->prepareReactiveContext();
+        $this->assertSaveIsCoherent();
 
         $props = parent::resolveProps();
         $props['submitLabel'] ??= $this->chrome('forms.submit');

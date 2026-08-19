@@ -1,0 +1,67 @@
+{
+    "type": "form",
+    "props": {
+        "action": "/workspace-settings/1",
+        "save": {
+            "url": "/workspace-settings/1/save",
+            "method": "patch"
+        },
+        "submitLabel": "Submit"
+    },
+    "children": [
+        {
+            "type": "toggle",
+            "props": {
+                "name": "notifications_enabled",
+                "label": "Email notifications",
+                "savesOnChange": true
+            }
+        },
+        {
+            "type": "section",
+            "props": {
+                "heading": "Access"
+            },
+            "slots": {
+                "footer": [
+                    {
+                        "type": "action",
+                        "props": {
+                            "label": "Save access",
+                            "savesForm": true,
+                            "variant": "button"
+                        }
+                    }
+                ]
+            },
+            "children": [
+                {
+                    "type": "select",
+                    "props": {
+                        "name": "visibility",
+                        "label": "Visibility",
+                        "options": [
+                            {
+                                "value": "private",
+                                "label": "Private"
+                            },
+                            {
+                                "value": "team",
+                                "label": "Team"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "seat_limit",
+                        "label": "Seat limit",
+                        "savesOnChange": true,
+                        "savesOnBlur": true
+                    }
+                }
+            ]
+        }
+    ]
+}

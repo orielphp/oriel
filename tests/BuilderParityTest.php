@@ -414,6 +414,42 @@ function fixtureBuilders(): array
                     TextInput::make('slug')->label('Slug')->live(debounce: 500),
                 ]);
         },
+        // ADR-0068. ONE additive fixture for the non-navigating save, carrying
+        // all three of the new wire shapes at once because they only mean
+        // anything together: the form's `save` endpoint pair, a field trigger in
+        // both of its forms (`savesOnChange` alone, and with `savesOnBlur`), and
+        // an action trigger (`savesForm`) with no url of its own, which is the
+        // shape a reader most needs to see spelled out. The action sits in a
+        // Section footer rather than beside the submit, because that is where a
+        // per-section save belongs and it proves the trigger is found by a
+        // subtree walk rather than by position.
+        //
+        // What no fixture can hold is either half of the SERVER side: the
+        // authorization closure is never serialized (it is a decision, not a
+        // prop) and the boundary's refusals are exceptions rather than nodes.
+        // Both are pinned by unit tests instead, the same split ADR-0048 records
+        // for `reactiveWrites` and ADR-0035 N6 for a non-node payload.
+        'nodes/form-save.json' => function (): Component {
+            return Form::make('/workspace-settings/1')
+                ->saveUsing('/workspace-settings/1/save', 'patch')
+                ->authorizeSaveUsing(fn (): bool => true)
+                ->schema([
+                    Toggle::make('notifications_enabled')
+                        ->label('Email notifications')
+                        ->savesOnChange(),
+                    Section::make()
+                        ->heading('Access')
+                        ->schema([
+                            Select::make('visibility')
+                                ->label('Visibility')
+                                ->options(['private' => 'Private', 'team' => 'Team']),
+                            TextInput::make('seat_limit')->label('Seat limit')->savesOnChange(onBlur: true),
+                        ])
+                        ->footer([
+                            Action::make('Save access')->savesForm()->button(),
+                        ]),
+                ]);
+        },
         // ADR-0054 slice 2 grows this fixture rather than forking a second one:
         // the NODE shape did not branch, only its vocabulary. Three additions,
         // all pre-flagged at the checkpoint (D6) — the relationship family, a

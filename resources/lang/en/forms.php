@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 return [
     'submit' => 'Submit',
+    'save_not_allowed' => 'You are not allowed to save this.',
+    'save_field_not_writable' => 'This form does not accept a value for :field.',
     'boolean_true' => 'Yes',
     'boolean_false' => 'No',
     'tag_remove' => 'Remove :label',
