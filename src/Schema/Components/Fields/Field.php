@@ -71,6 +71,21 @@ abstract class Field extends Component
     }
 
     /**
+     * Whether this field refuses input, under v5's own name for the question
+     * (`Filament\Schemas\Components\Concerns\CanBeDisabled::isDisabled()`).
+     *
+     * Added for the ADR-0068 write boundary, which must not accept a save for a
+     * field the form does not offer. A Closure condition resolves through the
+     * ordinary evaluation bag, the same one resolveProps() uses, so a condition
+     * reading `$get` answers correctly inside a reactive pass and falls back to
+     * the unavailable context outside one.
+     */
+    public function isDisabled(): bool
+    {
+        return $this->evaluate($this->propValue('disabled'), $this->evaluationBag()) === true;
+    }
+
+    /**
      * A user-interface indicator only in v1; the server FormRequest remains
      * the validation source of truth (ADR-0005).
      */
@@ -127,6 +142,50 @@ abstract class Field extends Component
         }
 
         return $this;
+    }
+
+    /**
+     * Opts the field into being a TRIGGER for its form's non-navigating save
+     * (ADR-0068 D4): changing this field commits the form, with no page visit and
+     * no submit button. The settings toggle that saves the moment a reader flips
+     * it, which is the shape three of the audit's four consumers do NOT have and
+     * the one it does is the cleanest single-field mapping there is.
+     *
+     * IT IS A TRIGGER, NOT A SCOPE. What gets posted is the form's whole state,
+     * exactly as a submit posts it, because D1 made the body the same body. A
+     * field saying this is saying "when I change, save", never "save only me";
+     * anything else would be a second state model, which is the reconciliation
+     * D1 refused.
+     *
+     * The signature deliberately echoes `live()`'s, since the two answer the same
+     * question about the same event: `savesOnChange()` commits per change, and
+     * `savesOnChange(onBlur: true)` waits for the field to be left, which is what
+     * a text input wants and what a toggle does not need.
+     *
+     * NO DEBOUNCE PARAMETER, and its absence is a decision rather than an
+     * omission. A debounced write is the autosave shape, which ADR-0068 D4 filed
+     * with its route named (the ADR-0059 poll-stop discipline), and putting a
+     * debounce here would ship half of it under a name that does not say so.
+     */
+    public function savesOnChange(bool $onBlur = false, bool|Closure $condition = true): static
+    {
+        $this->propUnlessResolved('savesOnChange', $condition, false);
+
+        if ($onBlur) {
+            $this->prop('savesOnBlur', true);
+        }
+
+        return $this;
+    }
+
+    /**
+     * Whether this field asks its form to save when it changes, used by the
+     * form's construction guard so that a trigger without an endpoint fails at
+     * build time rather than clicking into a dead handler.
+     */
+    public function triggersSave(): bool
+    {
+        return $this->propValue('savesOnChange') !== null;
     }
 
     /**
