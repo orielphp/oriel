@@ -260,3 +260,17 @@ The mechanism, read from the installed packages rather than inferred. `@inertiaj
 Nothing auto-retries here either. The guard classifies and reports; it owns no transport, so the rule holds by construction rather than by discipline.
 
 Part B's table is unchanged. What changes is its reach: four call sites, one classification.
+
+## Amendment, 2026-08-19 (ADR-0068): a fourth failure kind, because a refusal is not a crash
+
+Part B's table gains one row. `403` was classified inside `fatal`, and the kind's own comment named it: "Any other non-2xx: a 500, a 403, a 404."
+
+That was right while it lasted, and what changed is not the classification's reasoning but the traffic. `fatal` is deliberately SILENT, and the reason is good: a 500 and a dead network are things the surface's own error state already shows, and a toast per dropped request during a flaky connection is noise rather than information. No surface produced a 403 on purpose, so nothing was lost by lumping it in.
+
+ADR-0068's non-navigating save produces one on purpose. Its per-record authorization check runs server side and answers `403` when it refuses, which makes a refusal an **expected outcome of a working feature** rather than an accident. And a refusal is the one failure where the surface shows the reader nothing at all: the value simply goes back to what it was, so a reader who flipped a toggle and watched it flip back has been told nothing. Silence is exactly wrong there.
+
+So `forbidden` is its own `NonVisitFailureKind`, with `403` mapped to it in `classifyStatus()` and its own message in the shared `oriel.errors` prop (`oriel::notifications.forbidden`).
+
+**This improves the three earlier consumers rather than only serving the new one**, which is the argument for widening the shared classification instead of handling 403 inside the new call site. A 403 from the cell edit, from the record reorder, or from an options fetch now speaks to the reader too, where before each was silent. That is the whole point of the seam: a status cannot mean one thing in one place and another somewhere else. Every existing consumer already routed anything that was not `validation` to its own fatal handling, so none of them changed behaviour except to gain a message.
+
+A host that has published the package translations should publish the new key. An unpublished one falls back to the English default, as the other three do.

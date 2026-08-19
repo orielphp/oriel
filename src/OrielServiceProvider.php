@@ -80,6 +80,7 @@ class OrielServiceProvider extends PackageServiceProvider
             'errors' => [
                 'expired' => trans('oriel::notifications.expired'),
                 'throttled' => trans('oriel::notifications.throttled'),
+                'forbidden' => trans('oriel::notifications.forbidden'),
             ],
         ]));
     }

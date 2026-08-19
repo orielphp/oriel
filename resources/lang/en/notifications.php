@@ -16,4 +16,10 @@ return [
     // asking too often, and only waiting fixes that.
     'expired' => 'Your session has expired. Reload the page and try again.',
     'throttled' => 'Too many requests. Wait a moment and try again.',
+    // ADR-0068 adds the fourth: a 403 is the application looking at who is asking
+    // and refusing. It was inside `fatal` (and therefore silent) until a surface
+    // existed that produces one on purpose, which the non-navigating save's
+    // per-record authorization check does. A refusal needs saying because nothing
+    // else on the page says it: the value simply goes back to what it was.
+    'forbidden' => 'You are not allowed to make that change.',
 ];
