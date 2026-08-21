@@ -1,0 +1,123 @@
+{
+    "type": "table",
+    "props": {
+        "id": "members",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name",
+                "sortable": true,
+                "searchable": true
+            },
+            {
+                "key": "role",
+                "label": "Role",
+                "sortable": true,
+                "toggleable": true
+            },
+            {
+                "key": "team",
+                "label": "Team",
+                "toggleable": true
+            }
+        ],
+        "search": {
+            "enabled": true
+        },
+        "savedViews": {
+            "items": [
+                {
+                    "key": "admins-first",
+                    "label": "Admins first"
+                },
+                {
+                    "key": "core-only",
+                    "label": "Core team only",
+                    "shared": true
+                },
+                {
+                    "key": "my-default",
+                    "label": "My workspace",
+                    "default": true,
+                    "columns": {
+                        "order": [
+                            "name",
+                            "role",
+                            "team"
+                        ],
+                        "hidden": [
+                            "team"
+                        ]
+                    }
+                }
+            ],
+            "save": {
+                "url": "/saved-views"
+            },
+            "delete": {
+                "url": "/saved-views/{key}"
+            }
+        },
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Ada Lovelace",
+                "role": "Admin",
+                "team": "Core"
+            },
+            {
+                "_key": "2",
+                "name": "Grace Hopper",
+                "role": "Member",
+                "team": "Core"
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 2,
+            "lastPage": 1,
+            "pageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "perPageAll": "All",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "search": "Search",
+            "filteredEmptyHeading": "No records match",
+            "filteredEmptyDescription": "No records match your search or filters. Reset them to see every record.",
+            "filteredEmptyReset": "Reset",
+            "savedViews": "Views",
+            "savedViewsClear": "Clear view",
+            "savedViewShared": "Shared",
+            "savedViewDefault": "Default",
+            "savedViewModified": "Modified",
+            "savedViewUnresolved": "Parts of \":label\" no longer apply and were skipped: :families.",
+            "savedViewUnknown": "The view \":key\" no longer exists, so nothing was applied.",
+            "savedViewFamilySort": "sorting",
+            "savedViewFamilyGroup": "grouping",
+            "savedViewFamilySearch": "search",
+            "savedViewFamilyColumnSearch": "column search",
+            "savedViewFamilyFilter": "filters",
+            "savedViewFamilyPerPage": "page size",
+            "savedViewsSave": "Save current view",
+            "savedViewsSaveHeading": "Save this view",
+            "savedViewsSaveLabel": "Name",
+            "savedViewsSaveConfirm": "Save view",
+            "savedViewsSaveCancel": "Cancel",
+            "savedViewsSaveColumns": "Include my column layout",
+            "savedViewDelete": "Delete :label",
+            "columnManager": "Columns",
+            "columnManagerReset": "Reset to default",
+            "toggleColumn": "Toggle :label"
+        }
+    }
+}
