@@ -1,12 +1,12 @@
 # Oriel vs Filament v5: the short version
 
-A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 245 rows.
+A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 246 rows.
 
 This page is a VIEW, never the record. `docs/filament-parity.md` stays the source of truth: it holds the per row Filament and Oriel cells, the dates, the corrections and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any number on this page disagrees with the rows it summarises, or if a domain is added there and not here. That guard exists because this inventory has already produced three rotted summaries, each true when written and never re derived: a headline calling global search absent, one claiming every v5 field type had a counterpart, and one saying the layout domain was down to container queries alone. The security audit produced a fourth in its own remediation ladder. Every one of them was a hand-written summary line about counts, which is exactly what this page is.
 
-Written 2026-08-18 against 242 rows (the hidden()/visible() column row was filed the same day, after this page was first written), and re-derived 2026-08-19 against 243 after the sixth election's opening corrections split the bundled `Livewire::make()`/`View::make()` row in two and moved client-side JS expressions from `missing` to `rejected`, then against 245 the same day when ADR-0068 added the non-navigating form save and its authorization boundary as two `oriel-only` rows. Filament claims are grounded at v5.7.6 (monorepo `filamentphp/filament`, `e220b31`).
+Written 2026-08-18 against 242 rows (the hidden()/visible() column row was filed the same day, after this page was first written), and re-derived 2026-08-19 against 243 after the sixth election's opening corrections split the bundled `Livewire::make()`/`View::make()` row in two and moved client-side JS expressions from `missing` to `rejected`, then against 245 the same day when ADR-0068 added the non-navigating form save and its authorization boundary as two `oriel-only` rows, and against 246 on 2026-08-21 when ADR-0069 added saved views as one `oriel-only` row (the session-persistence row stayed `rejected` with its REASON replaced rather than its status, so it moves no count). Filament claims are grounded at v5.7.6 (monorepo `filamentphp/filament`, `e220b31`).
 
-_245 rows: 131 full, 25 partial, 44 missing, 28 rejected, 17 oriel-only._
+_246 rows: 131 full, 25 partial, 44 missing, 28 rejected, 18 oriel-only._
 
 ## How to read the numbers
 
@@ -38,13 +38,15 @@ _40 rows: 22 full, 4 partial, 10 missing, 2 rejected, 2 oriel-only._
 
 ## Tables: query (filters, sort, search, pagination)
 
-_31 rows: 16 full, 3 partial, 7 missing, 2 rejected, 3 oriel-only._
+_32 rows: 16 full, 3 partial, 7 missing, 2 rejected, 4 oriel-only._
 
 **Whole.** All four of v5's filter families including the QueryBuilder, deferred by default Apply, filter forms in all nine placements, sort with composite defaults and expression ordering, global search, per column search with term splitting, and pagination.
 
 **Gap.** Grouping, filter form layout and record reordering are `partial`. Absent: disabling pagination wholesale, pagination modes and extreme links, async and live loading, search chrome and persistence, filter chrome and indicators, filter query seams, and custom constraint authoring.
 
-**Refused.** Grouping inside columns layout mode, and persisting filters, search, sort and page in the session.
+**Refused.** Grouping inside columns layout mode, and persisting filters, search, sort and page in the session. That second refusal's REASON changed on 2026-08-21 (ADR-0069 D5) while its status did not: the demand is now served by a named saved view, which resolves to a URL and can be marked the reader's default, so what stays refused is only the automatic write on every state change.
+
+**Past Filament.** Saved views. v5 core has no named, reusable table configuration at all, and its session persistence never tells a reader when a persisted value has stopped applying; Oriel's drift contract does.
 
 ## Tables: actions and selection
 
