@@ -65,6 +65,7 @@ use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Wizard;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
+use Oriel\Oriel\Schema\Configurations\SavedView;
 use Oriel\Oriel\Schema\Entries\CodeEntry;
 use Oriel\Oriel\Schema\Entries\ColorEntry;
 use Oriel\Oriel\Schema\Entries\IconEntry;
@@ -864,6 +865,7 @@ function fixtureBuilders(): array
                 ['_key' => '1', 'email_verified_at' => 'Jul 1, 2026', 'createdAt' => 'Jul 1, 2026', 'is-admin' => 'Yes'],
             ]),
         'nodes/table-interactive.json' => fn (): Component => interactiveMembersTable(),
+        'nodes/table-saved-views.json' => fn (): Component => savedViewsMembersTable(),
         'nodes/table-filters.json' => fn (): Component => filteredMembersTable(),
         'nodes/table-filter-schema.json' => fn (): Component => parityFilterSchemaTable(),
         'nodes/table-filters-placement.json' => fn (): Component => parityPlacedFiltersTable(),
@@ -1563,6 +1565,43 @@ function membersTable(): Table
  * records-based so it needs no request and serializes deterministically. Search
  * carries only its enabled flag, since a records source never reads a request.
  */
+/**
+ * ADR-0069: the saved views surface. A records() table, so the fixture stays
+ * deterministic and free of an HTTP context (ADR-0011 D2), which also means it
+ * shows the PICKER's shape rather than an applied view: `items`, the two
+ * endpoints, and the D3 column payload on the one view that opts into it.
+ *
+ * The stored parameters are deliberately absent from the wire. They never leave
+ * the server, because a view is applied as `?view=<key>` and expanded there.
+ */
+function savedViewsMembersTable(): Table
+{
+    return Table::make('members')
+        ->columns([
+            TextColumn::make('name')->label('Name')->sortable()->searchable(),
+            TextColumn::make('role')->label('Role')->sortable()->toggleable(),
+            TextColumn::make('team')->label('Team')->toggleable(),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'Admin', 'team' => 'Core'],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'Member', 'team' => 'Core'],
+        ])
+        ->savedViews([
+            SavedView::make('admins-first', 'Admins first')
+                ->parameters(['sort' => '-role']),
+            SavedView::make('core-only', 'Core team only')
+                ->shared()
+                ->parameters(['search' => 'Core']),
+            SavedView::make('my-default', 'My workspace')
+                ->default()
+                ->parameters(['sort' => 'name'])
+                ->columns(['name', 'role', 'team'], ['team']),
+        ])
+        ->saveViewUsing('/saved-views')
+        ->deleteViewUsing('/saved-views/{key}')
+        ->authorizeSavedViewsUsing(fn (): bool => true);
+}
+
 function interactiveMembersTable(): Table
 {
     // ADR-0024 D7: the interactive members table also exercises column display

@@ -80,9 +80,37 @@ trait HasQueryStringIdentifier
      * client-supplied value and the ADR-0011 D3 boundary already drops anything
      * it cannot whitelist.
      *
+     * SAVED VIEWS EXPAND HERE (ADR-0069), which is why this docblock says "every
+     * request read in the table goes through here" and means it. A request naming
+     * a view, or naming no state at all where a default view exists, has that
+     * view's stored parameters SEEDED into the slice before any resolver sees it.
+     * Putting the expansion at the single read is what keeps render and
+     * resolution identical: the same expanded state serializes the page and
+     * resolves a bulk action's matching set (ADR-0022), so there is no second
+     * path and nothing to keep in step. `rawTableState()` below is the
+     * un-expanded slice, for the two questions that are ABOUT the difference.
+     *
      * @return array<string, mixed>
      */
     private function tableState(Request $request): array
+    {
+        return $this->expandSavedView($this->rawTableState($request));
+    }
+
+    /**
+     * This table's slice of the query string exactly as the request carried it,
+     * with no saved view expanded into it.
+     *
+     * Two callers, and both are asking about the difference between what the
+     * reader stated and what the view supplied: whether the reader has overridden
+     * a family the view sets (which makes the view "modified" rather than clean),
+     * and whether a family the view supplied failed to resolve (which is drift
+     * rather than an override). A third would be a smell, because everything else
+     * in the table wants the expanded state.
+     *
+     * @return array<string, mixed>
+     */
+    private function rawTableState(Request $request): array
     {
         if ($this->queryStringIdentifier === null) {
             return $request->query();

@@ -29,6 +29,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasQueryStringIdentifier;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordActions;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordKey;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordUrl;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasSavedViews;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasSelection;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasSummaries;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasToolbarActions;
@@ -36,6 +37,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\ReconcilesSelection;
 use Oriel\Oriel\Schema\Components\Table\Concerns\ResolvesRecordPaths;
 use Oriel\Oriel\Schema\Components\Table\Concerns\ResolvesSelection;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
+use Oriel\Oriel\Schema\Configurations\SavedView;
 use Oriel\Oriel\Schema\Filters\BaseFilter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
@@ -80,6 +82,7 @@ final class Table extends Component
     use HasRecordActions;
     use HasRecordKey;
     use HasRecordUrl;
+    use HasSavedViews;
     use HasSelection;
     use HasSummaries;
     use HasToolbarActions;
@@ -191,6 +194,7 @@ final class Table extends Component
 
         $this->assertSelectionSupportsBulkActions();
         $this->assertReorderIsComplete();
+        $this->assertSavedViewsAreComplete();
 
         $state = $this->records !== null
             ? $this->serializeRecords()
@@ -341,6 +345,16 @@ final class Table extends Component
         // toggle. assertReorderIsComplete() above has already refused half a
         // declaration, so reaching here with one is impossible.
         $props = [...$props, ...$this->reorderProps($this->tableState(request()))];
+
+        // Saved views (ADR-0069). The RAW request slice is passed beside the
+        // expanded one, because "which families did the reader override" and
+        // "which of the view's families drifted" are both questions about the
+        // difference between the two, and only tableState() knows the expanded
+        // side.
+        $props = [...$props, ...$this->savedViewProps(
+            $this->tableState(request()),
+            $this->rawTableState(request()),
+        )];
 
         // The survivors of the selection a bulk action just submitted (ADR-0026
         // D4, executed). Present only on the render that follows a handler
@@ -503,6 +517,39 @@ final class Table extends Component
 
         if ($this->recordActions !== []) {
             $translations['actions'] = $this->chrome('tables.actions');
+        }
+
+        // Saved views chrome (ADR-0069), gated on the feature so every table
+        // shipped before it stays byte identical. The family labels are a MAP
+        // rather than server-resolved display text, because the `unresolved` key
+        // beside them carries family KEYS: a machine-readable list is what a test
+        // can assert and what survives a translation, where a pre-rendered
+        // English sentence is neither.
+        if ($this->hasSavedViews()) {
+            $translations['savedViews'] = $this->chrome('tables.saved_views');
+            $translations['savedViewsClear'] = $this->chrome('tables.saved_views_clear');
+            $translations['savedViewShared'] = $this->chrome('tables.saved_views_shared');
+            $translations['savedViewDefault'] = $this->chrome('tables.saved_views_default');
+            $translations['savedViewModified'] = $this->chrome('tables.saved_views_modified');
+            $translations['savedViewUnresolved'] = $this->chrome('tables.saved_view_unresolved');
+            $translations['savedViewUnknown'] = $this->chrome('tables.saved_view_unknown');
+
+            foreach (SavedView::CAPTURED_PARAMETERS as $family) {
+                $translations['savedViewFamily'.str_replace('_', '', ucwords($family, '_'))] = $this->chrome("tables.saved_view_family_{$family}");
+            }
+
+            if ($this->savedViewsSave !== null) {
+                $translations['savedViewsSave'] = $this->chrome('tables.saved_views_save');
+                $translations['savedViewsSaveHeading'] = $this->chrome('tables.saved_views_save_heading');
+                $translations['savedViewsSaveLabel'] = $this->chrome('tables.saved_views_save_label');
+                $translations['savedViewsSaveConfirm'] = $this->chrome('tables.saved_views_save_confirm');
+                $translations['savedViewsSaveCancel'] = $this->chrome('tables.saved_views_save_cancel');
+                $translations['savedViewsSaveColumns'] = $this->chrome('tables.saved_views_save_columns');
+            }
+
+            if ($this->savedViewsDelete !== null) {
+                $translations['savedViewDelete'] = $this->chrome('tables.saved_views_delete');
+            }
         }
 
         // The footer summary chrome (ADR-0034 S4). The two headings are resolved
