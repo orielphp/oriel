@@ -23,11 +23,25 @@ use InvalidArgumentException;
  * `Filament\Tables\Table\Concerns\HasQueryStringIdentifier`. The ENCODING is
  * not v5's, and the divergence is deliberate rather than careless: v5 namespaces
  * exactly ONE key, the paginator's page name, by prefixing and ucfirst-ing it
- * (`postsRelationManagerPage`). Its sort, search, and filter state never reach
- * the URL at all, living as Livewire component properties that at most persist
- * to the session. Oriel puts all five families in the URL by doctrine (ADR-0011
- * D1), so there is no v5 shape to inherit for four of them, and inventing four
- * camelCase prefixes to match a scheme built for one key would buy nothing.
+ * (`postsRelationManagerPage`).
+ *
+ * CORRECTED 2026-08-21 (ADR-0069). This docblock previously said v5's sort,
+ * search and filter state "never reach the URL at all, living as Livewire
+ * component properties that at most persist to the session". That is FALSE, and
+ * it was false when written rather than decayed: `Resources/Pages/ListRecords.php`
+ * re-declares `reordering`, `filters`, `grouping`, `search`, `sort` and `tab` with
+ * `#[Url(as: ...)]` (lines 33-55), and `ManageRelatedRecords.php` does the same
+ * (54-76), both present at v5.5.1 and v5.6.7 as well as at v5.7.6.
+ *
+ * THE CONCLUSION SURVIVES, and the real reason is this: v5's identifier has
+ * exactly ONE consumer in the entire monorepo, the paginator's page name
+ * (`Concerns/CanPaginateRecords.php:91` via
+ * `getIdentifiedTableQueryStringPropertyNameFor()`), and it never needed more
+ * because only the ONE page-level component gets URL binding at all. A
+ * `RelationManager` gets none. So v5 has no shape to inherit for the other four
+ * families, and inventing four camelCase prefixes to match a scheme built for one
+ * key would still buy nothing. Oriel puts all five in the URL by doctrine
+ * (ADR-0011 D1) and namespaces all five, which is where the two genuinely differ.
  *
  * The encoding is therefore a nested bracket, `tasks[sort]=-due_at`, which
  * Laravel parses natively into a nested array. That is what lets the whole

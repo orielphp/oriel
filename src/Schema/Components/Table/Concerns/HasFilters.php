@@ -16,7 +16,16 @@ use Oriel\Oriel\Schema\Filters\SelectFilter;
  * The filter vocabulary (ADR-0012 D3, broadened by ADR-0030): the filter
  * collection, the registration guards, and the request resolution and query
  * application. Only a declared filter key carrying a per-type whitelisted
- * value is ever applied; everything else is ignored rather than thrown.
+ * value is ever applied.
+ *
+ * CORRECTED 2026-08-21 (ADR-0069): this said "everything else is ignored rather
+ * than thrown", and that is true of every filter type except ONE. A QueryBuilder
+ * filter's `parseTypedState()` throws `InvalidRuleTree`, a 422, on a rule naming a
+ * constraint, operator or option it does not recognise (ADR-0054 D2, deliberately
+ * stricter than v5), and `resolveFilters()` below has no catch. The distinction
+ * matters to anything that resolves state it did not receive from a live client:
+ * ADR-0069's view expansion has to contain that throw, because a stored rule tree
+ * for a since-removed constraint would otherwise 422 a page load.
  */
 trait HasFilters
 {

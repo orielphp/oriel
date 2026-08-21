@@ -68,6 +68,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Query builder](10-tables/09-query-builder.md)
 - [Record reordering](10-tables/10-record-reordering.md)
 - [Grouping records](10-tables/11-grouping.md)
+- [Saved views](10-tables/12-saved-views.md)
 
 ## Interaction
 
