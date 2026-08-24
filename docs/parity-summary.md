@@ -4,13 +4,13 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a VIEW, never the record. `docs/filament-parity.md` stays the source of truth: it holds the per row Filament and Oriel cells, the dates, the corrections and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any number on this page disagrees with the rows it summarises, or if a domain is added there and not here. That guard exists because this inventory has already produced three rotted summaries, each true when written and never re derived: a headline calling global search absent, one claiming every v5 field type had a counterpart, and one saying the layout domain was down to container queries alone. The security audit produced a fourth in its own remediation ladder. Every one of them was a hand-written summary line about counts, which is exactly what this page is.
 
-Written 2026-08-18 against 242 rows (the hidden()/visible() column row was filed the same day, after this page was first written), and re-derived 2026-08-19 against 243 after the sixth election's opening corrections split the bundled `Livewire::make()`/`View::make()` row in two and moved client-side JS expressions from `missing` to `rejected`, then against 245 the same day when ADR-0068 added the non-navigating form save and its authorization boundary as two `oriel-only` rows, and against 246 on 2026-08-21 when ADR-0069 added saved views as one `oriel-only` row (the session-persistence row stayed `rejected` with its REASON replaced rather than its status, so it moves no count). Filament claims are grounded at v5.7.6 (monorepo `filamentphp/filament`, `e220b31`).
+Written 2026-08-18 against 242 rows (the hidden()/visible() column row was filed the same day, after this page was first written), and re-derived 2026-08-19 against 243 after the sixth election's opening corrections split the bundled `Livewire::make()`/`View::make()` row in two and moved client-side JS expressions from `missing` to `rejected`, then against 245 the same day when ADR-0068 added the non-navigating form save and its authorization boundary as two `oriel-only` rows, and against 246 on 2026-08-21 when ADR-0069 added saved views as one `oriel-only` row (the session-persistence row stayed `rejected` with its REASON replaced rather than its status, so it moves no count). Re-derived again on 2026-08-24: ADR-0070 shipped the lazy half of the widget lazy-loading row as deferred regions, which moves that row from `missing` to `partial` and adds no row, so the total is unchanged at 246. Filament claims are grounded at v5.7.6 (monorepo `filamentphp/filament`, `e220b31`).
 
-_246 rows: 131 full, 25 partial, 44 missing, 28 rejected, 18 oriel-only._
+_246 rows: 131 full, 26 partial, 43 missing, 28 rejected, 18 oriel-only._
 
 ## How to read the numbers
 
-`full` and `oriel-only` are coverage (148 rows, 60%). `partial` and `missing` are pre 1.0 work, because the bar the maintainer holds for 1.0 is feature completeness against Filament v5 rather than a defensible subset. `rejected` is different in kind: 28 decisions NOT to build, each stating its reason in its own row, and they are not 1.0 debt.
+`full` and `oriel-only` are coverage (149 rows, 61%). `partial` and `missing` are pre 1.0 work, because the bar the maintainer holds for 1.0 is feature completeness against Filament v5 rather than a defensible subset. `rejected` is different in kind: 28 decisions NOT to build, each stating its reason in its own row, and they are not 1.0 debt.
 
 A `rejected` row is a decision, not a wall. Which of those decisions are revisitable, and which rest on a seam that is genuinely Filament's rather than Oriel's, is the subject of [the rejection re-examination](parity-reexamination.md).
 
@@ -100,11 +100,11 @@ _17 rows: 10 full, 0 partial, 2 missing, 1 rejected, 4 oriel-only._
 
 ## Pages and panels
 
-_23 rows: 7 full, 4 partial, 4 missing, 7 rejected, 1 oriel-only._
+_23 rows: 7 full, 5 partial, 3 missing, 7 rejected, 1 oriel-only._
 
-**Whole.** The Page primitive, Resources building List/Create/View/Edit from one class, RelationManagers with pivot data and the associate family, global search as a manifest plus a controller, widgets as two node types over composition, and per region partial reloads.
+**Whole.** The Page primitive, Resources building List/Create/View/Edit from one class, RelationManagers with pivot data and the associate family, global search as a manifest plus a controller, widgets as two node types over composition, and per region partial reloads, which since 2026-08-24 can also be deferred off the first paint on either of two triggers.
 
-**Gap.** Resources, the view page, RelationManagers and global search chrome are all `partial`. Absent: nested resources, resource page widgets, soft delete resource support, and widget lazy loading with chart chrome.
+**Gap.** Resources, the view page, RelationManagers and global search chrome are all `partial`, and widget lazy loading joined them there rather than being closed outright: its lazy half shipped as deferred regions and its chart chrome half (`collapsible()`, the chart empty state, and custom Chart.js plugin registration) did not. Absent: nested resources, resource page widgets, and soft delete resource support.
 
 **Refused.** The largest refusal cluster in the document, seven rows: the Panel builder, navigation, the user menu and plugins, multi tenancy, framework owned authorization, global search result actions, and the Blade page escape hatch.
 

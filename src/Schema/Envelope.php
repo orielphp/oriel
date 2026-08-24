@@ -7,7 +7,9 @@ namespace Oriel\Oriel\Schema;
 use Illuminate\Contracts\Support\Arrayable;
 use JsonSerializable;
 use LogicException;
+use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Concerns\WalksSerializedNodes;
+use Oriel\Oriel\Schema\Enums\DeferTrigger;
 
 /**
  * The ADR-0002 page payload: a protocol version and the root node of the
@@ -23,15 +25,21 @@ final readonly class Envelope implements Arrayable, JsonSerializable
 
     /**
      * @param  list<string>  $regions  The region names the surrounding page declares (ADR-0039).
+     * @param  array<string, DeferTrigger>  $deferred  Which of those the page defers, and under which trigger (ADR-0070).
      */
-    private function __construct(private Component $schema, private array $regions = []) {}
+    private function __construct(
+        private Component $schema,
+        private array $regions = [],
+        private array $deferred = [],
+    ) {}
 
     /**
      * @param  list<string>  $regions
+     * @param  array<string, DeferTrigger>  $deferred
      */
-    public static function make(Component $schema, array $regions = []): self
+    public static function make(Component $schema, array $regions = [], array $deferred = []): self
     {
-        return new self($schema, $regions);
+        return new self($schema, $regions, $deferred);
     }
 
     /**
@@ -44,11 +52,131 @@ final readonly class Envelope implements Arrayable, JsonSerializable
         self::guardTableIdentities($schema);
         self::guardRegionPlacement($schema, $this->regions);
         self::guardPollPlacement($schema);
+        self::guardSkeletonPlacement($schema, $this->deferred);
 
         return [
             'protocol' => self::PROTOCOL,
-            'schema' => $schema,
+            'schema' => self::withDeferredRegions($schema, $this->deferred),
         ];
+    }
+
+    /**
+     * Stamps each deferred region's placeholder with the trigger the page
+     * declared (ADR-0070 D3).
+     *
+     * DERIVED rather than authored, which is the whole reason the marker is
+     * trustworthy: the deferral is declared once, in `Page::regions()`, and this
+     * writes what that declaration says onto the node the renderer reads. There
+     * is no second place for an author to disagree with themselves, so unlike
+     * the region NAME this needs no cross-guard in either direction.
+     *
+     * Pure: it returns a new tree rather than writing through a reference, so a
+     * caller holding the un-stamped nodes still holds them.
+     *
+     * @param  array<string, mixed>  $node
+     * @param  array<string, DeferTrigger>  $deferred
+     * @return array<string, mixed>
+     */
+    private static function withDeferredRegions(array $node, array $deferred): array
+    {
+        if ($deferred === []) {
+            return $node;
+        }
+
+        $props = is_array($node['props'] ?? null) ? $node['props'] : [];
+        $name = $props['name'] ?? null;
+
+        if (($node['type'] ?? null) === 'region' && is_string($name) && isset($deferred[$name])) {
+            $node['props'] = [...$props, Region::DEFERRED_PROP => $deferred[$name]->value];
+        }
+
+        foreach (['children', 'slots'] as $key) {
+            if (! is_array($node[$key] ?? null)) {
+                continue;
+            }
+
+            $node[$key] = self::mapNodeBranch($node[$key], $key === 'slots', $deferred);
+        }
+
+        return $node;
+    }
+
+    /**
+     * One branch of the stamping walk: `children` is a list of nodes, `slots` is
+     * a map of name to such a list. Split out so the recursion above reads as
+     * one rule rather than two near-identical loops.
+     *
+     * @param  array<mixed>  $branch
+     * @param  array<string, DeferTrigger>  $deferred
+     * @return array<mixed>
+     */
+    private static function mapNodeBranch(array $branch, bool $isSlotMap, array $deferred): array
+    {
+        $mapped = [];
+
+        foreach ($branch as $key => $value) {
+            $mapped[$key] = match (true) {
+                ! is_array($value) => $value,
+                $isSlotMap => self::mapNodeBranch($value, false, $deferred),
+                default => self::withDeferredRegions(self::asNodeMap($value), $deferred),
+            };
+        }
+
+        return $mapped;
+    }
+
+    /**
+     * Re-keys a serialized child as the string-keyed map ADR-0002 says it is.
+     *
+     * `is_array()` narrows only to `array<mixed, mixed>`, so level 9 cannot see
+     * that a node's keys are strings, and the two things it forbids as remedies
+     * (an inline `@var` override, a cast) would both be assertions rather than
+     * checks. This does the narrowing for real instead, which is the same answer
+     * `WalksSerializedNodes::childNodes()` reached for the same reason.
+     *
+     * @param  array<mixed>  $value
+     * @return array<string, mixed>
+     */
+    private static function asNodeMap(array $value): array
+    {
+        $node = [];
+
+        foreach ($value as $key => $item) {
+            $node[(string) $key] = $item;
+        }
+
+        return $node;
+    }
+
+    /**
+     * A skeleton on a region the page does not defer paints nothing, ever,
+     * because the content it would stand in for arrives with the first paint
+     * (ADR-0070 D3).
+     *
+     * Refused rather than ignored. An accepted setting that does nothing is the
+     * inert control this project declines to reproduce from v5 and declines to
+     * introduce on its own, and the two calls arrive in different files, so
+     * serialization is the first point that sees both.
+     *
+     * @param  array<string, mixed>  $schema
+     * @param  array<string, DeferTrigger>  $deferred
+     */
+    private static function guardSkeletonPlacement(array $schema, array $deferred): void
+    {
+        foreach (self::propsOfType($schema, 'region') as $props) {
+            $name = $props['name'] ?? null;
+
+            if (! array_key_exists(Region::SKELETON_PROP, $props) || ! is_string($name)) {
+                continue;
+            }
+
+            if (! isset($deferred[$name])) {
+                throw new LogicException(sprintf(
+                    'The "%s" region declares skeleton() but the page does not defer it, so the skeleton would never paint. Wrap its factory in DeferredRegion::make() in regions(), or drop the skeleton.',
+                    $name,
+                ));
+            }
+        }
     }
 
     /**

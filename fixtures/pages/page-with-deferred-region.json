@@ -1,0 +1,69 @@
+{
+    "protocol": 1,
+    "schema": {
+        "type": "stack",
+        "props": {
+            "gap": 6
+        },
+        "children": [
+            {
+                "type": "heading",
+                "props": {
+                    "level": 1,
+                    "content": "Dashboard"
+                }
+            },
+            {
+                "type": "section",
+                "props": {
+                    "heading": "Live"
+                },
+                "children": [
+                    {
+                        "type": "region",
+                        "props": {
+                            "name": "live",
+                            "skeleton": {
+                                "height": "12rem",
+                                "lines": 3
+                            },
+                            "deferred": "load"
+                        }
+                    }
+                ]
+            },
+            {
+                "type": "section",
+                "props": {
+                    "heading": "Below the fold"
+                },
+                "children": [
+                    {
+                        "type": "region",
+                        "props": {
+                            "name": "cards",
+                            "skeleton": {
+                                "lines": 2
+                            },
+                            "deferred": "visible"
+                        }
+                    }
+                ]
+            },
+            {
+                "type": "section",
+                "props": {
+                    "heading": "Notes"
+                },
+                "children": [
+                    {
+                        "type": "region",
+                        "props": {
+                            "name": "notes"
+                        }
+                    }
+                ]
+            }
+        ]
+    }
+}
