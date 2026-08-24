@@ -15,7 +15,9 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Concerns\WalksSerializedNodes;
+use Oriel\Oriel\Schema\Enums\DeferTrigger;
 use Oriel\Oriel\Schema\Envelope;
+use Oriel\Oriel\Schema\Support\DeferredRegion;
 use Oriel\Oriel\Schema\Support\FormState;
 use RuntimeException;
 
@@ -157,6 +159,7 @@ abstract class Page
         return Envelope::make(
             Stack::make()->gap(6)->schema($content),
             array_keys($this->regions()),
+            $this->deferredRegionTriggers(),
         );
     }
 
@@ -291,7 +294,14 @@ abstract class Page
      * page would be rebuilt on every region reload, which is the cost this
      * exists to avoid.
      *
-     * @return array<string, callable(): array<Component>>
+     * A value is either a plain factory, which resolves with the page's first
+     * paint exactly as it did before ADR-0070, or a `DeferredRegion` wrapping
+     * one, which does not. The deferral is declared HERE rather than on the
+     * placeholder for the reason `DeferredRegion` records: `regionProps()` runs
+     * on every request before Inertia filters anything, so reading the answer
+     * off `content()` would rebuild the page on every region partial.
+     *
+     * @return array<string, (callable(): array<Component>)|DeferredRegion>
      */
     protected function regions(): array
     {
@@ -318,13 +328,70 @@ abstract class Page
 
         $props = [];
 
-        foreach (array_keys($regions) as $name) {
+        foreach ($regions as $name => $declaration) {
             Region::assertValidName($name);
 
-            $props[$name] = fn (): array => $this->regionNodes($name);
+            $resolve = fn (): array => $this->regionNodes($name);
+
+            $props[$name] = match (true) {
+                // Not deferred, and byte-identical to what this emitted before
+                // ADR-0070: an ordinary closure leaf that Inertia's partial
+                // filter skips per key.
+                ! $declaration instanceof DeferredRegion => $resolve,
+
+                // Load triggered. `Inertia::defer()` keeps the key out of the
+                // first response and never invokes the closure for it
+                // (`PropsResolver::resolveProps()` continues before
+                // `resolveValue()`), which IS the feature: none of this
+                // region's queries run on the page's first paint. The client
+                // then replays the group's paths through an ordinary partial.
+                //
+                // `rescue: true` per D2/D4a: a region that throws is reported
+                // and dropped, and its path is named in the page payload's
+                // `rescuedProps`, which `<Deferred>`'s rescue slot reads. Left
+                // false, one expensive region failing would cover a page that
+                // had already painted with Inertia's error dialog.
+                $declaration->trigger() === DeferTrigger::Load => Inertia::defer(
+                    $resolve,
+                    $declaration->groupFor($name),
+                    rescue: true,
+                ),
+
+                // Visible triggered. `Inertia::optional()` is the only prop type
+                // that stays out of the first response WITHOUT advertising
+                // itself, which is what this mode needs: Inertia's own client
+                // must not fetch it, because the renderer's observer decides
+                // when. It is not `Rescuable` (verified: `OptionalProp
+                // implements IgnoreFirstLoad, Onceable`), so this mode's failure
+                // posture differs from the one above and the docs say so
+                // (D4a, elected against recommendation).
+                default => Inertia::optional($resolve),
+            };
         }
 
         return [self::REGIONS_PROP => $props];
+    }
+
+    /**
+     * The trigger each declared region defers under, keyed by name, for the
+     * placeholders to be stamped with (ADR-0070 D3).
+     *
+     * Empty for every page written before this record, which is what keeps the
+     * marker off every existing fixture.
+     *
+     * @return array<string, DeferTrigger>
+     */
+    private function deferredRegionTriggers(): array
+    {
+        $triggers = [];
+
+        foreach ($this->regions() as $name => $declaration) {
+            if ($declaration instanceof DeferredRegion) {
+                $triggers[$name] = $declaration->trigger();
+            }
+        }
+
+        return $triggers;
     }
 
     /**
@@ -336,11 +403,16 @@ abstract class Page
      */
     private function regionNodes(string $name): array
     {
-        $factory = $this->regions()[$name] ?? throw new RuntimeException(sprintf(
+        $declaration = $this->regions()[$name] ?? throw new RuntimeException(sprintf(
             '%s has no region named "%s".',
             static::class,
             $name,
         ));
+
+        // One resolution path whichever way the region was declared: a deferred
+        // region is the same content behind the same visibility rules, arriving
+        // on a second request rather than the first (ADR-0070 D2).
+        $factory = $declaration instanceof DeferredRegion ? $declaration->factory() : $declaration;
 
         // Deliberately widened from the declared array<Component>: the value
         // comes from author code, so the element check below is a real runtime
@@ -349,7 +421,7 @@ abstract class Page
         /** @var array<mixed> $components */
         $components = $factory();
 
-        $nodes = [];
+        $checked = [];
 
         foreach ($components as $component) {
             if (! $component instanceof Component) {
@@ -360,6 +432,28 @@ abstract class Page
                 ));
             }
 
+            $checked[] = $component;
+        }
+
+        // A region's forms are wired for reactivity exactly as content()'s are.
+        //
+        // FOUND BY EXECUTION (ADR-0070 D5), and PRE-EXISTING rather than
+        // introduced by deferral: this call was only ever made from envelope(),
+        // over content(), so a reactive form placed inside ANY region — eager or
+        // deferred — reached its first `$get()` unwired and threw "This closure
+        // reads or writes form state, which needs a reactive form". Confirmed
+        // against an eager region before it was attributed here. It survived
+        // since ADR-0048 because no demo had ever put a reactive form in a
+        // region, which is the coverage-asymmetry pattern rather than a subtle
+        // bug.
+        //
+        // Placed after the element check so it is handed real components, and
+        // before serialization because wiring is what serialization reads.
+        $this->prepareReactiveForms($checked);
+
+        $nodes = [];
+
+        foreach ($checked as $component) {
             if ($component->isVisible()) {
                 $nodes[] = $component->toNode();
             }

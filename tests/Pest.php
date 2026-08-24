@@ -174,3 +174,26 @@ function inertiaRequest(string $uri = '/', array $query = []): Request
 {
     return Request::create($uri, 'GET', $query, server: ['HTTP_X_INERTIA' => 'true']);
 }
+
+/**
+ * A partial-reload request. The component header must match the component being
+ * rendered or inertia-laravel treats the request as a full visit and ignores the
+ * scoping entirely (PropsResolver sets isPartial by comparing the two), which is
+ * exactly the mistake that would make a laziness assertion pass for free.
+ *
+ * Lives here rather than in PageRegionTest.php for the reason invokePage() does,
+ * and it moved here when ADR-0070 made it a second file's helper too: Pest loads
+ * test files independently, so a copy in each file is a redeclare under the
+ * parallel runner and a single copy in one file is undefined in the other.
+ *
+ * @param  list<string>  $only
+ * @param  array<string, mixed>  $query
+ */
+function regionPartialRequest(array $only, array $query = [], string $component = 'OrielPage', string $uri = '/'): Request
+{
+    return Request::create($uri, 'GET', $query, server: [
+        'HTTP_X_INERTIA' => 'true',
+        'HTTP_X_INERTIA_PARTIAL_DATA' => implode(',', $only),
+        'HTTP_X_INERTIA_PARTIAL_COMPONENT' => $component,
+    ]);
+}

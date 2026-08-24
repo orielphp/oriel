@@ -10,10 +10,14 @@ use Oriel\Oriel\Effects\Effect;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Envelope;
 
 /** The query-backed model behind the namespaced-state assertion below. */
@@ -30,24 +34,6 @@ class RegionTask extends Model
 // are the two that cost money if they are wrong: that a page declaring no region
 // serializes exactly as it did before this record (the additivity proof), and
 // that a region-scoped partial resolves ONLY the requested region (the saving).
-
-/**
- * A partial-reload request. The component header must match the component being
- * rendered or inertia-laravel treats the request as a full visit and ignores the
- * scoping entirely (PropsResolver sets isPartial by comparing the two), which is
- * exactly the mistake that would make a laziness assertion pass for free.
- *
- * @param  list<string>  $only
- * @param  array<string, mixed>  $query
- */
-function regionPartialRequest(array $only, array $query = [], string $component = 'OrielPage', string $uri = '/'): Request
-{
-    return Request::create($uri, 'GET', $query, server: [
-        'HTTP_X_INERTIA' => 'true',
-        'HTTP_X_INERTIA_PARTIAL_DATA' => implode(',', $only),
-        'HTTP_X_INERTIA_PARTIAL_COMPONENT' => $component,
-    ]);
-}
 
 /**
  * A records()-backed table carrying its own query string identity, which is what
@@ -500,4 +486,85 @@ it('builds a refresh effect naming its region', function (): void {
 it('refuses a refresh effect naming a malformed region', function (): void {
     expect(fn () => Effect::refresh('Tasks Region'))
         ->toThrow(InvalidArgumentException::class, 'must be kebab-case');
+});
+
+// ---------------------------------------------------------------------------
+// Reactive forms inside a region (defect found by ADR-0070 D5, pre-existing)
+// ---------------------------------------------------------------------------
+
+/**
+ * A page whose ONLY form lives in a region, and whose form is reactive.
+ *
+ * Routed through `Page::route()` and driven over real HTTP rather than through
+ * `invokePage()`, for the reason ADR-0048's own route-twin guard gives: the
+ * re-evaluation endpoint has to EXIST, and a hand-built Request has no routes to
+ * resolve against. The region here is EAGER on purpose, because the defect this
+ * covers was never about deferral.
+ */
+class ReactiveRegionPage extends Page
+{
+    protected function content(): array
+    {
+        return [Region::make('billing')];
+    }
+
+    protected function regions(): array
+    {
+        return [
+            'billing' => fn (): array => [
+                Form::make('/checkout')->schema([
+                    Select::make('plan')
+                        ->options(['monthly' => 'Monthly', 'annual' => 'Annual'])
+                        ->default('monthly')
+                        ->live(),
+                    TextInput::make('purchase_order')
+                        ->visible(fn (Get $get): bool => $get('plan') === 'annual'),
+                ]),
+            ],
+        ];
+    }
+}
+
+it('wires a region\'s forms for reactivity, exactly as it wires the page\'s own', function (): void {
+    // THE OBSERVED PROPERTY (rule 11): the region did not render AT ALL, because
+    // resolving its form's first `$get()` threw. So this asserts that the region
+    // resolves and that the condition actually decided something, never merely
+    // that some reactive-looking prop is present.
+    //
+    // PRE-EXISTING and unrelated to deferral: `prepareReactiveForms()` was only
+    // ever called from `envelope()` over `content()`, so region content bypassed
+    // it whether the region was deferred or not. Confirmed against an eager
+    // region before it was attributed to ADR-0070, and this test is that eager
+    // region. It survived since ADR-0048 because no demo had ever put a reactive
+    // form inside a region.
+    Page::route('reactive-region', ReactiveRegionPage::class);
+
+    $nodes = $this
+        ->get('/reactive-region', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])
+        ->assertOk()
+        ->json('props.regions.billing');
+
+    // The conditional field is hidden at the default, and the form advertises
+    // the endpoint its re-evaluation posts to.
+    expect(array_column(array_column($nodes[0]['children'], 'props'), 'name'))->toBe(['plan'])
+        ->and($nodes[0]['props']['reactive'])->toContain(Page::REACTIVE_SEGMENT);
+});
+
+it('reveals a region form\'s conditional field once its state says so', function (): void {
+    // The positive control the suppression above needs, and the half that proves
+    // the wiring is LIVE rather than merely present: the same schema, the same
+    // region, and the only thing that changed is the posted state. Without it,
+    // "purchase_order is absent" passes just as happily on a field that is
+    // broken rather than conditional.
+    Page::route('reactive-region', ReactiveRegionPage::class);
+
+    $nodes = $this
+        ->post('/reactive-region/'.Page::REACTIVE_SEGMENT, [
+            Page::REACTIVE_KEY => ['state' => ['plan' => 'annual'], 'updated' => 'plan'],
+        ], ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])
+        ->assertOk()
+        ->json('props.regions.billing');
+
+    expect(array_column(array_column($nodes[0]['children'], 'props'), 'name'))
+        ->toBe(['plan', 'purchase_order']);
 });

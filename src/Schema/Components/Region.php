@@ -34,6 +34,16 @@ final class Region extends Component
     private const string NAME_PATTERN = '/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/';
 
     /**
+     * The skeleton hint, authored here. Its sibling `deferred` marker is NOT
+     * authored: it is stamped onto this node at serialization from the page's
+     * `regions()` declaration, so the two cannot drift (ADR-0070 D3).
+     */
+    public const string SKELETON_PROP = 'skeleton';
+
+    /** The derived trigger marker, absent unless the page defers this region. */
+    public const string DEFERRED_PROP = 'deferred';
+
+    /**
      * Validates a region name wherever one is written: on a placeholder here,
      * and on a declaration key in `Page::regions()`. One source of truth, so a
      * name that is legal to declare is always legal to place.
@@ -67,6 +77,50 @@ final class Region extends Component
         $region->configure();
 
         return $region;
+    }
+
+    /**
+     * A bounded hint about what the region's own space looks like while its
+     * content is in flight (ADR-0070 D3).
+     *
+     * TWO members and no more, because both references converged on the same
+     * answer independently. Filament v5's `CanBeLazy` offers exactly one author
+     * hint, `protected ?string $placeholderHeight`, rendered as an empty pulsing
+     * block of that height defaulting to `8rem`
+     * (`packages/support/resources/views/components/loading-section.blade.php`,
+     * v5.7.6 `e220b31`); it has no fluent setter at all. The live consumer's own
+     * placeholder is a fixed 62px grey box with no props
+     * (`Card.vue:133-140`). The line count is the one addition, and it is
+     * not new vocabulary either: `OrielTable` already draws a shimmer of bars
+     * for its own loading state, and its comment states the posture this
+     * inherits — the skeleton is a hint about SHAPE, not a promise about what
+     * lands.
+     *
+     * An author-authored placeholder subtree was refused rather than omitted: it
+     * doubles a deferred region's schema and makes the loading state a second
+     * thing to keep in step with the content, and neither reference asks for it.
+     *
+     * Refused on a region the page does not defer, at serialization, where the
+     * declaration and the placeholder are both in view (`Envelope`). An accepted
+     * setting that paints nothing is the inert control this project declines to
+     * ship in its own code as much as in v5's.
+     */
+    public function skeleton(?string $height = null, ?int $lines = null): static
+    {
+        if ($height !== null && trim($height) === '') {
+            throw new InvalidArgumentException('A region skeleton height must be a CSS length such as "12rem"; pass null to take the renderer default.');
+        }
+
+        if ($lines !== null && $lines < 1) {
+            throw new InvalidArgumentException(sprintf('A region skeleton must draw at least one line; %d was given.', $lines));
+        }
+
+        $skeleton = array_filter(
+            ['height' => $height, 'lines' => $lines],
+            static fn (mixed $value): bool => $value !== null,
+        );
+
+        return $skeleton === [] ? $this : $this->prop(self::SKELETON_PROP, $skeleton);
     }
 
     /**

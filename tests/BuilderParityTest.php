@@ -75,6 +75,7 @@ use Oriel\Oriel\Schema\Entries\RepeatableEntry;
 use Oriel\Oriel\Schema\Entries\RepeatableEntry\TableColumn;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Enums\Alignment;
+use Oriel\Oriel\Schema\Enums\DeferTrigger;
 use Oriel\Oriel\Schema\Enums\FiltersLayout;
 use Oriel\Oriel\Schema\Enums\HeaderActionsPosition;
 use Oriel\Oriel\Schema\Enums\IconPosition;
@@ -1223,6 +1224,41 @@ function fixtureBuilders(): array
                     ]),
                 ]),
             ['tasks'],
+        ),
+
+        // ADR-0070: the deferred region's wire contract, which is the elected
+        // protocol touch and the reason this fixture exists at all. The
+        // PROTOCOL SCHEMA does not move for it: `props` is an open object with
+        // no per-type enumeration, so the contract lives here rather than in
+        // `protocol/oriel-protocol.schema.json`.
+        //
+        // Three placeholders, one per state of the three-valued marker, so the
+        // canonical minimisation is pinned by the same artifact as the two
+        // positive cases: `load`, `visible`, and an eager region that carries
+        // nothing at all.
+        //
+        // The `deferred` marker is DERIVED rather than authored, which is why
+        // the trigger map is passed to Envelope::make() the way Page passes it:
+        // drop an entry from that map and the matching placeholder loses its
+        // marker, and drop the whole map and the skeleton guard refuses the
+        // build outright.
+        'pages/page-with-deferred-region.json' => fn (): Envelope => Envelope::make(
+            Stack::make()
+                ->gap(6)
+                ->schema([
+                    Heading::make('Dashboard')->level(1),
+                    Section::make('Live')->schema([
+                        Region::make('live')->skeleton(height: '12rem', lines: 3),
+                    ]),
+                    Section::make('Below the fold')->schema([
+                        Region::make('cards')->skeleton(lines: 2),
+                    ]),
+                    Section::make('Notes')->schema([
+                        Region::make('notes'),
+                    ]),
+                ]),
+            ['live', 'cards', 'notes'],
+            ['live' => DeferTrigger::Load, 'cards' => DeferTrigger::Visible],
         ),
 
         // ADR-0059. The composition finding made concrete: a dashboard is an

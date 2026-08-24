@@ -75,6 +75,22 @@ class OrielServiceProvider extends PackageServiceProvider
             'toasts' => [
                 'container' => trans('oriel::notifications.container'),
             ],
+            // A deferred region's three states (ADR-0070 D3). Shared rather than
+            // node-owned, which is a deliberate departure from ADR-0014 and rests
+            // on the `modals` bag two lines up being the same shape of thing:
+            // host chrome for a surface that fetches and can fail, identical on
+            // every instance. Putting it on the node instead would have added a
+            // bag to EVERY region node including the ones nobody defers, which
+            // breaks ADR-0039's byte-identical additivity proof outright, and a
+            // dashboard of six deferred cards would carry six copies of three
+            // strings. Riding always() also matters here rather than being
+            // incidental: a region's failure state is reached ON a partial, and a
+            // filtered-out bag would leave it with nothing to say.
+            'regions' => [
+                'loading' => trans('oriel::regions.loading'),
+                'failed' => trans('oriel::regions.failed'),
+                'retry' => trans('oriel::regions.retry'),
+            ],
             // The Part B non-visit failure vocabulary, shared once and read by
             // all three non-visit calls rather than restated per surface.
             'errors' => [
