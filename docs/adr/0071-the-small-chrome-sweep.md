@@ -205,6 +205,16 @@ Raised at the checkpoint rather than inherited, because a measurement changed th
 
 **A silent `defineProps` omission, caught by a probe rather than by a type error.** `maxSelectableRecords` was added to the selection composable's own prop interface and not to `OrielTable.vue`'s `defineProps`, and `useOrielSelection(props, ...)` reads the component's RESOLVED props. Vue exposes only what `defineProps` names, so the cap arrived as `undefined` however faithfully the wire carried it, `vue-tsc` was silent because the composable's interface made it optional, and the client cap did nothing while every server test passed.
 
+### Two more defects, found by the visual pass rather than by any test
+
+Both are in the leading actions cell, both were invisible to every assertion that had been written, and both are the reason rule 3(b) is not a formality.
+
+**`text-align` on the cell is inert against the flex row inside it.** The cell's class changed from `text-right` to `text-left` and the buttons did not move a pixel, because `OrielTableRowActions` is a `flex justify-end` container. The justification belongs there, not on the `<td>`.
+
+**A cell that declares no width takes its share of the table's leftover track.** Measured on the playground's labels table, a leading actions cell was 355px wide, so its right-aligned buttons sat hard against the first data column with a ~220px hole behind them, reading as a floating column rather than as the row's controls. Trailing, the identical slack is invisible: it sits BEFORE buttons that end at the table's edge and looks like padding. A leading cell therefore shrinks to its content (`w-0 whitespace-nowrap`), and the freed width goes to the data — measured again afterwards at 151px with the buttons 8px from the checkbox and the two data columns 61px and 144px wider.
+
+Scoped to the leading case deliberately. Shrinking a trailing actions cell too is arguably better everywhere, and it would repaint every table in every consumer that has row actions, which is not this member's decision to take.
+
 ### Divergences recorded
 
 - **The cap explains itself.** v5's capped checkbox is bare (D1).
@@ -213,6 +223,7 @@ Raised at the checkpoint rather than inherited, because a measurement changed th
 - **`ReorderTrigger` rather than `Action`**, forced by the missing icon surface and agreeing with D1's own verdict.
 - **`paginated(false)` drops the six pagination strings**, where v5 has no notion of conditional chrome strings.
 - **The reorder toggle's icon swaps by state**, which v5 does and Oriel did not.
+- **A leading actions cell hugs the start edge and shrinks to its content.** v5's markup is position-identical and its alignment comes from a separate `recordActionsAlignment()` this bundle did not build, defaulting to End — a default chosen for the only position it ever applied to, so this applies the same intent per position rather than contradicting a decision v5 took.
 
 ### Consequences
 
