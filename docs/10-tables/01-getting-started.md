@@ -291,6 +291,30 @@ It is not in the default list, so it appears only where you write it, and that i
 
 With `'all'` selected there is only ever one page, so the numbered pager and the previous and next controls have nothing to draw and disappear. The per page selector stays, which is how a reader gets back out. The two summary rows collapse onto each other too: a page summary over every row and a total summary over every row are the same number, correctly.
 
+### Switching pagination off entirely
+
+`paginated(false)` removes the pagination bar and serves every matching row on one page. It is the right call for a table whose size you control, such as a pivot list or a settings table: a pager, a page size selector and a "showing 1 to 3 of 3" summary are three controls that can never do anything.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('labels')
+    ->columns([
+        TextColumn::make('name')->label('Name'),
+    ])
+    ->paginated(false)
+    ->records([
+        ['name' => 'Backend'],
+    ])
+```
+
+The whole bar goes as one unit. There is no way to keep the per page selector without the pager, which is Filament's shape too. It takes a closure, so the decision can be a request-time one.
+
+Two things to know. The choice is not the same as `'all'`: `'all'` is a page SIZE a reader picks and can pick their way back out of, while this removes the choice from the table. And there is a quirk in Filament's own signature that is ported rather than dropped: `paginated()` also accepts an array, which forwards to `paginationPageOptions()` and switches pagination back ON. So `paginated(false)->paginated([25, 50])` paginates. Write the two calls separately if you mean both things.
+
+Summaries behave correctly without being told: an unpaginated table has one page, so the page summary row and the total summary row would be the same number, and only the total row is emitted.
+
 ## Classing a row by what is in it
 
 `recordClasses()` puts classes on a row, decided per record.

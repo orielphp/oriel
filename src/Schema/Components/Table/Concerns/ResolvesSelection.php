@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
 use Illuminate\Http\Request;
+use LogicException;
 
 /**
  * Turning a request's selection envelope into keys (ADR-0050 D1).
@@ -65,13 +66,45 @@ trait ResolvesSelection
         $withinFilters = $this->deselectsAllRecordsWhenFiltered();
 
         if ($this->selectionMode($request) === 'all') {
-            return array_values(array_diff(
+            return $this->withinSelectionCap(array_values(array_diff(
                 $withinFilters ? $this->matchingKeys($request) : $this->selectableKeys($request),
                 $this->envelopeKeys($request, 'deselected'),
+            )));
+        }
+
+        return $this->withinSelectionCap(
+            $this->survivingKeys($this->envelopeKeys($request, 'records'), $request, $withinFilters),
+        );
+    }
+
+    /**
+     * The first of the cap's TWO server-side enforcement sites (ADR-0071's
+     * `maxSelectableRecords()`, built by that record's amendment). This is the
+     * resolved-list path, so it refuses rather than truncating, which is v5's own
+     * choice on its equivalent path (`Concerns/HasBulkActions.php:263-265`,
+     * v5.7.6, a `LogicException` naming both counts).
+     *
+     * TRUNCATING HERE WOULD BE WORSE THAN REFUSING, and that is why the
+     * divergence on the OTHER site does not extend to this one: a truncated list
+     * silently acts on an arbitrary subset of the reader's selection, chosen by
+     * key order, and reports success. The second site is `filteredQuery()`.
+     *
+     * @param  list<string>  $keys
+     * @return list<string>
+     */
+    private function withinSelectionCap(array $keys): array
+    {
+        $cap = $this->getMaxSelectableRecords();
+
+        if ($cap !== null && count($keys) > $cap) {
+            throw new LogicException(sprintf(
+                'This selection resolves to %d records and the table caps it at %d (maxSelectableRecords). The client refuses the click that would exceed the cap, so a request that gets here bypassed it.',
+                count($keys),
+                $cap,
             ));
         }
 
-        return $this->survivingKeys($this->envelopeKeys($request, 'records'), $request, $withinFilters);
+        return $keys;
     }
 
     /**

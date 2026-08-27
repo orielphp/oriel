@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
+use Oriel\Oriel\Schema\Columns\Summarizers\Count;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
@@ -173,4 +174,137 @@ it('keeps ONE pagination shape across both sources, so a static table carries th
         ->toNode()['props'];
 
     expect($props['pagination']['extremeLinks'])->toBeTrue();
+});
+
+// ---------------------------------------------------------------------------
+// ADR-0071 D2's `paginated(false)` (built by the ADR-0071 amendment). The wire
+// answer is to OMIT the pagination block, and every pin below is therefore an
+// ABSENCE with the positive control that produces it beside it.
+// ---------------------------------------------------------------------------
+
+it('omits the whole pagination block when the table paginates nothing', function () {
+    $off = Table::make('rows')
+        ->query(PagedRow::query())
+        ->columns([TextColumn::make('name')])
+        ->paginated(false)
+        ->toNode()['props'];
+
+    // The positive control: the same table, one call different. Without it,
+    // "no pagination key" would pass just as happily on a serializer that had
+    // stopped emitting the block for everyone.
+    $on = Table::make('rows')
+        ->query(PagedRow::query())
+        ->columns([TextColumn::make('name')])
+        ->toNode()['props'];
+
+    expect($off)->not->toHaveKey('pagination')
+        ->and($off['rows'])->toHaveCount(5)
+        ->and($on)->toHaveKey('pagination')
+        ->and($on['pagination']['total'])->toBe(5);
+});
+
+it('omits it on the records() source too, so both sources keep ONE shape here as well', function () {
+    $off = Table::make('rows')
+        ->columns([TextColumn::make('name')])
+        ->paginated(false)
+        ->records([['_key' => '1', 'name' => 'Ada'], ['_key' => '2', 'name' => 'Grace']])
+        ->toNode()['props'];
+
+    expect($off)->not->toHaveKey('pagination')
+        ->and($off['rows'])->toHaveCount(2);
+});
+
+it('drops the six strings that describe a bar there is no longer any bar to draw', function () {
+    $off = Table::make('rows')->query(PagedRow::query())->columns([TextColumn::make('name')])
+        ->paginated(false)->toNode()['props'];
+    $on = Table::make('rows')->query(PagedRow::query())->columns([TextColumn::make('name')])
+        ->toNode()['props'];
+
+    foreach (['perPage', 'perPageAll', 'paginationPrevious', 'paginationNext', 'paginationMore', 'paginationSummary'] as $key) {
+        expect($on['translations'])->toHaveKey($key);
+        expect($off['translations'] ?? [])->not->toHaveKey($key);
+    }
+});
+
+it('ignores the page a reader claims, because there is no page to clamp', function () {
+    app()->instance('request', Request::create('/rows', 'GET', ['page' => 3, 'per_page' => 2]));
+
+    $props = Table::make('rows')
+        ->query(PagedRow::query())
+        ->paginationPageOptions([2])
+        ->columns([TextColumn::make('name')])
+        ->paginated(false)
+        ->toNode()['props'];
+
+    // Every row, not page three of two, and no block echoing a page back.
+    expect($props['rows'])->toHaveCount(5)
+        ->and($props)->not->toHaveKey('pagination');
+});
+
+it('can never be disabled by the ARRAY form, which is v5s own quirk ported rather than dropped', function () {
+    // v5 forwards an array to paginationPageOptions() and then hard-sets the
+    // condition true (`Table/Concerns/CanPaginateRecords.php:62-72`, v5.7.6),
+    // so this call is a page-size declaration wearing paginated()'s name and it
+    // RE-ENABLES a table that had switched pagination off.
+    $props = Table::make('rows')
+        ->query(PagedRow::query())
+        ->columns([TextColumn::make('name')])
+        ->paginated(false)
+        ->paginated([5, 10])
+        ->toNode()['props'];
+
+    expect($props)->toHaveKey('pagination')
+        ->and($props['pagination']['pageOptions'])->toBe([5, 10]);
+});
+
+it('resolves a closure, so the decision can be a request-time one', function () {
+    $props = Table::make('rows')
+        ->query(PagedRow::query())
+        ->columns([TextColumn::make('name')])
+        ->paginated(fn (): bool => false)
+        ->toNode()['props'];
+
+    expect($props)->not->toHaveKey('pagination');
+});
+
+// The three interplay cells ADR-0071 D2 MEASURED rather than assumed, now
+// pinned. Two were unaffected and one was the real branch.
+
+it('leaves selection and its count language untouched, which was the measured answer', function () {
+    $props = Table::make('rows')
+        ->query(PagedRow::query())
+        ->columns([TextColumn::make('name')])
+        ->selectable()
+        ->paginated(false)
+        ->toNode()['props'];
+
+    expect($props['selectable'])->toBeTrue()
+        ->and($props['translations']['selectAllMatching'])->toBe('Select all :total')
+        ->and($props['translations']['allSelected'])->toBe('All :total selected')
+        ->and($props['translations']['selectPage'])->toBe('Select all on this page');
+});
+
+it('drops the PAGE summary row and re-heads the survivor as the total, the one real branch', function () {
+    $off = Table::make('rows')
+        ->query(PagedRow::query())
+        ->paginationPageOptions([2])
+        ->defaultPaginationPageOption(2)
+        ->columns([TextColumn::make('name'), TextColumn::make('id')->summarize(Count::make())])
+        ->paginated(false)
+        ->toNode()['props'];
+
+    // The positive control, and it is the whole point of this pin: the SAME
+    // table paginated at two carries both rows, page first.
+    $on = Table::make('rows')
+        ->query(PagedRow::query())
+        ->paginationPageOptions([2])
+        ->defaultPaginationPageOption(2)
+        ->columns([TextColumn::make('name'), TextColumn::make('id')->summarize(Count::make())])
+        ->toNode()['props'];
+
+    expect($on['summaries'])->toHaveCount(2)
+        ->and($on['summaries'][0]['heading'])->toBe('This page')
+        ->and($on['summaries'][1]['heading'])->toBe('Total')
+        ->and($off['summaries'])->toHaveCount(1)
+        ->and($off['summaries'][0]['heading'])->toBe('Total');
 });

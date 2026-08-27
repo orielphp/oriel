@@ -46,6 +46,43 @@ trait CanPaginateRecords
 
     private bool|Closure $hasExtremePaginationLinks = false;
 
+    private bool|Closure $isPaginated = true;
+
+    /**
+     * Whether the table paginates at all (v5's `paginated()`, ADR-0071 D2). The
+     * whole bar goes as ONE unit, which is v5's shape too: its view derives
+     * `$hasPagination` from the runtime TYPE of the record set
+     * (`resources/views/index.blade.php:138`, v5.7.6), so the per-page selector
+     * and the page links appear and disappear together and there is no way to
+     * keep one without the other.
+     *
+     * THE ARRAY FORM CAN NEVER DISABLE, and that is a port rather than an
+     * accident: v5 forwards an array to `paginationPageOptions()` and then hard
+     * sets the condition true (`Table/Concerns/CanPaginateRecords.php:62-72`),
+     * so `paginated([10, 25])` is a page-size declaration wearing this method's
+     * name and re-enables a table that had switched pagination off. The whole
+     * signature is ported rather than half of it, and the quirk is documented
+     * with the feature instead of being quietly dropped.
+     *
+     * @param  bool|array<int|string>|Closure  $condition
+     */
+    public function paginated(bool|array|Closure $condition = true): static
+    {
+        if (is_array($condition)) {
+            $this->paginationPageOptions($condition);
+            $condition = true;
+        }
+
+        $this->isPaginated = $condition;
+
+        return $this;
+    }
+
+    public function isPaginated(): bool
+    {
+        return (bool) $this->evaluate($this->isPaginated);
+    }
+
     /**
      * The page sizes a reader may choose (v5's `paginationPageOptions()`). The
      * string `'all'` is a legal member and means every matching row; it is NOT
@@ -104,8 +141,8 @@ trait CanPaginateRecords
     // concern owns the DECLARATION (`paginationPageOptions()` and
     // `defaultPaginationPageOption()`); the spine owns what it does with a
     // reader's claim (moved back 2026-08-18). This list named a third,
-    // `paginated()`, which does not exist anywhere in `src/`: disabling
-    // pagination wholesale is the `missing` parity row ADR-0055 D3 held out of
-    // scope, so the comment was promising a seam no election has built
-    // (corrected 2026-08-19).
+    // `paginated()`, which did not exist anywhere in `src/` until ADR-0071's
+    // amendment shipped it above; the clamps still live on the spine, and
+    // `isPaginated()` is what decides whether the spine reaches them at all
+    // (corrected 2026-08-19, and again 2026-08-27 when the seam was built).
 }

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
 use Closure;
+use InvalidArgumentException;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Enums\RecordActionsPosition;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
@@ -21,6 +23,112 @@ trait HasRecordActions
 
     /** @var (Closure(Action): mixed)|null */
     private ?Closure $modifyUngroupedRecordActionsUsing = null;
+
+    private RecordActionsPosition|Closure|null $recordActionsPosition = null;
+
+    /**
+     * Where the row's actions sit (v5's `recordActionsPosition()`, ADR-0071's
+     * elected four cases built by that record's amendment). A string is accepted
+     * because v5's own `recordActions(..., $position)` accepts one, so ported
+     * code keeps working.
+     *
+     * `after-cells` is REFUSED BY NAME rather than left out of the enum, because
+     * an author who wrote it asked for something specific and "unrecognised
+     * value" would not tell them why they cannot have it. The enum's docblock
+     * carries the measurement: it is byte-identical to `after-columns` unless the
+     * unelected `RecordCheckboxPosition` moves the checkbox, and Oriel's
+     * selection cell is always leading.
+     */
+    public function recordActionsPosition(RecordActionsPosition|string|Closure|null $position): static
+    {
+        if (is_string($position)) {
+            if ($position === RecordActionsPosition::REFUSED_AFTER_CELLS) {
+                throw new InvalidArgumentException(sprintf(
+                    'The record actions position "%s" is not offered: it differs from "%s" only when the checkbox moves to the trailing edge, which needs Filament\'s separate RecordCheckboxPosition, and Oriel\'s selection cell is always leading. Setting it would select a case that silently equals another one.',
+                    RecordActionsPosition::REFUSED_AFTER_CELLS,
+                    RecordActionsPosition::AfterColumns->value,
+                ));
+            }
+
+            $resolved = RecordActionsPosition::tryFrom($position);
+
+            if ($resolved === null) {
+                throw new InvalidArgumentException(sprintf(
+                    'The record actions position "%s" is not one of %s.',
+                    $position,
+                    implode(', ', array_map(static fn (RecordActionsPosition $case): string => $case->value, RecordActionsPosition::cases())),
+                ));
+            }
+
+            $position = $resolved;
+        }
+
+        $this->recordActionsPosition = $position;
+
+        return $this;
+    }
+
+    /**
+     * The resolved position, defaulting the way v5's getter does: by RENDER MODE
+     * rather than to a constant (`Table/Concerns/HasRecordActions.php:112-125`,
+     * v5.7.6). A classic table trails its actions; a columns-layout row puts them
+     * after the content, which is what Oriel's layout row already did before this
+     * setter existed.
+     */
+    public function getRecordActionsPosition(): RecordActionsPosition
+    {
+        $position = $this->evaluate($this->recordActionsPosition);
+
+        if ($position instanceof RecordActionsPosition) {
+            return $position;
+        }
+
+        return $this->defaultRecordActionsPosition();
+    }
+
+    /** The position this table would resolve to with nothing declared. */
+    private function defaultRecordActionsPosition(): RecordActionsPosition
+    {
+        return $this->hasColumnsLayout()
+            ? RecordActionsPosition::AfterContent
+            : RecordActionsPosition::AfterColumns;
+    }
+
+    /**
+     * Refused rather than silently coerced, which is the treatment this mode
+     * already gives `striped()`, `toggleable()` and `fixed()`. v5 accepts any
+     * case in any mode and renders the nearest thing, so a call that cannot be
+     * honoured there says nothing at all.
+     *
+     * Run at serialization as well as being reachable from the setter, because
+     * `columns()` may be called after `recordActionsPosition()` and the mode is
+     * not known until both have been.
+     */
+    private function guardRecordActionsPosition(): void
+    {
+        $declared = $this->evaluate($this->recordActionsPosition);
+
+        if (! $declared instanceof RecordActionsPosition) {
+            return;
+        }
+
+        if ($this->hasColumnsLayout() && $declared->needsTableCells()) {
+            throw new InvalidArgumentException(sprintf(
+                'This table declares layout columns and asks for record actions at "%s": columns-layout mode renders no table cells, so there is no cell edge to put them on. Use "%s" or "%s", which both mean something in this mode.',
+                $declared->value,
+                RecordActionsPosition::BeforeColumns->value,
+                RecordActionsPosition::AfterContent->value,
+            ));
+        }
+
+        if (! $this->hasColumnsLayout() && $declared === RecordActionsPosition::AfterContent) {
+            throw new InvalidArgumentException(sprintf(
+                'This table asks for record actions at "%s", which is the columns-layout position: a classic table row has cells rather than a content flow to sit after. Use "%s" for the trailing cell.',
+                RecordActionsPosition::AfterContent->value,
+                RecordActionsPosition::AfterColumns->value,
+            ));
+        }
+    }
 
     /**
      * The per row actions (ADR-0012 D4), following Filament's v5 recordActions

@@ -105,6 +105,28 @@ Each step is announced to a screen reader: which row was lifted, what row it mov
 
 Nothing is saved until a row is dropped, so a reader can walk a row across ten positions and it costs one request. Cancelling saves nothing at all.
 
+## Renaming the toggle
+
+The mode toggle reads Reorder rows and swaps to Done reordering. `reorderRecordsTriggerAction()` replaces the label, the icon, or both, and the closure runs once per state so the two answers are written where they can be read together.
+
+```php
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Configurations\ReorderTrigger;
+
+Table::make('tasks')
+    ->reorderRecordsTriggerAction(
+        fn (ReorderTrigger $trigger, bool $isReordering): ReorderTrigger => $isReordering
+            ? $trigger->label('Save this order')->icon('circle-check')
+            : $trigger->label('Rearrange tasks')->icon('chevrons-up-down'),
+    )
+```
+
+Return the trigger you were given, modified. A trigger carries a label and an icon and nothing else, so there is nothing else to set; returning anything but the trigger is refused with a message saying so, and returning `null` means no customisation.
+
+The icon is a name from the [icon registry](../08-theming.md), and the defaults are `arrow-up-down` while the mode is off and `check` while it is on.
+
+Filament passes an `Action` to its equivalent closure, and Oriel deliberately does not. Its toggle is a real toggle button carrying `aria-pressed`, which Filament's icon button has nowhere in its rendering chain, so turning it into an action would lose the state announcement; and Oriel's `Action` has no icon surface, so half of what this method sets could not travel on one anyway.
+
 ## What happens to the rest of the table
 
 | While reordering | Behaviour |

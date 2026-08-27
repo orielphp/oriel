@@ -7,6 +7,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Enums\RecordActionsPosition;
 
 /**
  * ADR-0071's table-level row chrome: striping, the append form of the column
@@ -254,4 +255,112 @@ it('refuses a resolved value that is not a class list, rather than writing "Arra
 
 it('accepts an integer, since Laravel numbers a class list happily', function () {
     expect(classesOf(classedTable()->recordClasses(fn (): array => ['ok'])))->toBe(['ok', 'ok']);
+});
+
+// ---- recordActionsPosition() (ADR-0071's four cases, built by the amendment) ----
+
+function positionedTable(): Table
+{
+    return Table::make('members')
+        ->columns([TextColumn::make('name')->label('Name')])
+        ->recordActions([Action::make('Edit')->url('/members/{key}/edit')])
+        ->records([['_key' => '1', 'name' => 'Ada']]);
+}
+
+it('omits the position on a classic table, because after-columns is the mode default', function () {
+    expect(rowChromeProps(positionedTable()))->not->toHaveKey('recordActionsPosition');
+});
+
+it('emits it for each of the three positions a classic table can honour', function () {
+    foreach (['before-cells', 'before-columns', 'after-columns'] as $case) {
+        $props = rowChromeProps(positionedTable()->recordActionsPosition($case));
+
+        // after-columns is the default, so its absence IS its emission.
+        $case === 'after-columns'
+            ? expect($props)->not->toHaveKey('recordActionsPosition')
+            : expect($props['recordActionsPosition'])->toBe($case);
+    }
+});
+
+it('accepts the enum as well as the string, since v5s own setter takes both shapes', function () {
+    $props = rowChromeProps(positionedTable()->recordActionsPosition(RecordActionsPosition::BeforeCells));
+
+    expect($props['recordActionsPosition'])->toBe('before-cells');
+});
+
+it('resolves a closure, exactly as v5s position parameter does', function () {
+    $props = rowChromeProps(positionedTable()->recordActionsPosition(fn (): RecordActionsPosition => RecordActionsPosition::BeforeColumns));
+
+    expect($props['recordActionsPosition'])->toBe('before-columns');
+});
+
+it('refuses after-cells BY NAME, and says why it is not on offer', function () {
+    expect(fn () => positionedTable()->recordActionsPosition('after-cells'))
+        ->toThrow(InvalidArgumentException::class, 'differs from "after-columns" only when the checkbox moves to the trailing edge');
+});
+
+it('refuses a value that is not a case at all, listing the four that are', function () {
+    expect(fn () => positionedTable()->recordActionsPosition('beside-cells'))
+        ->toThrow(InvalidArgumentException::class, 'is not one of before-cells, before-columns, after-columns, after-content');
+});
+
+it('omits the position entirely on a table with no record actions to place', function () {
+    // The positive control for every pin above is positionedTable() itself. A
+    // table with nowhere to put actions must not carry a placement for them.
+    $props = rowChromeProps(rowChromeTable()->recordActionsPosition('before-cells'));
+
+    expect($props)->not->toHaveKey('recordActionsPosition')
+        ->and($props)->not->toHaveKey('recordActions');
+});
+
+// The mode split, which is v5's own: its getter derives the default from the
+// render mode rather than from a constant, and Oriel refuses a case its mode
+// cannot honour where v5 accepts it and draws the nearest thing.
+
+function layoutPositionedTable(): Table
+{
+    return Table::make('members')
+        ->columns([Stack::make([TextColumn::make('name')->label('Name')])])
+        ->recordActions([Action::make('Edit')->url('/members/{key}/edit')])
+        ->records([['_key' => '1', 'name' => 'Ada']]);
+}
+
+it('defaults a columns-layout table to after-content, and omits that too', function () {
+    $props = rowChromeProps(layoutPositionedTable());
+
+    expect($props)->not->toHaveKey('recordActionsPosition')
+        ->and(layoutPositionedTable()->getRecordActionsPosition())->toBe(RecordActionsPosition::AfterContent);
+});
+
+it('emits before-columns in columns-layout mode, the one case that means something there', function () {
+    $props = rowChromeProps(layoutPositionedTable()->recordActionsPosition('before-columns'));
+
+    expect($props['recordActionsPosition'])->toBe('before-columns');
+});
+
+it('refuses a cell position in columns-layout mode, where there are no cells', function () {
+    expect(fn () => layoutPositionedTable()->recordActionsPosition('before-cells')->toNode())
+        ->toThrow(InvalidArgumentException::class, 'columns-layout mode renders no table cells');
+
+    expect(fn () => layoutPositionedTable()->recordActionsPosition('after-columns')->toNode())
+        ->toThrow(InvalidArgumentException::class, 'columns-layout mode renders no table cells');
+});
+
+it('refuses after-content on a classic table, where there is no content flow to follow', function () {
+    expect(fn () => positionedTable()->recordActionsPosition('after-content')->toNode())
+        ->toThrow(InvalidArgumentException::class, 'which is the columns-layout position');
+});
+
+it('runs the mode guard at SERIALIZATION, so the call order cannot slip past it', function () {
+    // columns() may be called after recordActionsPosition(), so the mode is not
+    // known when the setter runs. This is the striped() precedent: its guard is
+    // re-run in resolveProps() for the same reason.
+    $table = Table::make('members')
+        ->recordActionsPosition('before-cells')
+        ->columns([Stack::make([TextColumn::make('name')->label('Name')])])
+        ->recordActions([Action::make('Edit')->url('/members/{key}/edit')])
+        ->records([['_key' => '1', 'name' => 'Ada']]);
+
+    expect(fn () => $table->toNode())
+        ->toThrow(InvalidArgumentException::class, 'columns-layout mode renders no table cells');
 });

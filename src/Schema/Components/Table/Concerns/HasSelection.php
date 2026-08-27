@@ -38,6 +38,36 @@ trait HasSelection
 
     private bool|Closure $selectsCurrentPageOnly = false;
 
+    private int|Closure|null $maxSelectableRecords = null;
+
+    /**
+     * The most records a reader may have selected at once (v5's
+     * `maxSelectableRecords()`, ADR-0071's elected member built by that record's
+     * amendment). It bounds ADR-0022's `mode: 'all'`, which was unbounded by
+     * design until now.
+     *
+     * v5 ENFORCES IT ON THE SERVER AS WELL AS THE CLIENT, which is the
+     * load-bearing finding rather than a detail: its client disables the
+     * checkbox (`resources/js/components/table.js:269-289`) and its server
+     * throws on the resolved-collection path and applies a `limit()` on the
+     * builder path (`Concerns/HasBulkActions.php:263-265` and `:308-310`, plus a
+     * third mirror at `:345-347` for the pivot branch, v5.7.6). A cap enforced
+     * only in the browser is not a cap.
+     */
+    public function maxSelectableRecords(int|Closure|null $count): static
+    {
+        $this->maxSelectableRecords = $count;
+
+        return $this;
+    }
+
+    public function getMaxSelectableRecords(): ?int
+    {
+        $resolved = $this->evaluate($this->maxSelectableRecords);
+
+        return is_int($resolved) ? $resolved : null;
+    }
+
     /**
      * Enable the checkbox column without a bulk action, so a plain toolbar
      * Action carrying accessSelectedRecords() has a selection to dispatch
@@ -155,6 +185,16 @@ trait HasSelection
 
         if ($this->isSelectionEnabled() && $this->selectsCurrentPageOnly()) {
             $props['selectCurrentPageOnly'] = true;
+        }
+
+        // The cap (ADR-0071). Gated on selection being enabled, because a cap on
+        // a table with no checkboxes bounds nothing, and emitted as the integer
+        // rather than as a flag: the client needs the NUMBER to decide which
+        // click to refuse and what to say about it.
+        $cap = $this->isSelectionEnabled() ? $this->getMaxSelectableRecords() : null;
+
+        if ($cap !== null) {
+            $props['maxSelectableRecords'] = $cap;
         }
 
         return $props;
