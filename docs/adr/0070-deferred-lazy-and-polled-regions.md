@@ -153,8 +153,8 @@ The mutation seam is the defer lifecycle itself, named in advance: remove the `I
 
 ## Filed, not built
 
-- **A terminal stop for a poll** (`stopPollingWhen`), S. Both surviving Force consumers lack one and both want one. It needs a new wire channel, which this bundle was not going to add on top of the protocol touch.
-- **A success side poll ramp**, S. Needs a change detection rule over an opaque node payload.
+- **A terminal stop for a poll** (`stopPollingWhen`), S. Both surviving Force consumers lack one and both want one. It needs a new wire channel, which this bundle was not going to add on top of the protocol touch. **CORRECTED 2026-08-27 (ADR-0071 amendment): it needs no new wire channel, and the capability already ships end to end.** `pollProps()` omits the prop whenever the Closure resolves to a non-string, and both widget consumers pass a reactive computed off that prop into a watcher that routes undefined into `detach()`. Both halves were executed rather than read, and a reverted probe drove the transition with a positive control. What is missing is one renderer test and one sentence of documentation, so the size is XS. See `0071-the-small-chrome-sweep.md`, amendment 2026-08-27.
+- **A success side poll ramp**, S. Needs a change detection rule over an opaque node payload. **Promoted into the central pool 2026-08-27** (`README.md`, "Filed, not built"), after the seventh election's slate check reported it absent by searching for a name this record never used; its three candidate change-detection rules are recorded there and its size is worth re-deriving before it is elected.
 - **`wire:poll.visible`**, still filed from ADR-0059, and now joined by the viewport family this record shipped half of.
 - **Renaming `pollingInterval()` to v5's `poll()`**, breaking, unelected.
 
