@@ -131,12 +131,14 @@ A cost worth stating for consumers: a class named only in PHP is invisible to a 
 
 ## Filed, not built
 
-- **`paginated(false)`, S.** Wire answer elected (omit the prop), interplay measured, two renderer sites named.
-- **`RecordActionsPosition`, S/M.** Four cases elected, the fifth refused by name.
-- **`maxSelectableRecords()`, S/M.** Seam named, and the place to exceed v5 named with it.
-- **Editable-column lifecycle hooks, M.** Shape elected: both hooks, via a `completeEdit()` twin.
-- **`reorderRecordsTriggerAction()`, S.** Shape elected: label and icon per state, refusing anything else by name.
-- **A terminal stop for a poll, XS/S.** Elected in, descoped as the ladder's first rung. Its filed cost was wrong (no new wire channel), its filed name has no v5 equivalent, and its consumer count is one rather than two.
+**FIVE OF THE SIX ARE NOW BUILT** (2026-08-27, the amendment at the end of this record). The entries are kept with their original sizing, because what they were sized at and what they cost is the useful comparison; only the ONE still open is work.
+
+- **`paginated(false)`, S. BUILT.** Wire answer elected (omit the prop), interplay measured, two renderer sites named — and one of those two turned out to need no touch, while the measured interplay cell was wrong about Oriel.
+- **`RecordActionsPosition`, S/M. BUILT.** Four cases elected, the fifth refused by name. Held at its size; `AfterContent` turned out to be v5's columns-layout default rather than an authorable position.
+- **`maxSelectableRecords()`, S/M. BUILT** at the M the seventh election re-derived it to. Seam named, and the place to exceed v5 named with it; the second seam and a v5 defect came with it.
+- **Editable-column lifecycle hooks, M. STILL OPEN, and the only member of this record that is.** Shape elected: both hooks, via a `completeEdit()` twin. It is the seventh election's item 3 and closes bundle 4 outright.
+- **`reorderRecordsTriggerAction()`, S. BUILT.** Shape elected: label and icon per state, refusing anything else by name. Held at its size; its carrier could not be v5's `Action`, which has no icon surface.
+- **A terminal stop for a poll, XS/S. BUILT at XS.** Elected in, descoped as the ladder's first rung, then shipped by the seventh election's item 1 as one test and one sentence. Its filed cost was wrong (no new wire channel), its filed name has no v5 equivalent, and its consumer count is one rather than two. The named `stopPollingWhen()` setter stays refused.
 
 ## Amendment 2026-08-27 (the seventh election session): six sizes re-derived, two of this record's own counts corrected
 
