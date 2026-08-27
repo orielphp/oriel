@@ -401,7 +401,7 @@ Filament does none of this. Its `deselectRecordsAfterCompletion()` is a full res
 
 ## Authorizing individual records
 
-Filament has `authorizeIndividualRecords()`, which filters the selected records before your handler runs and reports the skipped ones. Oriel does not, and will not: that method lives inside Filament's action pipeline, the code that invokes the handler. Oriel's action is a URL to a route you own, and Oriel never calls your handler, so there is no seam for the framework to filter anything on. Write it where it belongs, in your own handler:
+Filament has `authorizeIndividualRecords()`, which filters the selected records before your handler runs and reports the skipped ones. Oriel does not, and the reason is narrower than it used to be stated here. It is not that Oriel can never invoke your code: since ADR-0068 a form's `authorizeSaveUsing()` closure is invoked server side at one named position on the non-navigating write, so the capability to run an author closure inside a boundary demonstrably exists. What is absent is a BULK pipeline, the per record loop over a selection, because a bulk action is a URL to a route you own and Oriel never fetches your records to loop over. Write it where it belongs, in your own handler:
 
 ```php
 $records = User::query()->whereKey($keys)->get();
@@ -419,6 +419,8 @@ Notification::make()
 
 That is the whole feature, in your code, where your policies already live.
 
+Filament reaches the same outcome one step earlier, and the mechanics are worth knowing if you are porting a handler across. `authorizeIndividualRecords()` is declared on `Action` itself and takes a Gate ability (a string or an enum) or a closure. The filter does not run as a pipeline step you can see: it runs while Filament resolves the arguments of your own `action()` closure, so naming a parameter `$records` or `$selectedRecords` is what triggers it. The consequence is that there is no way to opt out and still receive the selection, and the count of what was filtered is what Filament's automatic notification later reads to decide whether the action succeeded. When you write the loop yourself you own that arithmetic too, which is why the snippet above counts both sides before it raises anything.
+
 ## Processing a large selection
 
 Filament has `chunkSelectedRecords()`, which swaps the collection your handler receives for a lazy one. Oriel has no equivalent for the same reason: it never fetches your records, so it has nothing to hand you lazily. Chunk the query yourself, which is what `filteredQuery()` returns a builder for:
@@ -433,3 +435,7 @@ $query->when($deselected, fn ($query) => $query->whereKeyNot($deselected))
 ```
 
 On a table with a selectability predicate, resolve through `matchingKeys()` and chunk the keys instead, per the warning above.
+
+`chunkById()` and `lazyById()` are both Laravel builder methods and either will do here. Filament's own `chunkSelectedRecords($size = 100)` uses `lazyById()`, so if you are matching its behaviour exactly, reach for that one and iterate the resulting `LazyCollection`. The default chunk size on Filament's side is 100 rather than the 250 above, which is a taste rather than a rule.
+
+The `whereKeyNot()` above is not an invention either. Filament resolves an all-mode selection the same way, branching on its own tracking flag between `whereKeyNot($deselected)` and `whereKey($selected)`, which is the except-list shape ADR-0022 elected for Oriel independently.
