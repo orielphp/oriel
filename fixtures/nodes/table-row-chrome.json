@@ -1,0 +1,57 @@
+{
+    "type": "table",
+    "props": {
+        "id": "members",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name"
+            },
+            {
+                "key": "role",
+                "label": "Role"
+            }
+        ],
+        "striped": true,
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Ada Lovelace",
+                "role": "Owner"
+            },
+            {
+                "_key": "2",
+                "name": "Grace Hopper",
+                "role": "Admin"
+            },
+            {
+                "_key": "3",
+                "name": "Katherine Johnson",
+                "role": "Member"
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 3,
+            "lastPage": 1,
+            "pageOptions": [
+                10,
+                25,
+                50
+            ],
+            "extremeLinks": true
+        },
+        "emptyStateHeading": "No members yet",
+        "translations": {
+            "perPage": "Rows per page",
+            "perPageAll": "All",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "paginationFirst": "First page",
+            "paginationLast": "Last page"
+        }
+    }
+}

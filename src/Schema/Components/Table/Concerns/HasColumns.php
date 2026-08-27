@@ -45,11 +45,40 @@ trait HasColumns
      */
     public function columns(array $columns): static
     {
-        $this->columns = array_values($columns);
+        $this->columns = [];
         $this->hasColumnsLayout = false;
         $this->flatColumns = [];
 
-        foreach ($this->columns as $column) {
+        return $this->pushColumns($columns);
+    }
+
+    /**
+     * Append to the declared column set rather than replacing it (v5's
+     * `pushColumns()`, ADR-0071).
+     *
+     * The decomposition follows v5's own: `columns()` there is a reset followed
+     * by a `pushColumns()` call, so the append path IS the insertion path and
+     * there is only ever one of them (`Table/Concerns/HasColumns.php:42-50`,
+     * v5.7.6). Its use case is a global default: `Table::configureUsing()` in a
+     * service provider can add a `created_at` column to every table without a
+     * resource's own `columns()` call clobbering it, PROVIDED the resource's
+     * call runs first, since `columns()` resets. That ordering is v5's too.
+     *
+     * ONE DIVERGENCE, and it is deliberate. v5 keys its column set by name and
+     * a pushed column silently REPLACES an existing one with the same name,
+     * which is the shape most likely to surprise: a global push would quietly
+     * take over a column an author configured by hand. Oriel keeps
+     * `guardUniqueColumnKeys()` and refuses the collision instead. The escape
+     * hatch is the same call that already exists, `columns()`, which resets
+     * first and so can restate the whole set on purpose.
+     *
+     * @param  array<Column|LayoutComponent>  $columns
+     */
+    public function pushColumns(array $columns): static
+    {
+        foreach (array_values($columns) as $column) {
+            $this->columns[] = $column;
+
             if ($column instanceof LayoutComponent) {
                 $this->hasColumnsLayout = true;
 
@@ -150,9 +179,11 @@ trait HasColumns
             }
         }
 
-        // v5 supports exactly one collapsible container per table: pushColumns()
-        // assigns to a single slot, so a second ->collapsible() silently
-        // overwrites the first. Oriel refuses the second.
+        // v5 supports exactly one collapsible container per table: its
+        // pushColumns() assigns to a single slot, so a second ->collapsible()
+        // silently overwrites the first. Oriel refuses the second. (Oriel now
+        // has a pushColumns() of its own, ADR-0071, which appends rather than
+        // assigning to slots and so cannot reproduce that particular loss.)
         $collapsible = [];
 
         foreach ($this->layoutContainers() as $container) {

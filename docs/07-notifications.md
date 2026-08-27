@@ -185,6 +185,22 @@ const { resolvedAppearance } = useAppearance();
 
 The `useAppearance` composable above is the Laravel starter kit's helper for the app's light or dark preference, not part of Oriel. Any equivalent works, since the toaster only needs `"light"`, `"dark"`, or `"system"` as its `theme`.
 
+### Where the toasts appear
+
+Two more optional props place the toaster. They are Filament's own two axes, `Notifications::alignment()` and `Notifications::verticalAlignment()`, and they take Filament's own value names.
+
+```vue
+<OrielToaster :theme="resolvedAppearance" alignment="start" vertical-alignment="end" />
+```
+
+`alignment` accepts `"start"`, `"left"`, `"center"`, `"end"`, or `"right"` and defaults to `"right"`. `"start"` and `"left"` mean the same thing, as do `"end"` and `"right"`, exactly as they do in Filament, where both members of each pair resolve to the same rule.
+
+`verticalAlignment` accepts `"start"`, `"center"`, or `"end"` and defaults to `"start"`, which is the top of the screen. `"end"` is the bottom, and `"center"` places the toast in the middle of the viewport.
+
+Filament sets these once in a service provider, because in Filament the toaster is part of a panel. Oriel has no server-side surface for the toaster at all, so placement is a prop on the component you mount, the same way the [global search](19-global-search.md) takes its key bindings. Passing it from a layout gives you the same once-per-application decision Filament's service provider call gives you, and passing it per page is available too if a page wants its toasts somewhere else.
+
+Filament's `Alignment` enum also has `Justify` and `Between` cases. Neither is reproduced here, because neither does anything in Filament either: both are accepted by the setter and neither has a matching rule in Filament's stylesheet, so passing one silently leaves the toasts where they were.
+
 ## How delivery works, and what it needs from you
 
 Two delivery paths reach the toaster, and both end in the same place.

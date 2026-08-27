@@ -59,6 +59,30 @@ Action::make('Deactivate')
 
 A row action fires from a table that may be searched, filtered, sorted, and paginated, and all of that state lives in the page URL query string. Point `action()` at a route that redirects with `back()` rather than `to_route()`, so the redirect keeps the query string and the user stays on the same filtered page instead of landing on an unfiltered first one. `back()` reads the request `Referer`, which the table sends with every action, so it preserves the state even though Laravel leaves the session previous URL untouched for a table's ajax navigations. The [Preserving table state](../06-actions.md#preserving-table-state) note on the actions page shows the handler shape.
 
+## Giving every row action the same treatment
+
+`modifyUngroupedRecordActionsUsing()` runs a closure over each row action as it is declared, so a house style lands in one place rather than on every action.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('labels')
+    ->modifyUngroupedRecordActionsUsing(fn (Action $action) => $action->link())
+    ->recordActions([
+        Action::make('Edit')->url('/labels/{key}/edit'),
+        Action::make('Archive')->action('/labels/{key}/archive'),
+    ])
+```
+
+The closure receives the action and configures it through the same setters you would have called by hand, so anything an action can be given, this can give it. A setter the action itself carries wins, because the author writes it after.
+
+Only ungrouped actions are reached, which is what the name says. An [action group](#grouping-row-actions) is skipped, and so are the actions inside it: a grouped action is configured where it is declared. That is Filament's own scope for this method.
+
+It composes with `Table::configureUsing()`, which is where it earns its keep: one registration in a service provider gives every table in the application the same row-action treatment, and a single table can still override it.
+
+`pushRecordActions()` is the appending form of `recordActions()`, matching `pushColumns()`, and is the call the modifier runs inside.
+
 ## Grouping row actions
 
 When a row carries more than a couple of actions, `recordActions()` accepts an [action group](../06-actions.md#grouping-actions) alongside plain actions, so you can keep the primary action in the open and collect the rest behind a kebab menu at the end of the row. The `{key}` placeholder works the same inside a group: the renderer substitutes each row's key through the grouped and sectioned actions, so a grouped action points at its row exactly as an inline one does.

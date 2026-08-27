@@ -114,3 +114,63 @@ it('counts only the FILTERED rows when all is chosen', function () {
     expect($props['rows'])->toHaveCount(2)
         ->and($props['pagination']['total'])->toBe(2);
 });
+
+// ---- ADR-0071: extremePaginationLinks() ----
+//
+// Pager chrome and nothing else: it changes no query, no bound, and no request
+// the numbered pager could not already make. So what is pinned here is the wire
+// shape and the two strings the controls need, plus the canonical minimisation
+// that keeps every existing table's block byte-identical.
+
+it('omits the extreme-links flag by default, which is v5s default too', function () {
+    $props = Table::make('rows')
+        ->query(PagedRow::query())
+        ->columns([TextColumn::make('name')])
+        ->toNode()['props'];
+
+    expect($props['pagination'])->not->toHaveKey('extremeLinks');
+});
+
+it('carries the flag inside the pagination block, where the rest of the bar is described', function () {
+    $props = Table::make('rows')
+        ->query(PagedRow::query())
+        ->columns([TextColumn::make('name')])
+        ->extremePaginationLinks()
+        ->toNode()['props'];
+
+    expect($props['pagination']['extremeLinks'])->toBeTrue();
+});
+
+it('resolves a closure, as v5s own flag is closure-evaluatable', function () {
+    $on = Table::make('rows')->query(PagedRow::query())->columns([TextColumn::make('name')])
+        ->extremePaginationLinks(fn (): bool => true)->toNode()['props'];
+    $off = Table::make('rows')->query(PagedRow::query())->columns([TextColumn::make('name')])
+        ->extremePaginationLinks(fn (): bool => false)->toNode()['props'];
+
+    expect($on['pagination']['extremeLinks'])->toBeTrue();
+    expect($off['pagination'])->not->toHaveKey('extremeLinks');
+});
+
+it('ships the two labels only with the controls they name', function () {
+    $with = Table::make('rows')->query(PagedRow::query())->columns([TextColumn::make('name')])
+        ->extremePaginationLinks()->toNode()['props'];
+    $without = Table::make('rows')->query(PagedRow::query())->columns([TextColumn::make('name')])
+        ->toNode()['props'];
+
+    expect($with['translations']['paginationFirst'])->toBe('First page');
+    expect($with['translations']['paginationLast'])->toBe('Last page');
+    // Unconditional would have added a key to every table fixture in the
+    // repository for chrome almost no table asks for.
+    expect($without['translations'])->not->toHaveKey('paginationFirst');
+    expect($without['translations'])->not->toHaveKey('paginationLast');
+});
+
+it('keeps ONE pagination shape across both sources, so a static table carries the flag too', function () {
+    $props = Table::make('rows')
+        ->columns([TextColumn::make('name')])
+        ->extremePaginationLinks()
+        ->records([['_key' => '1', 'name' => 'Ada']])
+        ->toNode()['props'];
+
+    expect($props['pagination']['extremeLinks'])->toBeTrue();
+});

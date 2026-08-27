@@ -98,12 +98,28 @@ import { OrielGlobalSearch } from '@oriel/vue3';
 | `label` | `"Search"` | The input's accessible name. |
 | `placeholder` | `"Search…"` | The input's placeholder. |
 | `keyBindings` | `[]` | Opt-in open shortcuts, for example `['meta+k', 'ctrl+k']`. |
+| `suffix` | none | A hint drawn inside the trailing edge of the field. |
+| `keyBindingSuffix` | `false` | Derive that hint from the first key binding instead of naming it. |
 | `debounceMs` | `500` | How long a term settles before a request leaves. |
 | `emptyMessage` | `"No search results found."` | Shown when a term matched nothing. |
 | `loadingMessage` | `"Searching…"` | Shown while a request is in flight, and announced. |
 | `class` | none | Merged onto the wrapper. |
 
 There is no keyboard shortcut by default, which is Filament's own default too. Pass `keyBindings` to claim one. A host-mounted component that seized a global shortcut uninvited would collide with whatever your application already binds.
+
+### The shortcut hint
+
+`suffix` draws whatever you give it inside the trailing edge of the field. `keyBindingSuffix` fills the same slot from the first entry in `keyBindings`, so a field that already claims a shortcut can advertise it without you writing it twice.
+
+```vue
+<OrielGlobalSearch url="/oriel/search" :key-bindings="['meta+k', 'ctrl+k']" key-binding-suffix />
+```
+
+An explicit `suffix` wins over a derived one, which is how Filament behaves too, since both of its methods write the same property and the last call on the chain is the one that survives.
+
+The hint is rendered for the machine the reader is on. On a Mac it uses the platform's glyphs, so `meta+k` reads `⌘K`; elsewhere it names the keys, so `ctrl+k` reads `Ctrl+K`. Filament resolves this on the server by looking for three substrings in the request's User-Agent, and renders nothing at all when it finds none of them. A renderer can simply ask the machine it is running on, which is right behind a proxy that rewrites the header and right for readers Filament's three checks miss. Filament also uppercases the whole string, so its own output is `CTRL+K` and `⌘+K`; neither is how the platform itself writes a shortcut, so this is a deliberate divergence rather than a port.
+
+The hint is decorative and is hidden from assistive technology. The shortcut it names reaches a screen reader through `aria-keyshortcuts` on the field, which is present whenever `keyBindings` is, with or without a hint drawn. Filament paints its suffix as loose visible text with no relationship to the field at all, so a reader who cannot see it is never told the shortcut exists.
 
 ### Keyboard and screen readers
 

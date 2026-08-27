@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
+use Closure;
+
 /**
  * The page-size configuration and the request clamp (ADR-0011 D3): a per_page
  * request value is honored only when it is one of the declared options, and
@@ -42,6 +44,8 @@ trait CanPaginateRecords
     /** @var int|'all' */
     private int|string $defaultPaginationPageOption = 10;
 
+    private bool|Closure $hasExtremePaginationLinks = false;
+
     /**
      * The page sizes a reader may choose (v5's `paginationPageOptions()`). The
      * string `'all'` is a legal member and means every matching row; it is NOT
@@ -58,6 +62,28 @@ trait CanPaginateRecords
         ));
 
         return $this;
+    }
+
+    /**
+     * Jump-to-first and jump-to-last controls beside the numbered pager (v5's
+     * `extremePaginationLinks()`, ADR-0071).
+     *
+     * Off by default, which is v5's default (`$hasExtremePaginationLinks =
+     * false`, `Table/Concerns/CanPaginateRecords.php:22`, v5.7.6), and
+     * Closure-evaluatable as v5's is. It is pager chrome and nothing else: it
+     * adds two controls and changes no query, no page bound and no request the
+     * numbered pager was not already able to make.
+     */
+    public function extremePaginationLinks(bool|Closure $condition = true): static
+    {
+        $this->hasExtremePaginationLinks = $condition;
+
+        return $this;
+    }
+
+    public function hasExtremePaginationLinks(): bool
+    {
+        return (bool) $this->evaluate($this->hasExtremePaginationLinks);
     }
 
     /**
