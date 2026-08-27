@@ -884,6 +884,10 @@ function fixtureBuilders(): array
         'nodes/table-filter-searchable.json' => fn (): Component => searchableFilterMembersTable(),
         'nodes/table-grouped-actions.json' => fn (): Component => groupedActionsMembersTable(),
         'nodes/table-record-url.json' => fn (): Component => recordUrlMembersTable(),
+        // ADR-0071's row chrome. One fixture for the table-level row decisions
+        // rather than one per method, because they are read together on the
+        // same <tr> and a reader comparing them wants them side by side.
+        'nodes/table-row-chrome.json' => fn (): Component => rowChromeMembersTable(),
         'nodes/table-editable.json' => fn (): Component => editableTasksTable(),
         // ADR-0061 V1. Its own fixture rather than a wider table-editable.json,
         // on that record's own reasoning: the two features are independent and a
@@ -1750,6 +1754,33 @@ function recordUrlMembersTable(): Table
         ->records([
             ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'owner'],
             ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'admin'],
+        ]);
+}
+
+/**
+ * ADR-0071's table chrome. `striped()` is a table-level flag resolved once with
+ * no record, so it rides `props` like any other; what it pins is the CANONICAL
+ * MINIMISATION, since the renderer owns which rows the stripe lands on and the
+ * wire says only that striping is on. `extremePaginationLinks()` rides the
+ * pagination block beside the rest of the bar's description, and it is pinned on
+ * a records() table on purpose: a static source is always ONE page, so the flag
+ * is present while the controls it names can never draw, which is the "one
+ * pagination shape across both sources" property stated as a fixture.
+ */
+function rowChromeMembersTable(): Table
+{
+    return Table::make('members')
+        ->columns([
+            TextColumn::make('name')->label('Name'),
+            TextColumn::make('role')->label('Role'),
+        ])
+        ->striped()
+        ->extremePaginationLinks()
+        ->emptyStateHeading('No members yet')
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'Owner'],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'Admin'],
+            ['_key' => '3', 'name' => 'Katherine Johnson', 'role' => 'Member'],
         ]);
 }
 

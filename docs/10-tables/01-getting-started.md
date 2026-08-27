@@ -291,6 +291,46 @@ It is not in the default list, so it appears only where you write it, and that i
 
 With `'all'` selected there is only ever one page, so the numbered pager and the previous and next controls have nothing to draw and disappear. The per page selector stays, which is how a reader gets back out. The two summary rows collapse onto each other too: a page summary over every row and a total summary over every row are the same number, correctly.
 
+## Classing a row by what is in it
+
+`recordClasses()` puts classes on a row, decided per record.
+
+```php
+use App\Models\Project;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->columns([TextColumn::make('name')])
+    ->recordClasses(fn (Project $project): array => [
+        'font-medium' => $project->is_featured,
+        'opacity-70' => $project->status === 'done',
+    ])
+    ->query(Project::query())
+```
+
+Four forms are accepted, all of them Filament's: a plain string applied to every row, a closure returning a string, an array whose string keys are classes applied when their value is truthy, and `null` for none. The conditional array above is the same shape Laravel's own `@class` directive takes.
+
+The closure receives the record, and the class list is resolved on the server, so the row carries one finished class string rather than a rule the renderer has to interpret.
+
+Two things worth knowing.
+
+The classes compose with the row's other treatments rather than replacing them. A [striped](#striping-the-rows) row keeps its tint, a navigable row keeps its pointer, and the author's classes are applied last so a deliberate per-row treatment wins.
+
+And the class names have to exist in your stylesheet. A class named only in PHP is invisible to a Tailwind content scan that looks at templates, so either keep the names somewhere the scan reaches or add them to your safelist. This is the same caveat any server-decided class carries; it is not specific to Oriel.
+
+## Jumping to the first or last page
+
+`extremePaginationLinks()` adds a jump-to-first and a jump-to-last control beside the numbered pager.
+
+```php
+Table::make('projects')
+    ->columns([TextColumn::make('name')])
+    ->extremePaginationLinks()
+    ->query(Project::query())
+```
+
+They sit inside the same gate the numbered pager is behind, so a table that fits on one page draws neither, and the page-size control stays visible either way. Both are icon-only and carry an accessible name, which Filament's own pair does too.
+
 ## Naming the table
 
 A table can carry a heading, a description, and a row of actions above everything else it draws. Together they are the header region, and they render in that order: the heading, the description beneath it, then the header actions beside them (or under them at a narrow width). The toolbar, which holds the search box, the filter trigger, the column manager, and the toolbar actions, sits below the whole region, and the rows below that.
@@ -369,6 +409,48 @@ Table::make('members')
     ->emptyStateDescription('Members you add will appear here.')
     ->records([])
 ```
+
+## Adding columns to a set someone else declared
+
+`columns()` replaces the whole set. `pushColumns()` appends to it, which is what you want when a column should reach every table without each one restating it.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::configureUsing(function (Table $table): void {
+    $table->pushColumns([
+        TextColumn::make('created_at')->label('Created')->since(),
+    ]);
+});
+```
+
+Order matters, and it matters the same way it does in Filament: `columns()` resets first, so a table's own `columns()` call after a push discards the pushed columns. `Table::configureUsing()` runs inside `make()`, before any per-instance setter, so the example above appends after each table has declared its own.
+
+A pushed column whose key collides with a declared one is refused. Filament replaces the existing column silently, which means a global push can take over a column an author configured by hand without saying so. If you mean to replace the set, `columns()` is the call that does it.
+
+## Striping the rows
+
+`striped()` draws every second row on a tinted background, which makes a wide table easier to read across.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->columns([
+        TextColumn::make('name')->label('Name'),
+        TextColumn::make('status')->label('Status'),
+    ])
+    ->striped()
+    ->query(Project::query())
+```
+
+It takes a closure too, so a table can stripe itself only under a condition you decide.
+
+The first row is bare and the second is tinted, which is Filament's own alternation. When the table is grouped, the pattern restarts at every group header, so no group ever opens on a tinted row.
+
+`striped()` and [layout columns](08-layout-columns.md) are mutually exclusive, and calling both throws. Layout columns replace the table's rows with a headerless list, so there is nothing to stripe. Filament accepts the call in that mode and quietly draws nothing.
 
 ## How the table state travels
 

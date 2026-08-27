@@ -53,6 +53,8 @@ return [
     'pagination_previous' => 'Previous page',
     'pagination_next' => 'Next page',
     'pagination_more' => 'More pages',
+    'pagination_first' => 'First page',
+    'pagination_last' => 'Last page',
     'pagination_summary' => 'Showing :first to :last of :total results',
     'empty_heading' => 'No records',
     'selected_count' => ':count selected',

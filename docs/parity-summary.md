@@ -4,13 +4,13 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a VIEW, never the record. `docs/filament-parity.md` stays the source of truth: it holds the per row Filament and Oriel cells, the dates, the corrections and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any number on this page disagrees with the rows it summarises, or if a domain is added there and not here. That guard exists because this inventory has already produced three rotted summaries, each true when written and never re derived: a headline calling global search absent, one claiming every v5 field type had a counterpart, and one saying the layout domain was down to container queries alone. The security audit produced a fourth in its own remediation ladder. Every one of them was a hand-written summary line about counts, which is exactly what this page is.
 
-Written 2026-08-18 against 242 rows (the hidden()/visible() column row was filed the same day, after this page was first written), and re-derived 2026-08-19 against 243 after the sixth election's opening corrections split the bundled `Livewire::make()`/`View::make()` row in two and moved client-side JS expressions from `missing` to `rejected`, then against 245 the same day when ADR-0068 added the non-navigating form save and its authorization boundary as two `oriel-only` rows, and against 246 on 2026-08-21 when ADR-0069 added saved views as one `oriel-only` row (the session-persistence row stayed `rejected` with its REASON replaced rather than its status, so it moves no count). Re-derived again on 2026-08-24: ADR-0070 shipped the lazy half of the widget lazy-loading row as deferred regions, which moves that row from `missing` to `partial` and adds no row, so the total is unchanged at 246. Filament claims are grounded at v5.7.6 (monorepo `filamentphp/filament`, `e220b31`).
+Written 2026-08-18 against 242 rows (the hidden()/visible() column row was filed the same day, after this page was first written), and re-derived 2026-08-19 against 243 after the sixth election's opening corrections split the bundled `Livewire::make()`/`View::make()` row in two and moved client-side JS expressions from `missing` to `rejected`, then against 245 the same day when ADR-0068 added the non-navigating form save and its authorization boundary as two `oriel-only` rows, and against 246 on 2026-08-21 when ADR-0069 added saved views as one `oriel-only` row (the session-persistence row stayed `rejected` with its REASON replaced rather than its status, so it moves no count). Re-derived again on 2026-08-24: ADR-0070 shipped the lazy half of the widget lazy-loading row as deferred regions, which moves that row from `missing` to `partial` and adds no row, so the total is unchanged at 246. Re-derived again on 2026-08-27 after ADR-0071's small chrome sweep, which moved six rows and added none, so the total is unchanged at 246: table striping with per-row classes, `pushColumns()`, notification placement and global search chrome each reach `full`, and pagination modes with extreme links and record action placement each move from `missing` to `partial` with the half that shipped named in the row. Filament claims are grounded at v5.7.6 (monorepo `filamentphp/filament`, `e220b31`).
 
-_246 rows: 131 full, 26 partial, 43 missing, 28 rejected, 18 oriel-only._
+_246 rows: 135 full, 27 partial, 38 missing, 28 rejected, 18 oriel-only._
 
 ## How to read the numbers
 
-`full` and `oriel-only` are coverage (149 rows, 61%). `partial` and `missing` are pre 1.0 work, because the bar the maintainer holds for 1.0 is feature completeness against Filament v5 rather than a defensible subset. `rejected` is different in kind: 28 decisions NOT to build, each stating its reason in its own row, and they are not 1.0 debt.
+`full` and `oriel-only` are coverage (153 rows, 62%). `partial` and `missing` are pre 1.0 work, because the bar the maintainer holds for 1.0 is feature completeness against Filament v5 rather than a defensible subset. `rejected` is different in kind: 28 decisions NOT to build, each stating its reason in its own row, and they are not 1.0 debt.
 
 A `rejected` row is a decision, not a wall. Which of those decisions are revisitable, and which rest on a seam that is genuinely Filament's rather than Oriel's, is the subject of [the rejection re-examination](parity-reexamination.md).
 
@@ -28,21 +28,21 @@ _22 rows: 8 full, 4 partial, 5 missing, 3 rejected, 2 oriel-only._
 
 ## Tables: columns
 
-_40 rows: 22 full, 4 partial, 10 missing, 2 rejected, 2 oriel-only._
+_40 rows: 24 full, 4 partial, 8 missing, 2 rejected, 2 oriel-only._
 
 **Whole.** The widest domain in the document. TextColumn decorations, IconColumn, ImageColumn, ColorColumn, editable columns (Toggle/Select/TextInput) with ported `rules()`, per cell `url()`/`action()`, summarizers over one filtered query, the five layout column classes, and the column manager.
 
-**Gap.** The four `partial` rows are presentation twins and sources rather than holes (CheckboxColumn's capability is covered by ToggleColumn). Absent: `verticalAlignment()`, ColumnGroup, relationship aggregate columns, width/headerTooltip/wrapHeader/disabledClick, striping and per row classes, responsive layout, column manager sub levers, editable column lifecycle hooks, `pushColumns()`, and an author-declared `hidden()`/`visible()` condition on a column (filed 2026-08-18; the reader's column manager is a different flag in v5 too).
+**Gap.** The four `partial` rows are presentation twins and sources rather than holes (CheckboxColumn's capability is covered by ToggleColumn). Absent: `verticalAlignment()`, ColumnGroup, relationship aggregate columns, width/headerTooltip/wrapHeader/disabledClick, responsive layout, column manager sub levers, editable column lifecycle hooks, and an author-declared `hidden()`/`visible()` condition on a column (filed 2026-08-18; the reader's column manager is a different flag in v5 too). Striping with per row classes and `pushColumns()` left this list on 2026-08-27 (ADR-0071).
 
 **Refused.** Narrowing search to visible columns (a row whose stated premise the 2026-08-18 re-examination falsified: v5's search consults the AUTHOR's `hidden()` and not the reader's toggle either, so the two already agree on that axis — the status is left for the election that reads these counts), and `Layout\View`.
 
 ## Tables: query (filters, sort, search, pagination)
 
-_32 rows: 16 full, 3 partial, 7 missing, 2 rejected, 4 oriel-only._
+_32 rows: 16 full, 4 partial, 6 missing, 2 rejected, 4 oriel-only._
 
 **Whole.** All four of v5's filter families including the QueryBuilder, deferred by default Apply, filter forms in all nine placements, sort with composite defaults and expression ordering, global search, per column search with term splitting, and pagination.
 
-**Gap.** Grouping, filter form layout and record reordering are `partial`. Absent: disabling pagination wholesale, pagination modes and extreme links, async and live loading, search chrome and persistence, filter chrome and indicators, filter query seams, and custom constraint authoring.
+**Gap.** Grouping, filter form layout, record reordering and pagination modes are `partial`; the last of those joined them on 2026-08-27 when ADR-0071 shipped extreme pagination links and left `paginationMode(Simple|Cursor)` for a later bundle. Absent: disabling pagination wholesale, async and live loading, search chrome and persistence, filter chrome and indicators, filter query seams, and custom constraint authoring.
 
 **Refused.** Grouping inside columns layout mode, and persisting filters, search, sort and page in the session. That second refusal's REASON changed on 2026-08-21 (ADR-0069 D5) while its status did not: the demand is now served by a named saved view, which resolves to a URL and can be marked the reader's default, so what stays refused is only the automatic write on every state change.
 
@@ -50,11 +50,11 @@ _32 rows: 16 full, 3 partial, 7 missing, 2 rejected, 4 oriel-only._
 
 ## Tables: actions and selection
 
-_20 rows: 15 full, 0 partial, 2 missing, 2 rejected, 1 oriel-only._
+_20 rows: 15 full, 1 partial, 1 missing, 2 rejected, 1 oriel-only._
 
-**Whole.** Row, bulk and header actions, selection with per row predicates and select all matching, bulk form modals, bulk prefill carrying the selection, and submenus. Selection reconciliation after a bulk action goes past v5 rather than matching it. Zero `partial` rows.
+**Whole.** Row, bulk and header actions, selection with per row predicates and select all matching, bulk form modals, bulk prefill carrying the selection, and submenus. Selection reconciliation after a bulk action goes past v5 rather than matching it.
 
-**Gap.** Record action placement, and bulk selection and processing limits.
+**Gap.** Record action placement is `partial` since 2026-08-27: ADR-0071 shipped its build-time action modifier and sized but did not build the position enum, whose verdict is recorded in the row. Absent: bulk selection and processing limits.
 
 **Refused.** Per record authorization and chunked processing, both of which v5 performs inside an action pipeline Oriel does not run.
 
@@ -80,11 +80,11 @@ _42 rows: 21 full, 9 partial, 6 missing, 4 rejected, 2 oriel-only._
 
 ## Notifications
 
-_13 rows: 8 full, 0 partial, 1 missing, 3 rejected, 1 oriel-only._
+_13 rows: 9 full, 0 partial, 0 missing, 3 rejected, 1 oriel-only._
 
-**Whole.** Flash and toast covering persistence, icons, a predictable id that updates its toast in place, interactive actions, close by id from PHP, and database notifications over Laravel's own table with a documented reader. Zero `partial` rows.
+**Whole.** Flash and toast covering persistence, icons, a predictable id that updates its toast in place, interactive actions, close by id from PHP, database notifications over Laravel's own table with a documented reader, and where on screen the toasts sit. Zero `partial` rows, and since 2026-08-27 zero `missing` ones: ADR-0071 closed placement, which was the last row keeping this domain from complete.
 
-**Gap.** Notification placement.
+**Gap.** None on the rows. The caution above the domains applies here as it does everywhere: this is a claim about what someone wrote down.
 
 **Refused.** The app shell bell, actions replayed from a stored payload, and broadcast over websockets.
 
@@ -100,11 +100,11 @@ _17 rows: 10 full, 0 partial, 2 missing, 1 rejected, 4 oriel-only._
 
 ## Pages and panels
 
-_23 rows: 7 full, 5 partial, 3 missing, 7 rejected, 1 oriel-only._
+_23 rows: 8 full, 4 partial, 3 missing, 7 rejected, 1 oriel-only._
 
-**Whole.** The Page primitive, Resources building List/Create/View/Edit from one class, RelationManagers with pivot data and the associate family, global search as a manifest plus a controller, widgets as two node types over composition, and per region partial reloads, which since 2026-08-24 can also be deferred off the first paint on either of two triggers.
+**Whole.** The Page primitive, Resources building List/Create/View/Edit from one class, RelationManagers with pivot data and the associate family, global search as a manifest plus a controller, widgets as two node types over composition, and per region partial reloads, which since 2026-08-24 can also be deferred off the first paint on either of two triggers. Global search chrome reached `full` on 2026-08-27 when ADR-0071 added the field's shortcut hint.
 
-**Gap.** Resources, the view page, RelationManagers and global search chrome are all `partial`, and widget lazy loading joined them there rather than being closed outright: its lazy half shipped as deferred regions and its chart chrome half (`collapsible()`, the chart empty state, and custom Chart.js plugin registration) did not. Absent: nested resources, resource page widgets, and soft delete resource support.
+**Gap.** Resources, the view page and RelationManagers are `partial`, and widget lazy loading joined them there rather than being closed outright: its lazy half shipped as deferred regions and its chart chrome half (`collapsible()`, the chart empty state, and custom Chart.js plugin registration) did not. Absent: nested resources, resource page widgets, and soft delete resource support.
 
 **Refused.** The largest refusal cluster in the document, seven rows: the Panel builder, navigation, the user menu and plugins, multi tenancy, framework owned authorization, global search result actions, and the Blade page escape hatch.
 

@@ -13,6 +13,7 @@ use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Columns\Layout\Component as LayoutComponent;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Table\Concerns\CanBeStriped;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanGroupRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanPaginateRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanReorderRecords;
@@ -27,6 +28,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasHeader;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasQuery;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasQueryStringIdentifier;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordActions;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordClasses;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordKey;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordUrl;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasSavedViews;
@@ -65,6 +67,7 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
  */
 final class Table extends Component
 {
+    use CanBeStriped;
     use CanGroupRecords;
     use CanPaginateRecords;
     use CanReorderRecords;
@@ -80,6 +83,7 @@ final class Table extends Component
     use HasQuery;
     use HasQueryStringIdentifier;
     use HasRecordActions;
+    use HasRecordClasses;
     use HasRecordKey;
     use HasRecordUrl;
     use HasSavedViews;
@@ -128,6 +132,7 @@ final class Table extends Component
         // it after handing it to columns() would otherwise slip past the
         // construction guard. Idempotent, and cheap enough to be worth closing.
         $this->guardLayoutColumns();
+        $this->guardStriping();
 
         // Refused rather than silently answered no. hasReorderableColumns()
         // already reports false in columns-layout mode, but an author who wrote
@@ -368,6 +373,13 @@ final class Table extends Component
             $props['recordUrlOpensInNewTab'] = true;
         }
 
+        // Striping (ADR-0071). The same shape as the flag above and for the same
+        // reason: it is a table-level decision resolved once, and the per-record
+        // question is recordClasses().
+        if ($this->isStriped()) {
+            $props['striped'] = true;
+        }
+
         if ($state['rows'] !== []) {
             $props['rows'] = $state['rows'];
         }
@@ -458,6 +470,15 @@ final class Table extends Component
             'paginationMore' => $this->chrome('tables.pagination_more'),
             'paginationSummary' => $this->chrome('tables.pagination_summary'),
         ];
+
+        // Emitted only with the controls they name (ADR-0071). Unconditional
+        // would have been consistent with the six above and would have added a
+        // key to every table fixture in the repository, which is a frozen-file
+        // change for chrome almost no table asks for.
+        if ($this->hasExtremePaginationLinks()) {
+            $translations['paginationFirst'] = $this->chrome('tables.pagination_first');
+            $translations['paginationLast'] = $this->chrome('tables.pagination_last');
+        }
 
         if ($this->hasSearchableColumn()) {
             $translations['search'] = $this->chrome('tables.search');
@@ -887,6 +908,15 @@ final class Table extends Component
             'pageOptions' => $this->paginationPageOptions,
         ];
 
+        // Emitted here too, so the two sources' pagination block keeps ONE
+        // shape. A static source is always a single page, so the renderer's own
+        // multi-page gate means these controls never actually draw; the flag
+        // still says what the author asked for rather than the source's
+        // accident of size.
+        if ($this->hasExtremePaginationLinks()) {
+            $pagination['extremeLinks'] = true;
+        }
+
         return [
             'rows' => $rows,
             'sort' => $this->defaultSortState(),
@@ -921,7 +951,29 @@ final class Table extends Component
             $row[$key] = $column->serializeCell($this->resolveArrayState($record, $key), $record);
         }
 
-        return $this->withSelectable($this->withRecordUrl($row, $record, $rowKey), $record);
+        return $this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $record, $rowKey), $record), $record);
+    }
+
+    /**
+     * Reserves `_class` beside the other three (ADR-0071), carrying the
+     * RESOLVED class string rather than the author's union: the closure runs
+     * here, `Arr::toCssClasses()` flattens v5's conditional array form, and the
+     * renderer receives one string or nothing at all. Omitted when the table
+     * declares no classes, when the closure answers null, and when the resolved
+     * set is empty, so a table that does not use this stays byte identical.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function withRecordClasses(array $row, mixed $record): array
+    {
+        $classes = $this->resolveRecordClasses($record);
+
+        if ($classes !== null) {
+            $row['_class'] = $classes;
+        }
+
+        return $row;
     }
 
     /**
@@ -932,9 +984,13 @@ final class Table extends Component
      * checkbox at all, matching v5, whose blade has no `@else` branch for a
      * non-selectable record rather than a disabled input.
      *
-     * The reserved set is now exactly {_key, _url, _selectable}, which is the
-     * ADR-0011 D3 whitelist widened once more, and the security pin widens with
-     * it.
+     * The reserved set is now exactly {_key, _url, _selectable, _class}, which
+     * is the ADR-0011 D3 whitelist widened twice more, and the security pin
+     * widens with it each time. `_class` (ADR-0071) is the only one of the four
+     * whose value is author-authored text rather than a key, a url or a
+     * boolean; it lands in the row element's `class` attribute through Vue's
+     * own binding, which escapes it, so it can carry record-derived content
+     * without becoming a markup sink.
      *
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
@@ -1115,6 +1171,13 @@ final class Table extends Component
             'pageOptions' => $this->paginationPageOptions,
         ];
 
+        // ADR-0071. Pager chrome, so it rides the pagination block rather than
+        // becoming a table-level prop of its own: everything the bar draws is
+        // described in one place.
+        if ($this->hasExtremePaginationLinks()) {
+            $pagination['extremeLinks'] = true;
+        }
+
         return [
             'rows' => $rows,
             'sort' => $sort,
@@ -1146,7 +1209,7 @@ final class Table extends Component
             $row[$key] = $column->serializeCell($this->resolveRecordState($model, $key), $model);
         }
 
-        return $this->withSelectable($this->withRecordUrl($row, $model, $rowKey), $model);
+        return $this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $model, $rowKey), $model), $model);
     }
 
     /**

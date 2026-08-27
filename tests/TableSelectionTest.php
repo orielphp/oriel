@@ -206,11 +206,12 @@ it('emits no reserved selectability key at all without a predicate', function ()
     }
 });
 
-it('widens the reserved row keys to exactly _key, _url and _selectable', function () {
+it('widens the reserved row keys to exactly _key, _url, _selectable and _class', function () {
     $rows = selectableRecordsTable()
         ->selectable()
         ->recordUrl(fn (array $record): string => '/users/'.$record['_key'])
         ->checkIfRecordIsSelectableUsing(fn (array $record): bool => $record['role'] !== 'owner')
+        ->recordClasses(fn (array $record): string => 'role-'.$record['role'])
         ->toNode()['props']['rows'];
 
     $reserved = [];
@@ -223,7 +224,10 @@ it('widens the reserved row keys to exactly _key, _url and _selectable', functio
         }
     }
 
-    expect(array_keys($reserved))->toEqualCanonicalizing(['_key', '_url', '_selectable']);
+    // The ADR-0011 D3 whitelist. Widened by ADR-0071 with `_class`, which is
+    // the first reserved key whose value is author-authored TEXT rather than a
+    // key, a url or a boolean.
+    expect(array_keys($reserved))->toEqualCanonicalizing(['_key', '_url', '_selectable', '_class']);
 });
 
 it('evaluates the predicate against a model on the query path', function () {
