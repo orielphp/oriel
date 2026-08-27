@@ -230,9 +230,47 @@ public function deactivateBulk(Request $request)
 
 The list page itself builds through `getTable()`, so a bulk route and the rendered page always see one table.
 
+## Authorizing a resource
+
+Oriel has no authorization builder, and that is the intended path rather than a gap waiting to be filled. Everything Filament's per resource authorization does resolves to Laravel's `Gate` and to model policies underneath, so the wiring already exists in your application and a second copy of it inside Oriel would add naming rather than capability. Guard the route group, and let policies decide the rest:
+
+```php
+use App\Models\User;
+use App\Resources\UserResource;
+
+Route::middleware(['auth', 'can:viewAny,'.User::class])->group(function (): void {
+    UserResource::routes();
+});
+```
+
+Inside a page or a handler, authorize as you would anywhere in Laravel, with `$this->authorize()`, a policy check in a FormRequest, or a `can` middleware on the individual route. A non navigating write is the one place Oriel asks you to be explicit rather than letting you forget: a form declaring `saveUsing()` must also declare `authorizeSaveUsing()` or `saveWithoutAuthorization()` or it refuses to serialize, and the closure must answer a literal `true` to permit the write. See [Saving without navigating](05-forms/23-saving-without-navigating.md).
+
+Filament's one concept with no Oriel equivalent is `canAccessPanel()`, which gates entry to a panel as a whole. Oriel has no panel, so there is nothing for it to gate, and route middleware covers the same ground. The one coarse gate Oriel does own is global search, where `canGloballySearch()` is the per resource override that fails closed, and it is worth setting deliberately because the search endpoint reaches across every registered resource at once. See [Global search](19-global-search.md).
+
+## Scoping a resource to a tenant
+
+Oriel has no tenancy feature, and multi tenancy needs one less than it looks. Filament's `tenant()` resolves to three ordinary Laravel pieces: a route prefix, a global scope on the model, and a middleware that reads the tenant from the route and resolves it by hand. You already have all three.
+
+Scope the model, which is the part that actually keeps one tenant's rows away from another:
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+
+protected static function booted(): void
+{
+    static::addGlobalScope('tenant', function (Builder $query): void {
+        $query->where('team_id', request()->attributes->get('tenant')?->getKey());
+    });
+}
+```
+
+Then prefix the routes and resolve the tenant in middleware, exactly as you would for any other route parameter. Because the scope lives on the model, every Oriel surface inherits it without knowing tenancy exists: a table's `filteredQuery()`, a bulk route's `matchingKeys()`, a relation manager's parent query, and a resource's global search results are all ordinary model queries, so all four are scoped by the same one line.
+
+The single piece that genuinely has no home in Oriel today is Filament's tenant switcher menu, which is shell chrome. That belongs with the navigation and user menu surfaces Oriel does not draw, and your own layout is where it goes.
+
 ## What a resource is not yet
 
-A resource is List, Create, View, and Edit, and deliberately nothing more today. Not included, each awaiting its own design pass: panels and navigation, global search, soft delete resolution beyond a `resolveRecord()` override, page level header actions (the view page's Edit action rides its content instead), and authorization sugar (standard Laravel middleware and policies on your route group cover this, and that is the intended path, matching how Filament v5 leans on model policies rather than a per resource authorize builder). Record titles in the edit heading (Filament's record title attribute) are also deferred; the edit title uses the model label.
+A resource is List, Create, View, and Edit, and deliberately nothing more today. Not included, each awaiting its own design pass: panels and navigation, global search, soft delete resolution beyond a `resolveRecord()` override, page level header actions (the view page's Edit action rides its content instead), and authorization sugar (see [Authorizing a resource](#authorizing-a-resource) above, which is the intended path rather than a deferral, matching how Filament v5 leans on model policies rather than a per resource authorize builder). Record titles in the edit heading (Filament's record title attribute) are also deferred; the edit title uses the model label.
 
 Design rationale: [ADR-0029 Resources](adr/0029-resources.md), and [ADR-0036 View pages and infolists](adr/0036-view-pages-and-infolists.md) for the view page and the row link precedence.
 

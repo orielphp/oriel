@@ -178,6 +178,20 @@ This pass deliberately changed no status and settled none of its four flagged ro
 
 **The candidate list was elected from, and the elected sequence is not this document's ordering.** This list was ordered by rows-closed-per-session, and the maintainer elected consumer-first instead, taking the consumer audit's three clusters before the cheap breadth. Bundles 1 and 2 here, the highest-ratio items, were elected LAST and merged into one item, on the reasoning that four of their rows become riders if the elected first bundle ships a core-invoked action mode. Bundle 5 (session persistence) was elected second and grew to absorb the consumer's saved-views demand, which has no row here because it has no row anywhere. The full record, with the four sources the slate drew on and what each backed, is in `docs/adr/README.md` under the sixth election.
 
+## Amendment, 2026-08-27: what bundle 5 found when it executed this document
+
+The sixth election's closing bundle (ADR-0072) executed this document's bundles 1 and 2 plus the two documentation rows from bundle 4. Four things it found belong here rather than only in the record that found them, because they are defects in THIS document rather than in the rows.
+
+**The arithmetic in bundle 1 is wrong.** "Five rows... three of which need no code at all" is not supported by this document's own bin table, which sizes those five as one `S (nothing to build)` and four `S`. One of the five needs no code.
+
+**"The five corrections" is not "the five WRONG-OR-STALE rows".** The bin holds `Layout\View`, `ViewEntry`, hidden-column search, broadcast and global search result actions. Bundle 1 swaps broadcast, which it elects separately as item 6, for the split `View::make()` half, a row that did not exist until the sixth election created it on 2026-08-19. The two fives share three members, and reading the candidate list against the bin table is how a session finds that out.
+
+**"A genuinely separate and currently unfiled gap sits beside it" was stale within hours.** The author-declared `hidden()`/`visible()` column condition named at the end of the hidden-column-search correction was filed as its own parity row on 2026-08-18, the same day, by this same pass. ADR-0072 took that sentence at face value, was elected to file the row, and came within one command of shipping a duplicate into a document that has already carried one contradictory duplicate. `docs/parity-summary.md`, which records the filing in its own dateline, is what caught it.
+
+**Both S sizings this document gave bundle 1 are falsified, and both on the ORIEL side.** The `View` trio was sized as "one node emitting `{html: ...}` through the shipped cell shape and adapter". That cell's belt is `allowSafeElements()` plus `AlignmentClassSanitizer`, which permits four `oriel-align-*` class tokens and no `style`, because it is scoped to what a rich-text toolbar emits; an author's Blade through it renders stripped of every class. And global search result actions, sized "S, serialize label and url pairs alongside the existing `details` array", is refused by Oriel's own structure: results are `role="option"` inside `role="listbox"`, and an anchor in one raises `[serious] Interactive controls must not be nested`, measured with axe. Both are re-sized in their rows with a named shape.
+
+The lesson generalises for whoever writes the next pass of this kind. **This document re-derived every CAPABILITY claim against fresh v5 source and re-derived almost no SIZE claim against Oriel's own seams**, and it is the sizes that failed. A path to parity that names a shipped Oriel mechanism should say what that mechanism's constraints are, not only that it exists.
+
 ## What this pass did not do
 
 It changed no status. Every row still carries the status it had, including the three `missing` rows that hold decisions and the one that should arguably be `rejected`, because moving a row between statuses changes the counts an election reads from and that is the maintainer's call rather than this document's. The recommendations are recorded above and the counts in `docs/parity-summary.md` are unchanged.

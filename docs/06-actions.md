@@ -287,6 +287,61 @@ Action::make('Reset demo data')
 
 See [Closures](13-closures.md) for the full evaluation model, including the injections a closure can receive and how `visible()` and `hidden()` behave inside `recordActions()`.
 
+## Running code before and after the operation
+
+Filament gives an action six lifecycle hooks, `before()`, `after()`, `beforeFormFilled()`, `afterFormFilled()`, `beforeFormValidated()` and `afterFormValidated()`, each fired once at a fixed point of a single invocation. Oriel has none of them, because it does not need them: an Oriel action is a URL to a route you own, so the handler IS the action and every hook is a line in your own controller.
+
+```php
+use App\Events\UserDeactivated;
+use App\Http\Requests\DeactivateUserRequest;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Log;
+
+public function deactivate(DeactivateUserRequest $request, User $user): RedirectResponse
+{
+    Log::info('deactivating', ['user' => $user->id]);
+
+    $user->deactivate();
+
+    UserDeactivated::dispatch($user);
+
+    return back();
+}
+```
+
+The first line is `before()`, the last is `after()`, and nothing in between needs a framework to schedule it. The mapping for the other four is just as direct. `beforeFormFilled()` and `afterFormFilled()` belong to the round trip that opens a modal, which Oriel spells `prefill()`, so see [Modals and effects](14-modals-and-effects.md). `beforeFormValidated()` and `afterFormValidated()` map onto `prepareForValidation()` and `passedValidation()` on the FormRequest you already write, which is where Laravel puts the same two moments.
+
+One asymmetry is worth knowing before you port a handler across. Filament's hooks can veto: throwing from any of the six through `$action->halt()` aborts the rest of the invocation, including the notification Filament would otherwise send. Laravel's `prepareForValidation()` cannot do that, it can only reshape the input, so a veto that used to live in a hook becomes an explicit guard in your controller or a rule in your FormRequest. If you want the abort to reach the reader, return a `403` and Oriel will surface it, per [Notifications](07-notifications.md).
+
+## Telling the reader the operation succeeded or failed
+
+Filament sends a success or failure notification automatically once your handler returns. Oriel does not, because the outcome is decided inside the route you own, which means you are the one holding the information a notification would report:
+
+```php
+use App\Http\Requests\DeactivateUserRequest;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Oriel\Oriel\Notifications\Notification;
+
+public function deactivate(DeactivateUserRequest $request, User $user): RedirectResponse
+{
+    $user->deactivate();
+
+    Notification::make()
+        ->title('User deactivated')
+        ->body($user->name.' can no longer sign in.')
+        ->success()
+        ->send();
+
+    return back();
+}
+```
+
+If you are porting from Filament, two details of its automatic version are easy to assume and wrong. The first is that it is quieter than it looks: the success branch always runs, but it only sends anything when a title has been set, and a plain `Action::make()` has no default title, so most custom Filament actions show nothing at all. The second matters more, and it applies whenever the action works on a selection. Filament does not treat "your handler returned" as success. It compares the number of records it processed successfully against the number selected, and reports failure when they differ, decrementing that count both for records its per record authorization rejected and for ones your handler reported through `reportBulkProcessingFailure()`. So a Filament bulk action that skips half its selection announces a failure, and the one line you write in its place should count both sides if you want the same honesty. [Authorizing individual records](10-tables/05-bulk-actions.md#authorizing-individual-records) shows that arithmetic in a handler.
+
+See [Notifications](07-notifications.md) for the status vocabulary, the body and duration options, and how a notification reaches the reader after a redirect.
+
 Design rationale: [ADR-0008 Actions](adr/0008-actions.md), [ADR-0015 Action groups](adr/0015-action-groups.md), and [ADR-0017 Serialization-time closures](adr/0017-serialization-time-closures.md).
 
 Related pages: [Row actions](10-tables/04-row-actions.md), [Notifications](07-notifications.md), [Forms getting started](05-forms/01-getting-started.md), [Closures](13-closures.md).
