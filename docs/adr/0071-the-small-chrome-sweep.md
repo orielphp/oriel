@@ -1,6 +1,6 @@
 # ADR-0071: The small chrome sweep
 
-Status: accepted (split at a member boundary)
+Status: accepted (split at a member boundary; four of the six filed members built 2026-08-27)
 
 Date: 2026-08-27
 
@@ -154,6 +154,71 @@ The seventh election prepared this record's six filed items as its bundle 4, and
 
 - **`aria-pressed` is not "exactly ONE hit" across the monorepo (D3, `:71`).** Excluding `dist/`, `node_modules/` and minified bundles it appears three times in two files: `packages/forms/src/Components/RichEditor/RichEditorTool.php:222` and `:226`, and `packages/panels/resources/views/components/theme-switcher/button.blade.php:18`. A search restricted to `*.blade.php` returns exactly the one hit, which is the likely origin of the count. The conclusion is untouched and now rests on a tighter check: `aria-pressed` appears nowhere in `packages/tables` at all, against the positive control that `getReorderRecordsTriggerAction()` is present at `packages/tables/src/Table/Concerns/CanReorderRecords.php:71`. v5's reorder trigger carries no pressed state, so Oriel's toggle still exceeds it.
 - **The `catch (Halt` control is eight occurrences across six files, not five (`:111`).** Two in `packages/actions/src/Concerns/InteractsWithActions.php`, two in `packages/panels/src/Resources/Pages/EditRecord.php`, and one each in `CreateRecord.php`, `Auth/Pages/EditProfile.php`, `Tenancy/RegisterTenant.php` and `Tenancy/EditTenantProfile.php`. The load-bearing negative is unchanged at zero occurrences in `packages/tables`, so v5's editable-column before-hook still cannot veto and can only abort destructively.
+
+## Amendment 2026-08-27 (the cheap-truth run): the four sized members built, plus the poll's terminal stop
+
+The seventh election's items 1 and 2. An amendment rather than a new record, on the ADR-0054 rule that a new decision CLASS earns its own record and an extension of the pattern does not: every shape below was elected in D2 or in the amendment above, and none of them opens a class this record does not already hold. Filament re-verified at v5.7.6 (`filamentphp/filament`, `e220b31`), a fresh clone, re-confirmed still current stable before the work rather than after.
+
+**The rider first: a poll's terminal stop shipped as one test and one sentence.** The amendment above established that the capability already works end to end, so the deliverable was the probe it ran, kept: `../../../oriel-vue3/tests/orielPoll.test.ts` now asserts the running-to-undefined transition, with the positive control that the timer was live and did fire before the interval disappeared. Verified non-vacuous by breaking `attach()`'s unconditional `detach()`, under which it is the only one of the eleven tests in that file to fail. The documentation is a fifth entry under "What stops a poll" in `../20-widgets.md`, and it is deliberately the one framed as something you DO configure, since the other four are automatic. The named `stopPollingWhen()` setter stays refused.
+
+### D1: the cap's message affordance — an announced state (maintainer's election)
+
+Re-verified before the checkpoint and the negative held: at the cap a v5 reader gets a bare disabled checkbox. There is no lang key for it anywhere in the Filament packages, no `title` attribute anywhere in `packages/tables/resources/views/index.blade.php` at all, and no tooltip, measured against the real selection lang keys beside it as the positive control. Oriel's capped checkbox therefore carries `tables.selection_cap_reached` as its accessible name and as its tooltip, interpolated client side with `:max`. The string rides the CAP rather than the selection, so a table that declared none stays byte identical.
+
+### D2: the row-position prop — refuse a mode-illegal case (maintainer's election)
+
+One prop, `recordActionsPosition`, string-backed in `Schema/Enums/` beside `HeaderActionsPosition`, four cases, `after-cells` refused by name. A case its render mode cannot honour is refused at construction, which is the treatment `striped()`, `toggleable()` and `fixed()` already get in columns-layout mode rather than v5's silent acceptance. The guard runs at serialization as well, because `columns()` may be called after the position and the mode is not known until both have been — the `guardStriping()` precedent exactly.
+
+### D2b: the cap's second enforcement site — limit plus count-and-refuse (maintainer's election)
+
+Raised at the checkpoint rather than inherited, because a measurement changed the shape. `selectedKeys()` throws, which is v5's own choice on its equivalent resolved-list path. `filteredQuery()` applies `limit()` AND throws when the matching count exceeds the cap. The extra half is a deliberate divergence and the reason for it is in "What was measured" below.
+
+### What shipped
+
+**`paginated(false)`.** The elected wire answer, omit the block, plus the six pagination strings that describe a bar there is no bar to draw. `CanPaginateRecords` gains `paginated(bool|array|Closure)` and `isPaginated()`; the spine branches where v5's does, `$query->get()` instead of a paginator, which is why v5's view can derive `$hasPagination` from the record set's runtime TYPE. v5's array-form quirk is ported rather than dropped: an array forwards to `paginationPageOptions()` and re-enables a table that had switched pagination off, and it is documented with the feature instead of being quietly fixed.
+
+**`reorderRecordsTriggerAction()`.** v5's name and v5's closure arguments, called once per state. The carrier is a new `Schema\Configurations\ReorderTrigger` rather than v5's `Action`, and it is the one divergence here that was forced rather than chosen: see the corrections below. Labels replace the existing `translations` entries in place (ADR-0014's node-owned translatable default), icons ride the reorder block and only when an author changed one, so `table-reorder.json` gained nothing. The renderer's own default pair now SWAPS by state, which closes a gap rather than adding a capability.
+
+**`RecordActionsPosition`.** Four cases across two render modes. `columnSpan` needed no change and that is worth stating: it sums both extras, so it is position independent by construction, and what a position actually moves is order and which edge a spacer sits on. Nine sites in `OrielTable.vue` plus two child components, not the six the re-derivation named.
+
+**`maxSelectableRecords()`.** A wire prop, a client cap that mirrors v5's `areRecordsToggleable()` including its cap-of-one early true, two server enforcement sites, and D1's affordance.
+
+### What was measured, and what it corrected
+
+**ADR-0071 D2's own interplay cell was wrong about Oriel.** That section measured select-all and select-all-matching as UNAFFECTED by `paginated(false)`, and it is true of v5 and false here. `orielSelection.ts` read the matching total off the pagination block alone, so omitting the block zeroed the all-mode count, hid the cross-page offer, and would have painted "All 0 selected" on a table where everything was in fact selected. The fix is one line and is exactly correct rather than a fallback: unpaginated means the page IS the matching set. **The general shape is the same one this record already named for the falsifier**: a v5 capability question is answered by reading v5, and its consequence has to be re-derived against the seam Oriel owns.
+
+**The second named renderer site for `paginated(false)` was moot.** D2 named `OrielTablePagination.vue:105-114`, the per-page `<Select>` with no `v-if`, and the observation is accurate. The consequence is not: the bar is already gated at `OrielTable.vue:1606` on the prop's presence, so omitting the prop removes the whole bar and the Select with it. One of the two named sites needed touching, not two.
+
+**Three citations in the amendment above are wrong, and the load-bearing claims survive.** The cap's two enforcement sites are in `packages/tables/src/Concerns/HasBulkActions.php`, the Livewire trait, and NOT in `packages/tables/src/Table/Concerns/HasBulkActions.php`, which holds only the property, the setter and the getter; there are two same-named traits in two namespaces. The pairing is swapped: `:263-265` is the `LogicException` on the resolved-collection path and `:308-310` is the `limit()` on the builder path, where the amendment's prose reads the other way round. And there are THREE sites rather than two, the third being `:345-347`, `$relationship->limit()` on the `BelongsToMany`-allows-duplicates branch.
+
+**A v5 DEFECT that a faithful port would have inherited, and this is why D2b exists.** v5 caps the builder path with a bare `$query->limit($max)` and then streams that query with `lazyById($chunkSize)`. Laravel's `orderedLazyById()` never reads `getLimit()`: it clones and calls `forPageAfterId($chunkSize, ...)`, which overwrites the limit. `orderedChunkById()` does honour it, tracking `$remaining = $this->getLimit()`. So v5's own server-side cap is silently discarded on `chunkSelectedRecords()`, the documented path the cap exists for, and Oriel's own bulk-actions docs offer both iterators as equivalents. A count-and-refuse holds whichever one an application reaches for. **The measurement is the whole argument**: read as source the two Laravel methods look interchangeable, and only the `getLimit()` asymmetry between them distinguishes a cap that holds from one that does not.
+
+**`AfterContent` is not an authorable fifth position in v5, it is the columns-layout DEFAULT.** No blade branch tests it anywhere: v5's getter returns it whenever a content grid or columns layout is in use (`Table/Concerns/HasRecordActions.php:112-125`), and the card's action block renders unconditionally, with the enum only flipping a `BeforeColumns` ordering class (`index.blade.php:1349`). So Oriel's default is mode-derived too, the prop is minimised against the MODE's default rather than one constant, and no existing table fixture gained a key. The four-case count is honest because each case does real work in at least one mode.
+
+**The elected `reorderRecordsTriggerAction()` shape rested on a surface that does not exist.** D2 elected "a narrow chrome setter reading LABEL and ICON per state ... which is the shipped ADR-0041 footer-customiser pattern", and that pattern hands the author a real `Action`. Oriel's `Action` has NO icon API at all, and says so itself: `hiddenLabel()` refuses on exactly that ground and states that an icon surface has to land first (`Components/Action.php:222`). Adding one would land on every action surface in the codebase and is a member of its own, not part of an S. The PATTERN is what shipped — hand over the resolved default, read the two things the control can honour, refuse the rest — with a carrier that can hold both. It also agrees with this record's own D1 verdict, which already said the toggle is renderer chrome rather than an `Action` node.
+
+**And the aria-pressed negative is now checked one layer deeper.** `aria-pressed` is absent from `packages/tables` and also from `packages/support/resources/views/components/icon-button.blade.php`, the view v5's `->iconButton()` trigger actually renders through, against `getReorderRecordsTriggerAction()` as the positive control. v5's toggle carries no pressed state anywhere in its chain, so Oriel's still exceeds it, and the two default icons it swaps (`ArrowsUpDown` and `Check`) are ported as the renderer's own defaults.
+
+### Two defects found in Oriel's own half while building
+
+**A mutable-carrier aliasing bug, caught by its own test at authoring.** `ReorderTrigger` is a builder the closure mutates in place and returns, so the resolved trigger IS the default object; asking it afterwards what its default icon had been returned the author's answer, and the "emit only what changed" comparison could never fire. Reading the default before evaluating is the fix. This is the ADR-0062 Builder clone-aliasing shape on a new surface.
+
+**A silent `defineProps` omission, caught by a probe rather than by a type error.** `maxSelectableRecords` was added to the selection composable's own prop interface and not to `OrielTable.vue`'s `defineProps`, and `useOrielSelection(props, ...)` reads the component's RESOLVED props. Vue exposes only what `defineProps` names, so the cap arrived as `undefined` however faithfully the wire carried it, `vue-tsc` was silent because the composable's interface made it optional, and the client cap did nothing while every server test passed.
+
+### Divergences recorded
+
+- **The cap explains itself.** v5's capped checkbox is bare (D1).
+- **The cap REFUSES where v5 truncates**, on both server sites, and the streamed one also carries v5's `limit()` (D2b, and the `lazyById()` measurement above).
+- **A mode-illegal position is refused at construction** where v5 accepts it and renders the nearest thing (D2).
+- **`ReorderTrigger` rather than `Action`**, forced by the missing icon surface and agreeing with D1's own verdict.
+- **`paginated(false)` drops the six pagination strings**, where v5 has no notion of conditional chrome strings.
+- **The reorder toggle's icon swaps by state**, which v5 does and Oriel did not.
+
+### Consequences
+
+Four members moved from the "Filed, not built" list above; two remain, the editable-column lifecycle hooks (M, both, via a `completeEdit()` twin) and the `stopPollingWhen()` sugar (refused rather than filed). Four new fixtures, no existing fixture touched. The reserved row-key whitelist is unchanged. No new mutating path: the cap bounds READS and the positions are chrome.
+
+One cost worth naming for consumers, because it surfaced in the playground rather than in review: a cap changes what a table can do, so declaring one on a table whose existing bulk demo selected a whole page of more rows than the cap made that demo impossible. The demo was rewritten to tick two rows individually and the select-all-on-page refusal became its own pin. That is the feature working, but it is a migration cost an application should expect.
 
 ## References
 

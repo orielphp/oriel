@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Configurations\ReorderTrigger;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
@@ -373,4 +374,89 @@ it('reorders correctly under an active SEARCH, exactly as under a filter', funct
 
     // 10, 30 and 40 permuted across the three matches; bravo and echo untouched.
     expect(positions())->toBe([1 => 30, 2 => 20, 3 => 40, 4 => 10, 5 => 50]);
+});
+
+// ---------------------------------------------------------------------------
+// ADR-0071 D2's `reorderRecordsTriggerAction()` (built by that record's
+// amendment). v5's name and v5's closure arguments; a `ReorderTrigger` carrier
+// rather than v5's `Action`, because the toggle is chrome rather than an action
+// node and Oriel's Action has no icon surface (ReorderTrigger's own docblock).
+// ---------------------------------------------------------------------------
+
+it('draws v5s own icon pair per state, which Oriel did not swap at all before', function () {
+    // Nothing is emitted, because the RENDERER owns the default pair. The pin
+    // is that an untouched table adds no keys: two unconditional icon keys would
+    // have landed in every reorderable table's fixture.
+    $props = reorderTable()->toNode()['props'];
+
+    expect($props['reorder'])->not->toHaveKey('icon')
+        ->and($props['reorder'])->not->toHaveKey('activeIcon')
+        ->and($props['translations']['reorderRecords'])->toBe('Reorder rows')
+        ->and($props['translations']['reorderRecordsDone'])->toBe('Done reordering');
+});
+
+it('replaces the label in place, because a toggle label is a node-owned translatable default', function () {
+    $props = reorderTable()
+        ->reorderRecordsTriggerAction(fn (ReorderTrigger $trigger, bool $isReordering): ReorderTrigger => $trigger
+            ->label($isReordering ? 'Save the running order' : 'Rearrange chapters'))
+        ->toNode()['props'];
+
+    expect($props['translations']['reorderRecords'])->toBe('Rearrange chapters')
+        ->and($props['translations']['reorderRecordsDone'])->toBe('Save the running order')
+        // The label rides the block it already had a home in, so no new key.
+        ->and($props['reorder'])->not->toHaveKey('label');
+});
+
+it('emits an icon ONLY for the state whose icon the author actually changed', function () {
+    $props = reorderTable()
+        ->reorderRecordsTriggerAction(fn (ReorderTrigger $trigger, bool $isReordering): ReorderTrigger => $isReordering
+            ? $trigger
+            : $trigger->icon('chevrons-up-down'))
+        ->toNode()['props'];
+
+    // The suppression and its positive control in one node: the idle state
+    // changed and is emitted, the active state did not and is absent.
+    expect($props['reorder']['icon'])->toBe('chevrons-up-down')
+        ->and($props['reorder'])->not->toHaveKey('activeIcon');
+});
+
+it('emits both icons when both change', function () {
+    $props = reorderTable()
+        ->reorderRecordsTriggerAction(fn (ReorderTrigger $trigger, bool $isReordering): ReorderTrigger => $trigger
+            ->icon($isReordering ? 'circle-check' : 'chevrons-up-down'))
+        ->toNode()['props'];
+
+    expect($props['reorder']['icon'])->toBe('chevrons-up-down')
+        ->and($props['reorder']['activeIcon'])->toBe('circle-check');
+});
+
+it('treats a closure that answers null as no customisation at all, as v5s does', function () {
+    $props = reorderTable()
+        ->reorderRecordsTriggerAction(fn (): ?ReorderTrigger => null)
+        ->toNode()['props'];
+
+    expect($props['translations']['reorderRecords'])->toBe('Reorder rows')
+        ->and($props['reorder'])->not->toHaveKey('icon');
+});
+
+it('refuses anything that is not the trigger it handed over, and names what a toggle can honour', function () {
+    $table = reorderTable()
+        ->reorderRecordsTriggerAction(fn (): string => 'Rearrange');
+
+    expect(fn () => $table->toNode())
+        ->toThrow(InvalidArgumentException::class, 'A reorder toggle can honour a label() and an icon() and nothing else');
+});
+
+it('emits no trigger chrome at all on a table that is not reorderable', function () {
+    // The positive control for every pin above is reorderTable() itself;
+    // this is the other half, and it is why the customiser cannot leak a key
+    // onto a table with no toggle to draw.
+    $props = Table::make('chapters')
+        ->columns([TextColumn::make('title')])
+        ->reorderRecordsTriggerAction(fn (ReorderTrigger $trigger): ReorderTrigger => $trigger->icon('chevrons-up-down'))
+        ->records([['_key' => '1', 'title' => 'One']])
+        ->toNode()['props'];
+
+    expect($props)->not->toHaveKey('reorder')
+        ->and($props['translations'] ?? [])->not->toHaveKey('reorderRecords');
 });

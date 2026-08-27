@@ -64,6 +64,15 @@ return [
     'bulk_actions' => 'Bulk actions',
     'select_all_matching' => 'Select all :total',
     'all_selected' => 'All :total selected',
+    // ADR-0071's maxSelectableRecords(), and the one place this member exceeds
+    // v5 deliberately. At the cap a v5 reader gets a bare disabled checkbox:
+    // there is no lang key for it anywhere in the Filament packages, no title
+    // attribute anywhere in its 2650-line table view, and no tooltip, so the
+    // control simply stops working and says nothing (v5.7.6, verified against
+    // the real selection keys beside it). A control that stops working with no
+    // explanation is the quietly-missing-control shape this project refuses, so
+    // the disabled checkbox carries this as its accessible name instead.
+    'selection_cap_reached' => 'Selection limit reached, :max maximum',
     // The ADR-0033 editable-cell chrome. edit_cell is the accessible name of
     // an editable control, interpolated client side with the column :label and
     // the row's :record identity, because a table of switches is unusable to a

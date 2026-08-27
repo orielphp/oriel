@@ -83,6 +83,33 @@ It composes with `Table::configureUsing()`, which is where it earns its keep: on
 
 `pushRecordActions()` is the appending form of `recordActions()`, matching `pushColumns()`, and is the call the modifier runs inside.
 
+## Moving the actions off the trailing edge
+
+Row actions sit in the last cell by default. `recordActionsPosition()` moves them, and it takes Filament's own enum or its string value.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Enums\RecordActionsPosition;
+
+Table::make('labels')
+    ->columns([TextColumn::make('name')->label('Name')])
+    ->recordActions([Action::make('Edit')->url('/labels/{key}/edit')])
+    ->recordActionsPosition(RecordActionsPosition::BeforeColumns)
+    ->records([['name' => 'Backend']])
+```
+
+Four positions, and which of them are legal depends on how the table renders.
+
+A classic table takes three. `BeforeCells` makes the actions the row's first cell, ahead of the selection checkbox. `BeforeColumns` puts them after the checkbox and before the data. `AfterColumns` is the default and the trailing cell. Leading placements read well on tables whose rows are short, where a reader would otherwise track a value across an empty stretch to reach its controls. One thing to weigh at narrow widths: a leading actions cell puts the controls ahead of the column that identifies the row, so on a phone the reader meets the buttons before the name they act on. A leading cell takes only the width its buttons need, so it costs no horizontal room, but the reading order is the reading order.
+
+A [columns-layout](08-layout-columns.md) table takes two. `AfterContent` is its default, with the actions after the row's content, and `BeforeColumns` puts them ahead of it. There are no cells in that mode, so the two cell placements are refused when the page serializes rather than silently drawing something else. The same refusal runs the other way: `AfterContent` on a classic table is refused, because a row of cells has no content flow to sit after.
+
+Filament has a fifth case, `AfterCells`, and Oriel refuses it by name. It differs from `AfterColumns` only when Filament's separate `RecordCheckboxPosition` moves the checkbox to the trailing edge; Oriel's selection cell always leads, so the case would silently mean the same as another one. Writing `'after-cells'` tells you that rather than failing as an unknown value.
+
+The position takes a closure, so it can be decided per request.
+
 ## Grouping row actions
 
 When a row carries more than a couple of actions, `recordActions()` accepts an [action group](../06-actions.md#grouping-actions) alongside plain actions, so you can keep the primary action in the open and collect the rest behind a kebab menu at the end of the row. The `{key}` placeholder works the same inside a group: the renderer substitutes each row's key through the grouped and sectioned actions, so a grouped action points at its row exactly as an inline one does.

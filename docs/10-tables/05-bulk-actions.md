@@ -338,6 +338,30 @@ Table::make('notifications')
     ->selectCurrentPageOnly()
 ```
 
+## Capping how many records may be selected
+
+`maxSelectableRecords()` bounds a selection. Without it, `mode: 'all'` is unbounded by design: it means every matching record, however many that is.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('collaborators')
+    ->columns([TextColumn::make('name')->label('Name')])
+    ->selectable()
+    ->maxSelectableRecords(2)
+```
+
+**In the browser.** A checkbox that would take the selection past the cap is disabled, and its accessible name and tooltip say the limit is reached rather than leaving the reader to guess. Select all on this page is refused all or nothing rather than ticking as many as fit, and the cross page "Select all N" offer is withheld once the matching set is larger than the cap, because an offer whose label promises more than it can deliver is worse than no offer. Unticking is always allowed, so a reader who overshoots is never stuck. Filament disables the same controls and says nothing at all about why; that difference is deliberate.
+
+**On the server, in two places, and both matter.** `selectedKeys()` throws a `LogicException` if the resolved list exceeds the cap. So does `filteredQuery()`, which is the seam the streaming pattern below goes through. Two sites rather than one because those are two independent ways to resolve a selection, and a cap on only the first would leave the large selections the cap exists for unbounded.
+
+Neither is an error you should ever see: the client refuses the click first, so a request that reaches them bypassed the interface. Treat them as you would any other broken contract.
+
+`filteredQuery()` also carries the cap as a `limit()` on the builder it returns. That is Filament's own mechanism, and on its own it is not enough — which is worth knowing if you are matching Filament's behaviour exactly. `chunkById()` honours a builder's existing limit; `lazyById()` replaces it, so a limit alone is silently discarded by the very iterator Filament's `chunkSelectedRecords()` uses. The refusal above is what makes the cap hold whichever iterator you reach for.
+
+The cap takes a closure, so it can depend on the request or the current user.
+
 ## Clearing the selection after an action
 
 The selection persists after a bulk action by default, matching Filament, so a reader can run a second action on the same rows. `deselectRecordsAfterCompletion()` is the opt-out, for an action that makes its own selection stale:

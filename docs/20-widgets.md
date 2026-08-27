@@ -253,6 +253,19 @@ Four things, and you configure none of them:
 
 If two widgets in one region declare different intervals, the region polls at the shorter of them, so each widget refreshes at least as often as it asked to. A reload refreshes the whole region either way, so a second timer would only fetch the same thing twice.
 
+There is a fifth thing, and it is the one you do configure: a poll stops for good when its own interval stops being an interval. `pollingInterval()` takes a closure, and every tick re-serializes the region, so a closure that answers `null` once the work it was watching is finished ends the polling rather than pausing it.
+
+```php
+use Oriel\Oriel\Schema\Components\Stat;
+
+$finished = false;
+
+Stat::make('Imported rows', 1_284)
+    ->pollingInterval(fn () => $finished ? null : '5s')
+```
+
+Nothing is torn down on the server: the interval simply leaves the wire, and the browser drops the timer on the next tick's response.
+
 ## Building a dashboard
 
 A dashboard is a page.

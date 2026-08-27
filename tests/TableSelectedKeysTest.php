@@ -235,3 +235,110 @@ it('resolves against a records() source through the same three gates', function 
         ->and($table->selectedKeys(prefillGet('search=Apollo&mode=all')))
         ->toBe(['a']);
 });
+
+// ---------------------------------------------------------------------------
+// ADR-0071's `maxSelectableRecords()` (built by that record's amendment). TWO
+// server-side enforcement sites, because `selectedKeys()` is not the only place
+// a selection resolves: the bulk-actions docs teach `filteredQuery()` plus
+// `chunkById()` as THE pattern for a large all-mode action.
+// ---------------------------------------------------------------------------
+
+it('caps the resolved list, in all mode, where the whole matching set converges', function () {
+    $table = selectableTable()->maxSelectableRecords(2);
+
+    // Four records match, the cap is two.
+    expect(fn () => $table->selectedKeys(selectionPost(['mode' => 'all', 'deselected' => []])))
+        ->toThrow(LogicException::class, 'This selection resolves to 4 records and the table caps it at 2');
+});
+
+it('caps the resolved list in EXPLICIT mode too, since a client can post any list', function () {
+    $table = selectableTable()->maxSelectableRecords(2);
+
+    expect(fn () => $table->selectedKeys(selectionPost(['mode' => 'explicit', 'records' => ['1', '2', '3']])))
+        ->toThrow(LogicException::class, 'This selection resolves to 3 records and the table caps it at 2');
+});
+
+it('lets a selection AT the cap through, which is the positive control for both refusals', function () {
+    $table = selectableTable()->maxSelectableRecords(2);
+
+    expect($table->selectedKeys(selectionPost(['mode' => 'explicit', 'records' => ['1', '3']])))
+        ->toBe(['1', '3']);
+
+    // And all mode narrowed by an except-list until it fits.
+    expect($table->selectedKeys(selectionPost(['mode' => 'all', 'deselected' => ['2', '4']])))
+        ->toBe(['1', '3']);
+});
+
+it('counts what the GATES leave, not what the client claimed', function () {
+    // Five claimed keys, two of which do not exist. The cap sees the three that
+    // survive, so it does not fire. A cap applied to the raw claim would.
+    $table = selectableTable()->maxSelectableRecords(3);
+
+    expect($table->selectedKeys(selectionPost(['mode' => 'explicit', 'records' => ['1', '2', '3', '99', '100']])))
+        ->toBe(['1', '2', '3']);
+});
+
+it('caps the STREAMED path too, which is the site v5s own limit() does not hold', function () {
+    // The second enforcement site. v5 applies a bare limit() here and then
+    // streams with lazyById(), which overwrites it; a count-and-refuse holds
+    // whichever iterator the application reaches for.
+    $table = selectableTable()->maxSelectableRecords(2);
+
+    expect(fn () => $table->filteredQuery(selectionPost(['mode' => 'all', 'deselected' => []])))
+        ->toThrow(LogicException::class, 'This query matches 4 records and the table caps a selection at 2');
+});
+
+it('bounds the streamed query as well as refusing an oversized one', function () {
+    // Under the cap the query still carries the limit, so an application that
+    // ignores the count and iterates cannot exceed it either.
+    $table = selectableTable()->maxSelectableRecords(3);
+
+    $query = $table->filteredQuery(prefillGet('filter[status][value]=archived&mode=all'));
+
+    expect($query)->not->toBeNull()
+        ->and($query->toBase()->limit)->toBe(3)
+        // And the rows it returns are the filtered ones, so the cap did not
+        // widen or narrow the set it applies to.
+        ->and($query->pluck('name')->all())->toBe(['Borealis']);
+});
+
+it('leaves both paths untouched on a table that declared no cap', function () {
+    // The positive control for every refusal above: the same four-record
+    // resolution, uncapped, answers rather than throwing.
+    $table = selectableTable();
+
+    expect($table->selectedKeys(selectionPost(['mode' => 'all', 'deselected' => []])))
+        ->toBe(['1', '2', '3', '4']);
+
+    $query = $table->filteredQuery(selectionPost(['mode' => 'all']));
+
+    expect($query)->not->toBeNull()
+        ->and($query->toBase()->limit)->toBeNull();
+});
+
+it('emits the cap and its message only when a cap is declared', function () {
+    $capped = selectableTable()->maxSelectableRecords(2)->toNode()['props'];
+    $uncapped = selectableTable()->toNode()['props'];
+
+    expect($capped['maxSelectableRecords'])->toBe(2)
+        ->and($capped['translations']['selectionCapReached'])->toBe('Selection limit reached, :max maximum')
+        ->and($uncapped)->not->toHaveKey('maxSelectableRecords')
+        ->and($uncapped['translations'])->not->toHaveKey('selectionCapReached');
+});
+
+it('resolves a closure, as v5s own cap does', function () {
+    $props = selectableTable()->maxSelectableRecords(fn (): int => 5)->toNode()['props'];
+
+    expect($props['maxSelectableRecords'])->toBe(5);
+});
+
+it('omits the cap on a table with no selection to bound', function () {
+    $props = Table::make('projects')
+        ->query(SelectableProject::query())
+        ->columns([TextColumn::make('name')])
+        ->maxSelectableRecords(2)
+        ->toNode()['props'];
+
+    expect($props)->not->toHaveKey('maxSelectableRecords')
+        ->and($props['translations'])->not->toHaveKey('selectionCapReached');
+});

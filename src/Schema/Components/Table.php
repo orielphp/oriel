@@ -133,6 +133,7 @@ final class Table extends Component
         // construction guard. Idempotent, and cheap enough to be worth closing.
         $this->guardLayoutColumns();
         $this->guardStriping();
+        $this->guardRecordActionsPosition();
 
         // Refused rather than silently answered no. hasReorderableColumns()
         // already reports false in columns-layout mode, but an author who wrote
@@ -317,6 +318,18 @@ final class Table extends Component
                     static fn (Action|ActionGroup $action): array => $action->toNode(),
                     $visibleRecordActions,
                 );
+
+                // ADR-0071's `RecordActionsPosition`, minimised against THE
+                // MODE'S OWN DEFAULT rather than against one constant, because
+                // v5's default is mode-derived too: a classic table trails its
+                // actions and a columns-layout row puts them after the content.
+                // So the prop appears only when an author moved them, and no
+                // existing table fixture gains a key.
+                $position = $this->getRecordActionsPosition();
+
+                if ($position !== $this->defaultRecordActionsPosition()) {
+                    $props['recordActionsPosition'] = $position->value;
+                }
             }
         }
 
@@ -425,7 +438,12 @@ final class Table extends Component
             $props['groups'] = $state['groups'];
         }
 
-        $props['pagination'] = $state['pagination'];
+        // ADR-0071 D2's elected wire answer for `paginated(false)`: OMIT the
+        // block, which is canonical minimisation rather than a new flag. This
+        // was the one table-body prop emitted unconditionally.
+        if ($state['pagination'] !== null) {
+            $props['pagination'] = $state['pagination'];
+        }
 
         // The empty state heading is a node owned translatable default
         // (ADR-0014): always present, the author's value when set and the
@@ -462,22 +480,32 @@ final class Table extends Component
      */
     private function translations(): array
     {
-        $translations = [
-            'perPage' => $this->chrome('tables.per_page'),
-            'perPageAll' => $this->chrome('tables.per_page_all'),
-            'paginationPrevious' => $this->chrome('tables.pagination_previous'),
-            'paginationNext' => $this->chrome('tables.pagination_next'),
-            'paginationMore' => $this->chrome('tables.pagination_more'),
-            'paginationSummary' => $this->chrome('tables.pagination_summary'),
-        ];
+        $translations = [];
 
-        // Emitted only with the controls they name (ADR-0071). Unconditional
-        // would have been consistent with the six above and would have added a
-        // key to every table fixture in the repository, which is a frozen-file
-        // change for chrome almost no table asks for.
-        if ($this->hasExtremePaginationLinks()) {
-            $translations['paginationFirst'] = $this->chrome('tables.pagination_first');
-            $translations['paginationLast'] = $this->chrome('tables.pagination_last');
+        // The six pagination strings are unconditional on a table that has a
+        // pagination bar and absent on one that does not (ADR-0071 amendment).
+        // They were unconditional outright until `paginated(false)` shipped, and
+        // making them ride the bar costs no existing fixture a key: every table
+        // in the repository paginates, so the only table that loses them is one
+        // that asked for no bar to put them on.
+        if ($this->isPaginated()) {
+            $translations = [
+                'perPage' => $this->chrome('tables.per_page'),
+                'perPageAll' => $this->chrome('tables.per_page_all'),
+                'paginationPrevious' => $this->chrome('tables.pagination_previous'),
+                'paginationNext' => $this->chrome('tables.pagination_next'),
+                'paginationMore' => $this->chrome('tables.pagination_more'),
+                'paginationSummary' => $this->chrome('tables.pagination_summary'),
+            ];
+
+            // Emitted only with the controls they name (ADR-0071). Unconditional
+            // would have been consistent with the six above and would have added
+            // a key to every table fixture in the repository, which is a
+            // frozen-file change for chrome almost no table asks for.
+            if ($this->hasExtremePaginationLinks()) {
+                $translations['paginationFirst'] = $this->chrome('tables.pagination_first');
+                $translations['paginationLast'] = $this->chrome('tables.pagination_last');
+            }
         }
 
         if ($this->hasSearchableColumn()) {
@@ -644,8 +672,13 @@ final class Table extends Component
         // ADR-0025 column pair: a row moves on a different axis and :label means
         // a row identity rather than a column heading.
         if ($this->isReorderable()) {
-            $translations['reorderRecords'] = $this->chrome('tables.reorder_records');
-            $translations['reorderRecordsDone'] = $this->chrome('tables.reorder_records_done');
+            // The TOGGLE's two labels resolve through the trigger customiser
+            // (ADR-0071 D2's amendment) rather than through chrome() directly.
+            // They are node-owned translatable defaults (ADR-0014), so an
+            // author's label replaces the localized string in place and every
+            // other reorder string below stays chrome.
+            $translations['reorderRecords'] = $this->reorderTriggerLabel(isReordering: false);
+            $translations['reorderRecordsDone'] = $this->reorderTriggerLabel(isReordering: true);
             $translations['reorderRecord'] = $this->chrome('tables.reorder_record');
             $translations['reorderRecordUp'] = $this->chrome('tables.reorder_record_up');
             $translations['reorderRecordDown'] = $this->chrome('tables.reorder_record_down');
@@ -714,6 +747,13 @@ final class Table extends Component
             $translations['allSelected'] = $this->chrome('tables.all_selected');
         }
 
+        // Rides the CAP rather than the selection (ADR-0071), so a table that
+        // declared no cap stays byte identical: the string only ever names a
+        // limit, and there is nothing to name without one.
+        if ($this->isSelectionEnabled() && $this->getMaxSelectableRecords() !== null) {
+            $translations['selectionCapReached'] = $this->chrome('tables.selection_cap_reached');
+        }
+
         return $translations;
     }
 
@@ -745,7 +785,58 @@ final class Table extends Component
             throw new LogicException('This table declares checkIfRecordIsSelectableUsing(), so filteredQuery() refuses to answer: the predicate is PHP and cannot ride an Eloquent builder, so this query would resolve rows the reader had no checkbox to tick. Resolve the selection through matchingKeys(), which applies the same predicate the rows were serialized with.');
         }
 
-        return $this->searchedAndFilteredQuery($request);
+        $query = $this->searchedAndFilteredQuery($request);
+
+        return $query === null ? null : $this->cappedSelectionQuery($query);
+    }
+
+    /**
+     * The SECOND of the cap's two server-side enforcement sites (ADR-0071's
+     * `maxSelectableRecords()`, built by that record's amendment), and the reason
+     * the member needed two: `selectedKeys()` is not the only place a selection
+     * resolves. `docs/10-tables/05-bulk-actions.md` teaches `filteredQuery()`
+     * plus `chunkById()` as THE pattern for a large all-mode action, in
+     * preference to `selectedKeys()`, so a cap enforced only there would not
+     * bound the very case the cap exists for.
+     *
+     * IT REFUSES AS WELL AS LIMITING, and the second half is a deliberate
+     * divergence from v5 that was MEASURED rather than reasoned. v5 applies a
+     * bare `$query->limit($max)` (`Concerns/HasBulkActions.php:308-310`, v5.7.6)
+     * and then streams that query with `lazyById($chunkSize)` (`:279`, `:282`).
+     * Laravel's `orderedLazyById()` never reads `getLimit()`: it clones and calls
+     * `forPageAfterId($chunkSize, ...)`, which OVERWRITES the limit
+     * (`Concerns/BuildsQueries.php:320-355` into `Query/Builder.php:3242-3254`).
+     * `orderedChunkById()` does honour it (`$remaining = $this->getLimit()`,
+     * `:168-181`). So v5's own server cap is silently discarded on its own
+     * documented chunk path, and Oriel's docs offer both iterators as
+     * equivalents. A count-and-refuse holds whichever one the application
+     * reaches for, and a cap a documented iterator throws away is exactly the
+     * quietly-missing control this project refuses to ship.
+     *
+     * The count is one extra query and only on a table that declared a cap.
+     *
+     * @param  Builder<covariant Model>  $query
+     * @return Builder<covariant Model>
+     */
+    private function cappedSelectionQuery(Builder $query): Builder
+    {
+        $cap = $this->getMaxSelectableRecords();
+
+        if ($cap === null) {
+            return $query;
+        }
+
+        $matching = (clone $query)->toBase()->getCountForPagination();
+
+        if ($matching > $cap) {
+            throw new LogicException(sprintf(
+                'This query matches %d records and the table caps a selection at %d (maxSelectableRecords). The client refuses the click that would exceed the cap, so a request that gets here bypassed it. Narrow the search or the filters first.',
+                $matching,
+                $cap,
+            ));
+        }
+
+        return $query->limit($cap);
     }
 
     /**
@@ -884,7 +975,7 @@ final class Table extends Component
      * the author handed them over, so the runs a static table groups into are the
      * ones already present in the array rather than ones an ORDER BY produced.
      *
-     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, group: array<string, mixed>|null, groups: list<array<string, mixed>>, pagination: array<string, mixed>, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
+     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, group: array<string, mixed>|null, groups: list<array<string, mixed>>, pagination: array<string, mixed>|null, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
      */
     private function serializeRecords(): array
     {
@@ -900,21 +991,25 @@ final class Table extends Component
             $rows[] = $this->serializeRecordRow($record, $index);
         }
 
-        $pagination = [
-            'page' => 1,
-            'perPage' => $this->defaultPaginationPageOption,
-            'total' => count($records),
-            'lastPage' => 1,
-            'pageOptions' => $this->paginationPageOptions,
-        ];
+        $pagination = null;
 
-        // Emitted here too, so the two sources' pagination block keeps ONE
-        // shape. A static source is always a single page, so the renderer's own
-        // multi-page gate means these controls never actually draw; the flag
-        // still says what the author asked for rather than the source's
-        // accident of size.
-        if ($this->hasExtremePaginationLinks()) {
-            $pagination['extremeLinks'] = true;
+        if ($this->isPaginated()) {
+            $pagination = [
+                'page' => 1,
+                'perPage' => $this->defaultPaginationPageOption,
+                'total' => count($records),
+                'lastPage' => 1,
+                'pageOptions' => $this->paginationPageOptions,
+            ];
+
+            // Emitted here too, so the two sources' pagination block keeps ONE
+            // shape. A static source is always a single page, so the renderer's
+            // own multi-page gate means these controls never actually draw; the
+            // flag still says what the author asked for rather than the source's
+            // accident of size.
+            if ($this->hasExtremePaginationLinks()) {
+                $pagination['extremeLinks'] = true;
+            }
         }
 
         return [
@@ -1056,7 +1151,7 @@ final class Table extends Component
     }
 
     /**
-     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, group: array<string, mixed>|null, groups: list<array<string, mixed>>, pagination: array<string, mixed>, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
+     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, group: array<string, mixed>|null, groups: list<array<string, mixed>>, pagination: array<string, mixed>|null, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
      */
     private function serializeQuery(Request $request): array
     {
@@ -1112,34 +1207,68 @@ final class Table extends Component
             ? $this->reorderOrder()
             : $this->groupedOrder($grouping, $this->resolveOrder($state)));
 
-        $pageOption = $this->resolvePageOption($state);
-        $page = $this->resolvePage($state);
-
-        // `'all'` cannot become a row count until the FILTERED total is known,
-        // so the count runs first and is handed back to the paginator as
-        // `total:` rather than being computed twice (v5 does the same, for the
-        // same reason). Every other option skips the extra query entirely.
-        $total = $pageOption === self::ALL_PAGES
-            ? (clone $query)->toBase()->getCountForPagination()
-            : null;
-
-        $perPage = $this->pageSizeFor($pageOption, $total ?? 0);
-
         // Snapshot the sorted, unpaginated builder BEFORE paginating. Eloquent's
         // paginate() calls forPage() on the same instance rather than a clone, so
         // $query carries this page's limit and offset afterwards; summarizing it
         // then would report the page window everywhere the total was asked for.
         $summaryQuery = clone $query;
 
-        $pageName = $this->pageParameterName();
+        // ADR-0071 D2, `paginated(false)`. With pagination off there is no page
+        // to clamp and no paginator to read a total off, so the clamps are not
+        // reached at all rather than being reached and ignored. v5 branches in
+        // the same place and to the same shape: `$query->get()` instead of a
+        // paginator (`Concerns/HasRecords.php:171-176`, v5.7.6), which is why its
+        // view can derive `$hasPagination` from the record set's runtime TYPE.
+        if ($this->isPaginated()) {
+            $pageOption = $this->resolvePageOption($state);
+            $page = $this->resolvePage($state);
 
-        $paginator = $query->paginate(perPage: $perPage, pageName: $pageName, page: $page, total: $total);
+            // `'all'` cannot become a row count until the FILTERED total is
+            // known, so the count runs first and is handed back to the paginator
+            // as `total:` rather than being computed twice (v5 does the same, for
+            // the same reason). Every other option skips the extra query.
+            $total = $pageOption === self::ALL_PAGES
+                ? (clone $query)->toBase()->getCountForPagination()
+                : null;
 
-        if ($page > $paginator->lastPage()) {
-            $paginator = $query->paginate(perPage: $perPage, pageName: $pageName, page: $paginator->lastPage(), total: $total);
+            $perPage = $this->pageSizeFor($pageOption, $total ?? 0);
+
+            $pageName = $this->pageParameterName();
+
+            $paginator = $query->paginate(perPage: $perPage, pageName: $pageName, page: $page, total: $total);
+
+            if ($page > $paginator->lastPage()) {
+                $paginator = $query->paginate(perPage: $perPage, pageName: $pageName, page: $paginator->lastPage(), total: $total);
+            }
+
+            $items = array_values($paginator->items());
+            $currentPage = $paginator->currentPage();
+            $hasPages = $paginator->hasPages();
+
+            // The wire carries the selected OPTION, so `'all'` survives the round
+            // trip and the reader's control still shows what they chose. The
+            // renderer reads the row range off page/total when it is `'all'`.
+            $pagination = [
+                'page' => $currentPage,
+                'perPage' => $pageOption,
+                'total' => $paginator->total(),
+                'lastPage' => $paginator->lastPage(),
+                'pageOptions' => $this->paginationPageOptions,
+            ];
+
+            // ADR-0071. Pager chrome, so it rides the pagination block rather
+            // than becoming a table-level prop of its own: everything the bar
+            // draws is described in one place.
+            if ($this->hasExtremePaginationLinks()) {
+                $pagination['extremeLinks'] = true;
+            }
+        } else {
+            $items = array_values($query->get()->all());
+            $currentPage = 1;
+            $perPage = 0;
+            $hasPages = false;
+            $pagination = null;
         }
-
-        $items = array_values($paginator->items());
 
         $rows = array_map($this->serializeModelRow(...), $items);
 
@@ -1152,30 +1281,12 @@ final class Table extends Component
         // v5 already pays for its own next-page summary peek.
         $continues = false;
 
-        if ($grouping !== null && $paginator->currentPage() > 1) {
-            $previous = (clone $summaryQuery)->skip(($paginator->currentPage() - 1) * $perPage - 1)->first();
+        if ($grouping !== null && $currentPage > 1) {
+            $previous = (clone $summaryQuery)->skip(($currentPage - 1) * $perPage - 1)->first();
 
             $continues = $previous !== null
                 && $items !== []
                 && $grouping['group']->resolveKey($previous) === $grouping['group']->resolveKey($items[0]);
-        }
-
-        // The wire carries the selected OPTION, so `'all'` survives the round
-        // trip and the reader's control still shows what they chose. The
-        // renderer reads the row range off page/total when it is `'all'`.
-        $pagination = [
-            'page' => $paginator->currentPage(),
-            'perPage' => $pageOption,
-            'total' => $paginator->total(),
-            'lastPage' => $paginator->lastPage(),
-            'pageOptions' => $this->paginationPageOptions,
-        ];
-
-        // ADR-0071. Pager chrome, so it rides the pagination block rather than
-        // becoming a table-level prop of its own: everything the bar draws is
-        // described in one place.
-        if ($this->hasExtremePaginationLinks()) {
-            $pagination['extremeLinks'] = true;
         }
 
         return [
@@ -1191,7 +1302,7 @@ final class Table extends Component
             // both summary rows inherit the ADR-0034 S1 invariant structurally:
             // they aggregate the very builder these rows were paginated out of.
             'summaries' => $this->hasSummarizedColumn()
-                ? $this->querySummaryRows($summaryQuery, $paginator->currentPage(), $perPage, $paginator->hasPages())
+                ? $this->querySummaryRows($summaryQuery, $currentPage, $perPage, $hasPages)
                 : [],
         ];
     }

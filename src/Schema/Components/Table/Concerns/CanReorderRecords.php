@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -11,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use LogicException;
+use Oriel\Oriel\Schema\Configurations\ReorderTrigger;
 use Oriel\Oriel\Schema\Support\SortExpression;
 
 /**
@@ -56,6 +58,20 @@ trait CanReorderRecords
 
     private string $reorderMethod = 'post';
 
+    private ?Closure $modifyReorderTriggerUsing = null;
+
+    /**
+     * The toggle's default icons, one per state, and they are v5's own pair read
+     * from source: `Heroicon::ArrowsUpDown` idle and `Heroicon::Check` while
+     * reordering (`Table/Concerns/CanReorderRecords.php:76`, v5.7.6), spelled
+     * here in the curated lucide registry's names. Oriel drew `arrow-up-down` in
+     * BOTH states until this shipped, so the swap is a gap closed rather than a
+     * new capability.
+     */
+    private const string REORDER_ICON = 'arrow-up-down';
+
+    private const string REORDER_DONE_ICON = 'check';
+
     /**
      * The sequence column and the direction it runs, v5's own name with v5's own
      * positional meaning, so no v5 parameter changes meaning underneath someone
@@ -97,6 +113,78 @@ trait CanReorderRecords
         $this->reorderMethod = strtolower($method);
 
         return $this;
+    }
+
+    /**
+     * The mode toggle's own chrome, v5's name and v5's closure arguments
+     * (ADR-0071 D2, built by that record's amendment). The closure is called
+     * ONCE PER STATE and receives the resolved default for that state, so it can
+     * answer differently for "start reordering" and "finish reordering" exactly
+     * as v5's `$isReordering` parameter lets it.
+     *
+     * The carrier is a `ReorderTrigger` rather than v5's `Action`, and that class
+     * records why in full: the toggle is renderer chrome rather than an action
+     * node (ADR-0071 D1), and Oriel's `Action` has no icon surface to carry half
+     * of the elected shape. Anything a reorder trigger cannot honour is refused
+     * structurally, because those two properties are the only ones that exist.
+     */
+    public function reorderRecordsTriggerAction(?Closure $callback): static
+    {
+        $this->modifyReorderTriggerUsing = $callback;
+
+        return $this;
+    }
+
+    /**
+     * The resolved chrome for one state: the localized label and the default icon
+     * name, with the author's closure applied on top.
+     *
+     * @return array{label: string, icon: string, iconChanged: bool}
+     */
+    private function reorderTrigger(bool $isReordering): array
+    {
+        $default = ReorderTrigger::make(
+            $this->chrome($isReordering ? 'tables.reorder_records_done' : 'tables.reorder_records'),
+            $isReordering ? self::REORDER_DONE_ICON : self::REORDER_ICON,
+        );
+
+        // Read BEFORE evaluating. The trigger is a mutable builder the closure
+        // modifies IN PLACE and returns, so `$resolved` is the same object as
+        // `$default` and asking it afterwards what its default icon was would
+        // get the author's answer back — the aliasing shape ADR-0062 paid for in
+        // the Builder clone.
+        $defaultIcon = $default->resolvedIcon();
+
+        if ($this->modifyReorderTriggerUsing === null) {
+            return ['label' => $default->resolvedLabel(), 'icon' => $defaultIcon, 'iconChanged' => false];
+        }
+
+        $resolved = $this->evaluate($this->modifyReorderTriggerUsing, [
+            'action' => $default,
+            'trigger' => $default,
+            'isReordering' => $isReordering,
+        ]) ?? $default;
+
+        if (! $resolved instanceof ReorderTrigger) {
+            throw new InvalidArgumentException(sprintf(
+                'A reorderRecordsTriggerAction() closure returns the trigger it was given, modified; it returned %s. A reorder toggle can honour a label() and an icon() and nothing else, so there is nothing else to return.',
+                get_debug_type($resolved),
+            ));
+        }
+
+        $icon = $resolved->resolvedIcon();
+
+        return [
+            'label' => $resolved->resolvedLabel(),
+            'icon' => $icon,
+            'iconChanged' => $icon !== $defaultIcon,
+        ];
+    }
+
+    /** One state's toggle label, which is what the `translations` block carries. */
+    private function reorderTriggerLabel(bool $isReordering): string
+    {
+        return $this->reorderTrigger($isReordering)['label'];
     }
 
     /** Whether this table both declares a sequence column and an endpoint to post to. */
@@ -427,6 +515,26 @@ trait CanReorderRecords
 
         if ($this->isReordering($state)) {
             $reorder['active'] = true;
+        }
+
+        // The two icons ride the reorder block, and ONLY when an author changed
+        // one. The renderer already draws v5's own default pair, so emitting
+        // them unconditionally would add two keys to every reorderable table's
+        // fixture to say what the renderer already knows — the same reasoning
+        // that kept the extreme-links labels conditional (ADR-0071).
+        //
+        // The LABELS are not here: they are node-owned translatable defaults
+        // (ADR-0014) and already have wire homes in the `translations` block, so
+        // a custom label replaces the localized string in place.
+        $idle = $this->reorderTrigger(false);
+        $active = $this->reorderTrigger(true);
+
+        if ($idle['iconChanged']) {
+            $reorder['icon'] = $idle['icon'];
+        }
+
+        if ($active['iconChanged']) {
+            $reorder['activeIcon'] = $active['icon'];
         }
 
         return ['reorder' => $reorder];

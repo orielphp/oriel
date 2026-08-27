@@ -1,0 +1,55 @@
+{
+    "type": "table",
+    "props": {
+        "id": "members",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name"
+            }
+        ],
+        "selectable": true,
+        "maxSelectableRecords": 2,
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Ada Lovelace"
+            },
+            {
+                "_key": "2",
+                "name": "Grace Hopper"
+            },
+            {
+                "_key": "3",
+                "name": "Katherine Johnson"
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 3,
+            "lastPage": 1,
+            "pageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "perPageAll": "All",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "selectedCount": ":count selected",
+            "clearSelection": "Clear selection",
+            "selectRow": "Select row",
+            "selectPage": "Select all on this page",
+            "selectAllMatching": "Select all :total",
+            "allSelected": "All :total selected",
+            "selectionCapReached": "Selection limit reached, :max maximum"
+        }
+    }
+}

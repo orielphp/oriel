@@ -1,0 +1,65 @@
+{
+    "type": "table",
+    "props": {
+        "id": "chapters",
+        "columns": [
+            {
+                "key": "title",
+                "label": "Title"
+            },
+            {
+                "key": "words",
+                "label": "Words"
+            }
+        ],
+        "reorder": {
+            "url": "/chapters/reorder",
+            "method": "patch",
+            "icon": "chevrons-up-down",
+            "activeIcon": "circle-check"
+        },
+        "rows": [
+            {
+                "_key": "1",
+                "title": "The wire",
+                "words": "1,204"
+            },
+            {
+                "_key": "2",
+                "title": "The renderer",
+                "words": "980"
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 2,
+            "lastPage": 1,
+            "pageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "perPageAll": "All",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "reorderRecords": "Rearrange chapters",
+            "reorderRecordsDone": "Save the running order",
+            "reorderRecord": "Reorder :label",
+            "reorderRecordUp": "Move :label up",
+            "reorderRecordDown": "Move :label down",
+            "reorderRecordGrabbed": "Grabbed :label. Row :position of :total. Use the up and down arrow keys to move, space to drop, escape to cancel.",
+            "reorderRecordMoved": "Moved :label to row :position of :total.",
+            "reorderRecordDropped": "Dropped :label at row :position of :total.",
+            "reorderRecordCancelled": "Reordering cancelled. :label returned to row :position of :total.",
+            "reorderRecordSaved": "Order saved.",
+            "reorderRecordFailed": "Could not save the new order."
+        }
+    }
+}

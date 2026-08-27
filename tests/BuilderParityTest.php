@@ -65,6 +65,7 @@ use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Wizard;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
+use Oriel\Oriel\Schema\Configurations\ReorderTrigger;
 use Oriel\Oriel\Schema\Configurations\SavedView;
 use Oriel\Oriel\Schema\Entries\CodeEntry;
 use Oriel\Oriel\Schema\Entries\ColorEntry;
@@ -79,6 +80,7 @@ use Oriel\Oriel\Schema\Enums\DeferTrigger;
 use Oriel\Oriel\Schema\Enums\FiltersLayout;
 use Oriel\Oriel\Schema\Enums\HeaderActionsPosition;
 use Oriel\Oriel\Schema\Enums\IconPosition;
+use Oriel\Oriel\Schema\Enums\RecordActionsPosition;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Schema\Filters\Filter;
@@ -888,6 +890,11 @@ function fixtureBuilders(): array
         // rather than one per method, because they are read together on the
         // same <tr> and a reader comparing them wants them side by side.
         'nodes/table-row-chrome.json' => fn (): Component => rowChromeMembersTable(),
+        // ADR-0071 amendment: `paginated(false)`. Separate from the row chrome
+        // above because what it pins is a set of absences on a table that still
+        // carries selection, and folding it in would have made the row-chrome
+        // fixture answer two unrelated questions.
+        'nodes/table-unpaginated.json' => fn (): Component => unpaginatedMembersTable(),
         'nodes/table-editable.json' => fn (): Component => editableTasksTable(),
         // ADR-0061 V1. Its own fixture rather than a wider table-editable.json,
         // on that record's own reasoning: the two features are independent and a
@@ -898,6 +905,9 @@ function fixtureBuilders(): array
         // here and a refusal for a table-wide array.
         'nodes/table-editable-async.json' => fn (): Component => perRecordOptionsTasksTable(),
         'nodes/table-reorder.json' => fn (): Component => reorderableChaptersTable(),
+        'nodes/table-reorder-trigger.json' => fn (): Component => reorderTriggerChaptersTable(),
+        'nodes/table-record-actions-position.json' => fn (): Component => actionsPositionMembersTable(),
+        'nodes/table-selection-cap.json' => fn (): Component => cappedSelectionMembersTable(),
         'nodes/table-cell-links.json' => fn (): Component => cellLinksDocsTable(),
         'nodes/table-bulk-actions.json' => fn (): Component => bulkActionsMembersTable(),
         // ADR-0050: a bulk form modal that prefills from the selection. The wire
@@ -1785,6 +1795,33 @@ function rowChromeMembersTable(): Table
 }
 
 /**
+ * ADR-0071 D2's `paginated(false)`, with selection beside it, because the two
+ * together are the interplay cell that had to be CORRECTED rather than merely
+ * pinned: the renderer reads the matching total off the pagination block, so a
+ * selectable table with no block is exactly where a wrong answer surfaces.
+ *
+ * The feature here is a set of ABSENCES, which is why it earns a fixture and not
+ * only a unit assertion: no `pagination` block, and none of the six strings that
+ * describe a bar. The selection strings stay, because selection is still on.
+ */
+function unpaginatedMembersTable(): Table
+{
+    return Table::make('members')
+        ->columns([
+            TextColumn::make('name')->label('Name'),
+            TextColumn::make('role')->label('Role'),
+        ])
+        ->selectable()
+        ->paginated(false)
+        ->emptyStateHeading('No members yet')
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'Owner'],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'Admin'],
+            ['_key' => '3', 'name' => 'Katherine Johnson', 'role' => 'Member'],
+        ]);
+}
+
+/**
  * The ADR-0055 D4/D6 record-reordering fixture: the two calls that make a table
  * reorderable, and nothing else. `reorderable()` names the sequence column and
  * `reorderUsing()` names the app-owned endpoint, and only the endpoint reaches
@@ -1808,6 +1845,84 @@ function reorderableChaptersTable(): Table
             ['_key' => '1', 'title' => 'The wire', 'words' => '1,204'],
             ['_key' => '2', 'title' => 'The renderer', 'words' => '980'],
             ['_key' => '3', 'title' => 'The boundary', 'words' => '1,517'],
+        ]);
+}
+
+/**
+ * ADR-0071's `maxSelectableRecords()` (built by that record's amendment): the
+ * cap and the string that explains it, which is the one place this member
+ * deliberately exceeds v5.
+ *
+ * Both keys are conditional on the cap, so a fixture is what pins that they
+ * arrive TOGETHER. A cap with no message would be the disabled control v5 ships
+ * and this project refuses; a message with no cap would be a string nothing can
+ * interpolate.
+ */
+function cappedSelectionMembersTable(): Table
+{
+    return Table::make('members')
+        ->columns([TextColumn::make('name')->label('Name')])
+        ->selectable()
+        ->maxSelectableRecords(2)
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace'],
+            ['_key' => '2', 'name' => 'Grace Hopper'],
+            ['_key' => '3', 'name' => 'Katherine Johnson'],
+        ]);
+}
+
+/**
+ * ADR-0071's `RecordActionsPosition` (built by that record's amendment), pinned
+ * at `before-cells`, which is the case that moves the most: the actions cell
+ * becomes the row's FIRST cell, ahead of the selection checkbox.
+ *
+ * Selection and a summarized column ride along deliberately. The position has to
+ * be answered in the header row, the body row and the footer row, and the footer
+ * is where a leading and a trailing spacer sit on opposite edges — a fixture
+ * carrying only a body row would leave two of the three edges unpinned.
+ */
+function actionsPositionMembersTable(): Table
+{
+    return Table::make('members')
+        ->columns([
+            TextColumn::make('name')->label('Name'),
+            TextColumn::make('hours')->label('Hours')->summarize(Sum::make()),
+        ])
+        ->recordActions([Action::make('Edit')->url('/members/{key}/edit')])
+        ->recordActionsPosition(RecordActionsPosition::BeforeCells)
+        ->selectable()
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'hours' => 12],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'hours' => 9],
+        ]);
+}
+
+/**
+ * ADR-0071 D2's `reorderRecordsTriggerAction()` (built by that record's
+ * amendment): the toggle's own chrome, per state.
+ *
+ * Its own fixture rather than a widening of `table-reorder.json`, and the reason
+ * is the frozen file itself: the two icon keys are emitted ONLY when an author
+ * changed one, so folding this in would have taught the reader the opposite of
+ * what the wire does. What it pins is the split — a replaced LABEL lands in the
+ * `translations` block, where that string already lived, and a replaced ICON
+ * rides the reorder block, which had no icon key at all before.
+ */
+function reorderTriggerChaptersTable(): Table
+{
+    return Table::make('chapters')
+        ->reorderable('position')
+        ->reorderUsing('/chapters/reorder', 'patch')
+        ->reorderRecordsTriggerAction(fn (ReorderTrigger $trigger, bool $isReordering): ReorderTrigger => $isReordering
+            ? $trigger->label('Save the running order')->icon('circle-check')
+            : $trigger->label('Rearrange chapters')->icon('chevrons-up-down'))
+        ->columns([
+            TextColumn::make('title')->label('Title'),
+            TextColumn::make('words')->label('Words'),
+        ])
+        ->records([
+            ['_key' => '1', 'title' => 'The wire', 'words' => '1,204'],
+            ['_key' => '2', 'title' => 'The renderer', 'words' => '980'],
         ]);
 }
 
