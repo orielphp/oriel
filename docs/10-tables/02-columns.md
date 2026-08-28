@@ -354,13 +354,17 @@ Filament surfaces a failed edit differently: it shows no toast, hangs the messag
 $table = ProjectResource::getTable();
 
 try {
-    $value = $table->validateEdit($request->string('column')->toString(), $request->input('value'), $project);
+    $value = $table->validateEdit($column, $request->input('value'), $project);
 } catch (ValidationException $exception) {
     return response()->json(['errors' => $exception->errors()], 422);
 }
 
 $project->forceFill([$column => $value])->save();
+
+$table->completeEdit($column, $value, $project);
 ```
+
+`completeEdit()` is the other half of the pair, and the section on [running code around the write](#running-code-around-the-write) below is what it is for. Call it once the save has happened and before you build the response, with the same column name and record you validated and the value validation returned. It is safe to call on a table whose columns declare no hooks, and calling it unconditionally is the point: whether a column has one is the table's business, not the handler's, so adding one later should not also mean remembering to edit this controller.
 
 The **record is required**, and it is the record you are about to write to. A `SelectColumn` may declare its options per row (below), and the whitelist is then that declaration re-run against this record, so a value another row was offered is refused here. Passing an explicit `null` is allowed for a table whose editable columns all declare table-wide options; a per-row column reached with `null` raises, because quietly falling back to a wider whitelist is the failure this signature exists to prevent.
 
@@ -378,6 +382,55 @@ The record's existence and **who may write at all** stay yours. The package rout
 `rules()`, `validationMessages()`, and `validationAttribute()` work as they do in Filament. They **never reach the wire**: they are resolved and enforced server side, and a failure comes back through the standard Laravel error bag keyed by the column name.
 
 This is a deliberate exception to the rule that [validation](../05-forms/07-validation.md) lives in the application's FormRequest. That rule was written for forms, where a field has no endpoint of its own to enforce anything against; an editable column does. Note the asymmetry it creates: a table column may declare its rules, a form field may not. What has **not** changed is that the client is never the authority — only where a table's rules may be *declared* moved, not where they are *enforced*.
+
+### Running code around the write
+
+`beforeStateUpdated()` and `afterStateUpdated()` run your own code either side of the write, and they follow Filament's names and Filament's authoring surface. Each takes one closure, receiving `$state` (the value being written), `$record` (the row) and `$column` (the builder). A second call replaces the first rather than adding to it, and passing `null` clears the hook.
+
+```php
+use Illuminate\Validation\ValidationException;
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('status')
+    ->options(['active' => 'Active', 'done' => 'Done'])
+    ->updateStateUsing('/projects/{key}/cell', 'patch')
+    ->beforeStateUpdated(function ($state, $record) {
+        if ($state === 'done' && $record->tasks()->where('done', false)->exists()) {
+            throw ValidationException::withMessages(['status' => ['Finish the remaining tasks first.']]);
+        }
+    })
+    ->afterStateUpdated(function ($state, $record) {
+        if ($state === 'done') {
+            $record->forceFill(['archived_at' => now()])->save();
+        }
+    });
+```
+
+These live on the column rather than in your handler for the same reason `rules()` does. One handler serves every editable column on a table, so per-column logic written there becomes a `match ($column)` that restates a declaration the builder already holds. (That is what makes these different from Filament's action lifecycle hooks, which Oriel does not offer at all. See [running code before and after the operation](../06-actions.md), where the handler *is* that one action, so its before and after really are just earlier and later lines in a route you already write.)
+
+Neither hook reaches the wire. They are server-side declarations, so a client can neither see one nor cause one to be skipped.
+
+#### Refusing a write from the before-hook
+
+The before-hook runs at the tail of `validateEdit()`, after every refusal that method already makes, so it can trust what it is handed: the column is declared and editable, and a select value is one this row was offered. Throwing a `ValidationException` from it refuses the whole write, and because it leaves through the same place a failed rule does, the `catch` your handler already has turns it into the same 422 the cell already renders. The reader gets a toast and the cell reverts, with nothing extra to wire up.
+
+Use it for a rule the column's own `rules()` cannot express, which in practice means anything depending on more than the submitted value. The example above is the shape: whether a project may be marked done depends on its tasks, so neither a per-row option list nor a validation rule can decide it.
+
+This is one of two places Oriel goes past Filament here. Filament's before-hook cannot refuse anything, because it calls the hook as a bare statement and discards whatever comes back, and an exception thrown there escapes its own error handling rather than reaching the reader as a message.
+
+> **The record still holds the previous value inside the before-hook**, which is where you read it if you need it. Neither hook is handed an old value, matching Filament, and the before-hook does not need one because it runs before you write.
+
+#### What the after-hook guarantees, and what it does not
+
+`completeEdit()` calls the after-hook, so it runs at the moment your handler says the save has happened. `$record` reaches it as written, so the previous value is gone by then. Capture it in the before-hook if you need it on both sides.
+
+Oriel catches nothing around it. If your hook throws, the exception reaches your handler with the write already committed, because there is no transaction to undo and Oriel will not wrap a write it did not perform. Filament behaves the same way, for the same reason.
+
+> **Know the cost before you put something fragile in an after-hook.** The cell rolls back optimistically on any response that is not a success, so a hook that throws leaves the reader looking at the old value while the row holds the new one. If the work can fail, and that failure should not read as a rejected edit, catch it yourself or queue it rather than letting it decide the response.
+
+The example shows the more ordinary caveat too. The response carries only the edited cell, so a hook that writes a **different** column changes something the reader sees on the next render rather than immediately. That is the staleness described under [the dispatch contract](#the-dispatch-contract), not a separate rule.
+
+A hook on a column with no `updateStateUsing()` endpoint is **refused** when the table serializes, in either chaining order. Nothing but the edit path ever calls one, and only an endpoint opens that path, so such a hook could never fire, and Oriel says so rather than accepting it silently.
 
 ### Options that belong to one row
 
