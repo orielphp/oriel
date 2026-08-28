@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Columns\Concerns;
 
 use Closure;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
@@ -23,6 +24,20 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
  * the author declared it, so a column nobody made editable carries no way to
  * write to it. The server still validates the column name against its own
  * declared list; the wire is never the authority on what may be written.
+ *
+ * THE LIFECYCLE HOOKS (ADR-0071 completion) are the last member of this
+ * surface, and the reason they belong on the COLUMN rather than in the
+ * application's handler is the same reason `rules()` does (ADR-0033 D2b). One
+ * handler serves every editable column on a table, so per-column logic written
+ * there becomes a `match ($column)` that duplicates the declaration this builder
+ * already holds. That is what separates this member from the Action lifecycle
+ * hooks, which stay rejected: an action's handler IS that one action, so its
+ * before and after are simply earlier and later lines in a route the author
+ * already writes per action.
+ *
+ * Neither hook reaches the wire. They are server-side declarations that the
+ * table's own `validateEdit()` and `completeEdit()` call, so nothing about them
+ * is knowable to, or forgeable by, a client.
  */
 trait IsEditable
 {
@@ -31,6 +46,10 @@ trait IsEditable
     private string $updateMethod = 'post';
 
     private bool|Closure $disabled = false;
+
+    private ?Closure $beforeStateUpdated = null;
+
+    private ?Closure $afterStateUpdated = null;
 
     /** @var array<int|string, mixed> */
     private array $rules = [];
@@ -76,6 +95,99 @@ trait IsEditable
         $this->disabled = $condition;
 
         return $this;
+    }
+
+    /**
+     * Runs server side after the edit has been validated and BEFORE the
+     * application writes it (ADR-0071 completion), Filament v5's
+     * `beforeStateUpdated()`. `$state` is the value about to be written,
+     * `$record` is the row as it stands NOW, and `$column` is this builder.
+     *
+     * A SINGLE closure that REPLACES any previous one, with null clearing it.
+     * That is v5's column shape (`CanUpdateState.php:20,31-36`, a `?Closure`
+     * property the setter assigns) and it is deliberately NOT the shape of
+     * Field::afterStateUpdated() beside it, which appends to an array because
+     * v5's FIELD hook does (`schemas/.../HasState.php:126-137`). Two shapes for
+     * one method name is v5's own asymmetry, ported rather than smoothed over.
+     *
+     * IT CAN VETO, and that is the one place this member exceeds v5 (ADR-0071
+     * completion, D1). Throwing a ValidationException from here refuses the
+     * write, and because the hook runs inside `Table::validateEdit()` the
+     * handler's existing catch turns it into the same 422 the cell already
+     * knows how to render. v5's cannot: `updateState()` calls its hook as a bare
+     * statement and discards the return, nothing in `packages/tables` catches
+     * `Halt`, and a ValidationException thrown there escapes v5's own error
+     * contract entirely because `updateTableColumnState()` wraps only the rules
+     * check, not the write (`Concerns/HasColumns.php:67-75`).
+     *
+     * NO OLD VALUE IS INJECTED, matching v5 exactly, and none is needed: this
+     * runs before the write, so `$record` still holds the previous value.
+     */
+    public function beforeStateUpdated(?Closure $callback): static
+    {
+        $this->beforeStateUpdated = $callback;
+
+        return $this;
+    }
+
+    /**
+     * Runs server side after the application has written the edit (ADR-0071
+     * completion), Filament v5's `afterStateUpdated()`. Same injections and
+     * same replace-not-append shape as the sibling above, with one difference
+     * that follows from the ordering: `$record` here is the row AS WRITTEN, so
+     * the previous value is gone. An author who needs it captures it in the
+     * before-hook.
+     *
+     * IT CANNOT VETO, because there is nothing left to veto. `Table::completeEdit()`
+     * catches nothing, so a throw propagates to the application's handler with
+     * the write already committed (D2b). v5 is identical here and for the same
+     * reason: no transaction wraps its save and its after-hook, verified against
+     * the one `DB::transaction` in its tables package, which is the reorder.
+     */
+    public function afterStateUpdated(?Closure $callback): static
+    {
+        $this->afterStateUpdated = $callback;
+
+        return $this;
+    }
+
+    /**
+     * Fires the before-hook. Public because the caller is the owning Table's
+     * `validateEdit()`, which is not an ancestor.
+     *
+     * @throws ValidationException when the author's hook refuses the write
+     */
+    public function callBeforeStateUpdated(mixed $state, mixed $record): void
+    {
+        if ($this->beforeStateUpdated === null) {
+            return;
+        }
+
+        $this->evaluate($this->beforeStateUpdated, [
+            'state' => $state,
+            'record' => $record,
+            'column' => $this,
+        ]);
+    }
+
+    /** Fires the after-hook. Public for the same reason as its sibling. */
+    public function callAfterStateUpdated(mixed $state, mixed $record): void
+    {
+        if ($this->afterStateUpdated === null) {
+            return;
+        }
+
+        $this->evaluate($this->afterStateUpdated, [
+            'state' => $state,
+            'record' => $record,
+            'column' => $this,
+        ]);
+    }
+
+    /** Whether the author declared either lifecycle hook. Gates the guard below. */
+    private function hasStateHooks(): bool
+    {
+        return $this->beforeStateUpdated !== null || $this->afterStateUpdated !== null;
     }
 
     /**
@@ -160,6 +272,20 @@ trait IsEditable
     private function editableWire(): array
     {
         if ($this->updateEndpoint === null) {
+            // A hook on a column with no endpoint can never fire, because the
+            // only thing that calls one is the edit path an endpoint opens. That
+            // is the silently-inert setter ADR-0018 D8 deleted, so it is refused
+            // by name instead. The check runs HERE rather than in the setter
+            // because an author may chain in either order and the pair is not
+            // knowable until both have been called, which is the guardStriping()
+            // precedent (ADR-0071 D2).
+            if ($this->hasStateHooks()) {
+                throw new InvalidArgumentException(sprintf(
+                    'The column "%s" declares a state lifecycle hook but no updateStateUsing() endpoint, so the hook could never fire. Give the column an endpoint, or drop the hook.',
+                    $this->key,
+                ));
+            }
+
             return [];
         }
 

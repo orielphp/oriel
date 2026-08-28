@@ -296,6 +296,191 @@ it('exposes only editable columns through the editable lookup', function (): voi
         ->and($table->findColumn('title'))->not->toBeNull();
 });
 
+// ---- ADR-0071 completion: the lifecycle hooks ----
+
+/**
+ * A table whose one editable column carries whichever hooks the test declares.
+ * The hooks write into $seen by reference, which is how each test reads what its
+ * closure was actually handed rather than asserting that it merely ran.
+ *
+ * @param  array<string, mixed>  $seen
+ */
+function hookedTasksTable(?Closure $before, ?Closure $after): Table
+{
+    return Table::make('tasks')
+        ->columns([
+            SelectColumn::make('status')
+                ->updateStateUsing('/cell')
+                ->options(['todo' => 'To do', 'doing' => 'Doing'])
+                ->beforeStateUpdated($before)
+                ->afterStateUpdated($after),
+        ])
+        ->records([['_key' => '1', 'status' => 'todo']]);
+}
+
+/** @return array<string, mixed> */
+function hookedTasksRow(): array
+{
+    return ['_key' => '1', 'status' => 'todo'];
+}
+
+it('fires the before-hook at the tail of validateEdit with the state, the record, and the column', function (): void {
+    $seen = [];
+
+    $table = hookedTasksTable(function (mixed $state, mixed $record, Column $column) use (&$seen): void {
+        $seen = ['state' => $state, 'record' => $record, 'column' => $column->key];
+    }, null);
+
+    expect($table->validateEdit('status', 'doing', hookedTasksRow()))->toBe('doing')
+        ->and($seen['state'])->toBe('doing')
+        ->and($seen['record'])->toBe(hookedTasksRow())
+        ->and($seen['column'])->toBe('status');
+});
+
+it('shows the before-hook the record as it stands before the write, which is where the old value lives', function (): void {
+    // v5 injects no $old on a column hook and neither does this. It does not
+    // need to: the hook runs before the application writes, so the row still
+    // holds the previous value. Asserted rather than asserted-about.
+    $old = null;
+
+    $table = hookedTasksTable(function (mixed $record) use (&$old): void {
+        $old = $record['status'];
+    }, null);
+
+    $table->validateEdit('status', 'doing', hookedTasksRow());
+
+    expect($old)->toBe('todo');
+});
+
+it('lets the before-hook veto the write by throwing, where v5 discards its hook return', function (): void {
+    $table = hookedTasksTable(function (mixed $state): void {
+        if ($state === 'doing') {
+            throw ValidationException::withMessages(['status' => ['Not yet.']]);
+        }
+    }, null);
+
+    try {
+        $table->validateEdit('status', 'doing', hookedTasksRow());
+        $this->fail('Expected the hook to refuse the write.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())->toBe(['status' => ['Not yet.']]);
+    }
+});
+
+it('never reaches the before-hook for an edit the security gate already refused', function (): void {
+    // The suppression half. Its positive control is the test above, which fires
+    // the same hook on the same table for a value the gate accepts.
+    $ran = false;
+
+    $table = hookedTasksTable(function () use (&$ran): void {
+        $ran = true;
+    }, null);
+
+    expect(fn () => $table->validateEdit('status', 'deleted', hookedTasksRow()))
+        ->toThrow(ValidationException::class)
+        ->and($ran)->toBeFalse();
+});
+
+it('fires the after-hook from completeEdit with the written value and record', function (): void {
+    $seen = [];
+
+    $table = hookedTasksTable(null, function (mixed $state, mixed $record, Column $column) use (&$seen): void {
+        $seen = ['state' => $state, 'record' => $record, 'column' => $column->key];
+    });
+
+    $table->completeEdit('status', 'doing', ['_key' => '1', 'status' => 'doing']);
+
+    expect($seen['state'])->toBe('doing')
+        ->and($seen['record'])->toBe(['_key' => '1', 'status' => 'doing'])
+        ->and($seen['column'])->toBe('status');
+});
+
+it('does not catch a throwing after-hook, because the write has already happened', function (): void {
+    $table = hookedTasksTable(null, function (): void {
+        throw new RuntimeException('the hook blew up');
+    });
+
+    expect(fn () => $table->completeEdit('status', 'doing', hookedTasksRow()))
+        ->toThrow(RuntimeException::class, 'the hook blew up');
+});
+
+it('refuses a completeEdit naming a column the table never made editable, loudly', function (): void {
+    // validateEdit() refuses the same name as TRAFFIC, through the error bag.
+    // Here the name has already survived that gate, so a mismatch is the handler
+    // passing something it did not validate: a wiring bug, and loud.
+    $table = editableTasksFixtureTable();
+
+    expect(fn () => $table->completeEdit('title', 'x', editableTasksRow()))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $table->completeEdit('password', 'x', editableTasksRow()))
+        ->toThrow(InvalidArgumentException::class);
+});
+
+it('treats an undeclared hook as a no-op on both sides', function (): void {
+    $table = editableTasksFixtureTable();
+
+    expect($table->validateEdit('status', 'doing', editableTasksRow()))->toBe('doing')
+        ->and(fn () => $table->completeEdit('status', 'doing', editableTasksRow()))
+        ->not->toThrow(Throwable::class);
+});
+
+it('replaces a previously declared hook rather than appending, and clears on null', function (): void {
+    // v5's COLUMN hook is a single ?Closure the setter assigns, unlike v5's FIELD
+    // hook, which appends to an array. Field::afterStateUpdated() ports the
+    // appending one; this ports the replacing one.
+    $ran = [];
+
+    $column = SelectColumn::make('status')
+        ->updateStateUsing('/cell')
+        ->options(['todo' => 'To do', 'doing' => 'Doing'])
+        ->beforeStateUpdated(function () use (&$ran): void {
+            $ran[] = 'first';
+        })
+        ->beforeStateUpdated(function () use (&$ran): void {
+            $ran[] = 'second';
+        });
+
+    $table = Table::make('t')->columns([$column])->records([hookedTasksRow()]);
+    $table->validateEdit('status', 'doing', hookedTasksRow());
+
+    expect($ran)->toBe(['second']);
+
+    $column->beforeStateUpdated(null);
+    $table->validateEdit('status', 'doing', hookedTasksRow());
+
+    expect($ran)->toBe(['second']);
+});
+
+it('refuses a hook on a column with no endpoint, at serialization, in either chaining order', function (): void {
+    // The hook could never fire: nothing but the edit path calls one, and only an
+    // endpoint opens that path. An inert setter is refused by name rather than
+    // shipped (ADR-0018 D8). The guard is at serialization because the pair is
+    // not knowable until both calls have been made.
+    expect(fn (): array => ToggleColumn::make('done')->beforeStateUpdated(fn () => null)->toArray())
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn (): array => ToggleColumn::make('done')->afterStateUpdated(fn () => null)->toArray())
+        ->toThrow(InvalidArgumentException::class);
+
+    // The positive control: the same hook on the same column serializes cleanly
+    // once an endpoint exists, whichever order the two were chained in.
+    expect(ToggleColumn::make('done')->beforeStateUpdated(fn () => null)->updateStateUsing('/cell')->toArray())
+        ->toHaveKey('editable')
+        ->and(ToggleColumn::make('done')->updateStateUsing('/cell')->afterStateUpdated(fn () => null)->toArray())
+        ->toHaveKey('editable');
+});
+
+it('keeps both hooks off the wire entirely', function (): void {
+    $wire = editableColumnWire(
+        ToggleColumn::make('done')
+            ->updateStateUsing('/cell')
+            ->beforeStateUpdated(fn () => null)
+            ->afterStateUpdated(fn () => null),
+    );
+
+    expect($wire['editable'])->toBe(['url' => '/cell'])
+        ->and(json_encode($wire))->not->toContain('StateUpdated');
+});
+
 // ---- L1/L2: cell links, cell actions, and anchor precedence ----
 
 it('emits a static cell url on the column and a per-record url on the cell', function (): void {

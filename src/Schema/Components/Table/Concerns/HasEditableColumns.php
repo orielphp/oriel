@@ -175,7 +175,70 @@ trait HasEditableColumns
 
         $validator->validate();
 
+        // THE BEFORE-HOOK SITS AT THE TAIL, after every refusal this method owns
+        // and before the application writes (ADR-0071 completion, D1). The
+        // position is what gives it the veto v5's cannot have: a
+        // ValidationException from the hook leaves through the same throw site as
+        // a failed rule, so the handler's existing catch turns it into the same
+        // 422 the cell already renders. v5 calls its hook from inside the write
+        // and discards the return, and a throw there escapes its own error
+        // contract, which is the defect this placement avoids rather than ports.
+        //
+        // It runs LAST rather than first so a hook can trust what it is given:
+        // the column is declared and editable, and a select value is one this row
+        // was offered. A hook that ran first would have to re-check all of it.
+        $column->callBeforeStateUpdated($value, $record);
+
         return $value;
+    }
+
+    /**
+     * Fires the column's after-hook once the application has written the edit
+     * (ADR-0071 completion, D2). The COMPLETION-side member of the
+     * `validateEdit()` / `validateReorder()` / `validateSave()` family, and the
+     * first one, so its verb is a precedent the family keeps:
+     *
+     *  - `validate*` refuses, or hands back exactly what may be written.
+     *  - `apply*` means THE PACKAGE performs the write, which `applyReorder()`
+     *    literally does.
+     *  - `complete*` means the APPLICATION has already written and the package
+     *    runs what the author declared for that moment. Naming this `applyEdit()`
+     *    would have claimed the write, which belongs to the handler here.
+     *
+     * Call it AFTER the save and BEFORE building the response, with the same
+     * column name and record `validateEdit()` was given and the value it
+     * returned. `$record` reaches the hook as written, so the previous value is
+     * gone by design; an author who needs it captures it in the before-hook,
+     * which runs while the row still holds it.
+     *
+     * NOTHING IS CAUGHT (D2b). A throwing after-hook reaches the application's
+     * own handler with the write already committed, because there is no
+     * transaction to undo and inventing one here would wrap a write this package
+     * did not perform. v5 does the same and for the same reason. The cost is
+     * real and is documented with the feature: the cell rolls back optimistically
+     * on any non-2xx, so a reader would see the old value while the row holds the
+     * new one. An application that prefers tolerance wraps this one call; an
+     * application could not choose strictness if this method swallowed.
+     *
+     * An undeclared or non-editable column name THROWS rather than passing
+     * quietly, unlike `validateEdit()`, which refuses the same name as traffic.
+     * The difference is who is speaking: by the time this runs the name has
+     * already survived the whitelist, so a mismatch here is the handler passing a
+     * different name than it validated, which is a wiring bug. That is
+     * `editOptions()`'s posture on the identical question.
+     */
+    public function completeEdit(string $columnName, mixed $value, mixed $record): void
+    {
+        $column = $this->findEditableColumn($columnName);
+
+        if ($column === null) {
+            throw new InvalidArgumentException(sprintf(
+                'The table declares no editable column named "%s", so there is no completed edit to report. Pass completeEdit() the same column name validateEdit() accepted.',
+                $columnName,
+            ));
+        }
+
+        $column->callAfterStateUpdated($value, $record);
     }
 
     /**
