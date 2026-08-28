@@ -37,4 +37,19 @@ interface Editable
     public function getValidationMessages(): array;
 
     public function getValidationAttribute(): string;
+
+    /**
+     * Fires the author's before-hook, at the tail of Table::validateEdit() and
+     * so before the application writes (ADR-0071 completion, D1). A
+     * ValidationException from the hook refuses the whole write.
+     */
+    public function callBeforeStateUpdated(mixed $state, mixed $record): void;
+
+    /**
+     * Fires the author's after-hook, from Table::completeEdit() and so after the
+     * application has written (ADR-0071 completion, D2). Nothing catches a throw
+     * from here: the write has already happened and pretending otherwise would
+     * be the rollback this package cannot perform.
+     */
+    public function callAfterStateUpdated(mixed $state, mixed $record): void;
 }
