@@ -1,6 +1,6 @@
 # ADR-0071: The small chrome sweep
 
-Status: accepted (split at a member boundary; four of the six filed members built 2026-08-27)
+Status: accepted (split at a member boundary; ALL SIX filed members resolved, four built 2026-08-27, the last built 2026-08-28, one refused)
 
 Date: 2026-08-27
 
@@ -131,12 +131,12 @@ A cost worth stating for consumers: a class named only in PHP is invisible to a 
 
 ## Filed, not built
 
-**FIVE OF THE SIX ARE NOW BUILT** (2026-08-27, the amendment at the end of this record). The entries are kept with their original sizing, because what they were sized at and what they cost is the useful comparison; only the ONE still open is work.
+**ALL SIX ARE NOW RESOLVED** (five built, one refused; 2026-08-27 and 2026-08-28, the amendments at the end of this record). The entries are kept with their original sizing, because what they were sized at and what they cost is the useful comparison. **NOTHING ON THIS LIST IS OPEN.**
 
 - **`paginated(false)`, S. BUILT.** Wire answer elected (omit the prop), interplay measured, two renderer sites named — and one of those two turned out to need no touch, while the measured interplay cell was wrong about Oriel.
 - **`RecordActionsPosition`, S/M. BUILT.** Four cases elected, the fifth refused by name. Held at its size; `AfterContent` turned out to be v5's columns-layout default rather than an authorable position.
 - **`maxSelectableRecords()`, S/M. BUILT** at the M the seventh election re-derived it to. Seam named, and the place to exceed v5 named with it; the second seam and a v5 defect came with it.
-- **Editable-column lifecycle hooks, M. STILL OPEN, and the only member of this record that is.** Shape elected: both hooks, via a `completeEdit()` twin. It is the seventh election's item 3 and closes bundle 4 outright.
+- **Editable-column lifecycle hooks, M. BUILT** at the M it was filed and re-derived at. Shape elected and held: both hooks, via a `completeEdit()` twin. Shipped 2026-08-28 as the seventh election's item 3, closing bundle 4 outright. Two things this record had not traced turned up in the execution, and both sharpened D1 rather than moving it: v5's before-hook cannot refuse by THROWING either, because its caller wraps only the rules check, and v5 carries two different shapes for one hook name depending on whether it sits on a column or on a field.
 - **`reorderRecordsTriggerAction()`, S. BUILT.** Shape elected: label and icon per state, refusing anything else by name. Held at its size; its carrier could not be v5's `Action`, which has no icon surface.
 - **A terminal stop for a poll, XS/S. BUILT at XS.** Elected in, descoped as the ladder's first rung, then shipped by the seventh election's item 1 as one test and one sentence. Its filed cost was wrong (no new wire channel), its filed name has no v5 equivalent, and its consumer count is one rather than two. The named `stopPollingWhen()` setter stays refused.
 
@@ -229,9 +229,81 @@ Scoped to the leading case deliberately. Shrinking a trailing actions cell too i
 
 ### Consequences
 
-Four members moved from the "Filed, not built" list above; two remain, the editable-column lifecycle hooks (M, both, via a `completeEdit()` twin) and the `stopPollingWhen()` sugar (refused rather than filed). Four new fixtures, no existing fixture touched. The reserved row-key whitelist is unchanged. No new mutating path: the cap bounds READS and the positions are chrome.
+Four members moved from the "Filed, not built" list above; two remained at the time, the editable-column lifecycle hooks (M, both, via a `completeEdit()` twin, BUILT the next day in the completion amendment below) and the `stopPollingWhen()` sugar (refused rather than filed). Four new fixtures, no existing fixture touched. The reserved row-key whitelist is unchanged. No new mutating path: the cap bounds READS and the positions are chrome.
 
 One cost worth naming for consumers, because it surfaced in the playground rather than in review: a cap changes what a table can do, so declaring one on a table whose existing bulk demo selected a whole page of more rows than the cap made that demo impossible. The demo was rewritten to tick two rows individually and the select-all-on-page refusal became its own pin. That is the feature working, but it is a migration cost an application should expect.
+
+## Amendment 2026-08-28 (the completion): the editable-column lifecycle hooks, and bundle 4 CLOSED
+
+The seventh election's item 3, and the last open member of this record's filed list. An amendment rather than a new record, on the ADR-0054 rule that a new decision CLASS earns its own record and an extension of the pattern does not: the shape was elected in this record's own "What did not ship" section, re-verified unchanged at the seventh election, and executed here. What it adds to the family is a new VERB rather than a new class, which is why it is recorded as this record's completion and not as ADR-0073. Filament re-verified at v5.7.6 (`filamentphp/filament`, `e220b31`), a fresh clone, re-confirmed still current stable from the releases API before the work rather than assumed.
+
+**The elected shape HELD** at re-verification, one session old: both hooks, the before one onto `validateEdit()`'s tail and the after one via a core-called `completeEdit()` twin.
+
+### What v5 says today, and where this record was incomplete rather than wrong
+
+Every claim this record made about the veto survives. Two things it did not say change how D1 reads, and one of its own control counts is wrong for the third time.
+
+**The before-hook cannot veto by throwing a ValidationException either, and that is the sharper form of the finding.** This record's argument was that `updateState()` discards the hook's return (`Columns/Concerns/CanUpdateState.php:51`, still a bare statement) and that nothing catches `Halt`. Both hold. What it did not trace is the caller: `updateTableColumnState()` wraps ONLY `$column->validate($input)` in its try/catch, and `$column->updateState($input)` sits outside it (`Concerns/HasColumns.php:67-75`). So a ValidationException raised from v5's before-hook does not become the `['error' => ...]` the cell renders; it escapes v5's own error contract as an uncaught exception. v5's hook therefore has no clean refusal at all, by return OR by throw. **This is what makes D1's verdict a repair rather than an embellishment**: Oriel's placement is not "the same hook plus a veto", it is the same hook in the one position from which a refusal can reach the reader.
+
+**The two hooks have DIFFERENT SHAPES in v5 depending on which surface they sit on, and Oriel already shipped one of them.** v5's column hook is a single `?Closure` the setter assigns, so a second call replaces the first (`CanUpdateState.php:20-22,31-43`). v5's FIELD hook of the same name appends to an array and clears on null (`schemas/src/Components/Concerns/HasState.php:126-137`), which is what `Field::afterStateUpdated()` ports (`../../src/Schema/Components/Fields/Field.php:203`). One method name, two shapes, in v5 itself. Ported as found rather than unified, because unifying would mean one of the two Oriel surfaces silently disagreeing with the Filament surface it is named after.
+
+**No old value is injected on either column hook, and this is v5's own asymmetry too.** `'old'` and `$old` appear nowhere in `packages/tables/src/Columns/` or in `HasColumns.php` (rg, exit 1), against the positive control that v5's FIELD hook injects both `old` and `oldRaw` (`schemas/.../HasState.php:222-227`). The parameters a column hook can take are `state` (passed explicitly at the call site), plus `record`, `livewire`, `rowLoop`, `table` and `column` from the column's own resolver and evaluation identifier (`Columns/Column.php:60,100-110`). Oriel injects `state`, `record` and `column`, which is that list minus the two members that have no meaning without a Livewire component. **The omission costs nothing** and the reason is worth stating rather than inheriting: the before-hook runs before the write, so the record it is handed still holds the previous value.
+
+**Nothing wraps the write and the after-hook in a transaction.** The only `DB::transaction` in v5's tables package is the reorder (`Concerns/CanReorderRecords.php:28`), against which the absence over `Columns/` and `HasColumns.php` was measured (rg, exit 1). D2b's verdict therefore matches v5 rather than diverging from it.
+
+**Exactly two hook-shaped methods exist on that path.** `mutateStateUsing` and `beforeStateUpdatedUsing` return nothing anywhere in the monorepo, so nothing was left behind. v5's own docs teach only `beforeStateUpdated`/`afterStateUpdated`, identically across all four editable columns, with the example `function ($record, $state)`, and disclose none of the caveats above. All four ranges were read rather than inherited: `tables/docs/02-columns/06-select.md:456-468`, `07-toggle.md:18-30`, `08-text-input.md:65-77`, `09-checkbox.md:18-30`. **The parity row's own citation was to a file that does not exist**, `02-columns/02-toggle.md`, where `02-` in that directory is the TEXT column and the toggle is `07-`. Corrected in the row. It is a small thing and it is the same class as the control counts above: a citation nobody re-runs is a citation nobody can check.
+
+**The `catch (Halt` control is TEN occurrences across EIGHT files, not eight across six.** The amendment above corrected an earlier "five" to eight and still missed `packages/schemas/src/Components/Wizard.php:117` and `packages/spatie-laravel-settings-plugin/src/Pages/SettingsPage.php:87`. Third correction to one number. The load-bearing negative is untouched and was re-run here: zero occurrences in `packages/tables`. That this control keeps being wrong while the claim beside it keeps being right is itself the argument for stating the command rather than the number, which this amendment does.
+
+### D1: the veto contract, elected (b), the veto via validateEdit's tail
+
+Recorded as a divergence: Oriel's before-hook can refuse a write and v5's cannot, in either sense. The reason it is cheap rather than clever is placement. The hook runs at the tail of `validateEdit()`, so a `ValidationException` from it leaves through the same site a failed rule leaves through, and the handler's existing catch converts it into the 422 the cell already renders. No cell-side handling, no new response key, no renderer change.
+
+It runs LAST rather than first, after the three security refusals and the rules, so a hook can trust what it is handed: a declared, editable column, and for a select a value this row was actually offered. A hook that ran first would have to re-check all of it.
+
+### D2: `completeEdit()`, and the verb the family gains
+
+The family had two verbs and now has three, and the third is a precedent rather than a name:
+
+- `validate*` refuses, or hands back exactly what may be written (`validateEdit`, `validateReorder`, `validateSave`, `validateRelationship`, `validateSavedView`).
+- `apply*` means THE PACKAGE performs the write, which `applyReorder()` literally does.
+- `complete*` means the APPLICATION has already written and the package runs what the author declared for that moment.
+
+`applyEdit()` was rejected on exactly that distinction: it would have claimed a write this method does not perform. `afterEdit()` was rejected for naming the moment rather than the role, which reads as a hook rather than as a method a controller calls.
+
+The signature mirrors `validateEdit()`'s arity, `(string $columnName, mixed $value, mixed $record)`. An undeclared or non-editable name **throws** here where `validateEdit()` refuses the same name through the error bag, and the asymmetry is deliberate: by the time this runs the name has already survived the whitelist, so a mismatch is the handler passing something it did not validate. That is `editOptions()`'s posture on the identical question.
+
+**D2b, the failure posture: propagate, and document the cost.** Nothing is caught. An after-hook that throws reaches the application's handler with the write committed, because there is no transaction to undo and wrapping a write this package did not perform would be a rollback pretense. The ADR-0046 tolerance shape was weighed and not taken: that tolerance is client side, where the recipient may legitimately have vanished, whereas here the caller is the application's own controller and swallowing its exception would hide an application bug behind a 200. **The cost is real and is documented with the feature rather than buried**: the cell rolls back optimistically on any non-2xx, so a throwing after-hook leaves the reader looking at the old value while the row holds the new one. An application that prefers tolerance wraps the one call it already makes; an application could not choose strictness if this method swallowed.
+
+### The guard, which is an addition past v5
+
+A hook on a column with no `updateStateUsing()` endpoint is refused at serialization, in either chaining order, because nothing but the edit path calls one and only an endpoint opens that path. v5 accepts the inert pair silently. The guard sits at serialization rather than in the setter for the `guardStriping()` reason this record already used for `recordActionsPosition`: the pair is not knowable until both calls have been made.
+
+**The cost, named rather than discovered later.** A shared column factory reused across a writable table and a read-only one now has to add the hook conditionally instead of unconditionally. That is accepted deliberately, and the line it draws is between a setter that is merely inert and one that is inert CODE: `disabled()` on a non-editable column is also unreachable and is not refused, because it declares a state rather than behaviour the author expects to run.
+
+### Why this is a member at all, when the Action lifecycle hooks are rejected
+
+Worth stating, because the two rows sit beside each other and the arguments look interchangeable. The action row is rejected because an action's handler IS that one action, so before and after are earlier and later lines in a route the author already writes per action (`../06-actions.md`, the ADR-0072 recipe). **The column case breaks on the word "per".** One cell handler serves every editable column on a table, so per-column logic written there becomes a `match ($column)` restating a declaration the builder already holds. That is the same argument ADR-0033 D2b made for putting `rules()` on the column, and it is the reason this row was filed `missing` rather than `rejected` in the first place.
+
+### What shipped
+
+Two setters and two dispatchers on `IsEditable`, two methods on the `Editable` contract, the before-hook call at `validateEdit()`'s tail, `completeEdit()` beside it, and the serialization guard. **Zero wire change and zero renderer change**, which was predicted and is worth confirming rather than assuming: v5's own client reads only `response?.error` off this path (`tables/resources/js/components/columns/toggle.js:62`), and Oriel's response shape is unchanged, so there was nothing for the renderer to learn. No fixture was touched and none was added.
+
+**Both playground write sites migrated**, which is the part that keeps the hook from being an inert control turned inward. `ProjectCellController` and `TaskCellController` both call `completeEdit()` after their save, and the tasks one does so while its table declares no hook, deliberately: whether a column has one is the table's business rather than the handler's, and a controller that only calls it when it knows a hook exists is a controller someone has to remember to edit later.
+
+One thing the migration changed that was not part of the shape: `ProjectCellController` now serializes its response cell AFTER the hook rather than before. An after-hook may legitimately touch the record, and a cell built from an attribute read before it would report the value the hook replaced.
+
+**The demo is the projects `status` column**, and it was chosen so that neither hook is provable by accident. The before-hook refuses `done` while the project has unfinished tasks, which is a rule the per-row option closure cannot express because it depends on a RELATION rather than on the row's own column, so `done` is a value the whitelist genuinely offers and the rules genuinely accept and the hook is the only thing that refuses it. The after-hook stamps `archived_at`, a SIBLING column, which is why it could not have been folded into the edit's own value, and which is directly visible because that column already renders Archive or Archived.
+
+### One thing the demo taught, and it is about honesty rather than about the feature
+
+The after-hook was first written to stamp `archived_at` on `done` and clear it otherwise. **The clearing arm was unreachable**, because the same per-row option closure that makes the veto interesting also means a done project is offered only `done`, so no cell edit can ever move a project out of that status. It was cut rather than shipped with a test that reached it through the model instead of through the feature. A demo branch no reader can reach is the inert control this project refuses, one level down.
+
+### Consequences
+
+**Bundle 4 is CLOSED.** Every member this record filed is now built or explicitly refused: five in the cheap-truth run, this one here, and the `stopPollingWhen()` sugar refused rather than filed. One parity row moved, from `missing` to `full`, and none was added.
+
+The family has a completion-side verb it did not have, and the next capability that needs one has a precedent to follow rather than a decision to re-take.
 
 ## References
 
