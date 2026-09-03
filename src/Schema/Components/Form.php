@@ -10,6 +10,7 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Form\Concerns\CanBeValidated;
 use Oriel\Oriel\Schema\Components\Form\Concerns\CanSaveWithoutNavigating;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
@@ -19,6 +20,7 @@ use Oriel\Oriel\Schema\Support\ReactiveContext;
 
 final class Form extends Component
 {
+    use CanBeValidated;
     use CanSaveWithoutNavigating;
     use FindsSelectFields;
 
@@ -323,7 +325,17 @@ final class Form extends Component
             return;
         }
 
-        $state = $this->submittedState;
+        $this->pushState($this->submittedState);
+    }
+
+    /**
+     * The body prepareReactiveContext() gates: seed, fill, push, and fire the
+     * changed field's hooks. Validation composition (ADR-0073) calls it ungated
+     * with the request's posted body, because a form is validated against its
+     * own state whether or not it owns a re-evaluation endpoint.
+     */
+    private function pushState(?FormState $state): void
+    {
 
         // Captured BEFORE the fill below, because the fill is what makes the new
         // value current, so afterwards there is no "old" left to read. v5 captures

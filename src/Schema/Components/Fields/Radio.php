@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
+use Oriel\Oriel\Schema\Support\OptionList;
 
 /**
  * A single-choice radio group (ADR-0027 D5). The wire value is a scalar
@@ -72,5 +73,28 @@ final class Radio extends Field
     protected function resolveProps(): array
     {
         return $this->withNormalizedOptions(parent::resolveProps());
+    }
+
+    /**
+     * The declared option values, for v5's implicit `in` rule (ADR-0073): a value
+     * must be one the author declared, or the rule fails, so a permissive
+     * FormRequest cannot be talked into a value the reader was never offered. A
+     * Closure option list resolves through the ordinary bag; a field whose options
+     * arrive asynchronously has none to whitelist and derives no rule.
+     *
+     * @return list<mixed>|null
+     */
+    protected function optionValuesForValidation(): ?array
+    {
+        $options = $this->evaluate($this->propValue('options'), $this->evaluationBag());
+
+        if (! is_array($options)) {
+            return null;
+        }
+
+        return array_map(
+            static fn (array $option): mixed => $option['value'],
+            OptionList::normalize($options),
+        );
     }
 }

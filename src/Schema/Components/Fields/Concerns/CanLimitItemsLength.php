@@ -36,4 +36,27 @@ trait CanLimitItemsLength
     {
         return $this->prop('maxItems', $count);
     }
+
+    /**
+     * v5's item-count slot for the validation walk (ADR-0073): an item owner's
+     * own key is an array, bounded by `minItems()`/`maxItems()` where declared.
+     * Overrides the empty default a Field carries, as a trait member overrides an
+     * inherited one.
+     *
+     * @return list<string>
+     */
+    protected function derivedShapeRules(): array
+    {
+        $rules = ['array'];
+
+        foreach (['minItems' => 'min', 'maxItems' => 'max'] as $prop => $rule) {
+            $count = $this->propValue($prop);
+
+            if (is_int($count)) {
+                $rules[] = $rule.':'.$count;
+            }
+        }
+
+        return $rules;
+    }
 }

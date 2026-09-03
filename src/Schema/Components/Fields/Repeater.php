@@ -747,6 +747,27 @@ final class Repeater extends Field implements OwnsSubtreeState
     }
 
     /**
+     * One item bound to a submitted row, for the validation walk (ADR-0073). A
+     * simple repeater's row is the scalar itself.
+     */
+    public function itemSchemaFor(string $index, mixed $row): Component
+    {
+        if ($this->simpleField instanceof Field) {
+            return $this->simpleItemFor($this->simpleField, $index, $row, filled: $index !== self::INDEX_WILDCARD);
+        }
+
+        return $this->itemFor($index, is_array($row) ? $row : []);
+    }
+
+    /**
+     * @return array<string, list<mixed>>
+     */
+    public function itemRules(): array
+    {
+        return [];
+    }
+
+    /**
      * The two bounds checks that are about `defaultItems()` specifically, and so
      * stayed here when the min-versus-max one moved into ExpandsItemSchemas: a
      * Builder has no defaultItems() to contradict, because there is no answer to

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Contracts;
 
+use Oriel\Oriel\Schema\Component;
+
 /**
  * A field that owns every form value beneath it (ADR-0043).
  *
@@ -39,4 +41,30 @@ interface OwnsSubtreeState
      * @return array<string, mixed>
      */
     public function subtreeSeed(): array;
+
+    /**
+     * One item of this field's subtree, cloned from its declared schema and
+     * bound to the given row, with every field inside renamed to the item's
+     * absolute path (`items.2.title`) exactly as serialization binds it
+     * (ADR-0073). `Repeater::INDEX_WILDCARD` as the index yields the template
+     * under wildcard names (`items.*.title`), which is what the row-independent
+     * attribute and message maps are keyed by.
+     *
+     * The validation walk asks for this instead of reading the item template,
+     * because a per-row condition (`visible(fn (Get $get) => $get('kind') ===
+     * 'hours')`) resolves RELATIVE to the row it is evaluated in (ADR-0048 D4), so
+     * only a clone bound to that row's path can answer it for that row.
+     */
+    public function itemSchemaFor(string $index, mixed $row): Component;
+
+    /**
+     * Rules every item carries beside its fields' own, keyed relative to the
+     * item (ADR-0073). A Repeater has none. A Builder has its discriminator:
+     * `type` is required and must name a declared block, which is stricter than
+     * v5's `required` alone and is the ADR-0033 D2 posture (a value must be one
+     * the author declared) applied to a block type.
+     *
+     * @return array<string, list<mixed>>
+     */
+    public function itemRules(): array;
 }

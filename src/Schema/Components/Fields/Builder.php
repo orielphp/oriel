@@ -6,12 +6,14 @@ namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
 use Illuminate\Support\Arr;
+use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeCloned;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeCollapsed;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanLimitItemsLength;
+use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Concerns\ExpandsItemSchemas;
 use Oriel\Oriel\Schema\Concerns\HasItemChrome;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
@@ -406,6 +408,36 @@ final class Builder extends Field implements OwnsSubtreeState
      * the rule keys an author writes and the Precognition patterns a container
      * has to send.
      */
+    /**
+     * One block bound to a submitted row, for the validation walk (ADR-0073). The
+     * wildcard index yields EVERY declared block's template under wildcard names
+     * in one container, because the row-independent attribute and message maps
+     * need every block's field paths and no single row has them all.
+     */
+    public function itemSchemaFor(string $index, mixed $row): Component
+    {
+        if ($index === self::INDEX_WILDCARD) {
+            return Stack::make()->schema(array_values(array_map(
+                fn (Block $block): Component => $this->templateFor($block),
+                $this->blocks,
+            )));
+        }
+
+        return $this->itemFor($index, is_array($row) ? $row : []);
+    }
+
+    /**
+     * The discriminator's rules (ADR-0073): required, and one of the declared
+     * block names. Stricter than v5's bare `required` on purpose, since a block
+     * of an undeclared type would otherwise pass with its data unvalidated.
+     *
+     * @return array<string, list<mixed>>
+     */
+    public function itemRules(): array
+    {
+        return ['type' => ['required', Rule::in(array_keys($this->blocks))]];
+    }
+
     private function templateFor(Block $block): Component
     {
         return $this->boundClone($block, self::INDEX_WILDCARD, []);
