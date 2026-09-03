@@ -98,6 +98,8 @@ Four things were found by execution rather than design, and each is recorded bec
 
 ### D2: The FormRequest scopes conditional rules, and the server never trusts the client
 
+> Amended 2026-09-03 (ADR-0073): the ELECTION below is superseded and the schema-derived exclusion is built; the INVARIANT (the server never trusts the client's visibility claim, and the FormRequest stays the authority) stands. See the dated amendment at the end of this record.
+
 Elected over shipping a schema-derived exclusion helper.
 
 Submission is answered structurally by D1: a hidden field is not on the wire, so it does not submit. The renderer also drops a field that vanished mid-session from the submitted body, but that is a courtesy rather than the authority.
@@ -218,6 +220,26 @@ What neither this record nor the guide said is that `_oriel_reactive[state]` is 
 So the trust class is now named where an author will meet it. A reactive hook is an endpoint the author wrote, the posted state is reader controlled input in the way a request parameter is, and a hook that resolves it into a query scopes that query itself. This is medium severity and documentation shaped for the reason the audit gives: the precondition is author code, not Oriel's.
 
 Filament has no counterpart to state because it has no counterpart to the seam. Livewire's property hydration is the trust boundary there, and its component is the thing being authorized; Oriel has a second route to the same content, which is why the boundary had to be reasoned about explicitly three times rather than once.
+
+## Amendment (2026-09-03, ADR-0073): D2's election is reversed, and its invariant is what survives
+
+The seventh election (`README.md`, "Parity roadmap, seventh election") elected fork (c) of validation composition, the full bundle including `required()` and a schema-derived exclusion, against the recommendation and against this record's D2. Per the checkpoint protocol that reversal was put to the maintainer as a labelled BREAKING checkpoint before anything was built, with the prices measured rather than estimated, and the verdict is recorded here, where the decision it moves lives, as well as in ADR-0073.
+
+D2 has two halves and they fare differently. **Its election is superseded.** D2 was "elected over shipping a schema-derived exclusion helper", its documented pattern was `Rule::excludeIf` written by hand, and it closed with "Deriving the rules from the schema is filed, not built" (the same alternative listed under Deferred below). ADR-0073 builds that alternative: a field's `required()`, `rules()`, `validationAttribute()` and `validationMessages()` become a rules SOURCE the application's `FormRequest` composes, and a field a condition has hidden derives an `exclude` for its key. The condition is no longer written twice. **Its invariant stands, unchanged and now load-bearing in the new design.** "The server never trusts the client" is exactly how the derived exclusion works: it is evaluated on the server from the POSTED VALUES the condition itself reads, through the same `FormState`/`Get` machinery D1 built (`Form::pushState()`, which is `prepareReactiveContext()`'s body without its gate), never from any claim the browser makes about what was visible. And ADR-0005's authority line is not moved: the `FormRequest` remains the single validation authority, the schema supplies rules the request composes and may override key by key, and where the two disagree the `FormRequest` wins.
+
+The contract this decision protected, `docs/05-forms/07-validation.md`'s "a form may never hide a validation failure", is the reason the exclusion is derived rather than optional: a derived `required` on a reactively hidden field would 422 onto nothing on screen, which is the failure D2 named. The price D2 called "honest", writing the condition twice, was paid until this amendment by the playground's one conditional form, `ReactiveAccountRequest`, where three keys carried a `Rule::excludeIf` mirroring a `visible()` closure in `OrielReactivePage`; the per-row `visible()` on `ProjectResource`'s `budget_lines.*.amount` escaped it only because that field is `nullable` rather than `required`.
+
+Measured before electing, on the real playground forms, in-process under PHP 8.5.8 (medians; `tests/Feature/OrielValidationCompositionSpikeTest.php`): the exclusion pass costs 38 µs (the reactive form, 2 rows), 67 µs (6 rows), 380 µs (50 rows) and 167 µs on the largest form (three repeaters and a builder, 75 evaluations), against 242 / 458 / 2877 / 1501 µs Laravel already spends validating the same payloads, and against 120 / 180 / 793 µs for the full re-evaluation this record's D1 measured. It is paid on every `rules()` call of a `FormRequest` that composes, which includes every Precognition validate-only request, and by nobody else.
+
+Two of this record's own lines move with it. The Deferred entry "Deriving conditional validation rules from the schema (D2's alternative)" is built. The Deferred entry "`dehydratedWhenHidden()`'s equivalent. Nothing needs it while a hidden field is structurally absent" is confirmed and hardened to a refusal: under composition a hidden field's key derives `exclude`, and validating an absent key would be the 422-onto-nothing this amendment exists to prevent.
+
+## Amendment (2026-09-03, ADR-0073): the re-evaluation visit made the POST-only endpoint the browser's location
+
+Found by ADR-0073's demo, which was the first thing to exercise a reactive form's FAILURE path (every earlier test submitted a valid reactive form). D1's round trip is an ordinary Inertia visit, and an ordinary visit updates the browser's location to the URL it visited: after the first `live()` change the location was `{page}/_oriel/reactive`, a route that answers only POST. Laravel's `ValidationException` redirects to `UrlGenerator::previous()`, which prefers the request's Referer over the session's stored URL, so a failed submit redirected the browser to GET a POST-only route and Inertia showed a 405 modal where the reader expected the messages. The success path had dodged the same trap since this record shipped, by naming its route instead of `back()`, and said why in a comment; the failure path never had a comment to read.
+
+The root cause is the visit, so the fix is on the visit: the renderer's re-evaluation now passes `preserveUrl: true` (Inertia 3.6's own option), so the page's URL survives the round trip and `previous()` resolves to the page. The playground's `FormRequest` also names its `$redirectRoute`, which is the belt an application can wear on its own. A browser test pins the location after a live change; a feature test pins that a refused submit carrying the reactive endpoint as Referer lands on the page.
+
+The second half of the same finding was the client's, and is recorded in ADR-0073: a redirect after a refused submit landed on a fresh render whose conditions resolved against empty state, so the branch the errors named was no longer on the page. The demo seeds its form from the flashed old input so each condition re-resolves against the values the rules were scoped by.
 
 ## Alternatives considered
 

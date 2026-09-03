@@ -1,6 +1,6 @@
 # Validation
 
-Your application owns validation. An Oriel form submits like any Inertia request, so you validate it with a `FormRequest`, and the field options such as `required()` are display hints rather than rules. This keeps a single source of truth on the server, where it belongs.
+Your application owns validation. An Oriel form submits like any Inertia request, so you validate it with a `FormRequest`, and that request is the authority on what is valid. The schema is not a second authority, but it is a rules SOURCE the request can compose: field options such as `required()`, `rules()` and `dehydrated()` are declarations the request reads, spreads underneath its own, and overrides wherever the two disagree. One source of truth on the server, where it belongs, fed by the fields themselves.
 
 ## Writing the rules
 
@@ -24,9 +24,95 @@ class ContactFormRequest extends FormRequest
 }
 ```
 
-## Why required is a display hint
+## Composing rules from the schema
 
-Calling `required()` on a field renders an asterisk, but it does not reject an empty submission on its own. The `required` rule in your `FormRequest` does that. Marking the field and adding the rule together keeps the visible hint and the enforced rule in agreement.
+Written out by hand, the rules above repeat what the form already says. They do not have to. Extend `SchemaFormRequest`, name the form in `schema()`, and put the request's own word in `ownRules()`, `ownAttributes()` and `ownMessages()`.
+
+```php
+use Oriel\Oriel\Http\SchemaFormRequest;
+use Oriel\Oriel\Schema\Components\Form;
+
+class AccountRequest extends SchemaFormRequest
+{
+    protected function schema(): Form
+    {
+        return AccountPage::accountForm();
+    }
+
+    protected function ownRules(): array
+    {
+        return [
+            'type' => ['required', 'in:individual,company'],
+        ];
+    }
+}
+```
+
+A request that has a parent class it needs to keep uses the trait directly instead, `Oriel\Oriel\Http\Concerns\ComposesSchemaValidation`; the chosen base class is the only difference between the two. Either way, do not declare `rules()`, `attributes()` or `messages()` on the request itself. A class method overrides the trait's, so composition would disappear without a word. The three `own*()` hooks are where the request speaks.
+
+The merge is a plain spread, by key: the derived map underneath, the request's own on top. A key the request declares REPLACES the derived entry for that key, whole, and it does so even when the request is wrong, because nothing checks its word against the schema's. That is what keeps one authority rather than two negotiating parties, and it keeps the last word visible in the request's own code.
+
+Build the form in `schema()` exactly as the page or the resource builds it; the action URL is irrelevant there. The posted body is pushed into the form as state, so every condition and every rule resolver reads what the reader actually submitted, and the instance is consumed by that. Do not reuse it to render.
+
+### What a field can declare
+
+- `required()` marks the field and, under composition, is the source of its `required` rule. `required(false)` yields `nullable`, and a Closure is resolved on the server against the posted state.
+- `rule()` adds one rule, `rules()` adds several sharing one condition and explodes a pipe-delimited string. Both take an optional second `condition` argument.
+- `nestedRecursiveRule()` and `nestedRecursiveRules()` add rules for each VALUE of an array-valued field, emitted under `{name}.*`.
+- `validationAttribute()` names the field in Laravel's messages. It defaults to the label with its first character lowercased, as Filament does, so "The company name field is required." reads as a sentence.
+- `validationMessages()` takes custom messages keyed by RULE name (`['required' => 'Say who to bill.']`) and replaces the whole map.
+- `dehydrated(false)` takes the field out of the submission altogether. See the exclusion below.
+
+### The order the rules are assembled in
+
+This is Filament v5's own order, and it matters whenever two rules speak about the same value:
+
+1. `required` or `nullable`, always first.
+2. The shape rules: a repeater or a builder derives `array`, plus `min:`/`max:` from its `minItems()` and `maxItems()`.
+3. The length rules: `min:`/`max:` from `minLength()` and `maxLength()`.
+4. An `in` rule built from a closed static option list, and for a multi-valued field it goes under `{name}.*` rather than on the key. A field whose options come from a URL or a search callback whitelists nothing, because a partial list is not a closed one.
+5. The rules the author declared, in declaration order.
+
+A Closure in a rule slot is a RESOLVER rather than a rule: it is evaluated with the ordinary bag (`$get`, `$operation`, `$record`) and what it returns is the rule, one or a list. Returning `null` contributes nothing, which is how a rule can apply to one branch of a form only.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
+
+Form::make('/account')->schema([
+    Select::make('type')
+        ->options(['individual' => 'Individual', 'company' => 'Company'])
+        ->required(),
+    TextInput::make('company_name')
+        ->label('Company name')
+        ->required(fn (Get $get): bool => $get('type') === 'company')
+        ->maxLength(255)
+        ->rules(['string'])
+        ->validationMessages(['required' => 'Name the company.']),
+    TextInput::make('password')
+        ->label('Password')
+        ->rules('string|min:12|confirmed'),
+    TextInput::make('password_confirmation')
+        ->label('Confirm password')
+        ->dehydrated(false),
+])
+```
+
+### What is excluded rather than validated
+
+Three things derive an `exclude` rule instead of rules of their own: a field a condition has hidden, every field beneath a hidden container, and a field marked `dehydrated(false)`. An excluded key is dropped from `validated()` and every other rule on it is skipped, so a derived `required` can never land on a field with nothing on screen to draw it, which is how the contract in [Errors in hidden tabs](#errors-in-hidden-tabs) survives `required()` becoming a rule.
+
+The verdict is the SERVER'S. Visibility is evaluated from the values that were POSTED (exactly the data the validator validates, so a request that overrides `validationData()` is read the same way), through the same machinery a reactive round trip uses, never from any claim the browser makes about what the reader could see. A sibling rule still reads an excluded field's posted value, which is what makes `confirmed` work against the `password_confirmation` above.
+
+A value the form does not let the reader write is not let to decide either. A `disabled()` field and a `dehydrated(false)` field both post a value, and a condition reading one would otherwise read whatever the browser sent: the walk replaces that value with the field's own literal default before any condition runs, inside a repeater row as much as at the top level. That is the same trust line a [non-navigating save](23-saving-without-navigating.md) draws for what it will persist.
+
+Composition WIDENS `validated()`. Before it, a key your request never named was never in `validated()`; the derived map carries an entry for every named field in the schema, so a request that adopts composition and mass-assigns `validated()` starts writing every schema field. The two levers that narrow it back are the field's own `dehydrated(false)` and an `ownRules()` entry of `['exclude']` for the key.
+
+Two fields answering to one name are refused, at validation and at serialization, because a rule set, an error and a posted value can each belong to only one of them. A select's `createOptionForm()` and `editOptionForm()` fields are not part of the form that holds the select (they post to the option route), so they neither collide with its fields nor derive rules for it.
+
+None of this reaches the wire. Rules, attributes, messages and the dehydration flag are server-side declarations; `required()` still serializes its asterisk, and that prop is the only one the whole feature touches. The walk costs one pass over the built form per `rules()` call, measured at 77 to 245 microseconds on the playground's real forms (flat in the number of repeater rows past `maxItems()`) against the 320 to 2100 Laravel spends validating the composed rules. It runs on a full submit and on every Precognition round trip, because both ask the request for its rules.
 
 ## Handling the submission
 
@@ -98,6 +184,8 @@ class ProfileFormRequest extends FormRequest
 }
 ```
 
+A composing request derives most of that map. The field's own key carries `array` plus the bounds its `minItems()` and `maxItems()` declare, and `nestedRecursiveRules()` on the field emits the `{name}.*` entry, with a multi-valued choice field's option whitelist already inside it. The `FormRequest` still names any key it wants to say something else about, and its word replaces the derived one.
+
 Marking a compound field ([Checkbox list](10-checkbox-list.md), [Tags input](11-tags-input.md), or [Key value](12-key-value.md)) as `live()` validates only that field's parent level rules, such as `array` and `max:5` on `skills` above, through Precognition, because Precognition scopes a live check to the named key it was asked about. The child level rules, such as `skills.*` being `distinct`, only run once the form is fully submitted.
 
 ## Per-item errors in a repeater
@@ -117,6 +205,8 @@ public function rules(): array
 A failure on the second row comes back keyed `line_items.1.description`, and the field draws it on that row rather than aggregating it under the whole field. That is the difference from the compound fields above, which have no per-item surface to draw on and so fold every child failure under one message.
 
 The position in the key is the position at SUBMIT time, which matters because the reader can move rows afterwards. The field keeps a private identity per row and remembers where each one was when the request left, so a message stays with its row through a reorder, a duplicate, or a deletion above it. Deleting the row a message belongs to moves the message to the field, saying so. A row added after the failed submit carries no errors, because it was never sent.
+
+A composing request derives those same keys. A repeater or a builder emits ONE wildcard entry (`line_items.*`) that compiles once per submitted row through the same per-element seam Laravel's own `Rule::forEach` uses (Oriel's compiler parses only the row's slice, where `Rule::forEach` re-parses the whole body per row and grows quadratic in the row count), which the validator expands against the rows that were actually submitted: each row's item schema is walked with that row's own values in hand, so a per-row condition is answered per row, and each failure is reported under the row's concrete key (`line_items.1.description`) exactly as a hand-written wildcard rule reports it. A field hidden by its own row's condition derives `exclude` for that row alone. Custom attributes and messages are keyed by the wildcard path instead (`line_items.*.description`, and `line_items.*.description.required` for a message), which Laravel resolves back from the concrete key. A simple repeater's rules land on the element itself, so a failing value comes back keyed `emails.1`. A row past the repeater's `maxItems()` compiles to nothing, and the repeater's own `max:` rule is what reports the excess, so a flood of forged rows buys no work. A row that is not an object at all (a forged scalar where the item schema expects fields) fails `array` under its own key. A builder additionally requires each row's `type` and requires it to name a declared block, so a row of an undeclared type is rejected on that key rather than passing with its data unvalidated.
 
 Two things to know when reading a 422 body directly. The bag is ordered by RULE rather than by row, so every `description` failure precedes any `unit` failure whichever rows they came from. And an array-level failure is keyed by the field's own name (`line_items`), never under a row.
 
@@ -189,8 +279,17 @@ Two consequences are worth knowing when you write the rules. A rule outside the 
 
 The wizard page covers the rest, including the dotted-key patterns a step sends for a compound field and what happens when the check itself cannot be made.
 
-A field that a condition has HIDDEN is a third way a form can conceal something, and unlike a tab or a collapsed section it cannot be revealed, because neither the field nor its container is there. [Reactivity](16-reactivity.md#validating-a-conditional-field) has the pattern that keeps the promise above in that case.
+A field that a condition has HIDDEN is a third way a form can conceal something, and unlike a tab or a collapsed section it cannot be revealed, because neither the field nor its container is there. A composing request keeps the promise above structurally there: the hidden field, and everything beneath a hidden container, derives `exclude`, so no failure can be reported where nothing is drawn. [Reactivity](16-reactivity.md#validating-a-conditional-field) covers the same ground for a request that composes nothing and scopes the rule by hand.
 
-Design rationale: [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md), [ADR-0032 Layout completion](../adr/0032-layout-completion.md), [ADR-0041 Wizard and multi-step actions](../adr/0041-wizard-and-multi-step-actions.md), and [ADR-0048 Field conditionality and reactive state](../adr/0048-field-conditionality-and-reactive-state.md).
+## Divergences from Filament v5
+
+Three deliberate departures, and one place the two agree that is worth stating because it looks like a departure.
+
+- `dehydrated(false)` EXCLUDES the key rather than validating it and then dropping the value. Filament keeps validating a non-dehydrated field unless `validatedWhenNotDehydrated(false)` is called as well, and Laravel has no rule for "validate, then drop", so there is one lever here where Filament has two. `dehydrateStateUsing()` is not ported: there is no dehydration step to hook, the form posting its values verbatim, so a value transform belongs to the code that owns the write.
+- Item keys are INDEXES, not UUIDs. Filament registers one child schema per item keyed by a uuid, so its keys read `line_items.<uuid>.description`; Oriel's read `line_items.1.description`, which is what the wire already carries and what the renderer already routes errors by.
+- A builder's block type whitelist is STRICTER. Filament registers a bare `required` on the discriminator; Oriel also requires the submitted type to name a declared block, since a block of an undeclared type would otherwise pass with its whole payload unvalidated.
+- Messages name the LABEL, not the row, exactly as Filament's do: the label with its first character lowercased, so a failure on the third row reads "The hours field is required." and the row is identified by the error's key rather than by its text.
+
+Design rationale: [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md), [ADR-0032 Layout completion](../adr/0032-layout-completion.md), [ADR-0041 Wizard and multi-step actions](../adr/0041-wizard-and-multi-step-actions.md), [ADR-0048 Field conditionality and reactive state](../adr/0048-field-conditionality-and-reactive-state.md), and [ADR-0073 Validation composition](../adr/0073-validation-composition.md), the last of which is why the field options above are rules at all.
 
 Related pages: [Forms getting started](01-getting-started.md), [Tabs](../04-components/08-tabs.md), [Wizard](../04-components/10-wizard.md), [Notifications](../07-notifications.md), [Text input](02-text-input.md).
