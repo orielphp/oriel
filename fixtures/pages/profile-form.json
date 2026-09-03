@@ -16,7 +16,10 @@
                         "type": "form",
                         "props": {
                             "action": "/profile",
-                            "submitLabel": "Save profile"
+                            "submitLabel": "Save profile",
+                            "translations": {
+                                "orphanErrors": "This form could not be saved, and the problem below is not shown beside any field on this page."
+                            }
                         },
                         "children": [
                             {

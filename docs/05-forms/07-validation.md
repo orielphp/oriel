@@ -279,14 +279,36 @@ Two consequences are worth knowing when you write the rules. A rule outside the 
 
 The wizard page covers the rest, including the dotted-key patterns a step sends for a compound field and what happens when the check itself cannot be made.
 
-A field that a condition has HIDDEN is a third way a form can conceal something, and unlike a tab or a collapsed section it cannot be revealed, because neither the field nor its container is there. A composing request keeps the promise above structurally there: the hidden field, and everything beneath a hidden container, derives `exclude`, so no failure can be reported where nothing is drawn. [Reactivity](16-reactivity.md#validating-a-conditional-field) covers the same ground for a request that composes nothing and scopes the rule by hand.
+A field that a condition has HIDDEN is a third way a form can conceal something, and unlike a tab or a collapsed section it cannot be revealed, because neither the field nor its container is there. A composing request keeps the promise above structurally there: the hidden field, and everything beneath a hidden container, derives `exclude`, so no failure can be reported where nothing is drawn. [Reactivity](16-reactivity.md#validating-a-conditional-field) covers the same ground for a request that composes nothing and scopes the rule by hand. The next section is what happens when your request overrides that derivation anyway.
+
+## When a failure has no field
+
+The derivation above is structural, not absolute. Your `FormRequest` stays the authority over any key it names itself, so writing `'tax_reference' => ['required']` replaces whatever the schema derived for that key, including a derived `exclude`. Do that for a field a condition has hidden and the response is a 422 keyed to something with nothing on screen to draw it on.
+
+Every other kind of failure has somewhere to go. A field draws its own message. A compound field draws its children's. A repeater whose row is gone says so in its own words. This is the one case with no owner, so the form draws it:
+
+> This form could not be saved, and the problem below is not shown beside any field on this page.
+>
+> The tax reference field is required.
+
+The notice carries your server's own message and no field label of its own, because the label it would invent names the one thing this situation guarantees is off screen. It is announced (`role="alert"`) and it sits beside the submit, where the reader has just pressed a button that appeared to do nothing.
+
+It is scoped to the form that submitted. Errors reach the client in one bag per page, so every other form on the page is holding keys it has no fields for; only the form whose own submit was refused draws anything.
+
+Treat it as a smoke alarm rather than a feature. Seeing it means your rules and your schema disagree about which fields exist, and the fix is in one of the two:
+
+- the rule names a field the schema no longer renders, so scope the rule the way the schema scopes the field, or drop it; or
+- two forms POST to one route, so the request composes rules from a schema that is not the one the reader filled in. Give each form its own request.
+
+Both are worth finding. Without the notice the first shows up as a save button that silently does nothing, which is the state this whole page exists to prevent.
 
 ## Divergences from Filament v5
 
-Three deliberate departures, and one place the two agree that is worth stating because it looks like a departure.
+Three deliberate departures, one capability Filament has no counterpart for, and one place the two agree that is worth stating because it looks like a departure.
 
 - `dehydrated(false)` EXCLUDES the key rather than validating it and then dropping the value. Filament keeps validating a non-dehydrated field unless `validatedWhenNotDehydrated(false)` is called as well, and Laravel has no rule for "validate, then drop", so there is one lever here where Filament has two. `dehydrateStateUsing()` is not ported: there is no dehydration step to hook, the form posting its values verbatim, so a value transform belongs to the code that owns the write.
 - Item keys are INDEXES, not UUIDs. Filament registers one child schema per item keyed by a uuid, so its keys read `line_items.<uuid>.description`; Oriel's read `line_items.1.description`, which is what the wire already carries and what the renderer already routes errors by.
+- The form level notice above has NO Filament counterpart. Every error v5 draws is drawn inside a field wrapper (`packages/forms/src/Components/Field.php`, verified at v5.7.8), and v5 renders no form level error surface at all: `$errors->all()` and `$errors->any()` appear nowhere in its packages. So a v5 form refused on a key it does not render is refused silently too. This is one of the few places Oriel goes past parity rather than toward it, and it is here because the contract at the top of this page is one Oriel chose to keep.
 - A builder's block type whitelist is STRICTER. Filament registers a bare `required` on the discriminator; Oriel also requires the submitted type to name a declared block, since a block of an undeclared type would otherwise pass with its whole payload unvalidated.
 - Messages name the LABEL, not the row, exactly as Filament's do: the label with its first character lowercased, so a failure on the third row reads "The hours field is required." and the row is identified by the error's key rather than by its text.
 

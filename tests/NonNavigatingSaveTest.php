@@ -172,7 +172,7 @@ it('refuses declaring both an authorization check and a waiver', function (): vo
 it('leaves a form that declares no save exactly as it was', function (): void {
     $before = Form::make('/settings')->schema([TextInput::make('name')])->toNode();
 
-    expect($before['props'])->toBe(['action' => '/settings', 'submitLabel' => 'Submit']);
+    expect($before['props'])->toBe(['action' => '/settings', 'submitLabel' => 'Submit', ...formChrome()]);
 });
 
 // ---- D3: the authorization boundary ----

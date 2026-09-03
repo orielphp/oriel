@@ -287,6 +287,22 @@ final class Form extends Component
         $props = parent::resolveProps();
         $props['submitLabel'] ??= $this->chrome('forms.submit');
 
+        // THE NOTICE FOR AN ERROR NOTHING ON THE PAGE CAN DRAW (ADR-0074).
+        //
+        // Emitted unconditionally, as every chrome string is, because the form
+        // cannot know when it serializes whether the response it is about to
+        // receive will carry a key no field answers for. The renderer holds the
+        // English copy only as a tolerance fallback (ADR-0014).
+        //
+        // It is a form level string rather than a field level one for the reason
+        // the notice exists: there is no field to hang it on. A key that HAS a
+        // field is drawn beside that field, and a key whose field is a removed
+        // repeater row is drawn by the collection's own removed-row notice
+        // (ADR-0043 amendment 2); this covers only what neither of those reaches.
+        $props['translations'] = [
+            'orphanErrors' => $this->chrome('forms.orphan_errors'),
+        ];
+
         // WHICH VALUES THE CLIENT MUST OVERWRITE, and why it needs telling.
         //
         // A $set changes a field's serialized `default`, and the client correctly

@@ -16,6 +16,20 @@ uses(TestCase::class)->in(__DIR__);
 const ORIEL_PROTOCOL_SCHEMA_PATH = __DIR__.'/../protocol/oriel-protocol.schema.json';
 const ORIEL_PROTOCOL_SCHEMA_ID = 'https://raw.githubusercontent.com/orielphp/oriel/main/protocol/oriel-protocol.schema.json';
 
+/**
+ * The chrome every form node carries (ADR-0074), spelled once so the tests that
+ * assert a form's WHOLE props array say what they are about rather than
+ * repeating a sentence. It is unconditional for the reason the notice exists:
+ * the form cannot know at serialization time whether the next response will
+ * carry an error key no field answers for.
+ *
+ * @return array{translations: array{orphanErrors: string}}
+ */
+function formChrome(): array
+{
+    return ['translations' => ['orphanErrors' => 'This form could not be saved, and the problem below is not shown beside any field on this page.']];
+}
+
 function protocolValidator(): Validator
 {
     $validator = new Validator;

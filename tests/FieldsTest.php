@@ -80,29 +80,29 @@ it('sets the form action from make sugar and omits the default method', function
     // The submit label is an always-present translated default (ADR-0014).
     expect(Form::make('/contact')->toNode())->toBe([
         'type' => 'form',
-        'props' => ['action' => '/contact', 'submitLabel' => 'Submit'],
+        'props' => ['action' => '/contact', 'submitLabel' => 'Submit', ...formChrome()],
     ]);
 });
 
 it('omits the post method but emits other verbs', function () {
     expect(Form::make('/contact')->method('post')->toNode()['props'])
-        ->toBe(['action' => '/contact', 'submitLabel' => 'Submit'])
+        ->toBe(['action' => '/contact', 'submitLabel' => 'Submit', ...formChrome()])
         ->and(Form::make('/contact')->method('put')->toNode()['props'])
-        ->toBe(['action' => '/contact', 'method' => 'put', 'submitLabel' => 'Submit']);
+        ->toBe(['action' => '/contact', 'method' => 'put', 'submitLabel' => 'Submit', ...formChrome()]);
 });
 
 it('builds the form id and submit label', function () {
     expect(Form::make('/contact')->id('contact')->submitLabel('Send')->toNode()['props'])
-        ->toBe(['action' => '/contact', 'id' => 'contact', 'submitLabel' => 'Send']);
+        ->toBe(['action' => '/contact', 'id' => 'contact', 'submitLabel' => 'Send', ...formChrome()]);
 });
 
 it('emits resetOnSuccess when opted in and omits it otherwise', function () {
     expect(Form::make('/contact')->resetOnSuccess()->toNode()['props'])
-        ->toBe(['action' => '/contact', 'resetOnSuccess' => true, 'submitLabel' => 'Submit'])
+        ->toBe(['action' => '/contact', 'resetOnSuccess' => true, 'submitLabel' => 'Submit', ...formChrome()])
         ->and(Form::make('/contact')->resetOnSuccess(false)->toNode()['props'])
-        ->toBe(['action' => '/contact', 'submitLabel' => 'Submit'])
+        ->toBe(['action' => '/contact', 'submitLabel' => 'Submit', ...formChrome()])
         ->and(Form::make('/contact')->toNode()['props'])
-        ->toBe(['action' => '/contact', 'submitLabel' => 'Submit']);
+        ->toBe(['action' => '/contact', 'submitLabel' => 'Submit', ...formChrome()]);
 });
 
 it('builds a select from an associative options map', function () {
