@@ -23,6 +23,7 @@ use Oriel\Oriel\Schema\Support\FormState;
  */
 abstract class Field extends Component
 {
+    use Concerns\CanBeValidated;
     use HasLabel;
 
     /**
@@ -83,15 +84,6 @@ abstract class Field extends Component
     public function isDisabled(): bool
     {
         return $this->evaluate($this->propValue('disabled'), $this->evaluationBag()) === true;
-    }
-
-    /**
-     * A user-interface indicator only in v1; the server FormRequest remains
-     * the validation source of truth (ADR-0005).
-     */
-    public function required(bool $required = true): static
-    {
-        return $required ? $this->prop('required', true) : $this;
     }
 
     /**

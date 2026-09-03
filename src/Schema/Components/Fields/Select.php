@@ -1085,4 +1085,42 @@ final class Select extends Field
 
         return is_numeric($limit) ? (int) $limit : 50;
     }
+
+    /**
+     * The declared option values, for v5's implicit `in` rule (ADR-0073): a value
+     * must be one the author declared, or the rule fails, so a permissive
+     * FormRequest cannot be talked into a value the reader was never offered. A
+     * Closure option list resolves through the ordinary bag; a field whose options
+     * arrive asynchronously has none to whitelist and derives no rule.
+     *
+     * @return list<mixed>|null
+     */
+    protected function optionValuesForValidation(): ?array
+    {
+        // An OPEN option set derives no whitelist: a select that also searches
+        // an endpoint, a relationship, or a search closure offers values its
+        // static list never names (ADR-0031 E2, the static list shows when the
+        // search is empty), so an `in` over that list would refuse honest input.
+        // The application's FormRequest carries the `exists`/`in` for those.
+        if ($this->hasProp('optionsUrl') || $this->getSearchResultsUsing !== null || $this->relationshipName !== null) {
+            return null;
+        }
+
+        $options = $this->evaluate($this->propValue('options'), $this->evaluationBag());
+
+        if (! is_array($options)) {
+            return null;
+        }
+
+        return array_map(
+            static fn (array $option): mixed => $option['value'],
+            OptionList::normalize($options),
+        );
+    }
+
+    /** The whitelist applies to each chosen value (`{name}.*`), since the state is a list. */
+    protected function validatesOptionsPerItem(): bool
+    {
+        return $this->evaluate($this->propValue('multiple'), $this->evaluationBag()) === true;
+    }
 }

@@ -230,7 +230,7 @@ trait CanSaveWithoutNavigating
 
     /**
      * The field names this form will accept a save for: every named field in the
-     * schema that is not disabled.
+     * schema that is neither disabled nor dehydrated(false).
      *
      * The walk is seedComponents() rather than subtreeComponents(), and the
      * difference matters. A field that owns state beneath itself is a LEAF here,
@@ -276,7 +276,10 @@ trait CanSaveWithoutNavigating
                 continue;
             }
 
-            if ($writableOnly && $component->isDisabled()) {
+            // Disabled fields are dropped (ADR-0068), and so are fields the author
+            // marked dehydrated(false) (ADR-0073): both are values the form carries
+            // but the application must never be handed to write.
+            if ($writableOnly && ($component->isDisabled() || ! $component->isDehydrated())) {
                 continue;
             }
 
