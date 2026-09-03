@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Validation\CompilableRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\NestedRules;
 use Illuminate\Validation\Rules\In;
 use Oriel\Oriel\Http\Concerns\ComposesSchemaValidation;
 use Oriel\Oriel\Schema\Components\Builder\Block;
@@ -94,7 +94,7 @@ it('derives an in rule from a declared option list, per value for a multi-valued
 
     expect($single)->toHaveCount(2)->and($single[1])->toBeInstanceOf(In::class)
         ->and((string) $single[1])->toBe('in:"x","y"')
-        ->and($multiple->getValidationRules())->toBe(['nullable'])
+        ->and($multiple->getValidationRules())->toBe(['nullable', 'array'])
         ->and($multiple->getNestedRecursiveValidationRules())->toHaveCount(1)
         ->and($list->getNestedRecursiveValidationRules()[0])->toBeInstanceOf(In::class)
         ->and($radio[1])->toBeInstanceOf(In::class)
@@ -137,7 +137,7 @@ it('derives exclude for the hidden branch and rules for the visible one, from th
         ->and($company['type'][0])->toBe('required')
         ->and($company['type'][1])->toBeInstanceOf(In::class)
         ->and($company['lines'])->toBe(['nullable', 'array', 'max:6'])
-        ->and($company['lines.*'])->toBeInstanceOf(NestedRules::class);
+        ->and($company['lines.*'])->toBeInstanceOf(CompilableRules::class);
 
     // The positive control: the other branch flips both verdicts.
     $individual = accountForm()->getValidationRules(composedRequest(['type' => 'individual']));
@@ -299,6 +299,211 @@ it('collects attributes for every declared block under the builder wildcard path
         ->toBe(['content.*.data.text' => 'heading text', 'content.*.data.quote' => 'quote']);
 });
 
+// ---- the review's findings, each pinned where it bit ----
+
+it('evaluates the exclusion against the data the validator validates when a request overrides validationData()', function (): void {
+    $request = new class(['company_name' => '']) extends FormRequest
+    {
+        /** @param  array<string, mixed>  $body */
+        public function __construct(array $body)
+        {
+            parent::__construct(request: $body);
+            $this->setMethod('POST');
+        }
+
+        /** @return array<string, mixed> */
+        public function validationData(): array
+        {
+            return [...$this->all(), 'type' => 'company'];
+        }
+    };
+
+    // The body says nothing about the type; validationData() says company. The
+    // walk must follow validationData(), or company_name would be excluded while
+    // the validator validated the company branch.
+    expect(accountForm()->getValidationRules($request)['company_name'])->toBe(['required']);
+});
+
+it('answers a second request against the same form from the second body, not the first', function (): void {
+    $form = Form::make('/x')->schema([
+        Select::make('type')->options(['a' => 'A', 'b' => 'B']),
+        TextInput::make('code')->required(fn (Get $get): bool => $get('type') === 'a'),
+    ]);
+
+    $first = Request::create('/x', 'POST', ['type' => 'a']);
+    expect($form->getValidationRules($first)['code'])->toBe(['required']);
+    unset($first);
+    gc_collect_cycles();
+
+    // PHP recycles object ids, so a memo keyed on the id would replay the first
+    // body here. Twenty fresh requests make a recycled id near certain.
+    foreach (range(1, 20) as $_) {
+        $next = Request::create('/x', 'POST', ['type' => 'b']);
+        expect($form->getValidationRules($next)['code'])->toBe(['nullable']);
+        unset($next);
+    }
+});
+
+it('derives array for a multi-valued field so a forged scalar cannot slip past its per-value whitelist', function (): void {
+    $form = Form::make('/x')->schema([
+        CheckboxList::make('perms')->options(['read' => 'Read', 'write' => 'Write']),
+        Select::make('tags')->multiple()->options(['a' => 'A']),
+        TagsInput::make('skills')->nestedRecursiveRules(['string']),
+    ]);
+    $payload = ['perms' => 'admin', 'tags' => 'root', 'skills' => 'x'];
+
+    $validator = Validator::make($payload, $form->getValidationRules(composedRequest($payload)));
+
+    expect(array_keys($validator->errors()->toArray()))->toBe(['perms', 'tags', 'skills'])
+        ->and($validator->errors()->first('perms'))->toBe('The perms field must be an array.');
+
+    // Positive control: honest lists pass and an undeclared member is refused.
+    $honest = ['perms' => ['read'], 'tags' => ['a'], 'skills' => ['php']];
+    expect(Validator::make($honest, $form->getValidationRules(composedRequest($honest)))->passes())->toBeTrue()
+        ->and(Validator::make(['perms' => ['admin']], Form::make('/x')->schema([CheckboxList::make('perms')->options(['read' => 'Read'])])->getValidationRules(composedRequest(['perms' => ['admin']])))->errors()->has('perms.0'))->toBeTrue();
+});
+
+it('refuses a forged scalar row with a 422 instead of letting the owner key vanish', function (): void {
+    $payload = ['type' => 'individual', 'full_name' => 'Ada', 'lines' => ['a', ['kind' => 'fixed', 'rate' => '1']]];
+    $form = accountForm();
+
+    $validator = Validator::make($payload, $form->getValidationRules(composedRequest($payload)));
+
+    expect($validator->errors()->first('lines.0'))->toBe('The lines.0 field must be an array.')
+        ->and($validator->errors()->has('lines.1'))->toBeFalse();
+});
+
+it('compiles nothing for a row past maxItems, leaving the owner max rule to report the flood', function (): void {
+    $rows = array_fill(0, 40, ['kind' => 'hours', 'hours' => '', 'rate' => '1']);
+    $payload = ['type' => 'individual', 'full_name' => 'Ada', 'lines' => $rows];
+    $form = accountForm();
+
+    $validator = Validator::make($payload, $form->getValidationRules(composedRequest($payload)));
+    $keys = array_keys($validator->errors()->toArray());
+
+    // Rows 0..5 compiled (six required failures); rows 6..39 compiled to nothing;
+    // the owner's max:6 is the one message about the flood.
+    expect($keys)->toContain('lines', 'lines.0.hours', 'lines.5.hours')
+        ->and($keys)->not->toContain('lines.6.hours', 'lines.39.hours')
+        ->and($validator->errors()->first('lines'))->toBe('The lines field must not have more than 6 items.');
+});
+
+it('does not let a disabled or dehydrated field\'s posted value decide a condition', function (): void {
+    $disabled = fn (): Form => Form::make('/x')->schema([
+        Select::make('plan')->options(['free' => 'Free', 'team' => 'Team'])->default('team')->disabled(),
+        TextInput::make('seats')->required()->visible(fn (Get $get): bool => $get('plan') === 'team'),
+    ]);
+    $dehydrated = fn (): Form => Form::make('/x')->schema([
+        Select::make('plan')->options(['free' => 'Free', 'team' => 'Team'])->default('team')->dehydrated(false),
+        TextInput::make('seats')->required()->visible(fn (Get $get): bool => $get('plan') === 'team'),
+    ]);
+
+    // The client says "free" to hide seats; the server reads the field's own
+    // default instead, because a value the reader cannot write cannot decide.
+    expect($disabled()->getValidationRules(composedRequest(['plan' => 'free']))['seats'])->toBe(['required'])
+        ->and($dehydrated()->getValidationRules(composedRequest(['plan' => 'free']))['seats'])->toBe(['required']);
+
+    // Positive control: a writable plan decides as posted.
+    expect(Form::make('/x')->schema([
+        Select::make('plan')->options(['free' => 'Free', 'team' => 'Team'])->default('team'),
+        TextInput::make('seats')->required()->visible(fn (Get $get): bool => $get('plan') === 'team'),
+    ])->getValidationRules(composedRequest(['plan' => 'free']))['seats'])->toBe(['exclude']);
+});
+
+it('applies the same trust line to a disabled field inside a row', function (): void {
+    $form = Form::make('/x')->schema([
+        Repeater::make('lines')->schema([
+            Select::make('kind')->options(['hours' => 'Hours', 'fixed' => 'Fixed'])->default('hours')->disabled(),
+            TextInput::make('hours')->required()->visible(fn (Get $get): bool => $get('kind') === 'hours'),
+        ]),
+    ]);
+    $payload = ['lines' => [['kind' => 'fixed', 'hours' => '']]];
+
+    $validator = Validator::make($payload, $form->getValidationRules(composedRequest($payload)));
+
+    expect($validator->errors()->has('lines.0.hours'))->toBeTrue();
+});
+
+it('refuses a nested recursive rule on a repeater or builder at construction', function (): void {
+    expect(fn () => Repeater::make('lines')->nestedRecursiveRules(['array']))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => Builder::make('content')->nestedRecursiveRule('array'))->toThrow(InvalidArgumentException::class);
+});
+
+it('refuses to serialize a form that has answered a validation call', function (): void {
+    $form = Form::make('/x')->schema([TextInput::make('secret')->default('server-default')]);
+    $form->getValidationRules(composedRequest(['secret' => 'CLIENT-FORGED']));
+
+    expect($form->isConsumedByValidation())->toBeTrue()
+        ->and(fn () => $form->toNode())->toThrow(LogicException::class);
+});
+
+it('refuses two builder blocks that share a field name under different labels, and allows a shared label', function (): void {
+    expect(fn () => Builder::make('content')->blocks([
+        Block::make('heading')->schema([TextInput::make('text')->label('Heading text')]),
+        Block::make('quote')->schema([TextInput::make('text')->label('Quote text')]),
+    ]))->toThrow(InvalidArgumentException::class);
+
+    expect(Builder::make('content')->blocks([
+        Block::make('heading')->schema([TextInput::make('text')->label('Text')]),
+        Block::make('quote')->schema([TextInput::make('text')->label('Text')]),
+    ]))->toBeInstanceOf(Builder::class);
+});
+
+it('lets a Radio boolean() accept a JSON false beside the boolean rule it recommends', function (): void {
+    $form = Form::make('/x')->schema([Radio::make('active')->boolean()->rules(['boolean'])]);
+
+    expect(Validator::make(['active' => false], $form->getValidationRules(composedRequest(['active' => false])))->passes())->toBeTrue()
+        // Positive control: a plain option list still whitelists.
+        ->and(Validator::make(['kind' => 'x'], Form::make('/x')->schema([Radio::make('kind')->options(['a' => 'A'])])->getValidationRules(composedRequest(['kind' => 'x'])))->fails())->toBeTrue();
+});
+
+it('refuses two fields sharing one name, at validation and at serialization', function (): void {
+    $form = fn (): Form => Form::make('/x')->schema([
+        TextInput::make('a')->required()->label('First'),
+        Section::make('S')->schema([TextInput::make('a')->rules(['email'])->label('Second')]),
+    ]);
+
+    expect(fn () => $form()->getValidationRules(composedRequest([])))->toThrow(LogicException::class)
+        ->and(fn () => $form()->toNode())->toThrow(LogicException::class);
+});
+
+it('still validates a disabled field, as v5 does, and reads a field placed in a named slot', function (): void {
+    $form = Form::make('/x')->schema([
+        TextInput::make('code')->required()->disabled(),
+        Section::make('S')->footer([TextInput::make('note')->required()]),
+    ]);
+
+    $rules = $form->getValidationRules(composedRequest([]));
+
+    expect($rules['code'])->toBe(['required'])->and($rules['note'])->toBe(['required']);
+});
+
+it('keys a simple repeater\'s attribute under its wildcard and derives min from minItems', function (): void {
+    $form = Form::make('/x')->schema([
+        Repeater::make('emails')->minItems(2)->simple(TextInput::make('email')->label('Email')->validationAttribute('address')),
+    ]);
+    $request = composedRequest(['emails' => ['a']]);
+
+    expect($form->getValidationRules($request)['emails'])->toBe(['nullable', 'array', 'min:2'])
+        ->and($form->getValidationAttributes($request))->toBe(['emails.*' => 'address']);
+});
+
+it('leaves a select\'s option-modal form out of the parent form\'s rules and its name space', function (): void {
+    $form = Form::make('/x')->schema([
+        TextInput::make('name')->required(),
+        Select::make('owner_id')->options(['1' => 'Ada'])
+            ->createOptionForm([TextInput::make('name')->required(), TextInput::make('email')->required()])
+            ->createOptionUrl('/owners'),
+    ]);
+
+    $rules = $form->getValidationRules(composedRequest(['name' => '']));
+
+    // The modal's name and email post to the option route, never with this form,
+    // so they neither collide with the form's own name nor derive rules here.
+    expect($rules)->toHaveKeys(['name', 'owner_id'])->not->toHaveKey('email')
+        ->and($rules['name'])->toBe(['required']);
+});
+
 // ---- the request-side half: composition and who wins ----
 
 final class ComposedAccountRequest extends FormRequest
@@ -366,4 +571,54 @@ it('runs the composed rules on a precognitive request too, filtered to the asked
         ->postJson('/composed-live', ['type' => 'company', 'company_name' => 'Ada Ltd', 'lines' => [['kind' => 'hours', 'hours' => '']]])
         ->assertStatus(422)
         ->assertJsonValidationErrors(['lines.0.hours']);
+});
+
+final class ComposedYearRequest extends FormRequest
+{
+    use ComposesSchemaValidation;
+
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    protected function schema(): Form
+    {
+        return Form::make('/x')->schema([TextInput::make('2024')->required()]);
+    }
+}
+
+final class BypassingRequest extends FormRequest
+{
+    use ComposesSchemaValidation;
+
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    protected function schema(): Form
+    {
+        return accountForm();
+    }
+
+    /** @return array<string, mixed> */
+    public function rules(): array
+    {
+        return ['only' => ['required']];
+    }
+}
+
+it('keeps a numeric field name through composition', function (): void {
+    Route::post('/composed-year', fn (ComposedYearRequest $request): array => $request->validated());
+
+    $this->postJson('/composed-year', [])->assertStatus(422)->assertJsonValidationErrors(['2024']);
+});
+
+it('refuses a composing request that declares its own rules()', function (): void {
+    Route::post('/composed-bypass', fn (BypassingRequest $request): array => $request->validated());
+
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->postJson('/composed-bypass', ['only' => 'x']))->toThrow(LogicException::class);
 });

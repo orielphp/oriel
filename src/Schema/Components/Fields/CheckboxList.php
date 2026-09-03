@@ -7,7 +7,6 @@ namespace Oriel\Oriel\Schema\Components\Fields;
 use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
-use Oriel\Oriel\Schema\Support\OptionList;
 
 /**
  * A multi-choice checkbox list (ADR-0027 D6). The wire value is an array of the
@@ -140,29 +139,6 @@ final class CheckboxList extends Field
         }
 
         return $props;
-    }
-
-    /**
-     * The declared option values, for v5's implicit `in` rule (ADR-0073): a value
-     * must be one the author declared, or the rule fails, so a permissive
-     * FormRequest cannot be talked into a value the reader was never offered. A
-     * Closure option list resolves through the ordinary bag; a field whose options
-     * arrive asynchronously has none to whitelist and derives no rule.
-     *
-     * @return list<mixed>|null
-     */
-    protected function optionValuesForValidation(): ?array
-    {
-        $options = $this->evaluate($this->propValue('options'), $this->evaluationBag());
-
-        if (! is_array($options)) {
-            return null;
-        }
-
-        return array_map(
-            static fn (array $option): mixed => $option['value'],
-            OptionList::normalize($options),
-        );
     }
 
     /** The whitelist applies to each chosen value (`{name}.*`), since the state is a list. */

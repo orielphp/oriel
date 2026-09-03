@@ -52,4 +52,46 @@ trait NormalizesOptions
 
         return $props;
     }
+
+    private bool $derivesOptionWhitelist = true;
+
+    /**
+     * The declared option values, for v5's implicit `in` rule (ADR-0073): a value
+     * must be one the author declared, or the rule fails, so a permissive
+     * FormRequest cannot be talked into a value the reader was never offered. A
+     * Closure option list resolves through the ordinary bag. Select overrides
+     * this to derive nothing for an OPEN option set.
+     *
+     * @return list<mixed>|null
+     */
+    protected function optionValuesForValidation(): ?array
+    {
+        if (! $this->derivesOptionWhitelist) {
+            return null;
+        }
+
+        $options = $this->evaluate($this->propValue('options'), $this->evaluationBag());
+
+        if (! is_array($options)) {
+            return null;
+        }
+
+        return array_map(
+            static fn (array $option): mixed => $option['value'],
+            OptionList::normalize($options),
+        );
+    }
+
+    /**
+     * Opts out of the derived whitelist where the declared values are not the
+     * only honest ones: Radio::boolean() declares 1 and 0, and a JSON `false`
+     * is neither under Laravel's string comparison while the `boolean` rule the
+     * field recommends accepts it.
+     */
+    protected function withoutOptionWhitelist(): static
+    {
+        $this->derivesOptionWhitelist = false;
+
+        return $this;
+    }
 }

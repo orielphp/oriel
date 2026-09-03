@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Components;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use LogicException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -275,6 +276,11 @@ final class Form extends Component
      */
     protected function resolveProps(): array
     {
+        if ($this->consumedByValidation) {
+            throw new LogicException('This form has answered a validation call, which pushed a request\'s body into its fields as state, so serializing it would paint the reader\'s values as the author\'s defaults. Build a fresh form to render (ADR-0073).');
+        }
+
+        $this->assertUniqueFieldNames();
         $this->prepareReactiveContext();
         $this->assertSaveIsCoherent();
 
