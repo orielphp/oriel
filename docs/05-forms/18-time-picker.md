@@ -86,7 +86,7 @@ TimePicker::make('slot')
 
 ## Marking the field as required
 
-`required()` renders an asterisk next to the label to signal that a time is expected. This is a visual indicator only; the rule that actually rejects an empty submission lives in your `FormRequest`. See [Validation](07-validation.md).
+`required()` renders an asterisk next to the label to signal that a time is expected. The rule that rejects an empty submission lives in your `FormRequest`, which is also where this declaration lands when that request [composes the schema's rules](07-validation.md#composing-rules-from-the-schema). See [Validation](07-validation.md).
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TimePicker;

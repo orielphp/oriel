@@ -131,9 +131,13 @@ A bare `live()` reacts on every keystroke. For a field a reader types into rathe
 
 ## Validating a conditional field
 
-Your `FormRequest` is still the only thing that decides what is valid, and it does not know what the reader could see. A hidden field submits nothing, so a `required` rule on one would fail a submit with a message pointing at a field that is not on the page. That breaks the promise made in [Validation](07-validation.md#errors-in-hidden-tabs) that a form never hides a validation failure.
+Your `FormRequest` is still the only thing that ENFORCES what is valid. A hidden field submits nothing, so a `required` rule on one would fail a submit with a message pointing at a field that is not on the page. That breaks the promise made in [Validation](07-validation.md#errors-in-hidden-tabs) that a form never hides a validation failure.
 
-Scope the rule with `Rule::excludeIf`, reading the same value the condition reads.
+A request that composes the schema gets the scoping for nothing. The form's own walk derives an `exclude` rule for a hidden field and for everything beneath a hidden container, so the branch the reader was never shown is dropped from the validated data and none of its rules run. [Composing rules from the schema](07-validation.md#composing-rules-from-the-schema) has the request-side half.
+
+The verdict is the SERVER'S either way. Visibility is decided by evaluating the same conditions against the values that were POSTED, through the same `Get` machinery the closures on this page use, and never from any claim the browser makes about what was on screen. That invariant is why the derived exclusion can be trusted at all, and it is the part of ADR-0048 D2 that survives its amendment: the schema became a rules SOURCE, the request stayed the authority, and nothing in the exclusion asks the client what it drew.
+
+For a request that does NOT compose, scope the rule by hand with `Rule::excludeIf`, reading the same value the condition reads. The pattern is still exactly right.
 
 ```php
 use Illuminate\Foundation\Http\FormRequest;
@@ -156,7 +160,7 @@ class AccountRequest extends FormRequest
 
 When `excludeIf` excludes a key, the key is dropped from the validated data and every remaining rule on it is skipped, so the `required` cannot fire on a branch the reader was never shown.
 
-The condition is written twice, once in the schema and once in the rules. That is deliberate. Deriving the rules from the schema would give validation a second authority, and the server must never decide what to validate based on what the browser claimed was visible.
+Written this way the condition appears twice, once in the schema and once in the rules, and composition is what removes the duplication: the derived `exclude` reads the schema's own condition, so there is one place to change it. What does not change either way is who decides. The schema is a rules source, the request composes it and wins per key, and the server never decides what to validate from what the browser claimed was visible.
 
 ## Reading a field inside a repeater
 
