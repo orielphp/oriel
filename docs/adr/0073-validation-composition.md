@@ -141,7 +141,11 @@ Building the demo's failure path found two defects nothing had exercised, becaus
 
 ## Live verification (standing rule 6)
 
-Derived rules run inside the application's FormRequest on the existing submit path; nothing CSRF-new is introduced, and the exclusion ADDS server evaluation to that path (inside `rules()`), so one live submit against Herd with CSRF active verifies it: the reactive form submitted as a company with an hours row left empty and a fixed-price row beside it returns a 422 drawn on the first row's Hours only, and the same form with the row filled saves.
+Derived rules run inside the application's FormRequest on the existing submit path; nothing CSRF-new is introduced, and the exclusion ADDS server evaluation to that path (inside `rules()`), so it was verified by hand against Herd with CSRF active, on `http://oriel-playground.test/oriel-reactive`, after the renderer and playground bundles were rebuilt (exit 0, mtimes moved, `preserveUrl` present in the built assets):
+
+- Choosing "Company" made the live round trip and the location stayed `/oriel-reactive` (the ADR-0048 amendment's fix, observed live rather than in the harness that cannot see CSRF); `Company name` appeared required, `Billing period` disabled, `Full name` absent.
+- Charging the one order line by the hour revealed its required `Hours` field. Submitting with `Company name` and `Hours` empty returned to `/oriel-reactive` with no 405, and drew exactly two messages: "The company name field is required." under the company field and "The hours field is required." on the row that shows the field. The company branch was still on the page and the individual branch still was not, so every message had a field to land on.
+- Both modes were checked by toggling the header control and reading the resolved body background (`rgb(10, 10, 10)` dark, `rgb(255, 255, 255)` light), with the same two messages drawn in each.
 
 ## Consequences
 
