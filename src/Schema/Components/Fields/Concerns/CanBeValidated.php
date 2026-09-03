@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 
 /**
  * The rules a field DECLARES, under Filament v5's names
@@ -106,6 +107,10 @@ trait CanBeValidated
      */
     public function nestedRecursiveRule(mixed $rule, bool|Closure $condition = true): static
     {
+        if ($this instanceof OwnsSubtreeState) {
+            throw new InvalidArgumentException('A repeater or builder compiles its rows from its item schema, so a rule for each item belongs on the fields inside the item, not on the owner. nestedRecursiveRule() is for a field whose value is a plain list, such as a tags input or a multiple select.');
+        }
+
         $this->nestedRecursiveValidationRules[] = [$rule, $condition];
 
         return $this;
@@ -275,14 +280,19 @@ trait CanBeValidated
     }
 
     /**
-     * The rules a field's SHAPE derives before any length or option rule: an
-     * item owner overrides this with `array` and its item bounds.
+     * The rules a field's SHAPE derives before any length or option rule. A field
+     * whose whitelist or nested rules apply per VALUE holds a list, so it derives
+     * `array`: without it a forged scalar would satisfy `nullable`, match no
+     * `{name}.*` rule, and reach validated() untouched. v5 derives `array` only
+     * from `minItems()`/`maxItems()`, which its multiple Select and CheckboxList
+     * do not carry, so this is a recorded divergence rather than a port. An item
+     * owner overrides this with `array` and its item bounds.
      *
      * @return list<string>
      */
     protected function derivedShapeRules(): array
     {
-        return [];
+        return $this->validatesOptionsPerItem() || $this->nestedRecursiveValidationRules !== [] ? ['array'] : [];
     }
 
     /**

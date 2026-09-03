@@ -135,6 +135,34 @@ final class Builder extends Field implements OwnsSubtreeState
             $keyed[$type] = $block;
         }
 
+        // Attributes and messages for block fields are keyed by their WILDCARD
+        // path (`content.*.data.text`), which no block type can be read off, so two
+        // blocks declaring one field name with two labels would label one block's
+        // failure with the other's name (ADR-0073). Refused here rather than
+        // resolved silently; two blocks may share a name when they share a label.
+        $labels = [];
+
+        foreach ($keyed as $type => $block) {
+            foreach ($block->subtreeComponents() as $descendant) {
+                if (! $descendant instanceof Field) {
+                    continue;
+                }
+
+                $name = $descendant->propValue('name');
+                $label = $descendant->propValue('label');
+
+                if (! is_string($name) || $label instanceof Closure) {
+                    continue;
+                }
+
+                if (array_key_exists($name, $labels) && $labels[$name]['label'] !== $label) {
+                    throw new InvalidArgumentException(sprintf('The blocks "%s" and "%s" both declare a field named "%s" with different labels. A block field\'s validation attribute is keyed by its wildcard path, which cannot tell the two blocks apart, so give the fields distinct names or the same label.', $labels[$name]['type'], $type, $name));
+                }
+
+                $labels[$name] = ['type' => $type, 'label' => $label];
+            }
+        }
+
         $this->blocks = $keyed;
 
         return $this;
@@ -404,11 +432,6 @@ final class Builder extends Field implements OwnsSubtreeState
     }
 
     /**
-     * One type's blank template, named with the wildcard so its field names ARE
-     * the rule keys an author writes and the Precognition patterns a container
-     * has to send.
-     */
-    /**
      * One block bound to a submitted row, for the validation walk (ADR-0073). The
      * wildcard index yields EVERY declared block's template under wildcard names
      * in one container, because the row-independent attribute and message maps
@@ -438,6 +461,11 @@ final class Builder extends Field implements OwnsSubtreeState
         return ['type' => ['required', Rule::in(array_keys($this->blocks))]];
     }
 
+    /**
+     * One type's blank template, named with the wildcard so its field names ARE
+     * the rule keys an author writes and the Precognition patterns a container
+     * has to send.
+     */
     private function templateFor(Block $block): Component
     {
         return $this->boundClone($block, self::INDEX_WILDCARD, []);

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Http\Concerns;
 
+use LogicException;
 use Oriel\Oriel\Schema\Components\Form;
+use ReflectionMethod;
 
 /**
  * The request-side half of validation composition (ADR-0073), for a
@@ -27,11 +29,18 @@ use Oriel\Oriel\Schema\Components\Form;
  *         }
  *     }
  *
- * THE MERGE IS A PLAIN SPREAD, BY KEY. A key the request returns from ownRules()
- * REPLACES the derived entry for that key, including a derived `exclude`, so the
- * request can always say the last word and the last word is visible in its own
- * code. There is no merge logic to learn and nothing to configure. The same holds
- * for ownAttributes() and ownMessages().
+ * THE MERGE IS A PLAIN REPLACE, BY KEY (`array_replace`, which keeps a numeric
+ * field name where a spread would renumber it). A key the request returns from
+ * ownRules() REPLACES the derived entry for that key, including a derived
+ * `exclude`, so the request can always say the last word and the last word is
+ * visible in its own code. There is no merge logic to learn and nothing to
+ * configure. The same holds for ownAttributes() and ownMessages().
+ *
+ * COMPOSITION WIDENS validated(). Before it, a key absent from rules() was absent
+ * from validated(); the derived map carries an entry for EVERY named field in the
+ * schema, so a request that adopts this trait and mass-assigns validated() starts
+ * writing every schema field. The two levers that narrow it back are the field's
+ * own dehydrated(false) and an ownRules() entry of ['exclude'].
  *
  * A request using this trait must not declare rules(), attributes() or
  * messages() itself: a class method overrides a trait's, so doing so would bypass
@@ -56,7 +65,7 @@ trait ComposesSchemaValidation
      */
     public function rules(): array
     {
-        return [...$this->composedSchema()->getValidationRules($this), ...$this->ownRules()];
+        return array_replace($this->composedSchema()->getValidationRules($this), $this->ownRules());
     }
 
     /**
@@ -64,7 +73,7 @@ trait ComposesSchemaValidation
      */
     public function attributes(): array
     {
-        return [...$this->composedSchema()->getValidationAttributes($this), ...$this->ownAttributes()];
+        return array_replace($this->composedSchema()->getValidationAttributes($this), $this->ownAttributes());
     }
 
     /**
@@ -72,7 +81,7 @@ trait ComposesSchemaValidation
      */
     public function messages(): array
     {
-        return [...$this->composedSchema()->getValidationMessages($this), ...$this->ownMessages()];
+        return array_replace($this->composedSchema()->getValidationMessages($this), $this->ownMessages());
     }
 
     /**
@@ -103,6 +112,16 @@ trait ComposesSchemaValidation
 
     private function composedSchema(): Form
     {
+        // A request that declares rules() itself never reaches the composed rules
+        // (PHP resolves a class method over a trait's), while attributes() and
+        // messages() still compose, so the failure would look partial and pass a
+        // casual read. Caught here, on the first composed call, and named. The
+        // test is the method's FILE: a trait method reports the using class as its
+        // declaring class, so only the file tells a class's own rules() apart.
+        if (new ReflectionMethod($this, 'rules')->getFileName() !== __FILE__) {
+            throw new LogicException(sprintf('%s declares its own rules(), which bypasses the composed schema rules silently. Put the request\'s own rules in ownRules() instead.', static::class));
+        }
+
         return $this->composedSchema ??= $this->schema();
     }
 }
