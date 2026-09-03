@@ -31,7 +31,10 @@
                 "props": {
                     "action": "/team/1",
                     "method": "put",
-                    "submitLabel": "Save member"
+                    "submitLabel": "Save member",
+                    "translations": {
+                        "orphanErrors": "This form could not be saved, and the problem below is not shown beside any field on this page."
+                    }
                 },
                 "children": [
                     {

@@ -63,6 +63,14 @@ return [
     'relationship_item_key' => 'This item claims a record in a form the server cannot read.',
     'relationship_duplicate_claim' => 'Two items claim the same record.',
     'relationship_out_of_scope' => 'An item claims a record this list does not hold.',
+
+    // ADR-0074: the form level notice for an error the renderer can place on no
+    // field. It names the failure and says WHERE the reader should stop looking,
+    // because the messages beneath it are the server's own and they name a field
+    // that is not on the page; without that sentence a reader hunts for it. It
+    // invents no label of its own, which is the whole discipline here: the only
+    // words about the field are the ones the server already wrote.
+    'orphan_errors' => 'This form could not be saved, and the problem below is not shown beside any field on this page.',
     'repeater_add' => 'Add item',
     'repeater_add_first' => 'No items yet.',
     'repeater_item_position' => 'Item :position',

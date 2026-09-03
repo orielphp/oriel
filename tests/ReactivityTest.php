@@ -493,7 +493,7 @@ it('serializes a form with no reactivity and no operation exactly as before', fu
     expect(Form::make('/store')->schema([TextInput::make('a')])->toNode())
         ->toBe([
             'type' => 'form',
-            'props' => ['action' => '/store', 'submitLabel' => 'Submit'],
+            'props' => ['action' => '/store', 'submitLabel' => 'Submit', ...formChrome()],
             'children' => [['type' => 'text-input', 'props' => ['name' => 'a']]],
         ]);
 });

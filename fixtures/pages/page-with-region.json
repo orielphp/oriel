@@ -18,7 +18,10 @@
                 "props": {
                     "action": "/oriel-projects/1",
                     "method": "put",
-                    "submitLabel": "Save changes"
+                    "submitLabel": "Save changes",
+                    "translations": {
+                        "orphanErrors": "This form could not be saved, and the problem below is not shown beside any field on this page."
+                    }
                 },
                 "children": [
                     {
