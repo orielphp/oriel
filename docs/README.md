@@ -55,6 +55,9 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Markdown editor](05-forms/21-markdown-editor.md)
 - [Rich editor](05-forms/22-rich-editor.md)
 - [Saving without navigating](05-forms/23-saving-without-navigating.md)
+- [Country](05-forms/24-country.md)
+- [Currency](05-forms/25-currency.md)
+- [Phone](05-forms/26-phone.md)
 
 ## Tables
 

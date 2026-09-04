@@ -1,0 +1,25 @@
+{
+    "type": "phone",
+    "props": {
+        "name": "phone",
+        "label": "Phone",
+        "defaultCountry": "NZ",
+        "countries": [
+            {
+                "value": "AU",
+                "label": "Australia",
+                "dial": "+61"
+            },
+            {
+                "value": "NZ",
+                "label": "New Zealand",
+                "dial": "+64"
+            },
+            {
+                "value": "GB",
+                "label": "United Kingdom",
+                "dial": "+44"
+            }
+        ]
+    }
+}
