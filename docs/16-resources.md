@@ -168,6 +168,89 @@ Table::make('projects')->recordUrl('/projects/{key}/edit');
 
 One narrowing to know about: Filament also consults `canView()` and `canEdit()` when picking the destination. Oriel has no policy layer of its own and reaches authorization through ordinary Laravel middleware and policies, so its precedence is based on which pages the resource registers, not on per record authorization.
 
+## Moving between records
+
+A reader who opened one record from a filtered, sorted list usually wants the record beside it in **that** list, not in the whole table. `RecordNavigation` draws previous, next and the reader's position, and resolves all three from the table's own filtered, ordered set.
+
+It needs three things: the table that defines the set, the key of the record being looked at, and where a neighbour is opened.
+
+```php
+use Oriel\Oriel\Schema\Components\RecordNavigation;
+use Oriel\Oriel\Schema\Components\Table;
+
+RecordNavigation::make()
+    ->table(Table::make('projects')->records([
+        ['_key' => '1', 'name' => 'Alpha'],
+        ['_key' => '2', 'name' => 'Beta'],
+    ]))
+    ->record('1')
+    ->url('/projects/{key}/edit');
+```
+
+In a resource that reads as one line of a record page's `content()`, and the table comes through the same `getTable()` accessor the list page and the bulk routes use:
+
+```php
+use App\Resources\ProjectResource;
+use Oriel\Oriel\Schema\Components\RecordNavigation;
+
+class EditProject extends EditRecord
+{
+    protected function content(): array
+    {
+        return [
+            RecordNavigation::make()
+                ->table(ProjectResource::getTable())
+                ->record((string) $this->project()->getKey())
+                ->url(fn (string $key): string => ProjectResource::getUrl('edit', ['record' => $key])),
+            ...parent::content(),
+        ];
+    }
+}
+```
+
+For the record page to know which set the reader came from, the list has to hand it over. Turn that on with one call on the table, and each row's link carries the table's own logical query string:
+
+```php
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')->recordUrlCarriesState();
+```
+
+Nothing is stored anywhere. The URL is the state, exactly as it already is for the list itself, so a record page link is shareable and cannot expire out from under a reader. The neighbour links carry it forward too, on every step rather than only the first, which the node does for you.
+
+What rides is the sort, the grouping, the search, the per-column searches and the filters: everything that decides which records are in the set and in what order. `page` and `per_page` do not ride, because they describe a window over the set rather than the set, and a neighbour spans every page.
+
+### The set is the reader's, and it is re-derived every time
+
+Neighbours are anchored on the current record's **key** and worked out from where that record sits **now**. That has consequences worth knowing:
+
+- A record inserted or deleted elsewhere in the set moves the position readout and never makes Next skip a record or hand back the one you just left.
+- Re-sorting gives you the neighbours of the new order.
+- A record that has left the set — filtered out, or deleted, while you were looking at it — draws no neighbours and says so, rather than sending you somewhere from a stale position.
+
+### Both edges are drawn, and disabled
+
+The first record's Previous and the last record's Next render as disabled controls rather than disappearing or wrapping around. The position readout is the reason: "Next" from "340 of 340" landing on "1 of 340" would contradict the number beside it.
+
+### It needs a total order
+
+Two rows that tie have no defined neighbour, and a database is free to return them in either order on either request. Oriel's default already prevents this: `defaultKeySort` appends the model's key behind whatever order resolves, and it is on unless you turn it off. If you do turn it off, name the row key in `defaultSort()` yourself; otherwise `orderedKeys()` refuses rather than returning a coin flip dressed as a position.
+
+### Resolving the set yourself
+
+The two members behind the node are public, so an application can answer the same questions without drawing anything:
+
+```php
+$keys = $table->orderedKeys($request);                       // every matching key, in order
+$where = $table->recordNeighbours($request, $currentKey);    // previous, next, position, total (or null)
+```
+
+They are the ordered members of the same family as `filteredQuery()` and `matchingKeys()`, which omit the sort on purpose because a select-all resolution does not need one. Unlike `matchingKeys()`, neither applies `checkIfRecordIsSelectableUsing()`: navigation resolves a set a reader can **read**, and a record they cannot tick is still one they can open.
+
+A `records()` table works too, and trivially: that source never consults the request, so its set is the whole array in the order you handed it over.
+
+Filament v5 has no equivalent. Its `EditRecord` and `ViewRecord` resolve one record by key and never see the table, so a prev/next there would have nothing to derive a set from. See [ADR-0075](adr/0075-record-to-record-navigation.md).
+
 ## Labels and titles
 
 Everything textual derives from `$model` and is overridable. `getModelLabel()` is the lowercased headline of the model basename (`Project` becomes `project`), `getPluralModelLabel()` pluralizes it, and the page titles follow: the list page is the title cased plural, create is `Create {label}`, edit is `Edit {label}`. Override with `protected static ?string $modelLabel`, `$pluralModelLabel`, or `$slug`. The submit labels are `Create` and `Save changes`, and a `submitLabel()` call in your `form()` overrides them.

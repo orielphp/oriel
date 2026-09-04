@@ -52,6 +52,7 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Infolist;
+use Oriel\Oriel\Schema\Components\RecordNavigation;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Repeater\TableColumn as RepeaterTableColumn;
 use Oriel\Oriel\Schema\Components\Section;
@@ -465,6 +466,25 @@ function fixtureBuilders(): array
         // a picker resolves its options from the related table at
         // serialization, and this suite has no schema. Its wire shape is
         // pinned in tests/QueryBuilderTest.php against a real table.
+        // ADR-0075, record-to-record navigation. TWO fixtures, because the wire
+        // genuinely branches on the reader's position rather than on a setting:
+        // a record with a neighbour either side carries both urls, and one at an
+        // edge OMITS that side's url, which is what tells the renderer to draw
+        // the control disabled. The third branch, a record that has left the set
+        // (labels plus a bare `stale` marker), is pinned in
+        // tests/RecordNavigationTest.php rather than here, because it is a state
+        // no author can declare — it only exists relative to a set.
+        //
+        // A records() table is request blind and single page (ADR-0011 D2), so
+        // both fixtures serialize deterministically with no schema.
+        'nodes/record-navigation.json' => fn (): Component => RecordNavigation::make()
+            ->table(navigableCrewTable())
+            ->record('2')
+            ->url('/crew/{key}'),
+        'nodes/record-navigation-edge.json' => fn (): Component => RecordNavigation::make()
+            ->table(navigableCrewTable())
+            ->record('1')
+            ->url('/crew/{key}'),
         'nodes/rule-builder.json' => function (): Component {
             $builder = RuleBuilder::make('rules')
                 ->constraints([
@@ -1370,6 +1390,25 @@ function paletteTable(): Table
         ->records([
             ['_key' => '1', 'name' => 'Slate', 'hex' => '#0f172a', 'accent' => '#ffffff'],
             ['_key' => '2', 'name' => 'Amber', 'hex' => '#f59e0b', 'accent' => '#0a0a0a'],
+        ]);
+}
+
+/**
+ * Shared by the two ADR-0075 record-navigation fixtures: a records() crew table
+ * whose three rows carry explicit `_key`s, so the ordered set is the author's
+ * own document order and every position in it is stated rather than derived
+ * from array offsets.
+ */
+function navigableCrewTable(): Table
+{
+    return Table::make('crew')
+        ->columns([
+            TextColumn::make('name')->label('Name'),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Ada'],
+            ['_key' => '2', 'name' => 'Grace'],
+            ['_key' => '3', 'name' => 'Katherine'],
         ]);
 }
 

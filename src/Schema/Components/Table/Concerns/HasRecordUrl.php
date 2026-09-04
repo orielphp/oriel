@@ -31,6 +31,8 @@ trait HasRecordUrl
 
     private bool|Closure|null $openRecordUrlInNewTab = null;
 
+    private bool|Closure $recordUrlCarriesState = false;
+
     public function recordUrl(string|Closure|null $url, bool|Closure|null $shouldOpenInNewTab = null): static
     {
         if (is_string($url)) {
@@ -62,5 +64,29 @@ trait HasRecordUrl
     public function defaultRecordUrl(string|Closure $url): static
     {
         return $this->recordUrlWasSet ? $this : $this->recordUrl($url);
+    }
+
+    /**
+     * Whether each row's `_url` carries the table's current logical query
+     * string, so the record page it opens can resolve the set the reader came
+     * from (ADR-0075 D2). Off by default: a bare record url is what every table
+     * has today and keeps working untouched.
+     *
+     * THIS IS WHY ORIEL NEEDS NO TOKEN. The live consumer mints an opaque
+     * session-backed handle for its search and threads that, because its judging
+     * screens do not carry their filters in the URL; Oriel's do, and have since
+     * ADR-0011. The ride-along IS the handle, in the open — addressable,
+     * shareable, and unable to expire out from under a reader.
+     */
+    public function recordUrlCarriesState(bool|Closure $condition = true): static
+    {
+        $this->recordUrlCarriesState = $condition;
+
+        return $this;
+    }
+
+    private function carriesStateOnRecordUrl(): bool
+    {
+        return (bool) $this->evaluate($this->recordUrlCarriesState);
     }
 }
