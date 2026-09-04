@@ -30,12 +30,15 @@ use Oriel\Oriel\Schema\Components\Fields\Builder as OrielBuilder;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
+use Oriel\Oriel\Schema\Components\Fields\Country;
+use Oriel\Oriel\Schema\Components\Fields\Currency;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
 use Oriel\Oriel\Schema\Components\Fields\Hidden;
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
 use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
+use Oriel\Oriel\Schema\Components\Fields\Phone;
 use Oriel\Oriel\Schema\Components\Fields\Radio;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\RichEditor;
@@ -93,6 +96,7 @@ use Oriel\Oriel\Schema\QueryBuilder\NumberConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\RelationshipConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\SelectConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
+use Oriel\Oriel\Schema\Support\Countries;
 use Oriel\Oriel\Tests\Fixtures\FixtureProject;
 use Oriel\Oriel\Tests\Fixtures\FixtureTask;
 use Phiki\Grammar\Grammar;
@@ -773,6 +777,31 @@ function fixtureBuilders(): array
             ->from('md')
             ->align('between')
             ->verticalAlignment('center'),
+        // ADR-0076: the amount is a decimal string in MAJOR units and the ISO
+        // 4217 code is author configuration, never a second submitted value.
+        // The symbol, separators and fraction digits stay off the wire because
+        // the client derives all four from the code via Intl.NumberFormat.
+        'nodes/currency.json' => fn (): Component => Currency::make('amount')
+            ->label('Amount')
+            ->currency('NZD')
+            ->locale('en-NZ')
+            ->default('1234.50'),
+        // ADR-0076: the picker's rows ride the node because no browser API can
+        // produce a dial code — Intl has no phone member and
+        // Intl.supportedValuesOf('region') throws.
+        'nodes/phone.json' => fn (): Component => Phone::make('phone')
+            ->label('Phone')
+            ->defaultCountry('NZ')
+            ->countries(['NZ', 'AU', 'GB']),
+        // ADR-0076: `Country::make()` returns a configured Select, so this
+        // fixture's type is `select` and NOT a node of its own. The curated
+        // three keep the fixture readable; the 249-entry default list and its
+        // localized labels are pinned in CountryCurrencyPhoneTest instead.
+        'nodes/country.json' => fn (): Component => Country::make('country')
+            ->label('Country')
+            ->placeholder('Select a country')
+            ->options(Countries::only(['NZ', 'AU', 'GB'], 'en'))
+            ->searchable(),
         'nodes/select.json' => fn (): Component => Select::make('country')
             ->label('Country')
             ->placeholder('Select a country')

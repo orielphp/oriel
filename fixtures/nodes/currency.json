@@ -1,0 +1,10 @@
+{
+    "type": "currency",
+    "props": {
+        "name": "amount",
+        "label": "Amount",
+        "currency": "NZD",
+        "locale": "en-NZ",
+        "default": "1234.50"
+    }
+}

@@ -1,0 +1,29 @@
+{
+    "type": "select",
+    "props": {
+        "name": "country",
+        "label": "Country",
+        "placeholder": "Select a country",
+        "searchable": true,
+        "options": [
+            {
+                "value": "AU",
+                "label": "Australia"
+            },
+            {
+                "value": "NZ",
+                "label": "New Zealand"
+            },
+            {
+                "value": "GB",
+                "label": "United Kingdom"
+            }
+        ],
+        "translations": {
+            "loading": "Loading…",
+            "no_options": "No options",
+            "no_results": "No results found",
+            "search_prompt": "Start typing to search…"
+        }
+    }
+}
