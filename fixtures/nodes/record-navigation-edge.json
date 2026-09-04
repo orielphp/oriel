@@ -1,0 +1,15 @@
+{
+    "type": "record-navigation",
+    "props": {
+        "labels": {
+            "label": "Record navigation",
+            "previous": "Previous record",
+            "next": "Next record",
+            "position": ":position of :total",
+            "stale": "This record is no longer in the list you came from."
+        },
+        "position": 1,
+        "total": 3,
+        "nextUrl": "/crew/2"
+    }
+}

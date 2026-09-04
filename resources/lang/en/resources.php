@@ -36,4 +36,14 @@ return [
     'dissociate_selected' => 'Dissociate selected',
     'dissociated' => 'Dissociated',
     'bulk_dissociated' => 'Dissociated :count records',
+
+    // Record-to-record navigation inside the table's filtered, ordered set
+    // (ADR-0075). The position string travels as a template and the renderer
+    // substitutes, which is how every other interpolating chrome string on this
+    // wire works.
+    'navigation_label' => 'Record navigation',
+    'navigation_previous' => 'Previous record',
+    'navigation_next' => 'Next record',
+    'navigation_position' => ':position of :total',
+    'navigation_stale' => 'This record is no longer in the list you came from.',
 ];

@@ -30,6 +30,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasQueryStringIdentifier;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordActions;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordClasses;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordKey;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordNavigation;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordUrl;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasSavedViews;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasSelection;
@@ -85,6 +86,7 @@ final class Table extends Component
     use HasRecordActions;
     use HasRecordClasses;
     use HasRecordKey;
+    use HasRecordNavigation;
     use HasRecordUrl;
     use HasSavedViews;
     use HasSelection;
@@ -93,6 +95,16 @@ final class Table extends Component
     use ReconcilesSelection;
     use ResolvesRecordPaths;
     use ResolvesSelection;
+
+    /**
+     * The state families that describe a WINDOW over the set rather than the set
+     * itself, and so never ride a record url (ADR-0075 D2). `page` is already
+     * outside the saved-view capture; `per_page` is listed because it is inside
+     * it and belongs to the same category.
+     *
+     * @var list<string>
+     */
+    private const array WINDOW_PARAMETERS = ['page', 'per_page'];
 
     private string $id = '';
 
@@ -861,6 +873,50 @@ final class Table extends Component
     }
 
     /**
+     * The filtered query with the table's resolved ORDER applied and pagination
+     * not yet applied: the set a neighbour is drawn from (ADR-0075).
+     *
+     * The public half of the resolution family stops short of this on purpose
+     * (ADR-0022 D2), so this stays internal and the two ordered consumers —
+     * `serializeQuery()` for the page the reader sees and `orderedKeys()` for
+     * the neighbour they click to — reach it through one applier.
+     *
+     * @return Builder<covariant Model>|null
+     */
+    private function orderedFilteredQuery(Request $request): ?Builder
+    {
+        $query = $this->searchedAndFilteredQuery($request);
+
+        return $query === null
+            ? null
+            : $this->orderQuery($query, $this->tableState($request));
+    }
+
+    /**
+     * The ordering composition itself (ADR-0038 O1, ADR-0055 D5, ADR-0058 D3),
+     * lifted out of `serializeQuery()` at its second consumer.
+     *
+     * THE REORDER MODE OVERRIDES THE ORDER while it is on, and grouping's clause
+     * leads whatever remains, so a reader navigating under either moves through
+     * the order actually on screen rather than a second one computed beside it.
+     *
+     * @param  Builder<covariant Model>  $query
+     * @param  array<string, mixed>  $state
+     * @return Builder<covariant Model>
+     */
+    private function orderQuery(Builder $query, array $state): Builder
+    {
+        $grouping = $this->resolveGrouping($state);
+
+        return $this->applyOrder(
+            $this->eagerLoadGrouping($query, $grouping),
+            $this->isReordering($state)
+                ? $this->reorderOrder()
+                : $this->groupedOrder($grouping, $this->resolveOrder($state)),
+        );
+    }
+
+    /**
      * The reserved _key values of every record matching the current search and
      * filters, across every page, with sort and pagination ignored (ADR-0022
      * D2). The query path plucks the key column from filteredQuery(); the array
@@ -1126,10 +1182,95 @@ final class Table extends Component
             // Closure's string exists for the first time here.
             PlaceholderScope::Row->assert($url);
 
-            $row['_url'] = str_replace('{key}', self::encodeRowKey($rowKey), $url);
+            $row['_url'] = $this->withTableStateOnUrl(
+                str_replace('{key}', self::encodeRowKey($rowKey), $url),
+            );
         }
 
         return $row;
+    }
+
+    /**
+     * Appends the table's own logical query string to a record url when the
+     * author opted in (ADR-0075 D2), so the record page's request carries the
+     * definition of the set the reader came from and can re-derive a neighbour
+     * at click time.
+     *
+     * THE WHITELIST IS THE SAVED-VIEW CAPTURE, reused rather than rewritten.
+     * That is what makes the ride-along whitelisted by construction: a parameter
+     * the dialect would refuse to store in a view cannot ride a record url
+     * either, and the two can never drift apart into two different ideas of what
+     * this table's state IS (ADR-0069 D1).
+     *
+     * The captured parameters are the RESOLVED ones, so a reader who arrived
+     * through `?view=<key>` carries the families that view expanded into rather
+     * than the view's name. A neighbour is then immune to the view being edited
+     * or deleted mid-visit, and it echoes only what actually applied, which is
+     * the dialect's own rule everywhere else.
+     *
+     * `page` is deliberately not among them: the set a neighbour comes from
+     * spans every page, so carrying one would describe a window rather than a
+     * set. The capture excludes it already.
+     */
+    private function withTableStateOnUrl(string $url): string
+    {
+        return $this->carriesStateOnRecordUrl() ? $this->appendTableStateToUrl($url) : $url;
+    }
+
+    /**
+     * The same append, UNGATED, for a record-navigation node's neighbour urls
+     * (ADR-0075 D2).
+     *
+     * The lever above is about whether the LIST hands the set to a record page
+     * at all. Once a reader is navigating inside that set, the state has to ride
+     * every step or the feature breaks after one: a neighbour url without it
+     * lands on a page whose set is the whole table, so the second Next moves
+     * through a different order and the position readout jumps. Found by the
+     * browser test asserting the SECOND position rather than only the first.
+     *
+     * @internal
+     */
+    public function carryStateOnUrl(string $url): string
+    {
+        return $this->appendTableStateToUrl($url);
+    }
+
+    private function appendTableStateToUrl(string $url): string
+    {
+        // A records() source never consults the request (ADR-0011 D2): no search,
+        // no filter, no sort, one page. It therefore HAS no request state, and
+        // carrying any would claim a state its own rows do not reflect. Found by
+        // the two ADR-0075 fixtures, whose crew table grew a `?per_page=` that
+        // described nothing.
+        if ($this->records !== null) {
+            return $url;
+        }
+
+        // The saved-view capture MINUS the window parameters. The capture is the
+        // right whitelist — a parameter the dialect would refuse to store in a
+        // view cannot ride a record url either, and reusing it means the two
+        // can never drift into different ideas of what this table's state IS —
+        // but a set is not a window, and two of the families it stores describe
+        // one. `page` is already outside the capture for exactly this reason;
+        // `per_page` is the same category and comes out here, which the existing
+        // record-url tests are what surfaced: with nothing else set, every row
+        // url was growing a `?per_page=10` that changed nothing about the set.
+        $captured = array_diff_key(
+            $this->captureSavedViewParameters($this->tableState(request())),
+            array_flip(self::WINDOW_PARAMETERS),
+        );
+
+        if ($captured === []) {
+            return $url;
+        }
+
+        $query = http_build_query(
+            $this->queryStringIdentifier === null
+                ? $captured
+                : [$this->queryStringIdentifier => $captured],
+        );
+
+        return $url.(str_contains($url, '?') ? '&' : '?').$query;
     }
 
     /**
@@ -1201,11 +1342,12 @@ final class Table extends Component
         // null while reordering, which is v5's own one-directional rule.
         $grouping = $this->resolveGrouping($state);
 
-        $query = $this->eagerLoadGrouping($query, $grouping);
-
-        $query = $this->applyOrder($query, $reordering
-            ? $this->reorderOrder()
-            : $this->groupedOrder($grouping, $this->resolveOrder($state)));
+        // The ordering step is SHARED with record-to-record navigation
+        // (ADR-0075), which resolves a neighbour out of the same ordered set the
+        // reader is looking at. Extracted rather than repeated so the two cannot
+        // disagree about what "next" means: render equals resolution, exactly as
+        // ADR-0022 D2 established it for search and filters.
+        $query = $this->orderQuery($query, $state);
 
         // Snapshot the sorted, unpaginated builder BEFORE paginating. Eloquent's
         // paginate() calls forPage() on the same instance rather than a clone, so
