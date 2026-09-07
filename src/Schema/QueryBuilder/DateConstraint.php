@@ -309,6 +309,11 @@ final class DateConstraint extends Constraint
      */
     private static function tenseOptions(): array
     {
+        // NOT routed through chrome(). The seam is an instance method and this
+        // option builder is static, like its three siblings above and like
+        // Constraint::translatedOptions() they delegate to. A static context is
+        // the third root cause of a direct call, beside the missing seam and
+        // the missing replacement parameter this session fixed.
         return [
             'past' => (string) trans('oriel::query-builder.date.tenses.past'),
             'future' => (string) trans('oriel::query-builder.date.tenses.future'),

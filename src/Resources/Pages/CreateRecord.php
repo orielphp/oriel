@@ -40,7 +40,7 @@ class CreateRecord extends Page
 
         $form = $resource::form(
             Form::make(route($resource::getSlug().'.store', absolute: false))
-                ->submitLabel((string) trans('oriel::resources.create_submit')),
+                ->submitLabel($this->chrome('resources.create_submit')),
         );
 
         // Model context and async option URLs (ADR-0031 D6, D2).
@@ -65,7 +65,7 @@ class CreateRecord extends Page
         $record = $resource::handleRecordCreation($resource::mutateFormDataBeforeCreate($data));
 
         Notification::make()
-            ->title((string) trans('oriel::resources.created'))
+            ->title($this->chrome('resources.created'))
             ->success()
             ->send();
 
@@ -74,7 +74,7 @@ class CreateRecord extends Page
 
     public function getTitle(): string
     {
-        return static::$title ?? (string) trans('oriel::resources.create_title', [
+        return static::$title ?? $this->chrome('resources.create_title', [
             'label' => $this->resource($this->request())::getModelLabel(),
         ]);
     }

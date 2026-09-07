@@ -69,7 +69,7 @@ class ListRecords extends Page
         // deferral could even apply.
         if ($resource::hasPage('create')) {
             $table->defaultToolbarActions([
-                Action::make((string) trans('oriel::resources.create', ['label' => $resource::getModelLabel()]))
+                Action::make($this->chrome('resources.create', ['label' => $resource::getModelLabel()]))
                     ->url($resource::getUrl('create')),
             ]);
         }

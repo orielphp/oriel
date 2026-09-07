@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
+use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 
 /**
  * One filterable attribute a query builder offers, and the operators it can be
@@ -28,6 +29,8 @@ use LogicException;
  */
 abstract class Constraint
 {
+    use ResolvesChrome;
+
     protected ?string $label = null;
 
     protected ?string $icon = null;
@@ -333,7 +336,7 @@ abstract class Constraint
      */
     public function operatorLabel(string $key): string
     {
-        return (string) trans("oriel::query-builder.{$key}", ['attribute' => $this->resolvedLabel()]);
+        return $this->chrome("query-builder.{$key}", ['attribute' => $this->resolvedLabel()]);
     }
 
     /**
@@ -396,6 +399,9 @@ abstract class Constraint
         $options = [];
 
         foreach ($cases as $case) {
+            // NOT routed through chrome(), which operatorLabel() above now is.
+            // The seam is an instance method and this helper is static, serving
+            // the static option builders on DateConstraint. See the note there.
             $options[$case->value] = (string) trans("oriel::query-builder.{$case->labelKey()}");
         }
 

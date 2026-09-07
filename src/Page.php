@@ -14,6 +14,7 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Concerns\WalksSerializedNodes;
 use Oriel\Oriel\Schema\Enums\DeferTrigger;
 use Oriel\Oriel\Schema\Envelope;
@@ -31,6 +32,7 @@ use RuntimeException;
  */
 abstract class Page
 {
+    use ResolvesChrome;
     use WalksSerializedNodes;
 
     /**

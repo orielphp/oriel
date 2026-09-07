@@ -95,7 +95,7 @@ final class QueryBuilder extends BaseFilter
      */
     protected function resolvedLabel(): string
     {
-        return $this->label ?? (string) trans('oriel::query-builder.label');
+        return $this->label ?? $this->chrome('query-builder.label');
     }
 
     /**

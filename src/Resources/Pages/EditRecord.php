@@ -44,7 +44,7 @@ class EditRecord extends Page
         $form = $resource::form(
             Form::make(route($resource::getSlug().'.update', ['record' => $record], absolute: false))
                 ->method('put')
-                ->submitLabel((string) trans('oriel::resources.save_submit')),
+                ->submitLabel($this->chrome('resources.save_submit')),
         );
 
         $form->fill($resource::mutateFormDataBeforeFill($record->attributesToArray()));
@@ -73,7 +73,7 @@ class EditRecord extends Page
         $resource::handleRecordUpdate($record, $resource::mutateFormDataBeforeSave($data));
 
         Notification::make()
-            ->title((string) trans('oriel::resources.saved'))
+            ->title($this->chrome('resources.saved'))
             ->success()
             ->send();
 
@@ -87,7 +87,7 @@ class EditRecord extends Page
         $this->record($resource, $request)->delete();
 
         Notification::make()
-            ->title((string) trans('oriel::resources.deleted'))
+            ->title($this->chrome('resources.deleted'))
             ->success()
             ->send();
 
@@ -96,7 +96,7 @@ class EditRecord extends Page
 
     public function getTitle(): string
     {
-        return static::$title ?? (string) trans('oriel::resources.edit_title', [
+        return static::$title ?? $this->chrome('resources.edit_title', [
             'label' => $this->resource($this->request())::getModelLabel(),
         ]);
     }

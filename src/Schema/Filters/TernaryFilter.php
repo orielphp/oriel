@@ -212,9 +212,9 @@ final class TernaryFilter extends BaseFilter
             'name' => $this->name,
             'label' => $this->resolvedLabel(),
             'type' => 'ternary',
-            'trueLabel' => $this->trueLabel ?? (string) trans('oriel::tables.boolean_true'),
-            'falseLabel' => $this->falseLabel ?? (string) trans('oriel::tables.boolean_false'),
-            'placeholder' => $this->placeholder ?? (string) trans('oriel::tables.ternary_placeholder'),
+            'trueLabel' => $this->trueLabel ?? $this->chrome('tables.boolean_true'),
+            'falseLabel' => $this->falseLabel ?? $this->chrome('tables.boolean_false'),
+            'placeholder' => $this->placeholder ?? $this->chrome('tables.ternary_placeholder'),
         ];
 
         return $this->withDefaultMarker($wire);

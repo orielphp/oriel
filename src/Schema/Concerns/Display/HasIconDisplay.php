@@ -168,7 +168,7 @@ trait HasIconDisplay
      */
     private function iconBooleanLabel(bool $truthy): string
     {
-        return (string) trans('oriel::tables.'.($truthy ? 'boolean_true' : 'boolean_false'));
+        return $this->chrome('tables.'.($truthy ? 'boolean_true' : 'boolean_false'));
     }
 
     /**
