@@ -339,6 +339,82 @@ it('lists exactly the four classes the stylesheet defines', function () {
 });
 
 // ---------------------------------------------------------------------------
+// THE DISPLAY SIDE. Belt two against a PROTOTYPE-SHAPED attribute KEY.
+//
+// This block exists because GHSA-cp6q-959q-f8rh (moderate, CWE-79 with
+// CWE-1321) turned an own `__proto__` key handed to Tiptap's `mergeAttributes()`
+// into inherited executable DOM attributes, and the reason Oriel's stored-content
+// path was never reachable is that this belt strips the key the advisory needs.
+// That was MEASURED by the 2026-08-17 security audit and by the ninth election,
+// and then it was measured again by the session that landed the bump — but it was
+// never GUARDED. The hostile dataset above checks `on*` attribute names only, and
+// a `__proto__` attribute passes that check trivially, so a future widening of
+// the sanitizer config could have removed the mitigation with the suite green.
+//
+// WHY THE MIXED CASES ARE THE LOAD-BEARING ONES. A test that feeds only a hostile
+// attribute passes just as happily on a belt that rejects the whole ELEMENT, which
+// would be a different (and lossier) property than the one Oriel relies on. The
+// mixed cases pin per-ATTRIBUTE filtering: the allowed class survives the same
+// element the hostile key is dropped from.
+//
+// AND THE CONTROL THAT PROVED NOTHING IS PINNED AS SUCH. The audit's first attempt
+// used `class="text-center"` as its positive control, which this belt strips too,
+// so the run was vacuous. It is asserted here as stripped, so it can never be
+// mistaken for a control again.
+// ---------------------------------------------------------------------------
+
+dataset('prototype-shaped attribute keys', [
+    'the advisory\'s own key' => '__proto__',
+    'the sibling reachable the same way' => 'constructor',
+    'the spelling a prefix check might miss' => 'prototype',
+]);
+
+it('strips a prototype-shaped attribute key outright', function (string $key) {
+    $html = (new RichContentRenderer)->render("<p {$key}=\"x\">p</p>");
+
+    expect($html)->toBe('<p>p</p>');
+})->with('prototype-shaped attribute keys');
+
+it('keeps an allowed class on the same element it drops a prototype-shaped key from', function (string $key) {
+    // The discriminating case. Both halves are asserted, because dropping the
+    // element would satisfy the negative half alone.
+    $html = (new RichContentRenderer)->render(
+        "<p {$key}=\"x\" class=\"oriel-align-center\">both</p>",
+    );
+
+    expect($html)->toBe('<p class="oriel-align-center">both</p>');
+})->with('prototype-shaped attribute keys');
+
+it('strips a prototype-shaped token used as a class VALUE, not just as a key', function () {
+    $html = (new RichContentRenderer)->render('<p class="__proto__">p</p>');
+
+    expect($html)->toBe('<p>p</p>');
+});
+
+it('renders the three attributes the toolbar does emit, which is the positive control', function () {
+    // Without these three, every assertion above passes on a renderer that
+    // returns `<p>p</p>` for everything.
+    $renderer = new RichContentRenderer;
+
+    expect($renderer->render('<p class="oriel-align-center">centred</p>'))
+        ->toBe('<p class="oriel-align-center">centred</p>')
+        ->and($renderer->render('<img src="https://h.test/x.png" alt="pic">'))
+        ->toContain('src="https://h.test/x.png"')
+        ->and($renderer->render('<img src="https://h.test/x.png" alt="pic">'))
+        ->toContain('alt="pic"')
+        ->and($renderer->render('<a href="https://h.test">link</a>'))
+        ->toBe('<a href="https://h.test" rel="noopener noreferrer">link</a>');
+});
+
+it('strips the class the audit first mistook for a positive control', function () {
+    // `text-center` is a host utility, not one of the four Oriel tokens, so the
+    // belt removes it. Pinned so the vacuous control stays labelled vacuous.
+    $html = (new RichContentRenderer)->render('<p class="text-center">vacuous</p>');
+
+    expect($html)->toBe('<p>vacuous</p>');
+});
+
+// ---------------------------------------------------------------------------
 // html() on the shared display concern
 // ---------------------------------------------------------------------------
 
