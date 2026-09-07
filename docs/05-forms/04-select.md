@@ -452,6 +452,8 @@ The created option is selected as though the reader had picked it, so a `live()`
 
 `CreatedOption::make()` reads a correlation token that the select sends with the create request. If the request has no token, it throws, because a created option that no select is waiting for would vanish silently. So give the create-option flow its own route rather than sharing one with a plain page form, or branch on the token when you must share.
 
+The token is a user-interface routing identifier and it authorizes nothing. It exists to decide which open select consumes a flashed value, it is minted by the browser, and the server checks only its shape. Do not treat its presence as permission to create the record: the authorization boundary for that is your own controller and its `FormRequest`, exactly as it would be for any other write. A forged token can only ever route the reader their own session's flash back to their own page.
+
 The heading is the only modal chrome you can set, matching Filament, which reaches the submit label and the width through a closure Oriel does not have an equivalent for.
 
 ## Editing the option that is selected
