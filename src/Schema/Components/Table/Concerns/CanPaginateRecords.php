@@ -135,7 +135,7 @@ trait CanPaginateRecords
 
     // THE PAGE AND PAGE-SIZE CLAMPS ARE NOT HERE. `resolvePage()`,
     // `resolvePageOption()` and `pageSizeFor()` live on `Table` beside
-    // `serializeQuery()`, which is their only caller, because ADR-0016 keeps the
+    // `serializeQuery()`, because ADR-0016 keeps the
     // ADR-0011 D3 security boundary on the serialization spine by name: "the page
     // and page size are clamped" is one of the three protections it lists. This
     // concern owns the DECLARATION (`paginationPageOptions()` and
@@ -145,4 +145,13 @@ trait CanPaginateRecords
     // amendment shipped it above; the clamps still live on the spine, and
     // `isPaginated()` is what decides whether the spine reaches them at all
     // (corrected 2026-08-19, and again 2026-08-27 when the seam was built).
+    //
+    // This comment also said `serializeQuery()` was "their only caller", which
+    // stopped being true when saved views shipped: `HasSavedViews.php` calls
+    // `resolvePageOption()` to capture a view's per-page. Dropped rather than
+    // re-counted, because the boundary is pinned by ADR-0011 D3 BY NAME and
+    // never rested on a caller tally — a tally is what kept going stale. Found
+    // while re-deriving the Table.php decomposition, which this file forecloses
+    // one third of and which measured out to zero lines worth moving
+    // (2026-09-04).
 }
