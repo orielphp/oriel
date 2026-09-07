@@ -111,7 +111,51 @@ function validate(): void {
 
 The context gives you four methods: `value(name)` and `setValue(name, value)` to read and write the value, `errorFor(name)` to read the current error, and `validate(name)` to trigger live validation.
 
-One limit is worth knowing in this release. The form seeds its initial values by walking its subtree and reading a default for each known field type. A brand new field type is not in that set, so it binds and validates correctly but contributes no initial value of its own until the form learns about it, which is a change inside the renderer package rather than something a host can add today. If your field needs an initial value now, set it through the form's own state after mount.
+A field type can also declare how the form seeds its initial value. Register it as an object rather than a bare component and give it a `fieldDefault`, and the form consults yours exactly as it consults a core field's:
+
+```ts
+const registry = createDefaultRegistry({
+    'acme:rating': { component: Rating, fieldDefault: () => 0 },
+});
+```
+
+The resolver receives the wire node and the active registry, so a compound field can resolve its own children's empty values by type. A field that owns every value in its own subtree, the way a repeater does, adds `ownsSubtreeState: true` beside it. (Until 2026-09-07 this section said a brand-new field type contributes no initial value "until the form learns about it, which is a change inside the renderer package rather than something a host can add today". That was stale: the form resolves the default through the active registry, so a host-registered resolver has been consulted for some time.)
+
+## Declaring the node type in PHP
+
+The two sections above register something to render a node. This one writes the node. A component is a `final` class extending Oriel's `Component`, and the only member it must supply is the wire type:
+
+```php
+use Oriel\Oriel\Schema\Component;
+
+final class StatCard extends Component
+{
+    protected function type(): string
+    {
+        return 'acme:stat-card';
+    }
+
+    public function label(string $label): static
+    {
+        return $this->prop('label', $label);
+    }
+
+    public function value(string $value): static
+    {
+        return $this->prop('value', $value);
+    }
+}
+```
+
+`StatCard::make()->label('Revenue')->value('$1,240')` now serialises as `{"type": "acme:stat-card", "props": {"label": "Revenue", "value": "$1,240"}}`, and the component you registered under that key renders it. `make()` is inherited, `prop()` is the shared setter every core component uses, and `type()` is checked against no whitelist, so the string you return is the string on the wire. Put it in a schema anywhere a core component goes.
+
+Two things follow from the wire carrying data rather than markup, and both are worth relying on deliberately.
+
+A prop is a value, not markup. The renderer hands it to your component as a prop and Vue interpolates it as text, so a string containing `<img src=x onerror=...>` renders as those characters. If you want markup on a page, generate it server-side through a component that already sanitises, such as `TextEntry::html()`; there is no node that passes author markup through unchanged, by design.
+
+A prop your component does not declare is dropped. The renderer filters wire props against the component's own `defineProps` before mounting it, so a prop you send and never declare never reaches the DOM as an attribute. That means adding a prop server-side is always safe, and it also means a typo in a prop name fails silently rather than loudly. If your component needs the raw node instead of filtered props, set the static flag `orielReceivesNode` on it.
+
+One failure mode to know. If a node's type has no registered component, the renderer warns on the console and renders a development-mode placeholder; in a production build it renders nothing at all. A misspelled type on either side is therefore invisible in production, so keep the type string in one place and reference it from both halves.
 
 ## Wire rules your additions must follow
 
