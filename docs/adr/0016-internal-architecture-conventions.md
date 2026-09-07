@@ -155,6 +155,85 @@ the assertion total while the test count stands still. Four new files this sessi
 moved it 5358 to 5362. Proven rather than assumed, by adding two throwaway files
 and watching that one test go 238 to 240.
 
+## Amendment (2026-09-04, the refactoring five): the chrome seam gains a replacement, and three hierarchies gain the seam
+
+The eighth election's third bundle executed the refactoring pass's filed
+conditions. Two of the five moved code; the rest are dispositioned below. This
+amendment records the one real decision, which is the shape of the `chrome()`
+seam.
+
+**The seam takes a replacement array.** `chrome(string $key, array $replace = [])`
+replaces `chrome(string $key)`. The parameter is not sugar: it is what makes the
+seam reachable at all for an interpolating string, and its absence was the
+structural cause of the bypass the condition was filed about. `RuleBuilder`
+builds its `translations` bag with eleven consecutive `$this->chrome(...)` calls
+and one direct `trans()`, and the one is direct only because it carries a
+`:count`. Verified additive before the change: all 190 existing call sites pass
+exactly one argument, so no caller's behaviour moves. The loud-miss guard still
+catches a missing key when a replacement is present, because Laravel
+interpolates into the line it found and a missing key has no line.
+
+**The seam goes onto `BaseFilter`, `Constraint` and `Page`, and deliberately NOT
+onto `RelationManager`.** `chrome()` lived on exactly two classes, `Component`
+and `Column`, so four hierarchies that emit node-owned strings had no seam to
+route through. Three of them now do, and 17 sites moved. The fourth is refused
+on this ADR's own anti-ceremony rule: `RelationManager` carries 63 static
+methods against one instance method, because a relation manager is addressed as
+a type and never held as an object, and all 29 of its direct calls sit in static
+methods. `chrome()` is an instance method, so the trait would have arrived with
+no reachable consumer. The refusal is recorded in the class's own docblock.
+
+**A THIRD ROOT CAUSE, which the filing and the election both missed: a static
+context.** The condition named two causes, the missing seam and the missing
+replacement parameter. Measuring found a third, and it is the largest: 32 of the
+78 direct calls sit in a static method, which no instance seam can reach at any
+width. Whether `chrome()` should become static, making that bucket reachable, is
+filed as a decision rather than taken here — it would change the shape of a
+helper 207 call sites now depend on.
+
+**THE COUNT WAS WRONG IN BOTH RECORDS, and the reason generalises.** The filing
+measured 67 direct sites and the election 76; the real figure is 78. Every
+count was produced by searching for a single-quoted `trans('oriel::`, which
+cannot see an interpolated call, and the two missing sites are both
+double-quoted (`Constraint.php`). One of them, `operatorLabel()`, is a public
+instance method whose own docblock calls its value node-owned chrome — a
+routable site that three passes over this condition never saw. **A census whose
+pattern encodes a quoting style is measuring its own pattern.** This is the
+doctrine line about a tool that cannot see a thing not checking it, in a new
+place: the grep was the tool, and the quote was the blind spot.
+
+**The 74 "no-seam" sites were never one bucket.** The election's split was 2
+bypasses against 74; the measured shape is four buckets. 2 are genuine bypasses.
+15 were seamless and node-facing, `TernaryFilter` and `Constraint` saying so in
+their own docblocks, and are now routed. 32 are static-context. 29 are not
+chrome at all and stay as they are: 11 are the ADR-0070 D3 shared bags, whose
+departure from ADR-0014 is argued in source, and 18 are `ValidationException`
+and `AuthorizationException` messages resolved at request time, which a helper
+contracted to resolve a node-owned string at serialization has no business
+touching.
+
+**The other three conditions, dispositioned with today's evidence.** The
+`Table.php` decomposition is REFUSED-TODAY at zero lines moved: the file is 1597
+lines, of which 991 are the serialization spine this ADR keeps on the class, and
+the entire growth since the condition was last measured is one commit (ADR-0075)
+landing in query composition and a new URL-state cluster, both of which compose
+five to seven capability traits each and are therefore the composition root by
+this ADR's own test. Both filed candidates, 122 lines between them, still fail
+the second-consumer test, and `CanPaginateRecords.php` forecloses the pagination
+third by name through the ADR-0011 D3 clamp boundary. The two translation call
+FORMS stay refused as the election refused them, premise re-verified: all 18
+`__('oriel::` sites are throw-bound and none of the 58 `trans('oriel::` sites
+is, so the two forms are a convention carrying a signal rather than an
+inconsistency. Collapsible unification is untouched: it needs a decision about
+where `persistCollapsed()` belongs and how `Table\Group`'s non-Closure
+signature reconciles, which is design work rather than a behaviour-preserving
+refactor.
+
+Behaviour preservation was the contract and the suites are its oracle: 2981 core
+tests and 6146 assertions before and after, 1482 renderer tests, and the wire
+fixtures byte-identical throughout, which for a serialization change is the
+gate that matters.
+
 ## References
 
 Filament v5 concern topology verified live against `filamentphp/filament` at `ref=5.x`. Builds on ADR-0002 (canonical form), ADR-0009 (the test layers that are the behavior freeze oracle), ADR-0011 and ADR-0012 (the table and its security boundary), ADR-0013 (global configuration timing), ADR-0014 (node owned chrome), and ADR-0015 (the `useOrielAction` internal refactor precedent).
