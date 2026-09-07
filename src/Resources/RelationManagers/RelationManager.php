@@ -52,6 +52,18 @@ use RuntimeException;
  * wherever they want in content(), including inside a Section or a Tab. This
  * corrects the parity report's long-standing claim that relation managers need
  * a new node type; a Table has always nested.
+ *
+ * THIS CLASS DELIBERATELY DOES NOT USE ResolvesChrome, and the reason is
+ * structural rather than an oversight. Its 29 direct package-translation calls
+ * are the largest such cluster in the package, and every one sits in a STATIC
+ * method: the class carries 63 static methods against one instance method,
+ * because a relation manager is addressed as a type and never held as an
+ * object. `chrome()` is an instance method, so the seam cannot reach one of the
+ * 29, and adding the trait here would be an abstraction with no consumer, which
+ * ADR-0016's anti-ceremony rules forbid. The seam went onto BaseFilter,
+ * Constraint and Page instead, where the sites are instance-context (ADR-0016
+ * amendment, 2026-09-04). Whether `chrome()` should become static so this
+ * cluster becomes reachable at all is filed as a decision, not taken here.
  */
 /**
  * @phpstan-consistent-constructor

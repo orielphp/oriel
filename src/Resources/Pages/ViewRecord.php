@@ -53,7 +53,7 @@ class ViewRecord extends Page
             // the full content width and reads as a form submit rather than a
             // page action. Found in the rule 3 visual pass.
             $content[] = Flex::make([
-                Action::make((string) trans('oriel::resources.edit'))
+                Action::make($this->chrome('resources.edit'))
                     ->url($resource::getUrl('edit', ['record' => $record])),
             ]);
         }
@@ -71,7 +71,7 @@ class ViewRecord extends Page
 
     public function getTitle(): string
     {
-        return static::$title ?? (string) trans('oriel::resources.view_title', [
+        return static::$title ?? $this->chrome('resources.view_title', [
             'label' => $this->resource($this->request())::getModelLabel(),
         ]);
     }
