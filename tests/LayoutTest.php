@@ -2,10 +2,16 @@
 
 declare(strict_types=1);
 
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\Fields\Builder;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fieldset;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Concerns\CanBeCollapsed;
 
 // ADR-0028: the bounded layout vocabulary, its canonical wire minimisation,
 // and the construction guards that are the boundedness.
@@ -180,4 +186,61 @@ it('nests grid context containers and spans', function () {
         ->and($grid)->not->toHaveKey('props')
         ->and($fieldset['type'])->toBe('fieldset')
         ->and($fieldset['props'])->toBe(['label' => 'Address', 'columnSpan' => ['default' => 'full']]);
+});
+
+/**
+ * The collapsible unification (ninth election verdict 8, 2026-09-08). One
+ * shared concern across the three components v5 shares its own across, so the
+ * three cannot drift. The per-component tests elsewhere still assert each one's
+ * own behaviour; these assert the three are the SAME behaviour, which is the
+ * only thing a shared trait buys and the only thing that can regress silently
+ * if someone re-copies it.
+ */
+describe('one collapse concern across Section, Repeater and Builder', function () {
+    $subjects = [
+        'section' => fn (): Component => Section::make('Heading'),
+        'repeater' => fn (): Component => Repeater::make('rows')->schema([TextInput::make('a')]),
+        'builder' => fn (): Component => Builder::make('blocks')->blocks([Block::make('para')->schema([TextInput::make('a')])]),
+    ];
+
+    foreach ($subjects as $name => $make) {
+        it("gives {$name} the same collapse contract", function () use ($make) {
+            expect($make()->toNode()['props'] ?? [])->not->toHaveKey('collapsible')
+                ->and($make()->collapsible()->toNode()['props']['collapsible'])->toBeTrue()
+                // collapsed() IMPLIES collapsible(), which is the half a
+                // re-copy would most easily lose: a region that starts closed
+                // and cannot be opened is an inert control.
+                ->and($make()->collapsed()->toNode()['props']['collapsible'])->toBeTrue()
+                ->and($make()->collapsed()->toNode()['props']['collapsed'])->toBeTrue()
+                // A declined option writes NOTHING rather than writing the
+                // default, so it cannot imply collapsible on the way past.
+                ->and($make()->collapsed(false)->toNode()['props'] ?? [])->not->toHaveKey('collapsible')
+                ->and($make()->collapsed(false)->toNode()['props'] ?? [])->not->toHaveKey('collapsed');
+        });
+    }
+
+    it('literally shares one trait rather than three copies of it', function () {
+        // The suppression half of the unification: asserting behaviour alone
+        // would pass just as happily on three identical copies, which is the
+        // state this replaced.
+        $shared = CanBeCollapsed::class;
+
+        expect(class_uses_recursive(Section::class))->toContain($shared)
+            ->and(class_uses_recursive(Repeater::class))->toContain($shared)
+            ->and(class_uses_recursive(Builder::class))->toContain($shared)
+            ->and(trait_exists('Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeCollapsed'))->toBeFalse();
+    });
+
+    it('keeps persistCollapsed on Section alone, because only Section can honour it', function () {
+        // NOT an oversight of the unification and NOT v5's shape: v5 carries
+        // persistCollapsed() in the shared trait. It is held back because
+        // Oriel's renderer reads persistCollapsed on OrielSection.vue alone,
+        // and per-item persistence needs an across-visit item identity Oriel
+        // has not got. Shipping it on the compound fields would serialise a
+        // prop nothing reads. This asserts the deliberate gap so that closing
+        // it is a decision rather than an accident.
+        expect(method_exists(Section::class, 'persistCollapsed'))->toBeTrue()
+            ->and(method_exists(Repeater::class, 'persistCollapsed'))->toBeFalse()
+            ->and(method_exists(Builder::class, 'persistCollapsed'))->toBeFalse();
+    });
 });
