@@ -10,6 +10,7 @@ use Illuminate\Support\Collection;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Support\LikeTerm;
 use Oriel\Oriel\Search\GlobalSearchResult;
+use Oriel\Oriel\Search\GlobalSearchResultAction;
 
 /**
  * The per-Resource global search surface (ADR-0052 D4), ported under Filament
@@ -121,6 +122,21 @@ trait HasGlobalSearch
         return null;
     }
 
+    /**
+     * The actions drawn beside one result (ADR-0078), under v5's own name and
+     * signature: an ordinary static receiving only the record.
+     *
+     * Declaring any is what turns the popup's result rows into a grid whose
+     * cells a reader can walk; a resource that declares none is serialized
+     * without the key and renders exactly as it did before.
+     *
+     * @return list<GlobalSearchResultAction>
+     */
+    public static function getGlobalSearchResultActions(Model $record): array
+    {
+        return [];
+    }
+
     public static function getGlobalSearchResultsLimit(): int
     {
         return static::$globalSearchResultsLimit;
@@ -167,6 +183,7 @@ trait HasGlobalSearch
                 title: static::getGlobalSearchResultTitle($record),
                 url: $url,
                 details: static::getGlobalSearchResultDetails($record),
+                actions: static::getGlobalSearchResultActions($record),
             );
         }
 

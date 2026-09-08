@@ -125,6 +125,8 @@ The hint is decorative and is hidden from assistive technology. The shortcut it 
 
 The field implements the ARIA combobox pattern: arrow keys move a cursor through results across group boundaries and wrap at both ends, Enter opens the active result, the first Escape closes the panel and a second clears the term, and the result count is announced in a live region. Filament's own field has none of this, and the divergence is recorded in ADR-0052.
 
+The popup is a grid rather than a list, which gives it a second axis. Left and right walk the cells of the active row (the result itself, then each of its actions) and wrap inside that row rather than rolling into the next record. That axis is opt-in: with no cursor in the popup, left and right are ordinary text-editing keys and the caret moves normally, so a reader who never uses result actions never loses a key. See "Actions on a result" below.
+
 ## Controlling what a result says
 
 ```php
@@ -142,6 +144,60 @@ public static function getGlobalSearchResultDetails(Model $record): array
 Details are optional. A resource that declares none produces results carrying a title and a link only.
 
 By default a result links to the resource's view page, falling back to its edit page, and a record the resource cannot route to is dropped from the results rather than rendered as a dead row. Override `getGlobalSearchResultUrl()` to send a result somewhere else; returning `null` drops it.
+
+## Actions on a result
+
+A result can carry its own actions, drawn beside it in the popup.
+
+```php
+use Oriel\Oriel\Search\GlobalSearchResultAction;
+
+public static function getGlobalSearchResultActions(Model $record): array
+{
+    return [
+        GlobalSearchResultAction::make('Edit')
+            ->url(static::getUrl('edit', ['record' => $record->getKey()]))
+            ->icon('type'),
+        GlobalSearchResultAction::make('Archive')
+            ->action(route('projects.archive', ['project' => $record->getKey()]))
+            ->icon('octagon-x')
+            ->color('danger'),
+    ];
+}
+```
+
+An action either navigates or mutates, and the two are mutually exclusive.
+
+`url()` navigates. It renders a real anchor with a real `href`, so a reader can middle-click it or copy the link.
+
+`action()` mutates. It renders a button that posts to the endpoint (POST unless `method()` says otherwise) without navigating anywhere. The request goes through the same client every visit uses, so it carries the CSRF token automatically. Your endpoint should answer JSON, and it can return an `oriel` bag to raise a notification, because a request that navigates nowhere produces no response for a flashed notification to ride on.
+
+```php
+public function __invoke(Request $request, Project $project): JsonResponse
+{
+    $project->forceFill(['archived_at' => now()])->save();
+
+    return response()->json([
+        'oriel' => ['notifications' => [
+            Notification::make()->title('Project archived')->success()->toArray(),
+        ]],
+    ]);
+}
+```
+
+Declaring an action with neither `url()` nor `action()` throws, because clicking it could not do anything. Declaring both throws too.
+
+### What an action can say
+
+Beyond the label and the destination: `icon()`, `iconPosition()`, `iconSize()`, `color()`, `size()`, `weight()`, `badge()`, `badgeColor()`, `badgeSize()`, `tooltip()`, `disabled()`, `hiddenLabel()` and `openUrlInNewTab()`.
+
+`hiddenLabel()` hides the label visually and never drops it, so an icon-only action still says what it does to a screen reader.
+
+The sizes come from the same four-step vocabulary the rest of the package uses (`xs`, `sm`, `md`, `lg`). Filament offers a fifth step (`xl`) on its own actions; matching it here would mean widening an enum that columns and entries share, so the narrowing is deliberate and recorded in ADR-0078 rather than hidden.
+
+### What a result action does not have
+
+A result action is not a form and cannot open one. There is no `requiresConfirmation()`, no `schema()`, no modal: the popup closes the moment a reader picks something, and a confirmation dialog would have nowhere to live. An action that needs a confirmation belongs on the record's own page, where the full action vocabulary is available.
 
 ## Scoping, and the mistake to avoid
 
@@ -206,4 +262,8 @@ public static function modifyGlobalSearchQuery(Builder $query, string $search): 
 
 ## What is not here
 
-Filament attaches ACTIONS to a search result, built from live `Action` instances bound per record. Oriel does not port that, for the same reason it does not port `createOptionAction()` or `manageOptionActions()`: the callback receives a live component instance, which is a seam Filament owns and Oriel does not. A result links somewhere; it does not carry buttons.
+Filament can attach a per-action keyboard shortcut to a result action. Oriel does not, and the reason is ambiguity rather than absence: one action is rendered once per visible result, so a shortcut naming it names several controls at once with nothing to choose between them.
+
+Filament's result actions also carry a handful of members that describe its own runtime rather than the link: binding the control to a form (`form`, `formId`), an HTML `submit` type, and a toggle for Livewire's loading treatment. None of them has anything here to point at. Two more are absent because Oriel already has the behaviour: every Inertia navigation is a client-side visit, so there is no non-SPA mode to opt out of, and whether a control is an anchor or a button is derived from `url()` versus `action()` rather than authored, so it cannot contradict itself.
+
+ADR-0078 lists all of this member by member. Earlier versions of this page said Oriel would never port result actions at all, on the grounds that Filament's callback hands you a live component instance. That was simply wrong about Filament, which is worth stating plainly rather than quietly deleting: `getGlobalSearchResultActions()` is an ordinary static method receiving only the record, and Filament's search component is not action-bound at all. What actually blocked the port was Oriel's own markup, and ADR-0078 changed it.
