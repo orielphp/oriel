@@ -251,7 +251,15 @@ Four things, and you configure none of them:
 - A reload that is still in flight. The next tick is skipped rather than queued behind it.
 - Errors. The interval doubles after each failure, up to eight times the declared one, and resets on the first success.
 
-If two widgets in one region declare different intervals, the region polls at the shorter of them, so each widget refreshes at least as often as it asked to. A reload refreshes the whole region either way, so a second timer would only fetch the same thing twice.
+If two widgets in one region declare different intervals, the region polls at the shorter of them. A reload refreshes the whole region either way, so a second timer would only fetch the same thing twice.
+
+### What slows a poll down
+
+One thing, and you configure that one either. A region that keeps being answered successfully lengthens its own interval, a step at a time, to at most four times what it declared. It is the opposite sign to the error backoff above and it is deliberately much gentler: the backoff doubles on every single failure because the server is already in trouble, while the ramp takes a run of four successes to move one step because nothing is wrong.
+
+It hands the interval straight back on the first error, and again the moment the reader returns to the tab, which is the one point at which we know the data is being looked at.
+
+So the interval you declare is the floor on how often a region is fetched, not a promise of how often it is. That was already true of an erroring server before the ramp existed. If you need a hard cadence, the thing to reach for is a shorter declared interval, since the ceiling is a multiple of it.
 
 There is a fifth thing, and it is the one you do configure: a poll stops for good when its own interval stops being an interval. `pollingInterval()` takes a closure, and every tick re-serializes the region, so a closure that answers `null` once the work it was watching is finished ends the polling rather than pausing it.
 

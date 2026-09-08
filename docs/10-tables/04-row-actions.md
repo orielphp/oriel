@@ -106,6 +106,29 @@ A classic table takes three. `BeforeCells` makes the actions the row's first cel
 
 A [columns-layout](08-layout-columns.md) table takes two. `AfterContent` is its default, with the actions after the row's content, and `BeforeColumns` puts them ahead of it. There are no cells in that mode, so the two cell placements are refused when the page serializes rather than silently drawing something else. The same refusal runs the other way: `AfterContent` on a classic table is refused, because a row of cells has no content flow to sit after.
 
+## Aligning the actions inside their cell
+
+Where the actions sit and how they justify are two settings, not one, which is Filament's own factoring: it does not derive the alignment from the position, it exposes both.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Enums\Alignment;
+
+Table::make('collaborators')
+    ->columns([TextColumn::make('name')->label('Name')])
+    ->recordActions([Action::make('Edit')->url('/collaborators/{key}/edit')])
+    ->recordActionsAlignment(Alignment::Center)
+    ->records([['name' => 'Ada Lovelace']])
+```
+
+It takes the same `Alignment` vocabulary a column's `alignment()` takes. `Start`, `Center` and `End` do what they say; `Left` and `Right` are treated as `Start` and `End`, and `Justify` and `Between` push the buttons to both edges, which is how Filament reads them too.
+
+The default follows the position rather than being a constant. A trailing actions cell ends its buttons at the table's edge, and a leading one hugs the start edge, so a table that never calls this looks the way it always did and no wire key is written.
+
+It is worth knowing when this matters. A trailing actions cell declares no width, so it takes its share of whatever width the table has left over. That is invisible while the buttons sit at the far edge, and it is why centring them can move them a surprising distance: on the playground's collaborators table the cell is 269 pixels wide for 131 pixels of buttons.
+
 Filament has a fifth case, `AfterCells`, and Oriel refuses it by name. It differs from `AfterColumns` only when Filament's separate `RecordCheckboxPosition` moves the checkbox to the trailing edge; Oriel's selection cell always leads, so the case would silently mean the same as another one. Writing `'after-cells'` tells you that rather than failing as an unknown value.
 
 The position takes a closure, so it can be decided per request.
