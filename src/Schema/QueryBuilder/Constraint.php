@@ -399,10 +399,7 @@ abstract class Constraint
         $options = [];
 
         foreach ($cases as $case) {
-            // NOT routed through chrome(), which operatorLabel() above now is.
-            // The seam is an instance method and this helper is static, serving
-            // the static option builders on DateConstraint. See the note there.
-            $options[$case->value] = (string) trans("oriel::query-builder.{$case->labelKey()}");
+            $options[$case->value] = static::chrome("query-builder.{$case->labelKey()}");
         }
 
         return $options;

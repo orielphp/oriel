@@ -24,13 +24,24 @@ use InvalidArgumentException;
  * trans() directly for the single key in the array that needed a `:count`.
  * Adding it was verified additive against all 190 existing call sites, none of
  * which passes a second argument.
+ *
+ * STATIC since 2026-09-08 (ninth election, verdict 9). The body reads no
+ * instance state, so this is source compatible with every existing
+ * `$this->chrome(...)` call site, which PHP resolves to a static method
+ * without complaint. The reason to change it is reach rather than style: the
+ * largest cluster of direct package translation calls in the package sits in
+ * STATIC methods on `RelationManager`, which could not reach an instance
+ * method at all, and `Constraint`/`DateConstraint` each carry static option
+ * builders in the same position. Those 32 sites now route through the loud
+ * miss guard rather than around it. `RelationManager.php` recorded the
+ * question this answers, and its docblock is corrected in step.
  */
 trait ResolvesChrome
 {
     /**
      * @param  array<string, string|int|float>  $replace
      */
-    protected function chrome(string $key, array $replace = []): string
+    protected static function chrome(string $key, array $replace = []): string
     {
         $namespaced = "oriel::{$key}";
         $resolved = trans($namespaced, $replace);

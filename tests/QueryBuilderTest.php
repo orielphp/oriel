@@ -983,3 +983,39 @@ describe('every serialized label is translated', function (): void {
         expect($untranslated)->toBe([]);
     });
 });
+
+/**
+ * The chrome() static swap (ninth election verdict 9, 2026-09-08). Three of the
+ * 32 static-context package-translation calls live in this subsystem: the two
+ * in DateConstraint::tenseOptions() and the one in
+ * Constraint::translatedOptions(), which the aggregate, preset and unit option
+ * builders all delegate to. Each carried a comment naming the static context as
+ * the reason it could not reach the seam. chrome() is static now, so the reason
+ * is gone and these assert that they actually route through the loud-miss guard
+ * rather than around it, which is the whole of what the swap buys.
+ */
+it('routes the static constraint option builders through the loud-miss guard', function () {
+    $build = fn (): array => RuleBuilder::make('rules')
+        ->constraints([DateConstraint::make('due_date')->nullable()])
+        ->toNode();
+
+    // Positive control FIRST: with translations loaded these resolve to real
+    // English copy rather than to their own key names.
+    $serialized = json_encode($build());
+
+    expect($serialized)->toContain('Past')
+        ->and($serialized)->toContain('Future')
+        ->and($serialized)->not->toContain('oriel::query-builder');
+
+    // Remove ONLY the two keys tenseOptions() reads, leaving every other
+    // query-builder key loaded. Blanking the whole namespace would prove
+    // nothing here: RuleBuilder's own fourteen chrome() calls would throw
+    // first, so the assertion would pass with these three sites never
+    // swapped at all. That vacuous form was written, caught by its own
+    // mutation check, and replaced with this one.
+    $group = require __DIR__.'/../resources/lang/en/query-builder.php';
+    unset($group['date']['tenses']);
+    app('translator')->setLoaded(['oriel' => ['query-builder' => ['en' => $group]]]);
+
+    expect($build)->toThrow(InvalidArgumentException::class, 'date.tenses.past');
+});
