@@ -46,6 +46,13 @@ final class TextInput extends TextField
      */
     public const array TYPES = ['text', 'number', 'email', 'url', 'tel', 'password'];
 
+    /**
+     * v5's own default `tel` pattern, copied verbatim from
+     * `TextInput::getTelRegex()` (`:273` at v5.8.0). Held as a constant so the
+     * one place it can drift from upstream is visible.
+     */
+    private const string TEL_PATTERN = '/^[+]*[(]{0,1}[0-9]{1,4}[)]{0,1}[-\s\.\/0-9]*$/';
+
     /** The `inputmode` values the HTML standard defines. */
     private const array INPUT_MODES = ['none', 'text', 'decimal', 'numeric', 'tel', 'search', 'email', 'url'];
 
@@ -61,13 +68,20 @@ final class TextInput extends TextField
      * has no collision to resolve — the asymmetry is forced by the two base
      * classes rather than chosen, and it is recorded here so nobody 'fixes' it.
      *
-     * NOT v5's `email()`/`numeric()`/`url()`/`tel()`/`password()` SUGAR, and the
-     * omission is deliberate rather than an oversight: every one of those also
-     * registers a validation rule, and two of them go further — `numeric()`
-     * installs a `NumberStateCast` that changes the PHP TYPE of the submitted
-     * value. Under ADR-0005 the FormRequest owns all of that, so a method that
-     * did the attribute half under v5's name would silently do less than the
-     * name promises.
+     * FOUR OF v5's FIVE SUGAR METHODS NOW SIT BESIDE THIS, and the paragraph
+     * they replace is worth keeping because its reasoning was right and has
+     * since expired. It read: every one of those also registers a validation
+     * rule, the FormRequest owns validation under ADR-0005, so a method doing
+     * only the attribute half under v5's name would silently do less than the
+     * name promises. ADR-0073 removed the premise by making a field a rules
+     * source its FormRequest composes, so the rule half is now expressible
+     * without taking enforcement away from the request. `email()`, `url()`,
+     * `tel()` and `password()` therefore each do BOTH halves.
+     *
+     * `numeric()` IS STILL EXCLUDED, and structurally rather than on policy:
+     * v5's installs a `NumberStateCast` that changes the PHP type of the
+     * submitted value, and Oriel has no field-level state-cast mechanism at
+     * all. That is a separate and larger decision than this one.
      */
     public function inputType(string|Closure $type): static
     {
@@ -80,6 +94,85 @@ final class TextInput extends TextField
         }
 
         return $this->propUnlessResolved('inputType', $type, 'text');
+    }
+
+    /**
+     * v5's `email()`: the `email` type attribute plus the `email` rule.
+     *
+     * The pairing is v5's own (`TextInput.php:79-86` at v5.8.0), and the rule
+     * rides ADR-0073's composition, so the FormRequest keeps sole enforcement
+     * authority and this only CONTRIBUTES the rule the type implies. Writing
+     * `inputType('email')->rule('email')` says exactly the same thing; this is
+     * sugar over that and nothing more.
+     */
+    public function email(bool|Closure $condition = true): static
+    {
+        return $this->inputTypeSugar('email', 'email', $condition);
+    }
+
+    /**
+     * v5's `url()`: the `url` type attribute plus the `url` rule
+     * (`TextInput.php:222-229` at v5.8.0).
+     */
+    public function url(bool|Closure $condition = true): static
+    {
+        return $this->inputTypeSugar('url', 'url', $condition);
+    }
+
+    /**
+     * v5's `tel()`: the `tel` type attribute plus v5's own default pattern.
+     *
+     * There is NO `tel` rule in Laravel and v5 does not invent one; it
+     * registers a regex (`TextInput.php:199-206`, pattern at `:273`, v5.8.0)
+     * that accepts any run of digits and punctuation and validates no country,
+     * no length and no plausibility. That weakness is ported deliberately
+     * rather than improved, because a field claiming to validate a phone
+     * number and not doing so is worse than one that says what it checks.
+     * `Phone` (ADR-0076) is the field for a real number.
+     *
+     * v5's `telRegex()` override is NOT ported: an author who wants a
+     * different pattern writes their own `rule('regex:...')`, which is the
+     * same call with one fewer name to learn.
+     */
+    public function tel(bool|Closure $condition = true): static
+    {
+        return $this->inputTypeSugar('tel', 'regex:'.self::TEL_PATTERN, $condition);
+    }
+
+    /**
+     * v5's `password()`: the `password` type attribute and NOTHING ELSE.
+     *
+     * It registers no rule in v5 either (`TextInput.php:150-155` at v5.8.0,
+     * the body is an assignment and a return), so this is pure attribute sugar
+     * upstream too. It is listed with the other three because v5 lists it
+     * there, not because it validates anything.
+     */
+    public function password(bool|Closure $condition = true): static
+    {
+        return $this->inputTypeSugar('password', null, $condition);
+    }
+
+    /**
+     * The shared body of the four sugar methods above.
+     *
+     * A literal `false` returns the field untouched, which is the idiom
+     * `Section::collapsed()` and `Section::persistCollapsed()` already use for
+     * a declined option: it leaves both the type and the rule unset rather
+     * than writing a `text` that would overwrite an explicit `inputType()`
+     * call. A Closure is stored on both halves, so the type and its rule stay
+     * in step whichever way it resolves.
+     */
+    private function inputTypeSugar(string $type, ?string $rule, bool|Closure $condition): static
+    {
+        if ($condition === false) {
+            return $this;
+        }
+
+        $this->inputType($condition === true
+            ? $type
+            : fn (): string => $this->evaluate($condition, $this->evaluationBag()) === true ? $type : 'text');
+
+        return $rule === null ? $this : $this->rule($rule, $condition);
     }
 
     /**

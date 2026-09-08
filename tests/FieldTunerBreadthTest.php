@@ -205,3 +205,82 @@ it('serializes the same toggle appearance vocabulary on the field and the column
     expect(array_intersect_key($field, $appearance))->toBe($appearance)
         ->and(array_intersect_key($column, $appearance))->toBe($appearance);
 });
+
+/**
+ * The input-sugar four (ninth election verdict 3, 2026-09-08). Each is one
+ * inputType() call plus the rule v5 pairs with it, riding ADR-0073's
+ * composition so the FormRequest keeps sole enforcement authority. numeric() is
+ * excluded BY NAME: v5's installs a NumberStateCast that changes the submitted
+ * value's PHP type and Oriel has no field-level state-cast mechanism.
+ */
+describe('the input-sugar four', function () {
+    it('writes v5\'s type attribute and v5\'s paired rule for each', function () {
+        // Asserted as a pair per sugar, because the type half alone already
+        // shipped through inputType(): a test that checked only the attribute
+        // would pass with the rule never registered, which is the whole of
+        // what these four add.
+        $email = TextInput::make('a')->email();
+        $url = TextInput::make('a')->url();
+        $tel = TextInput::make('a')->tel();
+        $password = TextInput::make('a')->password();
+
+        expect($email->toNode()['props']['inputType'])->toBe('email')
+            ->and($email->getValidationRules())->toBe(['nullable', 'email'])
+            ->and($url->toNode()['props']['inputType'])->toBe('url')
+            ->and($url->getValidationRules())->toBe(['nullable', 'url'])
+            ->and($tel->toNode()['props']['inputType'])->toBe('tel')
+            // v5 registers a REGEX rather than a named rule, because Laravel
+            // has no `tel`. The pattern is v5's own, byte for byte.
+            ->and($tel->getValidationRules())->toBe(['nullable', 'regex:/^[+]*[(]{0,1}[0-9]{1,4}[)]{0,1}[-\s\.\/0-9]*$/'])
+            ->and($password->toNode()['props']['inputType'])->toBe('password')
+            // password() registers NO rule in v5 either, so it registers none
+            // here. This is the positive control's negative twin: it proves the
+            // three above are contributing a rule rather than the harness
+            // adding one for every sugar.
+            ->and($password->getValidationRules())->toBe(['nullable']);
+    });
+
+    it('composes with an author\'s own rules rather than replacing them', function () {
+        $field = TextInput::make('a')->required()->email()->maxLength(120)->rules(['not_in:root@example.com']);
+
+        expect($field->getValidationRules())
+            ->toBe(['required', 'max:120', 'email', 'not_in:root@example.com']);
+    });
+
+    it('leaves the field untouched when a sugar is declined', function () {
+        // The Section::collapsed(false) idiom: a declined option writes
+        // nothing, so it cannot overwrite an explicit inputType().
+        $field = TextInput::make('a')->inputType('number')->email(false);
+
+        expect($field->toNode()['props']['inputType'])->toBe('number')
+            ->and($field->getValidationRules())->toBe(['nullable']);
+    });
+
+    it('keeps the type and its rule in step under a Closure condition', function () {
+        $on = TextInput::make('a')->email(fn (): bool => true);
+        $off = TextInput::make('a')->email(fn (): bool => false);
+
+        expect($on->toNode()['props']['inputType'])->toBe('email')
+            ->and($on->getValidationRules())->toBe(['nullable', 'email'])
+            // Resolving false drops BOTH halves: the type falls back to the
+            // wire default and is minimised away, and the rule is dropped with
+            // it. Either half surviving alone would be the failure worth
+            // catching, since it would validate a field that does not claim to
+            // be an email or claim to be one it does not validate.
+            ->and($off->toNode()['props'])->not->toHaveKey('inputType')
+            ->and($off->getValidationRules())->toBe(['nullable']);
+    });
+
+    it('refuses numeric() by absence, and says so where an author would look', function () {
+        // A suppression assertion with its positive control beside it: the same
+        // reflection finds the four that DO exist, so "numeric is absent"
+        // cannot pass on a broken lookup.
+        $methods = get_class_methods(TextInput::class);
+
+        expect($methods)->toContain('email')
+            ->and($methods)->toContain('url')
+            ->and($methods)->toContain('tel')
+            ->and($methods)->toContain('password')
+            ->and($methods)->not->toContain('numeric');
+    });
+});
