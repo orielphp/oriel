@@ -25,6 +25,7 @@ use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Support\OptionSearch;
 use RuntimeException;
 
@@ -53,23 +54,27 @@ use RuntimeException;
  * corrects the parity report's long-standing claim that relation managers need
  * a new node type; a Table has always nested.
  *
- * THIS CLASS DELIBERATELY DOES NOT USE ResolvesChrome, and the reason is
- * structural rather than an oversight. Its 29 direct package-translation calls
- * are the largest such cluster in the package, and every one sits in a STATIC
- * method: the class carries 63 static methods against one instance method,
- * because a relation manager is addressed as a type and never held as an
- * object. `chrome()` is an instance method, so the seam cannot reach one of the
- * 29, and adding the trait here would be an abstraction with no consumer, which
- * ADR-0016's anti-ceremony rules forbid. The seam went onto BaseFilter,
- * Constraint and Page instead, where the sites are instance-context (ADR-0016
- * amendment, 2026-09-04). Whether `chrome()` should become static so this
- * cluster becomes reachable at all is filed as a decision, not taken here.
+ * THIS CLASS USES ResolvesChrome SINCE 2026-09-08, and the paragraph it
+ * replaces is worth stating because the decision it deferred is the one that
+ * was taken. It read: the class carries 63 static methods against one instance
+ * method, because a relation manager is addressed as a type and never held as
+ * an object, so `chrome()` being an INSTANCE method meant the seam could not
+ * reach one of these 29 calls, and adding the trait would have been an
+ * abstraction with no consumer. The seam went onto BaseFilter, Constraint and
+ * Page instead (ADR-0016 amendment, 2026-09-04), and the open question was
+ * filed verbatim: "Whether `chrome()` should become static so this cluster
+ * becomes reachable at all". The ninth election answered it yes on a spent
+ * falsifier, `chrome()` is now `protected static`, and all 29 sites route
+ * through the loud-miss guard. Nothing about the class changed to allow this;
+ * the helper moved.
  */
 /**
  * @phpstan-consistent-constructor
  */
 abstract class RelationManager
 {
+    use ResolvesChrome;
+
     /**
      * The parent's relationship method name (v5's property, same name). A
      * relation manager without one cannot resolve anything.
@@ -994,7 +999,7 @@ abstract class RelationManager
         $isPivot = static::getRelationship($parent) instanceof BelongsToMany;
 
         $select = Select::make('recordId')
-            ->label((string) trans('oriel::resources.record'))
+            ->label(static::chrome('resources.record'))
             ->searchable()
             ->multiple($multiple)
             ->optionsUrl(static::getUrl($resource, $isPivot ? 'attachable' : 'associatable', $parent));
@@ -1047,10 +1052,10 @@ abstract class RelationManager
             ));
         }
 
-        return Action::make((string) trans('oriel::resources.attach', ['label' => static::getRecordLabel()]))
+        return Action::make(static::chrome('resources.attach', ['label' => static::getRecordLabel()]))
             ->action(static::getUrl($resource, 'attach', $parent))
-            ->modalHeading((string) trans('oriel::resources.attach_title', ['label' => static::getRecordLabel()]))
-            ->modalSubmitActionLabel((string) trans('oriel::resources.attach_submit'))
+            ->modalHeading(static::chrome('resources.attach_title', ['label' => static::getRecordLabel()]))
+            ->modalSubmitActionLabel(static::chrome('resources.attach_submit'))
             ->schema([static::recordSelect($resource, $parent, $multiple), ...$pivotFields]);
     }
 
@@ -1069,13 +1074,13 @@ abstract class RelationManager
     {
         static::getPivotRelationship($parent, 'detachAction()');
 
-        return Action::make((string) trans('oriel::resources.detach'))
+        return Action::make(static::chrome('resources.detach'))
             ->action(static::getUrl($resource, 'detach', $parent))
             ->method('delete')
             ->color('danger')
             ->requiresConfirmation()
-            ->modalHeading((string) trans('oriel::resources.detach_title', ['label' => static::getRecordLabel()]))
-            ->modalSubmitActionLabel((string) trans('oriel::resources.detach'));
+            ->modalHeading(static::chrome('resources.detach_title', ['label' => static::getRecordLabel()]))
+            ->modalSubmitActionLabel(static::chrome('resources.detach'));
     }
 
     /**
@@ -1085,12 +1090,12 @@ abstract class RelationManager
     {
         static::getPivotRelationship($parent, 'detachBulkAction()');
 
-        return BulkAction::make((string) trans('oriel::resources.detach_selected'))
+        return BulkAction::make(static::chrome('resources.detach_selected'))
             ->action(static::getUrl($resource, 'bulkDetach', $parent))
             ->color('danger')
             ->requiresConfirmation()
-            ->modalHeading((string) trans('oriel::resources.detach_selected'))
-            ->modalSubmitActionLabel((string) trans('oriel::resources.detach'));
+            ->modalHeading(static::chrome('resources.detach_selected'))
+            ->modalSubmitActionLabel(static::chrome('resources.detach'));
     }
 
     /**
@@ -1104,10 +1109,10 @@ abstract class RelationManager
     {
         static::getForeignKeyRelationship($parent, 'associateAction()');
 
-        return Action::make((string) trans('oriel::resources.associate', ['label' => static::getRecordLabel()]))
+        return Action::make(static::chrome('resources.associate', ['label' => static::getRecordLabel()]))
             ->action(static::getUrl($resource, 'associate', $parent))
-            ->modalHeading((string) trans('oriel::resources.associate_title', ['label' => static::getRecordLabel()]))
-            ->modalSubmitActionLabel((string) trans('oriel::resources.associate_submit'))
+            ->modalHeading(static::chrome('resources.associate_title', ['label' => static::getRecordLabel()]))
+            ->modalSubmitActionLabel(static::chrome('resources.associate_submit'))
             ->schema([static::recordSelect($resource, $parent, $multiple)]);
     }
 
@@ -1118,13 +1123,13 @@ abstract class RelationManager
     {
         static::getForeignKeyRelationship($parent, 'dissociateAction()');
 
-        return Action::make((string) trans('oriel::resources.dissociate'))
+        return Action::make(static::chrome('resources.dissociate'))
             ->action(static::getUrl($resource, 'dissociate', $parent))
             ->method('delete')
             ->color('danger')
             ->requiresConfirmation()
-            ->modalHeading((string) trans('oriel::resources.dissociate_title', ['label' => static::getRecordLabel()]))
-            ->modalSubmitActionLabel((string) trans('oriel::resources.dissociate'));
+            ->modalHeading(static::chrome('resources.dissociate_title', ['label' => static::getRecordLabel()]))
+            ->modalSubmitActionLabel(static::chrome('resources.dissociate'));
     }
 
     /**
@@ -1134,12 +1139,12 @@ abstract class RelationManager
     {
         static::getForeignKeyRelationship($parent, 'dissociateBulkAction()');
 
-        return BulkAction::make((string) trans('oriel::resources.dissociate_selected'))
+        return BulkAction::make(static::chrome('resources.dissociate_selected'))
             ->action(static::getUrl($resource, 'bulkDissociate', $parent))
             ->color('danger')
             ->requiresConfirmation()
-            ->modalHeading((string) trans('oriel::resources.dissociate_selected'))
-            ->modalSubmitActionLabel((string) trans('oriel::resources.dissociate'));
+            ->modalHeading(static::chrome('resources.dissociate_selected'))
+            ->modalSubmitActionLabel(static::chrome('resources.dissociate'));
     }
 
     /**
@@ -1311,17 +1316,17 @@ abstract class RelationManager
 
     public static function sendCreatedNotification(): void
     {
-        Notification::make()->title((string) trans('oriel::resources.created'))->success()->send();
+        Notification::make()->title(static::chrome('resources.created'))->success()->send();
     }
 
     public static function sendSavedNotification(): void
     {
-        Notification::make()->title((string) trans('oriel::resources.saved'))->success()->send();
+        Notification::make()->title(static::chrome('resources.saved'))->success()->send();
     }
 
     public static function sendDeletedNotification(): void
     {
-        Notification::make()->title((string) trans('oriel::resources.deleted'))->success()->send();
+        Notification::make()->title(static::chrome('resources.deleted'))->success()->send();
     }
 
     /**
@@ -1333,44 +1338,44 @@ abstract class RelationManager
     public static function sendBulkDeletedNotification(int $count): void
     {
         Notification::make()
-            ->title((string) trans('oriel::resources.bulk_deleted', ['count' => $count]))
+            ->title(static::chrome('resources.bulk_deleted', ['count' => $count]))
             ->success()
             ->send();
     }
 
     public static function sendAttachedNotification(): void
     {
-        Notification::make()->title((string) trans('oriel::resources.attached'))->success()->send();
+        Notification::make()->title(static::chrome('resources.attached'))->success()->send();
     }
 
     public static function sendDetachedNotification(): void
     {
-        Notification::make()->title((string) trans('oriel::resources.detached'))->success()->send();
+        Notification::make()->title(static::chrome('resources.detached'))->success()->send();
     }
 
     /** The server's own count, for the ADR-0022 D4 reason the bulk delete's is. */
     public static function sendBulkDetachedNotification(int $count): void
     {
         Notification::make()
-            ->title((string) trans('oriel::resources.bulk_detached', ['count' => $count]))
+            ->title(static::chrome('resources.bulk_detached', ['count' => $count]))
             ->success()
             ->send();
     }
 
     public static function sendAssociatedNotification(): void
     {
-        Notification::make()->title((string) trans('oriel::resources.associated'))->success()->send();
+        Notification::make()->title(static::chrome('resources.associated'))->success()->send();
     }
 
     public static function sendDissociatedNotification(): void
     {
-        Notification::make()->title((string) trans('oriel::resources.dissociated'))->success()->send();
+        Notification::make()->title(static::chrome('resources.dissociated'))->success()->send();
     }
 
     public static function sendBulkDissociatedNotification(int $count): void
     {
         Notification::make()
-            ->title((string) trans('oriel::resources.bulk_dissociated', ['count' => $count]))
+            ->title(static::chrome('resources.bulk_dissociated', ['count' => $count]))
             ->success()
             ->send();
     }

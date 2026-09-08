@@ -1283,3 +1283,35 @@ it('offers a multiple picker on one field name, as v5 does', function () {
     expect($select['props']['name'])->toBe('recordId')
         ->and($select['props']['multiple'])->toBeTrue();
 });
+
+/**
+ * The chrome() static swap (ninth election verdict 9, 2026-09-08). This class
+ * held the largest cluster of direct package-translation calls in the package,
+ * 29 of the 32 static-context sites, and its own docblock recorded why it could
+ * not reach the seam: every one sits in a `public static` method, and `chrome()`
+ * was an instance method. It is static now and the class uses the trait, so
+ * these assert the cluster actually routes through the loud-miss guard. Without
+ * this a later edit could return a site to `trans()` and nothing would notice,
+ * because a resolved key and a bypassed one render identically.
+ */
+it('routes the relation manager chrome cluster through the loud-miss guard', function () {
+    TagsRelationManager::routes(RmProjectResource::class);
+
+    $parent = RmProject::find(1);
+    $build = fn (): array => TagsRelationManager::recordSelect(RmProjectResource::class, $parent)->toNode();
+
+    // Positive control FIRST: with translations loaded this resolves to real
+    // English copy rather than to its own key name.
+    expect($build()['props']['label'])->toBe('Record');
+
+    // Remove ONLY the key recordSelect() reads, leaving every other resources
+    // key loaded. Blanking the namespace would prove nothing, because the
+    // other chrome() calls in the same node would throw first and the
+    // assertion would pass with this site never swapped; that vacuous form
+    // was written here, caught by its own mutation check, and replaced.
+    $group = require __DIR__.'/../resources/lang/en/resources.php';
+    unset($group['record']);
+    app('translator')->setLoaded(['oriel' => ['resources' => ['en' => $group]]]);
+
+    expect($build)->toThrow(InvalidArgumentException::class, 'resources.record');
+});
