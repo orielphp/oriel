@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Concerns\CanBeCollapsed;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
 
 /**
@@ -15,6 +16,7 @@ use Oriel\Oriel\Schema\Concerns\HasColumns;
  */
 final class Section extends Component
 {
+    use CanBeCollapsed;
     use HasColumns;
 
     public static function make(?string $heading = null): static
@@ -38,24 +40,6 @@ final class Section extends Component
     public function description(string|Closure $description): static
     {
         return $this->prop('description', $description);
-    }
-
-    public function collapsible(bool|Closure $condition = true): static
-    {
-        return $this->propUnlessResolved('collapsible', $condition, false);
-    }
-
-    /**
-     * Starts the section collapsed. Implies collapsible, as in Filament, so
-     * the wire carries both flags explicitly and the renderer infers nothing.
-     */
-    public function collapsed(bool|Closure $condition = true): static
-    {
-        if ($condition === false) {
-            return $this;
-        }
-
-        return $this->collapsible()->propUnlessResolved('collapsed', $condition, false);
     }
 
     /**
