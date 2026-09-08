@@ -956,6 +956,7 @@ function fixtureBuilders(): array
         'nodes/table-reorder.json' => fn (): Component => reorderableChaptersTable(),
         'nodes/table-reorder-trigger.json' => fn (): Component => reorderTriggerChaptersTable(),
         'nodes/table-record-actions-position.json' => fn (): Component => actionsPositionMembersTable(),
+        'nodes/table-record-actions-alignment.json' => fn (): Component => actionsAlignmentMembersTable(),
         'nodes/table-selection-cap.json' => fn (): Component => cappedSelectionMembersTable(),
         'nodes/table-cell-links.json' => fn (): Component => cellLinksDocsTable(),
         'nodes/table-bulk-actions.json' => fn (): Component => bulkActionsMembersTable(),
@@ -1949,6 +1950,31 @@ function cappedSelectionMembersTable(): Table
  * is where a leading and a trailing spacer sit on opposite edges — a fixture
  * carrying only a body row would leave two of the three edges unpinned.
  */
+/**
+ * The alignment setter (ninth election verdict 7), which v5 exposes separately
+ * from the position rather than deriving from it.
+ *
+ * Its OWN fixture rather than a key added to the position one, because the
+ * default is derived FROM the position: a table that moves its actions to the
+ * leading edge already gets `start` and would emit no key, so widening that
+ * fixture would have shown nothing. This one keeps v5's trailing position and
+ * asks for `center`, which no default produces.
+ */
+function actionsAlignmentMembersTable(): Table
+{
+    return Table::make('members')
+        ->columns([
+            TextColumn::make('name')->label('Name'),
+            TextColumn::make('hours')->label('Hours'),
+        ])
+        ->recordActions([Action::make('Edit')->url('/members/{key}/edit')])
+        ->recordActionsAlignment(Alignment::Center)
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'hours' => 12],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'hours' => 9],
+        ]);
+}
+
 function actionsPositionMembersTable(): Table
 {
     return Table::make('members')

@@ -234,6 +234,38 @@ tests and 6146 assertions before and after, 1482 renderer tests, and the wire
 fixtures byte-identical throughout, which for a serialization change is the
 gate that matters.
 
+## Amendment 2026-09-08 (the ninth election, verdicts 8 and 9): chrome() goes static, and one CanBeCollapsed replaces four
+
+Two members of the ninth election land in this record because both are internal architecture rather than protocol: the chrome seam's own signature, and the concern trait behind `collapsible()`.
+
+### chrome() becomes static (verdict 9)
+
+**`ResolvesChrome::chrome()` went from `protected function` to `protected static function`** (src/Schema/Concerns/ResolvesChrome.php:44). The change is source compatible with all 207 existing `$this->chrome(...)` call sites, because PHP resolves a static method through `$this->` without complaint, and chrome()'s body reads no instance state at all, there is no `$this` anywhere in it.
+
+**The point is reach, not style.** 32 direct package translation calls sat in static methods and so could not route through the loud miss guard the 2026-09-04 amendment above built: 29 on `RelationManager`, which carries 63 static methods against one instance method because a relation manager is addressed as a type and never held as an object, plus `DateConstraint::tenseOptions()` (2 calls) and `Constraint::translatedOptions()` (1 call). `RelationManager` now does `use ResolvesChrome;`. Its docblock previously read "THIS CLASS DELIBERATELY DOES NOT USE ResolvesChrome" and ended with the exact filed question this amendment answers, "Whether `chrome()` should become static so this cluster becomes reachable at all is filed as a decision, not taken here." That paragraph is replaced rather than deleted, so the decision stays legible where it was deferred. All three files, `RelationManager`, `DateConstraint` and `Constraint`, carried comments naming the static context as the cause of the bypass, and all three are replaced in step.
+
+**A correction to the election's own arithmetic.** The election said "32 of the 78 direct package translation calls". The live count today is 61, not 78, because 17 sites were already migrated by the 2026-09-04 amendment above, which recorded "17 sites moved, 190 to 207 chrome calls". The 32 static subset is unchanged and reconciles exactly, 29 plus 2 plus 1.
+
+**Behaviour preservation was measured, not assumed.** The fixture tree hashes to 8f5f6941 before and after this swap. fixtures/nodes/rule-builder.json was the one file at real risk, since the two constraint sites serialise into it. Two tests pin the capability, tests/RelationManagerTest.php and tests/QueryBuilderTest.php, each removing only the keys its own site reads and leaving the rest of the group loaded. WORTH RECORDING: both were first written to blank the whole translation namespace, and that form is vacuous, RuleBuilder's own fourteen chrome() calls, and the sibling calls inside an attach action, throw before the site under test is reached, so the assertion passes with nothing swapped at all. The mutation check caught it. Each test now goes red when its own site is returned to `trans()` and green when restored.
+
+### One CanBeCollapsed replaces four (verdict 8)
+
+**A new shared trait at src/Schema/Concerns/CanBeCollapsed.php carries `collapsible()` and `collapsed()`.** Section, Repeater and Builder all use it. The old src/Schema/Components/Fields/Concerns/CanBeCollapsed.php is deleted.
+
+**Four implementations became one, on v5's own factoring.** v5 keeps its `CanBeCollapsed` in `Schemas\Components\Concerns` and composes it into exactly three classes, Section, Repeater and Builder, verified at v5.8.0 with a grep that finds exactly those three as its own positive control.
+
+**The old trait's docblock recorded two reasons it stopped at the two compound fields, and only one survives.** The first, that v5 scopes its equivalent to every schema component, is falsified by v5's own trait. The second, that handing Repeater and Builder a `persistCollapsed()` they have no use for would be worse than the duplication, is not falsified, and is why this ships narrower than the election's verdict worded it.
+
+**The verdict was returned to the maintainer at the checkpoint and narrowed, on evidence.** The verdict read "three way unify including `persistCollapsed()`" and the pool entry called the unification behaviour preserving. Measured, it is not: `persistCollapsed` appears only in `OrielSection.vue` in the renderer, collapsible appears in all three as the positive control. Per item persistence needs an item identity stable across visits, which Oriel has not got, an item's id is a per mount counter (orielItemCollection.ts:381) and the record key covers only rows already backed by a record (:14), so a new unsaved row has none. Shipping `persistCollapsed()` on the two compound fields would serialise a prop nothing reads, the inert control the doctrine refuses. The maintainer elected to unify the two reaching setters and keep `persistCollapsed()` on Section until the filed per item work ships its renderer half.
+
+**`Table\Group` is excluded on v5's own factoring rather than on the cost of reconciling it**, which corrects the verdict's clause that its non Closure signature would be "reconciled (three lines)". v5's `Tables\Grouping\Group` does not use the shared trait either, it declares its own `protected bool $isCollapsible` with a plain bool setter and a getter that never evaluates. Oriel's Group mirrors that one for one already, so widening it to accept a Closure would have moved past v5 for no consumer.
+
+**`Columns\Layout\Component` is excluded for a harder reason: by ADR-0034 L2 it is its own hierarchy extending nothing, so it cannot reach `propUnlessResolved()` at all.** A citation correction goes with it: the election cited "Component.php:664" for this, which is the base src/Schema/Component.php:664, src/Schema/Columns/Layout/Component.php is only 233 lines. The exclusion holds more firmly than the citation suggested.
+
+**A second citation correction:** the election cited Table/Group.php:158 for the raw bool getter. It is at :156.
+
+**Behaviour preserving and measured as such.** The suite was unchanged at 2997 before the new tests, and the fixture tree hashed identically either side. The two `collapsed()` bodies wrote their props in opposite orders and that could have moved a fixture byte, it did not, because every fixture carrying both already writes collapsible first and none exercises `collapsed()` on a compound field.
+
 ## References
 
 Filament v5 concern topology verified live against `filamentphp/filament` at `ref=5.x`. Builds on ADR-0002 (canonical form), ADR-0009 (the test layers that are the behavior freeze oracle), ADR-0011 and ADR-0012 (the table and its security boundary), ADR-0013 (global configuration timing), ADR-0014 (node owned chrome), and ADR-0015 (the `useOrielAction` internal refactor precedent).

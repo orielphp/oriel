@@ -155,7 +155,11 @@ A prop is a value, not markup. The renderer hands it to your component as a prop
 
 A prop your component does not declare is dropped. The renderer filters wire props against the component's own `defineProps` before mounting it, so a prop you send and never declare never reaches the DOM as an attribute. That means adding a prop server-side is always safe, and it also means a typo in a prop name fails silently rather than loudly. If your component needs the raw node instead of filtered props, set the static flag `orielReceivesNode` on it.
 
-One failure mode to know. If a node's type has no registered component, the renderer warns on the console and renders a development-mode placeholder; in a production build it renders nothing at all. A misspelled type on either side is therefore invisible in production, so keep the type string in one place and reference it from both halves.
+One failure mode to know. If a node's type has no registered component, the renderer warns on the console in both modes and draws something in both modes, but not the same thing. In development it draws a placeholder naming the type, which is what you want while you are wiring one up. In a production build it draws a short notice saying that part of the page could not be displayed, and names nothing: a wire type is your identifier, not your reader's, and the console still carries it for whoever is looking at the incident.
+
+Until this existed a production build rendered nothing at all, so a misspelled type made a node quietly disappear. That is no longer silent, but it is still a misspelling, so keep the type string in one place and reference it from both halves.
+
+The notice is not translatable, and the reason is worth stating because it is the one place the extension seam cannot follow the usual pattern. Chrome strings normally ride the node that owns them. This notice fires precisely when a node's type is unknown, so there is no component to have carried a translated string. If your application needs its own wording, register a component for the type, which is the fix anyway.
 
 ## Wire rules your additions must follow
 

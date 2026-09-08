@@ -99,6 +99,8 @@ A section that is left in the state you declared stores nothing at all, so chang
 
 A collapsed section never hides a validation failure: if a submit fails on a field inside it, the section expands itself. See [Errors in hidden tabs](../05-forms/07-validation.md).
 
+`persistCollapsed()` is a Section setting only. Repeater and Builder share `collapsible()` and `collapsed()` with Section, and Filament remembers each ITEM's collapsed state as well, but Oriel does not: remembering an item across visits needs a way to name that item that survives a page load, and a row that has never been saved has no such name. Their collapse is per-visit.
+
 ## Adding a footer and an aside
 
 `footer()` puts components below the section's content, typically actions. `aside()` puts them beside it, stacking underneath on narrow screens. Both take an array of components, and both disappear entirely when empty.

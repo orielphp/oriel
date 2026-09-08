@@ -8,6 +8,7 @@ use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Enums\Alignment;
 use Oriel\Oriel\Schema\Enums\RecordActionsPosition;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
@@ -25,6 +26,8 @@ trait HasRecordActions
     private ?Closure $modifyUngroupedRecordActionsUsing = null;
 
     private RecordActionsPosition|Closure|null $recordActionsPosition = null;
+
+    private Alignment|Closure|null $recordActionsAlignment = null;
 
     /**
      * Where the row's actions sit (v5's `recordActionsPosition()`, ADR-0071's
@@ -92,6 +95,69 @@ trait HasRecordActions
         return $this->hasColumnsLayout()
             ? RecordActionsPosition::AfterContent
             : RecordActionsPosition::AfterColumns;
+    }
+
+    /**
+     * How the row's actions are justified WITHIN their cell (v5's
+     * `recordActionsAlignment()`, `Table/Concerns/HasRecordActions.php:83` at
+     * v5.8.0). It is a separate setter from the position, and that separation
+     * is v5's own: v5 does not derive one from the other, it exposes both, so
+     * an author who wants a leading cell aligned some other way has a control.
+     *
+     * It takes the same `Alignment` vocabulary a column's `alignment()` takes,
+     * rather than a second one, and inherits that enum's recorded contract: the
+     * reference renderer maps `start`, `center` and `end`, and the remaining
+     * members ride the wire and degrade under the ADR-0002 tolerant runtime
+     * until a renderer maps them. v5's own blade collapses `left` into `start`
+     * and `right` into `end` in exactly the same way.
+     *
+     * WHY THIS SHIPS BEFORE THE TRAILING-CELL SHRINK it is paired with. The
+     * shrink would repaint every consumer's table that has row actions, and
+     * ADR-0071 declined to take that decision on their behalf. Electing the
+     * setter first is what makes the shrink safe to generalise later, because a
+     * consumer the change repaints then has a named way to say otherwise.
+     */
+    public function recordActionsAlignment(Alignment|string|Closure|null $alignment): static
+    {
+        if (is_string($alignment)) {
+            $alignment = Alignment::tryFrom($alignment) ?? throw new InvalidArgumentException(sprintf(
+                'The record actions alignment must be one of %s, got "%s".',
+                implode(', ', array_map(static fn (Alignment $case): string => $case->value, Alignment::cases())),
+                $alignment,
+            ));
+        }
+
+        $this->recordActionsAlignment = $alignment;
+
+        return $this;
+    }
+
+    /**
+     * The resolved alignment, defaulting BY POSITION the way the rendered table
+     * already behaved before this setter existed.
+     *
+     * This is the one place Oriel and v5 differ here, and the divergence is
+     * ADR-0071's rather than new: v5 right-aligns every position by default and
+     * leaves a leading cell to take its share of the leftover track, which
+     * measured as a 355px cell with a 220px hole in it. Oriel hugs a leading
+     * cell to the start edge. So the DEFAULT is derived and the SETTER is
+     * absolute, which is exactly the shape `recordActionsPosition()` already
+     * has.
+     */
+    public function getRecordActionsAlignment(): Alignment
+    {
+        $alignment = $this->evaluate($this->recordActionsAlignment);
+
+        return $alignment instanceof Alignment ? $alignment : $this->defaultRecordActionsAlignment();
+    }
+
+    /** The alignment this table would resolve to with nothing declared. */
+    private function defaultRecordActionsAlignment(): Alignment
+    {
+        return in_array($this->getRecordActionsPosition(), [
+            RecordActionsPosition::BeforeCells,
+            RecordActionsPosition::BeforeColumns,
+        ], true) ? Alignment::Start : Alignment::End;
     }
 
     /**

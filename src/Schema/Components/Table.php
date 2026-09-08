@@ -342,6 +342,17 @@ final class Table extends Component
                 if ($position !== $this->defaultRecordActionsPosition()) {
                     $props['recordActionsPosition'] = $position->value;
                 }
+
+                // The alignment rides the same minimisation, against a default
+                // that is derived from the POSITION rather than from the mode.
+                // So a table that never calls the setter gains no key, and one
+                // that only moves its actions still gains no alignment key,
+                // because moving them already changes what the default is.
+                $alignment = $this->getRecordActionsAlignment();
+
+                if ($alignment !== $this->defaultRecordActionsAlignment()) {
+                    $props['recordActionsAlignment'] = $alignment->value;
+                }
             }
         }
 

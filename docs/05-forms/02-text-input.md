@@ -153,7 +153,26 @@ TextInput::make('price')
 
 It is `inputType()` rather than Filament's `type()` because `type` already names the node's own kind in the wire protocol, the same reason a chart takes `chartType()`.
 
-Filament's `email()`, `numeric()`, `url()`, `tel()` and `password()` shorthands are deliberately absent. Each of them also registers a validation rule, and `numeric()` goes further and changes the PHP type of the submitted value. Declare those in your FormRequest, where you can see them, and set the attribute here.
+## The type shorthands
+
+`email()`, `url()`, `tel()` and `password()` are Filament's shorthands, and each one sets the type attribute and contributes the rule Filament pairs with it.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+TextInput::make('email')
+    ->label('Email')
+    ->email()
+    ->required()
+```
+
+The rule is contributed, not enforced here. Your FormRequest composes it along with everything else the field declares, so `email()` adds `email` to the rules the request already builds and the request stays the only thing that validates. Writing `inputType('email')->rule('email')` says exactly the same thing.
+
+Each shorthand pairs with what Filament pairs with it, and nothing more. `email()` adds the `email` rule and `url()` adds `url`. `tel()` adds a regex rather than a named rule, because Laravel has no `tel` rule and Filament does not invent one; the pattern is Filament's own, and it accepts any run of digits and punctuation, validating no country, no length and no plausibility. If you want a real phone number, use the [Phone](26-phone.md) field. `password()` adds no rule at all, which is also what it does in Filament: it is the type attribute and nothing else.
+
+Passing `false` leaves the field alone rather than resetting it to `text`, so `inputType('number')->email(false)` is still a number input.
+
+There is no `numeric()`. Filament's changes the PHP type of the submitted value through a state cast, and Oriel has no field-level state casts, so a method under that name would do noticeably less than the name promises. Set `inputType('number')` and declare the numeric rules in your FormRequest.
 
 ## Input masks
 
