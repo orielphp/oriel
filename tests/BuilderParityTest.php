@@ -26,6 +26,7 @@ use Oriel\Oriel\Schema\Components\Badge;
 use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Chart;
+use Oriel\Oriel\Schema\Components\Custom;
 use Oriel\Oriel\Schema\Components\Fields\Builder as OrielBuilder;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
@@ -781,6 +782,16 @@ function fixtureBuilders(): array
         // 4217 code is author configuration, never a second submitted value.
         // The symbol, separators and fraction digits stay off the wire because
         // the client derives all four from the code via Intl.NumberFormat.
+        // ADR-0077: the component hatch's canonical serialization. Oriel owns
+        // this fixture even though applications own their types, because the
+        // holder is Oriel's class and its output shape is the contract the
+        // authoring docs promise. Nothing here is special to the hatch: it is
+        // the ordinary {type, props, children} node, which is the point.
+        'nodes/custom.json' => fn (): Component => Custom::make('acme:stat-card')
+            ->prop('label', 'Revenue')
+            ->prop('value', '$1,240')
+            ->prop('trend', ['direction' => 'up', 'percentage' => 12])
+            ->schema([Text::make('Compared with last month')]),
         'nodes/currency.json' => fn (): Component => Currency::make('amount')
             ->label('Amount')
             ->currency('NZD')
