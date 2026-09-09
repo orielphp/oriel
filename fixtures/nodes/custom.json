@@ -1,0 +1,19 @@
+{
+    "type": "acme:stat-card",
+    "props": {
+        "label": "Revenue",
+        "value": "$1,240",
+        "trend": {
+            "direction": "up",
+            "percentage": 12
+        }
+    },
+    "children": [
+        {
+            "type": "text",
+            "props": {
+                "content": "Compared with last month"
+            }
+        }
+    ]
+}
