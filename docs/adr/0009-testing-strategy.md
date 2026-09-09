@@ -80,12 +80,32 @@ Layer 4 gains one required assertion on every page test: the page raises no seri
 
 This changes only the browser layer's required assertions. The five-layer model, the mock-boundary rule, and the placement of the browser suite in the playground are unchanged. Accessibility beyond the serious level, and visual-regression screenshot comparison, remain deferred.
 
+## Amendment
+
+Date: 2026-09-09
+
+The 2026-07-15 amendment above set the gate at "no serious accessibility issue", and for fourteen months that sentence was read as stronger than it was. `assertNoAccessibilityIssues()` evaluates `((await window.axe.run()).violations)`. axe returns three result groups, and `incomplete`, the findings it reached but could not decide, was discarded at every severity including critical. So "axe is green" meant "axe found no VIOLATION", which is a materially weaker claim, and nothing in the suite said so.
+
+That gap was not theoretical. A mutation check written to test the gate planted a dangling `aria-labelledby` on the header navigation and stayed green, because a dangling idref is reported as needs-review rather than as a violation: the mutant landed inside the blindness it was written to sit beside. The inventory that prompted this amendment then found a live instance of the same class, a critical `aria-valid-attr-value` on the saved views picker, which had shipped with ADR-0069 and been scanned by a test whose name is "passes accessibility with the picker OPEN" ever since.
+
+Layer 4's gate now reads `incomplete` as well as `violations`, at the same severity floor: critical and serious fail, moderate and minor do not. That floor is deliberately the one this record already set for violations rather than a new one, and the symmetry is exact, because moderate violations also pass today (`page-has-heading-one` and `region` were measured passing on `/oriel-projects` the day this was written). Moderate and minor needs-review findings are recorded in the playground's `docs/axe-incomplete-ledger.md` rather than dropped.
+
+Three properties of the mechanism are part of the decision, not implementation detail.
+
+The page reports and the suite judges. A recorder delivered with the page wraps `window.axe.run` and posts every result to a collector; the verdict lives in `Tests\Support\AxeIncompleteGate`. This is what makes the change cost nothing per call site: all 228 existing assertions, the hand rolled scan inside `assertOpenOverlayAccessible()` which carried the identical blindness, and every assertion written afterwards are gated without being edited. The recorder is inert wherever no harness injected axe, which is every environment except the browser suite.
+
+An exception is keyed on a rule AND its messageKey AND a node matcher, never on a rule id alone. `aria-valid-attr-value` covers both `controlsWithinPopup`, which axe cannot decide by construction because its `aria-controls` handler ignores the id existence result whenever `aria-haspopup` is present, and `noId`, which is a live dangling idref. A rule keyed exception would suppress both, and `noId` is precisely the mutant class whose invisibility exposed this. The re-planted mutant is red under the new gate while the popup exception stands, which is the proof that the key is fine grained enough.
+
+An exception that matches nothing across a whole run fails the suite. `bin/verify-axe-exceptions.php` runs after the browser suite and refuses a partial run rather than passing it. A stale exception is not inert: it stays available to excuse a finding nobody has examined, so "self expiring" has to be enforced rather than intended. Every entry additionally names its mechanism, a falsifier that would make the finding a true positive, and where the DOM offers one, the marker that retires it.
+
+This changes only the browser layer's required assertions. The five layer model, the mock boundary rule, and the placement of the browser suite in the playground are unchanged.
+
 ## Deferred to later records
 
 Shared continuous integration across the three repositories, including which layers run on which trigger and how the built renderer is verified outside the playground.
 
 Relocation or duplication of the browser layer if the renderer is extracted and published, at which point the renderer may need its own integration harness against a minimal host.
 
-Accessibility as a gate is no longer deferred; the 2026-07-15 amendment above promotes it to a green-bar assertion at the serious level. Accessibility above that level (moderate and minor advisories) remains out of the gate.
+Accessibility as a gate is no longer deferred; the 2026-07-15 amendment above promotes it to a green-bar assertion at the serious level, and the 2026-09-09 amendment extends that floor from axe's violations to its needs-review findings as well. Accessibility above that level (moderate and minor advisories) remains out of the gate, in both groups, and moderate and minor needs-review findings are recorded in the playground's axe ledger instead.
 
 Visual regression by screenshot comparison, which would turn part of the layer 5 judgment into a layer 4 assertion, and which needs a baseline story before it can be a gate.
