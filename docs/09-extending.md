@@ -4,7 +4,11 @@ Oriel resolves each node's `type` through a registry that maps a type string to 
 
 ## Namespacing your types
 
-Core types are plain kebab-case, such as `text-input`. To keep your own types from ever colliding with a future core type, give them a vendor namespace: a prefix, a colon, and a name, such as `acme:stat-card`. The colon is reserved for exactly this, and core types never use it.
+Core types are plain kebab-case, such as `text-input`. Your own types carry a vendor namespace: a prefix, a colon, and a name, such as `acme:stat-card`. The colon is reserved for exactly this, and core types never use it.
+
+The namespace is required rather than recommended, and the PHP builders enforce it. `Custom::make('text')` throws, and so does a `CustomComponent` subclass whose `nodeType()` returns `text`, because a type carrying no colon is a type core owns or may come to own. Requiring the colon is what makes a collision impossible rather than unlikely: it refuses every core type that exists today and every one that will exist, without either half of your application having to track the list.
+
+Registering a component under a core key on the Vue side is a different thing and stays allowed, as the next section says. Swapping the component behind `text` restyles something Oriel already writes for you; declaring a new node type called `text` claims a name Oriel owns.
 
 ## Registering a custom component
 
@@ -21,6 +25,12 @@ const registry = createDefaultRegistry({
 
 ```vue
 <OrielRenderer :envelope="envelope" :registry="registry" />
+```
+
+If your pages go through `OrielPage`, the Inertia page component the renderer ships, pass the registry to that instead. It forwards the registry to `OrielRenderer` for you, and this is the one wiring step a custom type asks of a host application: a page that passes no registry gets the core types only, and your own type renders as unregistered.
+
+```vue
+<OrielPage :envelope="envelope" :title="title" :regions="regions" :registry="registry" />
 ```
 
 Your component receives a node's props as component props. Declare the props you expect, and the renderer passes through only those, dropping anything else on the node.
@@ -123,18 +133,59 @@ The resolver receives the wire node and the active registry, so a compound field
 
 ## Declaring the node type in PHP
 
-The two sections above register something to render a node. This one writes the node. A component is a `final` class extending Oriel's `Component`, and the only member it must supply is the wire type:
+The two sections above register something to render a node. This one writes the node. There are two ways to write one, and they differ only in whether the type earns a class of its own.
+
+### Writing a one-off node
+
+`Custom` takes the type as an argument and its props by name, so a type that appears once needs no class at all.
+
+<!-- oriel:parity nodes/custom.json -->
+```php
+use Oriel\Oriel\Schema\Components\Custom;
+use Oriel\Oriel\Schema\Components\Text;
+
+Custom::make('acme:stat-card')
+    ->prop('label', 'Revenue')
+    ->prop('value', '$1,240')
+    ->prop('trend', ['direction' => 'up', 'percentage' => 12])
+    ->schema([Text::make('Compared with last month')]);
+```
+
+That serialises to the node your registered component receives:
+
+```json
+{
+    "type": "acme:stat-card",
+    "props": {
+        "label": "Revenue",
+        "value": "$1,240",
+        "trend": {
+            "direction": "up",
+            "percentage": 12
+        }
+    },
+    "children": [
+        {
+            "type": "text",
+            "props": {
+                "content": "Compared with last month"
+            }
+        }
+    ]
+}
+```
+
+Put it in a schema anywhere a core component goes. Children, named slots, `key()`, `visible()` and `hidden()` all work exactly as they do on a core component, because it is one.
+
+### Giving a node type its own class
+
+If the same type appears across your application, extend `CustomComponent` instead. You declare the type once in `nodeType()` and shape the props through typed setters, so a caller cannot misspell a prop name or pass the wrong kind of value:
 
 ```php
-use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\CustomComponent;
 
-final class StatCard extends Component
+final class StatCard extends CustomComponent
 {
-    protected function type(): string
-    {
-        return 'acme:stat-card';
-    }
-
     public function label(string $label): static
     {
         return $this->prop('label', $label);
@@ -144,10 +195,25 @@ final class StatCard extends Component
     {
         return $this->prop('value', $value);
     }
+
+    protected function nodeType(): string
+    {
+        return 'acme:stat-card';
+    }
 }
 ```
 
-`StatCard::make()->label('Revenue')->value('$1,240')` now serialises as `{"type": "acme:stat-card", "props": {"label": "Revenue", "value": "$1,240"}}`, and the component you registered under that key renders it. `make()` is inherited, `prop()` is the shared setter every core component uses, and `type()` is checked against no whitelist, so the string you return is the string on the wire. Put it in a schema anywhere a core component goes.
+`StatCard::make()->label('Revenue')->value('$1,240')` serialises to the same node the holder writes. `make()` is inherited, and `prop()` stays protected, so your setters are the only way in. If you want a global default on your own type, `StatCard::configureUsing()` works the way it does on every core component.
+
+Reach for `Custom` when the type is a one-off and for `CustomComponent` when it earns the setters. Both refuse a type that carries no vendor namespace, and both refuse a prop value that could not survive the wire.
+
+### Knowing what a prop promises
+
+A prop arrives verbatim. Whatever you set is what your component receives, including a `null`, a `false`, and an empty string you set on purpose, because Oriel cannot know which of your props carry a default worth omitting. Two behaviours ride on top and both are shared with every core component: a `Closure` prop is called during serialisation and its return value is what travels, and the `props` key is left off the node entirely when you set none at all.
+
+The values that cross the wire intact are the values JSON has an answer for: scalars, `null`, arrays of those, a backed enum, a `JsonSerializable`, a `stdClass`, and a `Closure` returning any of them. Anything else is refused when you set it, naming the prop and the path inside it. The refusal is worth having because the alternative is silent: `json_encode()` turns an ordinary object into its public properties, so a `DateTimeImmutable` would reach your component as `{"date": "...", "timezone_type": 1, "timezone": "..."}` rather than as the string you meant. Format it yourself and pass the string.
+
+### Relying on the two properties the wire gives you
 
 Two things follow from the wire carrying data rather than markup, and both are worth relying on deliberately.
 
