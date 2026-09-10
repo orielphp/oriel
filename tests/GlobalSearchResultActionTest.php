@@ -14,7 +14,7 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\FontWeight;
 use Oriel\Oriel\Schema\Enums\IconPosition;
-use Oriel\Oriel\Schema\Enums\TextSize;
+use Oriel\Oriel\Schema\Enums\Size;
 use Oriel\Oriel\Search\GlobalSearchResultAction;
 use Oriel\Oriel\Search\OrielSearch;
 use Oriel\Oriel\Search\SearchRegistry;
@@ -138,6 +138,44 @@ it('serializes the declared actions per result, keyed on that result\'s own reco
 
 // --- The descriptor -----------------------------------------------------
 
+it('accepts v5\'s fifth size step on all three action props, by case and by string', function () {
+    // The step ADR-0078 could not express: `TextSize` has four cases and v5
+    // types these three props on the FIVE-case `Size`. Both authoring forms are
+    // asserted because the setters accept either (the tenth election, verdict 1).
+    expect(GlobalSearchResultAction::make('Edit')->url('/x')
+        ->size(Size::ExtraLarge)->badgeSize(Size::ExtraLarge)->iconSize(Size::ExtraLarge)
+        ->toArray())
+        ->toBe(['label' => 'Edit', 'url' => '/x', 'iconSize' => 'xl', 'badgeSize' => 'xl', 'size' => 'xl']);
+
+    expect(GlobalSearchResultAction::make('Edit')->url('/x')
+        ->size('xl')->badgeSize('xl')->iconSize('xl')
+        ->toArray())
+        ->toBe(['label' => 'Edit', 'url' => '/x', 'iconSize' => 'xl', 'badgeSize' => 'xl', 'size' => 'xl']);
+});
+
+it('refuses a size outside the five cases on each of the three props', function () {
+    // The positive control for the assertion above: `2xl` is a real v5 value on
+    // v5's SIX-case IconSize, which is exactly the step this vocabulary does not
+    // reach, so it is the honest thing to prove is refused rather than accepted
+    // and silently dropped.
+    foreach (['size', 'badgeSize', 'iconSize'] as $prop) {
+        expect(fn (): mixed => GlobalSearchResultAction::make('Edit')->url('/x')->{$prop}('2xl'))
+            ->toThrow(ValueError::class);
+    }
+});
+
+it('leaves the display vocabulary with no action props on it', function () {
+    // Verdict 1's actual subject. `TextSize` is v5's DISPLAY enum and is at
+    // exact parity with it; the narrowing was that three ACTION props were
+    // typed on it. This asserts the correction structurally rather than by
+    // reading the file: the reflected types are the new vocabulary.
+    $reflection = new ReflectionClass(GlobalSearchResultAction::class);
+
+    foreach (['size', 'badgeSize', 'iconSize'] as $prop) {
+        expect((string) $reflection->getProperty($prop)->getType())->toBe('?'.Size::class);
+    }
+});
+
 it('carries only the label and the destination when nothing else is declared', function () {
     expect(GlobalSearchResultAction::make('Edit')->url('/x')->toArray())
         ->toBe(['label' => 'Edit', 'url' => '/x']);
@@ -148,12 +186,12 @@ it('emits every ported v5 member under the keys Action already uses', function (
         ->url('/x')
         ->icon('pencil')
         ->iconPosition(IconPosition::After)
-        ->iconSize(TextSize::Small)
+        ->iconSize(Size::Small)
         ->color('danger')
         ->badge(3)
         ->badgeColor('warning')
-        ->badgeSize(TextSize::ExtraSmall)
-        ->size(TextSize::Large)
+        ->badgeSize(Size::ExtraSmall)
+        ->size(Size::Large)
         ->weight(FontWeight::SemiBold)
         ->tooltip('Change this record')
         ->disabled()
