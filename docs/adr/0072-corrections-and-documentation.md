@@ -84,6 +84,23 @@ One recorded claim was falsified on the way: `OrielTagsInput`'s comment said "a 
 
 **The residue is filed rather than half-fixed.** The ids are still duplicated across app instances, so `<label for>` still resolves document-wide and the second field's label points at the first field's input. Fixing that means changing how ids are minted, and Oriel can only change its own: the vendored reka tree calls `useId()` too and rule 2 keeps it byte-identical, so a fix inside Oriel's adapters would leave reka's own ids colliding while claiming the class was closed. That is why it is filed with its measurement rather than swept.
 
+## Amendment 2026-09-10 (the tenth election's verdict 4): the `useId` scope sentence, written
+
+This record removed the consequence of the per-app `useId()` collision that had teeth, a listener resolved through `document.getElementById()` binding both mounts to whichever rendered first, and pinned the remaining collision with two-mount tests that assert the ids are identical before asserting the behaviour. The ids are still identical, so `<label for>` still resolves document-wide, and this record filed the honest resolutions: an Oriel-wide id minter plus a documented `app.config.idPrefix` requirement, or a decision that multi-app pages are out of scope, stated once rather than per component.
+
+**The ninth election elected the second resolution and nobody wrote the sentence.** Its verdict 6 read "MULTI-APP-PER-PAGE IS OUT OF SCOPE, stated once. One documented sentence rather than 26 touched files", and the tenth election found that sentence existed nowhere: searched across all three repos' `docs/**`, all three CLAUDE.mds and `../oriel-vue3/src/index.ts`, with the comparable ADR-0052 D2 statement present at `index.ts:10,72` as the positive control proving the search worked.
+
+**A verdict taken is not a verdict executed**, and that is the finding worth more than the task. The tenth election recorded the general form of it: this project's pool is reconciled against the records that file INTO it and never against the elections that resolve OUT of it, which is how one entry sat open for two days after its fix landed while this one sat decided and unbuilt for three.
+
+Written 2026-09-10 in the two places the ADR-0052 D2 precedent puts such a statement, and nowhere else, because "stated once" was the verdict:
+
+- `../oriel-vue3/src/index.ts`, as a header comment beside the export-set statement it is modelled on. That file is the package's public surface, so it is where a host reads what the package's mounted components contract to.
+- `docs/03-rendering-schemas.md`, as a short section under "Rendering it in Vue", immediately after the `OrielRenderer` mounting example a reader would follow.
+
+Both say the same thing: mount one Oriel app per page, because Vue's `useId()` is unique per app instance so two Oriel apps mint the same ids; a page needing two independent surfaces composes them into one app; and the alternative was refused because the vendored reka tree calls `useId()` too and rule 2 keeps it byte-identical, so a fix confined to Oriel's own adapters would read as complete while reka's own ids kept colliding.
+
+The collision itself is unchanged and the two-mount tests still assert it. What changed is that the scope decision is now stated where a host will encounter it rather than living only in an election's verdict.
+
 ## Consequences
 
 Twelve rows re-verified against current v5 and corrected where a fresh read moved them. Seven capabilities documented where an application owns them, two of those as corrections to recipes that already existed and had gone stale. Two sizings falsified, both by measuring Oriel rather than by re-reading Filament, and both replaced with a named shape a later session can elect. One elected build returned to filed on an accessibility wall its estimate could not have seen. One near-duplicate row caught by the guard that exists for it. Two shipped defects fixed, one of them a live hazard in two adapters.
