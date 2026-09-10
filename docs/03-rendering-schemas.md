@@ -67,6 +67,12 @@ defineProps<{
 </template>
 ```
 
+### One Oriel app per page
+
+Mount one Oriel app per page. Vue generates component ids per app instance, so two Oriel apps on the same page mint the same ids, and a label then points at whichever field rendered first. A page that needs two independent Oriel surfaces composes them into one app instead (a Grid, a Section, or two regions), which is what every page in the playground does.
+
+This is a deliberate scope decision rather than a gap. The alternative was an Oriel wide id minter plus a required id prefix on every host app, and it was refused because the vendored reka components generate their own ids the same way, so a fix confined to Oriel's own components would look complete while the vendored ids kept colliding.
+
 ## What the wire looks like
 
 The envelope is a small JSON document. It has exactly two keys: `protocol`, the integer protocol version, and `schema`, the root node of the tree. This is the envelope the example above produces:
