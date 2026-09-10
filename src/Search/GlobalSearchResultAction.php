@@ -7,7 +7,7 @@ namespace Oriel\Oriel\Search;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Enums\FontWeight;
 use Oriel\Oriel\Schema\Enums\IconPosition;
-use Oriel\Oriel\Schema\Enums\TextSize;
+use Oriel\Oriel\Schema\Enums\Size;
 
 /**
  * One action on one global search result (ADR-0078).
@@ -43,6 +43,13 @@ use Oriel\Oriel\Schema\Enums\TextSize;
  * `badge`, `badgeColor`, `badgeSize`, `size`, `weight`, `labelSrOnly` (as
  * `hiddenLabel`, Oriel's own name for it), `target` (as `openUrlInNewTab`,
  * likewise), `tooltip`, `disabled`.
+ *
+ * The three SIZE props were typed on `Schema\Enums\TextSize` when this class
+ * shipped, and that was the wrong vocabulary: `TextSize` is v5's DISPLAY enum
+ * and these are action props. Corrected 2026-09-10 (the tenth election's
+ * verdict 1) onto `Schema\Enums\Size`, which is the five-case enum v5 itself
+ * types `size` and `badgeSize` on, so those two now reach exact parity.
+ * `iconSize` is v5's `IconSize` and stays one case short; see its setter.
  *
  * REFUSED, because the capability does not exist here to point at:
  * - `form` and `formId` bind the control to a Livewire form. There is no form
@@ -80,7 +87,7 @@ final class GlobalSearchResultAction
 
     private ?IconPosition $iconPosition = null;
 
-    private ?TextSize $iconSize = null;
+    private ?Size $iconSize = null;
 
     private ?string $color = null;
 
@@ -88,9 +95,9 @@ final class GlobalSearchResultAction
 
     private ?string $badgeColor = null;
 
-    private ?TextSize $badgeSize = null;
+    private ?Size $badgeSize = null;
 
-    private ?TextSize $size = null;
+    private ?Size $size = null;
 
     private ?FontWeight $weight = null;
 
@@ -163,9 +170,16 @@ final class GlobalSearchResultAction
         return $this;
     }
 
-    public function iconSize(TextSize|string $size): self
+    /**
+     * v5 types this on the SIX-case `IconSize` rather than on `Size`, so this
+     * is the one member of the trio that does not reach exact parity: `2xl`
+     * has no case here. Porting `IconSize` is filed rather than absorbed,
+     * because a third vocabulary wants its own decision about which surfaces
+     * carry it (the tenth election's verdict 1).
+     */
+    public function iconSize(Size|string $size): self
     {
-        $this->iconSize = $size instanceof TextSize ? $size : TextSize::from($size);
+        $this->iconSize = $size instanceof Size ? $size : Size::from($size);
 
         return $this;
     }
@@ -191,16 +205,22 @@ final class GlobalSearchResultAction
         return $this;
     }
 
-    public function badgeSize(TextSize|string $size): self
+    /**
+     * v5 resolves an unset badge size to `Size::ExtraSmall` inside
+     * `generateButtonHtml()` rather than typing it on a property, so the
+     * vocabulary matches exactly and the DEFAULT lives on the renderer here,
+     * per the minimisation note on toArray().
+     */
+    public function badgeSize(Size|string $size): self
     {
-        $this->badgeSize = $size instanceof TextSize ? $size : TextSize::from($size);
+        $this->badgeSize = $size instanceof Size ? $size : Size::from($size);
 
         return $this;
     }
 
-    public function size(TextSize|string $size): self
+    public function size(Size|string $size): self
     {
-        $this->size = $size instanceof TextSize ? $size : TextSize::from($size);
+        $this->size = $size instanceof Size ? $size : Size::from($size);
 
         return $this;
     }

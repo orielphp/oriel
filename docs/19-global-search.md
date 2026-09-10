@@ -193,7 +193,7 @@ Beyond the label and the destination: `icon()`, `iconPosition()`, `iconSize()`, 
 
 `hiddenLabel()` hides the label visually and never drops it, so an icon-only action still says what it does to a screen reader.
 
-The sizes come from the same four-step vocabulary the rest of the package uses (`xs`, `sm`, `md`, `lg`). Filament offers a fifth step (`xl`) on its own actions; matching it here would mean widening an enum that columns and entries share, so the narrowing is deliberate and recorded in ADR-0078 rather than hidden.
+The three size setters take a five step vocabulary (`xs`, `sm`, `md`, `lg`, `xl`), as either an enum case or its string: `Size::ExtraLarge` and `'xl'` mean the same thing. This is a separate vocabulary from the four step one that columns and entries use, and the split follows Filament, which also keeps action sizes and display sizes in different enums. `size()` and `badgeSize()` match Filament's own action vocabulary exactly. `iconSize()` is one step short of it, because Filament types that one on a third enum with a sixth step (`2xl`), which Oriel does not carry yet; the shortfall is recorded in ADR-0078 rather than hidden.
 
 ### What a result action does not have
 
