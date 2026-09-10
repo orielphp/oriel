@@ -117,6 +117,40 @@ One endpoint serves both callers rather than two routes serving one capability, 
 - **A fifth size step.** `size`, `iconSize` and `badgeSize` port onto `TextSize`'s four cases where v5 offers five. Adding `xl` is a one-case enum change and a class-map entry, and it repaints nothing by itself, but it widens a vocabulary that columns and entries share, so it belongs with whatever next touches those rather than here.
 - **A confirmation on a result action.** Refused in D3 as an inert member, and the shape of the real answer is named: it needs the popup to survive its own action long enough to host a dialog, which is the ADR-0018 modal lifecycle reaching a surface outside the envelope.
 
+## Amendment 2026-09-10 (the tenth election's verdict 1): a second size vocabulary, `Schema\Enums\Size`
+
+This record typed three action props on `Schema\Enums\TextSize` (`GlobalSearchResultAction.php:83,91,93`) and filed the shortfall as "a fifth size step for the shared size vocabulary", reading Oriel's four-case `TextSize` against v5's five-case `Size` and proposing to add `xl` to the former. **The filing was falsified at the tenth election and the item was elected in a different shape.**
+
+Re-read at v5.8.1 (`2a8d99a`) from a fresh clone, and re-confirmed as current stable by tag listing at the start of this session rather than assumed: **v5 has THREE size vocabularies, and Oriel's `TextSize` is at exact parity with the one it is named after.**
+
+| v5 enum | Cases | What it types |
+| --- | --- | --- |
+| `Support\Enums\TextSize` | 4 (`xs`, `sm`, `md`, `lg`) | six display surfaces: TextColumn, ImageColumn, `Text`, `UnorderedList`, ImageEntry, TextEntry |
+| `Support\Enums\Size` | 5 (`+ xl`) | `size` (`actions/src/Concerns/HasSize.php:10,21`) and `badgeSize` (`support/src/View/Concerns/CanGenerateButtonHtml.php:33,67`) |
+| `Support\Enums\IconSize` | 6 (`+ xl`, `2xl`) | `iconSize` (`support/src/Concerns/HasIconSize.php:10,12`) |
+
+So the filed change did not exist: adding `xl` to `TextSize` would DIVERGE from v5's own `TextSize`, and would still leave `iconSize` short. The real narrowing was never a missing step; it was that three ACTION props were typed on the DISPLAY vocabulary. Oriel's `Schema/Enums/TextSize.php` docblock had recorded the distinction correctly since ADR-0049, and neither the filing nor the parity row read it.
+
+**The verdict was taken AGAINST the electing session's own recommendation**, which was to state the narrowing as deliberate on parity-is-the-floor grounds, since `xl` on a search-result action is breadth with no measured consumer and this project has refused twenty-plus inert v5 controls on exactly that reasoning. The reasoning that beat it: a second vocabulary is not an accident to be refused here, it is what v5 HAS, and what this project actually refuses is a vocabulary INVENTED for one surface. A five-case `Size` used by action-shaped surfaces is a port.
+
+### What shipped
+
+`Schema\Enums\Size`, five cases, and all three props on `GlobalSearchResultAction` type on it. `TextSize` is untouched and is left with exactly one consumer, `Schema/Concerns/Display/StylesDisplayText.php:34`, the display concern it is named for.
+
+**`iconSize` moves too, and the sub-question the verdict left open was put at the checkpoint rather than defaulted.** The verdict says `size` and `badgeSize` reach parity and "`iconSize` still wants `IconSize`", without saying which vocabulary it sits on meanwhile. Elected: all three onto `Size`. Leaving `iconSize` on `TextSize` would have kept an action prop typed on the display vocabulary, which is the divergence the verdict itself named as the row's real problem, and would have left it two steps short rather than one. So `iconSize` is explicitly SHORT rather than parity, and porting `IconSize` is FILED rather than absorbed, because a third vocabulary wants its own decision about which surfaces carry it.
+
+The renderer carries the second vocabulary as a SEPARATE literal class table, `ACTION_SIZE_CLASS` and `actionSizeClass()` beside the existing `SIZE_CLASS` and `sizeClass()` (`../oriel-vue3/src/lib/displayTuners.ts`), rather than a fifth entry in the display table. That separation IS the verdict: a fifth entry would let a display surface emit a size v5's own display vocabulary does not have, recreating the divergence in the renderer after removing it from the builder. Both directions are asserted, so the separation is a tested property rather than a comment: `xl` maps on the action table and is ignored with the ADR-0002 dev warning on the display one, and `2xl` (real in v5, on the enum this does not port) is ignored on both.
+
+### The wire, and what did NOT move
+
+Nothing. Global search has no protocol footprint at all (ADR-0052), so a result action is a plain descriptor in the endpoint's own JSON and there is no fixture to touch: `badgeSize` and `iconSize` return zero hits across `fixtures/**`. Canonical minimisation is unchanged and still asserted, an absent size being an absent key rather than a null, so the renderer's defaults stay the only place a default lives.
+
+### One narrowing this amendment ADDS to the record rather than closes
+
+Measured while re-verifying, and it is on a different axis from the vocabulary. v5 forces `->defaultSize(Size::Small)` on a result action (`GlobalSearchResult.php:29`) and its button generator resolves an unset size to `Size::Medium` rather than to no size class at all (`CanGenerateButtonHtml.php:63-64`, emitting `fi-size-md`), with an unset `badgeSize` resolving to `Size::ExtraSmall` (`:67`). Oriel's renderer defaults `size` to `xs` and `iconSize` to `sm` (`OrielGlobalSearch.vue:687,697`). The vocabularies now match and the defaults do not. It is left alone deliberately, because changing a default repaints every result action in every consumer and that is not a vocabulary member's decision, and it is filed beside the `IconSize` question so the next session inherits both rather than rediscovering them.
+
+One citation in the row this amendment corrects: `badgeSize` is a `generateButtonHtml()` PARAMETER with inline default resolution, not a property with a fluent setter, so the earlier "types `badgeSize`" was right about the enum and loose about the mechanism.
+
 ## Related
 
 - ADR-0052 established global search, the registry, and the listbox popup this record re-roles. Its "Not ported" line and its rule-10 "Result actions" row are superseded here, and its stated reason is corrected rather than quietly dropped.

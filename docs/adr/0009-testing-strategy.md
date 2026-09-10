@@ -100,6 +100,17 @@ An exception that matches nothing across a whole run fails the suite. `bin/verif
 
 This changes only the browser layer's required assertions. The five layer model, the mock boundary rule, and the placement of the browser suite in the playground are unchanged.
 
+## Amendment 2026-09-10 (the tenth election's bundle 3): the gate's last two holes
+
+The amendment of 2026-09-09 widened this gate to read axe's `incomplete` findings as well as its `violations`, and the inventory that measured its blast radius counted the call sites: 228 `assertNoAccessibilityIssues()` sites across 39 files. Counting the reach is what found the holes in it. Two browser test files visited real pages and scanned nothing at all, so two rendered surfaces sat outside the gate entirely, and that is a coverage gap rather than a defect and unrelated to the needs-review question that surfaced it.
+
+Both now scan, and the scan targets are chosen rather than incidental:
+
+- `OrielCompoundDepthTest.php` scans each of the two states it alone builds: an expanded KeyValue arriving with no default prop beside one carrying a stored map, and a Builder block whose TagsInput arrived with no default prop. The scan sits BEFORE the file's XHR probe is installed, so the submitted-body recording the test exists to make stays the submit's own.
+- `OrielRetireOnEditTest.php` scans the 422 error state, which is the more valuable of the two additions: a plain field, a repeater item's field and a builder block's field all marked at once, in a state no other test in the suite reaches. It is settled (the response has landed) and the file already runs `withoutMotion`, so there is no transient to race, per the settled-state rule above.
+
+Both files pass with ZERO new exceptions, which is the bar the widened gate sets for a new surface. The count is now 234 sites across 41 files, measured rather than arithmetic: the 228 had already become 230 through the 2026-09-09 red-first fixes, these four scans took it to 234, and the FILE count moves 39 to 41 because these two files had none before, which is the whole point of the hole.
+
 ## Deferred to later records
 
 Shared continuous integration across the three repositories, including which layers run on which trigger and how the built renderer is verified outside the playground.

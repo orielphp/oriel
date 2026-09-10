@@ -333,6 +333,38 @@ The ninth election's verdict 7 shipped `recordActionsAlignment()`, the half of t
 
 No parity row moved: "Record action placement" was already `full` before this build, carrying the setter as a named-but-unbuilt divergence; this build replaces that divergence's text with the shipped method and keeps the row at `full`. `docs/filament-parity.md`'s row is rewritten in place rather than reclassified. `docs/10-tables/04-row-actions.md` gains a new section, "Aligning the actions inside their cell", with a runnable snippet and the 269px/131px measurement quoted for the reader. One new fixture, `fixtures/nodes/table-record-actions-alignment.json`; no existing fixture touched.
 
+## Amendment 2026-09-10 (the tenth election's bundle 3): the trailing cell shrinks, gated on the alignment rather than the position
+
+The other half of the presentation pair this record filed, and it did NOT ship in the shape it was filed in. The filing said to give the trailing actions cell the same unconditional `w-0 whitespace-nowrap` the leading one had, and the reason it was elected is that `recordActionsAlignment()` had shipped in the amendment above, so a consumer the repaint reached had a named way to say otherwise.
+
+**That reasoning is false, and measuring it is what found out.** A shrunk cell has no free track, so every `justify-*` value inside it paints identically. The proof was already in the repository: the playground's leading Labels table, shrunk since this record shipped, measures a 151px cell holding a 135px flex row holding 135px of buttons, 8px of padding each side and nothing to justify within. So an unconditional trailing shrink would have made a setter inert on the one position that is the DEFAULT, two days after that setter shipped, and it had a live consumer to flatten: `CollaboratorsRelationManager.php:106` declares `Alignment::Center` and measured a 269px track centring 131px of buttons with 77px on each side. The suite refused it too, which is the cleanest evidence of all: `OrielProjectCollaboratorsTest.php:731`'s positive control asserts `trackWidth > contentWidth + 20`, and it holds only because that cell has no width constraint, so an unconditional shrink turns a correctly-written geometry test red rather than passing under it.
+
+**So the width is decided by the ALIGNMENT, not by the position.** No declared alignment means the cell is worth its content; a declared one means the cell keeps the track that alignment is a claim about. `leading` drops out of the width decision entirely and stays only where it belongs, as the source of the positional default justification inside `OrielTableRowActions.vue`.
+
+What that costs and what it buys, measured on `/oriel-projects/1/edit` at 1280 in both modes:
+
+| Table | Declares | Before | After |
+| --- | --- | --- | --- |
+| Tasks (trailing) | nothing | 195px cell, 103px of buttons, 84px spent on nothing | 119px cell, 0px slack, 84px to the data |
+| `/oriel-projects` index (trailing) | nothing | wide | 71px, content width |
+| `/oriel-users` index (trailing) | nothing | wide | 44px, content width |
+| Collaborators (trailing) | `Alignment::Center` | 285px cell, 139px of slack, centred | unchanged, and the centring still works |
+| Labels (leading) | nothing | 151px, already shrunk | unchanged |
+
+Three of five consumer tables repaint rather than all four trailing ones, and the escape hatch now does what the filing assumed it already did: a consumer who wants the old look declares `end` and gets a track back.
+
+**The same rule retires a latent defect on the leading branch.** A declared alignment on a leading table was already inert, for the same reason, since the amendment above shipped. No consumer had declared one, so nothing was observably broken; it is fixed by construction rather than by a separate change.
+
+`text-right` is DELETED. This record measured it inert against the flex row inside the cell, and it was doing nothing in either branch.
+
+**`whitespace-nowrap` is KEPT, and it is REDUNDANT rather than inert**, which is a distinction worth having and was found while writing the gate's unit pin. The vendored `TableCell` carries nowrap unconditionally (`../oriel-vue3/src/components/ui/table/TableCell.vue:13`), so every actions cell has been nowrap since before this record named it, tracked cells included. Deleting it would make the property depend on a class in a file rule 2 keeps byte-identical to upstream; deleting an inert class costs nothing. So `w-0` is the only discriminator between a shrunk cell and a tracked one, and the tests assert it as such rather than asserting nowrap's absence.
+
+**PAST v5 in both branches, deliberately, and this is re-verified rather than inherited.** At v5.8.1 (`2a8d99a`) v5 gives its actions cell only `whitespace-nowrap` and NO width class at any of its four positions (`packages/tables/resources/css/cell.css:60-62`), while giving `w-1` to every other shrink cell it has: the reorder handle (`:56`), the record checkbox (`:64`) and the selection cell (`:121`). Its alignment goes on the inner `fi-ta-actions` div and never on the `<td>` (`index.blade.php:2259-2262,2305,2386,2432`), exactly as Oriel's does, so the width treatment is identical across all four of v5's positions and all of its alignment values. The actions cell is the odd one out in v5's own stylesheet, and this is the omit-inert-controls doctrine pointed the other way: parity is the floor.
+
+### Verification
+
+Rule 3(c) makes this geometry rather than presence, and the trap this record itself paid for travels with it: the flex row is a block-level flex container that fills the cell's content box for every alignment alike, so a row measurement answers identical numbers whatever the justification is. The browser assertion measures the BUTTONS against the cell's edges, less the cell's own resolved padding, and asserts BOTH halves of the gate in ONE test on ONE page, because the two halves are each other's positive control: same page, same mode, same rendering path, differing in exactly one input. A mutant that shrinks unconditionally fails the tracked half; a mutant that shrinks nothing fails the shrunk half; neither can pass both. The unit layer pins the CONDITION cheaply off the two existing fixtures, which already differ in exactly the right way (`table-record-actions-position.json` declares no alignment, `table-record-actions-alignment.json` declares `center`), and no fixture byte moved.
+
 ## References
 
 Builds on ADR-0011 D3 (the reserved-key whitelist this widens), ADR-0012 D4 (the placeholder scope the action modifier re-checks), ADR-0013 (`configureUsing()`, which is what `pushColumns()` and the action modifier exist for), ADR-0017 (the closure category `recordClasses()` joins), ADR-0020 (the pagination bar the extreme links land on), ADR-0034 (the summaries interplay `paginated(false)` must answer, and the duplicate-key refusal `pushColumns()` keeps), ADR-0052 (the host-mounted-component shape both XS members follow), ADR-0055 D3 (the pagination naming family, and the scope exclusion this bundle inherited), ADR-0062 (the whole-or-not-at-all standard this record splits under rather than dilutes), and ADR-0070 (whose poll consumer count is corrected here).
