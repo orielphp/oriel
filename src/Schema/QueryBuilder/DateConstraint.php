@@ -314,8 +314,8 @@ final class DateConstraint extends Constraint
         // call, beside the missing seam and the missing replacement parameter;
         // chrome() is now static, so the cause is gone rather than tolerated.
         return [
-            'past' => static::chrome('query-builder.date.tenses.past'),
-            'future' => static::chrome('query-builder.date.tenses.future'),
+            'past' => self::chrome('query-builder.date.tenses.past'),
+            'future' => self::chrome('query-builder.date.tenses.future'),
         ];
     }
 }

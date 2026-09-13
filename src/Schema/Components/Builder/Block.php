@@ -103,7 +103,7 @@ final class Block extends Component
      */
     public static function unknown(string $type, array $data): static
     {
-        $block = static::instantiate();
+        $block = self::instantiate();
         $block->prop('blockType', $type);
         $block->prop('unknown', true);
         $block->prop('itemData', $data);
