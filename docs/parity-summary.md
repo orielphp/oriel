@@ -1,6 +1,6 @@
 # Oriel vs Filament v5: the short version
 
-A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 246 rows.
+A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 252 rows.
 
 This page is a VIEW, never the record. `docs/filament-parity.md` stays the source of truth: it holds the per row Filament and Oriel cells, the dates, the corrections and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any number on this page disagrees with the rows it summarises, or if a domain is added there and not here. That guard exists because this inventory has already produced three rotted summaries, each true when written and never re derived: a headline calling global search absent, one claiming every v5 field type had a counterpart, and one saying the layout domain was down to container queries alone. The security audit produced a fourth in its own remediation ladder. Every one of them was a hand-written summary line about counts, which is exactly what this page is.
 
