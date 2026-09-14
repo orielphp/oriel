@@ -27,6 +27,7 @@ use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Chart;
 use Oriel\Oriel\Schema\Components\Custom;
+use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\Fields\Builder as OrielBuilder;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
@@ -53,6 +54,7 @@ use Oriel\Oriel\Schema\Components\Fields\TimePicker;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Fieldset;
 use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\ForceDeleteAction;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Heading;
@@ -60,6 +62,8 @@ use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\RecordNavigation;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Repeater\TableColumn as RepeaterTableColumn;
+use Oriel\Oriel\Schema\Components\RestoreAction;
+use Oriel\Oriel\Schema\Components\RestoreBulkAction;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Stat;
@@ -92,6 +96,7 @@ use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Filters\TernaryFilter;
+use Oriel\Oriel\Schema\Filters\TrashedFilter;
 use Oriel\Oriel\Schema\QueryBuilder\BooleanConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\DateConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\NumberConstraint;
@@ -126,6 +131,36 @@ final class ParityAuthoredAddress extends CustomField
     {
         return 'acme:address';
     }
+}
+
+/**
+ * ADR-0080: the soft-delete cluster's whole wire footprint in one tree. The
+ * three row presets and the trashed filter are ordinary nodes, so the only NEW
+ * thing here is the fifth reserved row key: the live row hides the two
+ * trash-only actions and the trashed row hides delete, which is the per-record
+ * variation an action node cannot carry because it is serialized once.
+ */
+function softDeleteMembersTable(): Table
+{
+    return Table::make('members')
+        ->columns([
+            TextColumn::make('name')->label('Name'),
+            TextColumn::make('role')->label('Role'),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'Owner', 'deleted_at' => null],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'Editor', 'deleted_at' => '2026-09-01 09:30:00'],
+        ])
+        ->filters([TrashedFilter::make()])
+        ->recordActions([
+            RestoreAction::make()->action('/members/{key}/restore'),
+            ForceDeleteAction::make()->action('/members/{key}/force'),
+            DeleteAction::make()->action('/members/{key}'),
+        ])
+        ->toolbarActions([
+            RestoreBulkAction::make()->action('/members/bulk-restore'),
+        ])
+        ->selectable();
 }
 
 /**
@@ -1012,6 +1047,7 @@ function fixtureBuilders(): array
         'nodes/table-selection-cap.json' => fn (): Component => cappedSelectionMembersTable(),
         'nodes/table-cell-links.json' => fn (): Component => cellLinksDocsTable(),
         'nodes/table-bulk-actions.json' => fn (): Component => bulkActionsMembersTable(),
+        'nodes/table-soft-delete.json' => fn (): Component => softDeleteMembersTable(),
         // ADR-0050: a bulk form modal that prefills from the selection. The wire
         // carries no new prop for it: modal.prefill is the ADR-0018 A4 marker
         // unchanged, and what makes it selection-aware is that the node is a

@@ -13,7 +13,19 @@ return [
     'created' => 'Created',
     'saved' => 'Saved',
     'deleted' => 'Deleted',
+    // ADR-0080. v5 words these on the ACTION rather than the page, in
+    // filament-actions::restore and ::force-delete; the sense is the same and
+    // the placement follows Oriel's existing 'deleted' key rather than v5's.
+    'restored' => 'Restored',
+    'force_deleted' => 'Deleted permanently',
     'bulk_deleted' => 'Deleted :count records',
+    // ADR-0080 D3. Three titles rather than two, because v5 distinguishes
+    // 'none of them' from 'some of them' in its own wording and a partial
+    // outcome that does not say how partial is barely better than a bare
+    // success.
+    'bulk_processed' => 'Processed :count records',
+    'bulk_processed_partial' => 'Processed :count of :total records',
+    'bulk_processed_none' => 'None of the :total records could be processed',
 
     // The relation-manager attach/detach and associate/dissociate families
     // (ADR-0047). The v5 wording, with :label the related model's label.

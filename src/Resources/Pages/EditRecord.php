@@ -94,6 +94,65 @@ class EditRecord extends Page
         return redirect()->to($resource::getUrl('index'));
     }
 
+    /**
+     * Un-delete one trashed record (ADR-0080), the endpoint `RestoreAction`
+     * points at.
+     *
+     * Both this and `forceDestroy()` below reach their record through the same
+     * `record()` helper `destroy()` uses, so both inherit the resource's
+     * `recordRouteBindingQuery()` — which means a resource that has NOT opted
+     * into resolving trashed records 404s here rather than half-working. That
+     * is the correct failure: restoring a record you cannot open is not a
+     * capability worth having, and the 404 points at the one override that
+     * turns the whole family on.
+     *
+     * The refusal is loud rather than a silent no-op, because `restore()` on a
+     * model without the trait is a fatal deep in Eloquent and on a live record
+     * is a no-op that would still flash success.
+     */
+    public function restore(Request $request): RedirectResponse
+    {
+        $resource = $this->resource($request);
+        $record = $this->record($resource, $request);
+
+        if (! method_exists($record, 'restore')) {
+            throw new RuntimeException(sprintf('%s cannot be restored: it does not use the SoftDeletes trait.', $record::class));
+        }
+
+        $record->restore();
+
+        Notification::make()
+            ->title($this->chrome('resources.restored'))
+            ->success()
+            ->send();
+
+        return redirect()->to($resource::getUrl('index'));
+    }
+
+    /**
+     * Permanently remove one record (ADR-0080), the endpoint
+     * `ForceDeleteAction` points at. See `restore()` above for why it resolves
+     * through the same seam and why the guard is loud.
+     */
+    public function forceDestroy(Request $request): RedirectResponse
+    {
+        $resource = $this->resource($request);
+        $record = $this->record($resource, $request);
+
+        if (! method_exists($record, 'trashed')) { // the SoftDeletes marker: Model itself has forceDelete()
+            throw new RuntimeException(sprintf('%s cannot be force deleted: it does not use the SoftDeletes trait.', $record::class));
+        }
+
+        $record->forceDelete();
+
+        Notification::make()
+            ->title($this->chrome('resources.force_deleted'))
+            ->success()
+            ->send();
+
+        return redirect()->to($resource::getUrl('index'));
+    }
+
     public function getTitle(): string
     {
         return static::$title ?? $this->chrome('resources.edit_title', [

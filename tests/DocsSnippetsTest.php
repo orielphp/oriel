@@ -44,7 +44,12 @@ function snippetSkipTokens(): array
     // is also the first fragment that would have executed and thrown rather than
     // simply not building anything, because a Blueprint closure resolves against
     // the docs page's own imports rather than the harness's.
-    return ['namespace ', 'class ', 'public function', 'protected function', 'public static function', 'protected static ', 'Route::', 'Inertia::', 'Schema::', 'redirect(', '$request', '::query('];
+    // 'private static ' joined in the ADR-0080 session, on exactly the
+    // reasoning above and closing a gap the list had carried since it was
+    // written: a bare method fragment is an app-integration fragment whatever
+    // its visibility, and the list held the public and protected forms while a
+    // private one parsed as a syntax error rather than as a skip.
+    return ['namespace ', 'class ', 'public function', 'protected function', 'public static function', 'protected static ', 'private static ', 'Route::', 'Inertia::', 'Schema::', 'redirect(', '$request', '::query('];
 }
 
 function isExecutableSnippet(string $code): bool

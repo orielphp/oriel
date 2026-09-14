@@ -192,6 +192,22 @@ abstract class Component
     }
 
     /**
+     * The key itself, for a caller that needs to NAME this component rather
+     * than merely know it was keyed (ADR-0080 D1a: a row's reserved
+     * hidden-actions list carries the keys of the actions that row hides).
+     *
+     * Protected rather than public on the ADR-0033 L2 reasoning read the other
+     * way: Table reaches this on an Action because both extend Component and
+     * PHP allows a protected member on a sibling instance under a shared
+     * ancestor, and no caller outside that hierarchy needs it, so widening
+     * would manufacture a public contract nothing asked for.
+     */
+    protected function keyValue(): ?string
+    {
+        return $this->key;
+    }
+
+    /**
      * Whether this component appears on the wire at all (ADR-0017 D3). A
      * component must be both visible and not hidden to serialize; a falsy
      * result omits the component and its entire subtree, evaluated only when

@@ -47,6 +47,10 @@ class Action extends Component
 
     private ?PlaceholderScope $placeholderScope = null;
 
+    private ?Closure $visibleForRecord = null;
+
+    private ?Closure $hiddenForRecord = null;
+
     /**
      * The label is the visible button text and comes first, following Heading
      * and Badge where the make() argument is display content, not a separate
@@ -54,7 +58,13 @@ class Action extends Component
      */
     public static function make(?string $label = null): static
     {
-        $action = self::instantiate();
+        // `static::` rather than `self::`, matching Component::make(). `self::`
+        // resolves the method in THIS class's scope, so a subclass overriding
+        // instantiate() was never dispatched to and its defaults never ran
+        // (found by ADR-0080's presets, which set theirs there so an
+        // application's configureUsing() still wins). No subclass overrode it
+        // before, so this changes no existing behaviour.
+        $action = static::instantiate();
 
         if ($label !== null) {
             $action->label($label);
@@ -208,6 +218,68 @@ class Action extends Component
     public function disabled(bool $condition = true): static
     {
         return $condition ? $this->prop('disabled', true) : $this;
+    }
+
+    /**
+     * PER-RECORD visibility for a row action (ADR-0080 D1), which is a
+     * different question from visible() and deliberately a different setter.
+     *
+     * visible()/hidden() decide whether a component serializes AT ALL, once,
+     * when a parent places it into its children. A row action is serialized
+     * ONCE for the whole table (Table's recordActions prop) and then drawn
+     * against every row, so a condition that varies BY RECORD cannot live
+     * there: by the time rows exist the action node is already built. v5 has
+     * no such split because its action is re-evaluated per row inside a warm
+     * Livewire component; Oriel's answer is to keep the once-only gate and add
+     * a per-row one beside it, whose result rides the row rather than the node.
+     *
+     * The closure is evaluated with the record injected as `record`, once per
+     * row, and its result is collected into the row's reserved hidden-actions
+     * key rather than changing the serialized action.
+     */
+    public function visibleForRecord(Closure $callback): static
+    {
+        $this->visibleForRecord = $callback;
+
+        return $this;
+    }
+
+    /**
+     * The inverse of visibleForRecord(), kept as its own condition for the same
+     * reason hidden() is kept beside visible(): a preset reads better saying
+     * what it hides. v5's own family splits exactly here, with RestoreAction
+     * and ForceDeleteAction using visible() and DeleteAction using hidden().
+     */
+    public function hiddenForRecord(Closure $callback): static
+    {
+        $this->hiddenForRecord = $callback;
+
+        return $this;
+    }
+
+    /**
+     * Whether this action asked any per-record question at all. The table
+     * checks this before it walks rows, so a table whose actions are all
+     * record-blind pays nothing and emits no reserved key.
+     */
+    public function hasRecordVisibility(): bool
+    {
+        return $this->visibleForRecord !== null || $this->hiddenForRecord !== null;
+    }
+
+    /**
+     * Both conditions resolved against one record, mirroring isVisible()'s
+     * shape: visible AND not hidden. An unset condition does not vote.
+     */
+    public function isVisibleForRecord(mixed $record): bool
+    {
+        $bag = ['record' => $record];
+
+        if ($this->visibleForRecord !== null && ! (bool) $this->evaluate($this->visibleForRecord, $bag)) {
+            return false;
+        }
+
+        return ! ($this->hiddenForRecord !== null && (bool) $this->evaluate($this->hiddenForRecord, $bag));
     }
 
     /**

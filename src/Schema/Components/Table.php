@@ -1113,7 +1113,7 @@ final class Table extends Component
             $row[$key] = $column->serializeCell($this->resolveArrayState($record, $key), $record);
         }
 
-        return $this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $record, $rowKey), $record), $record);
+        return $this->withHiddenActions($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $record, $rowKey), $record), $record), $record);
     }
 
     /**
@@ -1146,9 +1146,12 @@ final class Table extends Component
      * checkbox at all, matching v5, whose blade has no `@else` branch for a
      * non-selectable record rather than a disabled input.
      *
-     * The reserved set is now exactly {_key, _url, _selectable, _class}, which
-     * is the ADR-0011 D3 whitelist widened twice more, and the security pin
-     * widens with it each time. `_class` (ADR-0071) is the only one of the four
+     * The reserved set is now exactly {_key, _url, _selectable, _class,
+     * _hiddenActions}, which is the ADR-0011 D3 whitelist widened three times
+     * more, and the security pin widens with it each time. `_hiddenActions`
+     * (ADR-0080) is the only one whose value is a LIST rather than a scalar,
+     * and its members are author-set action keys already proved unique at
+     * declaration. `_class` (ADR-0071) is the only one of the five
      * whose value is author-authored text rather than a key, a url or a
      * boolean; it lands in the row element's `class` attribute through Vue's
      * own binding, which escapes it, so it can carry record-derived content
@@ -1165,6 +1168,58 @@ final class Table extends Component
 
         if (! $this->isRecordSelectable($record)) {
             $row['_selectable'] = false;
+        }
+
+        return $row;
+    }
+
+    /**
+     * Reserves `_hiddenActions` beside the other four (ADR-0080 D1), carrying
+     * the keys of the row actions THIS row hides. The reserved set is now
+     * exactly {_key, _url, _selectable, _class, _hiddenActions}, and the
+     * ADR-0011 D3 whitelist and its security pin widen with it, which is the
+     * fifth time and the same deliberate step each of the previous four took.
+     *
+     * WHY A ROW KEY RATHER THAN A CHANGED NODE. Row actions serialize ONCE for
+     * the whole table, so a per-record condition has nowhere to live on the
+     * action itself. v5 has no such split because it re-evaluates the action
+     * inside a warm Livewire component per row. The row is where the variation
+     * belongs, and `_selectable` is the shipped precedent for exactly this
+     * shape: a per-record predicate whose answer rides the row.
+     *
+     * MINIMISED the way `_selectable` is. Visible is the default, so only a row
+     * that actually hides something spends a wire key, and a table whose
+     * actions ask no per-record question emits none at all. Unlike
+     * `_selectable`'s bare `false`, the value is a LIST, because a row hides
+     * some actions and not others and the renderer has to know which.
+     *
+     * The values are author-set keys (ADR-0080 D1a), which `pushRecordActions()`
+     * has already proved present and unique for every action that varies, so a
+     * key here always names exactly one action. They are keys rather than
+     * labels or positions: a label is translatable and non-unique, and a
+     * position breaks the moment an ActionGroup nests children.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function withHiddenActions(array $row, mixed $record): array
+    {
+        $hidden = [];
+
+        foreach ($this->recordActions as $action) {
+            if (! $action->hasRecordVisibility() || $action->isVisibleForRecord($record)) {
+                continue;
+            }
+
+            $key = $action->keyValue();
+
+            if ($key !== null) {
+                $hidden[] = $key;
+            }
+        }
+
+        if ($hidden !== []) {
+            $row['_hiddenActions'] = $hidden;
         }
 
         return $row;
@@ -1473,7 +1528,7 @@ final class Table extends Component
             $row[$key] = $column->serializeCell($this->resolveRecordState($model, $key), $model);
         }
 
-        return $this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $model, $rowKey), $model), $model);
+        return $this->withHiddenActions($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $model, $rowKey), $model), $model), $model);
     }
 
     /**

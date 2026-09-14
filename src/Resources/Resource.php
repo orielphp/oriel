@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Resources;
 
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Scope;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -309,6 +311,25 @@ abstract class Resource
                 Route::post('/{record}/edit/'.Page::REACTIVE_SEGMENT, $pages['edit'])->defaults('resource', $resource);
                 Route::put('/{record}', [$pages['edit'], 'update'])->name("{$slug}.update")->defaults('resource', $resource);
                 Route::delete('/{record}', [$pages['edit'], 'destroy'])->name("{$slug}.destroy")->defaults('resource', $resource);
+
+                // The soft-delete family's two endpoints (ADR-0080). They ride
+                // the edit page beside destroy() because they are the same kind
+                // of thing: a mutation on one already-resolved record with no
+                // page of its own.
+                //
+                // Registered UNCONDITIONALLY, not gated on the model soft
+                // deleting. A route that exists and 404s on an unopenable
+                // record is the same observable behaviour as one that was never
+                // registered, and gating would mean reading the model's traits
+                // at route-registration time to decide the URL map, which makes
+                // a boot-time question out of a runtime one. The handlers
+                // refuse loudly instead.
+                //
+                // Their PATHS are literal segments under {record}, so neither
+                // can be swallowed by the bare-{record} view route below, which
+                // is why they sit here rather than after it.
+                Route::put('/{record}/restore', [$pages['edit'], 'restore'])->name("{$slug}.restore")->defaults('resource', $resource);
+                Route::delete('/{record}/force', [$pages['edit'], 'forceDestroy'])->name("{$slug}.forceDelete")->defaults('resource', $resource);
             }
 
             // Registered LAST, deliberately (ADR-0036 E4). Its path is a bare
@@ -347,14 +368,72 @@ abstract class Resource
     }
 
     /**
+     * The query a {record} route parameter is resolved against (ADR-0080 D2),
+     * separate from the table's own query and overridable on its own.
+     *
+     * This is v5's `getRecordRouteBindingEloquentQuery()`, ported with its name
+     * shortened to Oriel's house style. The separation is v5's own and it is
+     * the point: a table narrows what a reader BROWSES, and record binding
+     * answers what a reader may OPEN, and the two are different questions.
+     * Before this seam existed the answer was inlined in `resolveRecord()`
+     * below, so an author who wanted to change it had to reimplement the
+     * `findOrFail` and its 404 semantics rather than compose onto them.
+     *
+     * SOFT DELETES ARE THE MOTIVATING OVERRIDE and they are OPT-IN, which is
+     * also v5's choice rather than a simplification of it: v5 generates exactly
+     * this override for `make:resource --soft-deletes`
+     * (`ResourceClassGenerator.php:357-368` at v5.8.1) and leaves it off
+     * otherwise. Opting in is one line:
+     *
+     *     protected static function recordRouteBindingWithoutScopes(): array
+     *     {
+     *         return [SoftDeletingScope::class];
+     *     }
+     *
+     * Without it a trashed record 404s on view, edit, restore and force delete
+     * alike, because Laravel's own `SoftDeletingScope` is on the query before
+     * anything here runs. That is a defensible default — a deleted record is
+     * gone unless you say otherwise — and making it automatic would silently
+     * widen what every existing resource exposes by URL the day its model
+     * gained the trait.
+     *
+     * The override point is a SCOPE LIST rather than a query, which is where
+     * this departs from v5's shape, and the reason is recorded in full on
+     * `RelationManager::recordRouteBindingWithoutScopes()`: the sibling seam has
+     * a `Relation` on one of its two paths, a Builder-typed seam silently drops
+     * pivot columns there, and one shape across both classes beat two. v5's own
+     * generated override is a scope removal and nothing else, so the narrowing
+     * gives up no expressiveness anyone is using.
+     *
+     * @return Builder<covariant Model>
+     */
+    protected static function recordRouteBindingQuery(): Builder
+    {
+        return static::getModel()::query()
+            ->withoutGlobalScopes(static::recordRouteBindingWithoutScopes());
+    }
+
+    /**
+     * Global scopes to drop when resolving a {record} route parameter
+     * (ADR-0080 D2). See `recordRouteBindingQuery()` above.
+     *
+     * @return list<class-string<Scope<covariant Model>>>
+     */
+    protected static function recordRouteBindingWithoutScopes(): array
+    {
+        return [];
+    }
+
+    /**
      * Resolves the {record} route parameter (ADR-0029 R2, closing the
      * ADR-0021 record-binding gap). findOrFail gives the same observable
-     * 404 as implicit binding. Override for a custom key column, a scoped
-     * query, or soft-delete resolution.
+     * 404 as implicit binding. Override `recordRouteBindingQuery()` above for a
+     * scoped query or soft-delete resolution; override this for a custom key
+     * column.
      */
     public static function resolveRecord(int|string $key): Model
     {
-        return static::getModel()::query()->findOrFail($key);
+        return static::recordRouteBindingQuery()->findOrFail($key);
     }
 
     /**

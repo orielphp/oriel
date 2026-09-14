@@ -228,6 +228,7 @@ trait HasRecordActions
     {
         foreach (array_values($actions) as $action) {
             $this->assertOnlyKeyPlaceholder($action);
+            $this->assertRecordVisibilityIsAddressable($action);
             $action->placeholderScope(PlaceholderScope::Row);
 
             if ($this->modifyUngroupedRecordActionsUsing !== null && ! $action instanceof ActionGroup) {
@@ -244,6 +245,46 @@ trait HasRecordActions
         }
 
         return $this;
+    }
+
+    /**
+     * A row action that varies BY RECORD has to be nameable, because the way it
+     * varies is a key on the row rather than a change to the node (ADR-0080
+     * D1/D1a). An unkeyed one would be unaddressable, so this refuses at
+     * declaration rather than emitting a hidden list nothing can match.
+     *
+     * The uniqueness half is the same guarantee from the other side: two row
+     * actions sharing a key would make the list ambiguous, and the renderer
+     * would hide both when the author meant one. Checked against the actions
+     * already pushed, so it holds across recordActions() and every later
+     * pushRecordActions() alike.
+     *
+     * Only actions that ask a per-record question are constrained. A key stays
+     * optional everywhere else, exactly as it was.
+     */
+    private function assertRecordVisibilityIsAddressable(Action|ActionGroup $action): void
+    {
+        if (! $action->hasRecordVisibility()) {
+            return;
+        }
+
+        $key = $action->keyValue();
+
+        if ($key === null) {
+            throw new InvalidArgumentException(sprintf(
+                'A row action that varies by record must carry key(), because a row names the actions it hides rather than changing the action itself. Give the %s a key().',
+                $action instanceof ActionGroup ? 'group' : 'action',
+            ));
+        }
+
+        foreach ($this->recordActions as $existing) {
+            if ($existing->keyValue() === $key) {
+                throw new InvalidArgumentException(sprintf(
+                    'Two row actions share the key "%s", so a row could not say which of them it hides. Row action keys must be unique within a table.',
+                    $key,
+                ));
+            }
+        }
     }
 
     /**
