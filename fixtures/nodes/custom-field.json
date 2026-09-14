@@ -1,0 +1,14 @@
+{
+    "type": "acme:address",
+    "props": {
+        "name": "address",
+        "label": "Postal address",
+        "helperText": "We only use this for delivery.",
+        "default": {
+            "street": "1 Main Street",
+            "city": "Colombo",
+            "postcode": "00100",
+            "country": "LK"
+        }
+    }
+}

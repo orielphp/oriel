@@ -33,6 +33,7 @@ use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
 use Oriel\Oriel\Schema\Components\Fields\Country;
 use Oriel\Oriel\Schema\Components\Fields\Currency;
+use Oriel\Oriel\Schema\Components\Fields\CustomField;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
@@ -101,6 +102,31 @@ use Oriel\Oriel\Schema\Support\Countries;
 use Oriel\Oriel\Tests\Fixtures\FixtureProject;
 use Oriel\Oriel\Tests\Fixtures\FixtureTask;
 use Phiki\Grammar\Grammar;
+
+/**
+ * The concrete application field behind `nodes/custom-field.json`.
+ *
+ * It lives here rather than in `src/` because ADR-0079 D1 ships no one-off
+ * holder for fields the way ADR-0077 ships `Custom` for display nodes: a field
+ * type that appears once still needs a registered Vue component, which is the
+ * expensive half, so the subclass is the only authoring surface and a fixture
+ * needs a subclass to be written by.
+ */
+final class ParityAuthoredAddress extends CustomField
+{
+    /**
+     * @param  array<string, mixed>|Closure  $default
+     */
+    public function default(array|Closure $default): static
+    {
+        return $this->propUnlessResolved('default', $default, []);
+    }
+
+    protected function nodeType(): string
+    {
+        return 'acme:address';
+    }
+}
 
 /**
  * One builder per fixture, keyed by path relative to fixtures/.
@@ -792,6 +818,21 @@ function fixtureBuilders(): array
             ->prop('value', '$1,240')
             ->prop('trend', ['direction' => 'up', 'percentage' => 12])
             ->schema([Text::make('Compared with last month')]),
+        // ADR-0079: the FIELD half of the same hatch, and the shape chosen is
+        // the object-valued leaf rather than a scalar one, because the scalar
+        // case is indistinguishable from a core field's node and would pin
+        // nothing this file does not already pin. One name, a structured
+        // value, and the core field props beside it: that is the whole
+        // contract the authoring docs promise an application.
+        'nodes/custom-field.json' => fn (): Component => ParityAuthoredAddress::make('address')
+            ->label('Postal address')
+            ->helperText('We only use this for delivery.')
+            ->default([
+                'street' => '1 Main Street',
+                'city' => 'Colombo',
+                'postcode' => '00100',
+                'country' => 'LK',
+            ]),
         'nodes/currency.json' => fn (): Component => Currency::make('amount')
             ->label('Amount')
             ->currency('NZD')
