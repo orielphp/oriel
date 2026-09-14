@@ -14,6 +14,13 @@ return [
     'actions' => 'Actions',
     'boolean_true' => 'Yes',
     'boolean_false' => 'No',
+    // The trashed filter's four strings (ADR-0080), word for word from v5's
+    // own `filament-tables::table.filters.trashed` block at v5.8.1, because a
+    // reader porting a screen should not have to notice a rewording.
+    'trashed_label' => 'Deleted records',
+    'trashed_with' => 'With deleted records',
+    'trashed_only' => 'Only deleted records',
+    'trashed_without' => 'Without deleted records',
     'saved_views' => 'Views',
     'saved_views_save' => 'Save current view',
     'saved_views_save_heading' => 'Save this view',

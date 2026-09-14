@@ -76,7 +76,7 @@ final class ActionGroup extends Component
      */
     public static function make(array $actions = []): static
     {
-        $group = self::instantiate();
+        $group = self::instantiate(); // self:: is correct here: the class is final, so there is no override to dispatch to
         $group->schema($actions);
         $group->configure();
 
@@ -301,6 +301,48 @@ final class ActionGroup extends Component
     {
         foreach ($this->actions as $action) {
             if ($action->isVisible()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether anything in this group, at any depth, asks a per-record question
+     * (ADR-0080 D1). Depth is unbounded (ADR-0050 D3a), so this recurses for
+     * the same reason the visibility collapse above does.
+     */
+    public function hasRecordVisibility(): bool
+    {
+        foreach ($this->actions as $action) {
+            if ($action->hasRecordVisibility()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The per-record twin of the all-hidden collapse above, and the reason it
+     * exists is the same defect one level down: a group whose every child is
+     * hidden FOR THIS ROW would otherwise draw a live dropdown trigger opening
+     * onto an empty menu. Deciding it here means the renderer never has to,
+     * because the group's own key rides the row's hidden list exactly as a
+     * bare action's would.
+     *
+     * A group that asks no per-record question at all is visible for every
+     * record, which keeps a record-blind table free of reserved keys.
+     */
+    public function isVisibleForRecord(mixed $record): bool
+    {
+        if (! $this->hasRecordVisibility()) {
+            return true;
+        }
+
+        foreach ($this->actions as $action) {
+            if ($action->isVisible() && $action->isVisibleForRecord($record)) {
                 return true;
             }
         }

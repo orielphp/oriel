@@ -8,7 +8,9 @@ Written 2026-08-18 against 242 rows (the hidden()/visible() column row was filed
 
 **Re-derived once more on 2026-09-07, after ADR-0077 closed the `View` trio permanently and filed the mechanism its closure points at, and ONE row was ADDED: the total goes 251 to 252 and `oriel-only` 23 to 24, with every other count unchanged.** The three trio rows keep `rejected` and move no count, which is the honest outcome for a bundle whose product is a REFUSAL: what changed is that their reason stops being a deferred sizing ("the belt design IS the work, and it is unsized") and becomes a closure, argued from a threat model and four measurements rather than from a size. The new row is `Application-owned node types`, and it is a new row rather than a status change for the reason the last four `oriel-only` rows used, verified at v5.7.8 (`c75e0a9`) rather than inherited: v5 has no name-to-class registration seam for the View family at all, so there is no counterpart to move. It is the fifth consecutive bundle whose rows are consumer-sourced rather than read off Filament's table of contents, and it was invisible to every count in this document for a sharper reason than the others: the capability EXISTS and SHIPS, and was countable only as the reason another row is `rejected`. That is the 2026-08-17 coverage sweep's blind spot in its purest form. Both sides of this move were measured with `dev/ParityParser.php` before and after the edit, and the dashboard's own summary line reports 252 inventory rows with `achievable` and `constrained` unchanged at 39 and 18.
 
-_253 rows: 140 full, 29 partial, 35 missing, 24 rejected, 25 oriel-only._
+**Re-derived once more on 2026-09-14, after ADR-0080 shipped the soft-delete cluster, and FOUR rows moved in three directions with none added: the total is unchanged at 253, `full` goes 140 to 142, `missing` 35 to 33, `rejected` 24 to 23 and `partial` 29 to 30.** Two rows reach `full` from `missing` (the soft-delete action family and soft-delete resource support, which each said in their own cell that they pair and "together they are the feature", so moving one without the other would have been dishonest). One reaches `partial` from `rejected`, and it is the second rejection to be resolved rather than reversed: the automatic success/failure notification stays the application's to send, and what shipped is the ARITHMETIC that tells a half-done bulk run from a whole one, which `docs/06-actions.md` had been teaching in prose since ADR-0072. `partial` rather than `full` because the application still invokes it. And one row was ANNOTATED without moving, `Filter query seams`, whose `excludeWhenResolvingRecord()` half is now refused as correctly absent while `baseQuery()`'s general case keeps it `missing`. **The correction worth reading from this session is about this document rather than about the feature, and it is the seventh rotted cross-reference the inventory has produced**: the automatic-notification row's closing sentence names "the `rejected` `reportBulkProcessingFailure()` re-offer row", and no such row exists — the term appears exactly twice in `filament-parity.md`, both times as an item inside a larger row (positive control: 32 rejected status cells, so the search reached rejected rows). The consequence was live rather than cosmetic, because the election had priced this bundle as "dissolving half the rejection re-offer's backlog" on the assumption that those items were rows that could move. Both sides of this move were measured with `dev/ParityParser.php` before and after the edit. Filament claims for it are grounded at v5.8.1 (`2a8d99a`), re-confirmed current stable on 2026-09-14 rather than inherited.
+
+_253 rows: 142 full, 30 partial, 33 missing, 23 rejected, 25 oriel-only._
 
 ## How to read the numbers
 
@@ -22,7 +24,7 @@ _253 rows: 140 full, 29 partial, 35 missing, 24 rejected, 25 oriel-only._
 
 **The change this document has to report is in a table it does not count, and one of its own sentences was wrong about that table twice over.** The "Technically constrained by SDUI" table went from 17 rows to 10, because seven rows carried `yes` plus a constraint cell reading SHIPPED and that table's own rule is that a row LEAVES when its constraint dissolves. It now holds ZERO `yes` rows, 5 `partial` and 5 `rejected`. So the 2026-09-07 entry above, which reports "`achievable` and `constrained` unchanged at 39 and 18", was already wrong when written (the parser said 17) and is wrong by seven more now; `achievable` is unchanged at 39. That is the SIXTH rotted summary line this document has recorded, and it is the first about a count this page never guarded: `tests/ParitySummaryTest.php` checks the per-domain `_N rows_` lines against the parsed inventory and reads nothing from the two roadmap tables, so a hand-typed number about them has no arithmetic behind it. Both figures here were measured with `dev/ParityParser.php` rather than typed.
 
-`full` and `oriel-only` are coverage (164 rows, 65%). `partial` and `missing` are pre 1.0 work, because the bar the maintainer holds for 1.0 is feature completeness against Filament v5 rather than a defensible subset. `rejected` is different in kind: 24 decisions NOT to build, each stating its reason in its own row, and they are not 1.0 debt.
+`full` and `oriel-only` are coverage (167 rows, 66%). `partial` and `missing` are pre 1.0 work, because the bar the maintainer holds for 1.0 is feature completeness against Filament v5 rather than a defensible subset. `rejected` is different in kind: 23 decisions NOT to build, each stating its reason in its own row, and they are not 1.0 debt.
 
 A `rejected` row is a decision, not a wall. Which of those decisions are revisitable, and which rest on a seam that is genuinely Filament's rather than Oriel's, is the subject of [the rejection re-examination](parity-reexamination.md).
 
@@ -72,7 +74,7 @@ _20 rows: 16 full, 1 partial, 0 missing, 2 rejected, 1 oriel-only._
 
 ## Actions and modals
 
-_25 rows: 14 full, 1 partial, 7 missing, 2 rejected, 1 oriel-only._
+_25 rows: 15 full, 2 partial, 6 missing, 1 rejected, 1 oriel-only._
 
 **Whole.** The common path is near drop in. Closures become POST endpoints and prefill a GET round trip; slideOver, modal content as schema, extra footer actions, `Action::steps()`, the effects channel, and prefill in both its literal and fetching modes.
 
@@ -112,7 +114,7 @@ _17 rows: 10 full, 0 partial, 2 missing, 1 rejected, 4 oriel-only._
 
 ## Pages and panels
 
-_26 rows: 8 full, 5 partial, 3 missing, 6 rejected, 4 oriel-only._
+_26 rows: 9 full, 5 partial, 2 missing, 6 rejected, 4 oriel-only._
 
 **Whole.** The Page primitive, Resources building List/Create/View/Edit from one class, RelationManagers with pivot data and the associate family, global search as a manifest plus a controller, widgets as two node types over composition, and per region partial reloads, which since 2026-08-24 can also be deferred off the first paint on either of two triggers. Global search chrome reached `full` on 2026-08-27 when ADR-0071 added the field's shortcut hint.
 

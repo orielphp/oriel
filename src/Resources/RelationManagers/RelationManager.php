@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Eloquent\Scope;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -498,10 +499,46 @@ abstract class RelationManager
                     static::qualifiedPivotColumn($relation, static::pivotKeyName($relation)),
                     $key,
                 )
+                ->withoutGlobalScopes(static::recordRouteBindingWithoutScopes())
                 ->firstOrFail();
         }
 
-        return $relation->findOrFail($key);
+        return $relation
+            ->withoutGlobalScopes(static::recordRouteBindingWithoutScopes())
+            ->findOrFail($key);
+    }
+
+    /**
+     * Global scopes to drop when resolving one child {record} (ADR-0080 D2),
+     * the RelationManager's half of the seam `Resource` gained at the same
+     * time. Empty by default; a manager whose related model soft-deletes
+     * returns `[SoftDeletingScope::class]` so a trashed child can be opened,
+     * restored and force deleted rather than 404ing.
+     *
+     * WHY A SCOPE LIST HERE AND NOT A QUERY, which is what `Resource` takes and
+     * what v5's `getRecordRouteBindingEloquentQuery()` is. It was a query first
+     * and the tests caught it: `resolveRecord()` has TWO query paths, a
+     * pivot-keyed `firstOrFail()` under the allowDuplicates regime and a
+     * relation `findOrFail()` otherwise, and the second one is a `Relation`
+     * rather than a `Builder`. Reaching through it with `getQuery()` to satisfy
+     * a Builder-typed seam silently drops the pivot-column selection
+     * `BelongsToMany::find()` adds, which reddened two relation-manager tests
+     * on pivot attributes that had simply stopped arriving. A scope list has no
+     * such hazard: both a `Builder` and a `Relation` forward
+     * `withoutGlobalScopes()` and neither loses anything by it.
+     *
+     * The narrowing costs nothing real. v5's own generated override is exactly
+     * `->withoutGlobalScopes([SoftDeletingScope::class])`, so a scope list
+     * expresses the whole of what this seam is for, and it cannot be used to
+     * widen resolution past the parent — which the security boundary documented
+     * on `resolveRecord()` above depends on and a query-returning override
+     * could quietly break.
+     *
+     * @return list<class-string<Scope<covariant Model>>>
+     */
+    protected static function recordRouteBindingWithoutScopes(): array
+    {
+        return [];
     }
 
     /**

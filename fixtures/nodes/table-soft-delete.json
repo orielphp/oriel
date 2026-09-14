@@ -1,0 +1,150 @@
+{
+    "type": "table",
+    "props": {
+        "id": "members",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name"
+            },
+            {
+                "key": "role",
+                "label": "Role"
+            }
+        ],
+        "filters": [
+            {
+                "name": "trashed",
+                "label": "Deleted records",
+                "type": "ternary",
+                "trueLabel": "With deleted records",
+                "falseLabel": "Only deleted records",
+                "placeholder": "Without deleted records"
+            }
+        ],
+        "recordActions": [
+            {
+                "type": "action",
+                "key": "restore",
+                "props": {
+                    "label": "Restore",
+                    "method": "put",
+                    "color": "gray",
+                    "action": "/members/{key}/restore",
+                    "modal": {
+                        "heading": "Are you sure?",
+                        "submitLabel": "Confirm",
+                        "cancelLabel": "Cancel"
+                    },
+                    "confirm": true
+                }
+            },
+            {
+                "type": "action",
+                "key": "forceDelete",
+                "props": {
+                    "label": "Force delete",
+                    "method": "delete",
+                    "color": "danger",
+                    "action": "/members/{key}/force",
+                    "modal": {
+                        "heading": "Are you sure?",
+                        "submitLabel": "Confirm",
+                        "cancelLabel": "Cancel"
+                    },
+                    "confirm": true
+                }
+            },
+            {
+                "type": "action",
+                "key": "delete",
+                "props": {
+                    "label": "Delete",
+                    "method": "delete",
+                    "color": "danger",
+                    "action": "/members/{key}",
+                    "modal": {
+                        "heading": "Are you sure?",
+                        "submitLabel": "Confirm",
+                        "cancelLabel": "Cancel"
+                    },
+                    "confirm": true
+                }
+            }
+        ],
+        "toolbarActions": [
+            {
+                "type": "bulk-action",
+                "key": "restoreBulk",
+                "props": {
+                    "label": "Restore selected",
+                    "method": "put",
+                    "color": "gray",
+                    "action": "/members/bulk-restore",
+                    "modal": {
+                        "heading": "Are you sure?",
+                        "submitLabel": "Confirm",
+                        "cancelLabel": "Cancel"
+                    },
+                    "confirm": true
+                }
+            }
+        ],
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Ada Lovelace",
+                "role": "Owner",
+                "_hiddenActions": [
+                    "restore",
+                    "forceDelete"
+                ]
+            },
+            {
+                "_key": "2",
+                "name": "Grace Hopper",
+                "role": "Editor",
+                "_hiddenActions": [
+                    "delete"
+                ]
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 2,
+            "lastPage": 1,
+            "pageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "perPageAll": "All",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "filters": "Filters",
+            "filterAny": "Any",
+            "filtersReset": "Reset filters",
+            "clearFilters": "Clear filters",
+            "removeFilter": "Remove :label filter",
+            "filtersApply": "Apply",
+            "filteredEmptyHeading": "No records match",
+            "filteredEmptyDescription": "No records match your search or filters. Reset them to see every record.",
+            "filteredEmptyReset": "Reset",
+            "actions": "Actions",
+            "selectedCount": ":count selected",
+            "clearSelection": "Clear selection",
+            "selectRow": "Select row",
+            "selectPage": "Select all on this page",
+            "bulkActions": "Bulk actions",
+            "selectAllMatching": "Select all :total",
+            "allSelected": "All :total selected"
+        }
+    }
+}
