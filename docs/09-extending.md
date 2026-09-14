@@ -207,6 +207,95 @@ final class StatCard extends CustomComponent
 
 Reach for `Custom` when the type is a one-off and for `CustomComponent` when it earns the setters. Both refuse a type that carries no vendor namespace, and both refuse a prop value that could not survive the wire.
 
+### Writing a field in PHP
+
+The two classes above write a node that renders. A FIELD does more: it carries a name, it composes validation rules, and it enters the set a save is allowed to write. Extend `CustomField` for that, and declare the type exactly as you would on a display node:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\CustomField;
+
+final class Rating extends CustomField
+{
+    public function max(int $max): static
+    {
+        return $this->prop('max', $max);
+    }
+
+    public function default(int|Closure $default): static
+    {
+        return $this->propUnlessResolved('default', $default, 0);
+    }
+
+    protected function nodeType(): string
+    {
+        return 'acme:rating';
+    }
+}
+```
+
+`Rating::make('score')->label('Score')->max(5)` is the whole call. The name comes first, as it does on every core field, and a nameless field is refused at construction. Everything else a field carries is inherited and needs no declaration: `label()`, `helperText()`, `disabled()`, `required()`, `rules()`, `validationAttribute()`, `dehydrated()`, `live()`, `savesOnChange()`, and `afterStateUpdated()`.
+
+Use `CustomField` rather than extending `Field` directly. `Field` is not sealed, so extending it works in the sense that it produces a node, but nothing then checks the type your class returns, and a field returning `text-input` replaces the core one silently. `CustomField` puts the same namespace guard on your field that `CustomComponent` puts on a display node.
+
+Register the Vue half the way you register any component, and call `useOrielField()` inside it (see [Registering a custom field](#registering-a-custom-field) above). Give it a `fieldDefault` resolver too, and have that resolver read the node:
+
+```ts
+const registry = createDefaultRegistry({
+    'acme:rating': {
+        component: Rating,
+        fieldDefault: (node) => (node.props?.default as number | undefined) ?? 0,
+    },
+});
+```
+
+A resolver that ignores its argument and returns a constant seeds that constant over whatever the server sent, so the `default()` you set in PHP silently disappears. Every core field's resolver reads the node for this reason.
+
+Validation is where the field earns its name. Your field's own `rules()` compose into the form's walk under that name, and your `FormRequest` still wins, exactly as it does for a core field:
+
+```php
+public function rules(): array
+{
+    return [
+        'score' => ['required', 'integer', 'between:1,5'],
+    ];
+}
+```
+
+#### Fields that hold a structured value
+
+A field may hold one object rather than one scalar. That is still a single field with a single name, the way `KeyValue` is: the whole object travels under the field's name, and Laravel reports a failure inside it under a dotted child key (`address.postcode`), which the renderer aggregates under the one field so `errors` from `useOrielField()` carries both.
+
+```php
+final class Address extends CustomField
+{
+    /** @param array<string, string>|Closure $default */
+    public function default(array|Closure $default): static
+    {
+        return $this->propUnlessResolved('default', $default, []);
+    }
+
+    protected function nodeType(): string
+    {
+        return 'acme:address';
+    }
+}
+```
+
+Key the rules on the field's own name and on its parts together, and both kinds of failure reach it:
+
+```php
+public function rules(): array
+{
+    return [
+        'address' => ['array'],
+        'address.street' => ['nullable', 'string', 'max:120'],
+        'address.postcode' => ['nullable', 'string', 'max:10'],
+    ];
+}
+```
+
+What this does NOT cover is a field holding a variable-length list of items the reader adds and removes, the way `Repeater` and `Builder` do. Those own every value beneath themselves and carry index-stable error routing and per-row schema expansion; that machinery is not open to an application today. If you need a list, put a core `Repeater` in your schema and use your own field inside its item.
+
 ### Knowing what a prop promises
 
 A prop arrives verbatim. Whatever you set is what your component receives, including a `null`, a `false`, and an empty string you set on purpose, because Oriel cannot know which of your props carry a default worth omitting. Two behaviours ride on top and both are shared with every core component: a `Closure` prop is called during serialisation and its return value is what travels, and the `props` key is left off the node entirely when you set none at all.
