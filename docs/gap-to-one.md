@@ -35,17 +35,17 @@ A `partial` row is half built, so the bin applies to what remains, and the membe
 
 ## The tiering, and why it is honest rather than uniform
 
-**ANCHOR rows** — anything reading M or larger, plus anything that could lead a bundle at any size — carry a fresh-clone v5 citation, the Oriel seam the work attaches to, and a named falsifier: the single cheapest observation that would prove the size wrong. **35 rows are anchors.**
+**ANCHOR rows** — anything reading M or larger, plus anything that could lead a bundle at any size — carry a fresh-clone v5 citation, the Oriel seam the work attaches to, and a named falsifier: the single cheapest observation that would prove the size wrong. **36 rows are anchors.**
 
-**TAIL rows** — XS and S that cannot lead a bundle — are triage-sized and flagged. **27 rows are tail.** A triage size is honest where a fake-precise one is not, and the standing method re-derives every size at slate-prep anyway, so a flagged triage size costs an election nothing it was not already going to spend. What it buys is that no row reaches an election with no number at all, which is the state 57 of these 62 were in this morning.
+**TAIL rows** — XS and S that cannot lead a bundle — are triage-sized and flagged. **26 rows are tail.** A triage size is honest where a fake-precise one is not, and the standing method re-derives every size at slate-prep anyway, so a flagged triage size costs an election nothing it was not already going to spend. What it buys is that no row reaches an election with no number at all, which is the state 57 of these 62 were in this morning.
 
 The guard enforces the asymmetry: a BUILD or REFUSE-CANDIDATE anchor may not carry `—`. A DECIDE row may, at either tier, because its size is what its checkpoint decides — three do, and writing a number on any of them would be inventing the verdict.
 
 ## What the read found, before the rows
 
-**45 BUILD, 10 REFUSE-CANDIDATE, 7 DECIDE.** 35 anchors, 27 tail. The size distribution is 9 XS, 18 S, 8 S-M, 14 M, 4 M-L, 6 L, and 3 deliberately unsized.
+**45 BUILD, 10 REFUSE-CANDIDATE, 7 DECIDE.** 36 anchors, 26 tail. The size distribution is 9 XS, 17 S, 9 S-M, 14 M, 4 M-L, 6 L, and 3 deliberately unsized.
 
-**The risk the election named did not land.** The twelfth election sized this read at M with real risk of L, and said the risk was "entirely a question of how many of the 57 are ActionGroup-shaped rather than ToggleButtons-shaped". Measured: **27 of the 62 are XS or S**, and only 6 are L. The gap is broader than it is deep, and most of its breadth rides mechanisms Oriel has already built and can point at.
+**The risk the election named did not land.** The twelfth election sized this read at M with real risk of L, and said the risk was "entirely a question of how many of the 57 are ActionGroup-shaped rather than ToggleButtons-shaped". Measured: **26 of the 62 are XS or S**, and only 6 are L. The gap is broader than it is deep, and most of its breadth rides mechanisms Oriel has already built and can point at.
 
 **Ten rows want a refusal rather than a build, and that is the single largest cheap move on this board.** Taking the refusal slate in one election would resolve 10 of 62 rows for almost no code — several of them need only a status cell and a documentation line, because the argument is already written in an ADR. It does not make Oriel more complete; it makes the remaining distance TRUE, which is what a release bar of "feature completeness" needs before it can be met.
 
@@ -228,7 +228,7 @@ The feature cell is verbatim from [the inventory](filament-parity.md), which is 
 
 | Row | Bin | Size | Tier | What the size rests on |
 | --- | --- | --- | --- | --- |
-| Bulk selection and processing limits | BUILD | S | TAIL | S, DOWN from the cell's S/M, because selectGroupsOnly() is view chrome over a control Oriel already ships. Measured, v5's selectGroupsOnly() does exactly one thing: suppress the per-row checkboxes and the select-all checkbox in the view (/tmp/filament-v581/packages/tables/resources/views/… |
+| Bulk selection and processing limits | BUILD | S-M | ANCHOR | S-M, and the read’s own S was REFUTED by its verify pass. The read measured `selectGroupsOnly()` on v5’s ARRAY-DATA branch (`tables/src/Concerns/HasBulkActions.php:140-171`, guarded by `if (! hasQuery())`) and called it view chrome. The DEFAULT Eloquent branch is `:173-206`: it scopes the filtered query by the group and plucks every matching key ACROSS EVERY PAGE. And once the flag hides the per-row checkboxes and the select-all link (`index.blade.php:819`), the group checkbox is the only selection control left. Oriel’s group checkbox is PAGE SCOPED and its own source says so (`../oriel-vue3/src/components/OrielTable.vue:868-872`), so shipping the flag on it would silently narrow v5. The board’s coupling to the across-all-pages group selection ADR-0058 filed at S/M is correct. |
 
 **Residues.** The members that keep each `partial` row partial.
 
