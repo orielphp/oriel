@@ -80,9 +80,9 @@ _25 rows: 15 full, 2 partial, 6 missing, 1 rejected, 1 oriel-only._
 
 **Whole.** The common path is near drop in. Closures become POST endpoints and prefill a GET round trip; slideOver, modal content as schema, extra footer actions, `Action::steps()`, the effects channel, and prefill in both its literal and fetching modes.
 
-**Gap.** The single `partial` is the structural one, the modal form's stateless POST transport. Absent: ReplicateAction, the soft delete family, Import/Export, trigger chrome, the modal chrome tail, ActionGroup dropdown chrome, and `Actions::make()` as a schema node.
+**Gap.** Two `partial` rows. One is the structural one, the modal form's stateless POST transport; the other is the automatic success/failure notification, which reached `partial` from `rejected` on 2026-09-14 (ADR-0080). Absent: ReplicateAction, Import/Export, trigger chrome, the modal chrome tail, ActionGroup dropdown chrome, and `Actions::make()` as a schema node. CORRECTED 2026-09-15 by the 1.0 gap read, which reads this list rather than the counts beside it: this sentence claimed ONE `partial` against a count line saying two, and its absent list still named the soft delete family, which ADR-0080 moved to `full` the day before while correctly updating every count on this page.
 
-**Refused.** Action lifecycle hooks, and automatic success or failure notifications.
+**Refused.** Action lifecycle hooks, and that is the whole cluster: one row, matching the count line. CORRECTED 2026-09-15, same cause as the Gap sentence above — automatic success or failure notifications stopped being `rejected` on 2026-09-14.
 
 ## Forms: fields
 
@@ -110,7 +110,7 @@ _17 rows: 11 full, 0 partial, 1 missing, 1 rejected, 4 oriel-only._
 
 **Whole.** Seven entry types built over display concerns SHARED with table columns rather than duplicated, an explicit record container that works on any Page, server side code highlighting, and the no leak wire property. Zero `partial` rows.
 
-**Gap.** The `inlineLabel()` cascade, and extra content injection.
+**Gap.** The `inlineLabel()` cascade. CORRECTED 2026-09-15: extra content injection reached `full` on 2026-09-15 (ADR-0081), and **this sentence was stale against a dated entry in this same file written the same day**, which is the sharpest form the failure takes.
 
 **Refused.** ViewEntry.
 
@@ -120,7 +120,7 @@ _26 rows: 9 full, 5 partial, 2 missing, 6 rejected, 4 oriel-only._
 
 **Whole.** The Page primitive, Resources building List/Create/View/Edit from one class, RelationManagers with pivot data and the associate family, global search as a manifest plus a controller, widgets as two node types over composition, and per region partial reloads, which since 2026-08-24 can also be deferred off the first paint on either of two triggers. Global search chrome reached `full` on 2026-08-27 when ADR-0071 added the field's shortcut hint.
 
-**Gap.** Resources, the view page and RelationManagers are `partial`, and widget lazy loading joined them there rather than being closed outright: its lazy half shipped as deferred regions and its chart chrome half (`collapsible()`, the chart empty state, and custom Chart.js plugin registration) did not. Global search result actions joined them on 2026-09-08 (ADR-0078) by leaving the refusal cluster rather than by leaving `missing`: 14 of Filament's 22 link props port, six are refused member by member, two are structurally absent, and three size members land one step narrower than v5's because Oriel's shared size vocabulary carries four cases where v5's carries five. Absent: nested resources, resource page widgets, and soft delete resource support.
+**Gap.** Resources, the view page and RelationManagers are `partial`, and widget lazy loading joined them there rather than being closed outright: its lazy half shipped as deferred regions and its chart chrome half (`collapsible()`, the chart empty state, and custom Chart.js plugin registration) did not. Global search result actions joined them on 2026-09-08 (ADR-0078) by leaving the refusal cluster rather than by leaving `missing`: 14 of Filament's 22 link props port, six are refused member by member, two are structurally absent, and three size members land one step narrower than v5's because Oriel's shared size vocabulary carries four cases where v5's carries five. Absent: nested resources and resource page widgets. CORRECTED 2026-09-15: soft delete resource support reached `full` on 2026-09-14 (ADR-0080).
 
 **Refused.** Still the largest refusal cluster in the document, now six rows: the Panel builder, navigation, the user menu and plugins, multi tenancy, framework owned authorization, and the Blade page escape hatch. Global search result actions left this cluster on 2026-09-08 (ADR-0078), and it is worth naming why, because it is the cluster's first departure: the row was refused on a claim about Filament that was false, then held by a constraint that was ORIEL'S own accessibility structure, and no reading of Filament would ever have surfaced the second reason. The other six are refused on the Panel decision or on the doctrine that an application owns its own shell, neither of which a re-read can move.
 
@@ -134,6 +134,6 @@ _12 rows: 10 full, 0 partial, 0 missing, 2 rejected, 0 oriel-only._
 
 ## Where the work is
 
-By count, the pre 1.0 work concentrates in three places: **Forms: fields** (16 rows of depth plus three absent field types), **Tables: columns** (14 rows, almost all chrome and levers), and **Tables: query** (10 rows). **Pages and panels** looks comparable at 8 rows but reads differently, because 6 of its 25 rows are refusals rather than backlog.
+By count, the pre 1.0 work concentrates in three places: **Forms: fields** (16 gap rows, ten of them depth inside fields that already ship and three of them v5 field types with no counterpart at all), **Tables: columns** (11, almost all chrome and levers), and **Tables: query** (9). **Pages and panels** looks comparable at 7 but reads differently, because 6 of its 26 rows are refusals rather than backlog. CORRECTED 2026-09-15 by the 1.0 gap read, and every number in this paragraph except the first was stale: the three domain figures read 14, 10 and 8 against a board of 11, 9 and 7, and Pages and panels was given 25 rows rather than 26. They were true when written and were never re-derived, which is the same failure this page records six times above and is invisible to `ParitySummaryTest` for the same reason, since it guards the canonical `_N rows: ..._` lines and reads nothing from prose. The Forms phrasing is corrected too rather than only its figure: "16 rows of depth plus three absent field types" reads as 19 and the three are inside the 16. Every figure here was measured with `dev/ParityParser.php`. The full per row map of these 62 is [the 1.0 gap read](gap-to-one.md), whose own guard asserts SET identity against the inventory rather than counts, for exactly the reason this paragraph demonstrates.
 
 Two domains are closed on their own rows: **API idioms** carries no `partial` and no `missing`, and **Notifications** and **Infolists** carry no `partial`.

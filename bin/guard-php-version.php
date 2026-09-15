@@ -29,9 +29,9 @@ $message = <<<'TXT'
 
   Run the tools under PHP 8.5 instead, for example:
 
-      php85 vendor/bin/pint
-      php85 vendor/bin/phpstan analyse --memory-limit=1G
-      php85 vendor/bin/pest -p
+      php8.5 vendor/bin/pint
+      php8.5 vendor/bin/phpstan analyse --memory-limit=1G
+      php8.5 vendor/bin/pest -p
 
   or point this shell's `php` at 8.5 before invoking composer.
 

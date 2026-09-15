@@ -101,6 +101,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Documentation style guide](STYLE.md)
 - [Parity, the short version](parity-summary.md) (a one screen have and missing overview, derived from the inventory below and guarded against drifting from it)
 - [Filament parity and API comparison](filament-parity.md) (`composer parity:html` renders it as a filterable dashboard)
+- [The 1.0 gap read](gap-to-one.md) (every `missing` and `partial` row binned and sized, clustered by mechanism, with a proposed 1.0 sequence; guarded against drifting from the inventory)
 - [The rejection re-examination](parity-reexamination.md) (every `rejected` row sorted into constrained, policy choice, or wrong-or-stale, with a path to parity for the revisitable ones)
 - [The consumer audit](consumer-trial.md) (the parity inventory read against a live consumer application, dated and correctable)
 - [Security audit](security-audit.md) (the threat model, the per-surface findings, and the postures held by design, dated and correctable)
