@@ -1082,6 +1082,20 @@ function fixtureBuilders(): array
             ->placeholder('you@example.com')
             ->helperText('We never share your email.')
             ->required(),
+        // ADR-0081. The hint family and three of the ten extra-content
+        // positions on one field, because what the fixture has to hold is that
+        // the two are DIFFERENT channels: the hint is props (no Icon node
+        // exists to compose, so the preset is not a node list here as it is in
+        // v5) while the positions are ordinary named slots carrying whole
+        // nodes. A fixture naming only one of the two would let the other drift.
+        'nodes/field-extra-content.json' => fn (): Component => TextInput::make('vat_number')
+            ->label('VAT number')
+            ->helperText('Leave blank if you are not VAT registered.')
+            ->hint('Optional')
+            ->hintIcon('circle-question-mark', 'We use this on invoices only.')
+            ->aboveLabel([Text::make('Billing')])
+            ->afterLabel([Badge::make('EU only')])
+            ->belowContent([Text::make('Format: two letters followed by up to twelve digits.')]),
         // ADR-0056. The preview is an ENDPOINT rather than a wire prop, so unlike
         // CodeEntry no fixture here carries generated markup: what travels is the
         // URL the renderer posts to. The rendered HTML's safety is pinned by the

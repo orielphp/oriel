@@ -1,0 +1,42 @@
+{
+    "type": "text-input",
+    "props": {
+        "name": "vat_number",
+        "label": "VAT number",
+        "helperText": "Leave blank if you are not VAT registered.",
+        "hint": "Optional",
+        "hintIcon": "circle-question-mark",
+        "hintIconTooltip": "We use this on invoices only."
+    },
+    "slots": {
+        "above-label": [
+            {
+                "type": "text",
+                "props": {
+                    "content": "Billing"
+                }
+            }
+        ],
+        "after-label": [
+            {
+                "type": "badge",
+                "children": [
+                    {
+                        "type": "text",
+                        "props": {
+                            "content": "EU only"
+                        }
+                    }
+                ]
+            }
+        ],
+        "below-content": [
+            {
+                "type": "text",
+                "props": {
+                    "content": "Format: two letters followed by up to twelve digits."
+                }
+            }
+        ]
+    }
+}
