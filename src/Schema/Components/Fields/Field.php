@@ -8,6 +8,7 @@ use Closure;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Concerns\HasExtraContent;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\FormState;
@@ -24,6 +25,9 @@ use Oriel\Oriel\Schema\Support\FormState;
 abstract class Field extends Component
 {
     use Concerns\CanBeValidated;
+    use Concerns\HasErrorMessageContent;
+    use Concerns\HasHint;
+    use HasExtraContent;
     use HasLabel;
 
     /**

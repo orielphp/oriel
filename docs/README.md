@@ -58,6 +58,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Country](05-forms/24-country.md)
 - [Currency](05-forms/25-currency.md)
 - [Phone](05-forms/26-phone.md)
+- [Field chrome: hints and extra content](05-forms/27-field-chrome.md)
 
 ## Tables
 

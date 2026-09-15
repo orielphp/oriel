@@ -13,6 +13,7 @@ use Oriel\Oriel\Schema\Concerns\Display\HasDisplayLabel;
 use Oriel\Oriel\Schema\Concerns\Display\HasDisplayPresentation;
 use Oriel\Oriel\Schema\Concerns\Display\ResolvesDisplayState;
 use Oriel\Oriel\Schema\Concerns\Display\SerializesDisplayValue;
+use Oriel\Oriel\Schema\Concerns\HasExtraContent;
 use RuntimeException;
 
 /**
@@ -52,6 +53,7 @@ abstract class Entry extends Component
     use HasDisplayInteraction;
     use HasDisplayLabel;
     use HasDisplayPresentation;
+    use HasExtraContent;
     use ResolvesDisplayState;
     use SerializesDisplayValue;
 
