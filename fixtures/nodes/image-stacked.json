@@ -12,7 +12,7 @@
                 "label": "Members",
                 "type": "image",
                 "circular": true,
-                "size": "sm",
+                "size": "24px",
                 "stacked": true,
                 "overlap": 2,
                 "ring": 2,
@@ -23,7 +23,7 @@
                 "key": "logo",
                 "label": "Logo",
                 "type": "image",
-                "size": "sm"
+                "size": "24px"
             }
         ],
         "rows": [

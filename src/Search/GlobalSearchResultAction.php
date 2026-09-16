@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Search;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Enums\FontWeight;
 use Oriel\Oriel\Schema\Enums\IconPosition;
+use Oriel\Oriel\Schema\Enums\IconSize;
 use Oriel\Oriel\Schema\Enums\Size;
 
 /**
@@ -49,7 +50,8 @@ use Oriel\Oriel\Schema\Enums\Size;
  * and these are action props. Corrected 2026-09-10 (the tenth election's
  * verdict 1) onto `Schema\Enums\Size`, which is the five-case enum v5 itself
  * types `size` and `badgeSize` on, so those two now reach exact parity.
- * `iconSize` is v5's `IconSize` and stays one case short; see its setter.
+ * `iconSize` is v5's `IconSize` and reaches it exactly as of 2026-09-16;
+ * see its setter for why the vocabulary was decided there.
  *
  * REFUSED, because the capability does not exist here to point at:
  * - `form` and `formId` bind the control to a Livewire form. There is no form
@@ -87,7 +89,7 @@ final class GlobalSearchResultAction
 
     private ?IconPosition $iconPosition = null;
 
-    private ?Size $iconSize = null;
+    private ?IconSize $iconSize = null;
 
     private ?string $color = null;
 
@@ -171,15 +173,21 @@ final class GlobalSearchResultAction
     }
 
     /**
-     * v5 types this on the SIX-case `IconSize` rather than on `Size`, so this
-     * is the one member of the trio that does not reach exact parity: `2xl`
-     * has no case here. Porting `IconSize` is filed rather than absorbed,
-     * because a third vocabulary wants its own decision about which surfaces
-     * carry it (the tenth election's verdict 1).
+     * v5 types this on the SIX-case `IconSize` rather than on `Size`, and as of
+     * 2026-09-16 so does Oriel, which closes the last narrowing this surface
+     * carried.
+     *
+     * The tenth election filed the third vocabulary "because it wants its own
+     * decision about which surfaces carry it", and the gap read held that
+     * decision open on the reading that this was the only surface waiting for
+     * it. That reading was incomplete: `IconColumn` and `IconEntry` were typed
+     * on a bare `?string`, v5 types both on `IconSize`, and a member that had to
+     * type those two could not leave the vocabulary undecided. So the decision
+     * was taken at the 2026-09-16 checkpoint and this setter moved with it.
      */
-    public function iconSize(Size|string $size): self
+    public function iconSize(IconSize|string $size): self
     {
-        $this->iconSize = $size instanceof Size ? $size : Size::from($size);
+        $this->iconSize = $size instanceof IconSize ? $size : IconSize::from($size);
 
         return $this;
     }

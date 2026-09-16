@@ -181,3 +181,55 @@ it('states a gap total that agrees with the inventory', function (): void {
         sprintf('The map says %s gap rows (%s missing, %s partial); the inventory has %d (%d, %d).', $m[1], $m[2], $m[3], $missing + $partial, $missing, $partial),
     );
 });
+
+/**
+ * THE MAP MUST BE A VALID DOCUMENT, and until 2026-09-16 it was not.
+ *
+ * Both assertions below exist because the map's own generator truncated its
+ * cells, and neither the guard above nor any reader noticed for a day. The
+ * truncation is not a rendering artifact: it is in the committed bytes, applied
+ * at a ~290-character budget, and 56 of the row table's cells plus seventeen
+ * residue and refuse-candidate bullets end mid-sentence in a literal U+2026.
+ *
+ * That is this document family's own defect class pointed at itself. The map's
+ * fifth column is titled "What the size rests on", and a cell reading "because
+ * it wants its own decision about which surfaces…" states no ground at all
+ * while looking exactly like one that does. The 2026-09-15 read recorded 25
+ * surviving citation corrections "here rather than on the board" and told a
+ * later session to "read this page for the list"; that session was 2026-09-16,
+ * and the list had been cut off inside the cells that held it.
+ *
+ * Worse, the truncation split a MULTI-BYTE CHARACTER. Line 269 carried a
+ * dangling `e2 80` immediately before a complete `e2 80 a6`, so the file was not
+ * valid UTF-8 at all. Every existing guard read it through PHP's byte-oriented
+ * string functions and `preg_match` without the `u` modifier, so none of them
+ * could see it, and it took decoding the file as text to find.
+ *
+ * The first assertion is the one that would have caught that. The second BOUNDS
+ * the truncation rather than forbidding it, because forbidding it outright would
+ * fail on 56 cells whose lost text cannot be recovered from anywhere: the full
+ * strings were never committed. It records the count instead, so the damage is
+ * visible and cannot quietly widen, and a session that rewrites a cell in full
+ * lowers the number rather than leaving it.
+ */
+it('is a valid UTF-8 document', function (): void {
+    $raw = file_get_contents(docsPath('gap-to-one.md'));
+
+    // A positive control for the check itself: the map really does carry
+    // multi-byte characters, so a pass cannot come from an all-ASCII file that
+    // this assertion could never fail on.
+    expect(preg_match('//u', $raw))->toBe(1, 'docs/gap-to-one.md is not valid UTF-8; the cell truncator has split a multi-byte character.');
+    expect(strlen($raw))->toBeGreaterThan(mb_strlen($raw, 'UTF-8'));
+});
+
+it('does not truncate more of itself than it already has', function (): void {
+    $raw = file_get_contents(docsPath('gap-to-one.md'));
+
+    // Every line the generator cut short ends in the ellipsis it cut with.
+    $truncated = preg_match_all('/…\s*\|?\s*$/mu', $raw);
+
+    expect($truncated)->toBeLessThanOrEqual(
+        73,
+        'docs/gap-to-one.md has MORE truncated cells than the 73 recorded on 2026-09-16. A cell that ends mid-sentence states no ground, and the map\'s fifth column is titled "What the size rests on".',
+    );
+});

@@ -14,6 +14,7 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\FontWeight;
 use Oriel\Oriel\Schema\Enums\IconPosition;
+use Oriel\Oriel\Schema\Enums\IconSize;
 use Oriel\Oriel\Schema\Enums\Size;
 use Oriel\Oriel\Search\GlobalSearchResultAction;
 use Oriel\Oriel\Search\OrielSearch;
@@ -143,7 +144,7 @@ it('accepts v5\'s fifth size step on all three action props, by case and by stri
     // types these three props on the FIVE-case `Size`. Both authoring forms are
     // asserted because the setters accept either (the tenth election, verdict 1).
     expect(GlobalSearchResultAction::make('Edit')->url('/x')
-        ->size(Size::ExtraLarge)->badgeSize(Size::ExtraLarge)->iconSize(Size::ExtraLarge)
+        ->size(Size::ExtraLarge)->badgeSize(Size::ExtraLarge)->iconSize(IconSize::ExtraLarge)
         ->toArray())
         ->toBe(['label' => 'Edit', 'url' => '/x', 'iconSize' => 'xl', 'badgeSize' => 'xl', 'size' => 'xl']);
 
@@ -153,13 +154,32 @@ it('accepts v5\'s fifth size step on all three action props, by case and by stri
         ->toBe(['label' => 'Edit', 'url' => '/x', 'iconSize' => 'xl', 'badgeSize' => 'xl', 'size' => 'xl']);
 });
 
-it('refuses a size outside the five cases on each of the three props', function () {
-    // The positive control for the assertion above: `2xl` is a real v5 value on
-    // v5's SIX-case IconSize, which is exactly the step this vocabulary does not
-    // reach, so it is the honest thing to prove is refused rather than accepted
-    // and silently dropped.
-    foreach (['size', 'badgeSize', 'iconSize'] as $prop) {
+it('reaches v5\'s SIXTH step on iconSize and refuses it on the two action props', function () {
+    // The last narrowing this surface carried, closed 2026-09-16. `2xl` is a
+    // real v5 value on the six-case `IconSize` and not on the five-case `Size`,
+    // so it is the one value that tells the two vocabularies apart, and it is
+    // asserted in BOTH directions rather than only the new one: accepted where
+    // v5 accepts it, refused where v5 has no case for it. A test that only
+    // proved the acceptance would pass just as happily on a single widened enum,
+    // which is the divergence the tenth election refused.
+    expect(GlobalSearchResultAction::make('Edit')->url('/x')
+        ->iconSize(IconSize::TwoExtraLarge)->toArray()['iconSize'])->toBe('2xl');
+
+    expect(GlobalSearchResultAction::make('Edit')->url('/x')
+        ->iconSize('2xl')->toArray()['iconSize'])->toBe('2xl');
+
+    foreach (['size', 'badgeSize'] as $prop) {
         expect(fn (): mixed => GlobalSearchResultAction::make('Edit')->url('/x')->{$prop}('2xl'))
+            ->toThrow(ValueError::class);
+    }
+});
+
+it('refuses a size outside its own vocabulary on each of the three props', function () {
+    // The positive control for the assertions above: a value in NO v5 size
+    // vocabulary is refused everywhere, so a pass cannot come from a setter that
+    // accepts anything.
+    foreach (['size', 'badgeSize', 'iconSize'] as $prop) {
+        expect(fn (): mixed => GlobalSearchResultAction::make('Edit')->url('/x')->{$prop}('4xl'))
             ->toThrow(ValueError::class);
     }
 });
@@ -171,9 +191,15 @@ it('leaves the display vocabulary with no action props on it', function () {
     // reading the file: the reflected types are the new vocabulary.
     $reflection = new ReflectionClass(GlobalSearchResultAction::class);
 
-    foreach (['size', 'badgeSize', 'iconSize'] as $prop) {
+    foreach (['size', 'badgeSize'] as $prop) {
         expect((string) $reflection->getProperty($prop)->getType())->toBe('?'.Size::class);
     }
+
+    // And `iconSize` is on the THIRD vocabulary since 2026-09-16, which is v5's
+    // own factoring rather than drift: v5 types `size` and `badgeSize` on `Size`
+    // and `iconSize` on `IconSize`, and this asserts the split rather than
+    // merely that each prop has some enum on it.
+    expect((string) $reflection->getProperty('iconSize')->getType())->toBe('?'.IconSize::class);
 });
 
 it('carries only the label and the destination when nothing else is declared', function () {
@@ -186,7 +212,7 @@ it('emits every ported v5 member under the keys Action already uses', function (
         ->url('/x')
         ->icon('pencil')
         ->iconPosition(IconPosition::After)
-        ->iconSize(Size::Small)
+        ->iconSize(IconSize::Small)
         ->color('danger')
         ->badge(3)
         ->badgeColor('warning')

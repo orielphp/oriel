@@ -2512,7 +2512,7 @@ function scalarEntriesInfolist(): Component
             TextEntry::make('status')->badge()->color('success'),
             TextEntry::make('notes')->placeholder('No notes yet'),
             IconEntry::make('is_featured')->label('Featured'),
-            ImageEntry::make('avatar')->circular()->size('sm'),
+            ImageEntry::make('avatar')->circular()->size(24),
             ColorEntry::make('colour')->label('Colour'),
         ]);
 }
@@ -2667,12 +2667,12 @@ function stackedAvatarsTable(): Table
             ImageColumn::make('avatars')
                 ->label('Members')
                 ->circular()
-                ->size('sm')
+                ->size(24)
                 ->stacked()
                 ->limit(3)
                 ->limitedRemainingText()
                 ->alt(fn (mixed $state): string => 'Member '.basename((string) $state, '.png')),
-            ImageColumn::make('logo')->label('Logo')->size('sm'),
+            ImageColumn::make('logo')->label('Logo')->size(24),
         ])
         ->records([
             [

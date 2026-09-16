@@ -41,7 +41,7 @@
             "props": {
                 "label": "Avatar",
                 "circular": true,
-                "size": "sm",
+                "size": "24px",
                 "value": {
                     "value": "/avatars/ada.png",
                     "alt": "Avatar"
