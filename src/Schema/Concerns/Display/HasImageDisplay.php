@@ -70,11 +70,60 @@ trait HasImageDisplay
         return $this;
     }
 
-    public function size(?string $size): static
+    /**
+     * The image's drawn size, as a CSS LENGTH rather than a token — v5's own
+     * shape (`int | string | Closure`, normalised by `getImageWidth()` /
+     * `getImageHeight()` at `tables/src/Columns/ImageColumn.php:262,166`, where
+     * an int becomes `"{n}px"`), setting width and height together exactly as
+     * v5's `imageSize()` does.
+     *
+     * BREAKING, ELECTED AT THE 2026-09-16 CHECKPOINT (D1b), and the reason is
+     * that the shape it replaces was untrue. The setter read a bare `?string`
+     * with no vocabulary anywhere, and the renderer honoured exactly three
+     * values through an inline ternary — `sm` drew `size-6`, `lg` drew
+     * `size-12`, and EVERYTHING ELSE silently drew `size-9`, with no refusal on
+     * the server and not even the dev-time warning the display tuners give. So
+     * `->size('xs')` and `->size('2xl')` were both accepted and both drew
+     * medium. There was no vocabulary to widen, because there was no vocabulary:
+     * v5 does not type this on an enum at all.
+     *
+     * MIGRATION is mechanical and the three legacy tokens have exact
+     * replacements, which is why they are refused rather than mapped: `sm` was
+     * `size-6`, so `->size(24)`; the unset default was `size-9`, so `->size(36)`
+     * where it was relied on; `lg` was `size-12`, so `->size(48)`. A token is
+     * refused by name with this sentence's substance in the message, because a
+     * silent remap would be the same defect wearing a migration's clothes.
+     *
+     * The DEFAULT moves to v5's with it: an unset size draws `2.5rem`, or
+     * `2rem` when stacked (`ImageColumn.php:498`), against the `size-9` (2.25rem)
+     * this drew before.
+     */
+    public function size(int|string|null $size): static
     {
-        $this->size = $size;
+        $this->size = $size === null ? null : self::imageLength($size);
 
         return $this;
+    }
+
+    /**
+     * A CSS length, or a refusal naming what was passed.
+     *
+     * @throws InvalidArgumentException when the value is neither an int nor a CSS length
+     */
+    private static function imageLength(int|string $size): string
+    {
+        if (is_int($size)) {
+            return $size.'px';
+        }
+
+        if (preg_match('/^\d+(\.\d+)?(px|rem|em|%|vh|vw|ch)$/', $size) === 1) {
+            return $size;
+        }
+
+        throw new InvalidArgumentException(sprintf(
+            'The image size [%s] is not a CSS length. Pass an integer for pixels (size(24)) or a length with a unit (size(\'2.5rem\')). The tokens sm, md and lg were retired on 2026-09-16: they named three sizes out of a vocabulary that did not exist, and every other token was accepted and drawn as medium. Their exact replacements are size(24), size(36) and size(48).',
+            $size,
+        ));
     }
 
     /**

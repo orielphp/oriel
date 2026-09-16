@@ -158,3 +158,15 @@ One citation in the row this amendment corrects: `badgeSize` is a `generateButto
 - ADR-0033's amendment is why the mutating action rides `sendJson`: a bespoke transport 419'd on every real click while both test layers passed.
 - ADR-0068 is the non-navigating-write lineage the mutating action follows, minus its form-level composition, which needs a form.
 - ADR-0024 owns the curated icon registry the actions name icons from.
+
+## Amendment, 2026-09-16: the third size vocabulary, and why it arrived from somewhere else
+
+The tenth election's verdict 1 shipped `Schema\Enums\Size` and FILED `IconSize`, "because it wants its own decision about which surfaces carry it". The 1.0 gap read then carried that as DECIDE row 7, framed as the only thing keeping this row off `full`. Both the filing and the framing were right about this surface and incomplete about the decision.
+
+**What forced it.** `IconColumn::size()` and `IconEntry::size()` took a bare `?string` with no vocabulary anywhere, and v5 types BOTH of them on `IconSize` (`tables/src/Columns/IconColumn.php:144`, `infolists/src/Components/IconEntry.php:123`, re-verified on a fresh clone at v5.8.2, `7f52d19`). The icon prop on those two was also INERT: `OrielTableCell.vue` drew every icon cell at a hard-coded `size-4` and read the declared size nowhere, so all six of v5's sizes and every value that is not a size painted identically. A member repairing those four surfaces therefore could not ship vocabulary-neutral — any typing at all is a choice of vocabulary, and the only non-narrowing choice is the enum v5 uses. So the decision was taken at the 2026-09-16 checkpoint on that measurement rather than deferred a third time.
+
+**`Schema\Enums\IconSize` exists with v5's six cases, and `iconSize` on this surface types on it.** That closes the vocabulary axis, the last narrowing this row carried, and the row reaches `full`. Oriel now mirrors all three of v5's size vocabularies — four, five and six cases — each on the surfaces v5 puts it on, rather than two of the three. All three were re-confirmed at v5.8.2 rather than inherited from the tenth election's v5.8.1 reading, and all three held unchanged.
+
+**The renderer's `ICON_SIZE_CLASS` gains `2xl` and the note above it is discharged.** It said the sixth case "belongs with the four OTHER Oriel surfaces whose icon size is still typed on no vocabulary at all", which named exactly the four this member repaired. That note was written by the eleventh election's visual pass, which found `iconSize` inert on THIS surface; the same shape was sitting on four more, and it took reading the type rather than looking at a screen to find it.
+
+**One deliberate divergence travels with the enum.** v5's setters pass an unrecognised string straight through as a raw CSS size (`IconSize::tryFrom($size) ?? $size`). Oriel refuses it by name, because the renderer compiles sizes to authoring-time Tailwind class literals and an unknown value would reach a lookup that returns no class — which is exactly the silent acceptance the enum was introduced to end. Parity is the floor.

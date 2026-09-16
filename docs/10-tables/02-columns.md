@@ -238,9 +238,25 @@ IconColumn::make('status')
     ->color(fn ($state) => $state === 'active' ? 'success' : 'warning')
 ```
 
+### Sizing an icon
+
+`size()` takes one of six steps, `xs`, `sm`, `md`, `lg`, `xl` and `2xl`, as the `IconSize` enum or as its string. `md` is the default and is what an icon draws when you set nothing.
+
+```php
+use Oriel\Oriel\Schema\Columns\IconColumn;
+use Oriel\Oriel\Schema\Enums\IconSize;
+
+IconColumn::make('featured')
+    ->label('Featured')
+    ->boolean()
+    ->size(IconSize::Large)
+```
+
+A size outside the six is refused when you set it, naming the value and the six. Filament accepts an unknown string and passes it through as a raw CSS size; Oriel cannot, because the renderer compiles sizes to class literals at authoring time, so accepting one would draw the default and tell you nothing. `IconEntry` takes the same vocabulary.
+
 ## Image columns
 
-`ImageColumn` renders an image per row from a source the column reads (a URL or a data URI). `circular()` renders it in a circle and `size()` sets its dimensions. Alternative text is required by design, a deliberate divergence from Filament, which never emits it: the alt defaults to the column label so it is never empty, and `alt()` overrides it with a static string or a per record closure for meaningful text.
+`ImageColumn` renders an image per row from a source the column reads (a URL or a data URI). `circular()` renders it in a circle and `size()` sets its width and height together, as a CSS length: an integer for pixels (`size(24)`) or a string with a unit (`size('2.5rem')`). An image nobody sizes draws at `2.5rem`, or `2rem` when stacked. A value that is not a length is refused when you set it. **Changed 2026-09-16**: `size()` used to take the tokens `sm`, `md` and `lg`, and drew medium for anything else without saying so, so `size('xs')` and `size('2xl')` both silently drew the same box. The tokens are refused by name now rather than remapped; their exact replacements are `size(24)`, `size(36)` and `size(48)`. `ImageEntry` changed with it. Alternative text is required by design, a deliberate divergence from Filament, which never emits it: the alt defaults to the column label so it is never empty, and `alt()` overrides it with a static string or a per record closure for meaningful text.
 
 ```php
 use Oriel\Oriel\Schema\Columns\ImageColumn;

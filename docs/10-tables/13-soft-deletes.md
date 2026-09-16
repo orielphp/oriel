@@ -131,16 +131,16 @@ Table::make('projects')
 
 They carry no per-record predicate, and none is possible: a toolbar action is drawn once for the whole table, so there is no row for one to vary against. Filament gates them on the trashed filter's state instead, which you write here as an ordinary `visible()` reading the request, since your schema is built per request.
 
-**Carry the table's state on the endpoint.** This is the one thing that is easy to get wrong and silent when you do. A selection is re-resolved on the server against the table's own query, filters included, so a reader who selected deleted records while viewing the trash must post to a URL carrying that filter state. Without it the server re-resolves against the default live-only query, nothing survives, and the operation reports success having done nothing:
+**The table's state rides the endpoint for you, and you must not add it yourself.** A selection is re-resolved on the server against the table's own query, filters included, so a reader who selected deleted records while viewing the trash needs that filter state to reach the route. The client carries it: every bulk fire merges the table page's query string onto the action url before posting, so a bare `->action('/projects/bulk-restore')` arrives with the trashed filter already on it.
+
+This page used to tell you to append the query string to the endpoint yourself. **Do not.** Corrected 2026-09-16: the two appends stacked and wrote a second `?` into the middle of a parameter, so `filter[trashed][value]=only` reached the route as the string `only?filter[trashed][value]=only`, failed the filter dialect's whitelist, fell back to the default live-only reading, and the operation reported success having restored nothing — the very outcome the advice was written to prevent. With two or more state parameters the damage was hidden, because the later pair overwrote the corrupted one; with one it was not.
+
+If your route genuinely needs a parameter of its own, put it on the endpoint and it wins over an inherited one of the same name:
 
 ```php
-private static function bulkUrl(string $route): string
-{
-    $url = route($route, absolute: false);
-    $query = request()->getQueryString();
+use Oriel\Oriel\Schema\Components\RestoreBulkAction;
 
-    return $query === null || $query === '' ? $url : $url.'?'.$query;
-}
+RestoreBulkAction::make()->action('/projects/bulk-restore?reason=audit');
 ```
 
 ## Reporting what a bulk operation actually did

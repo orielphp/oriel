@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\RecordNavigation;
@@ -567,3 +569,95 @@ function navQueryOf(string $url): array
 
     return $query;
 }
+
+/**
+ * THE TRUTH ASSERTION for the transfer cost, and it is a measurement rather
+ * than an assertion about shape.
+ *
+ * ADR-0075:67 priced this feature as "O(N) in the reader's position ... (M) [in]
+ * transferred scalars". That was false from the day it shipped and nothing could
+ * see it: `orderedKeys()` reaches `pluckRowKeys()`, which takes no limit, so a
+ * record page transferred EVERY matching key on every render and was bounded by
+ * the SET rather than by the reader's position. Every existing test in this file
+ * asserts the ANSWER, which was always right, so the suite was green on a
+ * statement the record did not make.
+ *
+ * What makes this catch it is that it counts the rows the database actually
+ * hands back, at two different set sizes. A transfer bounded by the set grows
+ * with the set; a transfer bounded by nothing does not.
+ *
+ * @return list<int> one row count per query the closure ran
+ */
+function navQueryRowCounts(callable $work): array
+{
+    $captured = [];
+
+    DB::listen(static function (QueryExecuted $query) use (&$captured): void {
+        $captured[] = $query;
+    });
+
+    $work();
+
+    $counts = [];
+
+    foreach ($captured as $query) {
+        // Re-running each captured statement is what turns "one query" into a
+        // measurement of TRANSFER: a single query that returns the whole set is
+        // exactly the shape this pins, and a query count alone would pass on it.
+        $counts[] = count(DB::select($query->sql, $query->bindings));
+    }
+
+    return $counts;
+}
+
+it('transfers a bounded number of rows however large the matching set is', function (): void {
+    navProjects();
+
+    $small = navQueryRowCounts(static fn (): mixed => navTable()->recordNeighbours(navRequest(), navKeyOf('Gamma')));
+
+    // Twenty-five more rows, so the matching set is six times the size while the
+    // question asked of it is identical.
+    foreach (range(1, 25) as $index) {
+        NavProject::create(['name' => sprintf('Zeta %02d', $index), 'status' => 'active']);
+    }
+
+    $large = navQueryRowCounts(static fn (): mixed => navTable()->recordNeighbours(navRequest(), navKeyOf('Gamma')));
+
+    // The positive control: the work really did run queries, so a pass cannot
+    // come from having measured nothing.
+    expect($small)->not->toBeEmpty()->and($large)->not->toBeEmpty();
+
+    // The measurement. Under the transfer this replaced these were 5 and 30.
+    expect(max($small))->toBe(1)
+        ->and(max($large))->toBe(1);
+});
+
+it('still answers the same neighbours, position and total through the bounded path', function (): void {
+    navProjects();
+
+    // The answer is the other half of the claim: a bounded transfer that got the
+    // neighbour wrong would pass the measurement above and be worse than what it
+    // replaced. Alpha, Beta, Delta, Epsilon, Gamma is the name order.
+    expect(navTable()->recordNeighbours(navRequest(), navKeyOf('Delta')))->toBe([
+        'previous' => navKeyOf('Beta'),
+        'next' => navKeyOf('Epsilon'),
+        'position' => 3,
+        'total' => 5,
+    ]);
+
+    // Both edges, since a window function's first and last rows are where LAG
+    // and LEAD answer null and an off-by-one would hide in the middle.
+    expect(navTable()->recordNeighbours(navRequest(), navKeyOf('Alpha')))->toBe([
+        'previous' => null,
+        'next' => navKeyOf('Beta'),
+        'position' => 1,
+        'total' => 5,
+    ]);
+
+    expect(navTable()->recordNeighbours(navRequest(), navKeyOf('Gamma')))->toBe([
+        'previous' => navKeyOf('Epsilon'),
+        'next' => null,
+        'position' => 5,
+        'total' => 5,
+    ]);
+});

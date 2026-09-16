@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Concerns\Display;
 
 use Closure;
+use InvalidArgumentException;
+use Oriel\Oriel\Schema\Enums\IconSize;
 
 /**
  * Rendering a value as an icon (ADR-0024 D5, extracted by ADR-0036 E1), shared
@@ -65,11 +67,50 @@ trait HasIconDisplay
         return $this;
     }
 
-    public function size(?string $size): static
+    /**
+     * The icon's drawn size, on v5's own six-case `IconSize` vocabulary.
+     *
+     * TYPED HERE ON 2026-09-16, AND IT WAS INERT BEFORE THAT. The setter read a
+     * bare `?string`, serialized whatever it was handed, and the renderer drew
+     * every icon cell at a hard-coded `size-4` without ever reading the prop
+     * (`../oriel-vue3/src/components/table/OrielTableCell.vue:271`). So
+     * `->size('lg')` was accepted, put on the wire, bound to nothing and changed
+     * no pixel — the third instance in this codebase of a prop declared,
+     * carried, and applied to nothing, after `surfaceColor()` and `iconSize()`
+     * on the global search surface, and the first found by reading the type
+     * rather than by looking at a screen.
+     *
+     * A string is accepted for authoring convenience and is held to the same six
+     * cases; anything else is REFUSED by name rather than silently drawing the
+     * default. That is the divergence recorded on `IconSize` itself: v5 passes
+     * an unrecognised string through as a raw CSS size, which this renderer
+     * structurally cannot honour.
+     */
+    public function size(IconSize|string|null $size): static
     {
-        $this->size = $size;
+        $this->size = $size === null ? null : self::iconSizeValue($size);
 
         return $this;
+    }
+
+    /** @throws InvalidArgumentException when the string names no `IconSize` case. */
+    private static function iconSizeValue(IconSize|string $size): string
+    {
+        if ($size instanceof IconSize) {
+            return $size->value;
+        }
+
+        $case = IconSize::tryFrom($size);
+
+        if ($case === null) {
+            throw new InvalidArgumentException(sprintf(
+                'The icon size [%s] is not one of Oriel\'s six: %s. Filament v5 would pass it through as a raw CSS size; Oriel refuses it, because the renderer compiles sizes to authoring-time class literals and an unknown one would draw nothing at all.',
+                $size,
+                implode(', ', array_column(IconSize::cases(), 'value')),
+            ));
+        }
+
+        return $case->value;
     }
 
     public function trueIcon(string $icon): static
