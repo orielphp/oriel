@@ -55,10 +55,23 @@ use Oriel\Oriel\Schema\Components\Fields\Concerns\InteractsWithToolbarButtons;
  *    configuration to the author. Here the parser's configuration IS the security
  *    boundary (`html_input`, `allow_unsafe_links`), so the only interesting thing
  *    an author could do with the setter is disable it. Refused rather than ported.
- *  - `length()` / `minLength()` / `maxLength()` (v5's `CanBeLengthConstrained`).
- *    Oriel fields carry no validation rules on the wire (ADR-0005); the
- *    FormRequest is the source of truth, and no other Oriel text field has these.
- *    Porting them here alone would make this field the exception.
+ *  - `length()` alone, of v5's `CanBeLengthConstrained`. It registers `size:` /
+ *    `digits:` and writes NO attribute, so it is a validation rule wearing a
+ *    tuner's name, and Oriel fields carry no validation rules on the wire
+ *    (ADR-0005); the FormRequest is the source of truth.
+ *
+ *    CORRECTED 2026-09-17 by the twelfth election's refusal slate. This bullet
+ *    used to refuse the whole length family here, on the grounds that "no other
+ *    Oriel text field has these" — and that was false when written and false
+ *    since. `minLength()` and `maxLength()` SHIP on this field and have since
+ *    2026-08-11 (ADR-0060), inherited because this class extends `TextField`,
+ *    which uses `CanBeLengthConstrained`; all four of v5's length consumers
+ *    carry them. That trait's own docblock already recorded the correction and
+ *    called the over-broad version the fourth time a claim about Oriel's own
+ *    code, taken from a record's summary rather than from the code, was found
+ *    false. It did not reach this docblock or the parity row, so this is the
+ *    fifth, and the class had been telling its own reader that two shipped
+ *    setters were refused.
  *  - `fileAttachmentsDisk()`, `fileAttachmentsDirectory()`,
  *    `getFileAttachmentUrlUsing()`, `saveUploadedFileAttachmentUsing()`. All four
  *    configure a WRITE that v5 performs inside its own Livewire lifecycle. Oriel

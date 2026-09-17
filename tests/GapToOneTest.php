@@ -205,6 +205,13 @@ it('states a gap total that agrees with the inventory', function (): void {
  * string functions and `preg_match` without the `u` modifier, so none of them
  * could see it, and it took decoding the file as text to find.
  *
+ * The ceiling RATCHETS DOWN as cells are rewritten, and 2026-09-17 is the first
+ * session to lower it: 73 to 56, because the refusal slate had to write all ten
+ * refuse-candidate grounds out in full before it could vote on them. That is the
+ * clearest evidence the ceiling was worth keeping as a number rather than a ban:
+ * two of those ten grounds turned out to be FALSE, and neither could be seen
+ * while the sentence stating it stopped at an ellipsis.
+ *
  * The first assertion is the one that would have caught that. The second BOUNDS
  * the truncation rather than forbidding it, because forbidding it outright would
  * fail on 56 cells whose lost text cannot be recovered from anywhere: the full
@@ -229,7 +236,7 @@ it('does not truncate more of itself than it already has', function (): void {
     $truncated = preg_match_all('/…\s*\|?\s*$/mu', $raw);
 
     expect($truncated)->toBeLessThanOrEqual(
-        73,
-        'docs/gap-to-one.md has MORE truncated cells than the 73 recorded on 2026-09-16. A cell that ends mid-sentence states no ground, and the map\'s fifth column is titled "What the size rests on".',
+        56,
+        'docs/gap-to-one.md has MORE truncated cells than the 56 recorded on 2026-09-17. A cell that ends mid-sentence states no ground, and the map\'s fifth column is titled "What the size rests on".',
     );
 });
