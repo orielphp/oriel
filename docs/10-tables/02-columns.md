@@ -538,6 +538,22 @@ Filament has no equivalent here: its `SelectColumn` cannot create. The route is 
 
 The created option joins the cell's list and is then **committed through the cell's own edit endpoint**, which means the per-row whitelist still governs it. If your route creates something the column would not have offered that row, the commit is refused and the cell rolls back, rather than showing a value that was never saved.
 
+## Hiding a column yourself
+
+`hidden()` takes a column out of the table for this request, and `visible()` is its inverse. Pass a closure to decide per request, from whatever the request can tell you.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('cost')
+    ->label('Cost')
+    ->visible(fn (): bool => request()->user()?->isAdmin() ?? false)
+```
+
+This is a different question from `toggleable()`, which is the reader's own column manager. A toggleable column is on the page with a switch the reader can flip back; a hidden one is not there at all. It is not on the wire, it has no header, it cannot be searched or sorted or summarized, and nothing the reader sends can bring it back. Use `hidden()` when the column is not theirs to see, and `toggleable()` when it is theirs to put away.
+
+Both conditions resolve once per request, with no record in hand, because a column is declared once for the whole table. A condition that varies by row is a different thing and belongs on the value rather than on the column.
+
 ## Sizing a column and its header
 
 `width()` sets the column's width. The value is passed through verbatim as a CSS length on the header cell, so any unit works, and the rest of the table's columns share what is left.

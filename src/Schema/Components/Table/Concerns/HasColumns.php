@@ -33,8 +33,39 @@ trait HasColumns
     /** @var list<Column|LayoutComponent> */
     private array $columns = [];
 
-    /** @var list<Column> */
-    private array $flatColumns = [];
+    /**
+     * Every real Column the author DECLARED, containers flattened away. Written
+     * once at push time; nothing outside this trait reads it.
+     *
+     * @var list<Column>
+     */
+    private array $declaredFlatColumns = [];
+
+    /**
+     * The flattened columns THIS REQUEST has, which is the declared set minus
+     * the ones the author's own `hidden()`/`visible()` condition took away
+     * (ADR-0082).
+     *
+     * A VIRTUAL PROPERTY rather than a method, and that is the whole mechanism
+     * rather than a style choice. Fifteen sites across seven concerns read
+     * `$this->flatColumns` directly — the sort and search whitelists, the
+     * editable columns, the summaries, the path resolver, the saved views —
+     * and v5 gates every one of the equivalents on the same `isHidden()` flag.
+     * Filtering behind the name they already read gates all fifteen at once and
+     * cannot be forgotten at the sixteenth, where fifteen edits could be.
+     *
+     * The condition resolves PER READ, which is what makes a Closure mean
+     * anything: it is evaluated against the live application state of the
+     * request being served rather than frozen when the table was built.
+     *
+     * @var list<Column>
+     */
+    private array $flatColumns {
+        get => array_values(array_filter(
+            $this->declaredFlatColumns,
+            static fn (Column $column): bool => ! $column->isHidden(),
+        ));
+    }
 
     private bool $hasColumnsLayout = false;
 
@@ -47,7 +78,7 @@ trait HasColumns
     {
         $this->columns = [];
         $this->hasColumnsLayout = false;
-        $this->flatColumns = [];
+        $this->declaredFlatColumns = [];
 
         return $this->pushColumns($columns);
     }
@@ -83,13 +114,13 @@ trait HasColumns
                 $this->hasColumnsLayout = true;
 
                 foreach ($column->flatColumns() as $nested) {
-                    $this->flatColumns[] = $nested;
+                    $this->declaredFlatColumns[] = $nested;
                 }
 
                 continue;
             }
 
-            $this->flatColumns[] = $column;
+            $this->declaredFlatColumns[] = $column;
         }
 
         $this->guardUniqueColumnKeys();
@@ -116,7 +147,11 @@ trait HasColumns
     {
         $seen = [];
 
-        foreach ($this->flatColumns as $column) {
+        // The DECLARED set, not this request's. Two reasons, and both matter.
+        // A duplicate key is a construction error whatever a visibility
+        // condition says about today, and this guard runs at push time, where
+        // there is no request for an author's Closure to resolve against.
+        foreach ($this->declaredFlatColumns as $column) {
             if (isset($seen[$column->key])) {
                 throw new InvalidArgumentException(sprintf(
                     'The column key "%s" is declared twice in this table. A row is keyed by column, so the second declaration would silently replace the first.',
@@ -139,6 +174,11 @@ trait HasColumns
      * combination v5 either silently drops or renders as a dead control, and
      * each is refused at construction per the ADR-0016 convention rather than
      * discarded at render time where nobody sees it.
+     *
+     * It reads the DECLARED set rather than this request's (ADR-0082), for the
+     * reason every construction-time guard here does: it runs at push time,
+     * where an author's visibility Closure has no request to resolve against,
+     * and an illegal combination is illegal whether or not today hides it.
      */
     private function guardLayoutColumns(): void
     {
@@ -150,7 +190,7 @@ trait HasColumns
         // column geometry to align to, so the two cannot coexist in one table
         // (L1 consequence 1). Refused rather than silently dropping whichever
         // was declared second.
-        foreach ($this->flatColumns as $column) {
+        foreach ($this->declaredFlatColumns as $column) {
             if ($column->hasSummarizers()) {
                 throw new InvalidArgumentException(sprintf(
                     'The column "%s" carries a summarizer, but this table declares layout columns: a summary row aligns values under columns and columns-layout mode has no columns to align to. Use one or the other.',
@@ -163,7 +203,7 @@ trait HasColumns
         // is v5's own behaviour. v5 then still renders its trigger button, wired
         // to state it never seeded; Oriel refuses the author's call instead, so
         // nobody ships a control that silently does nothing.
-        foreach ($this->flatColumns as $column) {
+        foreach ($this->declaredFlatColumns as $column) {
             if ($column->isToggleable) {
                 throw new InvalidArgumentException(sprintf(
                     'The column "%s" is toggleable(), but this table declares layout columns: columns-layout mode initialises no column manager, so there is nothing to toggle it from.',
@@ -262,7 +302,11 @@ trait HasColumns
      */
     private function guardFirstColumnIsNotSummarized(): void
     {
-        $first = $this->flatColumns[0] ?? null;
+        // The DECLARED order, for the same two reasons the key guard reads it:
+        // this runs at push time, and the ADR-0082 visibility condition has no
+        // request to resolve against there. The paragraph above already records
+        // that this guard sees the declared order only.
+        $first = $this->declaredFlatColumns[0] ?? null;
 
         if ($first !== null && $first->hasSummarizers()) {
             throw new InvalidArgumentException(sprintf(
@@ -322,6 +366,8 @@ trait HasColumns
      */
     private function hasToggleableColumn(): bool
     {
+        // This request's set, not the declared one (ADR-0082): a table whose
+        // only toggleable column the author hid today has no manager to draw.
         foreach ($this->flatColumns as $column) {
             if ($column->isToggleable) {
                 return true;

@@ -134,6 +134,10 @@ abstract class Column
 
     protected string|Closure|null $verticalAlignment = null;
 
+    protected bool|Closure $hidden = false;
+
+    protected bool|Closure $visible = true;
+
     /**
      * Whether the user may hide or show the column from the column manager
      * (ADR-0025). A computed public read: the raw state may be a Closure, this
@@ -416,6 +420,48 @@ abstract class Column
         $this->grow = $condition;
 
         return $this;
+    }
+
+    /**
+     * The AUTHOR's own condition on whether this column exists at all
+     * (ADR-0082), v5's `hidden()`. A different question from `toggleable()`,
+     * which is the READER's column manager (ADR-0025) and v5's own separate
+     * `isToggledHidden()` flag: one is a preference the reader may change back,
+     * the other is the author saying this table does not have this column on
+     * this request.
+     *
+     * RESOLVED ONCE PER REQUEST, at serialization, with no record. A column is
+     * declared once for the whole table, so a per-RECORD condition is a
+     * different capability (the one `hiddenForRecord()` answers on an action)
+     * and is not what v5 offers here either.
+     */
+    public function hidden(bool|Closure $condition = true): static
+    {
+        $this->hidden = $condition;
+
+        return $this;
+    }
+
+    /** The inverse of hidden(), as v5 pairs them. */
+    public function visible(bool|Closure $condition = true): static
+    {
+        $this->visible = $condition;
+
+        return $this;
+    }
+
+    /**
+     * v5's own resolution order, one for one: hidden() wins outright, and
+     * visible() is consulted only when it did not (`CanBeHidden::isHidden()`,
+     * v5.8.2).
+     */
+    public function isHidden(): bool
+    {
+        if ((bool) $this->evaluate($this->hidden)) {
+            return true;
+        }
+
+        return ! (bool) $this->evaluate($this->visible);
     }
 
     /**

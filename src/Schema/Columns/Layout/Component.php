@@ -212,10 +212,17 @@ abstract class Component
             $container['grow'] = false;
         }
 
-        $container['children'] = array_map(
+        // ADR-0082: a child the author's own condition hid is not in this
+        // request's tree. Filtered here as well as at the table's top level,
+        // because a container is where a hidden column would otherwise survive
+        // the table's own filter.
+        $container['children'] = array_values(array_map(
             static fn (Column|Component $child): array => $child->toArray(),
-            $this->children,
-        );
+            array_filter(
+                $this->children,
+                static fn (Column|Component $child): bool => ! $child instanceof Column || ! $child->isHidden(),
+            ),
+        ));
 
         return $container;
     }
