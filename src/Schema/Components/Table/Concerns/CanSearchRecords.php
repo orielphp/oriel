@@ -52,6 +52,93 @@ use Oriel\Oriel\Schema\Support\RelationPath;
 trait CanSearchRecords
 {
     /**
+     * The search box's own words, ADR-0082. A node-owned translatable default
+     * (ADR-0014) rather than a prop of its own: the reader sees one string as
+     * the placeholder AND as the input's accessible name, so an author's value
+     * replaces the localized one in place exactly as a reorder trigger's label
+     * does, and the two can never disagree.
+     *
+     * v5 sets only the placeholder (`CanSearchRecords::searchPlaceholder()` at
+     * v5.8.2) and names the input from the same string elsewhere, so this is the
+     * same reach with one fewer way to get it wrong.
+     */
+    private string|Closure|null $searchPlaceholder = null;
+
+    /**
+     * How long the client waits after a keystroke before it navigates. v5 takes
+     * a Livewire debounce STRING with a '500ms' default; Oriel takes
+     * milliseconds, because the renderer owns the timer rather than a directive
+     * and a unit-suffixed string would have to be parsed back out of one.
+     *
+     * The shipped default stays 400ms, which is what every table drew before
+     * this, so an author who sets nothing sees no change. That is a deliberate
+     * divergence from v5's 500 and it is recorded rather than quietly matched.
+     */
+    private int|Closure|null $searchDebounce = null;
+
+    /** Commit the term when the input loses focus rather than as it is typed. */
+    private bool|Closure $searchOnBlur = false;
+
+    public function searchPlaceholder(string|Closure|null $placeholder): static
+    {
+        $this->searchPlaceholder = $placeholder;
+
+        return $this;
+    }
+
+    public function searchDebounce(int|Closure|null $milliseconds): static
+    {
+        $this->searchDebounce = $milliseconds;
+
+        return $this;
+    }
+
+    public function searchOnBlur(bool|Closure $condition = true): static
+    {
+        $this->searchOnBlur = $condition;
+
+        return $this;
+    }
+
+    /**
+     * The resolved placeholder, or null when the author set none and the
+     * localized default applies.
+     */
+    private function resolvedSearchPlaceholder(): ?string
+    {
+        $placeholder = $this->evaluate($this->searchPlaceholder);
+
+        return is_string($placeholder) && $placeholder !== '' ? $placeholder : null;
+    }
+
+    /**
+     * The debounce and blur keys for the `search` wire object, each omitted at
+     * its default so a table that asks for neither is byte identical.
+     *
+     * @return array<string, int|bool>
+     */
+    private function searchTimingProps(): array
+    {
+        $props = [];
+
+        $debounce = $this->evaluate($this->searchDebounce);
+
+        if (is_int($debounce)) {
+            if ($debounce < 0) {
+                throw new InvalidArgumentException(sprintf('A search debounce is a wait in milliseconds and cannot be negative, got %d.', $debounce));
+            }
+
+            $props['debounce'] = $debounce;
+        }
+
+        if ((bool) $this->evaluate($this->searchOnBlur)) {
+            $props['onBlur'] = true;
+        }
+
+        return $props;
+    }
+
+    /**
      * The table-level override (v5's tri-state $isSearchable): true or false
      * forces the global gate regardless of columns or extra targets; null (no
      * call) keeps it fully derived, which is every table shipped before

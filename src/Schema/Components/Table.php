@@ -263,6 +263,11 @@ final class Table extends Component
                 $search['value'] = $state['search'];
             }
 
+            // ADR-0082: the two timing levers ride the search object rather than
+            // the top level, because they are meaningless without it and this
+            // keeps one gate for the whole family.
+            $search += $this->searchTimingProps();
+
             $props['search'] = $search;
         }
 
@@ -482,6 +487,22 @@ final class Table extends Component
             $props['emptyStateDescription'] = $emptyStateDescription;
         }
 
+        // ADR-0082. The icon is a curated registry NAME, and the actions are
+        // ordinary Action nodes serialized exactly as the header's are, so an
+        // empty state offering "New project" is the same node the toolbar draws.
+        $emptyStateIcon = $this->evaluate($this->emptyStateIcon);
+
+        if (is_string($emptyStateIcon) && $emptyStateIcon !== '') {
+            $props['emptyStateIcon'] = $emptyStateIcon;
+        }
+
+        if ($this->emptyStateActions !== []) {
+            $props['emptyStateActions'] = array_map(
+                static fn (Action $action): array => $action->toNode(),
+                $this->emptyStateActions,
+            );
+        }
+
         $props['translations'] = $this->translations();
 
         return $props;
@@ -532,7 +553,12 @@ final class Table extends Component
         }
 
         if ($this->hasSearchableColumn()) {
-            $translations['search'] = $this->chrome('tables.search');
+            // ADR-0082: an author's searchPlaceholder() REPLACES the localized
+            // string rather than sitting beside it, which is the ADR-0014
+            // node-owned-default shape the reorder trigger already uses. One
+            // string serves the placeholder and the input's accessible name, so
+            // the two cannot be set to disagree.
+            $translations['search'] = $this->resolvedSearchPlaceholder() ?? $this->chrome('tables.search');
         }
 
         // Grouping chrome rides a table that declares groups (ADR-0058), so an
@@ -640,7 +666,9 @@ final class Table extends Component
         if ($this->hasColumnsLayout()) {
             if ($this->hasSortableColumn()) {
                 $translations['sortBy'] = $this->chrome('tables.sort_by');
-                $translations['sortNone'] = $this->chrome('tables.sort_none');
+                // ADR-0082, on the same node-owned-default shape as the search
+                // placeholder above.
+                $translations['sortNone'] = $this->resolvedDefaultSortOptionLabel() ?? $this->chrome('tables.sort_none');
                 $translations['sortDirection'] = $this->chrome('tables.sort_direction');
                 $translations['sortAscending'] = $this->chrome('tables.sort_ascending');
                 $translations['sortDescending'] = $this->chrome('tables.sort_descending');

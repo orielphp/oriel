@@ -1033,6 +1033,11 @@ function fixtureBuilders(): array
         // five members at once because they share a serialization site and the
         // thing worth pinning is their key ORDER beside the display keys.
         'nodes/table-column-chrome.json' => fn (): Component => columnChromeMembersTable(),
+        // ADR-0082, the table-level chrome. Its own fixture for the same reason
+        // the column one has its own: what it pins is the SEARCH object gaining
+        // two keys and the empty state gaining an icon and real Action nodes,
+        // and no shipped fixture carries either shape.
+        'nodes/table-search-chrome.json' => fn (): Component => searchChromeMembersTable(),
         // ADR-0071 amendment: `paginated(false)`. Separate from the row chrome
         // above because what it pins is a set of absences on a table that still
         // carries selection, and folding it in would have made the row-chrome
@@ -1970,6 +1975,26 @@ function rowChromeMembersTable(): Table
             ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'Admin'],
             ['_key' => '3', 'name' => 'Katherine Johnson', 'role' => 'Member'],
         ]);
+}
+
+/**
+ * ADR-0082's table-level chrome: the search box's own placeholder and timing,
+ * and an empty state with an icon and an action. The placeholder is the member
+ * worth pinning, because it carries NO key of its own: it replaces the
+ * localized `search` string inside the translations bag, which is what the
+ * fixture shows and a prop-shaped port would not.
+ */
+function searchChromeMembersTable(): Table
+{
+    return Table::make('members')
+        ->columns([TextColumn::make('name')->label('Name')->searchable()])
+        ->searchPlaceholder('Find a member')
+        ->searchDebounce(750)
+        ->searchOnBlur()
+        ->emptyStateHeading('No members yet')
+        ->emptyStateIcon('inbox')
+        ->emptyStateActions([Action::make('Invite a member')->url('/members/invite')])
+        ->records([]);
 }
 
 /**
