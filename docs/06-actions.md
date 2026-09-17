@@ -168,6 +168,34 @@ Action::make('Edit')
 
 See [Modals and effects](14-modals-and-effects.md) for the route that prefills and handles the form, the close on success contract, and the effects that close and chain modals.
 
+## Placing actions side by side in a schema
+
+An action is an ordinary schema component, so you drop it wherever you drop a field or a section. What decides how it is drawn is the container it lands in. A `Stack`, and a page's own content, lay their children out in a column, so a bare action stretches across the full content width and reads like a form submit. `Flex` lays its children out in a row, so actions placed in one sit beside each other at their natural width.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Flex;
+
+Flex::make([
+    Action::make('Approve')->action('/invoices/1/approve'),
+    Action::make('Reject')->action('/invoices/1/reject')->color('danger'),
+])
+```
+
+`Flex::make()` takes the same alignment vocabulary every layout container takes, so `align('end')` pushes the row to the trailing edge, which is the conventional place for page actions.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Flex;
+
+Flex::make([
+    Action::make('Approve')->action('/invoices/1/approve'),
+])
+    ->align('end')
+```
+
+This is the same composition Oriel's own resource view page uses to place its Edit button, so a row of actions needs no component of its own. See [Flex](04-components/09-flex.md) for the rest of what `Flex` can do, including `from()` for the breakpoint it becomes a row at.
+
 ## Grouping actions
 
 When a row or a toolbar gathers more actions than read well side by side, an action group collects them behind one trigger and reveals them in a dropdown menu. A group is authored explicitly, so you decide which actions stay in the open and which move into the menu.

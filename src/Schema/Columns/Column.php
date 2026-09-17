@@ -16,6 +16,7 @@ use Oriel\Oriel\Schema\Concerns\Display\HasDisplayPresentation;
 use Oriel\Oriel\Schema\Concerns\Display\SerializesDisplayValue;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
+use Oriel\Oriel\Schema\Support\FlexVocabulary;
 use Oriel\Oriel\Schema\Support\SortExpression;
 
 /**
@@ -122,6 +123,16 @@ abstract class Column
     protected bool|Closure $fixed = false;
 
     protected bool|Closure $grow = true;
+
+    protected string|Closure|null $width = null;
+
+    protected bool|Closure $wrapsHeader = false;
+
+    protected string|Closure|null $headerTooltip = null;
+
+    protected bool|Closure $clickDisabled = false;
+
+    protected string|Closure|null $verticalAlignment = null;
 
     /**
      * Whether the user may hide or show the column from the column manager
@@ -408,6 +419,119 @@ abstract class Column
     }
 
     /**
+     * A CSS width for the column, passed through verbatim exactly as v5 passes
+     * it into the header cell's inline `style` (`index.blade.php:1797-1799`,
+     * v5.8.2). It rides the `<th>` rather than the body cells for the same
+     * reason it does there: a table column's width is decided once by its
+     * header, and repeating it on every cell would be the same declaration many
+     * times over.
+     *
+     * The key name, the verbatim-CSS semantic and the omit-when-unset shape are
+     * the ones `HasTableColumnHeading::width()` already ships for a repeater's
+     * table presentation (ADR-0064). This is a THIRD consumer of that
+     * vocabulary rather than a new one, and the two classes stay separate
+     * because a table column and a repeater's column heading share no base.
+     */
+    public function width(string|Closure|null $width): static
+    {
+        $this->width = $width;
+
+        return $this;
+    }
+
+    /**
+     * Lets the HEADING wrap. v5's headings are `whitespace-nowrap` by default
+     * and this is the opt-out (`CanWrapHeader`, read at
+     * `index.blade.php:1791`), so the flag rides the wire only when set.
+     *
+     * Deliberately separate from `wrap()`, which is the CELL's own opt-out.
+     * v5 keeps them apart too, and Oriel's renderer used to derive the header's
+     * wrapping from the cell's because its header classes were literally the
+     * cell's; that is corrected with this member rather than preserved.
+     */
+    public function wrapHeader(bool|Closure $condition = true): static
+    {
+        $this->wrapsHeader = $condition;
+
+        return $this;
+    }
+
+    /**
+     * A hover tooltip on the column HEADING, v5's `headerTooltip()`, which it
+     * keeps as its own property beside the cell `tooltip()` this class already
+     * ships (`Columns/Concerns/HasTooltip.php:30-40`, v5.8.2). The two name
+     * different things: one explains the value, the other explains the column.
+     *
+     * A static string only. The cell tooltip splits static from Closure because
+     * a Closure one is per record; a heading has no record to resolve against,
+     * so a Closure here resolves once at serialization like every other
+     * heading-scoped value.
+     */
+    public function headerTooltip(string|Closure|null $tooltip): static
+    {
+        $this->headerTooltip = $tooltip;
+
+        return $this;
+    }
+
+    /**
+     * Stops the cell being clickable, v5's `disabledClick()`. It takes away
+     * BOTH the column's own url()/action() wrapper and the table's recordUrl()
+     * row anchor, which is v5's own scope rather than a widening: its row
+     * template folds the record url into the same guard
+     * (`index.blade.php:2334-2340`, where `$isColumnClickDisabled` decides the
+     * wrapper tag for `$columnUrl` and `$recordUrl` alike).
+     *
+     * That is why it is expressed as a fifth disqualifier on
+     * isRecordLinkEligible() rather than as a renderer-only flag: the eligible
+     * set is what the renderer places the row anchor from, so a column that
+     * refuses clicks has to leave that set on the server, where the declared
+     * shape is known.
+     */
+    public function disabledClick(bool|Closure $condition = true): static
+    {
+        $this->clickDisabled = $condition;
+
+        return $this;
+    }
+
+    /**
+     * How the cell's content sits on the cross axis, v5's `verticalAlignment()`
+     * (`Support/Concerns/HasVerticalAlignment.php`, applied to the CELL at
+     * `Columns/Column.php:197-204`, v5.8.2, whose `VerticalAlignment` enum
+     * carries exactly start, center and end).
+     *
+     * The vocabulary is `FlexVocabulary`'s, which is v5's own three cases and
+     * already normalises the two writing-direction aliases, so `alignLeft()`
+     * spelling folds here as it does on a Flex. Center is the default a table
+     * cell already draws, so it is the value omitted from the wire, exactly as
+     * `alignment()` omits `start`.
+     */
+    public function verticalAlignment(string|Closure $alignment): static
+    {
+        $this->verticalAlignment = is_string($alignment)
+            ? FlexVocabulary::normalizeVerticalAlignment($alignment)
+            : $alignment;
+
+        return $this;
+    }
+
+    public function verticallyAlignStart(): static
+    {
+        return $this->verticalAlignment('start');
+    }
+
+    public function verticallyAlignCenter(): static
+    {
+        return $this->verticalAlignment('center');
+    }
+
+    public function verticallyAlignEnd(): static
+    {
+        return $this->verticalAlignment('end');
+    }
+
+    /**
      * Whether the column may carry the table's recordUrl() row anchor
      * (ADR-0033 L1). One rule: nothing interactive may sit inside the row's
      * <a>. A cell url would nest an anchor, a cell action would nest a button,
@@ -425,9 +549,21 @@ abstract class Column
      * display traits (ADR-0036 E1): an infolist has no row anchor, so an entry
      * has nothing to be eligible for.
      */
+    /**
+     * Whether the author has taken the cell's click away (v5's
+     * `isClickDisabled()`). Evaluated here rather than read raw because the
+     * flag may be a Closure and two callers need the same answer: the eligible
+     * set below and the wire key.
+     */
+    public function isClickDisabled(): bool
+    {
+        return (bool) $this->evaluate($this->clickDisabled);
+    }
+
     public function isRecordLinkEligible(): bool
     {
-        return ! $this->hasCellUrl()
+        return ! $this->isClickDisabled()
+            && ! $this->hasCellUrl()
             && ! $this->hasCellAction()
             && ! $this->isCopyableDisplay()
             && ! $this instanceof Editable;
@@ -474,6 +610,34 @@ abstract class Column
 
         if ($this->isFixed) {
             $column['fixed'] = true;
+        }
+
+        $width = $this->evaluate($this->width);
+
+        if (is_string($width) && $width !== '') {
+            $column['width'] = $width;
+        }
+
+        if ((bool) $this->evaluate($this->wrapsHeader)) {
+            $column['wrapHeader'] = true;
+        }
+
+        $headerTooltip = $this->evaluate($this->headerTooltip);
+
+        if (is_string($headerTooltip) && $headerTooltip !== '') {
+            $column['headerTooltip'] = $headerTooltip;
+        }
+
+        if ($this->isClickDisabled()) {
+            $column['disabledClick'] = true;
+        }
+
+        // Center is what a table cell already draws, so it is the value that
+        // carries no wire key, exactly as `start` carries none for alignment().
+        $verticalAlignment = $this->evaluate($this->verticalAlignment);
+
+        if (is_string($verticalAlignment) && $verticalAlignment !== 'center') {
+            $column['verticalAlignment'] = FlexVocabulary::normalizeVerticalAlignment($verticalAlignment);
         }
 
         // Growing is the default (ADR-0034 L1), so only the opt-out is worth a

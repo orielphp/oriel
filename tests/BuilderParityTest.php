@@ -1026,6 +1026,13 @@ function fixtureBuilders(): array
         // rather than one per method, because they are read together on the
         // same <tr> and a reader comparing them wants them side by side.
         'nodes/table-row-chrome.json' => fn (): Component => rowChromeMembersTable(),
+        // ADR-0082, the per-column chrome. Its own fixture rather than keys
+        // added to the row-chrome table above, for that fixture's own stated
+        // reason: what this pins is a COLUMN-level set, and folding it in would
+        // have made one fixture answer two unrelated questions. It carries all
+        // five members at once because they share a serialization site and the
+        // thing worth pinning is their key ORDER beside the display keys.
+        'nodes/table-column-chrome.json' => fn (): Component => columnChromeMembersTable(),
         // ADR-0071 amendment: `paginated(false)`. Separate from the row chrome
         // above because what it pins is a set of absences on a table that still
         // carries selection, and folding it in would have made the row-chrome
@@ -1962,6 +1969,36 @@ function rowChromeMembersTable(): Table
             ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'Owner'],
             ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'Admin'],
             ['_key' => '3', 'name' => 'Katherine Johnson', 'role' => 'Member'],
+        ]);
+}
+
+/**
+ * ADR-0082's per-column chrome, all five members on one table: a verbatim CSS
+ * width, the heading's own wrap and tooltip, the click opt-out, and the cross
+ * axis. The click opt-out rides a column that ALSO declares a url, which is the
+ * combination worth pinning: v5 keeps the url and renders it unclickable rather
+ * than refusing the pair, and the eligible-column answer moves with it.
+ */
+function columnChromeMembersTable(): Table
+{
+    return Table::make('members')
+        ->columns([
+            TextColumn::make('name')
+                ->label('Name')
+                ->width('12rem')
+                ->headerTooltip('The member\'s display name'),
+            TextColumn::make('role')
+                ->label('Role')
+                ->wrapHeader()
+                ->verticallyAlignStart(),
+            TextColumn::make('profile')
+                ->label('Profile')
+                ->url('/members/{key}')
+                ->disabledClick(),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'Owner', 'profile' => 'ada'],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'Admin', 'profile' => 'grace'],
         ]);
 }
 
