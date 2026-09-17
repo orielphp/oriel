@@ -15,5 +15,6 @@ return [
     'force_delete' => 'Force delete',
     'force_delete_selected' => 'Force delete selected',
     'delete' => 'Delete',
+    'replicate' => 'Replicate',
     'delete_selected' => 'Delete selected',
 ];

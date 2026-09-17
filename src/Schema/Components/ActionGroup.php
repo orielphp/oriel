@@ -8,6 +8,8 @@ use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
+use Oriel\Oriel\Schema\Enums\Width;
+use Oriel\Oriel\Schema\Support\DropdownVocabulary;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
@@ -67,6 +69,23 @@ final class ActionGroup extends Component
      */
     private bool|Closure $hasDropdown = true;
 
+    /** ADR-0082: the dropdown's own geometry and the trigger's tooltip. */
+    private ?string $dropdownSide = null;
+
+    private ?string $dropdownAlign = null;
+
+    private bool $dropdownAutoPlacement = false;
+
+    private ?Width $dropdownWidth = null;
+
+    private ?string $dropdownMaxHeight = null;
+
+    private ?int $dropdownOffset = null;
+
+    private string|Closure|null $tooltip = null;
+
+    private bool $buttonGroup = false;
+
     /**
      * The array factory mirrors Filament's ActionGroup::make([...]). Each entry
      * is an ordinary ADR-0008 Action or a nested ActionGroup section, so a group
@@ -117,6 +136,109 @@ final class ActionGroup extends Component
      * may come first, the same both-orders problem the prefill and keepOpen
      * guards solve.
      */
+    /**
+     * Where the menu opens relative to its trigger (ADR-0082). v5 takes one
+     * Floating-UI placement string of the form `side` or `side-align`; this
+     * takes the same spelling and SPLITS it, because the vendored dropdown's
+     * own props are a side and an alignment rather than one token.
+     *
+     * Bounded by construction, like every other vocabulary in this package: the
+     * renderer resolves each half through a literal table, so a value with no
+     * row has nothing to become.
+     */
+    public function dropdownPlacement(string $placement): static
+    {
+        [$side, $align] = DropdownVocabulary::normalizePlacement($placement);
+
+        $this->dropdownSide = $side;
+        $this->dropdownAlign = $align;
+        $this->dropdownAutoPlacement = false;
+
+        return $this;
+    }
+
+    /**
+     * Let the menu choose its own side when the declared one would run off the
+     * viewport (ADR-0082). v5 spells this as a placement VALUE
+     * (`dropdownPlacement('auto-placement')` plus `dropdownFlip(false)`); here
+     * it is its own flag, because the vendored dropdown expresses it as a
+     * collision behaviour rather than as a position, and hiding a behaviour
+     * inside a position token is how a value ends up meaning two things.
+     */
+    public function dropdownAutoPlacement(bool $condition = true): static
+    {
+        $this->dropdownAutoPlacement = $condition;
+
+        return $this;
+    }
+
+    /**
+     * The menu's width, from the shared bounded vocabulary (ADR-0018 D4).
+     *
+     * THE PRECEDENT THAT BINDS THIS IS ADR-0063. Two picker geometry levers
+     * were built and then SHED there when the visual pass found the menu
+     * unusable at ~128px, because the vendored panel's width is a CSS custom
+     * property a plain class does not beat, and they shipped the same day as
+     * bounded literal width classes that do. That is exactly this panel's
+     * anatomy (`w-(--reka-dropdown-menu-trigger-width)`), so this member ships
+     * with a measured pass rather than as a prop.
+     */
+    public function dropdownWidth(Width $width): static
+    {
+        $this->dropdownWidth = $width;
+
+        return $this;
+    }
+
+    /**
+     * A ceiling on the menu's height, as a verbatim CSS length, past which it
+     * scrolls. The vendored panel already caps itself at the available viewport
+     * height; this is the author's tighter bound, and it is a bound rather than
+     * a height exactly as v5's is.
+     */
+    public function dropdownMaxHeight(string $height): static
+    {
+        $this->dropdownMaxHeight = $height;
+
+        return $this;
+    }
+
+    /** The gap in pixels between the trigger and the menu. */
+    public function dropdownOffset(int $offset): static
+    {
+        if ($offset < 0) {
+            throw new InvalidArgumentException(sprintf('A dropdown offset is a gap in pixels and cannot be negative, got %d.', $offset));
+        }
+
+        $this->dropdownOffset = $offset;
+
+        return $this;
+    }
+
+    /**
+     * A hover and focus tooltip on the TRIGGER (ADR-0082). Worth more here than
+     * on most controls: the default trigger is an unlabelled ellipsis button,
+     * so a tooltip is how an author says what the menu holds without spending
+     * the width a label() would.
+     */
+    public function tooltip(string|Closure|null $tooltip): static
+    {
+        $this->tooltip = $tooltip;
+
+        return $this;
+    }
+
+    /**
+     * Joins the trigger to the control beside it as one segmented button
+     * (ADR-0082), v5's `buttonGroup()`.
+     */
+    public function buttonGroup(bool $condition = true): static
+    {
+        $this->buttonGroup = $condition;
+
+        return $this;
+    }
+
     public function dropdown(bool|Closure $condition = true): static
     {
         $this->hasDropdown = $condition;
@@ -223,7 +345,66 @@ final class ActionGroup extends Component
             $props['dropdown'] = false;
         }
 
+        $props += $this->dropdownGeometryProps($hasDropdown);
+
+        $tooltip = $this->evaluate($this->tooltip);
+
+        if (is_string($tooltip) && $tooltip !== '') {
+            $props['tooltip'] = $tooltip;
+        }
+
+        if ($this->buttonGroup) {
+            $props['buttonGroup'] = true;
+        }
+
         return $props;
+    }
+
+    /**
+     * The menu's geometry keys, each omitted at its default (ADR-0082).
+     *
+     * GUARDED ON THE DROPDOWN ITSELF. A flattened group draws no panel at all,
+     * so a width or an offset on one would be a prop nothing reads, which is
+     * the inert control this project refuses rather than tolerates. The refusal
+     * is loud for the same reason `badgeColor()` without a badge is: silently
+     * dropping it would leave an author believing a geometry they wrote is in
+     * force somewhere.
+     *
+     * @return array<string, mixed>
+     */
+    private function dropdownGeometryProps(bool $hasDropdown): array
+    {
+        $geometry = [];
+
+        if ($this->dropdownSide !== null) {
+            $geometry['dropdownSide'] = $this->dropdownSide;
+        }
+
+        if ($this->dropdownAlign !== null && $this->dropdownAlign !== 'center') {
+            $geometry['dropdownAlign'] = $this->dropdownAlign;
+        }
+
+        if ($this->dropdownAutoPlacement) {
+            $geometry['dropdownAutoPlacement'] = true;
+        }
+
+        if ($this->dropdownWidth instanceof Width) {
+            $geometry['dropdownWidth'] = $this->dropdownWidth->value;
+        }
+
+        if ($this->dropdownMaxHeight !== null) {
+            $geometry['dropdownMaxHeight'] = $this->dropdownMaxHeight;
+        }
+
+        if ($this->dropdownOffset !== null) {
+            $geometry['dropdownOffset'] = $this->dropdownOffset;
+        }
+
+        if ($geometry !== [] && ! $hasDropdown) {
+            throw new InvalidArgumentException(sprintf('A flattened action group draws no menu, so its geometry (%s) would reach nothing. Drop dropdown(false), or drop the geometry.', implode(', ', array_keys($geometry))));
+        }
+
+        return $geometry;
     }
 
     /**

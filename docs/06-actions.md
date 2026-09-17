@@ -226,6 +226,66 @@ ActionGroup::make([
     ->label('More actions')
 ```
 
+### Explaining the trigger
+
+`tooltip()` puts a hint on the trigger, shown on hover and on focus. It earns its place on a group more than on most controls, because the default trigger is an unlabelled ellipsis button and a tooltip says what the menu holds without spending the width a `label()` would.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
+
+ActionGroup::make([
+    Action::make('Send reminder')->action('/users/1/remind'),
+])
+    ->tooltip('More actions')
+```
+
+### Placing and sizing the menu
+
+`dropdownPlacement()` says where the menu opens, written as Filament writes it: a side, optionally followed by an alignment. `top`, `bottom-end`, and `left-start` are all valid; a bare side centres the menu on it.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
+
+ActionGroup::make([
+    Action::make('Send reminder')->action('/users/1/remind'),
+])
+    ->dropdownPlacement('top-end')
+```
+
+`dropdownAutoPlacement()` lets the menu pick its own side when the one you asked for would run off the screen. `dropdownOffset()` sets the gap in pixels between the trigger and the menu. `dropdownWidth()` sets the menu's width from the shared width vocabulary, and `dropdownMaxHeight()` caps its height with a CSS length, past which it scrolls.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Enums\Width;
+
+ActionGroup::make([
+    Action::make('Send reminder')->action('/users/1/remind'),
+])
+    ->dropdownWidth(Width::Small)
+    ->dropdownMaxHeight('20rem')
+    ->dropdownOffset(8)
+```
+
+Without a width the menu sizes itself to its longest item, which is usually what you want. Geometry on a group you have flattened with `dropdown(false)` is refused when the schema is built, because a flattened group draws no menu for it to reach.
+
+### Joining the trigger to its neighbour
+
+`buttonGroup()` joins the trigger to the control immediately before it, so the pair reads as one segmented button rather than two that happen to touch.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
+
+ActionGroup::make([
+    Action::make('Send reminder')->action('/users/1/remind'),
+])
+    ->label('More')
+    ->buttonGroup()
+```
+
 ### Nesting a group as a submenu
 
 Nesting an `ActionGroup` inside another turns it into a submenu: its `label()` names a menu entry that opens its own flyout beside the parent menu. A submenu is a good home for a destructive action, set apart from the everyday ones, and it needs a `label()`, because that label is the only thing its entry has to draw. An empty group is rejected as you build it, at any depth.
@@ -285,6 +345,61 @@ A confirming action inside the menu opens its dialog after the menu closes, so t
 When every action inside a group is hidden through `visible()` or `hidden()`, the group leaves the wire instead of rendering an empty trigger, and an emptied nested group drops its entry while its visible siblings stay.
 
 > **Changed in ADR-0050.** A bare nested group used to render as a labelled section inside the same menu. It is now a submenu, which is what Filament v5 does with a bare nested group. If you want the old flat look, add `dropdown(false)` and drop the `label()`; the flattened block carries no heading, which is also what v5's own flatten does.
+
+## Drawing the button as an outline
+
+`outlined()` draws the button as an outline rather than a solid fill. The colour survives it, so a danger action outlined is still red.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Archive')
+    ->action('/projects/1/archive')
+    ->color('danger')
+    ->outlined()
+```
+
+## Putting a count on the button
+
+`badge()` renders a count or a short word inside the button, and `badgeColor()` colours it from the shared colour vocabulary. Use it where the action's target has a size the reader wants before they click, such as a queue with items waiting in it.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Review queue')
+    ->url('/reviews')
+    ->badge(12)
+    ->badgeColor('warning')
+```
+
+A colour with no badge to colour is refused when the schema is built, because it would ship a value nothing reads.
+
+## Giving an action a keyboard shortcut
+
+`keyBindings()` fires the action from the keyboard, anywhere on the page. Write the shortcut the way Filament does: `mod+s`, `ctrl+k`, `shift+alt+n`. `mod` is Command on a Mac and Control everywhere else.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Save')
+    ->action('/projects/1')
+    ->keyBindings('mod+s')
+```
+
+Pass a list to bind more than one. A shortcut without a modifier is ignored while the reader is typing in a field, so a bare `n` does not fire while someone writes a name, and a shortcut with one still works there, which is what a save shortcut is for. The browser's own default for the combination is suppressed, so `mod+s` opens your action rather than the browser's save dialog.
+
+One shortcut, one chord. A sequence such as `g i` is refused when the schema is built rather than accepted and never fired.
+
+## Copying a record
+
+`ReplicateAction` is the named preset for a copy, with its label already localized. The copying itself is a line in the route you point it at, the same way deleting and restoring are.
+
+```php
+use Oriel\Oriel\Schema\Components\ReplicateAction;
+
+ReplicateAction::make()
+    ->action('/projects/1/replicate')
+```
 
 ## Deferring the label, URL, or operation with a closure
 

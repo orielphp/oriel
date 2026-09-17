@@ -13,6 +13,7 @@ use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Concerns\HasParentActions;
 use Oriel\Oriel\Schema\Concerns\HasWizard;
 use Oriel\Oriel\Schema\Concerns\InteractsWithSelectedRecords;
+use Oriel\Oriel\Schema\Support\KeyBinding;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
@@ -44,6 +45,21 @@ class Action extends Component
     private bool $keepOpen = false;
 
     private ?string $variant = null;
+
+    /**
+     * ADR-0082. `outlined` is a TREATMENT rather than a third variant value:
+     * v5 keeps it orthogonal to button/link (an outlined button is still a
+     * button), so folding it into $variant would make the two settable only one
+     * at a time and lose the pairing an author writes.
+     */
+    private bool $outlined = false;
+
+    /** @var list<string> */
+    private array $keyBindings = [];
+
+    private string|int|float|null $badge = null;
+
+    private ?string $badgeColor = null;
 
     private ?PlaceholderScope $placeholderScope = null;
 
@@ -388,6 +404,87 @@ class Action extends Component
     }
 
     /**
+     * Draws the button as an outline rather than a solid (ADR-0082), v5's
+     * `outlined()`. Orthogonal to button()/link(): an outlined link is
+     * meaningless, so the renderer ignores it there rather than refusing the
+     * pair, which is v5's own tolerance.
+     *
+     * The COLOUR survives it. v5's outlined button keeps its colour in the
+     * border and the text; this design system's `outline` variant is colour
+     * neutral, so the renderer applies the colour's own foreground class on top
+     * rather than letting a danger action come out grey.
+     */
+    public function outlined(bool $condition = true): static
+    {
+        $this->outlined = $condition;
+
+        return $this;
+    }
+
+    /**
+     * Keyboard shortcuts that fire this action (ADR-0082), v5's
+     * `keyBindings()`. One binding or a list, in v5's own Mousetrap spelling:
+     * `mod+s`, `ctrl+k`, `shift+alt+n`. `mod` is Command on a Mac and Control
+     * everywhere else, which is Mousetrap's convention and the reason to keep
+     * the spelling rather than invent one.
+     *
+     * THE SUBSTRATE IS NEW ON BOTH SIDES, and that is why this member is larger
+     * than the rest of this row. v5 binds through Alpine's `x-mousetrap`
+     * directive, which is a library and a directive Oriel has neither of; the
+     * renderer therefore grows its own listener. What it does NOT grow is a
+     * dependency: the matching is a comparison of four modifier booleans and a
+     * key, which is smaller than the adapter that would wrap a library.
+     *
+     * Bindings are validated at construction, so a typo is an error where it is
+     * written rather than a shortcut that silently never fires.
+     *
+     * @param  string|list<string>  $bindings
+     */
+    public function keyBindings(string|array $bindings): static
+    {
+        $list = is_string($bindings) ? [$bindings] : $bindings;
+
+        foreach ($list as $binding) {
+            if (trim($binding) === '') {
+                throw new InvalidArgumentException('A key binding is a non-empty string such as "mod+s".');
+            }
+
+            KeyBinding::assertValid($binding);
+        }
+
+        $this->keyBindings = $list;
+
+        return $this;
+    }
+
+    /**
+     * A count or a short word rendered inside the trigger (ADR-0082), v5's
+     * `badge()`. The same vocabulary the global-search result action already
+     * carries (ADR-0078), which is where the wire keys come from.
+     *
+     * A null badge is the absence of one, so `badge(null)` clears rather than
+     * drawing an empty pill.
+     */
+    public function badge(string|int|float|null $badge): static
+    {
+        $this->badge = $badge;
+
+        return $this;
+    }
+
+    /**
+     * The badge's own colour, from the shared ADR-0008 vocabulary. Meaningful
+     * only beside a badge, and guarded as such at serialization: a colour with
+     * nothing to colour is the inert control this project refuses.
+     */
+    public function badgeColor(string $color): static
+    {
+        $this->badgeColor = $color;
+
+        return $this;
+    }
+
+    /**
      * Whether this action opens a modal form, which a notification refuses to
      * carry (ADR-0035 N3a). Read from the builder rather than a serialized node
      * so the guard never forces a schema to serialize early.
@@ -575,6 +672,28 @@ class Action extends Component
 
         if ($this->variant !== null) {
             $props['variant'] = $this->variant;
+        }
+
+        // ADR-0082's trigger chrome. Each omitted at its default, so every
+        // action shipped before this stays byte identical.
+        if ($this->keyBindings !== []) {
+            $props['keyBindings'] = $this->keyBindings;
+        }
+
+        if ($this->outlined) {
+            $props['outlined'] = true;
+        }
+
+        if ($this->badgeColor !== null && $this->badge === null) {
+            throw new InvalidArgumentException('badgeColor() colours a badge, and this action has none. Set badge() as well, or drop the colour: a colour with nothing to colour would ship a prop nothing reads.');
+        }
+
+        if ($this->badge !== null) {
+            $props['badge'] = $this->badge;
+
+            if ($this->badgeColor !== null) {
+                $props['badgeColor'] = $this->badgeColor;
+            }
         }
 
         // Selection capabilities (ADR-0040 S1, T2): ordinary top-level props,

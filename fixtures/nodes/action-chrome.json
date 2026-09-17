@@ -1,0 +1,38 @@
+{
+    "type": "action-group",
+    "props": {
+        "translations": {
+            "openMenu": "Open menu"
+        },
+        "dropdownSide": "top",
+        "dropdownAlign": "start",
+        "dropdownWidth": "sm",
+        "dropdownMaxHeight": "20rem",
+        "dropdownOffset": 12,
+        "tooltip": "More actions",
+        "buttonGroup": true
+    },
+    "children": [
+        {
+            "type": "action",
+            "props": {
+                "label": "Save",
+                "action": "/projects/1",
+                "keyBindings": [
+                    "mod+s"
+                ],
+                "outlined": true,
+                "badge": 3,
+                "badgeColor": "danger"
+            }
+        },
+        {
+            "type": "action",
+            "key": "replicate",
+            "props": {
+                "label": "Replicate",
+                "action": "/projects/1/replicate"
+            }
+        }
+    ]
+}
