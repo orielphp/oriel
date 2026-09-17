@@ -670,6 +670,8 @@ class Action extends Component
             $chrome['cancelParentActions'] = true;
         }
 
+        $chrome = [...$chrome, ...$this->parentActionFlags()];
+
         if ($this->variant !== null) {
             $props['variant'] = $this->variant;
         }

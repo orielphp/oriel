@@ -1043,6 +1043,10 @@ function fixtureBuilders(): array
         // dropdown geometry, on one group so the two halves are pinned in the
         // relationship an author writes them in.
         'nodes/action-chrome.json' => fn (): Component => chromedActionGroup(),
+        // ADR-0082's modal chrome tail, all seven on one action. Its own fixture
+        // because what it pins is the SHAPE of the modal chrome block, which no
+        // shipped fixture carries past the three ADR-0040 flags.
+        'nodes/action-modal-chrome.json' => fn (): Component => chromeTailAction(),
         // ADR-0071 amendment: `paginated(false)`. Separate from the row chrome
         // above because what it pins is a set of absences on a table that still
         // carries selection, and folding it in would have made the row-chrome
@@ -1980,6 +1984,27 @@ function rowChromeMembersTable(): Table
             ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'Admin'],
             ['_key' => '3', 'name' => 'Katherine Johnson', 'role' => 'Member'],
         ]);
+}
+
+/**
+ * ADR-0082's modal chrome tail. Every member at its NON-default at once, which
+ * is the only arrangement that pins all seven: each is omitted at its default
+ * by construction, so a fixture that set any of them to the shipped behaviour
+ * would pin an absence indistinguishable from never having called the setter.
+ */
+function chromeTailAction(): Action
+{
+    return Action::make('Edit project')
+        ->action('/projects/1')
+        ->modalHeading('Edit the project')
+        ->stickyModalHeader()
+        ->stickyModalFooter()
+        ->modalCloseButton(false)
+        ->modalAutofocus(false)
+        ->modalSubmitAction(false)
+        ->modalCancelAction(false)
+        ->cancelParentActionsOnClose()
+        ->schema([TextInput::make('name')->label('Name')]);
 }
 
 /**
