@@ -538,6 +538,64 @@ Filament has no equivalent here: its `SelectColumn` cannot create. The route is 
 
 The created option joins the cell's list and is then **committed through the cell's own edit endpoint**, which means the per-row whitelist still governs it. If your route creates something the column would not have offered that row, the commit is refused and the cell rolls back, rather than showing a value that was never saved.
 
+## Sizing a column and its header
+
+`width()` sets the column's width. The value is passed through verbatim as a CSS length on the header cell, so any unit works, and the rest of the table's columns share what is left.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('reference')
+    ->label('Reference')
+    ->width('12rem')
+```
+
+`wrapHeader()` lets a long header label wrap onto more than one line. Headers stay on one line by default, and this is the opt out. It is separate from `wrap()`, which is the same opt out for the cell values below, so a column can wrap its header without wrapping its data or the other way round.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('verified_at')
+    ->label('Email address verified at')
+    ->wrapHeader()
+```
+
+`headerTooltip()` explains the column itself on hover, where `tooltip()` explains the value in a cell. Use it where a short header needs a longer definition behind it.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('mrr')
+    ->label('MRR')
+    ->headerTooltip('Monthly recurring revenue, net of discounts')
+```
+
+## Aligning a cell on the vertical axis
+
+`verticalAlignment()` decides where a cell's content sits when the row is taller than the content, with `verticallyAlignStart()`, `verticallyAlignCenter()`, and `verticallyAlignEnd()` as shorthands. Center is the default and is omitted from the wire. It is worth setting on a table whose rows vary in height, where a short value floating in the middle of a tall row reads as belonging to neither neighbour.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('created_at')
+    ->label('Created')
+    ->verticallyAlignStart()
+```
+
+## Making a cell unclickable
+
+`disabledClick()` takes the click away from a column's cells. It removes both the column's own `url()` or `action()` and the table's `recordUrl()` row link, so the cell renders as plain content while every other column in the row keeps its link. Use it on a column whose content should be read rather than followed, such as a status or a computed total.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('balance')
+    ->label('Balance')
+    ->disabledClick()
+```
+
+Because a table's row link lands on the first column that is safe to wrap in a link, disabling the click on that column moves the link to the next one rather than leaving the row unlinkable.
+
 ## Per-cell links and actions
 
 Any column's cell can be a link or a trigger. A column may have one or the other, never both; setting both raises at construction rather than silently dropping one.
