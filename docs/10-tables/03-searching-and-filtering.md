@@ -108,6 +108,49 @@ Filter::make('flagged')
 
 Oriel deliberately does not wrap that closure for you. Laravel hands a closure passed to `where()` a fresh builder and lifts only its `where` conditions back out, so wrapping would silently drop an `orderBy`, a `join`, or a `select` your closure applies.
 
+## Changing the search box's words and timing
+
+`searchPlaceholder()` replaces the words in the search box. The same string names the box for assistive technology, so the two can never say different things.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('members')
+    ->columns([
+        TextColumn::make('name')->label('Name')->searchable(),
+    ])
+    ->searchPlaceholder('Find a member')
+```
+
+`searchDebounce()` sets how long the table waits after a keystroke before it searches, in milliseconds. It waits 400 by default. Raise it for an expensive query, lower it for a small table.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('members')
+    ->columns([
+        TextColumn::make('name')->label('Name')->searchable(),
+    ])
+    ->searchDebounce(800)
+```
+
+`searchOnBlur()` waits instead until the reader leaves the box, or presses Enter, and then searches once. Use it where even a slow debounce runs the query more often than the query can afford. It replaces the wait rather than adding to it, so a table that searches on blur never searches while you type.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('members')
+    ->columns([
+        TextColumn::make('name')->label('Name')->searchable(),
+    ])
+    ->searchOnBlur()
+```
+
+Both levers apply to the per-column search inputs as well as the shared box, so one table searches at one rhythm.
+
 ## Searching more than the columns
 
 A column's search normally matches the column's own key. Passing an array or a string searches those attributes instead, which is how one visible column can stand in for several underlying ones.

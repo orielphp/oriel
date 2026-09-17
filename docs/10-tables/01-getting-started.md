@@ -434,6 +434,29 @@ Table::make('members')
     ->records([])
 ```
 
+`emptyStateIcon()` draws a glyph above the heading, named from the same curated icon set the rest of the package uses. There is no default, so a table shows no icon until you name one, and a name the renderer does not know draws nothing and says so in development.
+
+`emptyStateActions()` puts real actions under the description, which is where the thing that would fill an empty table belongs. They are ordinary `Action` components, so everything an action can do works here, including a confirmation or a modal form.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('members')
+    ->columns([
+        TextColumn::make('name')->label('Name'),
+    ])
+    ->emptyStateHeading('No members yet')
+    ->emptyStateIcon('inbox')
+    ->emptyStateActions([
+        Action::make('Invite a member')->url('/members/invite'),
+    ])
+    ->records([])
+```
+
+A table emptied by a search or a filter shows a different empty state, with its own wording and a control that clears them. That one is not yours to set, because a reader who has filtered everything away needs the way back rather than the words you wrote for a table nobody has touched yet.
+
 ## Adding columns to a set someone else declared
 
 `columns()` replaces the whole set. `pushColumns()` appends to it, which is what you want when a column should reach every table without each one restating it.

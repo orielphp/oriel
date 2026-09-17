@@ -1,0 +1,52 @@
+{
+    "type": "table",
+    "props": {
+        "id": "members",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name",
+                "searchable": true
+            }
+        ],
+        "search": {
+            "enabled": true,
+            "debounce": 750,
+            "onBlur": true
+        },
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 0,
+            "lastPage": 1,
+            "pageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No members yet",
+        "emptyStateIcon": "inbox",
+        "emptyStateActions": [
+            {
+                "type": "action",
+                "props": {
+                    "label": "Invite a member",
+                    "url": "/members/invite"
+                }
+            }
+        ],
+        "translations": {
+            "perPage": "Rows per page",
+            "perPageAll": "All",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "search": "Find a member",
+            "filteredEmptyHeading": "No records match",
+            "filteredEmptyDescription": "No records match your search or filters. Reset them to see every record.",
+            "filteredEmptyReset": "Reset"
+        }
+    }
+}

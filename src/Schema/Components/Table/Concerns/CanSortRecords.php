@@ -46,6 +46,32 @@ use Oriel\Oriel\Schema\Support\SortExpression;
 trait CanSortRecords
 {
     /**
+     * The columns-layout sort control's "no sort" option, ADR-0082. A
+     * node-owned translatable default (ADR-0014), so an author's value replaces
+     * the localized string in place and needs no wire key of its own.
+     *
+     * v5 spells it `defaultSortOptionLabel()` and falls back to a bare '-'
+     * (`CanSortRecords::getDefaultSortOptionLabel()` at v5.8.2); Oriel's
+     * fallback is the localized "Default order" it already shipped, which names
+     * the option instead of drawing a dash a reader has to guess at.
+     */
+    private string|Closure|null $defaultSortOptionLabel = null;
+
+    public function defaultSortOptionLabel(string|Closure|null $label): static
+    {
+        $this->defaultSortOptionLabel = $label;
+
+        return $this;
+    }
+
+    private function resolvedDefaultSortOptionLabel(): ?string
+    {
+        $label = $this->evaluate($this->defaultSortOptionLabel);
+
+        return is_string($label) && $label !== '' ? $label : null;
+    }
+
+    /**
      * The declared order, as one or more expressions in priority order. The
      * first is the primary (the one that reaches the wire and the header
      * affordance); the rest are tiebreakers.
