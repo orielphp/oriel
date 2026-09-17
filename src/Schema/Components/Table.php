@@ -223,10 +223,20 @@ final class Table extends Component
             // The DECLARED tree, containers and all: this is the one consumer
             // that renders the shape the author wrote rather than the flattened
             // child list every lookup uses (ADR-0034 L2).
-            'columns' => array_map(
+            // ADR-0082: the author's own hidden()/visible() condition takes a
+            // column out of the TREE as well as out of the flattened list every
+            // other capability reads, so the reader is never offered a header,
+            // a manager entry or a search input for a column this request does
+            // not have. A container keeps its place and drops its own hidden
+            // children, which is why the filter recurses rather than running
+            // over the top level alone.
+            'columns' => array_values(array_map(
                 static fn (Column|LayoutComponent $column): array => $column->toArray(),
-                $this->columns,
-            ),
+                array_filter(
+                    $this->columns,
+                    static fn (Column|LayoutComponent $column): bool => ! $column instanceof Column || ! $column->isHidden(),
+                ),
+            )),
         ];
 
         // The query string identity (ADR-0037 T1), omitted when unset so an
