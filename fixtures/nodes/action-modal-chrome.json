@@ -1,0 +1,26 @@
+{
+    "type": "action",
+    "props": {
+        "label": "Edit project",
+        "action": "/projects/1",
+        "modal": {
+            "heading": "Edit the project",
+            "stickyHeader": true,
+            "stickyFooter": true,
+            "closeButton": false,
+            "autofocus": false,
+            "submitAction": false,
+            "cancelAction": false,
+            "cancelParentActionsOnClose": true
+        }
+    },
+    "children": [
+        {
+            "type": "text-input",
+            "props": {
+                "name": "name",
+                "label": "Name"
+            }
+        }
+    ]
+}

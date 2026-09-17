@@ -35,6 +35,24 @@ trait CanOpenModal
 
     private ?bool $closeModalByEscaping = null;
 
+    /**
+     * ADR-0082's modal chrome tail. Each is a nullable or false-defaulted flag
+     * so a modal that asks for none stays byte identical on the wire.
+     */
+    private bool $isModalHeaderSticky = false;
+
+    private bool $isModalFooterSticky = false;
+
+    private bool $hasModalCloseButton = true;
+
+    private bool $isModalAutofocused = true;
+
+    private bool $isModalHidden = false;
+
+    private ?bool $hasModalSubmitAction = null;
+
+    private ?bool $hasModalCancelAction = null;
+
     /** @var list<Component> */
     private array $modalContent = [];
 
@@ -82,6 +100,109 @@ trait CanOpenModal
     public function slideOver(bool $condition = true): static
     {
         $this->isModalSlideOver = $condition;
+
+        return $this;
+    }
+
+    /**
+     * Pin the modal's heading block while its body scrolls (ADR-0082), v5's
+     * `stickyModalHeader()`. Worth having on a long form, where the heading is
+     * the only thing saying what the fields belong to.
+     */
+    public function stickyModalHeader(bool $condition = true): static
+    {
+        $this->isModalHeaderSticky = $condition;
+
+        return $this;
+    }
+
+    /** Pin the footer's actions while the body scrolls (ADR-0082). */
+    public function stickyModalFooter(bool $condition = true): static
+    {
+        $this->isModalFooterSticky = $condition;
+
+        return $this;
+    }
+
+    /**
+     * Take away the corner close button (ADR-0082), v5's
+     * `modalCloseButton(false)`.
+     *
+     * THIS REMOVES AN ACCESSIBILITY AFFORDANCE, and it ships anyway, on the
+     * maintainer's 2026-09-17 verdict and on the precedent
+     * `closeModalByEscaping()` set beside it: v5 offers it, it is not a defect
+     * of v5's to fix but a deliberate author choice with a legitimate use (a
+     * forced decision), and the cost sits with the author who asks for it.
+     * Escape and the backdrop still dismiss unless those are opted out too, and
+     * an author who takes all three away has built a dialog with no way out,
+     * which is their decision to make loudly rather than ours to prevent.
+     */
+    public function modalCloseButton(bool $condition = true): static
+    {
+        $this->hasModalCloseButton = $condition;
+
+        return $this;
+    }
+
+    /**
+     * Stop the modal moving focus to its first field on open (ADR-0082), v5's
+     * `modalAutofocus(false)`. Shipped on the same verdict and the same
+     * reasoning as the close button, and it is the more expensive of the two to
+     * a keyboard reader: without it, focus stays where it was and the reader
+     * tabs blind into a dialog nothing moved them to. The dialog still traps
+     * focus, so the tab does reach it.
+     */
+    public function modalAutofocus(bool $condition = true): static
+    {
+        $this->isModalAutofocused = $condition;
+
+        return $this;
+    }
+
+    /**
+     * Keep the modal's machinery and draw no modal (ADR-0082), v5's
+     * `modalHidden()`. The use is a confirmation an author wants to skip under
+     * a condition without writing two actions: the endpoint, the chrome and
+     * the schema stay declared, and the click fires straight through.
+     */
+    public function modalHidden(bool $condition = true): static
+    {
+        $this->isModalHidden = $condition;
+
+        return $this;
+    }
+
+    /**
+     * Take away the modal's submit or cancel control (ADR-0082), v5's
+     * `modalSubmitAction(false)` / `modalCancelAction(false)`.
+     *
+     * ONLY THE FALSE HALF. v5's setters also accept an Action, or a closure
+     * handed the built one to mutate, which is the shape ADR-0046/0053 refuses:
+     * a closure cannot cross the wire, and an Action-valued footer control
+     * would be a second way to say what `extraModalFooterActions()` already
+     * says. What is left is the half that is a flag, and it is the half with a
+     * use: a modal whose body is a report rather than a form has nothing to
+     * submit.
+     */
+    public function modalSubmitAction(bool $condition): static
+    {
+        if ($condition !== false) {
+            throw new InvalidArgumentException('modalSubmitAction() accepts only false, which removes the control. To change its words use modalSubmitActionLabel(); to add a control beside it use extraModalFooterActions(). An Action-valued override is refused (ADR-0046/0053): a closure cannot cross the wire.');
+        }
+
+        $this->hasModalSubmitAction = false;
+
+        return $this;
+    }
+
+    /** @see self::modalSubmitAction() */
+    public function modalCancelAction(bool $condition): static
+    {
+        if ($condition !== false) {
+            throw new InvalidArgumentException('modalCancelAction() accepts only false, which removes the control. To change its words use modalCancelActionLabel(); to add a control beside it use extraModalFooterActions().');
+        }
+
+        $this->hasModalCancelAction = false;
 
         return $this;
     }
@@ -233,6 +354,36 @@ trait CanOpenModal
 
         if ($this->closeModalByEscaping === false) {
             $flags['closeByEscaping'] = false;
+        }
+
+        // ADR-0082's tail. Every one is emitted only at its non-default, so a
+        // modal that asks for none of them carries none of them.
+        if ($this->isModalHeaderSticky) {
+            $flags['stickyHeader'] = true;
+        }
+
+        if ($this->isModalFooterSticky) {
+            $flags['stickyFooter'] = true;
+        }
+
+        if (! $this->hasModalCloseButton) {
+            $flags['closeButton'] = false;
+        }
+
+        if (! $this->isModalAutofocused) {
+            $flags['autofocus'] = false;
+        }
+
+        if ($this->isModalHidden) {
+            $flags['hidden'] = true;
+        }
+
+        if ($this->hasModalSubmitAction === false) {
+            $flags['submitAction'] = false;
+        }
+
+        if ($this->hasModalCancelAction === false) {
+            $flags['cancelAction'] = false;
         }
 
         return $flags;

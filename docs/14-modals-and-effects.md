@@ -430,6 +430,77 @@ Action::make('Finish')
 
 `Effect::closeAllModals()` remains the tool for the same outcome from a handler that did not originate in a modal.
 
+`cancelParentActions()` closes the chain when the modal SUCCEEDS. `cancelParentActionsOnClose()` closes it when the reader dismisses it instead, which is usually what a reader who escapes out of a nested confirmation wants: the chain that produced it gone, rather than the form beneath it left behind them.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Discard the draft')
+    ->action('/drafts/1')
+    ->method('delete')
+    ->requiresConfirmation()
+    ->cancelParentActionsOnClose()
+```
+
+A nested modal already draws over the one beneath it, which stays visible behind it, so there is nothing to opt into for that.
+
+## Pinning the heading or the footer while the body scrolls
+
+`stickyModalHeader()` keeps the heading block in place as the body scrolls, and `stickyModalFooter()` does the same for the row the submit sits in. Both earn their place on a long form, where the heading is the only thing saying what the fields belong to and the submit is otherwise a scroll away.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Action::make('Edit project')
+    ->action('/projects/1')
+    ->stickyModalHeader()
+    ->stickyModalFooter()
+    ->schema([
+        TextInput::make('name')->label('Name'),
+    ])
+```
+
+## Taking away the modal's own controls
+
+`modalCloseButton(false)` removes the corner close button, and `modalAutofocus(false)` stops the modal moving focus to its first field when it opens. Both are worth thinking about before you reach for them, because each takes away something a reader relies on: the close button is the visible way out, and the autofocus is what puts a keyboard reader inside the dialog. Escape and the backdrop still dismiss unless you opt out of those too, and the dialog still traps focus, so a tab still reaches it.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Accept the terms')
+    ->action('/terms/accept')
+    ->requiresConfirmation()
+    ->modalCloseButton(false)
+```
+
+`modalSubmitAction(false)` removes the form's submit button, for a modal whose body is a report rather than something to fill in, and `modalCancelAction(false)` removes a confirmation's decline button. Both accept only `false`: to change what a control says use `modalSubmitActionLabel()` or `modalCancelActionLabel()`, and to add a control beside it use `extraModalFooterActions()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Text;
+
+Action::make('View the audit trail')
+    ->action('/projects/1/audit')
+    ->modalSubmitAction(false)
+    ->modalContent([
+        Text::make('Every change to this project, most recent first.'),
+    ])
+```
+
+## Keeping the machinery and skipping the modal
+
+`modalHidden()` keeps the modal declared and does not draw it, so the click fires straight through to the endpoint. Use it where a confirmation should be skipped under a condition without writing the action twice.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Publish')
+    ->action('/projects/1/publish')
+    ->requiresConfirmation()
+    ->modalHidden()
+```
+
 ## A multi-step modal
 
 `steps()` puts a [Wizard](04-components/10-wizard.md) in the modal body, so a long form arrives as a sequence of gated steps instead of one wall of fields:
