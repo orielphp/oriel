@@ -180,7 +180,7 @@ final readonly class ParityDashboardRenderer
         return <<<HTML
             <section id="scorecard">
             <h2>Scorecard</h2>
-            <p class="legend"><strong>missing</strong> is not built yet. <strong>rejected</strong> is a decision not to build, stated in the row. The two questions are separate: a rejected row's achievability says whether Oriel COULD build it, so a rejected feature can still read <strong>yes</strong> below, and the roadmap tables carry their own <strong>rejected</strong> for the rows where the answer is "no, and not because we cannot".</p>
+            <p class="legend"><strong>missing</strong> is not built yet. <strong>rejected</strong> is a decision not to build, stated in the row. <strong>settled</strong> is built as far as Oriel intends, with every remaining v5 member refused on a stated ground, so it is a decision too and neither of those two counts toward the 1.0 gap. The questions are separate: a rejected row's achievability says whether Oriel COULD build it, so a rejected feature can still read <strong>yes</strong> below, and the roadmap tables carry their own <strong>rejected</strong> for the rows where the answer is "no, and not because we cannot".</p>
             <div class="table-wrap"><table>
             <thead><tr><th>Domain</th><th>Parity</th>{$headings}<th class="count">total</th><th>Headline</th></tr></thead>
             <tbody>{$rows}{$totalRow}</tbody>
@@ -369,8 +369,10 @@ final readonly class ParityDashboardRenderer
             .status-partial, .achievability-partial, .parity-partial { background: var(--amber-bg); color: var(--amber-fg); }
             .status-missing, .achievability-no, .parity-missing { background: var(--red-bg); color: var(--red-fg); }
             /* Neutral on purpose: a rejected row is a decision, not a defect,
-               so it must not wear the same alarm colour as a gap. */
-            .status-rejected, .achievability-rejected { background: var(--slate-bg); color: var(--slate-fg); }
+               so it must not wear the same alarm colour as a gap. `settled`
+               shares the treatment for the same reason and is deliberately NOT
+               green: the row is decided, not complete. */
+            .status-rejected, .achievability-rejected, .status-settled { background: var(--slate-bg); color: var(--slate-fg); }
             .status-oriel-only { background: var(--violet-bg); color: var(--violet-fg); }
             /* overflow-x: clip, not auto: auto makes the wrap a scroll container,
                which captures the sticky thead so it pins inside the wrap instead

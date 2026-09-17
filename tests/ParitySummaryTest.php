@@ -19,13 +19,34 @@ use Oriel\Oriel\Dev\ParityParser;
  */
 /**
  * The canonical count line, one per domain heading plus one for the totals:
- * `_N rows: A full, B partial, C missing, D rejected, E oriel-only._`
+ * `_N rows: A full, B partial, C missing, D rejected, E settled, F oriel-only._`
  *
- * All five statuses are always spelled, zeros included, so the guard reads an
+ * All six statuses are always spelled, zeros included, so the guard reads an
  * exact shape rather than an optional one and a status falling to zero is
- * visible rather than silently dropped.
+ * visible rather than silently dropped. That is load-bearing for `settled`,
+ * which is zero in nine of the eleven domains on the day it was added.
+ *
+ * The capture order must match `ParityParser::ROW_STATUSES`, because the tally
+ * below reads the groups positionally against it.
  */
-const SUMMARY_COUNT_LINE = '/^_(\d+) rows: (\d+) full, (\d+) partial, (\d+) missing, (\d+) rejected, (\d+) oriel-only\._$/m';
+const SUMMARY_COUNT_LINE = '/^_(\d+) rows: (\d+) full, (\d+) partial, (\d+) missing, (\d+) rejected, (\d+) settled, (\d+) oriel-only\._$/m';
+
+/**
+ * An empty tally keyed by `ParityParser::ROW_STATUSES` in ITS order, with the
+ * row total first.
+ *
+ * Derived rather than written out, because the same list used to be spelled
+ * literally in three places here and the status vocabulary is extensible by
+ * design: `rejected` was added on 2026-07-26 and `settled` on 2026-09-17. A
+ * literal list makes a new status silently uncounted in one of the three,
+ * which is the failure mode this whole file exists to prevent one layer up.
+ *
+ * @return array<string, int>
+ */
+function parityEmptyTally(): array
+{
+    return ['rows' => 0, ...array_fill_keys(ParityParser::ROW_STATUSES, 0)];
+}
 
 /**
  * @return array{total: array<string, int>, domains: array<string, array<string, int>>}
@@ -55,14 +76,16 @@ function paritySummaryCounts(): array
             continue;
         }
 
-        $tally = [
-            'rows' => (int) $m[1],
-            'full' => (int) $m[2],
-            'partial' => (int) $m[3],
-            'missing' => (int) $m[4],
-            'rejected' => (int) $m[5],
-            'oriel-only' => (int) $m[6],
-        ];
+        $tally = parityEmptyTally();
+        $tally['rows'] = (int) $m[1];
+
+        foreach (array_keys($tally) as $offset => $status) {
+            if ($offset === 0) {
+                continue;
+            }
+
+            $tally[$status] = (int) $m[$offset + 1];
+        }
 
         match (true) {
             $heading === null => $total = $tally,
@@ -89,7 +112,8 @@ function parityInventoryCounts(): array
     $counts = [];
 
     foreach ($doc['domains'] as $domain) {
-        $tally = ['rows' => count($domain['rows']), 'full' => 0, 'partial' => 0, 'missing' => 0, 'rejected' => 0, 'oriel-only' => 0];
+        $tally = parityEmptyTally();
+        $tally['rows'] = count($domain['rows']);
 
         foreach ($domain['rows'] as $row) {
             $tally[$row['status']]++;
@@ -142,7 +166,7 @@ it('states counts that agree with the parsed rows, per domain', function (): voi
 it('states a total that is the sum of the domains', function (): void {
     $parsed = parityInventoryCounts();
 
-    $summed = ['rows' => 0, 'full' => 0, 'partial' => 0, 'missing' => 0, 'rejected' => 0, 'oriel-only' => 0];
+    $summed = parityEmptyTally();
 
     foreach ($parsed as $tally) {
         foreach ($tally as $status => $count) {

@@ -30,8 +30,24 @@ final class ParityParser
      * built yet" and the roadmap is elected from these counts. A rejected row
      * states its reason inline, and its achievability may still be `yes`: the
      * notification bell is something Oriel could build and has chosen not to.
+     *
+     * `settled` is the same correction for the OTHER end of a row, extended on
+     * 2026-09-17 by the twelfth election's refusal slate. It means built as far
+     * as Oriel intends to build it, with every remaining v5 member refused on a
+     * stated ground. Before it existed, such a row had three spellings and all
+     * three lied. `full` is false, because a v5 member really is absent.
+     * `rejected` reads as "not built" over a row that is nearly complete, which
+     * is wrong for a `MarkdownEditor` that ships its whole editor and refuses
+     * three setters. And `partial` keeps the row counting toward the 1.0 gap
+     * forever, which is what the gap read meant by "stays partial forever by
+     * design" and is exactly the overstatement that read existed to remove.
+     *
+     * The line between `settled` and `rejected` is what shipped, not how the
+     * decision was reached: a row with nothing built is `rejected`, a row built
+     * out to its refused edge is `settled`. Both are decisions, so NEITHER
+     * counts toward the 1.0 gap, which is `missing` plus `partial` alone.
      */
-    public const array ROW_STATUSES = ['full', 'partial', 'missing', 'rejected', 'oriel-only'];
+    public const array ROW_STATUSES = ['full', 'partial', 'missing', 'rejected', 'settled', 'oriel-only'];
 
     public const array SCORECARD_PARITIES = ['Full', 'Strong', 'Partial', 'Missing'];
 

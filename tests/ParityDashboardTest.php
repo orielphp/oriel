@@ -188,6 +188,63 @@ it('parses a rejected row and counts it separately from missing', function (): v
         ->and($html)->toContain('data-status="rejected"');
 });
 
+// The `settled` status, added to the vocabulary on 2026-09-17 by the twelfth
+// election's refusal slate. `rejected` split "not built yet" from "decided
+// against"; this splits the OTHER end, a row built out to its refused edge from
+// one still owing work. Before it existed, four rows had to spell that as
+// `partial` and so kept counting toward a 1.0 gap they were no longer part of.
+//
+// The distinction the guard has to hold is that `settled` is NOT `full`: a v5
+// member really is absent, so it must not be countable as coverage, and it must
+// not wear the completion colour on the dashboard either.
+
+it('parses a settled row and counts it as neither full nor partial', function (): void {
+    $markdown = <<<'MD'
+        # Title
+
+        ## Scorecard
+
+        | Domain | Parity | Headline |
+        | --- | --- | --- |
+        | Things | Partial | h |
+
+        ## Things
+
+        | Feature | Filament v5 | Oriel | Status |
+        | --- | --- | --- | --- |
+        | a | b | everything shipped | full |
+        | c | d | half built, rest still owed | partial |
+        | e | f | shipped bar one setter, refused on a stated ground | settled |
+
+        ## Achievable x
+
+        | API | Domain | Achievability | Note |
+        | --- | --- | --- | --- |
+        | a | d | yes | n |
+
+        ## Technically constrained by SDUI
+
+        | API | Domain | Achievability | Constraint |
+        | --- | --- | --- | --- |
+        | a | d | no | c |
+        MD;
+
+    $doc = (new ParityParser)->parse($markdown);
+
+    expect(array_column($doc['domains'][0]['rows'], 'status'))->toBe(['full', 'partial', 'settled']);
+
+    $html = (new ParityDashboardRenderer)->render($doc, generatedAt: 'test', sourceSha: 'test');
+
+    // Counted in its own column, and NOT folded into either neighbour.
+    expect($html)->toContain('<td class="count count-full">1</td>')
+        ->and($html)->toContain('data-status="settled"')
+        ->and($html)->toContain('>settled</')
+        // The colour carries the meaning: settled shares the neutral decision
+        // treatment with rejected and must never take the green one, or the
+        // dashboard reads a decided row as a complete one.
+        ->and($html)->toContain('.status-rejected, .achievability-rejected, .status-settled');
+});
+
 it('names the whole extended vocabulary when it fails on an unknown status', function (): void {
     // The guard's message is the thing that makes the vocabulary conscious: a
     // session that meant to add a status learns the legal set from the failure.
@@ -202,7 +259,7 @@ it('names the whole extended vocabulary when it fails on an unknown status', fun
         MD;
 
     expect(fn (): array => (new ParityParser)->parse($markdown))
-        ->toThrow(ParityParseException::class, 'the vocabulary is [full, partial, missing, rejected, oriel-only]');
+        ->toThrow(ParityParseException::class, 'the vocabulary is [full, partial, missing, rejected, settled, oriel-only]');
 });
 
 // The achievability vocabulary carried the same conflation the row statuses
