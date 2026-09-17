@@ -198,6 +198,47 @@ npm install chart.js
 
 Without it, a chart still renders its heading, its description and its data table, with the disclosure already open. A stat still renders its label, value and description, without the trend line.
 
+## Writing the chart's empty state
+
+A chart whose series hold no points shows an empty state rather than an empty canvas. `emptyStateHeading()`, `emptyStateDescription()` and `emptyStateIcon()` set its words and its glyph. Leave the heading unset and it uses the localized default the chart already carries.
+
+```php
+use Oriel\Oriel\Schema\Components\Chart;
+
+Chart::make('Projects created')
+    ->labels(['March', 'April', 'May'])
+    ->dataset('Created', [])
+    ->emptyStateHeading('Nothing created yet')
+    ->emptyStateDescription('Projects you create this quarter will chart here.')
+    ->emptyStateIcon('inbox')
+```
+
+## Collapsing a chart
+
+`collapsible()` lets the reader fold a chart away, and `collapsed()` starts it folded, which implies `collapsible()`. The heading names the control, so a reader always knows what they folded.
+
+```php
+use Oriel\Oriel\Schema\Components\Chart;
+
+Chart::make('Projects created')
+    ->labels(['March', 'April', 'May'])
+    ->dataset('Created', [4, 9, 7])
+    ->collapsible()
+```
+
+## Adding your own Chart.js plugins
+
+A Chart.js plugin is JavaScript rather than data, so it is registered in the browser rather than declared in a schema. Call `registerChartPlugins()` once, before the first chart renders.
+
+```js
+import { registerChartPlugins } from '@oriel/vue3';
+import annotationPlugin from 'chartjs-plugin-annotation';
+
+registerChartPlugins(annotationPlugin);
+```
+
+Plugins register after Oriel's own, so one of yours can replace a built-in rather than being replaced by it.
+
 ## Refreshing on a timer
 
 `pollingInterval()` declares how often a widget's data should be re-read. It takes a duration string, and milliseconds are the unit on the wire.

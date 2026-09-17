@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Components;
 use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Concerns\CanBeCollapsed;
 use Oriel\Oriel\Schema\Concerns\CanPoll;
 
 /**
@@ -36,6 +37,7 @@ use Oriel\Oriel\Schema\Concerns\CanPoll;
  */
 final class Chart extends Component
 {
+    use CanBeCollapsed;
     use CanPoll;
 
     /**
@@ -57,6 +59,13 @@ final class Chart extends Component
     protected string|Closure|null $description = null;
 
     protected ?string $maxHeight = null;
+
+    /** ADR-0082's empty state, for the case v5 gives four members and Oriel gave one string. */
+    private string|Closure|null $emptyStateHeading = null;
+
+    private string|Closure|null $emptyStateDescription = null;
+
+    private string|Closure|null $emptyStateIcon = null;
 
     /**
      * Null is the screen-reader default, so the state is genuinely three-valued
@@ -160,6 +169,45 @@ final class Chart extends Component
         return $this;
     }
 
+    /**
+     * The words a chart with nothing to plot shows (ADR-0082). v5 gives its
+     * chart widget a four-part empty state; Oriel shipped one fixed string,
+     * which said "No data" over every empty chart in every application.
+     *
+     * The ACTIONS half is deliberately not here. v5 exposes it as a protected
+     * `getEmptyStateActions()` a subclass overrides, and Oriel's chart is a
+     * declarative builder rather than a class to extend, so the member would
+     * have to be invented rather than ported, and nothing has asked for it. The
+     * table's twin DOES ship it in this same record, because there the case is
+     * v5's own documented one: an empty table offering what would fill it.
+     */
+    public function emptyStateHeading(string|Closure $heading): static
+    {
+        $this->emptyStateHeading = $heading;
+
+        return $this;
+    }
+
+    /** @see self::emptyStateHeading() */
+    public function emptyStateDescription(string|Closure $description): static
+    {
+        $this->emptyStateDescription = $description;
+
+        return $this;
+    }
+
+    /**
+     * An icon above the empty state's heading, named from the ADR-0024 D3
+     * curated registry. No server default, exactly as the table's twin has
+     * none: v5 falls back to an outlined X nobody chose.
+     */
+    public function emptyStateIcon(string|Closure $icon): static
+    {
+        $this->emptyStateIcon = $icon;
+
+        return $this;
+    }
+
     /** A CSS length capping the canvas box, Filament's maxHeight(). */
     public function maxHeight(?string $maxHeight): static
     {
@@ -246,6 +294,34 @@ final class Chart extends Component
             $props['options'] = $this->options;
         }
 
+        // ADR-0082: the empty state's own words, for the case v5 gives four
+        // members and Oriel gave one fixed string.
+        //
+        // The heading is the AUTHOR'S OVERRIDE and nothing else, which is why
+        // it is minimised away when unset rather than emitted with the
+        // localized default the way a table's is. The default already travels:
+        // `translations.no_data` has carried it since ADR-0061, unconditionally
+        // and in the request's own language, so emitting it a second time under
+        // a second key would put one string on the wire twice and change every
+        // shipped chart fixture to say what it already said.
+        $emptyStateHeading = $this->evaluate($this->emptyStateHeading);
+
+        if (is_string($emptyStateHeading) && $emptyStateHeading !== '') {
+            $props['emptyStateHeading'] = $emptyStateHeading;
+        }
+
+        $emptyStateDescription = $this->evaluate($this->emptyStateDescription);
+
+        if (is_string($emptyStateDescription) && $emptyStateDescription !== '') {
+            $props['emptyStateDescription'] = $emptyStateDescription;
+        }
+
+        $emptyStateIcon = $this->evaluate($this->emptyStateIcon);
+
+        if (is_string($emptyStateIcon) && $emptyStateIcon !== '') {
+            $props['emptyStateIcon'] = $emptyStateIcon;
+        }
+
         $props['translations'] = $this->tableChrome();
 
         return $props + $this->pollProps();
@@ -296,12 +372,26 @@ final class Chart extends Component
             ));
         }
 
+        // A chart with NOTHING to plot is a legal state since ADR-0082, and it
+        // was not before: the guard below refused an empty dataset outright, so
+        // a query that returned no rows threw rather than drawing the empty
+        // state the author wrote. What the guard still refuses is the case it
+        // was really written for, a MIX: one series with points beside one
+        // without is a misalignment that renders as a plausible-looking picture
+        // of the wrong thing, which no empty state covers because the chart is
+        // not empty.
+        $empty = array_filter($this->datasets, static fn (array $dataset): bool => ! is_array($dataset['data']) || $dataset['data'] === []);
+
+        if (count($empty) === count($this->datasets)) {
+            return;
+        }
+
         foreach ($this->datasets as $dataset) {
             $data = $dataset['data'];
 
             if (! is_array($data) || $data === []) {
                 throw new InvalidArgumentException(sprintf(
-                    'The dataset "%s" on chart "%s" carries no data.',
+                    'The dataset "%s" on chart "%s" carries no data while its siblings do. A chart whose series are ALL empty draws its empty state; one empty series beside a full one plots a picture of the wrong thing.',
                     is_string($dataset['label']) ? $dataset['label'] : '',
                     $this->headingForMessage(),
                 ));
