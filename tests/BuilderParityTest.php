@@ -62,6 +62,7 @@ use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\RecordNavigation;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Repeater\TableColumn as RepeaterTableColumn;
+use Oriel\Oriel\Schema\Components\ReplicateAction;
 use Oriel\Oriel\Schema\Components\RestoreAction;
 use Oriel\Oriel\Schema\Components\RestoreBulkAction;
 use Oriel\Oriel\Schema\Components\Section;
@@ -1038,6 +1039,10 @@ function fixtureBuilders(): array
         // two keys and the empty state gaining an icon and real Action nodes,
         // and no shipped fixture carries either shape.
         'nodes/table-search-chrome.json' => fn (): Component => searchChromeMembersTable(),
+        // ADR-0082, the actions half: the trigger's own chrome and the group's
+        // dropdown geometry, on one group so the two halves are pinned in the
+        // relationship an author writes them in.
+        'nodes/action-chrome.json' => fn (): Component => chromedActionGroup(),
         // ADR-0071 amendment: `paginated(false)`. Separate from the row chrome
         // above because what it pins is a set of absences on a table that still
         // carries selection, and folding it in would have made the row-chrome
@@ -1975,6 +1980,30 @@ function rowChromeMembersTable(): Table
             ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'Admin'],
             ['_key' => '3', 'name' => 'Katherine Johnson', 'role' => 'Member'],
         ]);
+}
+
+/**
+ * ADR-0082's action chrome. The group carries the geometry and the trigger's
+ * tooltip; its children carry the trigger chrome, including the preset whose
+ * whole content is a localized label and a key.
+ */
+function chromedActionGroup(): ActionGroup
+{
+    return ActionGroup::make([
+        Action::make('Save')
+            ->action('/projects/1')
+            ->keyBindings('mod+s')
+            ->outlined()
+            ->badge(3)
+            ->badgeColor('danger'),
+        ReplicateAction::make()->action('/projects/1/replicate'),
+    ])
+        ->tooltip('More actions')
+        ->dropdownPlacement('top-start')
+        ->dropdownWidth(Width::Small)
+        ->dropdownMaxHeight('20rem')
+        ->dropdownOffset(12)
+        ->buttonGroup();
 }
 
 /**
