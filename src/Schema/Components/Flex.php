@@ -92,6 +92,43 @@ final class Flex extends Component
     }
 
     /**
+     * Keep the row in view while the page scrolls past it (ADR-0082), v5's
+     * `Actions::sticky()`.
+     *
+     * IT LIVES ON `Flex` RATHER THAN ON AN `Actions` NODE, because the node
+     * itself dissolved: `Flex::make([Action::make(...)])` already serialises to
+     * a flex node with action children, and `src/Resources/Pages/ViewRecord.php`
+     * ships that composition in production. What v5 keeps on `Actions` and
+     * Oriel had nowhere is this one member, so it lands on the container the
+     * composition already uses, where it is also useful to a row of anything
+     * else.
+     *
+     * THE MECHANISM DIVERGES FROM v5's, DELIBERATELY AND MEASURABLY. v5 draws a
+     * sticky bar with `position: fixed` plus an Alpine `x-intersect` pair that
+     * turns it off once the real row is half in view, plus a `ResizeObserver`
+     * that re-pins the now-out-of-flow bar's width
+     * (`schemas/resources/js/components/actions.js` at v5.8.2). All three exist
+     * because a fixed element leaves the flow and has to be told where it is.
+     * `position: sticky` was designed for exactly this and needs none of them:
+     * the browser keeps the row at the viewport edge while its container is in
+     * view and settles it into place when it is not, which is the behaviour the
+     * three JavaScript pieces are there to reproduce. Same reader-visible
+     * result, no observers to maintain.
+     *
+     * `fullWidth()` is NOT ported beside it, and it is REFUSED rather than
+     * missing. v5's off state is a row of natural-width buttons and its on
+     * state stretches them; Oriel's Flex already grows every child by default
+     * (`CanGrow`, `FLEX_GROW = ['w-full','flex-1']`), which IS v5's on state,
+     * and `grow(false)` per child is its off state. A container-level
+     * `fullWidth()` would re-spell a shipped per-child concern at the wrong
+     * scope and the opposite polarity.
+     */
+    public function sticky(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('sticky', $condition, false);
+    }
+
+    /**
      * The one deferral path the three bounded string props share: a literal
      * value is guarded and compared to its wire default now, a Closure is
      * stored and guarded once it resolves (ADR-0017), with a null resolution

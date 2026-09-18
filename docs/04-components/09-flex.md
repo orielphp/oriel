@@ -70,6 +70,23 @@ Flex::make([
     ->verticalAlignment('center')
 ```
 
+## Keeping a row in view
+
+`sticky()` keeps the row at the bottom of the screen while the page scrolls past it, and settles it back into place once its real position is in view. It is worth having on a row of actions beneath a long form, where the reader would otherwise scroll to the end to find the button.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Flex;
+
+Flex::make([
+    Action::make('Save')->action('/projects/1'),
+])
+    ->align('end')
+    ->sticky()
+```
+
+The row keeps its own background while it is pinned, so the content it is holding still does not read through it.
+
 ## What does not apply inside a flex row
 
 A flex child is not a grid item, so `columnSpan()` and `columnStart()` have no meaning inside a flex row and are ignored. `columnOrder()` does work, because ordering applies to flex children as much as to grid ones.
