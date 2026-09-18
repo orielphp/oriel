@@ -320,3 +320,27 @@ it('omits an empty footer or aside region entirely', function () {
 
     expect($node)->not->toHaveKey('slots');
 });
+
+// ADR-0082: sticky() on a Flex, which is where the dissolved Actions node's one
+// real residue landed. The member is omitted at its default, so every Flex
+// shipped before this record is byte identical.
+it('keeps a flex row in view only when asked', function () {
+    expect(Flex::make([Text::make('One')])->toNode()['props'] ?? [])->not->toHaveKey('sticky')
+        ->and(Flex::make([Text::make('One')])->sticky()->toNode()['props']['sticky'])->toBeTrue()
+        ->and(Flex::make([Text::make('One')])->sticky(false)->toNode()['props'] ?? [])->not->toHaveKey('sticky');
+});
+
+it('resolves a closure sticky at serialization', function () {
+    expect(Flex::make([Text::make('One')])->sticky(fn (): bool => true)->toNode()['props']['sticky'])->toBeTrue();
+});
+
+it('has no fullWidth to call on a flex, because growing is already the default', function () {
+    // REFUSED rather than missing (ADR-0082): v5's fullWidth() ON state is
+    // Oriel's default (CanGrow, every child grows) and its OFF state is
+    // grow(false) per child, so a container-level setter would re-spell a
+    // shipped per-child concern at the wrong scope and the opposite polarity.
+    expect(method_exists(Flex::class, 'fullWidth'))->toBeFalse()
+        // POSITIVE CONTROL: the concern that covers it IS reachable from a
+        // child, so this is a deliberate absence rather than a missing feature.
+        ->and(method_exists(Text::class, 'grow'))->toBeTrue();
+});
