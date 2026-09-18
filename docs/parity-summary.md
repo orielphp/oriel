@@ -14,7 +14,13 @@ Written 2026-08-18 against 242 rows (the hidden()/visible() column row was filed
 
 **Re-derived once more on 2026-09-17, after the twelfth election's refusal slate took ten reasoned refusals as ONE decision, and FIVE rows moved while a SIXTH status joined the vocabulary: the total is unchanged at 254, `partial` goes 29 to 25, `missing` 32 to 31, `rejected` 23 to 24, and the new `settled` goes 0 to 4.** `settled` means built as far as Oriel intends, with every remaining v5 member refused on a stated ground, and it exists because four rows had no honest spelling before it: `full` is false while a v5 member is absent, `rejected` reads as "not built" over a near-complete field, and `partial` kept them counting toward a 1.0 gap they had already left. The gap the release bar actually measures, `missing` plus `partial`, therefore falls 61 to 56. **The finding worth reading is that the slate refused only five of its ten candidates, and that TWO of the ten had grounds which DISSOLVED at source.** `Wizard`'s offered ground was false on both halves: v5's `submitAction()`/`cancelAction()` do accept an Action object, because `Action extends ViewComponent implements Htmlable` and v5's own core passes one into exactly those setters, and the ADR-0041 sentence quoted as refusing them is about `nextAction()`/`previousAction()` instead. `MarkdownEditor`'s residue named `minLength()`/`maxLength()` as refused when both shipped on 2026-08-11, inherited from `TextField`; that is the FIFTH time a claim about Oriel's OWN code, taken from a record's summary rather than from the code, has been found false, and the stale sentence was sitting in the shipped class's docblock as well as in the row. Neither would have been caught by reading the map, because its cells for all ten candidates were truncated, so every ground was re-derived at source. Three further candidates were held or split rather than refused: `Actions::make()` and `CheckboxColumn` for a sizing pass, `Resource-page widgets` back to the page-chrome checkpoint it is genuinely coupled to, and `Custom constraint authoring` refused on its authoring half alone while its picker chrome goes to a checkpoint. Both sides of every move were measured with `dev/ParityParser.php` before and after the edit. Filament claims for it are grounded at v5.8.2 (monorepo `filamentphp/filament`, `7f52d19`), re-confirmed current stable on a fresh clone rather than inherited.
 
-_254 rows: 145 full, 25 partial, 31 missing, 24 rejected, 4 settled, 25 oriel-only._
+**Re-derived once more on 2026-09-18, after ADR-0082 swept the twelve chrome rows of the 1.0 gap sequence's position 3, and THIRTEEN rows moved with none added: the total is unchanged at 254, `full` goes 145 to 149, `missing` 31 to 21, `settled` 4 to 10, and `partial` stays at 25 because two rows left it for `settled` while two entered it from `missing`.** The gap the release bar measures, `missing` plus `partial`, therefore falls 56 to 46, which is the largest single-bundle drop this document has recorded. Four rows reach `full` (the per-column width and click chrome, the cross axis, the author's own `hidden()`/`visible()`, and the ActionGroup dropdown geometry), six reach `settled`, and two reach `partial` from `missing` with the member that holds them there named: both are waiting on the standing `extraAttributes()` DECIDE rather than on unbuilt work.
+
+**The finding worth reading is that eleven of the thirteen cells the gap map carried for these rows had been TRUNCATED by that document's own generator, and re-deriving them at source moved four claims from true to false.** `ReplicateAction` is the seventh preset rather than the sixth; `maxHeight()` does not exist at v5.8.2 and the member is `dropdownMaxHeight()`; `Actions::fullWidth()` is Oriel's own DEFAULT with the polarity inverted rather than "absent with no workaround at all"; and "four of six trigger-chrome members are one prop each with a shipped renderer home" holds only by counting `keyBindings()` among them, which needs a hotkey substrate neither project has. **Two members DISSOLVED rather than being built or refused**, in the sense the refusal slate established: `fetchSelectedRecords(false)` and `overlayParentActions()` each name a real v5 capability that has no gap here, because the step v5's flag skips does not exist in Oriel and the state its flag opts into is already Oriel's only one.
+
+Three defects were found while building, none of them this bundle's subject: a column HEADING wrapped because its cells did, the stacked-avatar overflow pill fails contrast at 4.34:1 where twenty axe scans on that page had never seen it, and an all-empty chart could not serialize at all, which made the empty state this bundle shipped unreachable until the guard was narrowed to the case it was really written for. Both sides of every move were measured with `dev/ParityParser.php` before and after the edit. Filament claims are grounded at v5.8.2 (monorepo `filamentphp/filament`, `7f52d19`), re-confirmed current stable on a fresh clone rather than inherited.
+
+_254 rows: 149 full, 25 partial, 21 missing, 24 rejected, 10 settled, 25 oriel-only._
 
 ## How to read the numbers
 
@@ -28,7 +34,7 @@ _254 rows: 145 full, 25 partial, 31 missing, 24 rejected, 4 settled, 25 oriel-on
 
 **The change this document has to report is in a table it does not count, and one of its own sentences was wrong about that table twice over.** The "Technically constrained by SDUI" table went from 17 rows to 10, because seven rows carried `yes` plus a constraint cell reading SHIPPED and that table's own rule is that a row LEAVES when its constraint dissolves. It now holds ZERO `yes` rows, 5 `partial` and 5 `rejected`. So the 2026-09-07 entry above, which reports "`achievable` and `constrained` unchanged at 39 and 18", was already wrong when written (the parser said 17) and is wrong by seven more now; `achievable` is unchanged at 39. That is the SIXTH rotted summary line this document has recorded, and it is the first about a count this page never guarded: `tests/ParitySummaryTest.php` checks the per-domain `_N rows_` lines against the parsed inventory and reads nothing from the two roadmap tables, so a hand-typed number about them has no arithmetic behind it. Both figures here were measured with `dev/ParityParser.php` rather than typed.
 
-`full` and `oriel-only` are coverage (170 rows, 67%). `partial` and `missing` are pre 1.0 work, because the bar the maintainer holds for 1.0 is feature completeness against Filament v5 rather than a defensible subset, and together they are the 56-row gap. `rejected` and `settled` are different in kind: 28 decisions, each stating its reason in its own row, and none of them 1.0 debt. The two differ by what shipped rather than by how the decision was reached. A `rejected` row has nothing built. A `settled` row is built out to its refused edge, which is why a near-complete field like `MarkdownEditor` reads `settled` rather than taking a word that would tell a reader it does not exist.
+`full` and `oriel-only` are coverage (174 rows, 69%). `partial` and `missing` are pre 1.0 work, because the bar the maintainer holds for 1.0 is feature completeness against Filament v5 rather than a defensible subset, and together they are the 46-row gap. `rejected` and `settled` are different in kind: 34 decisions, each stating its reason in its own row, and none of them 1.0 debt. The two differ by what shipped rather than by how the decision was reached. A `rejected` row has nothing built. A `settled` row is built out to its refused edge, which is why a near-complete field like `MarkdownEditor` reads `settled` rather than taking a word that would tell a reader it does not exist.
 
 A `rejected` row is a decision, not a wall, and so is a `settled` one. Which of those decisions are revisitable, and which rest on a seam that is genuinely Filament's rather than Oriel's, is the subject of [the rejection re-examination](parity-reexamination.md). That page's own measured history is the reason a refusal is written with its residue named: of the 26 refusals it binned on 2026-08-18, FIVE had moved back out within a month, and two of those five (`dehydrated()`/`dehydrateStateUsing()` and the automatic success/failure notification) came back round as candidates in the 2026-09-17 slate. Both were settled there with the refused member named explicitly rather than by a blanket reason, because a blanket reason is what made them reopen.
 
@@ -46,7 +52,7 @@ _22 rows: 8 full, 4 partial, 5 missing, 3 rejected, 0 settled, 2 oriel-only._
 
 ## Tables: columns
 
-_40 rows: 25 full, 4 partial, 7 missing, 2 rejected, 0 settled, 2 oriel-only._
+_40 rows: 28 full, 3 partial, 3 missing, 2 rejected, 2 settled, 2 oriel-only._
 
 **Whole.** The widest domain in the document. TextColumn decorations, IconColumn, ImageColumn, ColorColumn, editable columns (Toggle/Select/TextInput) with ported `rules()` and both lifecycle hooks, per cell `url()`/`action()`, summarizers over one filtered query, the five layout column classes, and the column manager.
 
@@ -56,7 +62,7 @@ _40 rows: 25 full, 4 partial, 7 missing, 2 rejected, 0 settled, 2 oriel-only._
 
 ## Tables: query (filters, sort, search, pagination)
 
-_32 rows: 17 full, 4 partial, 4 missing, 3 rejected, 0 settled, 4 oriel-only._
+_32 rows: 17 full, 4 partial, 3 missing, 3 rejected, 1 settled, 4 oriel-only._
 
 **Whole.** All four of v5's filter families including the QueryBuilder, deferred by default Apply, filter forms in all nine placements, sort with composite defaults and expression ordering, global search, per column search with term splitting, and pagination.
 
@@ -78,7 +84,7 @@ _20 rows: 16 full, 1 partial, 0 missing, 2 rejected, 0 settled, 1 oriel-only._
 
 ## Actions and modals
 
-_25 rows: 15 full, 1 partial, 6 missing, 1 rejected, 1 settled, 1 oriel-only._
+_25 rows: 16 full, 3 partial, 1 missing, 1 rejected, 3 settled, 1 oriel-only._
 
 **Whole.** The common path is near drop in. Closures become POST endpoints and prefill a GET round trip; slideOver, modal content as schema, extra footer actions, `Action::steps()`, the effects channel, and prefill in both its literal and fetching modes.
 
@@ -118,7 +124,7 @@ _17 rows: 11 full, 0 partial, 1 missing, 1 rejected, 0 settled, 4 oriel-only._
 
 ## Pages and panels
 
-_26 rows: 10 full, 4 partial, 2 missing, 6 rejected, 0 settled, 4 oriel-only._
+_26 rows: 10 full, 3 partial, 2 missing, 6 rejected, 1 settled, 4 oriel-only._
 
 **Whole.** The Page primitive, Resources building List/Create/View/Edit from one class, RelationManagers with pivot data and the associate family, global search as a manifest plus a controller, widgets as two node types over composition, and per region partial reloads, which since 2026-08-24 can also be deferred off the first paint on either of two triggers. Global search chrome reached `full` on 2026-08-27 when ADR-0071 added the field's shortcut hint.
 
