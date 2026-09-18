@@ -67,6 +67,65 @@ When at least one column is toggleable, a manager button appears in the toolbar'
 
 Reordering happens on the header, not in the dropdown. Each reorderable header carries a grip the reader can drag, and every drag interaction has a keyboard equivalent so the capability is reachable without a mouse. Focus the grip and press space or enter to lift the column, move it with the left and right arrow keys, and press space or enter again to drop it, or escape to cancel and return it to where it started. Because the reorderable columns form one contiguous run, the arrows move within that run and never step onto a fixed column. Focus stays on the grip as the column moves, so the arrows keep working without reaching for it again, and the announced position counts among the reorderable columns and its total, advancing by one for each press. Each step is announced through an assertive live region, so a screen reader reads the column name and its new position out loud as it moves.
 
+## Applying the changes together, or as they are made
+
+The manager stages what the reader picks and applies it when they press Apply. `deferColumnManager(false)` turns that off, so every toggle applies on the click.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->columns([
+        TextColumn::make('name')->label('Name'),
+        TextColumn::make('budget')->label('Budget')->toggleable(),
+    ])
+    ->deferColumnManager(false)
+```
+
+Staging is the default, and it did not used to be. A table upgraded to this version draws an Apply button where its toggles used to take effect immediately, and the call above is the one line that restores the old behaviour.
+
+## Drawing the manager as a modal
+
+`columnManagerLayout()` swaps the dropdown for a modal, which has room a popover does not. `columnManagerColumns()` then lays the list out in more than one column, taking a number or a map of breakpoints to numbers, exactly as a layout grid does. It needs the modal: in the dropdown it is refused when the schema is built, because a multi-column grid inside a panel the width of its trigger has no room for a second track.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Enums\ColumnManagerLayout;
+
+Table::make('projects')
+    ->columns([
+        TextColumn::make('name')->label('Name'),
+        TextColumn::make('budget')->label('Budget')->toggleable(),
+    ])
+    ->columnManagerLayout(ColumnManagerLayout::Modal)
+    ->columnManagerColumns(2)
+```
+
+## Moving the reset, and renaming the trigger
+
+`columnManagerResetActionPosition()` moves the reset control to the top of the list. It sits beneath the toggles by default, which is where it has always been here, and Filament puts it at the top.
+
+`columnManagerTriggerAction()` hands you the trigger's resolved label and icon to change. It honours those two and nothing else, so a closure that returns anything but the trigger it was given is refused when the schema is built.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Configurations\ColumnManagerTrigger;
+use Oriel\Oriel\Schema\Enums\ColumnManagerResetPosition;
+
+Table::make('projects')
+    ->columns([
+        TextColumn::make('name')->label('Name'),
+        TextColumn::make('budget')->label('Budget')->toggleable(),
+    ])
+    ->columnManagerResetActionPosition(ColumnManagerResetPosition::Header)
+    ->columnManagerTriggerAction(fn (ColumnManagerTrigger $trigger): ColumnManagerTrigger => $trigger
+        ->label('Choose columns')
+        ->icon('columns-3'))
+```
+
 ## How the preference persists
 
 The reader's order and visibility live in their browser's `localStorage`, keyed per table, not in the URL and not on the server. Table state that a link should reproduce, the sort, the search, the filters, and the page, stays in the query string as always. A personal chrome preference does not belong in a shared link, so it is deliberately excluded, and it survives a reload from the reader's own browser instead. On load the stored order is sanitized against the current columns: a fixed column is forced back to the start edge however it was saved, and a key that no longer matches a column is dropped, so a definition change never leaves a stale saved order stuck. The read is guarded for a missing `window`, so server side rendering falls back to the declared defaults, and reset clears the stored key.

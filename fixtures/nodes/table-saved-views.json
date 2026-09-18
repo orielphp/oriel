@@ -117,7 +117,8 @@
             "savedViewDelete": "Delete :label",
             "columnManager": "Columns",
             "columnManagerReset": "Reset to default",
-            "toggleColumn": "Toggle :label"
+            "toggleColumn": "Toggle :label",
+            "filtersApply": "Apply"
         }
     }
 }
