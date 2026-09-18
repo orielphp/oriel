@@ -49,6 +49,8 @@ trait CanOpenModal
 
     private bool $isModalHidden = false;
 
+    private bool $isModalClickThrough = false;
+
     private ?bool $hasModalSubmitAction = null;
 
     private ?bool $hasModalCancelAction = null;
@@ -168,6 +170,33 @@ trait CanOpenModal
     public function modalHidden(bool $condition = true): static
     {
         $this->isModalHidden = $condition;
+
+        return $this;
+    }
+
+    /**
+     * Leave the page behind the modal usable, v5's `modalClickThrough()`.
+     *
+     * ADR-0082 filed this as blocked on the `extraAttributes()` decision, and
+     * that was wrong: the two are unrelated. v5's setter is a plain
+     * `bool|Closure|null` (`actions/src/Concerns/CanOpenModal.php:105` at
+     * v5.8.2, `7f52d19`) and its render is five behaviours plus a class, with
+     * no attribute bag anywhere — `aria-modal="false"`, no scroll lock, no
+     * focus restore, no focus trap, no overlay element
+     * (`support/resources/views/components/modal/index.blade.php:130,136-137,
+     * 164,168,186`). The bag that does appear on that page,
+     * `$extraModalOverlayAttributeBag` at `:171`, sits INSIDE the branch this
+     * flag skips, which is the likeliest source of the misreading. Corrected
+     * and built at the 2026-09-18 decision sitting.
+     *
+     * CLOSING BY CLICKING AWAY IS SILENTLY DISABLED with it, which is v5's own
+     * behaviour (`index.blade.php:87-92`) rather than a simplification: a
+     * backdrop that dismisses is exactly what a reader is being given a page
+     * to click instead.
+     */
+    public function modalClickThrough(bool $condition = true): static
+    {
+        $this->isModalClickThrough = $condition;
 
         return $this;
     }
@@ -378,6 +407,10 @@ trait CanOpenModal
             $flags['hidden'] = true;
         }
 
+        if ($this->isModalClickThrough) {
+            $flags['clickThrough'] = true;
+        }
+
         if ($this->hasModalSubmitAction === false) {
             $flags['submitAction'] = false;
         }
@@ -408,6 +441,10 @@ trait CanOpenModal
 
         if ($this->closeModalByEscaping !== null) {
             $declared[] = 'closeModalByEscaping()';
+        }
+
+        if ($this->isModalClickThrough) {
+            $declared[] = 'modalClickThrough()';
         }
 
         if ($this->modalContentFooter !== []) {

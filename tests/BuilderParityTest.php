@@ -564,7 +564,8 @@ function fixtureBuilders(): array
                     RelationshipConstraint::make('tasks')->multiple(),
                 ])
                 ->maxRules(10)
-                ->maxNestingDepth(2);
+                ->maxNestingDepth(2)
+                ->constraintPickerColumns(2);
 
             $builder->bindModel(new FixtureProject);
 
@@ -2001,6 +2002,7 @@ function chromeTailAction(): Action
         ->stickyModalFooter()
         ->modalCloseButton(false)
         ->modalAutofocus(false)
+        ->modalClickThrough()
         ->modalSubmitAction(false)
         ->modalCancelAction(false)
         ->cancelParentActionsOnClose()
