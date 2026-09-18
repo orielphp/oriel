@@ -149,6 +149,31 @@ TextConstraint::make('name')->icon('type')
 
 Icons are opt-in and come from the renderer's icon registry. The names that ship for this are `type` (text), `hash` (numbers), `calendar` (dates), `chevrons-up-down` (a choice list) and `circle-check` (a yes or no), and a host can register more. Leave `icon()` off and the attribute shows its label alone, which reads perfectly well for a short list.
 
+## Laying the attribute list out
+
+A long attribute list is a tall menu, so the picker can run in tracks.
+
+```php
+use Oriel\Oriel\Schema\Enums\Width;
+use Oriel\Oriel\Schema\Filters\QueryBuilder;
+use Oriel\Oriel\Schema\QueryBuilder\NumberConstraint;
+use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
+
+QueryBuilder::make()
+    ->constraints([
+        TextConstraint::make('name'),
+        NumberConstraint::make('budget')->integer(),
+    ])
+    ->constraintPickerColumns(2)
+    ->constraintPickerWidth(Width::TwoExtraLarge)
+```
+
+`constraintPickerColumns()` speaks the same layout vocabulary as every container `columns()`: a bare integer applies from the `lg` breakpoint upward (Filament's own semantics), and a breakpoint-keyed array such as `['default' => 2, 'lg' => 3]` maps each tier explicitly. `constraintPickerWidth()` takes the bounded `Width` enum a modal's width takes.
+
+Declare columns and no width and the width derives from the largest declared count, exactly as the [Builder's block picker](../05-forms/15-builder.md) does and for the same reason: a multi-column menu still sized for one column clips its own entries. Two columns imply `md`, three imply `2xl`, four imply `4xl`, five imply `6xl`, six imply `7xl`. A single-column count, or one above six, derives nothing and keeps the menu's own default width. The picker's label always spans the menu above the tracks, whatever the count.
+
+Both levers also sit on the field, `RuleBuilder::make('rules')->constraintPickerColumns(2)`, for a rule builder you compose by hand. Filament puts the width on the filter alone; Oriel puts it on both, because the field is the component that carries the value onto the wire.
+
 ## What the reader does
 
 The interface is a list of rules, and the reader builds it a rule at a time.

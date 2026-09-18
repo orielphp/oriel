@@ -501,6 +501,24 @@ Action::make('Publish')
     ->modalHidden()
 ```
 
+## Leaving the page behind it usable
+
+`modalClickThrough()` opens the modal without taking the page over: no backdrop, no scroll lock, no focus trap, and nothing hidden from assistive technology. The reader can scroll and click the page while it is open, which is what makes it a reference panel rather than a decision they have to make first.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Text;
+
+Action::make('Reference')
+    ->modalHeading('Reference')
+    ->modalClickThrough()
+    ->modalContent([
+        Text::make('Leave this open while you work.'),
+    ])
+```
+
+Dismissing by clicking away goes with it, and Filament does the same: the backdrop is the page you are handing the reader, so it cannot also be the thing that closes the dialog. Escape still closes it unless you opt out of that too, and focus stays wherever the reader left it rather than jumping back to the trigger.
+
 ## A multi-step modal
 
 `steps()` puts a [Wizard](04-components/10-wizard.md) in the modal body, so a long form arrives as a sequence of gated steps instead of one wall of fields:

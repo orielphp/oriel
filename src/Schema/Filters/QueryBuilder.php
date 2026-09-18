@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Filters;
 
 use Illuminate\Database\Eloquent\Builder;
 use Oriel\Oriel\Schema\Components\Fields\RuleBuilder;
+use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\QueryBuilder\InvalidRuleTree;
 use Oriel\Oriel\Schema\QueryBuilder\RuleTree;
 
@@ -63,6 +64,28 @@ final class QueryBuilder extends BaseFilter
     public function maxNestingDepth(int $depth): static
     {
         $this->ruleBuilder->maxNestingDepth($depth);
+
+        return $this;
+    }
+
+    /**
+     * v5 puts the constraint menu's layout on this door as well as on the field
+     * (`tables/src/Filters/QueryBuilder.php:287,324` at v5.8.2), forwarding both
+     * into the rule builder it composes, which is exactly what these do.
+     *
+     * @param  int|array<string, int|null>  $columns
+     */
+    public function constraintPickerColumns(int|array $columns = 2): static
+    {
+        $this->ruleBuilder->constraintPickerColumns($columns);
+
+        return $this;
+    }
+
+    /** @see RuleBuilder::constraintPickerWidth() */
+    public function constraintPickerWidth(Width $width): static
+    {
+        $this->ruleBuilder->constraintPickerWidth($width);
 
         return $this;
     }

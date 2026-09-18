@@ -9,6 +9,7 @@
             "stickyFooter": true,
             "closeButton": false,
             "autofocus": false,
+            "clickThrough": true,
             "submitAction": false,
             "cancelAction": false,
             "cancelParentActionsOnClose": true

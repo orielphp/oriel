@@ -828,6 +828,8 @@
         ],
         "maxRules": 10,
         "maxNestingDepth": 2,
+        "constraintPickerColumns": 2,
+        "constraintPickerWidth": "md",
         "translations": {
             "addRule": "Add rule",
             "addGroup": "Add rule group",

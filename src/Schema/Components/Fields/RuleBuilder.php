@@ -7,9 +7,11 @@ namespace Oriel\Oriel\Schema\Components\Fields;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Contracts\ParsesFilterState;
+use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\QueryBuilder\Constraint;
 use Oriel\Oriel\Schema\QueryBuilder\InvalidRuleTree;
 use Oriel\Oriel\Schema\QueryBuilder\RuleTree;
+use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
  * The recursive rule-tree editor (ADR-0054), mirroring Filament v5's
@@ -45,6 +47,16 @@ final class RuleBuilder extends Field implements ParsesFilterState
     private int $maxRules = RuleTree::DEFAULT_MAX_RULES;
 
     private int $maxNestingDepth = RuleTree::DEFAULT_MAX_NESTING_DEPTH;
+
+    /**
+     * The constraint menu's own column count, normalized, or null when
+     * undeclared. Never an empty array; see GridVocabulary::normalizeColumns().
+     *
+     * @var int|non-empty-array<string, int>|null
+     */
+    private array|int|null $constraintPickerColumns = null;
+
+    private ?Width $constraintPickerWidth = null;
 
     /**
      * The authored vocabulary. Every column this tree can ever ask about comes
@@ -107,6 +119,71 @@ final class RuleBuilder extends Field implements ParsesFilterState
         $this->maxNestingDepth = $depth;
 
         return $this;
+    }
+
+    /**
+     * Lay the constraint menu out in tracks, v5's `constraintPickerColumns()`.
+     *
+     * v5 keeps this vocabulary on TWO doors and they are not the same: the form
+     * component has columns only and delegates to the Builder it extends
+     * (`query-builder/src/Forms/Components/RuleBuilder.php:188`), while the
+     * table filter owns both and forwards them into that Builder
+     * (`tables/src/Filters/QueryBuilder.php:287,324,52-53`), all at v5.8.2
+     * (`7f52d19`). Oriel's rule builder does not extend its Builder — it is its
+     * own node type, for the reason this class's own docblock states — so the
+     * width lands here as well as on the filter. That is a deliberate
+     * divergence: the width has to sit on the node that serializes it.
+     *
+     * @param  int|array<string, int|null>  $columns
+     */
+    public function constraintPickerColumns(int|array $columns = 2): static
+    {
+        $this->constraintPickerColumns = GridVocabulary::normalizeColumns($columns);
+
+        return $this;
+    }
+
+    /**
+     * The constraint menu's width, over the same bounded Width vocabulary the
+     * Builder's block picker speaks. v5 types its filter-side setter on a bare
+     * string (`tables/src/Filters/QueryBuilder.php:324`); Oriel keeps the enum,
+     * as it already does for `blockPickerWidth()`, so an unknown token is an
+     * error where it is written rather than a class the renderer cannot map.
+     */
+    public function constraintPickerWidth(Width $width): static
+    {
+        $this->constraintPickerWidth = $width;
+
+        return $this;
+    }
+
+    /**
+     * The Builder's derivation, shared rather than re-invented: an undeclared
+     * width follows the largest declared column count, and a count outside 2-6
+     * derives nothing, so a one-column menu keeps its own default width.
+     */
+    private function resolvedConstraintPickerWidth(): ?string
+    {
+        if ($this->constraintPickerWidth !== null) {
+            return $this->constraintPickerWidth->value;
+        }
+
+        if ($this->constraintPickerColumns === null) {
+            return null;
+        }
+
+        $count = is_int($this->constraintPickerColumns)
+            ? $this->constraintPickerColumns
+            : max($this->constraintPickerColumns);
+
+        return match ($count) {
+            2 => Width::Medium->value,
+            3 => Width::TwoExtraLarge->value,
+            4 => Width::FourExtraLarge->value,
+            5 => Width::SixExtraLarge->value,
+            6 => Width::SevenExtraLarge->value,
+            default => null,
+        };
     }
 
     /**
@@ -203,6 +280,16 @@ final class RuleBuilder extends Field implements ParsesFilterState
         // server the moment the default moved.
         $props['maxRules'] = $this->maxRules;
         $props['maxNestingDepth'] = $this->maxNestingDepth;
+
+        if ($this->constraintPickerColumns !== null) {
+            $props['constraintPickerColumns'] = $this->constraintPickerColumns;
+        }
+
+        $pickerWidth = $this->resolvedConstraintPickerWidth();
+
+        if ($pickerWidth !== null) {
+            $props['constraintPickerWidth'] = $pickerWidth;
+        }
 
         $props['translations'] = [
             'addRule' => $this->chrome('query-builder.add_rule'),
