@@ -19,6 +19,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\CanPaginateRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanReorderRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanSearchRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanSortRecords;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasColumnManager;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasEditableColumns;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasEmptyState;
@@ -75,6 +76,7 @@ final class Table extends Component
     use CanSearchRecords;
     use CanSortRecords;
     use FindsSelectFields;
+    use HasColumnManager;
     use HasColumns;
     use HasEditableColumns;
     use HasEmptyState;
@@ -264,6 +266,17 @@ final class Table extends Component
 
         if ($this->hasReorderableColumns()) {
             $props['reorderableColumns'] = true;
+        }
+
+        // ADR-0082: the manager's own chrome, on a table that draws one. A
+        // table with no toggleable column has no manager for any of it to
+        // reach, so the block is gated on the same condition its strings are.
+        if ($this->hasToggleableColumn()) {
+            $columnManager = $this->columnManagerProps();
+
+            if ($columnManager !== []) {
+                $props['columnManager'] = $columnManager;
+            }
         }
 
         if ($this->hasSearchableColumn()) {
@@ -755,9 +768,25 @@ final class Table extends Component
         // dropdown label, its reset action, and the per column toggle aria
         // (interpolated client side with :label, the column's own label).
         if ($this->hasToggleableColumn()) {
-            $translations['columnManager'] = $this->chrome('tables.column_manager');
+            // ADR-0082: an author's columnManagerTriggerAction() label REPLACES
+            // the localized string in place, the ADR-0014 node-owned-default
+            // shape the reorder trigger already uses, so a custom label needs
+            // no wire key of its own.
+            $translations['columnManager'] = $this->columnManagerTrigger()['label'];
             $translations['columnManagerReset'] = $this->chrome('tables.column_manager_reset');
             $translations['toggleColumn'] = $this->chrome('tables.toggle_column');
+
+            // ADR-0082's Apply control reuses the DEFERRED FILTERS string
+            // rather than minting a second one, which is the same reuse the
+            // columns-layout sort control makes of the direction strings:
+            // "Apply" means the same thing on both surfaces, and a second key
+            // would be a second thing to translate and to keep in step. It
+            // rides only the deferred mode, so a table that opted out carries
+            // nothing new at all and every shipped fixture stays byte
+            // identical.
+            if ((bool) $this->evaluate($this->deferColumnManager)) {
+                $translations['filtersApply'] ??= $this->chrome('tables.filters_apply');
+            }
         }
 
         // The reorder chrome (ADR-0025 table-level amendment) rides the
