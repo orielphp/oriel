@@ -1,0 +1,19 @@
+{
+    "type": "empty-state",
+    "props": {
+        "heading": "No invoices yet",
+        "description": "Invoices appear here once an order ships.",
+        "icon": "inbox",
+        "iconColor": "info"
+    },
+    "slots": {
+        "footer": [
+            {
+                "type": "action",
+                "props": {
+                    "label": "Create an invoice"
+                }
+            }
+        ]
+    }
+}

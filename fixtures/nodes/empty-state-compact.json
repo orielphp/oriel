@@ -1,0 +1,8 @@
+{
+    "type": "empty-state",
+    "props": {
+        "heading": "No invoices yet",
+        "compact": true,
+        "contained": false
+    }
+}

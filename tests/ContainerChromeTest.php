@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\EmptyState;
 use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Text;
@@ -97,4 +98,30 @@ it('expresses v5s footer actions as an aligned flex inside the shipped footer', 
 
     expect($control['slots']['footer'][0])
         ->toBe(['type' => 'action', 'props' => ['label' => 'Save']]);
+});
+
+it('refuses an empty state with no heading, because its icon says nothing', function () {
+    expect(fn (): EmptyState => EmptyState::make())
+        ->toThrow(InvalidArgumentException::class, 'An empty state needs a heading');
+
+    // The control: the same call with one is an ordinary node.
+    expect(EmptyState::make('No invoices yet')->toNode())
+        ->toBe(['type' => 'empty-state', 'props' => ['heading' => 'No invoices yet']]);
+});
+
+it('shares the container chrome with the section rather than redeclaring it', function () {
+    $shared = ['icon', 'iconColor', 'iconSize', 'compact', 'contained'];
+
+    foreach ($shared as $member) {
+        expect(method_exists(EmptyState::class, $member))->toBeTrue("EmptyState is missing {$member}")
+            ->and(method_exists(Section::class, $member))->toBeTrue("Section is missing {$member}");
+    }
+
+    // The chrome resolves identically on both, which is the point of building
+    // it once: same calls, same wire keys.
+    $emptyState = EmptyState::make('None')->icon('inbox')->iconColor('info')->compact()->contained(false)->toNode();
+    $section = Section::make('None')->icon('inbox')->iconColor('info')->compact()->contained(false)->toNode();
+
+    expect(array_diff_key($emptyState['props'], ['heading' => null]))
+        ->toBe(array_diff_key($section['props'], ['heading' => null]));
 });

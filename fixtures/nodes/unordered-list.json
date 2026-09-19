@@ -1,0 +1,20 @@
+{
+    "type": "unordered-list",
+    "props": {
+        "size": "sm"
+    },
+    "children": [
+        {
+            "type": "text",
+            "props": {
+                "content": "Ships on Tuesday"
+            }
+        },
+        {
+            "type": "text",
+            "props": {
+                "content": "Arrives on Thursday"
+            }
+        }
+    ]
+}

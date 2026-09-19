@@ -1,0 +1,16 @@
+{
+    "type": "text",
+    "props": {
+        "content": "ORD-4821",
+        "color": "danger",
+        "weight": "bold",
+        "size": "lg",
+        "fontFamily": "mono",
+        "icon": "info",
+        "iconPosition": "after",
+        "iconSize": "sm",
+        "tooltip": "The order reference",
+        "copyable": true,
+        "copyMessage": "Reference copied"
+    }
+}

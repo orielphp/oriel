@@ -9,6 +9,8 @@ Position 5 of the 1.0 gap sequence, second half. The gap read's best clustering 
 
 **Section's residue closes whole.** All eight members the parity row named — `icon()`/`iconColor()`/`iconSize()`, `compact()`, `secondary()`, `divided()`, `contained()`, `afterHeader()`, `headerActions()`/`footerActions()` — are built or shown to be already expressible. **Callout ships whole**, its first consumer.
 
+**ALL FIVE OF THE CLUSTER'S MEMBERS SHIPPED, not the two the descope ladder allowed for.** Chrome first was the whole argument for the ship order and it paid: `EmptyState` is the chrome plus a heading and a footer, `Text`'s residue is a vocabulary that already existed on the record-bound surfaces, and the three primes are one small node each. D7 and D8 below carry what those three cost and what two of them corrected.
+
 The chrome itself is three traits and one component. `Schema\Concerns\HasContainerIcon` carries the icon family, `CanBeCompact` and `CanBeContained` carry the two flags v5 shares between `Section` and `EmptyState`, and `layout/OrielContainerIcon.vue` is the renderer half. The trait names and their membership are v5's, counted at v5.8.2 (`7f52d19`, fresh clone) rather than inherited: `CanBeCompact` and `CanBeContained` go on `Section` and `EmptyState` and NOT on `Callout`, which is why they ship with their second consumer rather than ahead of it.
 
 ## D1 — the Callout naming verdict, recorded before any of it was built
@@ -71,6 +73,24 @@ v5 colours a callout's heading with a numeric ramp (`text-{color}-600 dark:text-
 
 So the surface and the icon carry the status, the heading takes the ordinary foreground, and a tinted callout's description is un-muted. **A contrast-safe text ramp is a palette question rather than a callout one**, and it is not filed as a gap row because nothing in the parity inventory asks for one.
 
+## D7 — the empty state, the text residue and the three primes
+
+**`EmptyState` is the chrome plus two things.** Its whole trait set is a strict subset of Section's, so what it adds is a REQUIRED heading and a footer. The heading is required at construction rather than in the signature, because `Component::make()` declares no parameters and PHP refuses a subclass that adds a mandatory one; the invariant is checked and thrown loudly instead, which is what ADR-0016 already asks for. `compact()` means something different here than on a section: it turns the block ON ITS SIDE — icon beside the text, everything start-aligned — rather than tightening padding, which is v5's own `fi-compact` rule for this component and is asserted from the painted boxes rather than from a class.
+
+**It is NOT the table's empty state, and the two stay separate.** A table's is chrome on the table, knows whether it is filtered and can offer a reset; this one is a node an author places. v5 keeps the same split.
+
+**`Text`'s residue was "already written, just not mixed in", and that was half right.** The vocabulary existed — the same enums, wire keys and renderer classes the record-bound display surfaces use — but the TRAITS did not transfer: `Display\StylesDisplayText` and `Display\HasTextIcon` are record-shaped, with per-record closures and `*CellDecoration()` seams a stateless node has no use for. So `Schema\Concerns\StylesStatelessText` is a new trait over an old vocabulary, and `fontFamily()` is the one member with nothing behind it at all: a new enum, a new wire key, a new mapping. **`iconColor()` is NOT ported, and the parity row was wrong rather than Oriel being short**: v5's `Text` uses `HasIcon`, `HasIconPosition` and `HasIconSize` and no `HasIconColor` (v5.8.2). Adding it would put a member on Oriel's Text that upstream has not got.
+
+**The three primes are one small node each, and the icon inverts a rule.** Every other icon in Oriel sits beside words that already say what it means, so it is `aria-hidden`. A BARE `Icon` has no words beside it, so `label()` makes it content (announced through `role="img"`) and an unlabelled one stays hidden on the reading that an author who named nothing meant decoration — the same asymmetry `HasIconDisplay` already records against `HasTextIcon`. Both halves are on the demo page and both are asserted, so neither passes on the other's behalf. `Image` requires its alt text, with `alt: ''` as the explicit decorative case; the entry-side `HasImageDisplay` is not its seam, exactly as the gap read corrected itself to say. `UnorderedList` is a children-only container whose point is the list SEMANTICS rather than the bullets.
+
+## D8 — two claims in this record were wrong, and the visual pass is what found both
+
+Neither was caught by a suite, and both are the same shape: a mechanism assumed rather than looked up, which is precisely what CLAUDE.md rule 10 names.
+
+**The footer-alignment recipe shipped without `grow(false)`**, so a lone action filled the row and `align('end')` had nothing to distribute. The wire was right and the layout was not, so the builders, the fixtures and the browser assertions were all green while the button sat on the wrong side of the card. It is corrected in the docs, the parity row, the test and D4, and the assertion that now guards it measures the button's right edge against the region's inner edge with its left edge as the control. Two regions were also shrink-wrapping their child, so the alignment had no room even with the flag; both now span.
+
+**`UnorderedList` was going to record a deliberate divergence on column direction, and the divergence did not exist.** v5 flows its list column-MAJOR (`GridDirection::Column`), Oriel's first cut was a row-major grid, and the draft reasoning was that matching it would need a `grid-flow-col` plus a row count computed from the item count — a class the host's Tailwind scan could never generate. Read at source instead: v5's CSS resolves that direction to `columns-(--cols)`, **CSS multi-column**, which needs no row count at all and is an ordinary static utility. Oriel now uses the same mechanism and the flow matches, asserted from the painted boxes. A divergence recorded on a mechanism nobody looked up would have been a false entry in the one document that exists to be true.
+
 ## Mutation checks
 
 Recorded in the session report. The three that falsified the vendored-edit guard are in the ADR-0085 amendment where that guard lives.
@@ -79,3 +99,6 @@ Recorded in the session report. The three that falsified the vendored-edit guard
 
 - **Section (bordered group with heading/description)** — `partial` to **`full`**. All eight named residue members are built, or, in the case of `footerActions()`/`footerActionsAlignment()`, shown to be the shipped `footer()` plus a `Flex`, pinned with a control.
 - **Callout** — `missing` to **`full`**. Heading, description, the icon family, colour, status and its four shortcuts, and both action regions under both of v5's names for each.
+- **EmptyState prime (generic)** — `missing` to **`full`**. The chrome, a required heading and a footer, as its own node rather than the table's.
+- **Text / Badge display components** — `partial` to **`full`**. Every member of v5's `Text` but `js()`, which is the JS-expression row's standing refusal reached from another side, plus the recorded badge-as-a-node divergence.
+- **Icon / Image / UnorderedList primes** — `missing` to **`full`**. Three nodes, none of them a stateless mode of the record-bound entry beside it.

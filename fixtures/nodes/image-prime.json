@@ -1,0 +1,10 @@
+{
+    "type": "image",
+    "props": {
+        "url": "/img/receipt.png",
+        "alt": "A scanned receipt",
+        "imageWidth": "64px",
+        "imageHeight": "64px",
+        "alignment": "center"
+    }
+}
