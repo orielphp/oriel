@@ -70,6 +70,25 @@ abstract class Field extends Component
         return $this->prop('helperText', $helperText);
     }
 
+    /**
+     * Author-supplied attributes on the field's WRAPPER (ADR-0085), v5's
+     * `extraFieldWrapperAttributes()`. RAW, per ADR-0083 D1.
+     *
+     * The wrapper and not the control, and the asymmetry is deliberate rather
+     * than a first slice that will grow sideways later. Oriel draws every
+     * field's label, hint, helper text and error through ONE shared frame
+     * (ADR-0081, `fields/OrielFieldFrame.vue`), so this setter lands on sixteen
+     * field types through a single element. v5's `extraInputAttributes()` has no
+     * such element: it reaches the control inside each field, which is sixteen
+     * different pieces of markup, and it is filed rather than built here.
+     *
+     * @param  array<string, mixed>|Closure  $attributes
+     */
+    public function extraFieldWrapperAttributes(array|Closure $attributes, bool $merge = false): static
+    {
+        return $this->pushExtraAttributes('fieldWrapper', $attributes, $merge);
+    }
+
     public function disabled(bool|Closure $disabled = true): static
     {
         return $this->propUnlessResolved('disabled', $disabled, false);
@@ -283,6 +302,14 @@ abstract class Field extends Component
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();
+
+        // ADR-0085, before the live branch's early return, so a bag survives on
+        // a field that declared no live modifiers.
+        $wrapper = $this->resolvedExtraAttributes('fieldWrapper');
+
+        if ($wrapper !== []) {
+            $props['extraFieldWrapperAttributes'] = (object) $wrapper;
+        }
 
         if (($props['live'] ?? false) !== true) {
             unset($props['liveOnBlur'], $props['liveDebounce']);

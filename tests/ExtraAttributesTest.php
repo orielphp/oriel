@@ -1,0 +1,168 @@
+<?php
+
+declare(strict_types=1);
+
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Infolist;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+// ADR-0085: the author attribute bag, RAW by ADR-0083 D1. Five landing points
+// and no sixth, which is the thing this file guards hardest — the surface set
+// is a TRUST BOUNDARY decision recorded in docs/security-audit.md, so widening
+// it must cost a test rather than a line.
+
+/**
+ * The surfaces that expose a public bag setter, pinned by class and method.
+ *
+ * The security audit's fifth outbound-sink row cites this constant by name. A
+ * sixth surface added without an entry here turns the last test in this file
+ * red, which is the point: the row in that document would otherwise silently
+ * stop describing the channel it is supposed to describe.
+ */
+const ORIEL_EXTRA_ATTRIBUTE_SURFACES = [
+    'Oriel\Oriel\Schema\Components\Action::extraAttributes',
+    'Oriel\Oriel\Schema\Concerns\CanOpenModal::extraModalOverlayAttributes',
+    'Oriel\Oriel\Schema\Concerns\CanOpenModal::extraModalWindowAttributes',
+    'Oriel\Oriel\Schema\Components\Fields\Field::extraFieldWrapperAttributes',
+    'Oriel\Oriel\Schema\Entries\Entry::extraEntryWrapperAttributes',
+];
+
+it('carries a trigger bag and omits it when the author set none', function () {
+    expect(Action::make('Save')->action('/save')->toNode()['props'])
+        ->not->toHaveKey('extraAttributes');
+
+    $props = Action::make('Save')
+        ->action('/save')
+        ->extraAttributes(['data-testid' => 'save'])
+        ->toNode()['props'];
+
+    expect((array) $props['extraAttributes'])->toBe(['data-testid' => 'save']);
+});
+
+it('carries the field and entry wrapper bags and omits them when unset', function () {
+    expect(TextInput::make('name')->toNode()['props'])
+        ->not->toHaveKey('extraFieldWrapperAttributes');
+
+    expect((array) TextInput::make('name')
+        ->extraFieldWrapperAttributes(['data-col' => 'name'])
+        ->toNode()['props']['extraFieldWrapperAttributes'])
+        ->toBe(['data-col' => 'name']);
+
+    $entry = Infolist::make()
+        ->record(['name' => 'Atlas'])
+        ->schema([TextEntry::make('name')->extraEntryWrapperAttributes(['data-col' => 'name'])])
+        ->toNode()['children'][0]['props'];
+
+    expect((array) $entry['extraEntryWrapperAttributes'])->toBe(['data-col' => 'name']);
+
+    $bare = Infolist::make()
+        ->record(['name' => 'Atlas'])
+        ->schema([TextEntry::make('name')])
+        ->toNode()['children'][0]['props'];
+
+    expect($bare)->not->toHaveKey('extraEntryWrapperAttributes');
+});
+
+it('keeps the modal window and overlay bags apart', function () {
+    $modal = (array) Action::make('Archive')
+        ->action('/archive')
+        ->requiresConfirmation()
+        ->extraModalWindowAttributes(['data-testid' => 'window'])
+        ->extraModalOverlayAttributes(['data-testid' => 'overlay'])
+        ->toNode()['props']['modal'];
+
+    expect((array) $modal['windowAttributes'])->toBe(['data-testid' => 'window'])
+        ->and((array) $modal['overlayAttributes'])->toBe(['data-testid' => 'overlay']);
+});
+
+it('refuses a modal bag on an action that opens no modal', function () {
+    Action::make('Save')
+        ->action('/save')
+        ->extraModalWindowAttributes(['data-testid' => 'window'])
+        ->toNode();
+})->throws(InvalidArgumentException::class, 'extraModalWindowAttributes()');
+
+it('replaces by default and merges on request, later keys winning', function () {
+    $replaced = (array) Action::make('Save')
+        ->action('/save')
+        ->extraAttributes(['data-a' => '1'])
+        ->extraAttributes(['data-b' => '2'])
+        ->toNode()['props']['extraAttributes'];
+
+    expect($replaced)->toBe(['data-b' => '2']);
+
+    $merged = (array) Action::make('Save')
+        ->action('/save')
+        ->extraAttributes(['data-a' => '1', 'data-shared' => 'first'])
+        ->extraAttributes(['data-b' => '2', 'data-shared' => 'second'], merge: true)
+        ->toNode()['props']['extraAttributes'];
+
+    expect($merged)->toBe(['data-a' => '1', 'data-shared' => 'second', 'data-b' => '2']);
+});
+
+it('resolves a closure bag like any other prop', function () {
+    $props = TextInput::make('name')
+        ->extraFieldWrapperAttributes(fn (): array => ['data-computed' => 'yes'])
+        ->toNode()['props'];
+
+    expect((array) $props['extraFieldWrapperAttributes'])->toBe(['data-computed' => 'yes']);
+});
+
+// THE RAW PROPERTY ITSELF, asserted rather than assumed. This test exists to go
+// red if anyone ever adds a belt: an event-handler attribute name is exactly
+// what ADR-0083 D1 elected to let through, and a future filter would have to
+// break this test on its way in.
+it('passes an event handler attribute through verbatim', function () {
+    $props = Action::make('Save')
+        ->action('/save')
+        ->extraAttributes(['onclick' => 'alert(1)', 'style' => 'position:fixed'])
+        ->toNode()['props'];
+
+    expect((array) $props['extraAttributes'])->toBe([
+        'onclick' => 'alert(1)',
+        'style' => 'position:fixed',
+    ]);
+});
+
+it('refuses an attribute name that cannot be one', function () {
+    Action::make('Save')->action('/save')->extraAttributes(['data-flag']);
+})->throws(InvalidArgumentException::class, 'non-empty string');
+
+it('refuses a closure that returns something other than an array', function () {
+    Action::make('Save')
+        ->action('/save')
+        ->extraAttributes(fn (): string => 'data-flag')
+        ->toNode();
+})->throws(InvalidArgumentException::class, 'must return an array');
+
+it('exposes a bag setter on exactly the pinned surfaces', function () {
+    $found = [];
+
+    $files = new RegexIterator(
+        new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__.'/../src', FilesystemIterator::SKIP_DOTS)),
+        '/\.php$/',
+    );
+
+    foreach ($files as $file) {
+        $source = file_get_contents($file->getPathname());
+        $namespace = preg_match('/^namespace\s+([^;]+);/m', $source, $m) === 1 ? $m[1] : '';
+        $unit = preg_match('/^(?:final\s+|abstract\s+|readonly\s+)*(?:class|trait)\s+(\w+)/m', $source, $m) === 1 ? $m[1] : null;
+
+        if ($unit === null) {
+            continue;
+        }
+
+        preg_match_all('/public function (extra\w*Attributes)\(/', $source, $methods);
+
+        foreach ($methods[1] as $method) {
+            $found[] = $namespace.'\\'.$unit.'::'.$method;
+        }
+    }
+
+    sort($found);
+    $pinned = ORIEL_EXTRA_ATTRIBUTE_SURFACES;
+    sort($pinned);
+
+    expect($found)->toBe($pinned);
+});

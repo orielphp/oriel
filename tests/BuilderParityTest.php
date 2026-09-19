@@ -183,6 +183,31 @@ function fixtureBuilders(): array
             ->modalDescription('This permanently clears the demo records and cannot be undone.')
             ->modalSubmitActionLabel('Reset')
             ->modalCancelActionLabel('Keep data'),
+        // ADR-0085's five landing points, pinned across three fixtures. The
+        // action carries three of them at once (trigger, modal window, modal
+        // overlay) because they are three separate bags on ONE component and a
+        // fixture that carried one could not show that they do not merge.
+        'nodes/extra-attributes-action.json' => fn (): Component => Action::make('Archive project')
+            ->action('/oriel-actions/archive')
+            ->requiresConfirmation()
+            ->modalHeading('Archive this project?')
+            ->extraAttributes(['data-testid' => 'archive-trigger'])
+            ->extraAttributes(['data-analytics-id' => 'project.archive'], merge: true)
+            ->extraModalWindowAttributes(['data-testid' => 'archive-window'])
+            ->extraModalOverlayAttributes(fn (): array => ['data-testid' => 'archive-overlay']),
+        'nodes/extra-attributes-field.json' => fn (): Component => TextInput::make('reference')
+            ->label('Reference')
+            ->extraFieldWrapperAttributes([
+                'data-testid' => 'reference-wrapper',
+                'data-column' => 'reference',
+            ]),
+        'nodes/extra-attributes-entry.json' => fn (): Infolist => Infolist::make()
+            ->record(['reference' => 'PRJ-1042'])
+            ->schema([
+                TextEntry::make('reference')
+                    ->label('Reference')
+                    ->extraEntryWrapperAttributes(['data-testid' => 'reference-entry']),
+            ]),
         'nodes/action-link.json' => fn (): Component => Action::make('View the docs')
             ->url('/docs')
             ->openUrlInNewTab(),

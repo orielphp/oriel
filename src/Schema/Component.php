@@ -14,6 +14,7 @@ use Oriel\Oriel\Schema\Concerns\CanOrderColumns;
 use Oriel\Oriel\Schema\Concerns\CanSpanColumns;
 use Oriel\Oriel\Schema\Concerns\Configurable;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
+use Oriel\Oriel\Schema\Concerns\HasExtraAttributes;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 use Oriel\Oriel\Schema\Enums\Operation;
@@ -35,6 +36,11 @@ abstract class Component
     use CanSpanColumns;
     use Configurable;
     use EvaluatesClosures;
+
+    // The machinery only (ADR-0085). No public setter lands here, because a bag
+    // has to be DRAWN by an adapter and only five surfaces draw one; a setter on
+    // every component would be a capability the other forty-five do not have.
+    use HasExtraAttributes;
     use ResolvesChrome;
 
     /**

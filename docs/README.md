@@ -86,6 +86,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 
 - [Theming](08-theming.md)
 - [Extending Oriel](09-extending.md)
+- [Extra attributes](22-extra-attributes.md)
 
 ## Configuration and localization
 

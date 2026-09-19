@@ -485,6 +485,23 @@ class Action extends Component
     }
 
     /**
+     * Author-supplied attributes on the trigger element (ADR-0085), v5's
+     * `extraAttributes()` over `Action`. RAW: the names and the values reach the
+     * DOM as written, which is the trust boundary ADR-0083 D1 elected and
+     * `docs/security-audit.md`'s fifth outbound-sink row carries.
+     *
+     * This is the last unbuilt member of the trigger-chrome row; `rateLimit()`
+     * and `rateLimitedNotification()` were refused by ADR-0082 on app-owned
+     * throttling, so the row is complete once this lands.
+     *
+     * @param  array<string, mixed>|Closure  $attributes
+     */
+    public function extraAttributes(array|Closure $attributes, bool $merge = false): static
+    {
+        return $this->pushExtraAttributes('trigger', $attributes, $merge);
+    }
+
+    /**
      * Whether this action opens a modal form, which a notification refuses to
      * carry (ADR-0035 N3a). Read from the builder rather than a serialized node
      * so the guard never forces a schema to serialize early.
@@ -684,6 +701,15 @@ class Action extends Component
 
         if ($this->outlined) {
             $props['outlined'] = true;
+        }
+
+        // ADR-0085. Emitted only when the author set one, so an action that asks
+        // for no bag carries no key and every node shipped before this stays
+        // byte identical.
+        $trigger = $this->resolvedExtraAttributes('trigger');
+
+        if ($trigger !== []) {
+            $props['extraAttributes'] = (object) $trigger;
         }
 
         if ($this->badgeColor !== null && $this->badge === null) {

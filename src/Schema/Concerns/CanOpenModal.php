@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Concerns;
 
+use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
@@ -199,6 +200,42 @@ trait CanOpenModal
         $this->isModalClickThrough = $condition;
 
         return $this;
+    }
+
+    /**
+     * Author-supplied attributes on the modal's own card (ADR-0085), v5's
+     * `extraModalWindowAttributes()`. RAW, per ADR-0083 D1: the names and the
+     * values reach the DOM as written.
+     *
+     * A SEPARATE BAG FROM THE OVERLAY'S, because they are separate elements and
+     * an author reaching the card is not reaching the backdrop. Folding them
+     * would be the one merge this channel must not make.
+     *
+     * @param  array<string, mixed>|Closure  $attributes
+     */
+    public function extraModalWindowAttributes(array|Closure $attributes, bool $merge = false): static
+    {
+        return $this->pushExtraAttributes('modalWindow', $attributes, $merge);
+    }
+
+    /**
+     * Author-supplied attributes on the backdrop behind the modal (ADR-0085),
+     * v5's `extraModalOverlayAttributes()`.
+     *
+     * THE OVERLAY IS NOT ALWAYS DRAWN, and this setter does not pretend
+     * otherwise: `modalClickThrough()` takes the backdrop away entirely, which
+     * is reka's own gating rather than a class (ADR-0083), so a bag declared
+     * beside it lands on nothing. v5 has the same hole from the other side —
+     * its `$extraModalOverlayAttributeBag` sits inside the branch that flag
+     * skips (`index.blade.php:171`) — so this is parity rather than a divergence,
+     * and it is written down here because it is the kind of silence a reader of
+     * either codebase would otherwise have to find by experiment.
+     *
+     * @param  array<string, mixed>|Closure  $attributes
+     */
+    public function extraModalOverlayAttributes(array|Closure $attributes, bool $merge = false): static
+    {
+        return $this->pushExtraAttributes('modalOverlay', $attributes, $merge);
     }
 
     /**
@@ -419,6 +456,21 @@ trait CanOpenModal
             $flags['cancelAction'] = false;
         }
 
+        // ADR-0085's two bags, folded into the same chrome object as every
+        // other modal key rather than given props of their own, which is the
+        // ADR-0018 amendment A4 placement prefill and keepOpen already take.
+        $window = $this->resolvedExtraAttributes('modalWindow');
+
+        if ($window !== []) {
+            $flags['windowAttributes'] = (object) $window;
+        }
+
+        $overlay = $this->resolvedExtraAttributes('modalOverlay');
+
+        if ($overlay !== []) {
+            $flags['overlayAttributes'] = (object) $overlay;
+        }
+
         return $flags;
     }
 
@@ -445,6 +497,14 @@ trait CanOpenModal
 
         if ($this->isModalClickThrough) {
             $declared[] = 'modalClickThrough()';
+        }
+
+        if ($this->hasExtraAttributeSlot('modalWindow')) {
+            $declared[] = 'extraModalWindowAttributes()';
+        }
+
+        if ($this->hasExtraAttributeSlot('modalOverlay')) {
+            $declared[] = 'extraModalOverlayAttributes()';
         }
 
         if ($this->modalContentFooter !== []) {
