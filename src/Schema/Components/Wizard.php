@@ -190,12 +190,64 @@ final class Wizard extends Component
     }
 
     /**
+     * The last step's primary control, labelled by the wizard rather than by
+     * whatever encloses it. The enclosing word still reaches the button when
+     * this one is absent, which is the shape ADR-0041 S1 shipped and which
+     * `tests/wizard.test.ts` pins on both of its paths — a page form's
+     * `Form::submitLabel()` and an action modal's `modalSubmitActionLabel()`.
+     *
+     * PRECEDENCE, and it is the narrower scope that wins: a wizard that sets
+     * its own submit label shadows both of those. The reason is that the two
+     * enclosing spellings name a control the enclosure would have drawn for
+     * itself, while this one names the control the WIZARD draws on its last
+     * step, and a form hosting a wizard has exactly one of those buttons. See
+     * ADR-0087 for the measurement this rests on; v5 cannot settle it, because
+     * v5's wizard inherits nothing to shadow (its `$submitAction` is null and
+     * the enclosing context injects the whole control), and the nearest v5
+     * fact — `modifyWizardUsing` running AFTER the context fills the slot at
+     * `actions/src/Concerns/HasSchema.php:71-75`, v5.8.2 `7f52d19` — puts the
+     * wizard-level word last too.
+     */
+    public function submitLabel(string|Closure $label): static
+    {
+        return $this->prop('submitLabel', $label);
+    }
+
+    /**
+     * The first step's dismiss control, in modal context only, where v5 draws
+     * one too (`schemas/src/Components/Wizard.php:523-526` renders the cancel
+     * slot under `x-show="isFirstStep()"`, and `HasSchema.php:65` fills it from
+     * `getModalCancelAction()`).
+     *
+     * THE CONTROL SHIPS WITH THE WORD, because Oriel had neither. A form modal
+     * here draws an icon-only dismiss in its corner (`OrielModal.vue:469`) and
+     * no worded cancel at all; `modalCancelActionLabel()` looks like the seam
+     * and is not, because it reaches `OrielConfirmDialog` alone
+     * (`OrielAction.vue:183`), which never hosts a wizard. A setter with
+     * nothing to label would be the inert control `resolveFooterAction()`
+     * refuses by name a few lines below.
+     *
+     * It is OPT IN, which is a divergence from v5 stated rather than hidden:
+     * v5's modal wizard always carries a cancel, because its slot is always
+     * filled in that context. Making Oriel's always-on changes every modal
+     * wizard already shipped, which is wider than the label setters this rode
+     * in as. FILED, with the measurement, at ADR-0087.
+     *
+     * Outside a modal the word has no control to sit on and the renderer draws
+     * nothing, which is the one inert case this setter allows: a page form's
+     * dismiss is the page the author routed away to, not a button a wizard can
+     * invent.
+     */
+    public function cancelLabel(string|Closure $label): static
+    {
+        return $this->prop('cancelLabel', $label);
+    }
+
+    /**
      * The step controls and the error marker's accessible text are node owned
      * chrome (ADR-0014), always emitted: whether any step will carry an error is
      * unknowable at serialization, so the locale's copy has to be on the wire
-     * before it is needed. The final step's primary control is deliberately NOT
-     * here; it is the enclosing Form's submit label, or the modal's, so a wizard
-     * never carries a second spelling of a button that already has one.
+     * before it is needed.
      *
      * @return array<string, mixed>
      */
