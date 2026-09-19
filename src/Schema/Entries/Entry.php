@@ -114,6 +114,21 @@ abstract class Entry extends Component
     }
 
     /**
+     * Author-supplied attributes on the entry's WRAPPER (ADR-0085), v5's
+     * `extraEntryWrapperAttributes()`. RAW, per ADR-0083 D1.
+     *
+     * The entry-side twin of `Field::extraFieldWrapperAttributes()`, and it
+     * lands for the same reason: `entries/OrielEntryFrame.vue` is the one
+     * element every entry type draws through, so one bag reaches seven of them.
+     *
+     * @param  array<string, mixed>|Closure  $attributes
+     */
+    public function extraEntryWrapperAttributes(array|Closure $attributes, bool $merge = false): static
+    {
+        return $this->pushExtraAttributes('entryWrapper', $attributes, $merge);
+    }
+
+    /**
      * Hides the label VISUALLY, keeping it on the wire as the accessible name.
      * v5-exact in both name and semantics, re-verified against current v5
      * source rather than inherited: `hiddenLabel(bool|Closure $condition =
@@ -181,6 +196,13 @@ abstract class Entry extends Component
         $props = parent::resolveProps();
 
         $props['label'] = $this->getLabel();
+
+        // ADR-0085. Emitted only when set, per ADR-0002 canonical form.
+        $wrapper = $this->resolvedExtraAttributes('entryWrapper');
+
+        if ($wrapper !== []) {
+            $props['extraEntryWrapperAttributes'] = (object) $wrapper;
+        }
 
         // Omitted until set, per ADR-0002 canonical form: the label itself is
         // always present, and this flag only says how to draw it.

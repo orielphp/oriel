@@ -1,0 +1,23 @@
+{
+    "type": "action",
+    "props": {
+        "label": "Archive project",
+        "action": "/oriel-actions/archive",
+        "extraAttributes": {
+            "data-testid": "archive-trigger",
+            "data-analytics-id": "project.archive"
+        },
+        "modal": {
+            "heading": "Archive this project?",
+            "submitLabel": "Confirm",
+            "cancelLabel": "Cancel",
+            "windowAttributes": {
+                "data-testid": "archive-window"
+            },
+            "overlayAttributes": {
+                "data-testid": "archive-overlay"
+            }
+        },
+        "confirm": true
+    }
+}

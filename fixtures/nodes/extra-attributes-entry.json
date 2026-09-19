@@ -1,0 +1,15 @@
+{
+    "type": "infolist",
+    "children": [
+        {
+            "type": "text-entry",
+            "props": {
+                "label": "Reference",
+                "extraEntryWrapperAttributes": {
+                    "data-testid": "reference-entry"
+                },
+                "value": "PRJ-1042"
+            }
+        }
+    ]
+}
