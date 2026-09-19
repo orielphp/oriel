@@ -9,7 +9,7 @@ The Wizard label setters ADR-0083 D2 filed at S, built. The filing recorded two 
 
 `Wizard::submitLabel()` and `Wizard::cancelLabel()`. The first shadows whatever the enclosure would have said. The second ships with a control, because Oriel had neither the word nor the button.
 
-## D1 — precedence: the wizard's word wins, and v5 cannot be the reason
+## D1. Precedence: the wizard's word wins, and v5 cannot be the reason
 
 **The recommendation was right and its stated ground was not.** The brief asked to confirm the precedence "against v5's own last-step button". Measured at v5.8.2 (`7f52d19`, fresh clone), there is no such button to confirm anything against.
 
@@ -26,27 +26,27 @@ So v5's wizard never inherits a word it could shadow. The enclosing context inje
 
 **The fallback, not a replacement.** `props.submitLabel ?? host?.submitLabel.value`. A wizard that sets nothing keeps drawing the enclosure's word exactly as before, which is what makes this additive.
 
-## D2 — cancelLabel: the control shipped with the word, because no control existed
+## D2. cancelLabel: the control shipped with the word, because no control existed
 
 The rule the brief set was that no control ships for a word alone. Measured, v5's wizard renders no cancel of its own either: `$cancelAction` is `null` (`Wizard.php:35`) and the footer echoes it under `x-show="isFirstStep()"` (`:523-526`). Its two fillers are the same two sites as the submit.
 
-**Oriel's side had a trap in it, and the obvious reading is the wrong one.** `modalCancelActionLabel()` (`src/Schema/Concerns/CanOpenModal.php:88-91`) looks like the seam and is not. It reaches `OrielConfirmDialog` alone (`OrielAction.vue:183` → `OrielConfirmDialog.vue:48`), which is the confirm path and never hosts a wizard. A form modal — the one context a wizard lives in — draws an icon-only dismiss in its corner (`OrielModal.vue:469`) and no worded cancel anywhere.
+**Oriel's side had a trap in it, and the obvious reading is the wrong one.** `modalCancelActionLabel()` (`src/Schema/Concerns/CanOpenModal.php:88-91`) looks like the seam and is not. It reaches `OrielConfirmDialog` alone (`OrielAction.vue:183` → `OrielConfirmDialog.vue:48`), which is the confirm path and never hosts a wizard. A form modal (the one context a wizard lives in) draws an icon-only dismiss in its corner (`OrielModal.vue:469`) and no worded cancel anywhere.
 
 So scoping the setter "to modal context" would have scoped it to nothing. A setter with nothing to label is the inert control `Wizard::resolveFooterAction()` already refuses by name a few lines below it. The control ships with the word: a first-step dismiss in the wizard's own footer, in modal context, which is v5's placement.
 
 **It is OPT IN, and that is a divergence stated rather than hidden.** v5's modal wizard always carries a cancel, because that context always fills the slot. Making Oriel's always-on changes every modal wizard already shipped, which is wider than the label setters this rode in as. **FILED**, with the measurement, for an election that wants it.
 
-Outside a modal the word draws nothing. A page form's way out is the page the author routed away to, not a button a wizard can invent — and inventing a `Form`-level cancel to give a label a home was refused in the brief before this started.
+Outside a modal the word draws nothing. A page form's way out is the page the author routed away to, not a button a wizard can invent. Inventing a `Form`-level cancel to give a label a home was refused in the brief before this started.
 
-## D3 — the half that was asserted-about and never asserted
+## D3. The half that was asserted-about and never asserted
 
-ADR-0083:55 said the submit "is the enclosing Form's submit label, or the modal's", and `Wizard.php` said it in a docblock. **Only the Form half had a test** (`tests/wizard.test.ts`, "draws the form's submit on the last step and nowhere else"). The modal half — the one that makes a `Wizard::submitLabel()` a THIRD spelling rather than a second — was claimed in two records and pinned in none.
+ADR-0083:55 said the submit "is the enclosing Form's submit label, or the modal's", and `Wizard.php` said it in a docblock. **Only the Form half had a test** (`tests/wizard.test.ts`, "draws the form's submit on the last step and nowhere else"). The modal half, the one that makes a `Wizard::submitLabel()` a THIRD spelling rather than a second, was claimed in two records and pinned in none.
 
 It is pinned now, and it was verified before anything rested on it. Mutating `OrielWizard.vue:344` turns it red on its own assertion (`'MUTANT-LABEL'` vs `'Finish setup'`), so it is not passing because a sibling throws first.
 
-## D4 — the verdict this record reverses, and why the reversal did not happen
+## D4. The verdict this record reverses, and why the reversal did not happen
 
-The measurements above make a coherent case for refusing both setters: the word already reaches the button by two spellings, and `Wizard.php:194-197` said so in the very class the change edits — a sentence ADR-0083 did not have in view, because it cited the renderer's comment instead.
+The measurements above make a coherent case for refusing both setters: the word already reaches the button by two spellings, and `Wizard.php:194-197` said so in the very class the change edits, a sentence ADR-0083 did not have in view because it cited the renderer's comment instead.
 
 **Put to the maintainer with that case stated, and the election was to ship.** The ground is the one that decided the Slider at ADR-0085: the 1.0 bar is feature completeness against v5 rather than a defensible subset. A v5 author can configure a wizard's own submit; an Oriel author could only configure the thing around it. The docblock that said otherwise is rewritten rather than left to rot, which is the failure mode this project has now recorded six times.
 

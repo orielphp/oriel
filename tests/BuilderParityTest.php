@@ -356,6 +356,15 @@ function fixtureBuilders(): array
             ->label('Skills')
             ->placeholder('Add a skill')
             ->suggestions(['PHP', 'Vue', 'Laravel']),
+        // ADR-0089: the five tags members together, so the wire shape of the
+        // key-name list is pinned beside the three presentation props.
+        'nodes/tags-breadth.json' => fn (): Component => TagsInput::make('labels')
+            ->label('Labels')
+            ->splitKeys([',', ' '])
+            ->tagPrefix('#')
+            ->tagSuffix('!')
+            ->color('success')
+            ->reorderable(),
         'nodes/key-value.json' => fn (): Component => KeyValue::make('metadata')
             ->label('Metadata')
             ->keyLabel('Property')
