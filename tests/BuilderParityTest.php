@@ -940,6 +940,17 @@ function fixtureBuilders(): array
                         Radio::make('plan')->label('Plan')->options(['free' => 'Free', 'team' => 'Team']),
                     ]),
             ]),
+        // ADR-0088: the calendar tuners, on the field that carries the trait.
+        // firstDayOfWeek 7 is v5's Sunday, which the renderer renumbers to
+        // reka's 0 — the wire keeps v5's vocabulary.
+        'nodes/calendar-tuners.json' => fn (): Component => DatePicker::make('starts_on')
+            ->label('Starts on')
+            ->native(false)
+            ->closeOnDateSelection()
+            ->defaultFocusedDate('2026-03-04')
+            ->disabledDates(['2026-03-05', '2026-03-06'])
+            ->weekStartsOnSunday()
+            ->locale('de-DE'),
         // ADR-0087: the wizard's own two words, beside the modal's own submit
         // label so the precedence the renderer applies has something to beat.
         'nodes/wizard-labels.json' => fn (): Component => Action::make('Set up a project')

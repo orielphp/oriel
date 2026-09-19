@@ -284,3 +284,80 @@ describe('the input-sugar four', function () {
             ->and($methods)->not->toContain('numeric');
     });
 });
+
+// ---- ADR-0088: the calendar tuners ----
+
+it('puts every calendar tuner on the wire, from both fields that carry the trait', function (string $class) {
+    $props = $class::make('when')
+        ->closeOnDateSelection()
+        ->defaultFocusedDate('2026-03-04')
+        ->disabledDates(['2026-03-05'])
+        ->firstDayOfWeek(3)
+        ->locale('de-DE')
+        ->toNode()['props'];
+
+    expect($props['closeOnDateSelection'])->toBeTrue()
+        ->and($props['defaultFocusedDate'])->toBe('2026-03-04')
+        ->and($props['disabledDates'])->toBe(['2026-03-05'])
+        ->and($props['firstDayOfWeek'])->toBe(3)
+        ->and($props['locale'])->toBe('de-DE');
+})->with([DatePicker::class, DateTimePicker::class]);
+
+it('leaves TimePicker without them, because v5 draws it no calendar to tune', function () {
+    // v5's TimePicker overrides hasDate() to false (TimePicker.php, v5.8.2
+    // 7f52d19) and the calendar grid is gated on it (DateTimePicker.php:245),
+    // so scoring Oriel against those setters would score it against a v5
+    // control that does nothing. Oriel's TimePicker does not use the trait.
+    expect(method_exists(TimePicker::class, 'firstDayOfWeek'))->toBeFalse()
+        ->and(method_exists(TimePicker::class, 'disabledDates'))->toBeFalse()
+        // Positive control: its OWN tuners are there, so this is measuring the
+        // trait boundary rather than a misspelled method name. It carries
+        // HasTimeTuners and not HasDateTuners, which is why displayFormat()
+        // would have been a WRONG control here — that one is on the date trait.
+        ->and(method_exists(TimePicker::class, 'minutesStep'))->toBeTrue()
+        ->and(method_exists(DatePicker::class, 'firstDayOfWeek'))->toBeTrue();
+});
+
+it('omits closeOnDateSelection at its false default, and keeps the rest absent when unset', function () {
+    $props = DatePicker::make('when')->toNode()['props'];
+
+    expect($props)->not->toHaveKey('closeOnDateSelection')
+        ->and($props)->not->toHaveKey('defaultFocusedDate')
+        ->and($props)->not->toHaveKey('disabledDates')
+        ->and($props)->not->toHaveKey('firstDayOfWeek')
+        ->and($props)->not->toHaveKey('locale');
+
+    expect(DatePicker::make('when')->closeOnDateSelection(false)->toNode()['props'])
+        ->not->toHaveKey('closeOnDateSelection');
+});
+
+it('spells v5\'s two week sugars as v5 spells them, and resets to the default', function () {
+    expect(DatePicker::make('when')->weekStartsOnMonday()->toNode()['props']['firstDayOfWeek'])->toBe(1)
+        ->and(DatePicker::make('when')->weekStartsOnSunday()->toNode()['props']['firstDayOfWeek'])->toBe(7)
+        // null is the reset, and it stays ON the wire so the renderer can tell
+        // "reset" from "never set" without a second flag.
+        ->and(DatePicker::make('when')->weekStartsOnSunday()->resetFirstDayOfWeek()->toNode()['props']['firstDayOfWeek'])->toBeNull();
+});
+
+it('refuses a day outside the week rather than silently nulling it the way v5 does', function () {
+    // v5 coerces an out-of-range day to null (DateTimePicker.php:378-387), so
+    // firstDayOfWeek(9) there is a no-op the author never hears about.
+    expect(fn () => DatePicker::make('when')->firstDayOfWeek(9))
+        ->toThrow(InvalidArgumentException::class, '1 (Monday) through 7 (Sunday)');
+
+    expect(fn () => DatePicker::make('when')->firstDayOfWeek(-1))
+        ->toThrow(InvalidArgumentException::class);
+
+    // 0 is accepted as Sunday, because v5's own client treats it that way.
+    expect(DatePicker::make('when')->firstDayOfWeek(0)->toNode()['props']['firstDayOfWeek'])->toBe(0);
+});
+
+it('resolves a closure tuner, like every other authoring value', function () {
+    $props = DatePicker::make('when')
+        ->disabledDates(fn (): array => ['2026-03-05'])
+        ->locale(fn (): string => 'fr-FR')
+        ->toNode()['props'];
+
+    expect($props['disabledDates'])->toBe(['2026-03-05'])
+        ->and($props['locale'])->toBe('fr-FR');
+});

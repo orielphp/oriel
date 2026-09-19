@@ -130,4 +130,98 @@ trait HasDateTuners
 
         return $this->prop('captionLayout', $layout);
     }
+
+    /**
+     * Dismiss the calendar as soon as a day is chosen, mirroring v5's
+     * `closeOnDateSelection()`. Omitted from the wire at its false default.
+     *
+     * Inert on a native input for the same reason every tuner below is: the
+     * browser owns that picker's panel and its dismissal, which is why v5's own
+     * copy is gated behind the calendar it renders (`DateTimePicker.php:245`).
+     */
+    public function closeOnDateSelection(bool|Closure $condition = true): static
+    {
+        return $this->propUnless('closeOnDateSelection', $condition, false);
+    }
+
+    /**
+     * The month the calendar opens on when the field has no value yet, as an
+     * ISO Y-m-d string. v5 accepts a Carbon too; the wire carries ISO strings
+     * and nothing else (ADR-0066), so a Carbon is the application's to format.
+     */
+    public function defaultFocusedDate(string|Closure $date): static
+    {
+        return $this->prop('defaultFocusedDate', $date);
+    }
+
+    /**
+     * Individual days the reader cannot choose, as ISO Y-m-d strings. This is a
+     * SET of dates rather than a range: `minDate()`/`maxDate()` already carry
+     * the range, and v5 keeps the two separate for the same reason.
+     *
+     * The renderer turns the list into the predicate the vendored calendar
+     * wants, because reka types `isDateDisabled` as a matcher function rather
+     * than an array. A list is what crosses the wire, since a predicate cannot.
+     *
+     * @param  list<string>|Closure  $dates
+     */
+    public function disabledDates(array|Closure $dates): static
+    {
+        return $this->prop('disabledDates', $dates);
+    }
+
+    /**
+     * Which weekday the calendar's grid starts on, in v5's own vocabulary:
+     * 1 is Monday through 7 for Sunday, with 0 accepted as Sunday too because
+     * v5's client treats it that way (`date-time-picker.js:364`). Null restores
+     * the default, which is Monday in v5 (`DateTimePicker.php:663-666`).
+     *
+     * DIVERGENCE, and it is the refusal rather than the silence: v5 SILENTLY
+     * coerces an out-of-range day to null (`:378-387`), so `firstDayOfWeek(9)`
+     * there is a no-op the author never hears about. This refuses it by name,
+     * which is the line `captionLayout()` above already draws.
+     */
+    public function firstDayOfWeek(?int $day): static
+    {
+        if ($day !== null && ($day < 0 || $day > 7)) {
+            throw new InvalidArgumentException(sprintf(
+                'The first day of the week is 1 (Monday) through 7 (Sunday), with 0 also accepted as Sunday; got %d.',
+                $day,
+            ));
+        }
+
+        return $this->prop('firstDayOfWeek', $day);
+    }
+
+    /** `firstDayOfWeek(1)`, spelled the way v5 spells it. */
+    public function weekStartsOnMonday(): static
+    {
+        return $this->firstDayOfWeek(1);
+    }
+
+    /** `firstDayOfWeek(7)`, spelled the way v5 spells it. */
+    public function weekStartsOnSunday(): static
+    {
+        return $this->firstDayOfWeek(7);
+    }
+
+    /**
+     * Back to the default first day, which is what v5's own sugar does by
+     * passing null (`DateTimePicker.php:447-452`). Worth having because a
+     * conditional chain otherwise has no way to undo an earlier call.
+     */
+    public function resetFirstDayOfWeek(): static
+    {
+        return $this->firstDayOfWeek(null);
+    }
+
+    /**
+     * The BCP 47 tag the calendar formats its month and weekday names with.
+     * Absent, the reader's own browser locale decides, which is the more useful
+     * default for a client-rendered calendar than v5's server-side app locale.
+     */
+    public function locale(string|Closure $locale): static
+    {
+        return $this->prop('locale', $locale);
+    }
 }
