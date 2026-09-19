@@ -1,0 +1,15 @@
+{
+    "type": "section",
+    "props": {
+        "heading": "Delivery",
+        "contained": false
+    },
+    "children": [
+        {
+            "type": "text",
+            "props": {
+                "content": "Ships on Tuesday."
+            }
+        }
+    ]
+}

@@ -127,6 +127,86 @@ The section's own `columns()` grid governs the content region only, so an aside 
 
 Collapsing a section takes its footer away with its content, so a collapsed section is a header on its own, padded evenly. Anything a reader needs to see while the section is shut belongs in the description rather than the footer.
 
-Design rationale: [ADR-0028 Layout](../adr/0028-layout-grid-section-fieldset.md), [ADR-0032 Layout completion](../adr/0032-layout-completion.md), and [ADR-0004 Container layout defaults](../adr/0004-container-layout-defaults.md).
+## Chrome: the icon, the surface and the header region
 
-Related pages: [Grid](06-grid.md), [Fieldset](07-fieldset.md), [Tabs](08-tabs.md), [Flex](09-flex.md), [Stack](01-stack.md), [Rendering schemas](../03-rendering-schemas.md).
+A section carries the same chrome every Oriel container does, and every one of these is presentation only: nothing here changes what the section contains or how its content behaves.
+
+`icon()` puts a glyph at the start of the header, from the same curated icon names a table column uses. `iconColor()` colours it from the shared colour vocabulary, independently of anything else on the section, and `iconSize()` takes one of `sm`, `md`, `lg` or `xl` (`lg` is the default).
+
+```php
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('Delivery')
+    ->icon('info')
+    ->iconColor('info')
+    ->schema([
+        // ...
+    ])
+```
+
+The icon is decorative. A reader using a screen reader hears the heading, which is the section's name, and hears nothing at all for the icon, because it repeats what the heading already says. That also means an icon never changes the name of a collapsible section's trigger.
+
+`compact()` tightens the padding, `secondary()` gives the section a muted fill instead of the ordinary one, and `divided()` rules a line between the section's children rather than spacing them apart.
+
+```php
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Text;
+
+Section::make('Recent activity')
+    ->compact()
+    ->secondary()
+    ->divided()
+    ->schema([
+        Text::make('Invoice paid'),
+        Text::make('Plan changed'),
+    ])
+```
+
+`contained(false)` removes the section's surface entirely, leaving the heading and content stacked on the page. Use it when the section is structuring content that already sits inside something bordered.
+
+```php
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('Delivery')
+    ->contained(false)
+    ->schema([
+        // ...
+    ])
+```
+
+`headerActions()` puts components at the end of the header row, beside the heading. `afterHeader()` is the same region under Filament's other name for it, so calling both means the last call wins.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('API access')
+    ->headerActions([
+        Action::make('Rotate')->action('/tokens/rotate'),
+    ])
+    ->schema([
+        // ...
+    ])
+```
+
+Filament's `footerActions()` and `footerActionsAlignment()` have no separate setters here, because `footer()` already covers them: an Oriel action is an ordinary component, so it drops straight into the footer, and alignment is a [Flex](09-flex.md) around it.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('API access')
+    ->footer([
+        Flex::make([
+            Action::make('Revoke all tokens')->action('/tokens/revoke')->color('danger'),
+        ])->align('end'),
+    ])
+    ->schema([
+        // ...
+    ])
+```
+
+Design rationale: [ADR-0028 Layout](../adr/0028-layout-grid-section-fieldset.md), [ADR-0032 Layout completion](../adr/0032-layout-completion.md), [ADR-0086 Container chrome](../adr/0086-the-container-chrome.md), and [ADR-0004 Container layout defaults](../adr/0004-container-layout-defaults.md).
+
+Related pages: [Callout](11-callout.md), [Grid](06-grid.md), [Fieldset](07-fieldset.md), [Tabs](08-tabs.md), [Flex](09-flex.md), [Stack](01-stack.md), [Rendering schemas](../03-rendering-schemas.md).

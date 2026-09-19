@@ -29,6 +29,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Tabs](04-components/08-tabs.md)
 - [Flex](04-components/09-flex.md)
 - [Wizard](04-components/10-wizard.md)
+- [Callout](04-components/11-callout.md)
 
 ## Forms
 

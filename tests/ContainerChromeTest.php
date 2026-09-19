@@ -1,0 +1,97 @@
+<?php
+
+declare(strict_types=1);
+
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Text;
+
+it('omits every chrome member at its default', function () {
+    $node = Section::make('Delivery')->toNode();
+
+    expect($node['props'])->toBe(['heading' => 'Delivery'])
+        ->and($node)->not->toHaveKey('slots');
+});
+
+it('writes the icon family only when the author set it', function () {
+    $bare = Section::make('Delivery')
+        ->icon(null)
+        ->iconColor(null)
+        ->iconSize(null)
+        ->toNode();
+
+    expect($bare['props'])->toBe(['heading' => 'Delivery']);
+
+    $set = Section::make('Delivery')
+        ->icon('info')
+        ->iconColor('danger')
+        ->iconSize('xl')
+        ->toNode();
+
+    expect($set['props'])->toBe([
+        'heading' => 'Delivery',
+        'icon' => 'info',
+        'iconColor' => 'danger',
+        'iconSize' => 'xl',
+    ]);
+});
+
+it('writes contained only when it is false, because true is the default', function () {
+    expect(Section::make('Delivery')->contained()->toNode()['props'])
+        ->toBe(['heading' => 'Delivery'])
+        ->and(Section::make('Delivery')->contained(false)->toNode()['props'])
+        ->toBe(['heading' => 'Delivery', 'contained' => false]);
+});
+
+it('resolves a closure chrome flag before deciding whether to omit it', function () {
+    expect(Section::make('Delivery')->compact(fn (): bool => false)->toNode()['props'])
+        ->toBe(['heading' => 'Delivery'])
+        ->and(Section::make('Delivery')->compact(fn (): bool => true)->toNode()['props'])
+        ->toBe(['heading' => 'Delivery', 'compact' => true])
+        ->and(Section::make('Delivery')->contained(fn (): bool => false)->toNode()['props'])
+        ->toBe(['heading' => 'Delivery', 'contained' => false]);
+});
+
+it('writes one after-header region from both of v5s names for it', function () {
+    $fromActions = Section::make('Delivery')->headerActions([Action::make('Edit')])->toNode();
+    $fromSlot = Section::make('Delivery')->afterHeader([Action::make('Edit')])->toNode();
+
+    expect($fromActions['slots'])->toHaveKey('after-header')
+        ->and($fromActions)->toBe($fromSlot);
+});
+
+it('lets the last of the two after-header setters win, as v5s own setUp does', function () {
+    $node = Section::make('Delivery')
+        ->headerActions([Action::make('Edit')])
+        ->afterHeader([Text::make('Updated just now')])
+        ->toNode();
+
+    expect($node['slots']['after-header'])->toHaveCount(1)
+        ->and($node['slots']['after-header'][0]['type'])->toBe('text');
+});
+
+/**
+ * v5's `footerActions()` plus `footerActionsAlignment()` is Oriel's shipped
+ * `footer()` holding an aligned Flex, which is why no such setter exists. The
+ * assertion is the composition; the control beside it is the bare footer, so a
+ * green here cannot mean the slot is simply swallowing whatever it is handed.
+ */
+it('expresses v5s footer actions as an aligned flex inside the shipped footer', function () {
+    $aligned = Section::make('Delivery')
+        ->footer([Flex::make([Action::make('Save')])->align('end')])
+        ->toNode();
+
+    expect($aligned['slots']['footer'][0])->toBe([
+        'type' => 'flex',
+        'props' => ['align' => 'end'],
+        'children' => [
+            ['type' => 'action', 'props' => ['label' => 'Save']],
+        ],
+    ]);
+
+    $control = Section::make('Delivery')->footer([Action::make('Save')])->toNode();
+
+    expect($control['slots']['footer'][0])
+        ->toBe(['type' => 'action', 'props' => ['label' => 'Save']]);
+});

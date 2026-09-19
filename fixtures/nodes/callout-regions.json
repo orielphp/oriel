@@ -1,0 +1,28 @@
+{
+    "type": "callout",
+    "props": {
+        "heading": "Check the delivery window",
+        "status": "info",
+        "color": "info",
+        "icon": "info",
+        "statusLabel": "Information"
+    },
+    "slots": {
+        "footer": [
+            {
+                "type": "action",
+                "props": {
+                    "label": "Reschedule"
+                }
+            }
+        ],
+        "controls": [
+            {
+                "type": "action",
+                "props": {
+                    "label": "Dismiss"
+                }
+            }
+        ]
+    }
+}
