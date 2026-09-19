@@ -538,6 +538,57 @@ Filament has no equivalent here: its `SelectColumn` cannot create. The route is 
 
 The created option joins the cell's list and is then **committed through the cell's own edit endpoint**, which means the per-row whitelist still governs it. If your route creates something the column would not have offered that row, the commit is refused and the cell rolls back, rather than showing a value that was never saved.
 
+## Counting and aggregating a relationship
+
+A column can show a number derived from a related table: how many rows there are, whether any exist, or the average, largest, smallest or total of one of their fields. Declare it on the column and the table folds it into its own query.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('missions_count')
+    ->label('Missions')
+    ->counts('missions')
+```
+
+**The column's key must be the name the database writes the answer to**, because that is where the value arrives. Laravel derives it from the relationship and the aggregate: `missions` counted is `missions_count`, checked for existence is `missions_exists`, and averaged over `hours` is `missions_avg_hours`. The same pattern gives `_max_`, `_min_` and `_sum_`. Name the column anything else and Oriel refuses at build time and tells you the key to use, rather than rendering an empty cell forever.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('missions_exists')->exists('missions');
+TextColumn::make('missions_avg_hours')->avg('missions', 'hours');
+TextColumn::make('missions_max_hours')->max('missions', 'hours');
+TextColumn::make('missions_min_hours')->min('missions', 'hours');
+TextColumn::make('missions_sum_hours')->sum('missions', 'hours');
+```
+
+Narrow the related rows before aggregating by passing an array whose key is the relationship and whose value scopes the query.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('missions_count')
+    ->label('Flown')
+    ->counts([
+        'missions' => fn (Builder $query): Builder => $query->where('flown', true),
+    ])
+```
+
+An aggregate column is an ordinary column once the query has run, so it sorts and summarizes like any other:
+
+```php
+use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('missions_count')
+    ->counts('missions')
+    ->sortable()
+    ->summarize(Sum::make())
+```
+
+Two limits are worth knowing. `searchable()` over an aggregate column does not work, because the database cannot match against a column it is still computing. And a column your own `hidden()` condition took away this request costs nothing, since the aggregate is never added to the query; a column the reader put away in their [column manager](06-column-manager.md) is still computed, because that choice lives in their browser and the server never sees it.
+
 ## Hiding a column yourself
 
 `hidden()` takes a column out of the table for this request, and `visible()` is its inverse. Pass a closure to decide per request, from whatever the request can tell you.
