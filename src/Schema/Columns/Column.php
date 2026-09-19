@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Columns;
 
 use Closure;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Columns\Concerns\CanAggregateRelatedModels;
 use Oriel\Oriel\Schema\Columns\Concerns\CanBeSummarized;
 use Oriel\Oriel\Schema\Columns\Contracts\Editable;
 use Oriel\Oriel\Schema\Concerns\Configurable;
@@ -40,6 +41,7 @@ use Oriel\Oriel\Schema\Support\SortExpression;
  */
 abstract class Column
 {
+    use CanAggregateRelatedModels;
     use CanBeSummarized;
     use CanFormatState;
     use Configurable;

@@ -947,7 +947,42 @@ final class Table extends Component
         $query = clone $this->query;
         $query = $this->applySearch($query, $this->resolveSearchTerm($state), $this->resolveColumnSearches($state));
 
-        return $this->applyFilters($query, $this->resolveFilters($state));
+        return $this->applyColumnAggregates($this->applyFilters($query, $this->resolveFilters($state)));
+    }
+
+    /**
+     * The columns' relationship aggregates, folded into the one builder
+     * everything downstream reads (ADR-0084).
+     *
+     * ONE CALL SITE, and that is the finding the row rests on rather than a
+     * tidiness preference. v5 applies its aggregates at five separate sites
+     * (`tables/src/Concerns/HasRecords.php:45,201,224` and
+     * `HasBulkActions.php:319,353`, v5.8.2) because each builds its own query;
+     * Oriel's rows, summaries, matching keys and record neighbours all descend
+     * from `searchedAndFilteredQuery()`, so folding it in here reaches every one
+     * of them — including the ADR-0034 footer, which aggregates over
+     * `fromSub($query->toBase(), …)` and therefore sees the alias with no second
+     * applier.
+     *
+     * IT ITERATES `flatColumns`, so a column the author's own `hidden()`
+     * condition took away this request costs no sub-select, which is v5's
+     * `getVisibleColumns()` gate reached through the ADR-0082 mechanism. A
+     * column the READER toggled off still costs one: that state lives in the
+     * client by ADR-0025 D4 and the server cannot see it, which is the recorded
+     * divergence rather than an oversight.
+     *
+     * @param  Builder<covariant Model>  $query
+     * @return Builder<covariant Model>
+     */
+    private function applyColumnAggregates(Builder $query): Builder
+    {
+        foreach ($this->flatColumns as $column) {
+            if ($column->hasRelationshipAggregates()) {
+                $query = $column->applyRelationshipAggregates($query);
+            }
+        }
+
+        return $query;
     }
 
     /**
