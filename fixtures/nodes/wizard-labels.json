@@ -1,0 +1,41 @@
+{
+    "type": "action",
+    "props": {
+        "label": "Set up a project",
+        "action": "/projects",
+        "modal": {
+            "submitLabel": "Finish setup",
+            "heading": "Set up a project"
+        }
+    },
+    "children": [
+        {
+            "type": "wizard",
+            "props": {
+                "submitLabel": "Create it",
+                "cancelLabel": "Not now",
+                "translations": {
+                    "next": "Next",
+                    "previous": "Back",
+                    "hasErrors": "Contains errors",
+                    "stepProgress": "Step :current of :total",
+                    "unavailable": "That step could not be checked just now. Try again."
+                }
+            },
+            "children": [
+                {
+                    "type": "step",
+                    "key": "details",
+                    "props": { "label": "Details" },
+                    "children": [{ "type": "text-input", "props": { "name": "name", "label": "Name" } }]
+                },
+                {
+                    "type": "step",
+                    "key": "plan",
+                    "props": { "label": "Plan" },
+                    "children": [{ "type": "text-input", "props": { "name": "seats", "label": "Seats" } }]
+                }
+            ]
+        }
+    ]
+}

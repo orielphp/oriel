@@ -376,3 +376,43 @@ it('runs every rule on the real submit, which is what reveals an earlier step', 
         ->assertStatus(422)
         ->assertJsonValidationErrors(['name']);
 });
+
+// ---- ADR-0087: the wizard's own label setters ----
+
+it('puts its own submit and cancel words on the wire', function () {
+    $node = Wizard::make(wizardSteps())
+        ->submitLabel('Create it')
+        ->cancelLabel('Not now')
+        ->toNode();
+
+    expect($node['props']['submitLabel'])->toBe('Create it')
+        ->and($node['props']['cancelLabel'])->toBe('Not now');
+});
+
+it('emits neither word when neither is set, so the enclosure keeps labelling the button', function () {
+    $props = Wizard::make(wizardSteps())->toNode()['props'];
+
+    expect($props)->not->toHaveKey('submitLabel')
+        ->and($props)->not->toHaveKey('cancelLabel');
+});
+
+it('resolves a closure label, like every other authoring string', function () {
+    $node = Wizard::make(wizardSteps())
+        ->submitLabel(fn (): string => 'Computed')
+        ->toNode();
+
+    expect($node['props']['submitLabel'])->toBe('Computed');
+});
+
+it('keeps the enclosing form\'s own submit label beside the wizard\'s, because the renderer decides which wins', function () {
+    // Both words reach the wire. The precedence is the RENDERER's (ADR-0087),
+    // which is what lets a wizard that sets nothing keep drawing the form's
+    // word. A server that dropped one here would make the contest unobservable.
+    $node = Form::make('/projects')
+        ->submitLabel('Create project')
+        ->schema([Wizard::make(wizardSteps())->submitLabel('Create it')])
+        ->toNode();
+
+    expect($node['props']['submitLabel'])->toBe('Create project')
+        ->and($node['children'][0]['props']['submitLabel'])->toBe('Create it');
+});

@@ -940,6 +940,23 @@ function fixtureBuilders(): array
                         Radio::make('plan')->label('Plan')->options(['free' => 'Free', 'team' => 'Team']),
                     ]),
             ]),
+        // ADR-0087: the wizard's own two words, beside the modal's own submit
+        // label so the precedence the renderer applies has something to beat.
+        'nodes/wizard-labels.json' => fn (): Component => Action::make('Set up a project')
+            ->action('/projects')
+            ->modalHeading('Set up a project')
+            ->modalSubmitActionLabel('Finish setup')
+            ->schema([
+                Wizard::make()
+                    ->submitLabel('Create it')
+                    ->cancelLabel('Not now')
+                    ->steps([
+                        Step::make('Details')
+                            ->schema([TextInput::make('name')->label('Name')]),
+                        Step::make('Plan')
+                            ->schema([TextInput::make('seats')->label('Seats')]),
+                    ]),
+            ]),
         // ADR-0032 F1/F2: a flex row with an opted-out child, and columnOrder
         // proving it works in a flex context where columnSpan would not.
         'nodes/flex.json' => fn (): Component => Flex::make([
