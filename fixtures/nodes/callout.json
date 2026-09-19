@@ -1,0 +1,11 @@
+{
+    "type": "callout",
+    "props": {
+        "heading": "Check the delivery window",
+        "description": "This order ships outside the usual window.",
+        "status": "warning",
+        "color": "warning",
+        "icon": "circle-alert",
+        "statusLabel": "Warning"
+    }
+}

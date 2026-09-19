@@ -7,7 +7,10 @@ namespace Oriel\Oriel\Schema\Components;
 use Closure;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\CanBeCollapsed;
+use Oriel\Oriel\Schema\Concerns\CanBeCompact;
+use Oriel\Oriel\Schema\Concerns\CanBeContained;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
+use Oriel\Oriel\Schema\Concerns\HasContainerIcon;
 
 /**
  * The container primitive (ADR-0028): a bordered surface with an optional
@@ -17,7 +20,10 @@ use Oriel\Oriel\Schema\Concerns\HasColumns;
 final class Section extends Component
 {
     use CanBeCollapsed;
+    use CanBeCompact;
+    use CanBeContained;
     use HasColumns;
+    use HasContainerIcon;
 
     public static function make(?string $heading = null): static
     {
@@ -63,10 +69,68 @@ final class Section extends Component
     }
 
     /**
+     * A muted surface instead of the ordinary one (ADR-0086), for a section
+     * that supports the one beside it rather than standing on its own.
+     */
+    public function secondary(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('secondary', $condition, false);
+    }
+
+    /**
+     * Rules between the section's children instead of gaps (ADR-0086). The
+     * renderer moves the padding from the content region onto each child, which
+     * is what makes a divider run the full width, so this is a layout change
+     * rather than a border.
+     */
+    public function divided(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('divided', $condition, false);
+    }
+
+    /**
+     * A region at the end of the header row, beside the heading (ADR-0086).
+     *
+     * `headerActions()` IS THIS SAME REGION UNDER v5'S OTHER NAME, and that is
+     * v5's own factoring rather than a shortcut: its `Section::setUp()` calls
+     * `$this->afterHeader(fn (Section $component): array =>
+     * $component->getHeaderActions())`, so header actions are the DEFAULT
+     * content of the after-header slot and setting `afterHeader()` replaces
+     * them. Oriel writes one slot from both setters, which reproduces that
+     * precedence exactly: whichever call comes last wins.
+     *
+     * @param  array<Component>  $components
+     */
+    public function afterHeader(array $components): static
+    {
+        return $this->slot('after-header', $components);
+    }
+
+    /**
+     * Actions beside the heading. v5's other name for afterHeader(); see there.
+     *
+     * @param  array<Component>  $components
+     */
+    public function headerActions(array $components): static
+    {
+        return $this->afterHeader($components);
+    }
+
+    /**
      * A footer region below the section's content (ADR-0032 P3), typically
      * actions. A named region rather than a string prop because its content is
      * components; it rides the ADR-0002 slots map, so an empty array serializes
      * to nothing at all.
+     *
+     * THIS IS ALSO v5'S `footerActions()`, which is why no such method exists.
+     * v5 keeps two setters because its footer takes a Schema and its footer
+     * actions take Actions, and its own `setUp()` resolves the second into the
+     * first through `Schema::start()`/`end()`/`center()`/`between()` per
+     * `footerActionsAlignment()`. In Oriel an Action IS a Component
+     * (`Action.php` extends `Component`) and alignment is `Flex::align()`, so
+     * `footer([Flex::make([$action])->align('end')])` is the whole of
+     * `footerActions($action)` plus `footerActionsAlignment(Alignment::End)`
+     * with no second setter and no fifth alignment vocabulary.
      *
      * @param  array<Component>  $components
      */

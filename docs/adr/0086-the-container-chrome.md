@@ -1,0 +1,79 @@
+# ADR-0086: The container chrome, and the callout built on it
+
+Date: 2026-09-19
+Status: accepted
+
+Position 5 of the 1.0 gap sequence, second half. The gap read's best clustering find was that Section's residue, Callout and a general EmptyState are ONE mechanism rather than three rows, and that the ship order is not optional: build the chrome first, or it gets written three times. This record builds the chrome and the first of the two components that consume it.
+
+## What shipped
+
+**Section's residue closes whole.** All eight members the parity row named — `icon()`/`iconColor()`/`iconSize()`, `compact()`, `secondary()`, `divided()`, `contained()`, `afterHeader()`, `headerActions()`/`footerActions()` — are built or shown to be already expressible. **Callout ships whole**, its first consumer.
+
+The chrome itself is three traits and one component. `Schema\Concerns\HasContainerIcon` carries the icon family, `CanBeCompact` and `CanBeContained` carry the two flags v5 shares between `Section` and `EmptyState`, and `layout/OrielContainerIcon.vue` is the renderer half. The trait names and their membership are v5's, counted at v5.8.2 (`7f52d19`, fresh clone) rather than inherited: `CanBeCompact` and `CanBeContained` go on `Section` and `EmptyState` and NOT on `Callout`, which is why they ship with their second consumer rather than ahead of it.
+
+## D1 — the Callout naming verdict, recorded before any of it was built
+
+The maintainer's verdict, taken in the session's first checkpoint: **`status(string)` free-form on the wire and the node, plus `danger()`/`info()`/`success()`/`warning()` shortcuts that supply the default icon. No `error` alias in core; the consumer's `error` to `danger` translation lives in an app-side factory per ADR-0077, documented with the trial consumer citation.**
+
+The recommendation put to the maintainer had to be corrected first, and the correction is the reason the verdict reads as it does. **v5 does NOT carry a closed four-name vocabulary.** `Callout::status()` is typed `string | Closure | null` (`Callout.php:127`); the four names are convenience shortcuts (`:139-154`); and the `match` at `:159-171` uses them only to pick a DEFAULT ICON. An unrecognised status still renders — `getColor()` falls through to the status as a colour name (`:181-190`), and `toEmbeddedHtml()` drops the screen-reader label rather than announcing a raw translation key. So "v5's four names on the wire" was a description of the shortcuts rather than of the contract.
+
+Two Oriel facts pointed the same way. ADR-0008 and ADR-0010 BOTH record that core's `color()` performs no enum validation, that the wire is deliberately tolerant, and that the renderer degrades an unknown name with a development warning — ADR-0010 lists "validating the colour name in the core builder" under its rejected alternatives by name. And Oriel already ships a danger-to-error translation, at the RENDERER boundary rather than in core: ADR-0010 maps the wire `danger` onto vue-sonner's `toast.error`.
+
+**The demand that made this a question at all, re-measured read-only and unmoved from the position-5a record**: `alert-warning` 72, `alert-error` 86, `alert-info` 65, `alert-success` 17, `alert-danger` 12 — **252 occurrences across 101 distinct files** in the trial consumer, against a positive control of 159 files carrying `btn-primary`. The consumer's own shared type is `AlertLevel = 'info' | 'warning' | 'error'` (`resources/js/lib/types/AlertLevel.ts`): no `danger`, no `success`. (A first pass at re-measurement read 240, and the difference was the counting method rather than the code — `rg -c` counts LINES. The recorded figures are occurrence counts and reproduce exactly.)
+
+So the largest single variant in the measured consumer has no name in Oriel, deliberately. `docs/04-components/11-callout.md` carries the factory that translates it, and says why the translation belongs there.
+
+## D2 — the vendored-edit policy, and the alert that needed no edit
+
+The session's other opener was an XS record of its own, and it ships as an **amendment to ADR-0085** rather than here: the two permitted grounds for editing a vendored file, the marker each edit carries, the registry, and the guard that fails red when a re-vendor drops one. It went in first because this record vendors a new component.
+
+**Callout mounts shadcn-vue's `alert`, CLI-vendored, unedited.** Rule 2 forbids a hand-rolled lookalike where the registry has the component, and it has this one. Two things about the vendoring are worth recording.
+
+The CLI also injected a Google Fonts `@import` into `styles/tokens.css`, which is a property of the `font` setting in `components.json` rather than of the alert. It was reverted: a distributed renderer does not reach out to a font CDN, and nothing about the component needs it.
+
+**The vendored `role="alert"` is wrong for this component and needed no vendored edit to fix.** `Alert.vue` hard-codes `role="alert"`, which is a LIVE REGION: every callout on a page would announce itself on arrival and interrupt whatever was being read. v5's callout carries no role at all. Oriel passes `role="note"` — the passive role for content ancillary to what sits beside it — and a fallthrough attribute REPLACES the template's own for everything but `class` and `style`, which was verified by execution rather than by reading the Vue documentation. So the tree gains a vendored component and no fourth registered edit.
+
+## D3 — the icon is decorative, and the falsifier is discharged by a browser rather than by a reading
+
+The gap read carried Section's own falsifier: ADR-0028 L5 ties the collapse trigger's accessible name to the heading, so **if adding an icon to that header forces the trigger's naming to be restructured, the icon family alone is its own sitting and the row is L.** Position 5a discharged it NEGATIVE by reading `OrielSection.vue:149-162` — the trigger computes its name from its own text content and already encloses an `aria-hidden` chevron — and stated the limit of that discharge in the same breath: it is a reading, not a run, and ADR-0081's lesson is that axe cannot see a MISSING aria relationship, so a presence check is not the check.
+
+**The run is now in the suite, and it confirms the reading.** `tests/Browser/OrielContainerChromeTest.php` reads the accessible name a browser computes, through axe's own `accessibleTextVirtual`, off a section that has an icon, a description, a header action and a collapse trigger. The trigger's computed name is exactly `Delivery`. Three things make that assertion non-vacuous: the icon count in the header is asserted FIRST (two — the chrome icon and the chevron) so the name is measured against an icon that exists; the count inside the trigger is asserted separately (one — the chevron only); and the sibling header action computes its own different name (`Reschedule`), so the computation is live rather than returning the same string for everything.
+
+The structural reason it holds is in the markup rather than in luck: **the icon is placed outside the trigger.** v5 lays a section header out the same way — icon, text container, after-header region — and Oriel's header is now a flex row for that reason, overriding the vendored card's own two-column grid, which cannot seat an icon beside a title-plus-description block without a third column.
+
+**The size holds. Section is M.**
+
+## D4 — two of Section's eight residue members were already expressible, and that is a dissolve rather than a build
+
+`footerActions()` and `footerActionsAlignment()` have no Oriel setters, and will not get any.
+
+v5 keeps them because its footer takes a `Schema` and its footer actions take `Action`s, so `Section::setUp()` has to resolve the second into the first through `Schema::start()`/`end()`/`center()`/`between()` per the alignment. In Oriel an Action IS a Component (`Schema/Components/Action.php` extends `Component`), and alignment is `Flex::align()`, so `footer([Flex::make([$action])->align('end')])` is the whole of `footerActions($action)` plus `footerActionsAlignment(Alignment::End)` — with no second setter, and without minting a fifth alignment vocabulary.
+
+The claim is pinned rather than asserted: `tests/ContainerChromeTest.php` serializes the composition and, beside it, a bare `footer([$action])` as the control, so a green cannot mean the slot is simply swallowing whatever it is handed.
+
+`headerActions()` is the mirror image and goes the other way: it is KEPT, because it is v5's own other name for the after-header slot. v5's `setUp()` calls `$this->afterHeader(fn (Section $c): array => $c->getHeaderActions())`, so header actions are the DEFAULT CONTENT of that slot and setting `afterHeader()` replaces them. Oriel writes one slot from both setters, which reproduces that precedence exactly: whichever call comes last wins. Callout carries the same pairing twice, `actions()`/`footer()` and `controlActions()`/`controls()`, for the same reason.
+
+## D5 — the status resolves server-side, into three separate wire facts
+
+A named status writes a colour, an icon and an announcement, and the resolution happens in `Callout::resolveProps()` — which is where v5 does it too, in `getColor()`, `getIcon()` and `toEmbeddedHtml()`. The renderer holds none of the mapping.
+
+The announcement is the half that matters, and it is the reason the status cannot be a purely visual concern. A callout's colour and icon tell a sighted reader what kind of callout this is and tell a screen-reader user nothing whatever, so v5 prefixes the heading with a visually hidden status word, and Oriel does the same from `resources/lang/en/schemas.php` through the ADR-0014 chrome bag. **A status outside the four resolves none of the three**, which is v5's behaviour rather than a tolerance Oriel added: its icon `match` falls through to null, and it drops a label it has no translation for rather than reading out a raw key.
+
+The browser suite asserts both halves of the announcement, and the second half needed a correction mid-session. `innerText` reports clipped text AS TEXT, so "the status is not visible" cannot be asserted from it; what is asserted instead is the announcement's GEOMETRY — a 1px box — beside a control that the heading around it is a real laid-out box.
+
+## D6 — the callout's text is NOT tinted, and axe is what decided that
+
+This is the record's one deliberate visual divergence from v5, and it was found by the gate rather than by taste.
+
+v5 colours a callout's heading with a numeric ramp (`text-{color}-600 dark:text-{color}-400`), which clears contrast because the ramp has a step chosen for text on a pale fill. **Oriel's palette is semantic rather than numeric** (ADR-0010): there is one `--warning`, tuned for a foreground ON a solid warning fill at oklch lightness 0.80. Putting it on a 10% tint over the page background fails WCAG AA outright, and axe's colour-contrast rule raised it as `serious` the first time the demo page ran — on the heading, and then a second time on the description, whose vendored `text-muted-foreground` is tuned against the page background rather than against a tint.
+
+So the surface and the icon carry the status, the heading takes the ordinary foreground, and a tinted callout's description is un-muted. **A contrast-safe text ramp is a palette question rather than a callout one**, and it is not filed as a gap row because nothing in the parity inventory asks for one.
+
+## Mutation checks
+
+Recorded in the session report. The three that falsified the vendored-edit guard are in the ADR-0085 amendment where that guard lives.
+
+## Rows
+
+- **Section (bordered group with heading/description)** — `partial` to **`full`**. All eight named residue members are built, or, in the case of `footerActions()`/`footerActionsAlignment()`, shown to be the shipped `footer()` plus a `Flex`, pinned with a control.
+- **Callout** — `missing` to **`full`**. Heading, description, the icon family, colour, status and its four shortcuts, and both action regions under both of v5's names for each.

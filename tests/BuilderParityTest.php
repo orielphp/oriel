@@ -25,6 +25,7 @@ use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Badge;
 use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\Callout;
 use Oriel\Oriel\Schema\Components\Chart;
 use Oriel\Oriel\Schema\Components\Custom;
 use Oriel\Oriel\Schema\Components\DeleteAction;
@@ -746,6 +747,50 @@ function fixtureBuilders(): array
             ->collapsed()
             ->schema([
                 Text::make('Requests are limited to 60 per minute.'),
+            ]),
+        // ADR-0086: the callout, the first consumer of the container chrome.
+        // A named status resolves into three separate wire facts server-side,
+        // exactly where v5 resolves them.
+        'nodes/callout.json' => fn (): Component => Callout::make('Check the delivery window')
+            ->description('This order ships outside the usual window.')
+            ->warning(),
+        'nodes/callout-regions.json' => fn (): Component => Callout::make('Check the delivery window')
+            ->info()
+            ->actions([
+                Action::make('Reschedule'),
+            ])
+            ->controlActions([
+                Action::make('Dismiss'),
+            ]),
+        // A status outside v5's four still renders: it colours the surface and
+        // resolves neither a default icon nor an announcement, which is v5's
+        // own behaviour rather than a tolerance Oriel added.
+        'nodes/callout-custom-status.json' => fn (): Component => Callout::make('Check the delivery window')
+            ->status('error'),
+        // ADR-0086: the container chrome, every member on one node. The
+        // after-header slot is written by headerActions(), which is v5's other
+        // name for afterHeader() rather than a second region.
+        'nodes/section-chrome.json' => fn (): Component => Section::make('Delivery')
+            ->description('Where the order is going')
+            ->icon('info')
+            ->iconColor('info')
+            ->iconSize('lg')
+            ->compact()
+            ->secondary()
+            ->divided()
+            ->headerActions([
+                Action::make('Edit'),
+            ])
+            ->schema([
+                Text::make('Ships on Tuesday.'),
+                Text::make('Arrives on Thursday.'),
+            ]),
+        // contained() is the one chrome member whose default is TRUE, so the
+        // informative call is the false one and it rides its own fixture.
+        'nodes/section-uncontained.json' => fn (): Component => Section::make('Delivery')
+            ->contained(false)
+            ->schema([
+                Text::make('Ships on Tuesday.'),
             ]),
         'nodes/fieldset.json' => fn (): Component => Fieldset::make('Address')
             ->columns(3)

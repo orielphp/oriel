@@ -1,0 +1,37 @@
+{
+    "type": "section",
+    "props": {
+        "heading": "Delivery",
+        "description": "Where the order is going",
+        "icon": "info",
+        "iconColor": "info",
+        "iconSize": "lg",
+        "compact": true,
+        "secondary": true,
+        "divided": true
+    },
+    "slots": {
+        "after-header": [
+            {
+                "type": "action",
+                "props": {
+                    "label": "Edit"
+                }
+            }
+        ]
+    },
+    "children": [
+        {
+            "type": "text",
+            "props": {
+                "content": "Ships on Tuesday."
+            }
+        },
+        {
+            "type": "text",
+            "props": {
+                "content": "Arrives on Thursday."
+            }
+        }
+    ]
+}

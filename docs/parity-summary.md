@@ -24,7 +24,7 @@ Three defects were found while building, none of them this bundle's subject: a c
 
 **The finding worth reading is that the sitting was convened on a premise that was one row too wide, and the reason was a claim about Filament in two of this project's own records.** ADR-0082 and the `Modal chrome tail` row both filed `modalClickThrough()` as blocked on the `extraAttributes()` decision. It is unrelated to any attribute bag: v5's setter is a plain `bool|Closure|null` and its render is five behaviours plus a class, with the only bag on that Blade page sitting INSIDE the branch the flag skips. So the `extraAttributes()` verdict was worth two rows rather than three, and `Modal chrome tail` could not have reached `settled` on it however it went. **Two premises of the `extraAttributes()` row itself were also false and are corrected on it**: the channel does carry executable source (an `onclick` survives, proved by execution, and v5's own security documentation says the channel is unescaped by design), and raw `class` does not retire the pinned-class guarantee, which is about the renderer's own literals reaching `dist` and was measured with a probe rather than argued. Both sides of this move were measured with `dev/ParityParser.php` before and after the edit. Filament claims are grounded at v5.8.2 (monorepo `filamentphp/filament`, `7f52d19`), re-confirmed current stable on a fresh clone rather than inherited.
 
-_254 rows: 150 full, 24 partial, 18 missing, 24 rejected, 13 settled, 25 oriel-only._
+_254 rows: 152 full, 23 partial, 17 missing, 24 rejected, 13 settled, 25 oriel-only._
 
 ## How to read the numbers
 
@@ -46,11 +46,11 @@ One caution the counts cannot carry: a domain reporting zero `missing` is a clai
 
 ## Schema / layout
 
-_22 rows: 8 full, 4 partial, 5 missing, 3 rejected, 0 settled, 2 oriel-only._
+_22 rows: 10 full, 3 partial, 4 missing, 3 rejected, 0 settled, 2 oriel-only._
 
 **Whole.** The base component API (make, schema, visible/hidden, key), Grid, Fieldset, Flex, Tabs, the columnSpan/columnOrder/columnStart family, collapsible state with persistence, and named slots. Stack and Heading are Oriel's own.
 
-**Gap.** Section and Wizard are `partial` on named members rather than on structure (Section lacks the header icon family, `compact()`/`secondary()`/`divided()`, `contained()`, `afterHeader()` and section scoped header/footer actions; Wizard lacks `submitAction()`, `cancelAction()` and `hiddenHeader()`, all three still absent after the 2026-09-17 slate offered the first two for refusal and the ground DISSOLVED: v5's setters take an Action object rather than the HTML blob the offer claimed, and the ADR-0041 line quoted as refusing them is about `nextAction()`/`previousAction()` instead, so nothing here was ever refused by name). Absent outright: Callout, the Icon/Image/UnorderedList primes, a generic EmptyState prime, FusedGroup, and container level `relationship()`.
+**Gap.** Wizard is `partial` on named members rather than on structure (it lacks `submitAction()`, `cancelAction()` and `hiddenHeader()`, all three still absent after the 2026-09-17 slate offered the first two for refusal and the ground DISSOLVED: v5's setters take an Action object rather than the HTML blob the offer claimed, and the ADR-0041 line quoted as refusing them is about `nextAction()`/`previousAction()` instead, so nothing here was ever refused by name). Section and Callout both went `full` on 2026-09-19 (ADR-0086): the container chrome shipped once and Callout was its first consumer. Absent outright: the Icon/Image/UnorderedList primes, a generic EmptyState prime, FusedGroup, and container level `relationship()`.
 
 **Refused.** Three rows since the 2026-08-19 corrections, where there was one. Embedding a live Livewire component and embedding an arbitrary Blade view are now separate rows rather than one bundled refusal, because only the Livewire half rests on a seam Oriel lacks; the Blade half is refused on the sanitization doctrine and is now CLOSED PERMANENTLY (ADR-0077, 2026-09-07). This sentence carried the re-examination's S sizing until 2026-09-07, which ADR-0072 had falsified on 2026-08-27 and which the Tables/columns section below already recorded as falsified — one document making two incompatible claims about one size, invisible to `ParitySummaryTest` because it checks counts and not prose. Client-side JS expressions moved here from `missing`, since ADR-0059 and ADR-0060 had already taken that decision twice and the row was counting a settled refusal as unbuilt work.
 
