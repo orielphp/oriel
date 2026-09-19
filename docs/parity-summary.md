@@ -24,7 +24,7 @@ Three defects were found while building, none of them this bundle's subject: a c
 
 **The finding worth reading is that the sitting was convened on a premise that was one row too wide, and the reason was a claim about Filament in two of this project's own records.** ADR-0082 and the `Modal chrome tail` row both filed `modalClickThrough()` as blocked on the `extraAttributes()` decision. It is unrelated to any attribute bag: v5's setter is a plain `bool|Closure|null` and its render is five behaviours plus a class, with the only bag on that Blade page sitting INSIDE the branch the flag skips. So the `extraAttributes()` verdict was worth two rows rather than three, and `Modal chrome tail` could not have reached `settled` on it however it went. **Two premises of the `extraAttributes()` row itself were also false and are corrected on it**: the channel does carry executable source (an `onclick` survives, proved by execution, and v5's own security documentation says the channel is unescaped by design), and raw `class` does not retire the pinned-class guarantee, which is about the renderer's own literals reaching `dist` and was measured with a probe rather than argued. Both sides of this move were measured with `dev/ParityParser.php` before and after the edit. Filament claims are grounded at v5.8.2 (monorepo `filamentphp/filament`, `7f52d19`), re-confirmed current stable on a fresh clone rather than inherited.
 
-_254 rows: 157 full, 20 partial, 15 missing, 24 rejected, 13 settled, 25 oriel-only._
+_254 rows: 158 full, 19 partial, 15 missing, 24 rejected, 13 settled, 25 oriel-only._
 
 ## How to read the numbers
 
@@ -98,7 +98,7 @@ _25 rows: 16 full, 1 partial, 1 missing, 1 rejected, 5 settled, 1 oriel-only._
 
 ## Forms: fields
 
-_47 rows: 26 full, 6 partial, 5 missing, 1 rejected, 3 settled, 6 oriel-only._
+_47 rows: 27 full, 5 partial, 5 missing, 1 rejected, 3 settled, 6 oriel-only._
 
 **Whole.** Sixteen field types, Select breadth (multiple, searchable, async over one options URL contract, relationship, create and edit option), one date and time storage contract, Repeater and Builder including relationship persistence and item identity, reactive state through a Precognition round trip, and, since 2026-09-03, validation composition: the fields declare rules and the application's FormRequest composes them. Plus the domain's first two `oriel-only` rows, added 2026-08-19: a form can commit without a page visit, and that write carries a per-record authorization check Filament has no counterpart for on this surface.
 

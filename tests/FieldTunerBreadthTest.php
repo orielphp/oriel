@@ -361,3 +361,62 @@ it('resolves a closure tuner, like every other authoring value', function () {
     expect($props['disabledDates'])->toBe(['2026-03-05'])
         ->and($props['locale'])->toBe('fr-FR');
 });
+
+// ---- ADR-0089: the TagsInput breadth ----
+
+it('puts every new tags member on the wire', function () {
+    $props = TagsInput::make('skills')
+        ->splitKeys([',', ' '])
+        ->tagPrefix('#')
+        ->tagSuffix('!')
+        ->color('success')
+        ->reorderable()
+        ->toNode()['props'];
+
+    expect($props['splitKeys'])->toBe([',', ' '])
+        ->and($props['tagPrefix'])->toBe('#')
+        ->and($props['tagSuffix'])->toBe('!')
+        ->and($props['color'])->toBe('success')
+        ->and($props['reorderable'])->toBeTrue();
+});
+
+it('minimises the two members that have a default, and keeps the rest absent', function () {
+    $props = TagsInput::make('skills')->toNode()['props'];
+
+    expect($props)->not->toHaveKey('splitKeys')
+        ->and($props)->not->toHaveKey('reorderable')
+        ->and($props)->not->toHaveKey('tagPrefix')
+        ->and($props)->not->toHaveKey('tagSuffix')
+        ->and($props)->not->toHaveKey('color');
+
+    expect(TagsInput::make('skills')->splitKeys([])->toNode()['props'])->not->toHaveKey('splitKeys')
+        ->and(TagsInput::make('skills')->reorderable(false)->toNode()['props'])->not->toHaveKey('reorderable');
+});
+
+it('emits color whenever it is set, because no value of it means "what Oriel draws when absent"', function () {
+    // Oriel's chips default to `secondary` and v5's to `primary`
+    // (forms/src/Components/TagsInput.php:229, v5.8.2 7f52d19). Minimising
+    // either name away would make that name inert for an author who writes it.
+    expect(TagsInput::make('skills')->color('primary')->toNode()['props']['color'])->toBe('primary')
+        ->and(TagsInput::make('skills')->color('secondary')->toNode()['props']['color'])->toBe('secondary');
+});
+
+it('resolves closure members like every other authoring value', function () {
+    $props = TagsInput::make('skills')
+        ->splitKeys(fn (): array => [';'])
+        ->color(fn (): string => 'warning')
+        ->reorderable(fn (): bool => true)
+        ->toNode()['props'];
+
+    expect($props['splitKeys'])->toBe([';'])
+        ->and($props['color'])->toBe('warning')
+        ->and($props['reorderable'])->toBeTrue();
+});
+
+it('still has no separator(), which is refused rather than unbuilt', function () {
+    // It dehydrates the array into one delimited string and ADR-0005 gives
+    // Oriel no save-time shaping step to do that in. Positive control: the
+    // sibling that DID ship is found by the same check.
+    expect(method_exists(TagsInput::class, 'separator'))->toBeFalse()
+        ->and(method_exists(TagsInput::class, 'splitKeys'))->toBeTrue();
+});

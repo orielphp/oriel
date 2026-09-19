@@ -70,6 +70,70 @@ final class TagsInput extends Field
         return $this->propUnlessResolved('showSuggestionsWhenEmpty', $condition, true);
     }
 
+    /**
+     * Keys that commit the typed text as a tag, beside Enter. v5's vocabulary
+     * is KEY NAMES as `event.key` reports them — `[',', ' ']`, and `'Tab'` —
+     * rather than characters, and it uses the same list twice: to commit on
+     * keydown and, escaped into one alternation, to SPLIT pasted text
+     * (`forms/resources/js/components/tags-input.js:76,91-99`, v5.8.2
+     * `7f52d19`). Both halves are ported.
+     *
+     * `separator()` is NOT here and is refused with its reason on the parity
+     * row: it dehydrates the array into one delimited string, and Oriel has no
+     * save-time shaping step to do that in (ADR-0005).
+     *
+     * @param  list<string>|Closure  $keys
+     */
+    public function splitKeys(array|Closure $keys): static
+    {
+        return $this->propUnlessResolved('splitKeys', $keys, []);
+    }
+
+    /**
+     * A fixed string drawn before each tag's text, mirroring v5's
+     * `tagPrefix()`. Presentation only: it never reaches the stored value, so
+     * a prefixed tag submits exactly what the reader typed.
+     */
+    public function tagPrefix(string|Closure $prefix): static
+    {
+        return $this->prop('tagPrefix', $prefix);
+    }
+
+    /** `tagPrefix()`'s twin, drawn after the text. Presentation only, likewise. */
+    public function tagSuffix(string|Closure $suffix): static
+    {
+        return $this->prop('tagSuffix', $suffix);
+    }
+
+    /**
+     * The tag chips' colour, from the shared vocabulary (ADR-0008).
+     *
+     * DIVERGENCE, stated because it is a default rather than a capability:
+     * v5's tags default to `primary` (`forms/src/Components/TagsInput.php:229`)
+     * and Oriel's chips are `secondary`. Matching v5 would repaint every tags
+     * input already shipped, for a default nobody asked to change, so the
+     * DEFAULT stays and the SETTER is complete — `color('primary')` gets v5's
+     * look and every other name in the vocabulary works too.
+     *
+     * That is also why this emits whenever it is called rather than minimising
+     * a default away: there is no value of this prop that means "what Oriel
+     * draws when it is absent", so omitting one would make that name inert.
+     */
+    public function color(string|Closure $color): static
+    {
+        return $this->prop('color', $color);
+    }
+
+    /**
+     * Let the reader drag tags into a different order, mirroring v5's
+     * `reorderable()`. The stored array is the order, so a drag is a write to
+     * the field's own value rather than anything the server arbitrates.
+     */
+    public function reorderable(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('reorderable', $condition, false);
+    }
+
     protected function type(): string
     {
         return 'tags-input';

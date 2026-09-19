@@ -1,0 +1,18 @@
+{
+    "type": "tags-input",
+    "props": {
+        "name": "labels",
+        "label": "Labels",
+        "splitKeys": [
+            ",",
+            " "
+        ],
+        "tagPrefix": "#",
+        "tagSuffix": "!",
+        "color": "success",
+        "reorderable": true,
+        "translations": {
+            "remove": "Remove :label"
+        }
+    }
+}
