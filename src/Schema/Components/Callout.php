@@ -29,7 +29,7 @@ use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
  * Oriel's vocabulary that v5 has not got, and would set a precedent for
  * per-consumer aliases in a package that has refused them everywhere else.
  * The translation belongs in an application-side factory (ADR-0077), and
- * `docs/04-components/callout.md` shows the one.
+ * `docs/04-components/11-callout.md` shows the one.
  */
 final class Callout extends Component
 {
