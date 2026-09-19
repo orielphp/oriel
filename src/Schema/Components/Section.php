@@ -128,9 +128,14 @@ final class Section extends Component
      * first through `Schema::start()`/`end()`/`center()`/`between()` per
      * `footerActionsAlignment()`. In Oriel an Action IS a Component
      * (`Action.php` extends `Component`) and alignment is `Flex::align()`, so
-     * `footer([Flex::make([$action])->align('end')])` is the whole of
-     * `footerActions($action)` plus `footerActionsAlignment(Alignment::End)`
+     * `footer([Flex::make([$action->grow(false)])->align('end')])` is the whole
+     * of `footerActions($action)` plus `footerActionsAlignment(Alignment::End)`
      * with no second setter and no fifth alignment vocabulary.
+     *
+     * The `grow(false)` is not decoration. A flex item grows by default
+     * (ADR-0032 F1), so a lone action fills the row and there is no free space
+     * for `align()` to distribute — the alignment silently does nothing. This
+     * was found by looking at the page rather than by reading the builders.
      *
      * @param  array<Component>  $components
      */

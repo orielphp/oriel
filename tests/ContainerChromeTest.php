@@ -79,14 +79,17 @@ it('lets the last of the two after-header setters win, as v5s own setUp does', f
  */
 it('expresses v5s footer actions as an aligned flex inside the shipped footer', function () {
     $aligned = Section::make('Delivery')
-        ->footer([Flex::make([Action::make('Save')])->align('end')])
+        ->footer([Flex::make([Action::make('Save')->grow(false)])->align('end')])
         ->toNode();
 
+    // The `grow` key is the composition's load-bearing half rather than a
+    // flourish: a flex item grows by default, so without it the lone action
+    // fills the row and `align('end')` has no free space to work in.
     expect($aligned['slots']['footer'][0])->toBe([
         'type' => 'flex',
         'props' => ['align' => 'end'],
         'children' => [
-            ['type' => 'action', 'props' => ['label' => 'Save']],
+            ['type' => 'action', 'props' => ['label' => 'Save', 'grow' => false]],
         ],
     ]);
 
