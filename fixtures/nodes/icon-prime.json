@@ -1,0 +1,9 @@
+{
+    "type": "icon",
+    "props": {
+        "icon": "info",
+        "color": "info",
+        "size": "lg",
+        "label": "Information"
+    }
+}

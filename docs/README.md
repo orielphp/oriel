@@ -30,6 +30,8 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Flex](04-components/09-flex.md)
 - [Wizard](04-components/10-wizard.md)
 - [Callout](04-components/11-callout.md)
+- [Empty state](04-components/12-empty-state.md)
+- [Icon, Image and unordered list](04-components/13-primes.md)
 
 ## Forms
 

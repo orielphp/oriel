@@ -29,6 +29,7 @@ use Oriel\Oriel\Schema\Components\Callout;
 use Oriel\Oriel\Schema\Components\Chart;
 use Oriel\Oriel\Schema\Components\Custom;
 use Oriel\Oriel\Schema\Components\DeleteAction;
+use Oriel\Oriel\Schema\Components\EmptyState;
 use Oriel\Oriel\Schema\Components\Fields\Builder as OrielBuilder;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
@@ -59,6 +60,8 @@ use Oriel\Oriel\Schema\Components\ForceDeleteAction;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Icon as IconPrime;
+use Oriel\Oriel\Schema\Components\Image as ImagePrime;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\RecordNavigation;
 use Oriel\Oriel\Schema\Components\Region;
@@ -74,6 +77,7 @@ use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Components\Tabs;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Components\UnorderedList;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Wizard;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
@@ -90,9 +94,13 @@ use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Enums\Alignment;
 use Oriel\Oriel\Schema\Enums\DeferTrigger;
 use Oriel\Oriel\Schema\Enums\FiltersLayout;
+use Oriel\Oriel\Schema\Enums\FontFamily;
+use Oriel\Oriel\Schema\Enums\FontWeight;
 use Oriel\Oriel\Schema\Enums\HeaderActionsPosition;
 use Oriel\Oriel\Schema\Enums\IconPosition;
+use Oriel\Oriel\Schema\Enums\IconSize;
 use Oriel\Oriel\Schema\Enums\RecordActionsPosition;
+use Oriel\Oriel\Schema\Enums\TextSize;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Schema\Filters\Filter;
@@ -748,6 +756,44 @@ function fixtureBuilders(): array
             ->schema([
                 Text::make('Requests are limited to 60 per minute.'),
             ]),
+        // ADR-0086: the three stateless primes. Each is its own node type
+        // rather than a stateless mode of the record-bound entry beside it.
+        'nodes/icon-prime.json' => fn (): Component => IconPrime::make('info')
+            ->color('info')
+            ->size(IconSize::Large)
+            ->label('Information'),
+        'nodes/image-prime.json' => fn (): Component => ImagePrime::make('/img/receipt.png', 'A scanned receipt')
+            ->imageSize(64)
+            ->alignment(Alignment::Center),
+        'nodes/unordered-list.json' => fn (): Component => UnorderedList::make([
+            Text::make('Ships on Tuesday'),
+            Text::make('Arrives on Thursday'),
+        ])->size(TextSize::Small),
+        // ADR-0086: the standalone Text's residue. `iconColor` is absent on
+        // purpose — v5's own Text has no `HasIconColor`.
+        'nodes/text-tuners.json' => fn (): Component => Text::make('ORD-4821')
+            ->color('danger')
+            ->weight(FontWeight::Bold)
+            ->size(TextSize::Large)
+            ->fontFamily(FontFamily::Mono)
+            ->icon('info')
+            ->iconPosition(IconPosition::After)
+            ->iconSize(IconSize::Small)
+            ->tooltip('The order reference')
+            ->copyMessage('Reference copied'),
+        // ADR-0086: the empty-state prime, the chrome's second consumer. Its
+        // whole trait set is a subset of Section's, so it is a node
+        // declaration and a component rather than new machinery.
+        'nodes/empty-state.json' => fn (): Component => EmptyState::make('No invoices yet')
+            ->description('Invoices appear here once an order ships.')
+            ->icon('inbox')
+            ->iconColor('info')
+            ->footer([
+                Action::make('Create an invoice'),
+            ]),
+        'nodes/empty-state-compact.json' => fn (): Component => EmptyState::make('No invoices yet')
+            ->compact()
+            ->contained(false),
         // ADR-0086: the callout, the first consumer of the container chrome.
         // A named status resolves into three separate wire facts server-side,
         // exactly where v5 resolves them.
