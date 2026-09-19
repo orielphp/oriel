@@ -68,6 +68,8 @@ The announcement still follows the status rather than the colour: recolouring a 
 
 `actions()` puts components under the callout's text, and `controls()` puts them in its top corner, which is where a dismiss control belongs. `footer()` and `controlActions()` are Filament's other names for the same two regions.
 
+Filament's `footerActionsAlignment()` is a [Flex](09-flex.md) around the actions, exactly as it is on a [Section](02-section.md), including the `grow(false)` an aligned item needs.
+
 ```php
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Callout;

@@ -189,7 +189,7 @@ Section::make('API access')
     ])
 ```
 
-Filament's `footerActions()` and `footerActionsAlignment()` have no separate setters here, because `footer()` already covers them: an Oriel action is an ordinary component, so it drops straight into the footer, and alignment is a [Flex](09-flex.md) around it.
+Filament's `footerActions()` and `footerActionsAlignment()` have no separate setters here, because `footer()` already covers them: an Oriel action is an ordinary component, so it drops straight into the footer, and alignment is a [Flex](09-flex.md) around it. Note the `grow(false)`: a flex item fills the free space by default, so without it a lone action stretches across the row and there is nothing left for `align()` to move it through.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -199,7 +199,7 @@ use Oriel\Oriel\Schema\Components\Section;
 Section::make('API access')
     ->footer([
         Flex::make([
-            Action::make('Revoke all tokens')->action('/tokens/revoke')->color('danger'),
+            Action::make('Revoke all tokens')->action('/tokens/revoke')->color('danger')->grow(false),
         ])->align('end'),
     ])
     ->schema([

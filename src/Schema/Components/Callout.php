@@ -128,7 +128,10 @@ final class Callout extends Component
      * Actions under the callout's text. v5's other name for footer(): its own
      * `actions()` delegates to `footerActions()`, which its `setUp()` resolves
      * into the footer schema. Alignment is `Flex::align()` in Oriel, so the
-     * separate `footerActionsAlignment()` has nothing left to do.
+     * separate `footerActionsAlignment()` has nothing left to do — with the
+     * caveat the Section carries in full: a flex item grows by default, so an
+     * action being aligned needs `grow(false)` or there is no free space to
+     * align it in.
      *
      * @param  array<Component>  $components
      */
