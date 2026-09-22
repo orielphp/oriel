@@ -215,6 +215,14 @@ final class MorphToSelect extends Component
 
         $typeSelect = Select::make($typeColumn)
             ->label(fn (): string => $this->ownLabel())
+            // Both child labels are hidden rather than dropped, which is v5's
+            // own treatment (`MorphToSelect.php:88,102,117`). The fieldset's
+            // legend already names the pair, so a visible child label repeats
+            // it — the first visual pass read "Assigned to" twice, once as the
+            // legend and once under it. Hidden keeps each word on the wire as
+            // its control's accessible name, which is the half that matters to
+            // a reader who cannot see the legend's grouping.
+            ->hiddenLabel()
             ->options(array_map(static fn (Type $type): string => $type->resolvedLabel(), $byAlias))
             ->required(fn (): bool => $this->evaluate($this->required) === true)
             ->searchable(fn (): bool => $this->evaluate($this->searchable) === true)
@@ -228,6 +236,7 @@ final class MorphToSelect extends Component
 
         $keySelect = Select::make($keyColumn)
             ->label(fn (Get $get): string => ($byAlias[$chosen($get($typeColumn))] ?? null)?->resolvedLabel() ?? $this->chrome('forms.morph_to_select_key'))
+            ->hiddenLabel()
             ->options(fn (Get $get): array|Closure => ($byAlias[$chosen($get($typeColumn))] ?? null)?->resolvedOptions() ?? [])
             ->required(fn (Get $get): bool => $this->evaluate($this->required) === true && ($byAlias[$chosen($get($typeColumn))] ?? null) !== null)
             ->searchable(fn (): bool => $this->evaluate($this->searchable) === true)

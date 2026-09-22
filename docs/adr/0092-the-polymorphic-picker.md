@@ -56,6 +56,12 @@ The model class is checked where it is first NEEDED rather than at `make()`, whi
 
 Two members of v5's own `Type` are DEAD in v5.8.4 and are not ported: `$optionsLimit` with its getter has no writer and no reader inside that class (positive control: `getTitleAttribute()` is called at four sites in the same file), and `titleColumnName()` is marked deprecated in favour of `titleAttribute()`.
 
+## What the visual pass caught
+
+The fieldset's legend and the type selector's own label both read "Assigned to", one directly under the other. A suite cannot see a stutter: both labels were correct, both were associated with the right control, and axe was happy with two elements that each said the right thing.
+
+v5 had already answered it and this record had missed it: BOTH child labels are hidden (`MorphToSelect.php:88,102,117`), leaving the legend to name the pair. Hidden rather than dropped, so each word stays on the wire as its control's accessible name — which is the half that matters to a reader who cannot see the legend doing the grouping in the first place.
+
 ## The demo's database change, recorded because it needed permission
 
 No playground model had a `morphTo` at all — `Project::labels()` is a `morphToMany`, the other side. The maintainer approved a dated migration adding `nullableMorphs('assignable')` to `tasks`, a `Task::assignable()` relation, and two seeded rows, before any of it ran. The migration has a `down()`.
