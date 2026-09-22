@@ -22,6 +22,15 @@ use Oriel\Oriel\Schema\Concerns\HasLabel;
  * step by and to write into the query string, and a positional index would break
  * the moment a visible() condition removed a step.
  *
+ * `hiddenLabel()` is the SHARED concern's, restored here by ADR-0094 after a
+ * refusal that misread what the word means. It was declined on the ground that
+ * the progress list's label is the step's only accessible name, which is true,
+ * and which v5 does not contradict: `Wizard.php:484` at v5.8.4 keeps the label
+ * text inside the step's button and puts `fi-sr-only` on its span, so the
+ * accessible name survives and only the pixels go. Tab's and Tabs' refusals
+ * stand for the opposite reason, verified in the same pass: nothing in v5 reads
+ * `isLabelHidden()` on either, so there the flag is inert.
+ *
  * v5's `beforeValidation()` / `afterValidation()` hooks are deliberately absent.
  * They are Livewire lifecycle callbacks that run inside `Wizard::nextStep()`, on
  * a server that is holding the component instance; Oriel's step gate is a
@@ -81,16 +90,6 @@ final class Step extends Component
     public function completedIcon(string $icon): static
     {
         return $this->prop('completedIcon', $icon);
-    }
-
-    /**
-     * Refused for the reason Tab's is: the progress list's label is the step's
-     * only accessible name in the renderer today, so suppressing it server side
-     * would leave a marker with no name rather than an icon-only step.
-     */
-    public function hiddenLabel(bool|Closure $condition = true): static
-    {
-        throw new InvalidArgumentException('hiddenLabel() has no renderer support on a wizard step: the progress list\'s label is the step\'s only accessible name today, and it is also what aria-labelledby points the step\'s panel at.');
     }
 
     /**

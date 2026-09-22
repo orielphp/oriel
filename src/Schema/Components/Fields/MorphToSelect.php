@@ -50,8 +50,9 @@ use Oriel\Oriel\Schema\Concerns\HasLabel;
  * client from `multiple`/`searchable`/`optionsUrl` rather than from a flag),
  * `allowHtml()` (the standing markup-line refusal), and `searchingMessage()`
  * (no Oriel equivalent; `loadingMessage()` is a different message v5 also has
- * separately). `typeSelectToggleButtons()` and the async-search widening are
- * FILED follow-ons rather than refusals.
+ * separately). The async-search widening is a FILED follow-on rather than a
+ * refusal. `typeSelectToggleButtons()` SHIPPED at ADR-0094, once ADR-0091 had
+ * put the field it needs on the board.
  */
 final class MorphToSelect extends Component
 {
@@ -68,6 +69,8 @@ final class MorphToSelect extends Component
     private bool|Closure $required = false;
 
     private bool|Closure $searchable = false;
+
+    private bool|Closure $typeSelectToggleButtons = false;
 
     private ?string $relationship = null;
 
@@ -136,6 +139,20 @@ final class MorphToSelect extends Component
         $this->searchable = $condition;
 
         return $this;
+    }
+
+    /**
+     * Draws the TYPE half as a segmented control instead of a select, following
+     * v5's name and v5's flag (`forms/src/Components/MorphToSelect.php:197-202`
+     * at v5.8.4, read by the ternary at `:85`). The key half is untouched: v5
+     * swaps only the type selector, because the candidate records behind a type
+     * are unbounded where the types themselves are a short author-written list.
+     */
+    public function typeSelectToggleButtons(bool|Closure $condition = true): static
+    {
+        $this->typeSelectToggleButtons = $condition;
+
+        return $this->rebuild();
     }
 
     protected function type(): string
@@ -213,26 +230,42 @@ final class MorphToSelect extends Component
 
         $chosen = static fn (mixed $value): string => is_scalar($value) ? (string) $value : '';
 
-        $typeSelect = Select::make($typeColumn)
-            ->label(fn (): string => $this->ownLabel())
-            // Both child labels are hidden rather than dropped, which is v5's
-            // own treatment (`MorphToSelect.php:88,102,117`). The fieldset's
-            // legend already names the pair, so a visible child label repeats
-            // it — the first visual pass read "Assigned to" twice, once as the
-            // legend and once under it. Hidden keeps each word on the wire as
-            // its control's accessible name, which is the half that matters to
-            // a reader who cannot see the legend's grouping.
-            ->hiddenLabel()
-            ->options(array_map(static fn (Type $type): string => $type->resolvedLabel(), $byAlias))
-            ->required(fn (): bool => $this->evaluate($this->required) === true)
-            ->searchable(fn (): bool => $this->evaluate($this->searchable) === true)
-            ->live()
+        $typeSelect = $this->evaluate($this->typeSelectToggleButtons) === true
+            ? ToggleButtons::make($typeColumn)
+                ->label(fn (): string => $this->ownLabel())
+                ->hiddenLabel()
+                ->options(array_map(static fn (Type $type): string => $type->resolvedLabel(), $byAlias))
+                // v5 inlines this one too (`MorphToSelect.php:94`), which is what
+                // makes a short type list read as a row of choices rather than a
+                // stacked list. searchable() is deliberately NOT forwarded: a
+                // segmented control has no search affordance in either framework,
+                // and the flag still reaches the key select below.
+                ->inline()
+                ->required(fn (): bool => $this->evaluate($this->required) === true)
+                ->live()
+                ->afterStateUpdated(function (Set $set) use ($keyColumn): void {
+                    $set($keyColumn, null);
+                })
+            : Select::make($typeColumn)
+                ->label(fn (): string => $this->ownLabel())
+                // Both child labels are hidden rather than dropped, which is v5's
+                // own treatment (`MorphToSelect.php:88,102,117`). The fieldset's
+                // legend already names the pair, so a visible child label repeats
+                // it — the first visual pass read "Assigned to" twice, once as the
+                // legend and once under it. Hidden keeps each word on the wire as
+                // its control's accessible name, which is the half that matters to
+                // a reader who cannot see the legend's grouping.
+                ->hiddenLabel()
+                ->options(array_map(static fn (Type $type): string => $type->resolvedLabel(), $byAlias))
+                ->required(fn (): bool => $this->evaluate($this->required) === true)
+                ->searchable(fn (): bool => $this->evaluate($this->searchable) === true)
+                ->live()
             // v5 does the same at MorphToSelect.php:111. Changing the type
             // leaves the old key pointing at a record of the wrong class, so it
             // is cleared rather than left to fail validation later.
-            ->afterStateUpdated(function (Set $set) use ($keyColumn): void {
-                $set($keyColumn, null);
-            });
+                ->afterStateUpdated(function (Set $set) use ($keyColumn): void {
+                    $set($keyColumn, null);
+                });
 
         $keySelect = Select::make($keyColumn)
             ->label(fn (Get $get): string => ($byAlias[$chosen($get($typeColumn))] ?? null)?->resolvedLabel() ?? $this->chrome('forms.morph_to_select_key'))
