@@ -142,4 +142,4 @@ Radio::make('plan')
 
 Design rationale: [ADR-0027 Form field wave](../adr/0027-form-field-wave.md), [ADR-0006 Choice fields](../adr/0006-choice-fields.md), and [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md).
 
-Related pages: [Forms getting started](01-getting-started.md), [Validation](07-validation.md), [Select](04-select.md), [Checkbox list](10-checkbox-list.md).
+Related pages: [Forms getting started](01-getting-started.md), [Validation](07-validation.md), [Select](04-select.md), [Toggle buttons](28-toggle-buttons.md), [Checkbox list](10-checkbox-list.md).

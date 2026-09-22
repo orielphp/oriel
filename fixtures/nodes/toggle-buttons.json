@@ -1,0 +1,33 @@
+{
+    "type": "toggle-buttons",
+    "props": {
+        "name": "status",
+        "label": "Status",
+        "options": [
+            {
+                "value": "draft",
+                "label": "Draft"
+            },
+            {
+                "value": "reviewing",
+                "label": "In review"
+            },
+            {
+                "value": "published",
+                "label": "Published"
+            }
+        ],
+        "colors": {
+            "reviewing": "warning",
+            "published": "success"
+        },
+        "icons": {
+            "published": "circle-check"
+        },
+        "tooltips": {
+            "reviewing": "Someone is reading it now."
+        },
+        "grouped": true,
+        "default": "draft"
+    }
+}

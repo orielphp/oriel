@@ -54,6 +54,7 @@ use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\TimePicker;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
+use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
 use Oriel\Oriel\Schema\Components\Fieldset;
 use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\ForceDeleteAction;
@@ -347,6 +348,23 @@ function fixtureBuilders(): array
             ->descriptions(['pro' => 'For power users'])
             ->inline()
             ->default('free'),
+        // ADR-0091. The colours, icons and tooltips ride BESIDE the options as
+        // parallel maps keyed by option value, which is v5's own shape and the
+        // reason the shared normaliser is untouched.
+        'nodes/toggle-buttons.json' => fn (): Component => ToggleButtons::make('status')
+            ->label('Status')
+            ->options(['draft' => 'Draft', 'reviewing' => 'In review', 'published' => 'Published'])
+            ->colors(['reviewing' => 'warning', 'published' => 'success'])
+            ->icons(['published' => 'circle-check'])
+            ->tooltips(['reviewing' => 'Someone is reading it now.'])
+            ->grouped()
+            ->default('draft'),
+        'nodes/toggle-buttons-multiple.json' => fn (): Component => ToggleButtons::make('channels')
+            ->label('Notify me on')
+            ->options(['email' => 'Email', 'sms' => 'SMS', 'push' => 'Push'])
+            ->multiple()
+            ->columns(3)
+            ->default(['email']),
         'nodes/checkbox-list.json' => fn (): Component => CheckboxList::make('interests')
             ->label('Interests')
             ->options(['news' => 'News', 'offers' => 'Offers', 'updates' => 'Updates'])

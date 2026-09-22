@@ -1,0 +1,26 @@
+{
+    "type": "toggle-buttons",
+    "props": {
+        "name": "channels",
+        "label": "Notify me on",
+        "options": [
+            {
+                "value": "email",
+                "label": "Email"
+            },
+            {
+                "value": "sms",
+                "label": "SMS"
+            },
+            {
+                "value": "push",
+                "label": "Push"
+            }
+        ],
+        "multiple": true,
+        "columns": 3,
+        "default": [
+            "email"
+        ]
+    }
+}
