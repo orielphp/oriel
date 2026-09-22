@@ -12,12 +12,14 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeCloned;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanLimitItemsLength;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanSaveToRelationship;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\ParsesCompoundFilterState;
 use Oriel\Oriel\Schema\Components\Repeater\RepeaterItem;
 use Oriel\Oriel\Schema\Components\Repeater\TableColumn;
 use Oriel\Oriel\Schema\Concerns\CanBeCollapsed;
 use Oriel\Oriel\Schema\Concerns\ExpandsItemSchemas;
 use Oriel\Oriel\Schema\Concerns\HasItemChrome;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
+use Oriel\Oriel\Schema\Contracts\ParsesFilterState;
 
 /**
  * A field holding an ordered list of rows, each row a schema of its own
@@ -46,7 +48,7 @@ use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
  * that occupied it at submit time. The stored value is the same in both, a plain
  * ordered list, because v5 throws its uuid keys away on dehydrate too.
  */
-final class Repeater extends Field implements OwnsSubtreeState
+final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterState
 {
     use CanBeCloned;
     use CanBeCollapsed;
@@ -54,6 +56,7 @@ final class Repeater extends Field implements OwnsSubtreeState
     use CanSaveToRelationship;
     use ExpandsItemSchemas;
     use HasItemChrome;
+    use ParsesCompoundFilterState;
 
     /**
      * The wildcard segment a template field's name carries in place of an index.
@@ -448,6 +451,39 @@ final class Repeater extends Field implements OwnsSubtreeState
 
         /** @var list<array<string, mixed>> $rows */
         $this->itemState = $rows;
+    }
+
+    /**
+     * A filter slice: the field's own wire shape, a list of row objects
+     * (ADR-0094). Anything else is refused rather than reshaped — a list of
+     * scalars is what the generic whitelist would have accepted here, and
+     * accepting it would mean inventing rows out of values.
+     *
+     * @return list<array<string, mixed>>|null
+     */
+    public function parseFilterState(mixed $raw): ?array
+    {
+        if (! is_array($raw) || ! array_is_list($raw)) {
+            return null;
+        }
+
+        $rows = [];
+
+        foreach ($raw as $row) {
+            if (! is_array($row)) {
+                return null;
+            }
+
+            $parsed = self::parseFilterRow($row);
+
+            if ($parsed === null) {
+                return null;
+            }
+
+            $rows[] = $parsed;
+        }
+
+        return $rows === [] ? null : $rows;
     }
 
     protected function type(): string

@@ -8,7 +8,10 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\Fields\Builder as OrielBuilder;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Components\Fields\KeyValue;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Grid;
@@ -285,6 +288,17 @@ it('drops a pre-ADR-0051 scalar parameter rather than guessing at its field', fu
  * where a component owning a shape the whitelist cannot describe parses its own
  * slice — which is why the M option is an extension rather than a widening.
  */
+/**
+ * FIXED 2026-09-22 (ADR-0094), executing the fifth election's bundle-6 verdict
+ * that the maintainer elected as BUILD over the recommended construction-time
+ * refusal. The three cases below used to PIN the defect; they now pin the
+ * repair, and the sentences they replace are kept in the ADR rather than here.
+ *
+ * Each compound field implements `ParsesFilterState`, the ADR-0054 D3 seam a
+ * `RuleBuilder` already used, so the scalar whitelist is not widened: a
+ * component owning a shape the whitelist cannot describe parses its own slice
+ * and refuses what it does not accept.
+ */
 describe('a compound field in a filter schema', function (): void {
     it('constructs without complaint, which is the reason this is filed', function (): void {
         // The positive control for the two drops below: nothing refuses this
@@ -296,7 +310,7 @@ describe('a compound field in a filter schema', function (): void {
         expect($filter->schemaFieldNames())->toBe(['terms', 'terms.0.word']);
     });
 
-    it('drops the whole filter when the compound value arrives in its own shape', function (): void {
+    it('keeps every row when the compound value arrives in its own shape', function (): void {
         $filter = Filter::make('tags')
             ->schema([Repeater::make('terms')->schema([TextInput::make('word')])])
             ->query(fn (Builder $query): Builder => $query);
@@ -304,23 +318,61 @@ describe('a compound field in a filter schema', function (): void {
         $parse = new ReflectionMethod($filter, 'parseSchemaState');
 
         // What the field's own wire contract submits (ADR-0027: an array of row
-        // objects) resolves to nothing at all, so the filter reads as absent.
+        // objects) now resolves to itself, normalised.
         expect($parse->invoke($filter, ['terms' => [['word' => 'alpha'], ['word' => 'beta']]]))
-            ->toBeNull();
+            ->toBe(['terms' => [['word' => 'alpha'], ['word' => 'beta']]]);
     });
 
-    it('keeps only the row the server expanded, dropping every row the reader added', function (): void {
+    it('stops the dotted child names claiming a slice beside the owner', function (): void {
         $filter = Filter::make('tags')
             ->schema([Repeater::make('terms')->schema([TextInput::make('word')])])
             ->query(fn (Builder $query): Builder => $query);
 
         $parse = new ReflectionMethod($filter, 'parseSchemaState');
 
-        // The dotted form does survive the whitelist — for index 0 only. This is
-        // the assertion that makes the defect a measurement: `beta` is not
-        // rejected loudly, it is simply not there.
-        expect($parse->invoke($filter, ['terms.0.word' => 'alpha', 'terms.1.word' => 'beta']))
-            ->toBe(['terms.0.word' => 'alpha']);
+        // The dotted names are the field's CHILDREN, which the owner already
+        // parsed; keeping them would put the same reader input in the state
+        // twice under two spellings, and only one of them is the wire contract.
+        expect($parse->invoke($filter, ['terms' => [['word' => 'alpha']], 'terms.0.word' => 'alpha']))
+            ->toBe(['terms' => [['word' => 'alpha']]]);
+    });
+
+    it('refuses a compound value that is not the field\'s own shape', function (): void {
+        $filter = Filter::make('tags')
+            ->schema([Repeater::make('terms')->schema([TextInput::make('word')])])
+            ->query(fn (Builder $query): Builder => $query);
+
+        $parse = new ReflectionMethod($filter, 'parseSchemaState');
+
+        // A list of scalars is what the OLD whitelist would have accepted here,
+        // which is exactly the shape that must now be refused rather than
+        // silently reshaped: a repeater's rows are objects.
+        expect($parse->invoke($filter, ['terms' => ['alpha', 'beta']]))->toBeNull();
+    });
+
+    // The defect was WIDER than the filing, and KeyValue is the member a guard
+    // keyed on Repeater and Builder would have missed: it owns no subtree state
+    // at all, so nothing about it looked compound.
+    it('keeps a key-value map keyed, where the scalar whitelist flattened it', function (): void {
+        $filter = Filter::make('meta')
+            ->schema([KeyValue::make('pairs')])
+            ->query(fn (Builder $query): Builder => $query);
+
+        $parse = new ReflectionMethod($filter, 'parseSchemaState');
+
+        expect($parse->invoke($filter, ['pairs' => ['env' => 'prod', 'tier' => 'gold']]))
+            ->toBe(['pairs' => ['env' => 'prod', 'tier' => 'gold']]);
+    });
+
+    it('keeps a builder\'s typed blocks, which the whitelist resolved to nothing', function (): void {
+        $filter = Filter::make('content')
+            ->schema([OrielBuilder::make('blocks')->blocks([Block::make('heading')->schema([TextInput::make('text')])])])
+            ->query(fn (Builder $query): Builder => $query);
+
+        $parse = new ReflectionMethod($filter, 'parseSchemaState');
+
+        expect($parse->invoke($filter, ['blocks' => [['type' => 'heading', 'data' => ['text' => 'alpha']]]]))
+            ->toBe(['blocks' => [['type' => 'heading', 'data' => ['text' => 'alpha']]]]);
     });
 
     it('still carries a scalar filter field, so the whitelist itself is not broken', function (): void {

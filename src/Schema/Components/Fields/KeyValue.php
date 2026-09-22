@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\ParsesCompoundFilterState;
+use Oriel\Oriel\Schema\Contracts\ParsesFilterState;
 
 /**
  * An editable key-value field (ADR-0027 D8). The wire value is an object, an
@@ -14,8 +16,10 @@ use Closure;
  * drag-and-keyboard row reordering. Duplicate keys are blocked in the renderer
  * (ADR-0027 D8); the builder stays neutral.
  */
-final class KeyValue extends Field
+final class KeyValue extends Field implements ParsesFilterState
 {
+    use ParsesCompoundFilterState;
+
     /**
      * The initial pairs, an associative map of string to string. An empty map
      * is the natural initial value, so it is omitted per ADR-0002 canonical
@@ -118,6 +122,39 @@ final class KeyValue extends Field
     public function deletable(bool|Closure $condition = true): static
     {
         return $this->propUnlessResolved('deletable', $condition, true);
+    }
+
+    /**
+     * A filter slice: the field's own wire shape, a keyed map (ADR-0094).
+     *
+     * THE MEMBER A GUARD KEYED ON THE OTHER TWO WOULD HAVE MISSED, and the
+     * worst of the three: this field owns no subtree state, so nothing about it
+     * looked compound, and the generic whitelist's list branch flattened
+     * `{env: prod, tier: gold}` to `['prod', 'gold']` — every key gone, and the
+     * filter still reading as applied.
+     *
+     * @return array<string, scalar>|null
+     */
+    public function parseFilterState(mixed $raw): ?array
+    {
+        // An empty array is a LIST to PHP, so the guard below also rejects the
+        // empty map and there is no emptiness check after the loop — unlike the
+        // two list-shaped fields, where an empty list passes this test.
+        if (! is_array($raw) || array_is_list($raw)) {
+            return null;
+        }
+
+        $pairs = [];
+
+        foreach ($raw as $key => $value) {
+            if (! is_string($key) || ! is_scalar($value)) {
+                return null;
+            }
+
+            $pairs[$key] = $value;
+        }
+
+        return $pairs;
     }
 
     protected function type(): string
