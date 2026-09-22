@@ -63,6 +63,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Phone](05-forms/26-phone.md)
 - [Field chrome: hints and extra content](05-forms/27-field-chrome.md)
 - [Toggle buttons](05-forms/28-toggle-buttons.md)
+- [Morph-to select](05-forms/29-morph-to-select.md)
 
 ## Tables
 

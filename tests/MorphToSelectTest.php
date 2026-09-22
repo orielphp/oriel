@@ -1,0 +1,134 @@
+<?php
+
+declare(strict_types=1);
+
+use Oriel\Oriel\Schema\Components\Fields\MorphToSelect;
+use Oriel\Oriel\Schema\Components\Fields\MorphToSelect\Type;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Support\FormState;
+use Oriel\Oriel\Tests\Fixtures\FixtureProject;
+use Oriel\Oriel\Tests\Fixtures\FixtureTask;
+
+/**
+ * ADR-0092: the polymorphic picker.
+ *
+ * The assertion that carries the record is the FIRST one: this builder adds no
+ * node type. Everything else follows from that.
+ */
+function morphForm(MorphToSelect $field): array
+{
+    return Form::make('/tasks')->reactive('/tasks/_oriel/reactive')->schema([$field])->toNode();
+}
+
+function morphField(): MorphToSelect
+{
+    return MorphToSelect::make('assignable')
+        ->label('Assigned to')
+        ->types([
+            Type::make(FixtureProject::class)->label('Project')->options([1 => 'Apollo']),
+            Type::make(FixtureTask::class)->label('Task')->options([7 => 'Ship it']),
+        ]);
+}
+
+it('emits a fieldset over two selects and no node type of its own', function () {
+    $fieldset = morphForm(morphField())['children'][0];
+
+    expect($fieldset['type'])->toBe('fieldset')
+        ->and($fieldset['props']['label'])->toBe('Assigned to')
+        ->and($fieldset['children'])->toHaveCount(2)
+        ->and($fieldset['children'][0]['type'])->toBe('select')
+        ->and($fieldset['children'][1]['type'])->toBe('select');
+});
+
+// Laravel's own morphTo() convention, which is what lets this field work on a
+// page form with no model behind it.
+it('derives both column names from the relationship name', function () {
+    $children = morphForm(morphField())['children'][0]['children'];
+
+    expect($children[0]['props']['name'])->toBe('assignable_type')
+        ->and($children[1]['props']['name'])->toBe('assignable_id');
+});
+
+it('takes explicit column names for a relation that renamed them', function () {
+    $field = morphField()->columnNames('owner_kind', 'owner_ref');
+    $children = morphForm($field)['children'][0]['children'];
+
+    expect($children[0]['props']['name'])->toBe('owner_kind')
+        ->and($children[1]['props']['name'])->toBe('owner_ref');
+});
+
+it('offers one option per type, keyed by its morph alias', function () {
+    $type = morphForm(morphField())['children'][0]['children'][0];
+
+    expect($type['props']['options'])->toBe([
+        ['value' => FixtureProject::class, 'label' => 'Project'],
+        ['value' => FixtureTask::class, 'label' => 'Task'],
+    ]);
+});
+
+it('takes an explicit alias where the application registered a morph map', function () {
+    $field = MorphToSelect::make('assignable')->types([
+        Type::make(FixtureProject::class)->alias('project')->label('Project'),
+    ]);
+
+    expect(morphForm($field)['children'][0]['children'][0]['props']['options'])
+        ->toBe([['value' => 'project', 'label' => 'Project']]);
+});
+
+it('marks the type selector live, because the key selector reads it', function () {
+    expect(morphForm(morphField())['children'][0]['children'][0]['props']['live'])->toBeTrue();
+});
+
+// The DIVERGENCE from v5, asserted rather than only written down: v5 hides the
+// key selector until a type is chosen and then needs dehydratedWhenHidden() to
+// keep the column in the payload. A hidden Oriel field is absent from the tree
+// and therefore absent from the submitted body, so hiding it would let an edit
+// form clear the type while the stale foreign key survived.
+it('disables the key selector rather than hiding it while no type is chosen', function () {
+    $key = morphForm(morphField())['children'][0]['children'][1];
+
+    expect($key['props']['disabled'])->toBeTrue()
+        ->and($key['props']['options'])->toBe([]);
+});
+
+// The positive control for the suppression above: with a type chosen the key
+// selector is enabled and carries that type's records, so "disabled" is the
+// empty state rather than the field being broken.
+it('enables the key selector and fills it once a type is chosen', function () {
+    $form = Form::make('/tasks')
+        ->reactive('/tasks/_oriel/reactive')
+        ->schema([morphField()])
+        ->state(FormState::make(['assignable_type' => FixtureTask::class]));
+
+    $key = $form->toNode()['children'][0]['children'][1];
+
+    expect($key['props'])->not->toHaveKey('disabled')
+        ->and($key['props']['options'])->toBe([['value' => 7, 'label' => 'Ship it']])
+        ->and($key['props']['label'])->toBe('Task');
+});
+
+it('refuses a picker with no candidates', function () {
+    expect(fn () => MorphToSelect::make('assignable')->types([]))
+        ->toThrow(InvalidArgumentException::class, 'can pick nothing');
+});
+
+it('refuses two candidates that would store the same alias', function () {
+    expect(fn () => MorphToSelect::make('assignable')->types([
+        Type::make(FixtureProject::class)->alias('same'),
+        Type::make(FixtureTask::class)->alias('same'),
+    ]))->toThrow(InvalidArgumentException::class, 'same alias');
+});
+
+it('refuses serialization with no types at all', function () {
+    expect(fn () => morphForm(MorphToSelect::make('assignable')))
+        ->toThrow(InvalidArgumentException::class, 'no types()');
+});
+
+it('refuses a nameless relationship and a model class that does not exist', function () {
+    expect(fn () => MorphToSelect::make(''))->toThrow(InvalidArgumentException::class, 'polymorphic relation');
+    // The model is checked where it is first NEEDED rather than at make(), so
+    // a fragment may name a model this package does not have; the failure lands
+    // when the alias is derived.
+    expect(fn () => Type::make('App\\Nope')->resolvedAlias())->toThrow(InvalidArgumentException::class, 'does not exist');
+    expect(fn () => Type::make('')->resolvedAlias())->toThrow(InvalidArgumentException::class, 'does not exist');
+});

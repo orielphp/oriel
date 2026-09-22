@@ -49,7 +49,11 @@ function snippetSkipTokens(): array
     // written: a bare method fragment is an app-integration fragment whatever
     // its visibility, and the list held the public and protected forms while a
     // private one parsed as a syntax error rather than as a skip.
-    return ['namespace ', 'class ', 'public function', 'protected function', 'public static function', 'protected static ', 'private static ', 'Route::', 'Inertia::', 'Schema::', 'redirect(', '$request', '::query('];
+    // '::pluck(' joined in the ADR-0092 session, on exactly the reasoning
+    // '::query(' is there for: it is a LIVE ELOQUENT QUERY, and a morph-to
+    // select's per-type option list is the first docs example to reach for one
+    // directly rather than through a query builder chain.
+    return ['namespace ', 'class ', 'public function', 'protected function', 'public static function', 'protected static ', 'private static ', 'Route::', 'Inertia::', 'Schema::', 'redirect(', '$request', '::query(', '::pluck('];
 }
 
 function isExecutableSnippet(string $code): bool

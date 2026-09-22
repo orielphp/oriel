@@ -87,6 +87,7 @@ return [
     'wizard_next' => 'Next',
     'wizard_previous' => 'Back',
     'wizard_cancel' => 'Cancel',
+    'morph_to_select_key' => 'Record',
     'wizard_step_progress' => 'Step :current of :total',
     'wizard_unavailable' => 'That step could not be checked just now. Try again.',
     'file_upload_browse' => 'Choose a file',

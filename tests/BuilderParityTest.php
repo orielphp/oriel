@@ -43,6 +43,8 @@ use Oriel\Oriel\Schema\Components\Fields\FileUpload;
 use Oriel\Oriel\Schema\Components\Fields\Hidden;
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
 use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
+use Oriel\Oriel\Schema\Components\Fields\MorphToSelect;
+use Oriel\Oriel\Schema\Components\Fields\MorphToSelect\Type as MorphToSelectType;
 use Oriel\Oriel\Schema\Components\Fields\Phone;
 use Oriel\Oriel\Schema\Components\Fields\Radio;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -351,6 +353,23 @@ function fixtureBuilders(): array
         // ADR-0091. The colours, icons and tooltips ride BESIDE the options as
         // parallel maps keyed by option value, which is v5's own shape and the
         // reason the shared normaliser is untouched.
+        // ADR-0092. A fieldset over two selects, which is v5's own shape: the
+        // builder adds no node type at all, so the wire here is two shipped
+        // ones and the renderer never learns the word "morph".
+        'nodes/morph-to-select.json' => fn (): Component => Form::make('/tasks')
+            ->reactive('/tasks/_oriel/reactive')
+            ->schema([
+                // The enclosing reactive form is not decoration: the type
+                // selector is live() and the key selector's options are a
+                // closure over it, so this field only means anything inside
+                // one. Serializing it outside a reactive form throws by name.
+                MorphToSelect::make('assignable')
+                    ->label('Assigned to')
+                    ->types([
+                        MorphToSelectType::make(FixtureProject::class)->label('Project'),
+                        MorphToSelectType::make(FixtureTask::class)->label('Task'),
+                    ]),
+            ]),
         'nodes/toggle-buttons.json' => fn (): Component => ToggleButtons::make('status')
             ->label('Status')
             ->options(['draft' => 'Draft', 'reviewing' => 'In review', 'published' => 'Published'])
