@@ -1,0 +1,48 @@
+{
+    "children": [
+        {
+            "children": [
+                {
+                    "props": {
+                        "content": "Choose the file to read."
+                    },
+                    "type": "text"
+                }
+            ],
+            "key": "upload",
+            "props": {
+                "hiddenLabel": true,
+                "icon": "circle-check",
+                "label": "Upload"
+            },
+            "type": "step"
+        },
+        {
+            "children": [
+                {
+                    "props": {
+                        "content": "Then say which column is which."
+                    },
+                    "type": "text"
+                }
+            ],
+            "key": "map-the-columns",
+            "props": {
+                "label": "Map the columns"
+            },
+            "type": "step"
+        }
+    ],
+    "props": {
+        "label": "Import the records",
+        "translations": {
+            "cancel": "Cancel",
+            "hasErrors": "Contains errors",
+            "next": "Next",
+            "previous": "Back",
+            "stepProgress": "Step :current of :total",
+            "unavailable": "That step could not be checked just now. Try again."
+        }
+    },
+    "type": "wizard"
+}
