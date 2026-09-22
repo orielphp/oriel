@@ -1,0 +1,68 @@
+{
+    "props": {
+        "columns": [
+            {
+                "key": "title",
+                "label": "Title"
+            },
+            {
+                "editable": {
+                    "method": "patch",
+                    "name": "done",
+                    "url": "/tasks/cell"
+                },
+                "key": "done",
+                "label": "Done",
+                "type": "checkbox"
+            },
+            {
+                "editable": {
+                    "method": "patch",
+                    "name": "archived",
+                    "url": "/tasks/cell"
+                },
+                "key": "archived",
+                "label": "Archived",
+                "type": "toggle"
+            }
+        ],
+        "emptyStateHeading": "No records",
+        "id": "tasks",
+        "pagination": {
+            "lastPage": 1,
+            "page": 1,
+            "pageOptions": [
+                10,
+                25,
+                50
+            ],
+            "perPage": 10,
+            "total": 1
+        },
+        "rows": [
+            {
+                "_key": "1",
+                "archived": {
+                    "value": true
+                },
+                "done": {
+                    "value": false
+                },
+                "title": "Ship it"
+            }
+        ],
+        "translations": {
+            "editCell": ":label for :record",
+            "editExpired": "Your session has expired. Reload the page and try again.",
+            "editFailed": "Could not save :label",
+            "editSaving": "Saving",
+            "paginationMore": "More pages",
+            "paginationNext": "Next page",
+            "paginationPrevious": "Previous page",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "perPage": "Rows per page",
+            "perPageAll": "All"
+        }
+    },
+    "type": "table"
+}

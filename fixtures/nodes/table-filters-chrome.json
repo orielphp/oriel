@@ -1,0 +1,65 @@
+{
+    "props": {
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name"
+            }
+        ],
+        "emptyStateHeading": "No records",
+        "filters": [
+            {
+                "label": "Status",
+                "name": "status",
+                "options": [
+                    {
+                        "label": "Open",
+                        "value": "open"
+                    },
+                    {
+                        "label": "Done",
+                        "value": "done"
+                    }
+                ]
+            }
+        ],
+        "filtersTriggerIcon": "funnel",
+        "hiddenFilterIndicators": true,
+        "id": "members",
+        "pagination": {
+            "lastPage": 1,
+            "page": 1,
+            "pageOptions": [
+                10,
+                25,
+                50
+            ],
+            "perPage": 10,
+            "total": 1
+        },
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Ada Lovelace"
+            }
+        ],
+        "translations": {
+            "clearFilters": "Start over",
+            "filterAny": "Any",
+            "filteredEmptyDescription": "No records match your search or filters. Reset them to see every record.",
+            "filteredEmptyHeading": "No records match",
+            "filteredEmptyReset": "Reset",
+            "filters": "Narrow this down",
+            "filtersApply": "Save filters to table",
+            "filtersReset": "Reset filters",
+            "paginationMore": "More pages",
+            "paginationNext": "Next page",
+            "paginationPrevious": "Previous page",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "perPage": "Rows per page",
+            "perPageAll": "All",
+            "removeFilter": "Remove :label filter"
+        }
+    },
+    "type": "table"
+}

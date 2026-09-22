@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Oriel\Oriel\Schema\Columns\CheckboxColumn;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -84,6 +85,7 @@ use Oriel\Oriel\Schema\Components\UnorderedList;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Wizard;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
+use Oriel\Oriel\Schema\Configurations\FiltersTrigger;
 use Oriel\Oriel\Schema\Configurations\ReorderTrigger;
 use Oriel\Oriel\Schema\Configurations\SavedView;
 use Oriel\Oriel\Schema\Entries\CodeEntry;
@@ -983,6 +985,64 @@ function fixtureBuilders(): array
         ])
             ->label('Import the records')
             ->hiddenHeader(),
+        // ADR-0094: the checkbox column beside the toggle it is otherwise
+        // identical to, both carrying a name so the pair posts natively.
+        'nodes/table-editable-boolean-pair.json' => fn (): Component => Table::make('tasks')
+            ->columns([
+                TextColumn::make('title')->label('Title'),
+                CheckboxColumn::make('done')->label('Done')->updateStateUsing('/tasks/cell', 'patch')->name('done'),
+                ToggleColumn::make('archived')->label('Archived')->updateStateUsing('/tasks/cell', 'patch')->name('archived'),
+            ])
+            ->records([['_key' => '1', 'title' => 'Ship it', 'done' => false, 'archived' => true]]),
+        // ADR-0094: the filters chrome family. Both replaced labels ride the
+        // translations block in place and only the moved icon and the flag get
+        // keys of their own, which is what this fixture exists to pin.
+        'nodes/table-filters-chrome.json' => fn (): Component => Table::make('members')
+            ->columns([TextColumn::make('name')->label('Name')])
+            ->records([['_key' => '1', 'name' => 'Ada Lovelace']])
+            ->filters([SelectFilter::make('status')->label('Status')->options(['open' => 'Open', 'done' => 'Done'])])
+            ->filtersTriggerAction(fn (FiltersTrigger $trigger): FiltersTrigger => $trigger->label('Narrow this down')->icon('funnel'))
+            ->filtersApplyAction(fn (string $default): string => 'Save filters to table')
+            ->filtersRemoveAllAction(fn (string $default): string => 'Start over')
+            ->hiddenFilterIndicators(),
+        // ADR-0094: both block-heading flags off together, which is the pair
+        // whose nesting matters — v5 puts the number inside the label element,
+        // so labels-off would take the number with it anyway.
+        'nodes/builder-block-headings.json' => fn (): Component => OrielBuilder::make('content')
+            ->label('Content')
+            ->blockLabels(false)
+            ->blockNumbers(false)
+            ->blocks([
+                Block::make('heading')->label('Heading')->schema([TextInput::make('text')->label('Text')]),
+            ]),
+        // ADR-0094: one step's word hidden while its name stays. The wire is a
+        // single flag; what it costs is a renderer class swap, not a name change.
+        'nodes/wizard-hidden-label.json' => fn (): Component => Wizard::make([
+            Step::make('Upload')
+                ->icon('circle-check')
+                ->hiddenLabel()
+                ->schema([
+                    Text::make('Choose the file to read.'),
+                ]),
+            Step::make('Map the columns')
+                ->schema([
+                    Text::make('Then say which column is which.'),
+                ]),
+        ])
+            ->label('Import the records'),
+        // ADR-0094: the type half drawn as a segmented control. Only the first
+        // child changes type; the key select and the fieldset around it do not.
+        'nodes/morph-to-select-toggle-buttons.json' => fn (): Component => Form::make('/tasks')
+            ->reactive('/tasks/_oriel/reactive')
+            ->schema([
+                MorphToSelect::make('assignable')
+                    ->label('Assigned to')
+                    ->typeSelectToggleButtons()
+                    ->types([
+                        MorphToSelectType::make(FixtureProject::class)->label('Project'),
+                        MorphToSelectType::make(FixtureTask::class)->label('Task'),
+                    ]),
+            ]),
         // ADR-0041 S1: steps() as the whole modal body. Exactly one wizard node
         // is the schema, which is what lets the renderer infer that the body owns
         // the footer.
