@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 
 use Closure;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Support\DateDisplayFormat;
 
 /**
  * The date half of the calendar tuning surface, shared by DatePicker and
@@ -24,16 +25,6 @@ trait HasDateTuners
 {
     /** The caption layouts the vendored calendar understands (ADR-0027 date amendment). */
     private const array CAPTION_LAYOUTS = ['month-and-year', 'month-only', 'year-only'];
-
-    /**
-     * The PHP date() tokens displayFormat() understands (ADR-0066 D2), mirroring
-     * the renderer's own bounded set in `lib/temporalDisplay.ts`. Day and month
-     * numbers and names, the two year widths, both hour clocks with a meridiem,
-     * minutes and seconds. Anything else is refused rather than rendered as a
-     * literal letter inside a date, which is what an unbounded engine would do
-     * with a token the client cannot compute.
-     */
-    private const string DISPLAY_TOKENS = 'djmnMFYyDlHGishgAa';
 
     /**
      * The earliest selectable date, an ISO Y-m-d string, mapped from
@@ -77,35 +68,10 @@ trait HasDateTuners
     public function displayFormat(string|Closure $format): static
     {
         if (is_string($format)) {
-            self::guardDisplayTokens($format);
+            DateDisplayFormat::guard($format);
         }
 
         return $this->prop('displayFormat', $format);
-    }
-
-    /**
-     * Refuses a token the renderer cannot compute, honouring the backslash escape
-     * PHP's own date() uses, so `\a\t H:i` renders a literal "at".
-     */
-    private static function guardDisplayTokens(string $format): void
-    {
-        for ($index = 0; $index < strlen($format); $index++) {
-            $character = $format[$index];
-
-            if ($character === '\\') {
-                $index++;
-
-                continue;
-            }
-
-            if (ctype_alpha($character) && ! str_contains(self::DISPLAY_TOKENS, $character)) {
-                throw new InvalidArgumentException(sprintf(
-                    'Display format token "%s" is not supported; displayFormat() accepts %s, plus a backslash escape for a literal. Filament converts the whole PHP token set for its own client; this bounds it to what the renderer can compute and refuses the rest rather than rendering the letter into the date.',
-                    $character,
-                    implode(' ', str_split(self::DISPLAY_TOKENS)),
-                ));
-            }
-        }
     }
 
     /**
