@@ -20,6 +20,7 @@
                     "props": {
                         "name": "assignable_type",
                         "label": "Assigned to",
+                        "hiddenLabel": true,
                         "options": [
                             {
                                 "value": "Oriel\\Oriel\\Tests\\Fixtures\\FixtureProject",
@@ -38,6 +39,7 @@
                     "props": {
                         "name": "assignable_id",
                         "label": "Record",
+                        "hiddenLabel": true,
                         "options": [],
                         "disabled": true
                     }
