@@ -917,3 +917,112 @@ describe('CheckboxColumn and the editable name (ADR-0094)', function (): void {
             ->toThrow(ValidationException::class);
     });
 });
+
+// ---- the searchable cell (v5's searchableOptions) ----
+
+it('marks a searchable column and leaves every other one alone', function (): void {
+    $table = Table::make('t')
+        ->columns([
+            SelectColumn::make('searchable')
+                ->updateStateUsing('/cell')
+                ->searchableOptions()
+                ->options(['a' => 'A']),
+            SelectColumn::make('plain')
+                ->updateStateUsing('/cell')
+                ->options(['a' => 'A']),
+        ])
+        ->records([['_key' => '1', 'searchable' => 'a', 'plain' => 'a']]);
+
+    $columns = $table->toNode()['props']['columns'];
+
+    // The flag is positive-only: an absent key is what "not searchable" means on
+    // the wire, and the second column is the positive control that proves the
+    // first key is being read rather than merely missing everywhere.
+    expect($columns[0]['searchableOptions'])->toBeTrue()
+        ->and($columns[1])->not->toHaveKey('searchableOptions');
+});
+
+it('carries only a debounce that departs from v5 own default', function (): void {
+    $column = fn (?int $debounce): array => Table::make('t')
+        ->columns([
+            (function () use ($debounce): SelectColumn {
+                $column = SelectColumn::make('s')->updateStateUsing('/cell')->searchableOptions()->options(['a' => 'A']);
+
+                return $debounce === null ? $column : $column->optionsSearchDebounce($debounce);
+            })(),
+        ])
+        ->records([['_key' => '1', 's' => 'a']])
+        ->toNode()['props']['columns'][0];
+
+    // v5's own default is 1000ms, so writing it down changes nothing and must not
+    // reach the wire; a departure from it must.
+    expect($column(250)['optionsSearchDebounce'])->toBe(250)
+        ->and($column(1000))->not->toHaveKey('optionsSearchDebounce')
+        ->and($column(null))->not->toHaveKey('optionsSearchDebounce');
+});
+
+it('refuses a debounce with no search box to type into', function (): void {
+    expect(fn (): array => Table::make('t')
+        ->columns([
+            SelectColumn::make('s')
+                ->updateStateUsing('/cell')
+                ->optionsSearchDebounce(250)
+                ->options(['a' => 'A']),
+        ])
+        ->records([['_key' => '1', 's' => 'a']])
+        ->toNode())
+        ->toThrow(InvalidArgumentException::class, 'optionsSearchDebounce() without searchableOptions()');
+});
+
+it('emits the no-results word only for a table that can reach that state', function (): void {
+    $searchable = Table::make('t')
+        ->columns([SelectColumn::make('s')->updateStateUsing('/cell')->searchableOptions()->options(['a' => 'A'])])
+        ->records([['_key' => '1', 's' => 'a']])
+        ->toNode()['props']['translations'];
+
+    $plain = Table::make('t')
+        ->columns([SelectColumn::make('s')->updateStateUsing('/cell')->options(['a' => 'A'])])
+        ->records([['_key' => '1', 's' => 'a']])
+        ->toNode()['props']['translations'];
+
+    // A listbox cannot be filtered, so it can never reach "nothing matches" and
+    // emits no word for it. The positive control is the editable chrome the same
+    // table still carries, which is what makes this a gate rather than a hole.
+    expect($searchable['editOptionsNoResults'])->toBe('No results found')
+        ->and($plain['editCell'])->toBe(':label for :record')
+        ->and($plain)->not->toHaveKey('editOptionsNoResults');
+});
+
+it('answers a searchable cell own route from the declaration the whitelist uses', function (): void {
+    $table = Table::make('t')
+        ->columns([
+            SelectColumn::make('owner_id')
+                ->updateStateUsing('/cell')
+                ->searchableOptions()
+                ->options(fn (mixed $record): array => [
+                    ['value' => 1, 'label' => 'Ada Lovelace'],
+                    ['value' => 2, 'label' => 'Grace Hopper'],
+                    ['value' => 3, 'label' => 'Katherine Johnson'],
+                ])
+                ->optionsUrl('/rows/{key}/owner-options'),
+        ])
+        ->records([['_key' => '1', 'owner_id' => 1]]);
+
+    $record = ['_key' => '1', 'owner_id' => 1];
+
+    // The search half was already shipped when the flag was not: this pins that
+    // the route a searchable cell now types into narrows the SAME declaration
+    // validateEdit() re-runs, rather than a second list that could drift.
+    expect($table->editOptions('owner_id', $record, 'gr'))
+        ->toBe([['value' => 2, 'label' => 'Grace Hopper']])
+        ->and($table->editOptions('owner_id', $record, 'LOVELACE'))
+        ->toBe([['value' => 1, 'label' => 'Ada Lovelace']])
+        // The positive control: an empty term is still the whole list, so the
+        // narrowing above is the term working rather than the source failing.
+        ->and($table->editOptions('owner_id', $record, ''))
+        ->toHaveCount(3);
+
+    // And the boundary is unmoved by the presentation: a value the search would
+    // have shown is still checked against the row's own declaration.
+    expect($table->validateEdit('owner_id', 2, $record))->toBe(2);
+});

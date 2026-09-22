@@ -539,6 +539,47 @@ Three shapes are refused rather than shipped broken, each naming its fix:
 - `optionsUrl()` over a table-wide array. That list already ships once for the whole table, so fetching it per row costs a request and saves nothing.
 - `optionsUrl()` without `{key}`. Every row would ask for the same options.
 
+### Letting a reader search a cell's options
+
+A list long enough to scroll is a list worth typing into. `searchableOptions()` swaps the cell's listbox for a combobox with a filter input, under Filament v5's own name:
+
+```php
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('reviewer_id')
+    ->label('Reviewer')
+    ->options(fn ($record) => User::query()
+        ->whereKeyNot($record->owner_id)
+        ->pluck('name', 'id')
+        ->all())
+    ->optionsUrl('/projects/{key}/reviewer-options')
+    ->getOptionLabelUsing(fn ($record) => $record->reviewer?->name)
+    ->searchableOptions()
+    ->updateStateUsing('/projects/{key}/cell', 'patch');
+```
+
+The name carries the `Options` suffix because a column already has `searchable()`, which puts the column into the table's own search. The two are independent, and a column may declare both.
+
+**Where the search runs is decided by the option source, not by a second setter.** A column with `optionsUrl()` sends the term to that route, which answers it through `editOptions()` exactly as it answers an unsearched open, so the list a reader is offered is still the list the server will accept. A column whose options are already in the client (a table-wide array, or a per-row list riding the cell) is filtered in the client, with no request at all.
+
+The debounce is v5's own 1000ms and `optionsSearchDebounce()` changes it:
+
+```php
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('reviewer_id')
+    ->options(['1' => 'Ada Lovelace'])
+    ->searchableOptions()
+    ->optionsSearchDebounce(250)
+    ->updateStateUsing('/projects/{key}/cell', 'patch');
+```
+
+Declaring a debounce without `searchableOptions()` is refused, because there is no term to debounce.
+
+**What a searchable cell shows when its list is empty** is two different sentences, because they are two different facts. A row that offers nothing says so; a term that matched nothing says that instead. Either way the cell still offers to clear the value, when `selectablePlaceholder()` allows it, since emptying a value is not a search result.
+
+A searchable cell names the value it holds while nobody is typing in it, so a table of them reads the same as a table of plain ones. Opening it clears the text and browses everything the row offers; closing it puts the value back.
+
 ### Creating an option from a cell
 
 A cell can also add to its own list, using the same names the [form select](../05-forms/04-select.md) uses:

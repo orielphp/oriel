@@ -1,0 +1,105 @@
+{
+    "type": "table",
+    "props": {
+        "id": "tasks",
+        "columns": [
+            {
+                "key": "title",
+                "label": "Title"
+            },
+            {
+                "key": "status",
+                "label": "Status",
+                "type": "select",
+                "editable": {
+                    "url": "/tasks/{key}/cell",
+                    "method": "patch"
+                },
+                "options": [
+                    {
+                        "value": "todo",
+                        "label": "To do"
+                    },
+                    {
+                        "value": "doing",
+                        "label": "Doing"
+                    },
+                    {
+                        "value": "done",
+                        "label": "Done"
+                    }
+                ],
+                "searchableOptions": true
+            },
+            {
+                "key": "owner_id",
+                "label": "Owner",
+                "type": "select",
+                "editable": {
+                    "url": "/tasks/{key}/cell",
+                    "method": "patch"
+                },
+                "optionsPerRecord": true,
+                "optionsUrl": "/tasks/{key}/owner-options",
+                "placeholder": "Unassigned",
+                "searchableOptions": true,
+                "optionsSearchDebounce": 250
+            }
+        ],
+        "rows": [
+            {
+                "_key": "1",
+                "title": "Ship the wire",
+                "status": {
+                    "value": "todo"
+                },
+                "owner_id": {
+                    "value": 1,
+                    "selectedOptions": [
+                        {
+                            "value": 1,
+                            "label": "Ada Lovelace"
+                        }
+                    ]
+                }
+            },
+            {
+                "_key": "2",
+                "title": "Write the guide",
+                "status": {
+                    "value": "doing"
+                },
+                "owner_id": {
+                    "value": null
+                }
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 2,
+            "lastPage": 1,
+            "pageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "perPageAll": "All",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "editCell": ":label for :record",
+            "editSaving": "Saving",
+            "editFailed": "Could not save :label",
+            "editExpired": "Your session has expired. Reload the page and try again.",
+            "editOptionsLoading": "Loading…",
+            "editOptionsEmpty": "No options",
+            "editOptionsNoResults": "No results found"
+        }
+    }
+}
