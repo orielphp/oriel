@@ -55,6 +55,11 @@ it('always carries the step chrome, because a step error is unknowable at serial
         'hasErrors' => 'Contains errors',
         'stepProgress' => 'Step :current of :total',
         'unavailable' => 'That step could not be checked just now. Try again.',
+        // ADR-0090, BREAKING: the cancel's default word. It is here rather than
+        // beside `cancelLabel` because the control is now drawn whether or not
+        // an author named it, and a page wizard cannot know at serialization
+        // that its enclosure will never draw one.
+        'cancel' => 'Cancel',
     ]);
 });
 
@@ -68,6 +73,23 @@ it('emits the elected optional flags only when asked for', function () {
     expect($props['startOnStep'])->toBe(2)
         ->and($props['skippable'])->toBeTrue()
         ->and($props['stepQueryStringKey'])->toBe('phase');
+});
+
+// ADR-0090. The flag is a plain opt-in boolean, so the assertion that matters
+// beside it is the SUPPRESSION one, and it ships with its positive control per
+// the standing doctrine: a wizard that asks for no header omits the key, and a
+// wizard that asks for one emits it true.
+it('suppresses the step strip only when asked, and omits the flag otherwise', function () {
+    $hidden = Wizard::make(wizardSteps())->hiddenHeader()->toNode()['props'];
+    $shown = Wizard::make(wizardSteps())->toNode()['props'];
+
+    expect($hidden['hiddenHeader'])->toBeTrue()
+        ->and($shown)->not->toHaveKey('hiddenHeader');
+});
+
+it('turns the suppression back off without emitting a false', function () {
+    expect(Wizard::make(wizardSteps())->hiddenHeader(false)->toNode()['props'])
+        ->not->toHaveKey('hiddenHeader');
 });
 
 it('omits startOnStep at its default position and persistence when turned back off', function () {
