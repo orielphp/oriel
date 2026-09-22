@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\Scope;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -336,6 +337,21 @@ abstract class RelationManager
                 $relation->getPivotAccessor().'.'.$pivotKey,
                 static::qualifiedPivotColumn($relation, $pivotKey),
                 'pivot_'.$pivotKey,
+            );
+        }
+
+        if ($relation instanceof BelongsToMany) {
+            // Unconditional, because whether the sequence is a pivot column is
+            // decided by the column name the subclass's table() picks, which is
+            // named after this runs (ADR-0094). The key column forks exactly as
+            // v5's does: the pivot's own key identifies a row under duplicates,
+            // the related key otherwise, which is the same fork recordKey()
+            // makes above.
+            $table->reorderPivot(
+                fn (): QueryBuilder => $relation->newPivotQuery(),
+                $relation->getPivotAccessor(),
+                static::allowsDuplicates() ? static::pivotKeyName($relation) : $relation->getRelatedPivotKeyName(),
+                static::pivotColumns($relation),
             );
         }
 
