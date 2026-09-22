@@ -59,6 +59,38 @@ trait IsEditable
 
     private ?string $validationAttribute = null;
 
+    private ?string $inputName = null;
+
+    /**
+     * The `name` the drawn control carries, for NATIVE FORM PARTICIPATION
+     * (ADR-0094, executing ADR-0083 D3).
+     *
+     * This exists because of a correction that shrank a different prize. v5's
+     * `CheckboxColumn` is a genuine `<input type="checkbox">`
+     * (`tables/src/Columns/CheckboxColumn.php:82-98` at v5.8.4), so it posts
+     * inside an enclosing form for free. NEITHER Oriel primitive is native:
+     * reka's `SwitchRoot` and `CheckboxRoot` are both ARIA-emulating `<button>`s
+     * that emit their hidden native input only when a `name` prop is supplied,
+     * and Oriel passed one nowhere. So shipping the checkbox column alone would
+     * have bought the role announcement and the keyboard contract and left this
+     * gap open on BOTH controls; the election widened the verdict rather than
+     * take half of it.
+     *
+     * It changes nothing about how an edit commits. The commit is still the
+     * ADR-0033 non-navigating POST, and the name is for a surrounding form that
+     * wants the value in its own submission.
+     */
+    public function name(string $name): static
+    {
+        if ($name === '') {
+            throw new InvalidArgumentException(sprintf('The column "%s" was given an empty name(); a control with no name cannot take part in a form submission, which is the only thing this setter is for.', $this->key));
+        }
+
+        $this->inputName = $name;
+
+        return $this;
+    }
+
     /**
      * The endpoint a committed edit posts to (ADR-0033 D1). The url may carry
      * the {key} placeholder, substituted per row by the renderer exactly as a
@@ -297,6 +329,10 @@ trait IsEditable
 
         if ((bool) $this->evaluate($this->disabled)) {
             $wire['editable']['disabled'] = true;
+        }
+
+        if ($this->inputName !== null) {
+            $wire['editable']['name'] = $this->inputName;
         }
 
         return $wire;
