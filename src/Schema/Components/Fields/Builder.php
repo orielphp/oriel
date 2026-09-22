@@ -12,11 +12,13 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeCloned;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanLimitItemsLength;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\ParsesCompoundFilterState;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Concerns\CanBeCollapsed;
 use Oriel\Oriel\Schema\Concerns\ExpandsItemSchemas;
 use Oriel\Oriel\Schema\Concerns\HasItemChrome;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
+use Oriel\Oriel\Schema\Contracts\ParsesFilterState;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
@@ -52,13 +54,14 @@ use Oriel\Oriel\Schema\Support\GridVocabulary;
  * answer to which type a default block would be. A Builder starts empty and the
  * reader picks the first type.
  */
-final class Builder extends Field implements OwnsSubtreeState
+final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
 {
     use CanBeCloned;
     use CanBeCollapsed;
     use CanLimitItemsLength;
     use ExpandsItemSchemas;
     use HasItemChrome;
+    use ParsesCompoundFilterState;
 
     /**
      * The wildcard segment a template field's name carries in place of an index.
@@ -181,6 +184,44 @@ final class Builder extends Field implements OwnsSubtreeState
     public function blockHeaders(bool|Closure $condition = true): static
     {
         return $this->showItemHeaders($condition);
+    }
+
+    /**
+     * Whether each block draws its heading at all (Filament's name, and true by
+     * default as v5's is: `Builder.php:59` initialises `$hasBlockLabels` true).
+     * Where `blockHeaders(false)` removes the whole row, this keeps the row and
+     * its controls and removes only the words, which is v5's own split.
+     *
+     * NOT SHARED with the Repeater, and the asymmetry is v5's. A Builder block
+     * always carries a label, so the flag means something on every builder; a
+     * Repeater's item label is opt-in (`Repeater.php:1288`, `hasItemLabels()`
+     * tests `$this->itemLabel !== null`), so v5's own equivalent there is inert
+     * until an unrelated setter is called.
+     */
+    public function blockLabels(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('blockLabels', $condition, true);
+    }
+
+    /**
+     * Whether a block's heading carries its position (Filament's name, true by
+     * default as v5's is). v5 nests the number INSIDE the label element
+     * (`Builder.php:1598-1607`), so `blockLabels(false)` takes the number with
+     * it; the renderer reproduces that nesting rather than treating the two as
+     * independent.
+     *
+     * This REPLACES a refusal, and the ground it rested on does not survive.
+     * The renderer numbered unconditionally because "several blocks of one type
+     * with identical headings and no way to refer to one of them is not a state
+     * worth offering" — but the position is in the accessible name of every
+     * per-block control already (`OrielBuilder.vue`'s reorder, collapse, clone
+     * and remove labels each take one), so turning the number off leaves a
+     * reader a way to name a block. Where those controls are absent, so is the
+     * need.
+     */
+    public function blockNumbers(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('blockNumbers', $condition, true);
     }
 
     /** Whether a block's heading truncates to one line (Filament's name). */
@@ -348,6 +389,39 @@ final class Builder extends Field implements OwnsSubtreeState
 
         /** @var list<array<string, mixed>> $rows */
         $this->itemState = $rows;
+    }
+
+    /**
+     * A filter slice: the field's own wire shape, a list of typed blocks
+     * (ADR-0094). A block is `{type, data}` and both are required, because a
+     * block with no type names no template and a block with no data carries no
+     * value — neither is a state a filter could apply.
+     *
+     * @return list<array{type: string, data: array<string, mixed>}>|null
+     */
+    public function parseFilterState(mixed $raw): ?array
+    {
+        if (! is_array($raw) || ! array_is_list($raw)) {
+            return null;
+        }
+
+        $blocks = [];
+
+        foreach ($raw as $block) {
+            if (! is_array($block) || ! is_string($block['type'] ?? null) || ! is_array($block['data'] ?? null)) {
+                return null;
+            }
+
+            $data = self::parseFilterRow($block['data']);
+
+            if ($data === null) {
+                return null;
+            }
+
+            $blocks[] = ['type' => $block['type'], 'data' => $data];
+        }
+
+        return $blocks === [] ? null : $blocks;
     }
 
     protected function type(): string

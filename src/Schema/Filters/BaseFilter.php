@@ -181,6 +181,17 @@ abstract class BaseFilter
         foreach ($this->schemaFieldNames() as $field) {
             $value = $raw[$field] ?? null;
 
+            // A STRUCTURED OWNER CLAIMS ITS CHILDREN'S NAMES TOO (ADR-0094). A
+            // compound field serializes its children under dotted names
+            // (`terms.0.word`), and those names are in this list beside the
+            // owner's own. Left alone they would take a second copy of the same
+            // reader input through the scalar branch, under a spelling that is
+            // not the field's wire contract — which is how the dotted form came
+            // to be the only half that survived before the owners parsed at all.
+            if (self::isClaimedByOwner($field, $structured)) {
+                continue;
+            }
+
             // A component owning a shape the scalar whitelist cannot describe
             // parses its own slice and refuses what it does not accept
             // (ADR-0054 D3). The whitelist below is not widened to reach it:
@@ -250,6 +261,23 @@ abstract class BaseFilter
             $this->structuredSchemaFields(),
             static fn (ParsesFilterState $field): bool => $field instanceof RuleBuilder,
         ));
+    }
+
+    /**
+     * Whether a field name is a DESCENDANT of a structured owner, and so
+     * already covered by that owner's own parse.
+     *
+     * @param  array<string, ParsesFilterState>  $structured
+     */
+    private static function isClaimedByOwner(string $field, array $structured): bool
+    {
+        foreach (array_keys($structured) as $owner) {
+            if ($owner !== $field && str_starts_with($field, $owner.'.')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
