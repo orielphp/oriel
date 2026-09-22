@@ -58,6 +58,16 @@ A disabled option that carries a tooltip keeps its control ENABLED and says it i
 
 An UNSELECTED option draws as an outline button whatever colour it declares. A row where every button wears its own colour says nothing about which one is chosen; the colour is what SELECTION looks like. v5 reaches the same place through its own `fi-btn` colour states, so this is the same behaviour stated rather than a divergence.
 
+## What the visual pass caught, and the assertion that first missed it
+
+The joined bar shipped clipping every label it had room to show: "Team only" painted as "Team on..." with empty space beside it, and "Public" as "Publ...". No suite could see it. Presence passed, the track count passed, and axe passed, because the element and its geometry were both exactly where they should be.
+
+**The cause is that truncation belongs to ONE of the three layouts.** `columns(n)` gives every button a track it did not choose, so a long word has to be cut rather than overflow its neighbour. An inline row wraps instead. A joined bar is `w-fit` and sized BY its content, so `truncate` there cuts a label down to a width that was derived from the label.
+
+**The first fix and the first assertion were BOTH wrong, and the way they were wrong is already on this project's record.** The assertion read the BUTTON's scroll extent, and the button is not the element that overflows — the span inside it is. Worse, it carried a `+ 1` tolerance for sub-pixel noise, and the span was over by exactly one pixel, so the tolerance swallowed the whole defect. The measurement came back clean while the screenshot beside it showed the clipping. This is the geometry-assertion lesson a second time: a geometry check can be the WRONG geometry, and a tolerance can be the thing that hides the finding.
+
+The shipped assertion measures the span, with no tolerance, and was verified against the defect rather than against the fix: restoring truncation everywhere turns it red with two clipped spans, which are exactly the two the screenshot showed.
+
 ## Verification
 
 - Wire: `fixtures/nodes/toggle-buttons.json` and `fixtures/nodes/toggle-buttons-multiple.json`, both ADDITIONS with parity builders. No fixture was modified.
