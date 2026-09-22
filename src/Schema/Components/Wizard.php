@@ -132,6 +132,37 @@ final class Wizard extends Component
     }
 
     /**
+     * Suppresses the step strip, v5's own name and v5's own shape. The strip
+     * really is removed rather than concealed, and the panel's accessible name
+     * moves with it.
+     *
+     * THE PANEL KEEPS A NAME, which is the whole of this member's cost. Every
+     * panel is named by its own step button (`OrielWizard.vue`,
+     * `aria-labelledby="buttonId(step.id)"`) and that button lives inside the
+     * strip, so a bare removal would leave a dangling idref on every panel —
+     * the `aria-valid-attr-value`/`noId` class the ADR-0009 axe-incomplete gate
+     * exists to catch. v5 solves it by swapping the name source rather than by
+     * keeping the strip: `Wizard\Step.php:166` gates the reference on
+     * `! $wizard->isHeaderHidden()` and `:177-178` substitutes an `aria-label`
+     * from the step's own label. The renderer copies that, and needs one fewer
+     * branch than upstream because `Step::make()` already forbids an empty
+     * label, so there is always a word to fall back to.
+     *
+     * CORRECTS ADR-0083 D2, which re-sized this XS to XS-S on the reasoning
+     * that the correct shape "keeps the buttons and hides them visually". That
+     * remedy is wrong in both directions: v5 does not take it, and `sr-only`
+     * (this renderer's only visually-hidden idiom) leaves an element focusable,
+     * so a wizard whose author asked for no header would make a keyboard reader
+     * tab through one invisible button per step before reaching a field. The
+     * trap ADR-0083 named is real; the fix it prescribed is not. Re-sized back
+     * to XS at ADR-0090.
+     */
+    public function hiddenHeader(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('hiddenHeader', $condition, false);
+    }
+
+    /**
      * Opt in to reproducing the current step from the URL, the v5 name and the
      * v5 shape: the argument is the query-string parameter name and the value
      * written is the step's node key. Which step you are on is navigational
@@ -227,11 +258,14 @@ final class Wizard extends Component
      * nothing to label would be the inert control `resolveFooterAction()`
      * refuses by name a few lines below.
      *
-     * It is OPT IN, which is a divergence from v5 stated rather than hidden:
-     * v5's modal wizard always carries a cancel, because its slot is always
-     * filled in that context. Making Oriel's always-on changes every modal
-     * wizard already shipped, which is wider than the label setters this rode
-     * in as. FILED, with the measurement, at ADR-0087.
+     * THE CONTROL IS NO LONGER OPT IN, and this setter now only renames it.
+     * ADR-0087 shipped the cancel behind the word, a stated divergence from v5,
+     * and filed the flip for an election that wanted it. BREAKING, elected
+     * 2026-09-22 and recorded at ADR-0090: a modal wizard draws a first-step
+     * cancel whether or not anyone named it, and this setter shadows the
+     * default word rather than summoning the button. The default rides the
+     * always-emitted `translations` block below, which is why four frozen
+     * fixtures moved with the verdict.
      *
      * Outside a modal the word has no control to sit on and the renderer draws
      * nothing, which is the one inert case this setter allows: a page form's
@@ -261,6 +295,13 @@ final class Wizard extends Component
             'hasErrors' => $this->chrome('forms.step_has_errors'),
             'stepProgress' => $this->chrome('forms.wizard_step_progress'),
             'unavailable' => $this->chrome('forms.wizard_unavailable'),
+            // The cancel's default word. It rides here rather than beside
+            // `cancelLabel` because the control is drawn whether or not an
+            // author named it (ADR-0090), and a wizard outside a modal cannot
+            // know at serialization that nothing will draw it — the enclosure
+            // decides that, on the client. A page wizard therefore carries one
+            // word it never paints, which is the cost the flip was elected with.
+            'cancel' => $this->chrome('forms.wizard_cancel'),
         ];
 
         if ($this->nextAction !== []) {

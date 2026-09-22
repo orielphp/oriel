@@ -19,7 +19,8 @@
                     "previous": "Back",
                     "hasErrors": "Contains errors",
                     "stepProgress": "Step :current of :total",
-                    "unavailable": "That step could not be checked just now. Try again."
+                    "unavailable": "That step could not be checked just now. Try again.",
+                    "cancel": "Cancel"
                 },
                 "nextAction": {
                     "label": "Continue"

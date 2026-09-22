@@ -931,6 +931,21 @@ function fixtureBuilders(): array
             ->label('Onboarding progress')
             ->skippable()
             ->previousAction(fn (Action $action): Action => $action->label('Go back')->color('gray')),
+        // ADR-0090: the strip suppressed. The panel's accessible name moves to
+        // its own label on the client, which is a renderer concern; on the wire
+        // this is one flag.
+        'nodes/wizard-hidden-header.json' => fn (): Component => Wizard::make([
+            Step::make('Upload')
+                ->schema([
+                    Text::make('Choose the file to read.'),
+                ]),
+            Step::make('Map the columns')
+                ->schema([
+                    Text::make('Then say which column is which.'),
+                ]),
+        ])
+            ->label('Import the records')
+            ->hiddenHeader(),
         // ADR-0041 S1: steps() as the whole modal body. Exactly one wizard node
         // is the schema, which is what lets the renderer infer that the body owns
         // the footer.

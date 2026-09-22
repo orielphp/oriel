@@ -180,11 +180,49 @@ Wizard::make([
 
 The closure receives the default control and returns it modified, which is Filament's shape. Only `label()` and `color()` reach the renderer: these controls issue a validate-only request and move a local step index, so they never navigate and never submit, and an action carrying `url()` or `action()` is refused by name rather than quietly trimmed.
 
+## Hiding the step strip
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Wizard;
+use Oriel\Oriel\Schema\Components\Wizard\Step;
+
+Wizard::make([
+    Step::make('Upload')->schema([TextInput::make('file')->label('File')]),
+    Step::make('Map the columns')->schema([TextInput::make('mapping')->label('Mapping')]),
+])->hiddenHeader()
+```
+
+`hiddenHeader()` is Filament's name and Filament's behaviour: the progress markers are removed, not merely concealed. Back and Next still move, and the gate still gates. Reach for it when the surrounding page already tells the reader where they are, so a second progress display would be noise.
+
+The per-step error markers live in the strip, so they go with it. A step that fails validation still reveals itself, because the reveal navigates to the erroring step rather than pointing at a marker, but a reader scanning for which step is unhappy has nothing to scan.
+
+## The wizard's own words
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Wizard;
+use Oriel\Oriel\Schema\Components\Wizard\Step;
+
+Wizard::make([
+    Step::make('Team')->schema([TextInput::make('project')->label('Team name')]),
+    Step::make('Confirm')->schema([TextInput::make('reply_to')->label('Reply-to address')]),
+])
+    ->submitLabel('Create the team')
+    ->cancelLabel('Not now')
+```
+
+`submitLabel()` names the last step's primary control. The enclosing form's `Form::submitLabel()`, or a modal's `modalSubmitActionLabel()`, still reaches that button when the wizard sets nothing, so this is a shadow rather than a replacement, and the narrower scope wins.
+
+`cancelLabel()` names the first step's dismiss control. That control is drawn in a modal whether or not you name it, which is Filament's behaviour, and this setter only changes its word. Outside a modal nothing is drawn, because a page form's way out is the page you routed away to rather than a button a wizard can invent.
+
 ## Accessibility
 
 The progress list is an ordered list of buttons, and the current step carries `aria-current="step"`. It is deliberately not a tab list: tab lists are freely navigable, and a gated wizard's forward markers are disabled, so arrow-key roving focus would advertise navigation the widget refuses. Each step's panel is a group named by its own step button. Every step's position is announced ("Step 2 of 3"), because the number in the marker is decorative.
 
-Oriel diverges from Filament v5 here on purpose. v5 puts `role="tabpanel"` on each step's panel while nothing anywhere carries `role="tab"` and no tab list exists, which is an invalid ARIA relationship rather than a pattern.
+This was recorded here as a deliberate divergence from Filament v5 for as long as the page has existed, on the claim that v5 puts `role="tabpanel"` on a panel with no tab and no tab list anywhere. That claim is false, measured at v5.8.4 and at v5.8.2 alike. Filament's own step panel is `role="group"` named by `aria-labelledby` (`schemas/src/Components/Wizard/Step.php:177,180`), with a source comment making the same argument this paragraph used to make against it. The two frameworks agree, and `role="tabpanel"` really does appear in Filament at `schemas/src/Components/Tabs/Tab.php:165`, where there is a real tab list to own it. Corrected 2026-09-22 (ADR-0090).
+
+When the step strip is hidden, each panel's name moves onto the panel itself. The button that otherwise names it lives inside the strip, so a bare removal would leave the panel pointing at an element that is no longer there, which is a defect assistive technology sees and a presence check does not. Filament solves it the same way, at `Wizard/Step.php:166,177-178`.
 
 Design rationale: [ADR-0041 Wizard and multi-step actions](../adr/0041-wizard-and-multi-step-actions.md), and [ADR-0032 Layout completion](../adr/0032-layout-completion.md) for the hidden-error contract this extends.
 
