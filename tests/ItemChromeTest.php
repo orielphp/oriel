@@ -143,3 +143,37 @@ it('leaves an untuned field byte identical, so every default above is genuinely 
         ->and(array_keys(chromeBuilder()->toNode()['props']))
         ->toBe(['name', 'addActionLabel', 'translations']);
 });
+
+/**
+ * ADR-0094, closing two of the Builder row's named members. Both are BUILDER
+ * ONLY, deliberately, and the asymmetry is v5's rather than a shortcut: on a
+ * Builder `$hasBlockLabels` initialises TRUE (`forms/src/Components/Builder.php:59`
+ * at v5.8.4) and a Block always has a label, so `blockNumbers()` draws by
+ * default; on a Repeater the number renders only inside `if (filled($itemLabel))`
+ * (`Repeater.php:1685,1693`) and `itemLabel` initialises to null, so v5's
+ * `itemNumbers()` is INERT until an unrelated setter is called. The parity row's
+ * claim that blockNumbers() "carr[ies] the same inert-gating defect as
+ * itemNumbers()" is therefore false, and is corrected rather than inherited.
+ */
+describe('the block heading pair', function (): void {
+    it('omits both at their v5 defaults, so an untuned builder stays byte identical', function (): void {
+        $props = chromeBuilder()->blockLabels()->blockNumbers()->toNode()['props'];
+
+        expect($props)->not->toHaveKey('blockLabels')
+            ->and($props)->not->toHaveKey('blockNumbers');
+    });
+
+    it('emits the false case of each, which is the only new one', function (): void {
+        expect(chromeBuilder()->blockLabels(false)->toNode()['props']['blockLabels'])->toBeFalse()
+            ->and(chromeBuilder()->blockNumbers(false)->toNode()['props']['blockNumbers'])->toBeFalse();
+    });
+
+    // The Repeater deliberately gets neither, which is what stops this looking
+    // like an oversight later.
+    it('puts neither on the repeater, because v5 gates its equivalent on a setter Oriel has not got', function (): void {
+        expect(method_exists(Repeater::class, 'blockLabels'))->toBeFalse()
+            ->and(method_exists(Repeater::class, 'blockNumbers'))->toBeFalse()
+            ->and(method_exists(Builder::class, 'blockLabels'))->toBeTrue()
+            ->and(method_exists(Builder::class, 'blockNumbers'))->toBeTrue();
+    });
+});
