@@ -241,7 +241,7 @@ Plugins register after Oriel's own, so one of yours can replace a built-in rathe
 
 ## Refreshing on a timer
 
-`pollingInterval()` declares how often a widget's data should be re-read. It takes a duration string, and milliseconds are the unit on the wire.
+`pollingInterval()` declares how often a node's data should be re-read. It takes a duration string, and milliseconds are the unit on the wire. It is not a widget-only setter: a `Stat`, a `Chart` and a `Table` all carry the same one.
 
 ```php
 use Oriel\Oriel\Schema\Components\Stat;
@@ -251,6 +251,29 @@ Stat::make('Open tasks', 6)
 ```
 
 Polling is **off** unless you ask for it, and an interval under one second is refused.
+
+### Polling a table
+
+A table takes the same setter, and rows are what it re-reads:
+
+```php
+use App\Models\Task;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('tasks')
+    ->query(Task::query())
+    ->columns([TextColumn::make('title')->label('Title')])
+    ->pollingInterval('15s')
+```
+
+The same region rule applies, for the same reason: put the table in a region or the page refuses to serialize. Two extra things are true of a table and not of a widget.
+
+A poll **stops while the reader is reordering**, because rows moving under a drag would be worse than stale rows. It resumes when the reorder mode does.
+
+And a polling table keeps its own state. Sorting, filtering, searching and paging all navigate, and the poll reloads the same region those visits address, so a tick never argues with a reader's sort.
+
+Filament spells this setter `poll()` on a table. Oriel keeps one name for one capability across all three nodes rather than shipping a second spelling.
 
 ### A poll refreshes a region
 

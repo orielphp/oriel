@@ -75,7 +75,7 @@ So if a region does work that can plausibly fail, prefer the load trigger.
 
 ## Polling a deferred region
 
-A deferred region composes with [widget polling](20-widgets.md) with nothing to configure. The lifecycle is: the region is deferred, its content arrives, and only then do the timers its widgets declared begin, because until then those widgets do not exist. Every stop condition is inherited unchanged.
+A deferred region composes with [polling](20-widgets.md) with nothing to configure. The lifecycle is: the region is deferred, its content arrives, and only then do the timers its nodes declared begin, because until then those nodes do not exist. Every stop condition is inherited unchanged. A `Table` takes the same setter a widget does, so a deferred region holding a live table is the two features composed rather than a third one.
 
 ```php
 use Oriel\Oriel\Schema\Components\Stat;
@@ -90,6 +90,8 @@ Stat::make('Open tasks', 12)->pollingInterval('30s');
 **A reactive form inside a region** works, and re-evaluates against its own region rather than the page. This required a fix in both halves of the framework and was previously broken for eager regions too, so if you are upgrading and had avoided putting reactive forms in regions, you no longer need to.
 
 **A form that saves without navigating** behaves identically inside a deferred region. It posts its own body to its own endpoint and consults no region at all.
+
+**Deferring one table rather than a region** is not built. Filament has a table-level `deferLoading()` that skips the query on the first request and runs it on a second, with no region involved. Oriel's unit of deferral is the region, so the way to defer a table today is to put it in one, and that is a deliberate difference rather than an omission: a region is addressable on its own and a table inside a page's envelope is not.
 
 ## Filament parity
 

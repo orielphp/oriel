@@ -65,6 +65,23 @@ There is a third method you will not need often. `getKeyFromRecordUsing()` repla
 
 That split matters more than it looks. Oriel opens a new group when the KEY changes, never when the rendered title changes. Filament v5 compares titles, and keys its fold state on them too, so two neighbouring groups that happen to render the same text merge under a single heading and fold together. A title closure is under no obligation to produce a different string for every group, so that is reachable rather than theoretical. Here two same-titled neighbours render two headings, which looks redundant and is honest.
 
+## Grouping a date column by its day
+
+A datetime column groups every distinct timestamp on its own unless you say otherwise. `date()` folds it to the day:
+
+```php
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Table\Group;
+
+Table::make('posts')
+    ->groups([Group::make('published_at')->label('Published')->date('l j F Y')])
+    ->defaultGroup('published_at')
+```
+
+The group's key becomes the ISO day, so two rows an hour apart share a heading. The argument is the heading's format, in the same PHP date tokens `displayFormat()` takes on a date field, and it is optional: `date()` on its own leaves the heading reading as the ISO day the key already is.
+
+Filament formats this heading through a table-level default date format. Oriel has no such setting, so the format rides the group that uses it rather than being invented for one member.
+
 ## Ordering
 
 Grouping states an order, and it states the first one. The reader's own sort still applies, inside each group rather than across the table, which is the only reading under which a group's rows stay together. Filament v5 does the same.

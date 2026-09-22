@@ -373,6 +373,31 @@ Notice the guard. A schema filter's closure runs on EVERY request, including whe
 
 Two things are refused at construction rather than silently ignored. `schema()` works only on `Filter`, because a select or a ternary applies itself by reading its own state keys, so replacing its control would leave its query looking for keys your schema never supplies. And `default()` cannot sit beside `schema()`, because the fields carry their own defaults and a filter level one would have nothing to apply to.
 
+### Compound fields in a filter form
+
+A `Repeater`, a `Builder` and a `KeyValue` all work in a filter schema, and each reaches your closure in its own shape rather than flattened:
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Components\Fields\KeyValue;
+use Oriel\Oriel\Schema\Filters\Filter;
+
+Filter::make('metadata')
+    ->label('Metadata')
+    ->schema([KeyValue::make('pairs')->keyLabel('Key')->valueLabel('Value')])
+    ->query(function (Builder $query, array $data): Builder {
+        foreach ($data['pairs'] ?? [] as $key => $value) {
+            $query = $query->whereJsonContains('meta->'.$key, $value);
+        }
+
+        return $query;
+    })
+```
+
+`$data['pairs']` is the map the reader typed, keys and all. A repeater's slice is its list of row objects, and a builder's is its list of typed blocks. Each field validates its own slice and refuses a shape it does not recognise, which means an unexpected value drops the filter rather than reaching your closure half-formed.
+
+One shape is deliberately not walked: a compound field nested inside another compound field. A row's values are scalars or lists of scalars, the same rule the rest of the filter state follows, and anything deeper is refused.
+
 ## Where the filters render
 
 By default the filter form lives in a popover behind the toolbar's filter button. `filtersLayout()` moves it, over the same vocabulary Filament uses.
@@ -507,6 +532,26 @@ Table::make('users')
     ->deferFilters(false)
 ```
 
+### Renaming the buttons
+
+`filtersApplyAction()` and `filtersRemoveAllAction()` each hand you the word they would otherwise use and take the replacement back:
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+Table::make('users')
+    ->query(User::query())
+    ->columns([TextColumn::make('name')->label('Name')])
+    ->filters([SelectFilter::make('role')->options(['admin' => 'Admin'])])
+    ->filtersApplyAction(fn (string $default): string => 'Save filters to table')
+    ->filtersRemoveAllAction(fn (string $default): string => 'Start over')
+```
+
+A replaced word takes the place of the localized one rather than sitting beside it, so nothing else on the table has to know you changed it. Clearing still clears filters only and leaves a running search alone, whatever you call the control.
+
 ## Seeing and removing active filters
 
 The toolbar keeps the search box on the left and gathers the filter controls into a group on the right. That group is where column and bulk controls will join the filter button later, so the layout already reserves their place.
@@ -514,6 +559,31 @@ The toolbar keeps the search box on the left and gathers the filter controls int
 When a filter is active the table shows a row of chips just below the toolbar, reading as the filter label followed by the option you chose, for example Role: Admin. A multiple select shows one chip per chosen value, whose remove narrows the filter to the remaining values, a ternary chip shows its true or false label, and a base filter's chip is its label alone. Each chip carries a remove control, and the row offers a clear all that removes every filter at once. Chip removal applies immediately even while the panel defers, because removing one filter is a complete intent of its own. The search term is not a chip. It stays in the search box, which is its own place to change or clear it, so clearing the chips leaves a running search untouched. Removing one chip or clearing them all returns the table to the first page, the rule every narrowing change follows.
 
 The chips are for seeing and removing filters, not for setting them. You still choose a filter in the panel behind the filter button, and the panel's reset clears the search and every filter together, which is also what the no results state offers when nothing matches.
+
+`hiddenFilterIndicators()` removes the chip row entirely, for a table whose surrounding page already says what is applied. The filter button keeps its active count, so the reader is never left with no sign that a filter is on.
+
+### Renaming the filter button
+
+`filtersTriggerAction()` hands you the trigger's resolved label and icon and takes back whichever you changed:
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Configurations\FiltersTrigger;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+Table::make('users')
+    ->query(User::query())
+    ->columns([TextColumn::make('name')->label('Name')])
+    ->filters([SelectFilter::make('role')->options(['admin' => 'Admin'])])
+    ->filtersTriggerAction(fn (FiltersTrigger $trigger): FiltersTrigger => $trigger
+        ->label('Narrow this down')
+        ->icon('funnel'))
+    ->hiddenFilterIndicators()
+```
+
+The label is the trigger's accessible name and its tooltip, so renaming it renames what a screen reader announces. The icon is a name from the renderer's curated registry. The trigger carries a label and an icon and nothing else, so a closure returning anything but the trigger it was given is refused rather than partly honoured.
 
 ## Keeping a selection when the query changes
 

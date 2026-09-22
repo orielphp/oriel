@@ -162,6 +162,29 @@ Step::make('Project')
 
 A step's label is required. It names the step in the progress list and it derives the step's key, which is what the URL persists and what the renderer activates by. Set `key()` yourself when you want a stable identity that survives a reworded label.
 
+## Icon-only step markers
+
+`hiddenLabel()` takes a step's word out of the picture and leaves it in the marker's accessible name, which is what makes an icon-only stepper readable rather than merely compact.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Wizard;
+use Oriel\Oriel\Schema\Components\Wizard\Step;
+
+Wizard::make([
+    Step::make('Build')
+        ->icon('circle-check')
+        ->hiddenLabel()
+        ->schema([TextInput::make('artifact')->label('Artifact')]),
+    Step::make('Publish')
+        ->schema([TextInput::make('channel')->label('Channel')]),
+])
+```
+
+The word is still there: it stays in the step button's text for a screen reader, and the step's panel still names itself through that button. Hiding it removes the pixels, never the name, so a keyboard or screen-reader user reaches the same stepper a sighted reader does. Give a hidden-label step an `icon()`, or its marker falls back to its position number and the strip reads as a row of numbers.
+
+A tab and a tabs container both refuse this flag, and deliberately: there the label really is the only thing naming the control, and Filament's own equivalent does nothing on either.
+
 ## Renaming Back and Next
 
 ```php

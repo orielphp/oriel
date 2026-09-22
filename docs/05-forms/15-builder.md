@@ -155,14 +155,20 @@ Builder::make('sections')
     ->cloneable()
     ->truncateBlockLabel(false)
     ->blockHeaders(false)
+    ->blockLabels(false)
+    ->blockNumbers(false)
     ->addActionAlignment('end')
 ```
 
-The last three are the block chrome, and they are the same three the repeater page documents under [the controls](14-repeater.md#where-the-add-button-sits), with Filament's own naming difference preserved: a Repeater says `truncateItemLabel()` and `itemHeaders()`, a Builder says `truncateBlockLabel()` and `blockHeaders()`. `blockHeaders(false)` carries the same refusal: it will not combine with `reorderable()`, `collapsible()` or `cloneable()`, because those controls are drawn in the header and nowhere else.
+`truncateBlockLabel()`, `blockHeaders()` and `addActionAlignment()` are the shared block chrome, the same three the repeater page documents under [the controls](14-repeater.md#where-the-add-button-sits), with Filament's own naming difference preserved: a Repeater says `truncateItemLabel()` and `itemHeaders()`, a Builder says `truncateBlockLabel()` and `blockHeaders()`. `blockHeaders(false)` carries the same refusal: it will not combine with `reorderable()`, `collapsible()` or `cloneable()`, because those controls are drawn in the header and nowhere else.
+
+`blockLabels()` and `blockNumbers()` are the Builder's own, and they are about the WORDS rather than the row. `blockHeaders(false)` removes the header outright and takes every control in it; `blockLabels(false)` keeps the row and its controls and removes only the heading. `blockNumbers(false)` keeps the heading and drops the position from it. The two nest the way Filament nests them: the number lives inside the heading, so turning labels off takes the number with it whatever `blockNumbers()` says.
+
+Numbering is on by default, as Filament's is. Turning it off is safe for a reader who needs to name a block, because the position is in the accessible name of every per-block control already — "Reorder block 2", "Collapse block 2", and so on.
 
 ## Not shipped yet
 
-`blockNumbers()` has no Oriel equivalent: Oriel numbers every block unconditionally, the same departure the repeater page records for `itemNumbers()`, rather than leaving unlabelled blocks the reader cannot refer to. `addBetweenAction()`, inserting a block between two existing ones rather than only at the end, is absent: Filament draws that button by default on a Builder, so this is a gap rather than a decision. `preview()` and `blockPreviews()`, rendering a read-only preview of a block's content instead of its form, are absent. And `defaultItems()`, which the Repeater has, is deliberately not here at all: there is no answer to which type a default block would be, so a `Builder` always starts empty and the reader picks the first type themselves.
+`addBetweenAction()`, inserting a block between two existing ones rather than only at the end, is absent: Filament draws that button by default on a Builder, so this is a gap rather than a decision. `preview()` and `blockPreviews()`, rendering a read-only preview of a block's content instead of its form, are absent. And `defaultItems()`, which the Repeater has, is deliberately not here at all: there is no answer to which type a default block would be, so a `Builder` always starts empty and the reader picks the first type themselves.
 
 ## Where this differs from Filament
 

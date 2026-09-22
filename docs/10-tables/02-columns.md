@@ -291,11 +291,12 @@ The swatch always has a ring. Filament draws none, which means a white swatch is
 
 ## Editable columns
 
-Three column types let a reader change a value without leaving the table: `ToggleColumn`, `SelectColumn`, and `TextInputColumn`. All three follow Filament's names.
+Four column types let a reader change a value without leaving the table: `ToggleColumn`, `CheckboxColumn`, `SelectColumn`, and `TextInputColumn`. All four follow Filament's names.
 
 A column of an editable type is **read-only until you give it an endpoint**. `updateStateUsing()` is the only way to make one writable, and a column without it renders an inert control rather than a live one. This is deliberate: the type alone is never a grant of write access.
 
 ```php
+use Oriel\Oriel\Schema\Columns\CheckboxColumn;
 use Oriel\Oriel\Schema\Columns\SelectColumn;
 use Oriel\Oriel\Schema\Columns\TextInputColumn;
 use Oriel\Oriel\Schema\Columns\ToggleColumn;
@@ -303,6 +304,10 @@ use Oriel\Oriel\Schema\Columns\ToggleColumn;
 ToggleColumn::make('is_featured')
     ->label('Featured')
     ->updateStateUsing('/projects/{key}/cell', 'patch');
+
+CheckboxColumn::make('done')
+    ->label('Done')
+    ->updateStateUsing('/tasks/{key}/cell', 'patch');
 
 SelectColumn::make('status')
     ->options(['planned' => 'Planned', 'active' => 'Active', 'done' => 'Done'])
@@ -316,6 +321,25 @@ TextInputColumn::make('code')
     ->updateStateUsing('/projects/{key}/cell', 'patch')
     ->rules(['nullable', 'string', 'max:8']);
 ```
+
+### Choosing between a toggle and a checkbox
+
+`ToggleColumn` and `CheckboxColumn` are the same capability: the same endpoint, the same instant commit, the same validation, the same disabled state. What differs is what the control announces, and that is the whole reason to choose.
+
+A toggle is a **setting**: a screen reader hears `switch`, and Enter flips it. A checkbox is a **selection**: a screen reader hears `checkbox`, and Enter does nothing, which is what a keyboard user expects there. Pick the one that matches the question the column asks. "Featured" is a setting; "Done" is a selection.
+
+Neither control is a native `<input>` — both are ARIA-emulating buttons — so neither takes part in an enclosing form submission until you name it:
+
+```php
+use Oriel\Oriel\Schema\Columns\CheckboxColumn;
+
+CheckboxColumn::make('done')
+    ->label('Done')
+    ->name('done')
+    ->updateStateUsing('/tasks/{key}/cell', 'patch');
+```
+
+`name()` renders a hidden native input beside the control, but **only when the cell actually sits inside a `<form>`**, which is the underlying primitive's own rule: a control with nowhere to post has nothing to contribute. It changes nothing about how an edit commits; the commit is still the POST below.
 
 `updateStateUsing()` carries Filament's method name with a different meaning. Filament passes it a closure that runs against a live Livewire component; Oriel has no such component, so the equivalent of "how this state gets updated" is an addressable endpoint. It is the same transform `Action::action()` already makes, one level down. The url may carry `{key}`, substituted per row, though the record key travels in the request body regardless.
 
