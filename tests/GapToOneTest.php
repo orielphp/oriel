@@ -210,11 +210,22 @@ it('states a gap total that agrees with the inventory', function (): void {
  * refuse-candidate grounds out in full before it could vote on them. ADR-0082
  * lowered it again the next day, 56 to 47, by a different route: it did not
  * rewrite those nine cells, it CLOSED the rows they belonged to, so they left
- * the map with their truncation. That is the ceiling working as intended
- * either way -- the number can only fall. That is the
+ * the map with their truncation. ADR-0094 lowered it a third time, 47 to 23, by
+ * the third route: it re-derived five cluster-Q cells at source and wrote them
+ * out in full, plus the one carried member's cell, which is what the ceiling was
+ * always for. That is the ceiling
+ * working as intended in all three ways -- the number can only fall. That is the
  * clearest evidence the ceiling was worth keeping as a number rather than a ban:
  * two of those ten grounds turned out to be FALSE, and neither could be seen
  * while the sentence stating it stopped at an ellipsis.
+ *
+ * AND THE INSTRUMENT IT GUARDS HAS NO GENERATOR, which ADR-0094 D0 establishes
+ * with three searches and their controls. The docblock above says "the map's own
+ * generator truncated its cells", and the truncation is real while the generator
+ * is not: the map is hand-maintained, the text was cut by a session's own output
+ * once in 2026-09-15, and the only repair available is the one this ceiling
+ * describes. Three sessions have now opened this map on a truncated cell and
+ * re-derived its ground from nothing.
  *
  * The first assertion is the one that would have caught that. The second BOUNDS
  * the truncation rather than forbidding it, because forbidding it outright would
@@ -240,7 +251,7 @@ it('does not truncate more of itself than it already has', function (): void {
     $truncated = preg_match_all('/…\s*\|?\s*$/mu', $raw);
 
     expect($truncated)->toBeLessThanOrEqual(
-        47,
-        'docs/gap-to-one.md has MORE truncated cells than the 47 recorded on 2026-09-18. A cell that ends mid-sentence states no ground, and the map\'s fifth column is titled "What the size rests on".',
+        23,
+        'docs/gap-to-one.md has MORE truncated cells than the 23 recorded on 2026-09-22. A cell that ends mid-sentence states no ground, and the map\'s fifth column is titled "What the size rests on".',
     );
 });

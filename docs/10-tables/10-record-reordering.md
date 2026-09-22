@@ -139,6 +139,22 @@ Filament passes an `Action` to its equivalent closure, and Oriel deliberately do
 
 The mode itself lives in the URL, so it survives the back button and can be shared.
 
+## Reordering a pivot
+
+On a relation manager over a `belongsToMany`, the sequence column usually belongs to the PIVOT rather than to the related model. Declare it with `withPivot()` and name it as you would any other:
+
+```php
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('collaborators')
+    ->reorderable('position')
+    ->reorderUsing('/projects/1/collaborators/reorder', 'patch')
+```
+
+A relation manager wires the pivot facts for you, so nothing else changes: the same two calls, the same boundary, the same handler. The write lands on the pivot row rather than on the related record, and rows belonging to another parent are never touched, because the scope query IS the relation.
+
+The column has to be in `withPivot()`. Without it the sequence is not selected, not hydrated onto the pivot, and not a pivot column as far as the table is concerned, so the write would address the related model's table instead.
+
 ## Differences from Filament v5
 
 Oriel diverges in five places, each deliberate.

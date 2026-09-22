@@ -76,13 +76,31 @@ It is drawn, empty, and disabled.
 
 Filament hides it instead, and then has to mark it as dehydrated-when-hidden so the column still reaches the server. Oriel has no such pairing: a hidden field leaves the schema entirely, and a field that is not in the schema is not in the submitted body. On an edit screen that would let a reader clear the kind and have the old record id survive in the database. A disabled control posts its key and says plainly that it is waiting for the selector above it.
 
+## Drawing the kind as a row of buttons
+
+With a short list of kinds, a segmented control reads better than a dropdown:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\MorphToSelect;
+use Oriel\Oriel\Schema\Components\Fields\MorphToSelect\Type;
+
+MorphToSelect::make('assignable')
+    ->label('Assigned to')
+    ->typeSelectToggleButtons()
+    ->types([
+        Type::make(User::class)->alias('user')->label('Person')->options([1 => 'Ada Lovelace']),
+        Type::make(Team::class)->alias('team')->label('Team')->options([1 => 'Platform']),
+    ])
+```
+
+Only the KIND half changes. The record selector below it stays a select, because the records behind a kind are unbounded where the kinds themselves are a short list you wrote. `searchable()` still reaches the record selector and is not forwarded to the buttons, which have nothing to search.
+
 ## What is not here
 
 The records are embedded on the wire, so there is no search endpoint behind the second selector and no request is made to fill it. Use it where each type has a readable number of records. Async options for the record selector are not built.
 
 `preload()`, `native()`, `allowHtml()` and Filament's separate searching message are absent. The first would throw from inside a guard about relationships, which this field does not use; the second is derived on the client here rather than set by a flag; the third is the standing refusal on author markup; and the fourth has no Oriel equivalent.
 
-Rendering the kind selector as a row of buttons rather than a dropdown, which Filament offers, is not built.
 
 Design rationale: [ADR-0092 The polymorphic picker](../adr/0092-the-polymorphic-picker.md), [ADR-0048 Field conditionality and reactive state](../adr/0048-field-conditionality-and-reactive-state.md), and [ADR-0031 Select breadth](../adr/0031-select-breadth.md).
 
