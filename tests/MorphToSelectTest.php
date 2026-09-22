@@ -132,3 +132,34 @@ it('refuses a nameless relationship and a model class that does not exist', func
     expect(fn () => Type::make('App\\Nope')->resolvedAlias())->toThrow(InvalidArgumentException::class, 'does not exist');
     expect(fn () => Type::make('')->resolvedAlias())->toThrow(InvalidArgumentException::class, 'does not exist');
 });
+
+// ADR-0094. v5 swaps ONLY the type half and leaves the key select alone
+// (`forms/src/Components/MorphToSelect.php:85-99` at v5.8.4), so the assertions
+// that matter are the swap, the untouched sibling, and the one call the toggle
+// branch does NOT inherit.
+it('draws the type half as toggle buttons when asked, and leaves the key half a select', function () {
+    $children = morphForm(morphField()->typeSelectToggleButtons())['children'][0]['children'];
+    $asSelect = morphForm(morphField())['children'][0]['children'];
+
+    expect($children[0]['type'])->toBe('toggle-buttons')
+        // The candidates are the same list under either drawing, which is what
+        // makes this a presentation flag rather than a second type vocabulary.
+        ->and($children[0]['props']['options'])->toBe($asSelect[0]['props']['options'])
+        ->and($children[0]['props']['inline'])->toBeTrue()
+        ->and($children[0]['props']['hiddenLabel'])->toBeTrue()
+        ->and($children[1]['type'])->toBe('select');
+});
+
+it('keeps the type half a select by default and when the flag is turned back off', function () {
+    expect(morphForm(morphField())['children'][0]['children'][0]['type'])->toBe('select')
+        ->and(morphForm(morphField()->typeSelectToggleButtons(false))['children'][0]['children'][0]['type'])->toBe('select');
+});
+
+// searchable() reaches the key selector, which can hold an unbounded list, and
+// never the toggle bar, which cannot be searched in either framework.
+it('does not forward searchable to the toggle bar', function () {
+    $children = morphForm(morphField()->searchable()->typeSelectToggleButtons())['children'][0]['children'];
+
+    expect($children[0]['props'])->not->toHaveKey('searchable')
+        ->and($children[1]['props']['searchable'])->toBeTrue();
+});

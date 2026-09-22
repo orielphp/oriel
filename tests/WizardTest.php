@@ -167,9 +167,23 @@ it('requires a step label, because it is both the name and the key', function ()
     expect(fn () => Step::make(''))->toThrow(InvalidArgumentException::class, 'non-empty label');
 });
 
-it('refuses hiddenLabel on a step', function () {
-    expect(fn () => Step::make('Details')->hiddenLabel())
-        ->toThrow(InvalidArgumentException::class, 'no renderer support');
+// ADR-0094. The refusal this replaces read hiddenLabel() as DROPPING the
+// step's accessible name, and v5 does not mean that: `Wizard.php:484` at
+// v5.8.4 keeps the label text in the button and adds `fi-sr-only` to its span,
+// so the name survives and only the pixels go. The flag rides the shared
+// concern, so the positive control beside it is the omission.
+it('hides a step label visually only when asked, and omits the flag otherwise', function () {
+    $hidden = Step::make('Details')->hiddenLabel()->toNode()['props'];
+    $shown = Step::make('Details')->toNode()['props'];
+
+    expect($hidden['hiddenLabel'])->toBeTrue()
+        ->and($hidden['label'])->toBe('Details')
+        ->and($shown)->not->toHaveKey('hiddenLabel');
+});
+
+it('turns a step label back on without emitting a false', function () {
+    expect(Step::make('Details')->hiddenLabel(false)->toNode()['props'])
+        ->not->toHaveKey('hiddenLabel');
 });
 
 it('carries a step decoration set and its own column grid', function () {
