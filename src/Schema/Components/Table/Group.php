@@ -11,6 +11,7 @@ use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Concerns\Display\HasDisplayLabel;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
+use Oriel\Oriel\Schema\Support\DateDisplayFormat;
 
 /**
  * One way a table may be grouped (ADR-0058), following Filament v5's
@@ -49,10 +50,15 @@ use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
  *    group selection, neither of which ships here. Filed with the features that
  *    would read them rather than declared inert, which is the trap the doctrine's
  *    inert-control rule names.
- *  - `date()`. Filed: the key half is two lines, but the TITLE half needs a
- *    display-format decision (which format, whose locale, which translation key)
- *    that no other Oriel surface has made yet, and inventing one here to serve
- *    sugar would settle it in the wrong record.
+ *  - HALF of `date()`. SHIPPED 2026-09-22 (ADR-0094), and the filing it
+ *    replaces was wrong about the blocker: it said the title half "needs a
+ *    display-format decision no other Oriel surface has made", and ADR-0066 D2
+ *    had already made and shipped one. What ships is v5's two LIVE branches —
+ *    the key folds to a day (`Grouping/Group.php:233` at v5.8.4) and the title
+ *    formats (`:317`). Its other two, `groupByRaw("date(col)")` at `:343` and
+ *    `whereDate()` at `:422`, serve per-group aggregates and a group scope
+ *    respectively, so they are filed WITH those two members of this row rather
+ *    than written inert here.
  *  - `getDescriptionUsing()`, which v5 marks `@deprecated` in favour of
  *    `getDescriptionFromRecordUsing()`. A deprecated alias is not parity.
  */
@@ -66,6 +72,11 @@ final class Group
     private bool $collapsible = false;
 
     private bool $titlePrefixedWithLabel = true;
+
+    /** Null when this is an ordinary group; a display format string when date(). */
+    private ?string $dateFormat = null;
+
+    private bool $isDate = false;
 
     private ?Closure $getTitleFromRecordUsing = null;
 
@@ -103,6 +114,41 @@ final class Group
     public function collapsible(bool $condition = true): static
     {
         $this->collapsible = $condition;
+
+        return $this;
+    }
+
+    /**
+     * Groups a date or datetime column BY ITS DAY (ADR-0094), following v5's
+     * name and v5's semantics: two rows an hour apart on the same date are one
+     * group where a plain column group would be two.
+     *
+     * WIDER THAN v5's SIGNATURE BY ONE ARGUMENT, and the argument is what v5
+     * reaches for elsewhere. v5's `date(bool)` formats the header through the
+     * TABLE's `getDefaultDateDisplayFormat()` (`Grouping/Group.php:323`), a
+     * table-level setting Oriel does not have; rather than invent one to serve
+     * one member, the format rides the group that uses it. Its vocabulary is
+     * the package's only date display vocabulary, not a second one.
+     *
+     * The default is the ISO day the key already is, so `date()` with no
+     * argument reads exactly as the key does and an author who wants words asks
+     * for them.
+     */
+    public function date(string|bool $format = true): static
+    {
+        if ($format === false) {
+            $this->isDate = false;
+            $this->dateFormat = null;
+
+            return $this;
+        }
+
+        if (is_string($format)) {
+            DateDisplayFormat::guard($format);
+            $this->dateFormat = $format;
+        }
+
+        $this->isDate = true;
 
         return $this;
     }
@@ -184,7 +230,22 @@ final class Group
             return '';
         }
 
-        return is_scalar($value) ? (string) $value : '';
+        if (! is_scalar($value)) {
+            return '';
+        }
+
+        // The DAY is the identity under date(), which is what makes two rows an
+        // hour apart one group. A value the date parser cannot read keeps its
+        // own string rather than becoming a silent empty group.
+        return $this->isDate ? (self::asDay((string) $value) ?? (string) $value) : (string) $value;
+    }
+
+    /** The Y-m-d day of a stored date or datetime, or null when it is neither. */
+    private static function asDay(string $value): ?string
+    {
+        $timestamp = strtotime($value);
+
+        return $timestamp === false ? null : date('Y-m-d', $timestamp);
     }
 
     /**
@@ -197,7 +258,7 @@ final class Group
     {
         $title = $this->getTitleFromRecordUsing !== null
             ? $this->evaluate($this->getTitleFromRecordUsing, ['record' => $record, 'key' => $key])
-            : $key;
+            : $this->defaultTitle($key);
 
         $title = is_scalar($title) ? (string) $title : '';
 
@@ -208,6 +269,22 @@ final class Group
         return $this->titlePrefixedWithLabel
             ? sprintf('%s: %s', $this->getLabel(), $title)
             : $title;
+    }
+
+    /**
+     * The title a group carries when no closure named one: the key itself,
+     * formatted when `date()` asked for a format. An author's own closure wins
+     * outright, as it does for every other group.
+     */
+    private function defaultTitle(string $key): string
+    {
+        if (! $this->isDate || $this->dateFormat === null || $key === '') {
+            return $key;
+        }
+
+        $timestamp = strtotime($key);
+
+        return $timestamp === false ? $key : date($this->dateFormat, $timestamp);
     }
 
     /**

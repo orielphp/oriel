@@ -52,6 +52,7 @@ beforeEach(function () {
         $table->string('status');
         $table->string('name');
         $table->foreignId('owner_id')->nullable();
+        $table->dateTime('published_at')->nullable();
     });
 
     GroupOwner::insert([
@@ -62,11 +63,13 @@ beforeEach(function () {
     // Deliberately interleaved by id, so a grouped render can only be contiguous
     // if the group clause actually reached the database.
     GroupedRow::insert([
-        ['id' => 1, 'status' => 'active', 'name' => 'One', 'owner_id' => 1],
-        ['id' => 2, 'status' => 'archived', 'name' => 'Two', 'owner_id' => 2],
-        ['id' => 3, 'status' => 'active', 'name' => 'Three', 'owner_id' => null],
-        ['id' => 4, 'status' => 'archived', 'name' => 'Four', 'owner_id' => 1],
-        ['id' => 5, 'status' => 'active', 'name' => 'Five', 'owner_id' => 2],
+        // Two rows share a DAY and differ by the hour, which is the only shape
+        // that can tell a date() group from a plain column group.
+        ['id' => 1, 'status' => 'active', 'name' => 'One', 'owner_id' => 1, 'published_at' => '2026-03-04 09:15:00'],
+        ['id' => 2, 'status' => 'archived', 'name' => 'Two', 'owner_id' => 2, 'published_at' => '2026-03-04 17:40:00'],
+        ['id' => 3, 'status' => 'active', 'name' => 'Three', 'owner_id' => null, 'published_at' => '2026-03-05 08:00:00'],
+        ['id' => 4, 'status' => 'archived', 'name' => 'Four', 'owner_id' => 1, 'published_at' => null],
+        ['id' => 5, 'status' => 'active', 'name' => 'Five', 'owner_id' => 2, 'published_at' => '2026-03-05 21:05:00'],
     ]);
 });
 
@@ -518,4 +521,70 @@ it('refuses grouping in columns-layout mode, where there is no row to head', fun
             ->columns([Stack::make([TextColumn::make('name')])])
             ->groups([Group::make('status')]),
     ))->toThrow(InvalidArgumentException::class, 'no row to put a group header between');
+});
+
+/**
+ * ADR-0094, closing the `Group::date()` member of the grouping row's four-part
+ * residue. TWO of v5's four `isDate()` branches, and the other two are named
+ * rather than half-built: `groupByRaw("date(col)")`
+ * (`tables/src/Grouping/Group.php:343` at v5.8.4) serves PER-GROUP AGGREGATES
+ * and `whereDate()` (`:422`) serves a GROUP SCOPE, and Oriel has neither
+ * mechanism yet — they are the other two members of this same row. What ships
+ * is the pair that is live today: the key folds to a day and the title formats.
+ *
+ * The 1.0 gap read's own correction is confirmed here rather than inherited:
+ * the title half needed no new decision, because the date display vocabulary
+ * ADR-0066 D2 shipped is reusable — it is extracted to a support class in this
+ * change and the reason its bound travels is recorded there.
+ */
+describe('Group::date() (ADR-0094)', function (): void {
+    it('folds a datetime column to its day, where a plain group splits every row', function () {
+        $dated = groupedProps(
+            groupedTable()->groups([Group::make('published_at')->date()])->defaultGroup('published_at'),
+        );
+
+        $plain = groupedProps(
+            groupedTable()->groups([Group::make('published_at')])->defaultGroup('published_at'),
+        );
+
+        // Three groups over five rows against five distinct timestamps. The
+        // null sorts first, which is the column order rather than anything
+        // date() does.
+        expect(array_column($dated['groups'], 'key'))->toBe(['', '2026-03-04', '2026-03-05'])
+            ->and(array_column($dated['groups'], 'count'))->toBe([1, 2, 2])
+            ->and($plain['groups'])->toHaveCount(5);
+    });
+
+    it('formats the header title through the shared display vocabulary', function () {
+        $props = groupedProps(
+            groupedTable()
+                ->groups([Group::make('published_at')->date('l j F Y')])
+                ->defaultGroup('published_at'),
+        );
+
+        expect($props['groups'][1]['title'])->toBe('Published at: Wednesday 4 March 2026');
+    });
+
+    it('leaves the key its own ISO day when no format was named', function () {
+        $props = groupedProps(
+            groupedTable()->groups([Group::make('published_at')->date()])->defaultGroup('published_at'),
+        );
+
+        expect($props['groups'][1]['title'])->toBe('Published at: 2026-03-04')
+            ->and($props['groups'][1]['key'])->toBe('2026-03-04');
+    });
+
+    it('refuses a token the shared vocabulary does not carry', function () {
+        expect(fn () => Group::make('published_at')->date('U'))
+            ->toThrow(InvalidArgumentException::class, 'is not supported');
+    });
+
+    // The positive control: a non-date group is untouched by any of this.
+    it('leaves a plain group\'s key and title exactly where they were', function () {
+        $props = groupedProps(
+            groupedTable()->groups([Group::make('status')])->defaultGroup('status'),
+        );
+
+        expect(array_column($props['groups'], 'key'))->toBe(['active', 'archived']);
+    });
 });
