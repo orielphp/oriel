@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Configurations\FiltersTrigger;
 use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Filters\TernaryFilter;
@@ -541,4 +542,119 @@ it('keeps the serialized active set and the resolved set in agreement', function
     expect($table()->matchingKeys($request))->toBe($rendered)
         ->and($node['props']['filters'][0]['value'])->toBe(['values' => ['admin']])
         ->and($node['props']['filters'][1]['value'])->toBe(['value' => '1']);
+});
+
+/**
+ * ADR-0094, family (a) of the filter chrome row: the trigger's label and icon,
+ * the Apply word, the clear-all word, and the indicator suppression. Four
+ * members, and the fifth v5 declares — `filtersResetActionPosition()` — is
+ * deliberately NOT here: Oriel draws the reset only at v5's Footer while v5
+ * defaults to Header, so porting it is a default decision rather than a setter,
+ * and it is filed rather than guessed.
+ *
+ * Every assertion below is paired with the byte-identity control, because the
+ * whole claim of a chrome bundle is that a table which asked for nothing is
+ * unchanged.
+ */
+describe('the filters chrome (ADR-0094)', function (): void {
+    function filterChromeTable(): Table
+    {
+        return breadthTable([SelectFilter::make('role')->options(['dev' => 'Dev'])]);
+    }
+
+    it('leaves a table that customised nothing byte identical', function () {
+        app()->instance('request', Request::create('/users'));
+
+        $props = filterChromeTable()->toNode()['props'];
+
+        expect($props)->not->toHaveKey('filtersTriggerIcon')
+            ->and($props)->not->toHaveKey('hiddenFilterIndicators')
+            ->and($props['translations']['filters'])->toBe('Filters')
+            ->and($props['translations']['clearFilters'])->toBe('Clear filters');
+    });
+
+    it('replaces the trigger label in place and carries only a moved icon', function () {
+        app()->instance('request', Request::create('/users'));
+
+        $props = filterChromeTable()
+            ->filtersTriggerAction(fn (FiltersTrigger $trigger): FiltersTrigger => $trigger->label('Narrow this down')->icon('funnel'))
+            ->toNode()['props'];
+
+        expect($props['translations']['filters'])->toBe('Narrow this down')
+            ->and($props['filtersTriggerIcon'])->toBe('funnel');
+    });
+
+    it('omits the icon when the closure left it where it was', function () {
+        app()->instance('request', Request::create('/users'));
+
+        $props = filterChromeTable()
+            ->filtersTriggerAction(fn (FiltersTrigger $trigger): FiltersTrigger => $trigger->label('Narrow this down'))
+            ->toNode()['props'];
+
+        expect($props['translations']['filters'])->toBe('Narrow this down')
+            ->and($props)->not->toHaveKey('filtersTriggerIcon');
+    });
+
+    it('refuses a trigger closure that returns anything but the trigger', function () {
+        app()->instance('request', Request::create('/users'));
+
+        expect(fn () => filterChromeTable()->filtersTriggerAction(fn (): string => 'Narrow this down')->toNode())
+            ->toThrow(InvalidArgumentException::class, 'returns the trigger it was given');
+    });
+
+    it('replaces the two label-only words, each handed its own resolved default', function () {
+        app()->instance('request', Request::create('/users'));
+
+        $seen = [];
+
+        $props = filterChromeTable()
+            ->filtersApplyAction(function (string $default) use (&$seen): string {
+                $seen['apply'] = $default;
+
+                return 'Save filters to table';
+            })
+            ->filtersRemoveAllAction(function (string $default) use (&$seen): string {
+                $seen['removeAll'] = $default;
+
+                return 'Start over';
+            })
+            ->toNode()['props'];
+
+        expect($seen)->toBe(['apply' => 'Apply', 'removeAll' => 'Clear filters'])
+            ->and($props['translations']['filtersApply'])->toBe('Save filters to table')
+            ->and($props['translations']['clearFilters'])->toBe('Start over');
+    });
+
+    it('refuses a label closure that returns something that is not a word', function () {
+        app()->instance('request', Request::create('/users'));
+
+        expect(fn () => filterChromeTable()->filtersApplyAction(fn (): array => ['Save'])->toNode())
+            ->toThrow(InvalidArgumentException::class, 'returns the replacement label as a string');
+
+        expect(fn () => filterChromeTable()->filtersRemoveAllAction(fn (): string => '')->toNode())
+            ->toThrow(InvalidArgumentException::class, 'returns the replacement label as a string');
+    });
+
+    it('carries the indicator suppression positively, and only when asked', function () {
+        app()->instance('request', Request::create('/users'));
+
+        expect(filterChromeTable()->hiddenFilterIndicators()->toNode()['props']['hiddenFilterIndicators'])->toBeTrue()
+            ->and(filterChromeTable()->hiddenFilterIndicators(false)->toNode()['props'])->not->toHaveKey('hiddenFilterIndicators')
+            ->and(filterChromeTable()->hiddenFilterIndicators(fn (): bool => true)->toNode()['props']['hiddenFilterIndicators'])->toBeTrue();
+    });
+
+    // A table with no filters draws no trigger, no Apply and no chip row, so it
+    // has nothing to customise and must not acquire a key by asking.
+    it('emits none of it on a table that declared no filters', function () {
+        app()->instance('request', Request::create('/users'));
+
+        $props = Table::make('users')
+            ->query(BreadthUser::query())
+            ->columns([TextColumn::make('name')])
+            ->hiddenFilterIndicators()
+            ->toNode()['props'];
+
+        expect($props)->not->toHaveKey('hiddenFilterIndicators')
+            ->and($props)->not->toHaveKey('filtersTriggerIcon');
+    });
 });

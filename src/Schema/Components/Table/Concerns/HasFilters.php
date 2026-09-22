@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Configurations\FiltersTrigger;
 use Oriel\Oriel\Schema\Filters\BaseFilter;
 use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
@@ -39,6 +40,17 @@ trait HasFilters
      */
     private bool $deferFilters = true;
 
+    /** The renderer's own default glyph, which the icon is minimized against. */
+    private const string FILTERS_TRIGGER_ICON = 'list-filter';
+
+    private ?Closure $modifyFiltersTriggerUsing = null;
+
+    private ?Closure $modifyFiltersApplyUsing = null;
+
+    private ?Closure $modifyFiltersRemoveAllUsing = null;
+
+    private bool|Closure $hiddenFilterIndicators = false;
+
     /**
      * v5's default, and Oriel's only mode until the ADR-0040 amendment: a
      * search or filter change drops the selection.
@@ -69,6 +81,152 @@ trait HasFilters
         $this->deferFilters = $condition;
 
         return $this;
+    }
+
+    /**
+     * Customises the filters trigger's label and icon (ADR-0094), following v5's
+     * name and v5's single-argument closure shape.
+     *
+     * The third instance of a pattern with two shipped precedents, and the
+     * carrier says why an `Action` is not available here. v5's own member also
+     * carries a colour and two footer actions; both are refused on the ground
+     * `ColumnManagerTrigger` already records.
+     */
+    public function filtersTriggerAction(?Closure $callback): static
+    {
+        $this->modifyFiltersTriggerUsing = $callback;
+
+        return $this;
+    }
+
+    /**
+     * Replaces the Apply button's word (v5's `filtersApplyAction()`). LABEL
+     * ONLY, and the narrowing is structural rather than a shortcut: v5's member
+     * is an Action whose other levers are `->link()`/`->button()` variants, the
+     * surfaceless-Action problem ADR-0071 D1 settled, and the button only exists
+     * under deferred filters in both frameworks — v5 gates its own on
+     * `visible($this->hasDeferredFilters())`, which Oriel already honours by
+     * emitting the string only then.
+     */
+    public function filtersApplyAction(?Closure $callback): static
+    {
+        $this->modifyFiltersApplyUsing = $callback;
+
+        return $this;
+    }
+
+    /**
+     * Replaces the clear-all control's word (v5's `filtersRemoveAllAction()`).
+     *
+     * RECORDED, NOT PORTED: v5's executor also resets the search term and every
+     * column search (`tables/src/Concerns/HasFilters.php:136-137` at v5.8.4),
+     * and ADR-0012 A2 deliberately refused that — "the clear all control on the
+     * chip row clears filters only and leaves the search term in place". This
+     * renames the control; it does not widen what it does.
+     */
+    public function filtersRemoveAllAction(?Closure $callback): static
+    {
+        $this->modifyFiltersRemoveAllUsing = $callback;
+
+        return $this;
+    }
+
+    /**
+     * Suppresses the active-filter chip row (v5's `hiddenFilterIndicators()`).
+     *
+     * NARROWER THAN v5's, and the row says so. v5's flag hides three sources at
+     * once — the search indicator, the column-search indicators and the
+     * per-filter ones — and Oriel has only the third, because ADR-0012 A2
+     * deliberately made the search term not a chip. It also leaves the trigger's
+     * active count alone, which is client-derived here and is a separate member
+     * of v5's own.
+     */
+    public function hiddenFilterIndicators(bool|Closure $condition = true): static
+    {
+        $this->hiddenFilterIndicators = $condition;
+
+        return $this;
+    }
+
+    /**
+     * The three chrome overrides plus the indicator flag, in canonical form: a
+     * replaced label overwrites its translation key in place, the icon rides the
+     * layout block only when it moved off the default, and the flag rides only
+     * when true.
+     *
+     * @return array{labels: array<string, string>, props: array<string, mixed>}
+     */
+    private function filterChromeOverrides(): array
+    {
+        $labels = [];
+        $props = [];
+
+        $trigger = $this->resolveFiltersTrigger();
+
+        if ($trigger !== null) {
+            $labels['filters'] = $trigger->resolvedLabel();
+
+            if ($trigger->resolvedIcon() !== self::FILTERS_TRIGGER_ICON) {
+                $props['filtersTriggerIcon'] = $trigger->resolvedIcon();
+            }
+        }
+
+        foreach (['filtersApply' => $this->modifyFiltersApplyUsing, 'clearFilters' => $this->modifyFiltersRemoveAllUsing] as $key => $callback) {
+            if ($callback === null) {
+                continue;
+            }
+
+            $labels[$key] = $this->resolvedChromeLabel($callback, $key);
+        }
+
+        if ((bool) $this->evaluate($this->hiddenFilterIndicators)) {
+            $props['hiddenFilterIndicators'] = true;
+        }
+
+        return ['labels' => $labels, 'props' => $props];
+    }
+
+    private function resolveFiltersTrigger(): ?FiltersTrigger
+    {
+        if ($this->modifyFiltersTriggerUsing === null) {
+            return null;
+        }
+
+        $resolved = ($this->modifyFiltersTriggerUsing)(
+            FiltersTrigger::make($this->chrome('tables.filters'), self::FILTERS_TRIGGER_ICON),
+        );
+
+        if (! $resolved instanceof FiltersTrigger) {
+            throw new InvalidArgumentException(sprintf(
+                'A filtersTriggerAction() closure returns the trigger it was given, modified; it returned %s. The trigger can honour a label() and an icon() and nothing else, so there is nothing else to return.',
+                get_debug_type($resolved),
+            ));
+        }
+
+        return $resolved;
+    }
+
+    /**
+     * The two label-only controls share one resolver, because a control that can
+     * honour exactly one thing has nothing to carry it in: the closure is handed
+     * the resolved default string and returns the replacement.
+     *
+     * @param  Closure(string): mixed  $callback
+     */
+    private function resolvedChromeLabel(Closure $callback, string $key): string
+    {
+        $default = $this->chrome($key === 'filtersApply' ? 'tables.filters_apply' : 'tables.clear_filters');
+        $resolved = $callback($default);
+
+        if (! is_string($resolved) || $resolved === '') {
+            throw new InvalidArgumentException(sprintf(
+                'A %s() closure returns the replacement label as a string; it returned %s. The control can honour a label and nothing else, so there is nothing else to return.',
+                $key === 'filtersApply' ? 'filtersApplyAction' : 'filtersRemoveAllAction',
+                get_debug_type($resolved),
+            ));
+        }
+
+        return $resolved;
     }
 
     private function isDeferredFilters(): bool
