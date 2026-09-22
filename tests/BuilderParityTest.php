@@ -1344,6 +1344,7 @@ function fixtureBuilders(): array
         // value it holds — plus the empty per-row list, which is a legal state
         // here and a refusal for a table-wide array.
         'nodes/table-editable-async.json' => fn (): Component => perRecordOptionsTasksTable(),
+        'nodes/table-editable-searchable.json' => fn (): Component => searchableOptionsTasksTable(),
         'nodes/table-reorder.json' => fn (): Component => reorderableChaptersTable(),
         'nodes/table-reorder-trigger.json' => fn (): Component => reorderTriggerChaptersTable(),
         'nodes/table-record-actions-position.json' => fn (): Component => actionsPositionMembersTable(),
@@ -2616,6 +2617,47 @@ function perRecordOptionsTasksTable(): Table
         ->records([
             ['_key' => '1', 'title' => 'Ship the wire', 'status' => 'todo', 'owner_id' => 1, 'reviewer_id' => 2, 'locked' => false, 'escalation' => null],
             ['_key' => '2', 'title' => 'Write the guide', 'status' => 'doing', 'owner_id' => null, 'reviewer_id' => 1, 'locked' => true, 'escalation' => null],
+        ]);
+}
+
+/**
+ * The searchable editable select (v5's `searchableOptions()`). Both halves of the
+ * member ride one table so the fixture pins the difference between them: a
+ * table-wide list the combobox filters in the client, and a lazy per-row list
+ * whose term goes to the route and comes back narrowed by `Table::editOptions()`.
+ *
+ * The debounce is deliberately the NON-default on one column and absent on the
+ * other, because a default that travelled would be the canonical-minimisation
+ * bug this fixture exists to catch.
+ */
+function searchableOptionsTasksTable(): Table
+{
+    $owners = [1 => 'Ada Lovelace', 2 => 'Grace Hopper'];
+
+    return Table::make('tasks')
+        ->columns([
+            TextColumn::make('title')->label('Title'),
+            SelectColumn::make('status')
+                ->label('Status')
+                ->updateStateUsing('/tasks/{key}/cell', 'patch')
+                ->searchableOptions()
+                ->options(['todo' => 'To do', 'doing' => 'Doing', 'done' => 'Done']),
+            SelectColumn::make('owner_id')
+                ->label('Owner')
+                ->updateStateUsing('/tasks/{key}/cell', 'patch')
+                ->searchableOptions()
+                ->optionsSearchDebounce(250)
+                ->options(fn (mixed $record): array => array_map(
+                    static fn (int $id): array => ['value' => $id, 'label' => $owners[$id]],
+                    array_keys($owners),
+                ))
+                ->optionsUrl('/tasks/{key}/owner-options')
+                ->getOptionLabelUsing(fn (mixed $state): ?string => $owners[$state] ?? null)
+                ->placeholder('Unassigned'),
+        ])
+        ->records([
+            ['_key' => '1', 'title' => 'Ship the wire', 'status' => 'todo', 'owner_id' => 1],
+            ['_key' => '2', 'title' => 'Write the guide', 'status' => 'doing', 'owner_id' => null],
         ]);
 }
 

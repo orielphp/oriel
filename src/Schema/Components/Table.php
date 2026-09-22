@@ -771,6 +771,15 @@ final class Table extends Component
             $translations['editOptionsEmpty'] = $this->chrome('tables.edit_options_empty');
         }
 
+        // The searchable cell's own state, and the reason it is a THIRD string
+        // rather than a reuse of the empty one above: "this row offers nothing"
+        // and "nothing here matches what you typed" are different facts, and a
+        // reader who has just typed needs to be told which one they are looking
+        // at. The key is the form side's, so one sentence is translated once.
+        if ($this->hasSearchableOptionsColumn()) {
+            $translations['editOptionsNoResults'] = $this->chrome('forms.select_no_results');
+        }
+
         // The record-reordering chrome (ADR-0055 D6) rides a declared reorder
         // endpoint, so a table that never asked for it emits none of these and
         // stays byte identical. Record-scoped keys of their own, never the

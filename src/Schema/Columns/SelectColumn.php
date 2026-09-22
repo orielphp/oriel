@@ -75,6 +75,10 @@ final class SelectColumn extends Column implements Editable
 
     private bool|Closure $selectablePlaceholder = true;
 
+    private bool|Closure $searchableOptions = false;
+
+    private int|Closure|null $optionsSearchDebounce = null;
+
     /** @var list<Component> */
     private array $createOptionComponents = [];
 
@@ -170,6 +174,55 @@ final class SelectColumn extends Column implements Editable
         $this->selectablePlaceholder = $condition;
 
         return $this;
+    }
+
+    /**
+     * Swaps the cell's presentation from the listbox to a combobox with a filter
+     * input, Filament v5's `searchableOptions()`. The name is v5's own and it
+     * carries the `Options` suffix for the reason v5 gives it one: a Column
+     * already has `searchable()`, which puts the COLUMN into the table's search,
+     * and the two would collide on one class.
+     *
+     * WHERE THE SEARCH RUNS is decided by the option source and needs no second
+     * setter. A lazy column sends the term to the route `optionsUrl()` names, and
+     * `Table::editOptions()` answers it from the same declaration the whitelist
+     * re-derives from. A table-wide or per-row list is already in the client, so
+     * the combobox filters it there, which is the rule the form Select follows
+     * (`orielOptionsCombobox.ts` skips its own filter whenever the server has
+     * already narrowed the list).
+     *
+     * V5'S ARRAY OVERLOAD IS REFUSED WITH ITS SEAM NAMED. On a form Select the
+     * array names the SQL columns a relationship search ORs across (ADR-0061 V2).
+     * A SelectColumn has no relationship source in either project: v5's own array
+     * form only reaches `optionsRelationship()`, which is a separate unbuilt
+     * member of this row, and Oriel's search runs over declared label pairs,
+     * where there is no column to name. Accepting the array would take an
+     * argument this column can do nothing with.
+     */
+    public function searchableOptions(bool|Closure $condition = true): static
+    {
+        $this->searchableOptions = $condition;
+
+        return $this;
+    }
+
+    /**
+     * How long the combobox waits before sending a search term, v5's own name
+     * and its own default of 1000ms (`SelectColumn.php:68` at v5.8.4).
+     *
+     * It is omitted from the wire at the default, so a searchable cell that never
+     * touches it stays as small as one that cannot search at all.
+     */
+    public function optionsSearchDebounce(int|Closure $debounce): static
+    {
+        $this->optionsSearchDebounce = $debounce;
+
+        return $this;
+    }
+
+    public function hasSearchableOptions(): bool
+    {
+        return (bool) $this->evaluate($this->searchableOptions);
     }
 
     /**
@@ -347,6 +400,30 @@ final class SelectColumn extends Column implements Editable
         // reaches the wire, per canonical minimisation.
         if (! (bool) $this->evaluate($this->selectablePlaceholder)) {
             $column['selectablePlaceholder'] = false;
+        }
+
+        $searchable = $this->hasSearchableOptions();
+        $debounce = $this->evaluate($this->optionsSearchDebounce);
+
+        // A debounce with no search box to type into is one of the inert controls
+        // the doctrine says to omit rather than reproduce, and it is cheaper to
+        // refuse it here than to leave an author wondering why their number does
+        // nothing. The guard sits at serialization, not at the setter, because
+        // the order the two are chained in is the author's business.
+        if (! $searchable && $debounce !== null) {
+            throw new InvalidArgumentException(sprintf(
+                'The select column "%s" declares optionsSearchDebounce() without searchableOptions(); there is no search term to debounce.',
+                $this->key,
+            ));
+        }
+
+        if ($searchable) {
+            $column['searchableOptions'] = true;
+        }
+
+        // v5's own default is 1000ms, so only a departure from it travels.
+        if ($debounce !== null && $debounce !== 1000) {
+            $column['optionsSearchDebounce'] = $debounce;
         }
 
         $createOption = $this->resolveCreateOption();

@@ -84,6 +84,23 @@ trait HasEditableColumns
     }
 
     /**
+     * Whether any editable select offers a filter input over its options. Gates
+     * the one string that surface reaches and the listbox cannot: a term that
+     * matches nothing, which is a different state from a row that offers nothing
+     * and needs a different word for it.
+     */
+    private function hasSearchableOptionsColumn(): bool
+    {
+        foreach ($this->flatColumns as $column) {
+            if ($column instanceof SelectColumn && $column->isEditable() && $column->hasSearchableOptions()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The declared column with this name, or null when the table declares no
      * such column. Resolving by the table's own list is what makes the column
      * name safe to use afterwards (ADR-0033 D2).
