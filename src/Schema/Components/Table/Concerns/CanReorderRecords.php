@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -55,6 +56,16 @@ trait CanReorderRecords
     private string $reorderDirection = 'asc';
 
     private ?string $reorderUrl = null;
+
+    /** @var (Closure(): QueryBuilder)|null */
+    private ?Closure $reorderPivotQuery = null;
+
+    private ?string $reorderPivotAccessor = null;
+
+    private ?string $reorderPivotKeyColumn = null;
+
+    /** @var list<string> */
+    private array $reorderPivotColumns = [];
 
     private string $reorderMethod = 'post';
 
@@ -107,6 +118,36 @@ trait CanReorderRecords
      * Where a completed reorder posts, the exact shape `updateStateUsing()`
      * established for the cell edit (ADR-0033 D1).
      */
+    /**
+     * Declares that this table's rows are PIVOT rows, so a sequence column the
+     * pivot owns is written there rather than on the related model (ADR-0094).
+     *
+     * Four facts rather than a relation handle, for the reason `recordKey()`
+     * takes three: `HasQuery` states that the table "accepts a builder for any
+     * model, since the table reads only declared column attributes and never
+     * depends on the concrete model", and growing a `BelongsToMany` here would
+     * reverse that for one feature. The relation manager already holds every one
+     * of these and is the only shipped caller, exactly as with `recordKey()`.
+     *
+     * The COLUMN LIST is pushed rather than the verdict, because the reorder
+     * column is named by the subclass's `table()` after this is wired, so
+     * whether the sequence is a pivot column cannot be known here. v5 tests the
+     * same list at the same moment (`in_array($orderColumn,
+     * $relationship->getPivotColumns())`, `tables/src/Concerns/CanReorderRecords.php:31`).
+     *
+     * @param  Closure(): QueryBuilder  $pivotQuery
+     * @param  list<string>  $pivotColumns
+     */
+    public function reorderPivot(Closure $pivotQuery, string $accessor, string $keyColumn, array $pivotColumns): static
+    {
+        $this->reorderPivotQuery = $pivotQuery;
+        $this->reorderPivotAccessor = $accessor;
+        $this->reorderPivotKeyColumn = $keyColumn;
+        $this->reorderPivotColumns = $pivotColumns;
+
+        return $this;
+    }
+
     public function reorderUsing(string $url, string $method = 'post'): static
     {
         $this->reorderUrl = $url;
@@ -382,13 +423,58 @@ trait CanReorderRecords
 
                 // Only rows that actually move are written. A single drag inside a
                 // page of twenty five touches the span it crossed, not the page.
-                if ($model->getAttribute($column) === $next) {
+                if ($this->sequenceValueOf($model, $column) === $next) {
+                    continue;
+                }
+
+                if ($this->writesToPivot($column)) {
+                    $this->pivotWriteQuery()->where((string) $this->reorderPivotKeyColumn, $key)->update([$column => $next]);
+
                     continue;
                 }
 
                 $this->constrainToRowKeys(clone $base, [$key])->update([$column => $next]);
             }
         });
+    }
+
+    /**
+     * Whether this table's sequence lives on the pivot rather than on the model
+     * the base query selects from. v5 asks the same question of the same list
+     * at the same moment (`tables/src/Concerns/CanReorderRecords.php:29-32`).
+     */
+    private function writesToPivot(string $column): bool
+    {
+        return $this->reorderPivotQuery !== null && in_array($column, $this->reorderPivotColumns, true);
+    }
+
+    private function pivotWriteQuery(): QueryBuilder
+    {
+        /** @var Closure(): QueryBuilder $factory */
+        $factory = $this->reorderPivotQuery;
+
+        return $factory();
+    }
+
+    /**
+     * The value a row currently holds in the sequence column.
+     *
+     * A pivot column is hydrated onto the pivot RELATION rather than onto the
+     * model, and the aliased attribute it arrived as is unset once it lands
+     * there (`RelationManager::pivotQuery()`), so reading it off the model
+     * finds either nothing or — worse, and this is the shape the defect took —
+     * the related table's own column of the same name, which made the whole
+     * permute a silent no-op.
+     */
+    private function sequenceValueOf(Model $model, string $column): mixed
+    {
+        if (! $this->writesToPivot($column)) {
+            return $model->getAttribute($column);
+        }
+
+        $pivot = $model->getRelation((string) $this->reorderPivotAccessor);
+
+        return $pivot instanceof Model ? $pivot->getAttribute($column) : null;
     }
 
     /**
@@ -411,7 +497,7 @@ trait CanReorderRecords
         $nulls = [];
 
         foreach ($present as $index => $key) {
-            $held = $models[$key]->getAttribute($column);
+            $held = $this->sequenceValueOf($models[$key], $column);
 
             if ($held === null) {
                 $nulls[] = $index;
@@ -434,7 +520,11 @@ trait CanReorderRecords
         if ($nulls !== []) {
             // The maximum across the WHOLE base query, not just the claim, so a
             // normalised value cannot collide with a row the reader never saw.
-            $max = (clone $base)->max($column);
+            // On a pivot the base is a two-table join, so the maximum has to be
+            // taken over the pivot query or it reads the RELATED table's column.
+            $max = $this->writesToPivot($column)
+                ? $this->pivotWriteQuery()->max($column)
+                : (clone $base)->max($column);
             $next = is_numeric($max) ? (int) $max : 0;
 
             foreach ($nulls as $index) {
