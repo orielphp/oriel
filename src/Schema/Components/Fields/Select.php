@@ -689,7 +689,7 @@ final class Select extends Field
             $props['translations'] = $this->comboboxChrome($multiple);
         }
 
-        $createOption = $this->resolveCreateOption();
+        $createOption = $this->resolveCreateOption($multiple);
 
         if ($createOption !== null) {
             $props['createOption'] = $createOption;
@@ -890,7 +890,7 @@ final class Select extends Field
      *
      * @return array<string, mixed>|null
      */
-    private function resolveCreateOption(): ?array
+    private function resolveCreateOption(bool $multiple): ?array
     {
         if ($this->createOptionComponents === []) {
             if ($this->createOptionUrl !== null || $this->createOptionModalHeading !== null) {
@@ -922,6 +922,16 @@ final class Select extends Field
         // canonical-minimisation rule, and the reason no frozen fixture moves.
         if ($this->optionModalSubmitActionLabel !== null) {
             $chrome['submitLabel'] = $this->overriddenChrome($this->optionModalSubmitActionLabel, 'forms.create_option_label');
+        }
+
+        // "Create & create another" (ADR-0093), and the multiple() gate is v5's
+        // own (`forms/src/Components/Select.php:289` at v5.8.4). It is not a
+        // shortcut: this field appends a created option under multiple() and
+        // REPLACES otherwise, so on a single select the second create would
+        // silently discard the first. There is no author setter, because v5 has
+        // none either — the word is chrome and the affordance is the feature.
+        if ($multiple) {
+            $chrome['createAnotherLabel'] = $this->chrome('forms.create_another_option_label');
         }
 
         return $this->withOptionModalChrome($chrome);

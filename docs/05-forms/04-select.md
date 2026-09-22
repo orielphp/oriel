@@ -557,7 +557,27 @@ One setter serves both modals on purpose. They render through one path, so tunin
 
 `createOptionForm()` on a table's `SelectFilter` is deferred, as is `editOptionForm()` and the rest of Filament's `manageOption*` family. Filament's `native()` flag has no equivalent here: Oriel's select has always been a JS listbox (the wire names intent, not mechanism), and in Filament itself `searchable()` or `multiple()` force the JS select regardless of the flag. Option groups and `disableOptionWhen()` are deferred.
 
-**"Create & create another" is deferred, and it needs new machinery rather than the composition it looks like.** Filament's version is a second submit button that keeps the modal open and resets the form, and it only appears under `multiple()`. Oriel's `keepOpen()` is a property of the *modal* rather than of a button, so it cannot make one submit close and another stay; and an extra footer action performs its own action rather than submitting the form it sits under. Building it means a per-submit close decision threaded from the button through the modal to the form.
+### Create, and create another
+
+A `multiple()` select's create modal draws a second submit beside the first. It saves what you typed, keeps the modal open, clears the boxes, and waits for the next one.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Select::make('label_ids')
+    ->label('Labels')
+    ->options([1 => 'Urgent', 2 => 'Blocked'])
+    ->multiple()
+    ->createOptionForm([
+        TextInput::make('name')->label('Label name')->required(),
+    ])
+    ->createOptionUrl('/labels')
+```
+
+There is no setter for it, in Oriel or in Filament. It appears on any `multiple()` select that has a create form, and on no single-value one. That gate is Filament's and it is not arbitrary: a multi-select APPENDS a created option to what is already chosen, while a single one replaces, so a second create on a single select would silently discard the first.
+
+Your create route is unchanged. Each press is the same POST to the same `createOptionUrl()` with the same body, and the handler cannot tell which button was pressed. What differs is only what the client does with the pair that comes back.
 
 Design rationale: [ADR-0006 Choice fields](../adr/0006-choice-fields.md), [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md), [ADR-0031 Select breadth](../adr/0031-select-breadth.md), and [ADR-0046 The created-option channel](../adr/0046-created-option-channel.md).
 

@@ -1,0 +1,43 @@
+{
+    "type": "select",
+    "props": {
+        "name": "skill_ids",
+        "label": "Skills",
+        "options": [
+            {
+                "value": 1,
+                "label": "PHP"
+            },
+            {
+                "value": 2,
+                "label": "Vue"
+            }
+        ],
+        "multiple": true,
+        "translations": {
+            "search_prompt": "Start typing to search…",
+            "loading": "Loading…",
+            "no_results": "No results found",
+            "no_options": "No options",
+            "remove": "Remove :label"
+        },
+        "createOption": {
+            "url": "/oriel-skills",
+            "label": "Create",
+            "heading": "New skill",
+            "createAnotherLabel": "Create & create another"
+        }
+    },
+    "slots": {
+        "create-option": [
+            {
+                "type": "text-input",
+                "props": {
+                    "name": "name",
+                    "label": "Name",
+                    "required": true
+                }
+            }
+        ]
+    }
+}

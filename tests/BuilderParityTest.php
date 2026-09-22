@@ -1139,6 +1139,23 @@ function fixtureBuilders(): array
             ])
             ->createOptionUrl('/oriel-teams')
             ->createOptionModalHeading('New team'),
+        // ADR-0093: the SECOND submit, and the fixture that proves the gate. The
+        // sibling above is single-valued and carries no `createAnotherLabel`,
+        // which is the additivity check as well as the port: v5 gates the
+        // affordance to multiple() because a single select REPLACES rather than
+        // appends, so a second create there would silently discard the first.
+        'nodes/select-create-another.json' => fn (): Component => Select::make('skill_ids')
+            ->label('Skills')
+            ->options([
+                ['value' => 1, 'label' => 'PHP'],
+                ['value' => 2, 'label' => 'Vue'],
+            ])
+            ->multiple()
+            ->createOptionForm([
+                TextInput::make('name')->label('Name')->required(),
+            ])
+            ->createOptionUrl('/oriel-skills')
+            ->createOptionModalHeading('New skill'),
         // ADR-0053 D2: the edit half, and the reason the two forms are symmetric.
         // Both slots are declared here because a select that can create AND edit is
         // the shape the pair was designed for, and the fixture is what proves the

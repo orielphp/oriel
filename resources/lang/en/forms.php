@@ -15,6 +15,9 @@ return [
     'select_no_options' => 'No options',
     'create_option_label' => 'Create',
     'create_option_heading' => 'Create',
+    // v5's own string for the second submit, at
+    // packages/forms/resources/lang/en/components.php.
+    'create_another_option_label' => 'Create & create another',
     // The edit modal's label, heading and submit word, following v5's own
     // filament-forms::components.select.actions.edit_option keys: the affordance and
     // the heading say "Edit" and the submit says "Save", which is the one place this
