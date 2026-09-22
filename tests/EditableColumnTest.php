@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Validation\ValidationException;
+use Oriel\Oriel\Schema\Columns\CheckboxColumn;
 use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
@@ -863,4 +864,56 @@ it('refuses create-option chrome that describes a modal which cannot open', func
         // url, so a stray token is refused at declaration.
         ->and(fn () => $column()->createOptionUrl('/teams/{team}/owners'))
         ->toThrow(InvalidArgumentException::class, '{team}');
+});
+
+/**
+ * ADR-0094, executing ADR-0083 D3. TWO things, elected together and for one
+ * reason: the column alone would have bought the affordance and left native
+ * form participation missing on BOTH boolean controls, because neither Oriel
+ * primitive is a native input.
+ */
+describe('CheckboxColumn and the editable name (ADR-0094)', function (): void {
+    it('is the toggle column in every respect but the type it draws', function (): void {
+        $checkbox = CheckboxColumn::make('done')->updateStateUsing('/cell', 'patch');
+        $toggle = ToggleColumn::make('done')->updateStateUsing('/cell', 'patch');
+
+        // Same endpoint block, same cell shape, different type. That equality is
+        // the capability argument the refusal rested on, kept as an assertion so
+        // a later divergence has to be deliberate.
+        expect($checkbox->toArray()['editable'])->toBe($toggle->toArray()['editable'])
+            ->and($checkbox->serializeCell(1))->toBe($toggle->serializeCell(1))
+            ->and($checkbox->toArray()['type'])->toBe('checkbox')
+            ->and($toggle->toArray()['type'])->toBe('toggle');
+    });
+
+    it('casts its cell to a real boolean, as the toggle does', function (): void {
+        expect(CheckboxColumn::make('done')->serializeCell(1))->toBe(['value' => true])
+            ->and(CheckboxColumn::make('done')->serializeCell(null))->toBe(['value' => false]);
+    });
+
+    it('carries a name on both boolean controls, and omits it on neither by default', function (): void {
+        expect(CheckboxColumn::make('done')->updateStateUsing('/cell')->name('done')->toArray()['editable'])
+            ->toBe(['url' => '/cell', 'name' => 'done'])
+            ->and(ToggleColumn::make('done')->updateStateUsing('/cell')->name('done')->toArray()['editable'])
+            ->toBe(['url' => '/cell', 'name' => 'done'])
+            ->and(CheckboxColumn::make('done')->updateStateUsing('/cell')->toArray()['editable'])
+            ->not->toHaveKey('name');
+    });
+
+    it('refuses an empty name, which is the one value that could not participate', function (): void {
+        expect(fn () => CheckboxColumn::make('done')->name(''))
+            ->toThrow(InvalidArgumentException::class, 'cannot take part in a form submission');
+    });
+
+    it('validates through the same table boundary the toggle does', function (): void {
+        $row = ['_key' => '1', 'done' => false];
+        $table = Table::make('tasks')
+            ->columns([CheckboxColumn::make('done')->updateStateUsing('/cell')->rules(['boolean'])])
+            ->records([$row]);
+
+        expect($table->validateEdit('done', true, $row))->toBeTrue();
+
+        expect(fn () => $table->validateEdit('done', 'maybe', $row))
+            ->toThrow(ValidationException::class);
+    });
 });
