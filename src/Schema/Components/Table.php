@@ -40,6 +40,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasToolbarActions;
 use Oriel\Oriel\Schema\Components\Table\Concerns\ReconcilesSelection;
 use Oriel\Oriel\Schema\Components\Table\Concerns\ResolvesRecordPaths;
 use Oriel\Oriel\Schema\Components\Table\Concerns\ResolvesSelection;
+use Oriel\Oriel\Schema\Concerns\CanPoll;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
 use Oriel\Oriel\Schema\Configurations\SavedView;
 use Oriel\Oriel\Schema\Filters\BaseFilter;
@@ -72,6 +73,7 @@ final class Table extends Component
     use CanBeStriped;
     use CanGroupRecords;
     use CanPaginateRecords;
+    use CanPoll;
     use CanReorderRecords;
     use CanSearchRecords;
     use CanSortRecords;
@@ -408,6 +410,13 @@ final class Table extends Component
         // identical.
         $props = [...$props, ...$this->selectionProps(), ...$this->filterSelectionProps(), ...$this->filterLayoutProps()];
 
+        // ADR-0094, beside the layout block because that is where the filters'
+        // other non-string chrome already rides. Both keys are omitted at their
+        // defaults, so a table that never called a setter stays byte identical.
+        if ($this->filters !== []) {
+            $props = [...$props, ...$this->filterChromeOverrides()['props']];
+        }
+
         // The reorder endpoint and mode (ADR-0055 D4, D5). Emitted only when the
         // author declared BOTH a sequence column and a URL, so a table that never
         // asked for reordering stays byte identical and the client draws no
@@ -528,6 +537,21 @@ final class Table extends Component
 
         $props['translations'] = $this->translations();
 
+        // Live loading (ADR-0094), on the same shared concern Chart and Stat
+        // carry and with no new wire vocabulary: the table reloads its REGION,
+        // which is why `Envelope::guardPollPlacement()` — which keys on the prop
+        // rather than on the node type — already refuses a polling table that
+        // sits outside one, with no code added here.
+        //
+        // SUPPRESSED WHILE REORDERING, which is v5's own rule at
+        // `tables/resources/views/index.blade.php:899` (`(! $isReordering) &&
+        // ($pollingInterval = ...)`). A poll landing mid-drag would replace the
+        // rows under the reader's hand; the suppression lives here rather than
+        // in the concern, which has to stay node-agnostic for its two widgets.
+        if (! $this->isReordering($this->tableState(request()))) {
+            $props = [...$props, ...$this->pollProps()];
+        }
+
         return $props;
     }
 
@@ -628,6 +652,13 @@ final class Table extends Component
                 $translations['filterNoResults'] = $this->chrome('forms.select_no_results');
                 $translations['filterNoOptions'] = $this->chrome('forms.select_no_options');
             }
+
+            // ADR-0094. A replaced label OVERWRITES its translation key in place
+            // rather than riding beside it, which is the ADR-0014 rule the two
+            // trigger carriers before this already follow: a custom word is
+            // still the node's word, so it needs no second key and the renderer
+            // needs no precedence rule.
+            $translations = [...$translations, ...$this->filterChromeOverrides()['labels']];
         }
 
         if ($this->hasSearchableColumn() || $this->filters !== []) {
