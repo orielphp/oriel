@@ -152,9 +152,52 @@ Table::make('tasks')
 
 `groupingSettingsHidden()` removes the control entirely, which is how you ship a table that is always grouped one way. `groupingDirectionSettingHidden()` keeps the group selectable but fixes its direction.
 
-## What grouping does not change
+## Selecting a group
 
-Selection still works, and a grouped heading grows a checkbox that ticks that group's rows on the current page. The rest of the selection surface is untouched, so the page-wide select-all and any bulk action keep behaving exactly as they did.
+Selection still works on a grouped table, and each heading grows a checkbox for its group. The checkbox selects the WHOLE group: every record in it across every page of the current search and filters, which is Filament's default. Ticking "Status: active" on page one also selects the active records on pages two and three, and a bulk action receives all of them. The records join the selection you already have, so an explicit selection gains them and, after "Select all", they leave the except list; a bulk action's route resolves the result through `selectedKeys()` exactly as before. A heading's checkbox reads checked once its whole group is selected, and indeterminate while only part of it is.
+
+`selectCurrentPageOnly()` keeps the checkbox on the page, as in Filament, where it ticks only the group's rows the reader can see. The same call also withholds the "Select all" offer (see [bulk actions](05-bulk-actions.md#restricting-the-selection-to-the-current-page)). A `records()` table is a single page, so its group checkbox covers the whole group either way.
+
+`selectGroupsOnly()` leaves the heading checkbox as the table's only selection control: no row checkboxes, no page checkbox and no "Select all" offer, so every selection is one or more whole groups.
+
+<!-- oriel:parity nodes/table-select-groups-only.json -->
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Table\Group;
+
+Table::make('members')
+    ->columns([
+        TextColumn::make('name')->label('Name'),
+        TextColumn::make('role')->label('Role'),
+        TextColumn::make('team')->label('Team'),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'owner', 'team' => 'Analytical'],
+        ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'owner', 'team' => 'Analytical'],
+        ['_key' => '3', 'name' => 'Alan Turing', 'role' => 'member', 'team' => 'Bletchley'],
+        ['_key' => '4', 'name' => 'Katherine Johnson', 'role' => null, 'team' => 'Langley'],
+    ])
+    ->groups([
+        Group::make('role')
+            ->collapsible()
+            ->getDescriptionFromRecordUsing(fn (array $record): ?string => $record['role'] === null
+                ? null
+                : "Everyone whose role is {$record['role']}"),
+        Group::make('team'),
+    ])
+    ->defaultGroup('role')
+    ->collapsedGroupsByDefault()
+    ->toolbarActions([BulkAction::make('Archive selected')->action('/members/archive')])
+    ->selectGroupsOnly();
+```
+
+Filament's documentation says this flag prevents selecting across several groups at once. Nothing in Filament enforces that: its only readers hide controls, so a reader can tick two groups there, and can here too. `selectGroupsOnly()` needs `groups()`, and it is refused on a table without them, where nothing could ever be selected.
+
+To find a group's records beyond the page, the server keys every row the way a heading is keyed, so the blank group collects both `NULL` and empty values. That keying runs in SQL, so on a `query()` table a group whose key comes from `getKeyFromRecordUsing()`, or from an accessor on the group column, is refused while its checkbox spans pages; `selectCurrentPageOnly()` or a `records()` source keeps either. It costs one grouped query over the group's stored values, shared with the per-group summaries when a column is summarized, and one read of the rows in the page's groups. Each heading carries its group's keys, so a group of many thousands of records sends that many keys with every page it appears on, which is Filament's cost too.
+
+## What grouping does not change
 
 The footer under a grouped table still totals the whole filtered result set.
 
@@ -165,6 +208,41 @@ When a grouped table summarizes a column, each group also gets a summary row of 
 They cost a flat number of queries however many groups there are: one grouped query, one read of a sample row per group to key it exactly as the page's rows are keyed, and one single-row read when there is a next page. A `using()` summarizer adds one query per group on the page, scoped to that group. A group whose key comes from `getKeyFromRecordUsing()`, or from an accessor on the group column, is refused on a summarized `query()` table, because the grouped query runs in the database over the stored value and cannot reproduce a PHP closure; a `records()` table reads its keys in PHP, so it keeps either.
 
 On a case-insensitive collation such as MySQL's default `utf8mb4_0900_ai_ci`, two groups whose keys differ only by case (`Apple` and `apple`) are one value to the database, so its grouped query gives them one combined summary, shown on one of the two, and its ordering can interleave their rows: Oriel groups by the database's own equality rather than overriding it, and a binary collation on the group column keeps them apart.
+
+## Showing only the groups
+
+`groupsOnly()` turns a grouped table into a report: each group becomes one summary row, headed with the group's title, and no record is shown.
+
+<!-- oriel:parity nodes/table-groups-only.json -->
+```php
+use Oriel\Oriel\Schema\Columns\Summarizers\Range;
+use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Table\Group;
+
+Table::make('members')
+    ->columns([
+        TextColumn::make('name')->label('Name'),
+        TextColumn::make('role')->label('Role'),
+        TextColumn::make('hours')->label('Hours')->summarize([Sum::make(), Range::make()->label('Range')]),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'owner', 'hours' => 12],
+        ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'owner', 'hours' => 8],
+        ['_key' => '3', 'name' => 'Alan Turing', 'role' => 'member', 'hours' => 5],
+        ['_key' => '4', 'name' => 'Katherine Johnson', 'role' => null, 'hours' => 3],
+    ])
+    ->groups([Group::make('role')])
+    ->defaultGroup('role')
+    ->toolbarActions([BulkAction::make('Archive selected')->action('/members/archive')])
+    ->groupsOnly();
+```
+
+It applies while a group is active. Every group of the current search and filters appears on one page, as in Filament, so there is no pager; there are no records for the reader's sort to order, so the sort controls leave the header; and there is nothing to select, so the checkboxes leave too. The footer keeps its total. When the reader turns grouping off, the table is an ordinary one again, paginated and sortable, where Filament keeps pagination and sorting switched off whenever the flag is set, grouped or not.
+
+No record is fetched. The rows come from the one grouped query the summary rows already run, plus one read of a sample record per group for its title and description, where Filament loads every matching record to find where each group ends. `groupsOnly()` needs `groups()` and a summarized column, and it is refused without either, because the table would have nothing to show.
 
 Reordering and grouping can both be declared on one table, and they take turns. While the reader is in reorder mode the table is ordered by its sequence column, so grouping stands aside and its control disappears; leaving the mode brings both back. This is v5's behaviour too.
 

@@ -41,6 +41,8 @@ trait HasSummaries
 
     private const string GROUP_SAMPLE_ALIAS = 'oriel_group_sample';
 
+    private const string GROUP_COUNT_ALIAS = 'oriel_group_count';
+
     private bool|Closure $pageSummary = true;
 
     private bool|Closure $allSummary = true;
@@ -243,43 +245,13 @@ trait HasSummaries
      * @param  list<array<string, mixed>>  $descriptors
      * @param  Builder<covariant Model>  $summaryQuery  filtered and sorted, unpaginated
      * @param  array{group: Group, direction: 'asc'|'desc'}  $grouping
+     * @param  array{keyed: QueryBuilder, byKey: array<string, list<array<string, mixed>>>, samples: array<string, Model>, plan: array<int, list<array{summarizer: Summarizer, aliases: list<string>}>>, selects: list<AggregateExpression>}  $keyedGroups
      * @return list<array<string, mixed>>
      */
-    private function queryGroupSummaries(array $descriptors, Builder $summaryQuery, array $grouping, bool $lastEndsHere): array
+    private function queryGroupSummaries(array $descriptors, Builder $summaryQuery, array $grouping, bool $lastEndsHere, array $keyedGroups): array
     {
-        $group = $grouping['group'];
         $model = $summaryQuery->getModel();
-        $grammar = $summaryQuery->getQuery()->getGrammar();
-        $keyed = $this->groupKeyedRows($summaryQuery, $group);
-        [$plan, $selects] = $this->summaryPlan($summaryQuery);
-
-        $rows = $keyed->newQuery()
-            ->fromSub($keyed, 'oriel_group_summary')
-            ->select([self::GROUP_KEY_ALIAS, AggregateExpression::make($grammar, 'min(%s)', $model->getKeyName(), self::GROUP_SAMPLE_ALIAS), ...$selects])
-            ->groupBy(self::GROUP_KEY_ALIAS)
-            ->get()
-            ->map(static fn (object $row): array => (array) $row)
-            ->all();
-
-        // A stored key is keyed by resolving one of its OWN rows exactly as the
-        // page's rows are resolved: through the table's query, its casts, its
-        // accessors and its relations. Normalising the stored value by hand
-        // cannot match a JSON boolean, a related model's cast or an accessor
-        // reading a sibling attribute, and each of those broke a total once.
-        $samples = $this->eagerLoadGrouping((clone $summaryQuery)->reorder(), $grouping)
-            ->whereKey(array_values(array_filter(array_column($rows, self::GROUP_SAMPLE_ALIAS), static fn (mixed $key): bool => $key !== null)))
-            ->get()
-            ->keyBy($model->getKeyName());
-
-        $byKey = [];
-
-        foreach ($rows as $row) {
-            $sample = $samples->get($row[self::GROUP_SAMPLE_ALIAS] ?? null);
-
-            if ($sample instanceof Model) {
-                $byKey[$group->resolveKey($sample)][] = $row;
-            }
-        }
+        ['keyed' => $keyed, 'byKey' => $byKey, 'plan' => $plan, 'selects' => $selects] = $keyedGroups;
 
         foreach ($descriptors as $index => $descriptor) {
             $key = is_string($descriptor['key'] ?? null) ? $descriptor['key'] : '';
@@ -307,6 +279,71 @@ trait HasSummaries
         }
 
         return $descriptors;
+    }
+
+    /**
+     * The one grouped read over the whole filtered set (ADR-0097 D3), shared by
+     * every per-group consumer: the summary rows, the across-pages group
+     * checkbox (ADR-0098) and groupsOnly(). Each stored value of the group's key
+     * arrives with one sample row and its row count, plus the summary plan's
+     * aggregates when a column is summarized, ordered the way the rows are.
+     *
+     * A stored value is keyed by resolving one of its OWN rows exactly as the
+     * page's rows are resolved: through the table's query, its casts, its
+     * accessors and its relations. Normalising the stored value by hand cannot
+     * match a JSON boolean, a related model's cast or an accessor reading a
+     * sibling attribute, and each of those broke a total once. `byKey` therefore
+     * lists, per resolved key, every stored value that key collects (NULL and ''
+     * are both the blank group; a boolean's false and NULL are too), and
+     * `samples` holds each key's first sample.
+     *
+     * @param  Builder<covariant Model>  $summaryQuery  filtered and sorted, unpaginated
+     * @param  array{group: Group, direction: 'asc'|'desc'}  $grouping
+     * @return array{keyed: QueryBuilder, byKey: array<string, list<array<string, mixed>>>, samples: array<string, Model>, plan: array<int, list<array{summarizer: Summarizer, aliases: list<string>}>>, selects: list<AggregateExpression>}
+     */
+    private function keyedGroups(Builder $summaryQuery, array $grouping): array
+    {
+        $group = $grouping['group'];
+        $model = $summaryQuery->getModel();
+        $grammar = $summaryQuery->getQuery()->getGrammar();
+        $keyed = $this->groupKeyedRows($summaryQuery, $group);
+        [$plan, $selects] = $this->hasSummarizedColumn() ? $this->summaryPlan($summaryQuery) : [[], []];
+
+        $rows = $keyed->newQuery()
+            ->fromSub($keyed, 'oriel_group_summary')
+            ->select([
+                self::GROUP_KEY_ALIAS,
+                AggregateExpression::make($grammar, 'min(%s)', $model->getKeyName(), self::GROUP_SAMPLE_ALIAS),
+                AggregateExpression::make($grammar, 'count(%s)', $model->getKeyName(), self::GROUP_COUNT_ALIAS),
+                ...$selects,
+            ])
+            ->groupBy(self::GROUP_KEY_ALIAS)
+            ->orderBy(self::GROUP_KEY_ALIAS, $grouping['direction'])
+            ->get()
+            ->map(static fn (object $row): array => (array) $row)
+            ->all();
+
+        $samples = $this->eagerLoadGrouping((clone $summaryQuery)->reorder(), $grouping)
+            ->whereKey(array_values(array_filter(array_column($rows, self::GROUP_SAMPLE_ALIAS), static fn (mixed $key): bool => $key !== null)))
+            ->get()
+            ->keyBy($model->getKeyName());
+
+        $byKey = [];
+        $firstSamples = [];
+
+        foreach ($rows as $row) {
+            $sample = $samples->get($row[self::GROUP_SAMPLE_ALIAS] ?? null);
+
+            if (! $sample instanceof Model) {
+                continue;
+            }
+
+            $key = $group->resolveKey($sample);
+            $byKey[$key][] = $row;
+            $firstSamples[$key] ??= $sample;
+        }
+
+        return ['keyed' => $keyed, 'byKey' => $byKey, 'samples' => $firstSamples, 'plan' => $plan, 'selects' => $selects];
     }
 
     /**
@@ -427,9 +464,9 @@ trait HasSummaries
      *
      * @param  list<mixed>  $stored
      */
-    private function scopedGroupBase(QueryBuilder $keyed, array $stored): QueryBuilder
+    private function scopedGroupBase(QueryBuilder $keyed, array $stored, string $alias = 'oriel_group_summary'): QueryBuilder
     {
-        return self::whereGroupKey($keyed->newQuery()->fromSub($keyed, 'oriel_group_summary'), $stored);
+        return self::whereGroupKey($keyed->newQuery()->fromSub($keyed, $alias), $stored);
     }
 
     /**

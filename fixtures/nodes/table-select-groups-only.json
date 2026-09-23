@@ -1,0 +1,126 @@
+{
+    "type": "table",
+    "props": {
+        "id": "members",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name"
+            },
+            {
+                "key": "role",
+                "label": "Role"
+            },
+            {
+                "key": "team",
+                "label": "Team"
+            }
+        ],
+        "toolbarActions": [
+            {
+                "type": "bulk-action",
+                "props": {
+                    "label": "Archive selected",
+                    "action": "/members/archive"
+                }
+            }
+        ],
+        "selectGroupsOnly": true,
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Ada Lovelace",
+                "role": "owner",
+                "team": "Analytical"
+            },
+            {
+                "_key": "2",
+                "name": "Grace Hopper",
+                "role": "owner",
+                "team": "Analytical"
+            },
+            {
+                "_key": "3",
+                "name": "Alan Turing",
+                "role": "member",
+                "team": "Bletchley"
+            },
+            {
+                "_key": "4",
+                "name": "Katherine Johnson",
+                "role": null,
+                "team": "Langley"
+            }
+        ],
+        "groupOptions": [
+            {
+                "value": "role",
+                "label": "Role"
+            },
+            {
+                "value": "team",
+                "label": "Team"
+            }
+        ],
+        "group": {
+            "key": "role",
+            "collapsible": true,
+            "collapsedByDefault": true
+        },
+        "groups": [
+            {
+                "key": "owner",
+                "title": "Role: owner",
+                "count": 2,
+                "description": "Everyone whose role is owner"
+            },
+            {
+                "key": "member",
+                "title": "Role: member",
+                "count": 1,
+                "description": "Everyone whose role is member"
+            },
+            {
+                "key": "",
+                "title": "Role: None",
+                "count": 1
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 4,
+            "lastPage": 1,
+            "pageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "perPageAll": "All",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "group": "Group",
+            "groupBy": "Group by",
+            "groupNone": "No grouping",
+            "groupCollapse": "Toggle :title",
+            "groupContinued": ":title (continued)",
+            "sortDirection": "Direction",
+            "sortAscending": "Ascending",
+            "sortDescending": "Descending",
+            "groupSelect": "Select all in :title",
+            "selectedCount": ":count selected",
+            "clearSelection": "Clear selection",
+            "selectRow": "Select row",
+            "selectPage": "Select all on this page",
+            "bulkActions": "Bulk actions",
+            "selectAllMatching": "Select all :total",
+            "allSelected": "All :total selected"
+        }
+    }
+}

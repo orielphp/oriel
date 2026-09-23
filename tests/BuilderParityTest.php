@@ -1406,6 +1406,8 @@ function fixtureBuilders(): array
         'nodes/repeatable-entry-table.json' => fn (): Component => tableRepeatableInfolist(),
         'nodes/table-record-groups.json' => fn (): Component => groupedMembersTable(),
         'nodes/table-group-summaries.json' => fn (): Component => groupSummariesMembersTable(),
+        'nodes/table-groups-only.json' => fn (): Component => groupsOnlyMembersTable(),
+        'nodes/table-select-groups-only.json' => fn (): Component => selectGroupsOnlyMembersTable(),
         'nodes/table-selection.json' => fn (): Component => selectionMembersTable(),
         'nodes/text-color.json' => fn (): Component => Text::make('Last updated just now')->color('gray'),
         'nodes/text-input.json' => fn (): Component => TextInput::make('email')
@@ -2819,6 +2821,22 @@ function groupSummariesMembersTable(): Table
         ])
         ->groups([Group::make('role')])
         ->defaultGroup('role');
+}
+
+/** ADR-0098: one summary row per group and no record, pagination or sort. */
+function groupsOnlyMembersTable(): Table
+{
+    return groupSummariesMembersTable()
+        ->toolbarActions([BulkAction::make('Archive selected')->action('/members/archive')])
+        ->groupsOnly();
+}
+
+/** ADR-0098: the group checkbox is the only selection control. */
+function selectGroupsOnlyMembersTable(): Table
+{
+    return groupedMembersTable()
+        ->toolbarActions([BulkAction::make('Archive selected')->action('/members/archive')])
+        ->selectGroupsOnly();
 }
 
 function bulkActionsMembersTable(): Table

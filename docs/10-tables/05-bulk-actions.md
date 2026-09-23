@@ -326,7 +326,7 @@ $keys = array_diff(
 
 ## Restricting the selection to the current page
 
-`selectCurrentPageOnly()` withholds the "Select all N" offer, so a selection is only ever the rows the reader can see:
+`selectCurrentPageOnly()` withholds the "Select all N" offer and keeps a grouped heading's checkbox on the page, so a selection is only ever the rows the reader can see, as Filament's does (see [grouping](11-grouping.md#selecting-a-group)):
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;
