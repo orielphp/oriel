@@ -177,3 +177,42 @@ describe('the block heading pair', function (): void {
             ->and(method_exists(Builder::class, 'blockNumbers'))->toBeTrue();
     });
 });
+
+/**
+ * ADR-0096: v5's `addBetweenAction()`. It is OPT-IN here where v5 draws it
+ * whenever the builder is addable, and it gates its own word, so a builder that
+ * never asked for the affordance carries nothing new at all.
+ */
+describe('the between-item pickers', function (): void {
+    it('stays off by default, so an untuned builder is byte identical', function (): void {
+        $props = chromeBuilder()->toNode()['props'];
+
+        expect($props)->not->toHaveKey('addBetween')
+            ->and($props['translations'])->not->toHaveKey('add_between');
+    });
+
+    it('emits the flag and its word together, because neither is useful alone', function (): void {
+        $props = chromeBuilder()->addBetweenAction()->toNode()['props'];
+
+        // The positive control for the suppression above: the same builder, with
+        // the affordance asked for, carries both. So the absence is the FLAG
+        // rather than a chrome bag that never had the key.
+        expect($props['addBetween'])->toBeTrue()
+            ->and($props['translations']['add_between'])->toBe('Add a block after block :position');
+    });
+
+    it('names the block it sits under, which is where it goes past v5', function (): void {
+        $word = chromeBuilder()->addBetweenAction()->toNode()['props']['translations']['add_between'];
+
+        // v5 names every between-slot with ONE shared string and leaves DOM order
+        // to disambiguate them. The placeholder is what makes Oriel's N triggers
+        // distinguishable, and it is the same vocabulary the reorder, collapse,
+        // clone and remove controls on the row above already use.
+        expect($word)->toContain(':position');
+    });
+
+    it('is builder only, because a repeater has one block type and no picker', function (): void {
+        expect(method_exists(Builder::class, 'addBetweenAction'))->toBeTrue()
+            ->and(method_exists(Repeater::class, 'addBetweenAction'))->toBeFalse();
+    });
+});

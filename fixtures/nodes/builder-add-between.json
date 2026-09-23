@@ -1,0 +1,90 @@
+{
+    "type": "builder",
+    "props": {
+        "name": "sections",
+        "label": "Landing sections",
+        "addBetween": true,
+        "addActionLabel": "Add block",
+        "translations": {
+            "remove": "Remove block :position",
+            "add_first": "No blocks yet.",
+            "item_position": "Block :position",
+            "removed_item": "Block :position was removed after it failed validation.",
+            "picker_label": "Choose a block type",
+            "unknown_block": "This block type (:type) is no longer available, and its content is kept as it was saved.",
+            "add_between": "Add a block after block :position"
+        }
+    },
+    "slots": {
+        "template": [
+            {
+                "type": "builder-item",
+                "props": {
+                    "blockType": "hero",
+                    "label": "Hero banner"
+                },
+                "children": [
+                    {
+                        "type": "text-input",
+                        "props": {
+                            "name": "sections.*.data.headline",
+                            "label": "Headline"
+                        }
+                    }
+                ]
+            },
+            {
+                "type": "builder-item",
+                "props": {
+                    "blockType": "pull-quote",
+                    "label": "Pull quote"
+                },
+                "children": [
+                    {
+                        "type": "textarea",
+                        "props": {
+                            "name": "sections.*.data.quote",
+                            "label": "Quote"
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "children": [
+        {
+            "type": "builder-item",
+            "props": {
+                "blockType": "hero",
+                "label": "Hero banner"
+            },
+            "children": [
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "sections.0.data.headline",
+                        "label": "Headline",
+                        "default": "Ship server-driven UI"
+                    }
+                }
+            ]
+        },
+        {
+            "type": "builder-item",
+            "props": {
+                "blockType": "pull-quote",
+                "label": "Pull quote"
+            },
+            "children": [
+                {
+                    "type": "textarea",
+                    "props": {
+                        "name": "sections.1.data.quote",
+                        "label": "Quote",
+                        "default": "It reads like the framework it mirrors."
+                    }
+                }
+            ]
+        }
+    ]
+}
