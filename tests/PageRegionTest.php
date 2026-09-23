@@ -329,6 +329,44 @@ it('refuses the same region placed twice', function (): void {
         ->toThrow(LogicException::class, 'places the "tasks" region twice');
 });
 
+// ADR-0099 "Found and filed" item 1, shown by probe and fixed red-first: a
+// content() table and a region's table sharing one identity share every state
+// key under it, exactly as two content() tables would.
+it('refuses a content() table whose query string identity is a declared region name', function (): void {
+    $page = new class extends Page
+    {
+        protected function content(): array
+        {
+            return [regionTable('tasks', 'page-tasks'), Region::make('tasks')];
+        }
+
+        protected function regions(): array
+        {
+            return ['tasks' => fn (): array => [regionTable('tasks')]];
+        }
+    };
+
+    expect(fn () => $page->envelope()->toArray())
+        ->toThrow(LogicException::class, 'query string identity "tasks", which is also the name of a region on this page');
+});
+
+it('accepts a content() table whose identity differs from every region name', function (): void {
+    $page = new class extends Page
+    {
+        protected function content(): array
+        {
+            return [regionTable('projects', 'page-projects'), Region::make('tasks')];
+        }
+
+        protected function regions(): array
+        {
+            return ['tasks' => fn (): array => [regionTable('tasks')]];
+        }
+    };
+
+    expect($page->envelope()->toArray()['schema']['children'][0]['props']['queryStringIdentifier'])->toBe('projects');
+});
+
 it('refuses a region in a hand-wired envelope, which has no regions prop to resolve against', function (): void {
     // Hand wiring stays supported (ADR-0021); placing a region in a hand wired
     // envelope does not, because nothing would ever fill it.
