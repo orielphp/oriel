@@ -45,6 +45,10 @@ Rule 6 does not bind: this is a form field, its writes go through the ordinary f
 
 Rule 3 does: the browser layer asserts the insert POSITION rather than the block count, because a splice that appended would give the same count and that is exactly the bug this member can have. The payload is asserted too (rule 9), since the inserted block must carry its own data at its own index rather than the one it displaced. The open between-picker is its own axe target in both modes.
 
+**And rule 3(b) earned itself, on a build where every automated assertion was green.** The first version rendered the trigger as the last thing INSIDE the block above it, because the `<li>` that carries a block IS the bordered card. One per gap: correct. Named for its position: correct. Inserting where it should: correct. Axe: clean. And it read as "add something to THIS block" rather than "insert a block here", which is a different control from the one that shipped. Nothing in the suite could see it, because presence, count, name and payload are all identical either way.
+
+The fix positions the trigger over the card's own bottom edge, offset by its half-height plus half the list's `gap-3` so its centre lands in the gap rather than on either card. **The defect then became rule 3(c)'s**, since this is now a painted position rather than a presence, so the browser layer asserts the geometry: the trigger's vertical centre below the first card's bottom and above the second card's top, its horizontal centre on the list's own centre, and the gap it lives in as a number so a later change to the list's spacing surfaces here rather than as a silent overlap.
+
 The unit layer pins the same position assertion, the one-per-gap geometry with a positive control on the flag, the distinct accessible names as a set rather than a count, and the cap making both the between triggers and the bottom control inert together.
 
 ## Consequences
