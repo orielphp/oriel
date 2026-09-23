@@ -1,0 +1,20 @@
+{
+    "type": "section",
+    "key": "activity",
+    "props": {
+        "heading": "Activity",
+        "description": "The last thirty days",
+        "withheld": "visible"
+    },
+    "slots": {
+        "after-header": [
+            {
+                "type": "action",
+                "props": {
+                    "label": "Export",
+                    "url": "/activity/export"
+                }
+            }
+        ]
+    }
+}

@@ -1,0 +1,62 @@
+{
+    "type": "table",
+    "props": {
+        "id": "orders",
+        "columns": [
+            {
+                "key": "reference",
+                "label": "Reference",
+                "sortable": true,
+                "searchable": true
+            },
+            {
+                "key": "status",
+                "label": "Status"
+            }
+        ],
+        "search": {
+            "enabled": true
+        },
+        "filters": [
+            {
+                "name": "status",
+                "label": "Status",
+                "options": [
+                    {
+                        "value": "open",
+                        "label": "Open"
+                    },
+                    {
+                        "value": "shipped",
+                        "label": "Shipped"
+                    }
+                ]
+            }
+        ],
+        "sort": {
+            "column": "reference",
+            "direction": "asc"
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "perPageAll": "All",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "search": "Search",
+            "filters": "Filters",
+            "filterAny": "Any",
+            "filtersReset": "Reset filters",
+            "clearFilters": "Clear filters",
+            "removeFilter": "Remove :label filter",
+            "filtersApply": "Apply",
+            "filteredEmptyHeading": "No records match",
+            "filteredEmptyDescription": "No records match your search or filters. Reset them to see every record.",
+            "filteredEmptyReset": "Reset",
+            "loading": "Loading..."
+        },
+        "withheld": "load"
+    }
+}
