@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components\Table;
 
 use BackedEnum;
 use Closure;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use InvalidArgumentException;
@@ -218,12 +219,35 @@ final class Group
      */
     public function resolveKey(Model|array $record): string
     {
-        $value = $this->getKeyFromRecordUsing !== null
+        return $this->keyFromValue($this->getKeyFromRecordUsing !== null
             ? $this->evaluate($this->getKeyFromRecordUsing, ['record' => $record])
-            : Arr::get($record, $this->getColumn());
+            : Arr::get($record, $this->getColumn()));
+    }
 
+    /** Whether the key comes from an author closure, which no SQL can reproduce. */
+    public function hasKeyClosure(): bool
+    {
+        return $this->getKeyFromRecordUsing !== null;
+    }
+
+    /**
+     * A value's group identity, the half of resolveKey() the grouped summary
+     * query shares (ADR-0097 D3), so a key read off a record and one read off a
+     * GROUP BY row normalise through one rule.
+     *
+     * A date value (a cast attribute is one) keys by its day under date() and by
+     * its full timestamp otherwise. This used to fall through the non-scalar
+     * refusal before the day fold ran, so every row of a model casting its
+     * column landed in the blank group (found 2026-09-23).
+     */
+    public function keyFromValue(mixed $value): string
+    {
         if ($value instanceof BackedEnum) {
             $value = $value->value;
+        }
+
+        if ($value instanceof DateTimeInterface) {
+            $value = $value->format($this->isDate ? 'Y-m-d' : 'Y-m-d H:i:s');
         }
 
         if ($value === null || $value === '') {

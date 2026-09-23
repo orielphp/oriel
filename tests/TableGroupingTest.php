@@ -32,6 +32,12 @@ class GroupedRow extends Model
     }
 }
 
+/** The same table with its timestamp CAST, which is how a real model holds one. */
+class CastGroupedRow extends GroupedRow
+{
+    protected $casts = ['published_at' => 'datetime'];
+}
+
 class GroupOwner extends Model
 {
     protected $table = 'group_owners';
@@ -553,6 +559,22 @@ describe('Group::date() (ADR-0094)', function (): void {
         expect(array_column($dated['groups'], 'key'))->toBe(['', '2026-03-04', '2026-03-05'])
             ->and(array_column($dated['groups'], 'count'))->toBe([1, 2, 2])
             ->and($plain['groups'])->toHaveCount(5);
+    });
+
+    // ADR-0097: found while pricing per-group summaries. A cast attribute is a
+    // Carbon, the key resolver refused anything non-scalar BEFORE folding the
+    // day, and every row of a real model landed in the blank group.
+    it('folds a CAST datetime to its day, as it folds a raw string', function () {
+        $props = groupedProps(
+            Table::make('rows')
+                ->query(CastGroupedRow::query())
+                ->columns([TextColumn::make('name')])
+                ->groups([Group::make('published_at')->date()])
+                ->defaultGroup('published_at'),
+        );
+
+        expect(array_column($props['groups'], 'key'))->toBe(['', '2026-03-04', '2026-03-05'])
+            ->and(array_column($props['groups'], 'count'))->toBe([1, 2, 2]);
     });
 
     it('formats the header title through the shared display vocabulary', function () {
