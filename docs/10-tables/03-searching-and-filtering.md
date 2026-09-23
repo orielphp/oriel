@@ -421,6 +421,21 @@ The nine placements, and where each paints. `Dropdown` is the default, a popover
 
 `filtersFormWidth()` bounds the box the form sits in, over the same `Width` enum a modal uses. It is refused for `AboveContent`, `AboveContentCollapsible` and `BelowContent`, because those layouts render the form inline and nothing there reads a width. Filament accepts a width on all three and then quietly ignores it, which is a harder thing to debug than an error at construction.
 
+The form's reset sits in its header, beside the heading where the placement draws one, which is where Filament puts it. `filtersResetActionPosition(FiltersResetPosition::Footer)` moves it beneath the fields, beside Apply. Either way it appears only once a filter is active. The `Modal` layout ignores the position, as Filament's does, and puts the reset after Apply at the foot of the dialog, so naming a position on a modal table is refused when the table is built. This default changed on 2026-09-23 (the reset used to sit beside Apply), and the column manager's reset moved to its header on the same day, so the two resets a table can carry sit in the same place.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Enums\FiltersResetPosition;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+Table::make('members')
+    ->columns([TextColumn::make('name')])
+    ->records([['name' => 'Ada', 'role' => 'admin']])
+    ->filters([SelectFilter::make('role')->options(['admin' => 'Admin'])])
+    ->filtersResetActionPosition(FiltersResetPosition::Footer)
+```
+
 Placement changes how deferred application reads. Filters apply behind an Apply button by default, and in the popover that distinction is invisible because the panel closes. In an always visible placement it is on screen: the fields hold what you have typed, while the chips, the trigger badge and the rows all still hold what was last applied. The Apply button is the thing that marks the difference, which is exactly how Filament reads it too.
 
 ## Filtering by a relationship

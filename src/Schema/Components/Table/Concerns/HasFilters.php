@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Configurations\FiltersTrigger;
+use Oriel\Oriel\Schema\Enums\FiltersLayout;
+use Oriel\Oriel\Schema\Enums\FiltersResetPosition;
 use Oriel\Oriel\Schema\Filters\BaseFilter;
 use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
@@ -50,6 +52,13 @@ trait HasFilters
     private ?Closure $modifyFiltersRemoveAllUsing = null;
 
     private bool|Closure $hiddenFilterIndicators = false;
+
+    /**
+     * Unset means v5's Header, which the column manager's reset shares
+     * (ADR-0097). Null rather than Header so a modal table can refuse the
+     * setter: v5's modal draws the reset in its footer whatever this says.
+     */
+    private FiltersResetPosition|Closure|null $filtersResetPosition = null;
 
     /**
      * v5's default, and Oriel's only mode until the ADR-0040 amendment: a
@@ -132,6 +141,20 @@ trait HasFilters
     }
 
     /**
+     * Where the filter form's reset sits, v5's `filtersResetActionPosition()`:
+     * beside the form's heading by default, or beneath the controls next to
+     * Apply under `Footer` (ADR-0097). Refused with `FiltersLayout::Modal`,
+     * where v5 puts the reset in the modal footer after Apply regardless, so
+     * the setting would do nothing.
+     */
+    public function filtersResetActionPosition(FiltersResetPosition|Closure|null $position): static
+    {
+        $this->filtersResetPosition = $position;
+
+        return $this;
+    }
+
+    /**
      * Suppresses the active-filter chip row (v5's `hiddenFilterIndicators()`).
      *
      * NARROWER THAN v5's, and the row says so. v5's flag hides three sources at
@@ -149,10 +172,10 @@ trait HasFilters
     }
 
     /**
-     * The three chrome overrides plus the indicator flag, in canonical form: a
-     * replaced label overwrites its translation key in place, the icon rides the
-     * layout block only when it moved off the default, and the flag rides only
-     * when true.
+     * The three chrome overrides plus the indicator flag and the reset
+     * position, in canonical form: a replaced label overwrites its translation
+     * key in place, the icon rides the layout block only when it moved off the
+     * default, the flag rides only when true, and the position only as Footer.
      *
      * @return array{labels: array<string, string>, props: array<string, mixed>}
      */
@@ -181,6 +204,16 @@ trait HasFilters
 
         if ((bool) $this->evaluate($this->hiddenFilterIndicators)) {
             $props['hiddenFilterIndicators'] = true;
+        }
+
+        if ($this->filtersResetPosition !== null && $this->filtersLayout === FiltersLayout::Modal) {
+            throw new InvalidArgumentException('filtersResetActionPosition() has no effect on FiltersLayout::Modal: the modal draws its reset in its own footer, after Apply, which is where Filament puts it too. Drop the call, or choose a layout that reads it.');
+        }
+
+        $reset = $this->evaluate($this->filtersResetPosition);
+
+        if ($reset instanceof FiltersResetPosition && $reset !== FiltersResetPosition::Header) {
+            $props['filtersResetPosition'] = $reset->value;
         }
 
         return ['labels' => $labels, 'props' => $props];

@@ -105,7 +105,7 @@ Table::make('projects')
 
 ## Moving the reset, and renaming the trigger
 
-`columnManagerResetActionPosition()` moves the reset control to the top of the list. It sits beneath the toggles by default, which is where it has always been here, and Filament puts it at the top.
+`columnManagerResetActionPosition()` moves the reset control. It sits at the top of the list by default, where Filament puts it and where the filter form's own reset sits, and `ColumnManagerResetPosition::Footer` moves it beneath the toggles beside Apply. This default changed on 2026-09-23: the reset used to sit beneath the toggles, so a table that wants it there again now says so. The modal layout always puts its reset in the modal's footer after Apply, which is what Filament does whatever the setting says, so naming a position on a modal manager is refused when the table is built.
 
 `columnManagerTriggerAction()` hands you the trigger's resolved label and icon to change. It honours those two and nothing else, so a closure that returns anything but the trigger it was given is refused when the schema is built.
 
@@ -120,7 +120,7 @@ Table::make('projects')
         TextColumn::make('name')->label('Name'),
         TextColumn::make('budget')->label('Budget')->toggleable(),
     ])
-    ->columnManagerResetActionPosition(ColumnManagerResetPosition::Header)
+    ->columnManagerResetActionPosition(ColumnManagerResetPosition::Footer)
     ->columnManagerTriggerAction(fn (ColumnManagerTrigger $trigger): ColumnManagerTrigger => $trigger
         ->label('Choose columns')
         ->icon('columns-3'))

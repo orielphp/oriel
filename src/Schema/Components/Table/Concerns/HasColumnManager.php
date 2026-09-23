@@ -44,17 +44,13 @@ trait HasColumnManager
     private ColumnManagerLayout|Closure $columnManagerLayout = ColumnManagerLayout::Dropdown;
 
     /**
-     * Where the reset control sits.
-     *
-     * FOOTER BY DEFAULT, which is a DELIBERATE divergence from v5's Header and
-     * is recorded rather than taken quietly. The shipped manager has drawn its
-     * reset beneath the toggles since ADR-0025, and the 2026-09-17 checkpoint
-     * elected exactly ONE breaking change on this surface, the deferred mode.
-     * Flipping a second one nobody asked for would move a control every reader
-     * of every table already knows the position of, for no gain but a matching
-     * default. `columnManagerResetActionPosition(Header)` moves it up.
+     * Where the reset control sits. Unset means HEADER, v5's, since the ADR-0082
+     * amendment of 2026-09-23 (BREAKING): one position for both reset controls
+     * a table can carry. `columnManagerResetActionPosition(Footer)` moves it
+     * back beneath the toggles. The modal layout refuses it, because v5's modal
+     * puts the reset in its footer after Apply whatever this says.
      */
-    private ColumnManagerResetPosition|Closure $columnManagerResetPosition = ColumnManagerResetPosition::Footer;
+    private ColumnManagerResetPosition|Closure|null $columnManagerResetPosition = null;
 
     /** @var int|array<string, int>|Closure */
     private int|array|Closure $columnManagerColumns = 1;
@@ -82,7 +78,7 @@ trait HasColumnManager
     }
 
     /** Where the reset control sits, v5's `columnManagerResetActionPosition()`. */
-    public function columnManagerResetActionPosition(ColumnManagerResetPosition|Closure $position): static
+    public function columnManagerResetActionPosition(ColumnManagerResetPosition|Closure|null $position): static
     {
         $this->columnManagerResetPosition = $position;
 
@@ -180,9 +176,13 @@ trait HasColumnManager
             $props['layout'] = $layout->value;
         }
 
+        if ($this->columnManagerResetPosition !== null && ($props['layout'] ?? null) === ColumnManagerLayout::Modal->value) {
+            throw new InvalidArgumentException('columnManagerResetActionPosition() has no effect on ColumnManagerLayout::Modal: the modal draws its reset in its own footer, after Apply, which is where Filament puts it too. Drop the call, or keep the dropdown layout.');
+        }
+
         $reset = $this->evaluate($this->columnManagerResetPosition);
 
-        if ($reset instanceof ColumnManagerResetPosition && $reset !== ColumnManagerResetPosition::Footer) {
+        if ($reset instanceof ColumnManagerResetPosition && $reset !== ColumnManagerResetPosition::Header) {
             $props['resetPosition'] = $reset->value;
         }
 
