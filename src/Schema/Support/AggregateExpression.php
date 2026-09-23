@@ -49,16 +49,22 @@ final readonly class AggregateExpression implements Expression
      * each segment is held to the same plain-identifier shape and the grammar
      * wraps the pair.
      *
+     * An alias, when given, is held to the same shape and appended, which is
+     * how the per-group summary query selects a date() group's day under its
+     * key alias (ADR-0097 D3).
+     *
      * @param  string  $template  a sprintf template such as "sum(%s)"
      */
-    public static function scalar(Grammar $grammar, string $template, string $qualifiedColumn): self
+    public static function scalar(Grammar $grammar, string $template, string $qualifiedColumn, ?string $alias = null): self
     {
         $wrapped = implode('.', array_map(
             static fn (string $segment): string => $grammar->wrap(self::identifier($segment)),
             explode('.', $qualifiedColumn),
         ));
 
-        return new self(sprintf($template, $wrapped));
+        $sql = sprintf($template, $wrapped);
+
+        return new self($alias === null ? $sql : $sql.' as '.$grammar->wrap(self::identifier($alias)));
     }
 
     public function getValue(Grammar $grammar): string

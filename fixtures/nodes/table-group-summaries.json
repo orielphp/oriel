@@ -1,0 +1,159 @@
+{
+    "type": "table",
+    "props": {
+        "id": "members",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name"
+            },
+            {
+                "key": "role",
+                "label": "Role"
+            },
+            {
+                "key": "hours",
+                "label": "Hours"
+            }
+        ],
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Ada Lovelace",
+                "role": "owner",
+                "hours": 12
+            },
+            {
+                "_key": "2",
+                "name": "Grace Hopper",
+                "role": "owner",
+                "hours": 8
+            },
+            {
+                "_key": "3",
+                "name": "Alan Turing",
+                "role": "member",
+                "hours": 5
+            },
+            {
+                "_key": "4",
+                "name": "Katherine Johnson",
+                "role": null,
+                "hours": 3
+            }
+        ],
+        "summaries": [
+            {
+                "heading": "Total",
+                "values": {
+                    "hours": [
+                        {
+                            "value": "28"
+                        },
+                        {
+                            "label": "Range",
+                            "value": "3 - 12"
+                        }
+                    ]
+                }
+            }
+        ],
+        "groupOptions": [
+            {
+                "value": "role",
+                "label": "Role"
+            }
+        ],
+        "group": {
+            "key": "role"
+        },
+        "groups": [
+            {
+                "key": "owner",
+                "title": "Role: owner",
+                "count": 2,
+                "summary": {
+                    "heading": "Role: owner summary",
+                    "values": {
+                        "hours": [
+                            {
+                                "value": "20"
+                            },
+                            {
+                                "label": "Range",
+                                "value": "8 - 12"
+                            }
+                        ]
+                    }
+                }
+            },
+            {
+                "key": "member",
+                "title": "Role: member",
+                "count": 1,
+                "summary": {
+                    "heading": "Role: member summary",
+                    "values": {
+                        "hours": [
+                            {
+                                "value": "5"
+                            },
+                            {
+                                "label": "Range",
+                                "value": "5"
+                            }
+                        ]
+                    }
+                }
+            },
+            {
+                "key": "",
+                "title": "Role: None",
+                "count": 1,
+                "summary": {
+                    "heading": "Role: None summary",
+                    "values": {
+                        "hours": [
+                            {
+                                "value": "3"
+                            },
+                            {
+                                "label": "Range",
+                                "value": "3"
+                            }
+                        ]
+                    }
+                }
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 10,
+            "total": 4,
+            "lastPage": 1,
+            "pageOptions": [
+                10,
+                25,
+                50
+            ]
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "perPageAll": "All",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "group": "Group",
+            "groupBy": "Group by",
+            "groupNone": "No grouping",
+            "groupCollapse": "Toggle :title",
+            "groupContinued": ":title (continued)",
+            "sortDirection": "Direction",
+            "sortAscending": "Ascending",
+            "sortDescending": "Descending",
+            "summary": "Summary"
+        }
+    }
+}

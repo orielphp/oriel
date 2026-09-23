@@ -380,6 +380,27 @@ trait CanGroupRecords
         ));
     }
 
+    /**
+     * A summarized query table refuses a group whose key comes from a closure
+     * (ADR-0097 D3): its per-group summaries group in SQL, and no GROUP BY can
+     * reproduce a PHP closure. Checked over every declared group rather than the
+     * active one, so the author meets it on the first render instead of a reader
+     * meeting it on picking the group. v5 groups by the column and looks the
+     * result up by the closure's key, so its rows silently miss.
+     */
+    private function assertGroupsSummarizable(): void
+    {
+        if (! $this->hasSummarizedColumn()) {
+            return;
+        }
+
+        foreach ($this->groups as $group) {
+            if ($group->hasKeyClosure()) {
+                throw new InvalidArgumentException(sprintf('The group "%s" derives its key with getKeyFromRecordUsing(), and this table summarizes a column: each group\'s summary is grouped in SQL, which cannot run a PHP closure. Group by a column instead, or drop the summarizer.', $group->getId()));
+            }
+        }
+    }
+
     private function hidesGroupingDirection(): bool
     {
         return (bool) $this->evaluate($this->groupingDirectionSettingHidden);

@@ -1405,6 +1405,7 @@ function fixtureBuilders(): array
         'nodes/table-reconciled-selection.json' => fn (): Component => reconciledSelectionMembersTable(),
         'nodes/repeatable-entry-table.json' => fn (): Component => tableRepeatableInfolist(),
         'nodes/table-record-groups.json' => fn (): Component => groupedMembersTable(),
+        'nodes/table-group-summaries.json' => fn (): Component => groupSummariesMembersTable(),
         'nodes/table-selection.json' => fn (): Component => selectionMembersTable(),
         'nodes/text-color.json' => fn (): Component => Text::make('Last updated just now')->color('gray'),
         'nodes/text-input.json' => fn (): Component => TextInput::make('email')
@@ -2794,6 +2795,30 @@ function groupedMembersTable(): Table
         ])
         ->defaultGroup('role')
         ->collapsedGroupsByDefault();
+}
+
+/**
+ * ADR-0097 D3: a per-group summary row rides its group's descriptor as
+ * `summary`, the footer row's own shape. The static source is one page, so
+ * every group ends here and every descriptor carries one; the blank group is
+ * summarized like any other.
+ */
+function groupSummariesMembersTable(): Table
+{
+    return Table::make('members')
+        ->columns([
+            TextColumn::make('name')->label('Name'),
+            TextColumn::make('role')->label('Role'),
+            TextColumn::make('hours')->label('Hours')->summarize([Sum::make(), Range::make()->label('Range')]),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'role' => 'owner', 'hours' => 12],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'role' => 'owner', 'hours' => 8],
+            ['_key' => '3', 'name' => 'Alan Turing', 'role' => 'member', 'hours' => 5],
+            ['_key' => '4', 'name' => 'Katherine Johnson', 'role' => null, 'hours' => 3],
+        ])
+        ->groups([Group::make('role')])
+        ->defaultGroup('role');
 }
 
 function bulkActionsMembersTable(): Table

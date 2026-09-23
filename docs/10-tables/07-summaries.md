@@ -66,6 +66,8 @@ A summarized table costs **two extra aggregate queries per render**: one for the
 
 A custom summarizer built with `using()` cannot be merged, so it adds one round trip per summary row on top.
 
+A grouped table adds a summary row per group, at one more query in total, whatever the number of groups. See [grouping](11-grouping.md#a-summary-row-per-group).
+
 This is opt-in per table. A table with no summarizer emits no summary block on the wire, runs no extra query, and renders no footer.
 
 ## Formatting

@@ -117,6 +117,9 @@ return [
     'summary' => 'Summary',
     'summary_page' => 'This page',
     'summary_total' => 'Total',
+    // ADR-0097 D3: a per-group summary row's heading, v5's own wording, with
+    // the group's finished title (its label prefix included) as :group.
+    'summary_group' => ':group summary',
     // Columns-layout mode (ADR-0034 L1). The sort control is the whole sort
     // affordance in this mode, because the header that normally carries it does
     // not exist: v5 renders exactly this pair of selects in its content header,

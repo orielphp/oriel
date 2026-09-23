@@ -49,3 +49,29 @@ The checkpoint elected to REPLACE the renderer's chip derivation, against the re
 **Rule 6, against the transport.** No write ships. A chip removal is the same `router.get` partial visit the chip row always made (`orielTableState.ts` `navigate()`), a GET through the URL state, so there is no CSRF-exempt path to prove live. Verified: the removal assertions read the URL the client wrote.
 
 **Fixtures: an empty delta, for a structural reason.** Every fixture is built from `records()`, whose applied filter state is hard-coded empty because a static source is request blind (ADR-0011 D2), and indicators ride only on applied state. So no fixture gains bytes, which `tests/BuilderParityTest.php` confirmed by passing unchanged. The contract is pinned by the core suite (per type, per closure shape, the refusal) and by the renderer's chip specs instead.
+
+## D3. A summary row per group, from one grouped query
+
+The crux ADR-0095 recorded held at source: a per-group aggregate is ONE extra grouped query over `HasSummaries`' existing combined plan, not N, and not derivable from the fetched page. Two checkpoint verdicts shaped the rest: a split group's row paints only where the group ends (the recommendation, v5 parity), and a `using()` summarizer runs per group at v5's cost (against the recommendation to refuse the combination).
+
+**What ships.**
+
+- **The plan is shared, not copied.** `queryValues()` split into `summaryPlan()` (the aliased aggregate expressions) and `summaryValues()` (the read-back), so the footer rows and the group rows are the same aggregates by construction.
+- **One grouped query**: the filtered, unpaginated summary query (the ADR-0034 S1 invariant) with the group's key selected under one alias, `oriel_group_key`, and the plan run once with `GROUP BY` on it. A relation path selects the correlated scalar its ordering already uses (ADR-0055 D1), so no outer join changes the row set; `date()` selects the day through the guarded `AggregateExpression`. Asserted flat: one grouped query for two groups and for five.
+- **A stored key is keyed the way a row is.** A plain column's stored value is read back through a fresh model instance, so a boolean, enum or date cast keys exactly as the row's attribute does; the shared normalisation is `Group::keyFromValue()`.
+- **Where several stored values share one key** (NULL and '' are both the blank group; a boolean's false and NULL are too), that group is re-read in ONE scoped query rather than merged by hand, which an average cannot survive. Asserted: the blank group's average across a NULL row and a '' row is 6, which no sum of per-value averages produces.
+- **`using()` per group**, handed an Eloquent builder over the keyed subquery aliased as the model's own table and narrowed to that group's stored values, without the model's global scopes, which the subquery already applied (or, under a trashed filter, deliberately removed). Asserted: one run per group on the page.
+- **The trailing group** keeps its row only when it ends on this page, which costs one single-row read of the next row, and only when there is a next page. A continued run on the next page carries the whole group's total.
+- **The records() twin** summarizes each group's records in memory, where an author key closure works because keys are read in PHP.
+- **The wire**: `groups[i].summary = {heading, values}`, the footer row's own shape, headed `:group summary` (v5's `summary.subheadings.group`), omitted when no column is summarized or the group continues. Emitted whatever `summaries(page:, all:)` says, which v5 gates the same way.
+- **The renderer** draws it in the body after the run's last record through the footer's row, now `OrielTableSummaryRow`, shared by both, outside the collapse gate so a folded group keeps its total (v5's), suppressed while loading as the footer is.
+
+**Refused, with its ground.** A group whose key comes from `getKeyFromRecordUsing()` on a summarized `query()` table: no `GROUP BY` can run a PHP closure. Checked over every declared group, so the author meets it on the first render rather than a reader on picking the group. v5 groups by the column and looks the result up by the closure's key, so its rows silently miss (`Grouping/Group.php:247-263` against `:328-348`). No consumer declares one (0 `getKeyFromRecordUsing` in the playground's `app/`).
+
+**A defect found on the way, fixed red-first and committed on its own.** `Group::resolveKey()` refused any non-scalar value before the `date()` fold ran, so a model casting its column to `datetime` put every row in the blank group. The shipped ADR-0094 tests never cast the column. `keyFromValue()` now reads a date value by its day under `date()` and by its timestamp otherwise.
+
+**The ceiling, marked in code.** The grouped query aggregates every group in the filtered set, as v5's does, not only the page's; a `ponytail:` note names the `whereIn` over the page's stored keys as the upgrade if a table with very many groups measures slow.
+
+**Rule 6.** No write: a summary row is part of a GET render.
+
+**Fixture: one addition, pre-flagged.** `nodes/table-group-summaries.json`, written from the builder's actual output on the records() path, where every group ends on the single page, so every descriptor carries its row and the blank group is summarized like any other. No existing fixture moved (`nodes/table-record-groups.json` summarizes nothing, so it gains no key).

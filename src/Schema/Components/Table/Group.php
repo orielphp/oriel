@@ -224,6 +224,12 @@ final class Group
             : Arr::get($record, $this->getColumn()));
     }
 
+    /** v5's `isDate()`: whether the key folds to a day. */
+    public function isDate(): bool
+    {
+        return $this->isDate;
+    }
+
     /** Whether the key comes from an author closure, which no SQL can reproduce. */
     public function hasKeyClosure(): bool
     {
