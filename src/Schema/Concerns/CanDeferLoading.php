@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Concerns;
 
 use Closure;
+use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Enums\DeferTrigger;
 
 /**
@@ -32,6 +33,30 @@ trait CanDeferLoading
     public function isLoadingDeferred(): bool
     {
         return (bool) $this->evaluate($this->isLoadingDeferred);
+    }
+
+    public function declaresLoadingDeferral(): bool
+    {
+        return $this->isLoadingDeferred !== false;
+    }
+
+    /**
+     * What this node withholds while it is withheld: its children and every
+     * descendant under them. Named slots are sent at once, so they are not in it.
+     *
+     * @return list<Component>
+     */
+    public function withheldSubtree(): array
+    {
+        $found = [];
+
+        foreach ($this->componentChildren() as $child) {
+            foreach ($child->subtreeComponents() as $descendant) {
+                $found[] = $descendant;
+            }
+        }
+
+        return $found;
     }
 
     public function deferredLoadingKey(): ?string

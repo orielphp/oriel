@@ -376,6 +376,10 @@ abstract class BaseFilter
             // it, so a live() field here is inert (the fifth election, 0c C2).
             $component->markReactivityUnavailable('a filter schema');
 
+            // Nor is a deferred container: the page pass never sees a filter's
+            // schema, so deferLoading() here would do nothing (ADR-0099).
+            $component->refuseDeferredContainers('a filter schema', includeSelf: true);
+
             return $component->toNode();
         }, $this->schema);
     }

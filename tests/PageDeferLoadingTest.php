@@ -354,13 +354,57 @@ it('refuses a deferred container with no key', function (): void {
     expect(fn () => $page->envelope())->toThrow(LogicException::class, 'A deferred Section has no key.');
 });
 
+// ADR-0099 adversarial review, finding 7: a form inside a WITHHELD container
+// never serializes on the full response, so the form's own refusal first fired
+// on the follow-up, as a 500.
+it('refuses a deferred container inside a form even when the form sits inside a withheld container', function (): void {
+    $page = deferLoadingPage(fn (): array => [
+        Section::make('Outer')->key('outer')->deferLoading()->schema([
+            Form::make('/save')->schema([
+                Section::make('Inner')->key('inner')->deferLoading()->schema([TextInput::make('name')]),
+            ]),
+        ]),
+    ]);
+
+    expect(fn () => deferLoadingInvoke($page, inertiaRequest()))->toThrow(LogicException::class, 'A Section inside a form calls deferLoading()');
+});
+
+// Finding 8: a filter's schema is serialized by the filter, never seen by the
+// page pass, so a deferred container there did nothing and nothing refused it.
+it('refuses a deferred container inside a filter schema', function (): void {
+    $table = deferLoadingOrdersTable()->filters([
+        Filter::make('range')->schema([
+            Grid::make(2)->key('range-grid')->deferLoading()->schema([TextInput::make('from')]),
+        ])->query(fn ($query) => $query),
+    ]);
+
+    expect(fn () => deferLoadingInvoke(deferLoadingPage(fn (): array => [$table]), deferLoadingPartial(['envelope'], ['orders'])))
+        ->toThrow(LogicException::class, 'A Grid inside a filter schema calls deferLoading()');
+});
+
+// Finding 9: a withheld container sends its named slots at once, so a deferred
+// table in a slot waits for nothing and is not the double request the nested
+// refusal exists for.
+it('accepts a deferred table in a withheld section\'s footer slot, which is sent at once', function (): void {
+    $page = deferLoadingPage(fn (): array => [
+        Section::make('Orders')->key('orders-section')->deferLoading()
+            ->schema([Text::make('Summary')])
+            ->footer([deferLoadingOrdersTable()]),
+    ]);
+
+    $section = deferLoadingInvoke($page, inertiaRequest())['props']['envelope']['schema']['children'][0];
+
+    expect($section['props']['withheld'])->toBe('visible')
+        ->and($section['slots']['footer'][0]['props']['withheld'])->toBe('load');
+});
+
 it('refuses two deferred nodes sharing one key', function (): void {
     $page = deferLoadingPage(fn (): array => [
         Section::make('A')->key('stats')->schema([Text::make('a')])->deferLoading(),
         Section::make('B')->key('stats')->schema([Text::make('b')])->deferLoading(),
     ]);
 
-    expect(fn () => $page->envelope())->toThrow(LogicException::class, 'share the key "stats"');
+    expect(fn () => $page->envelope())->toThrow(LogicException::class, 'Two deferred nodes in one scope share the key "stats"');
 });
 
 it('accepts two containers sharing a key when only one of them defers', function (): void {
