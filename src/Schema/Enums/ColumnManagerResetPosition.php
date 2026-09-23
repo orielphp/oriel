@@ -12,10 +12,10 @@ namespace Oriel\Oriel\Schema\Enums;
  * minus a word that says nothing here: Oriel's reset is a control the manager
  * draws rather than an `Action` node, exactly as the trigger beside it is.
  *
- * Oriel's DEFAULT is `Footer` where v5's is `Header`, and the divergence is
- * deliberate: the shipped manager has drawn its reset beneath the toggles since
- * ADR-0025, so matching v5's default would move a control every reader already
- * knows the position of, to no end but a matching default.
+ * The default is `Header`, which is v5's. ADR-0082 kept `Footer` as a recorded
+ * divergence so a control readers knew would not move; the ADR-0082 amendment of
+ * 2026-09-23 reversed that when the filter form's reset gained a position too,
+ * so both resets on one table sit in one place (ADR-0097).
  */
 enum ColumnManagerResetPosition: string
 {

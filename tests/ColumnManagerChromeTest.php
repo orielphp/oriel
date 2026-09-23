@@ -49,12 +49,27 @@ it('carries the layout and the reset position at their non-defaults only', funct
         ->toBe(['layout' => 'modal'])
         ->and(managerTable()->columnManagerLayout(ColumnManagerLayout::Dropdown)->toNode()['props'])
         ->not->toHaveKey('columnManager')
-        // Oriel's reset default is FOOTER, a recorded divergence from v5's
-        // header: the control has sat beneath the toggles since ADR-0025.
-        ->and(managerTable()->columnManagerResetActionPosition(ColumnManagerResetPosition::Footer)->toNode()['props'])
+        // The reset default is HEADER, v5's, since the ADR-0082 amendment of
+        // 2026-09-23 (BREAKING): only the footer rides the wire now.
+        ->and(managerTable()->columnManagerResetActionPosition(ColumnManagerResetPosition::Header)->toNode()['props'])
         ->not->toHaveKey('columnManager')
-        ->and(managerTable()->columnManagerResetActionPosition(ColumnManagerResetPosition::Header)->toNode()['props']['columnManager'])
-        ->toBe(['resetPosition' => 'header']);
+        ->and(managerTable()->columnManagerResetActionPosition(ColumnManagerResetPosition::Footer)->toNode()['props']['columnManager'])
+        ->toBe(['resetPosition' => 'footer']);
+});
+
+// ADR-0097: v5's modal puts the reset in its footer after Apply whatever the
+// setting says, so naming a position on a modal manager is an inert control.
+it('refuses a reset position on the modal layout, and keeps it on the dropdown', function () {
+    expect(fn () => managerTable()->columnManagerLayout(ColumnManagerLayout::Modal)
+        ->columnManagerResetActionPosition(ColumnManagerResetPosition::Footer)->toNode())
+        ->toThrow(InvalidArgumentException::class, 'has no effect on ColumnManagerLayout::Modal')
+        ->and(fn () => managerTable()->columnManagerResetActionPosition(ColumnManagerResetPosition::Header)
+            ->columnManagerLayout(ColumnManagerLayout::Modal)->toNode())
+        ->toThrow(InvalidArgumentException::class, 'has no effect on ColumnManagerLayout::Modal')
+        // POSITIVE CONTROL: the same setter on the dropdown is honoured.
+        ->and(managerTable()->columnManagerLayout(ColumnManagerLayout::Dropdown)
+            ->columnManagerResetActionPosition(ColumnManagerResetPosition::Footer)->toNode()['props']['columnManager'])
+        ->toBe(['resetPosition' => 'footer']);
 });
 
 it('lays the list out in a grid only where there is room for one', function () {

@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Configurations\FiltersTrigger;
+use Oriel\Oriel\Schema\Enums\FiltersLayout;
+use Oriel\Oriel\Schema\Enums\FiltersResetPosition;
 use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Filters\TernaryFilter;
@@ -569,6 +571,7 @@ describe('the filters chrome (ADR-0094)', function (): void {
 
         expect($props)->not->toHaveKey('filtersTriggerIcon')
             ->and($props)->not->toHaveKey('hiddenFilterIndicators')
+            ->and($props)->not->toHaveKey('filtersResetPosition')
             ->and($props['translations']['filters'])->toBe('Filters')
             ->and($props['translations']['clearFilters'])->toBe('Clear filters');
     });
@@ -643,6 +646,25 @@ describe('the filters chrome (ADR-0094)', function (): void {
             ->and(filterChromeTable()->hiddenFilterIndicators(fn (): bool => true)->toNode()['props']['hiddenFilterIndicators'])->toBeTrue();
     });
 
+    // ADR-0097: Header is v5's default and so rides nowhere; only Footer does.
+    it('carries the reset position only when it moved to the footer', function () {
+        app()->instance('request', Request::create('/users'));
+
+        expect(filterChromeTable()->filtersResetActionPosition(FiltersResetPosition::Footer)->toNode()['props']['filtersResetPosition'])->toBe('footer')
+            ->and(filterChromeTable()->filtersResetActionPosition(fn (): FiltersResetPosition => FiltersResetPosition::Footer)->toNode()['props']['filtersResetPosition'])->toBe('footer')
+            ->and(filterChromeTable()->filtersResetActionPosition(FiltersResetPosition::Header)->toNode()['props'])->not->toHaveKey('filtersResetPosition');
+    });
+
+    it('refuses a reset position on the modal layout, where the modal footer holds it', function () {
+        app()->instance('request', Request::create('/users'));
+
+        expect(fn () => filterChromeTable()->filtersLayout(FiltersLayout::Modal)->filtersResetActionPosition(FiltersResetPosition::Header)->toNode())
+            ->toThrow(InvalidArgumentException::class, 'has no effect on FiltersLayout::Modal')
+            // POSITIVE CONTROLS: the modal alone is fine, and so is the setter on the dropdown.
+            ->and(filterChromeTable()->filtersLayout(FiltersLayout::Modal)->toNode()['props']['filtersLayout'])->toBe('modal')
+            ->and(filterChromeTable()->filtersLayout(FiltersLayout::Dropdown)->filtersResetActionPosition(FiltersResetPosition::Footer)->toNode()['props']['filtersResetPosition'])->toBe('footer');
+    });
+
     // A table with no filters draws no trigger, no Apply and no chip row, so it
     // has nothing to customise and must not acquire a key by asking.
     it('emits none of it on a table that declared no filters', function () {
@@ -652,9 +674,11 @@ describe('the filters chrome (ADR-0094)', function (): void {
             ->query(BreadthUser::query())
             ->columns([TextColumn::make('name')])
             ->hiddenFilterIndicators()
+            ->filtersResetActionPosition(FiltersResetPosition::Footer)
             ->toNode()['props'];
 
         expect($props)->not->toHaveKey('hiddenFilterIndicators')
-            ->and($props)->not->toHaveKey('filtersTriggerIcon');
+            ->and($props)->not->toHaveKey('filtersTriggerIcon')
+            ->and($props)->not->toHaveKey('filtersResetPosition');
     });
 });
