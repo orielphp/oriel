@@ -118,7 +118,17 @@ trait HasRecordKey
      * Chunked iteration that pages by the ROW key rather than the model key.
      * With duplicates allowed the model key repeats, and `lazyById()` over a
      * repeating cursor drops rows, so the pivot key (unique and monotonic) is
-     * the cursor whenever one was declared.
+     * the order whenever one was declared.
+     *
+     * The model key is QUALIFIED, because Laravel's cursor adds a bare
+     * `whereNotNull(id)` even to the first chunk and a query joining another
+     * table with an `id` (every pivot query does) then fails as ambiguous; it is
+     * read back off each model by its bare name. A declared row key cannot be a
+     * cursor at all, because the relation manager moves its alias off each model
+     * onto the pivot relation after the query runs, and `lazyById()` reads the
+     * cursor from the model; it pages by offset in the key's own order instead,
+     * which the key's uniqueness keeps stable (both found by the ADR-0098
+     * review, and both predating it on the predicate paths).
      *
      * @param  Builder<covariant Model>  $query
      * @return LazyCollection<int, Model>
@@ -126,9 +136,11 @@ trait HasRecordKey
     private function lazyByRowKey(Builder $query): LazyCollection
     {
         if ($this->recordKeyColumn === null) {
-            return $query->lazyById();
+            $model = $query->getModel();
+
+            return $query->lazyById(column: $model->getQualifiedKeyName(), alias: $model->getKeyName());
         }
 
-        return $query->lazyById(column: $this->recordKeyColumn, alias: $this->recordKeyAlias);
+        return $query->reorder($this->recordKeyColumn)->lazy();
     }
 }

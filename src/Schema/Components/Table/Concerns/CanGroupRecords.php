@@ -232,7 +232,7 @@ trait CanGroupRecords
             $descriptors[] = $descriptor;
         }
 
-        return self::headedByTitle($this->queryGroupSummaries($descriptors, $query, $grouping, lastEndsHere: true, keyedGroups: $keyedGroups));
+        return $this->headedByTitle($this->queryGroupSummaries($descriptors, $query, $grouping, lastEndsHere: true, keyedGroups: $keyedGroups));
     }
 
     /**
@@ -259,19 +259,35 @@ trait CanGroupRecords
             $merged[$key] = $descriptor;
         }
 
-        return self::headedByTitle($this->recordGroupSummaries(array_values($merged), $records, $grouping));
+        return $this->headedByTitle($this->recordGroupSummaries(array_values($merged), $records, $grouping));
     }
 
     /**
+     * Every groupsOnly() row, headed by its title and naming each summarized
+     * column, empty where nothing came out. A group whose summaries were all
+     * empty is still a group, and a row that named no column would lose both
+     * its place in the report and its cells' alignment (the ADR-0098 review:
+     * the renderer draws a groupsOnly row from its summary, so it dropped them).
+     *
      * @param  list<array<string, mixed>>  $descriptors
      * @return list<array<string, mixed>>
      */
-    private static function headedByTitle(array $descriptors): array
+    private function headedByTitle(array $descriptors): array
     {
+        $keys = array_map(static fn (array $summarized): string => $summarized[0]->key, $this->summarizedColumns());
+
         return array_map(
-            static fn (array $descriptor): array => is_array($descriptor['summary'] ?? null)
-                ? [...$descriptor, 'summary' => [...$descriptor['summary'], 'heading' => $descriptor['title'] ?? '']]
-                : $descriptor,
+            static function (array $descriptor) use ($keys): array {
+                $summary = is_array($descriptor['summary'] ?? null) ? $descriptor['summary'] : [];
+                $values = is_array($summary['values'] ?? null) ? $summary['values'] : [];
+                $named = [];
+
+                foreach ($keys as $key) {
+                    $named[$key] = $values[$key] ?? [];
+                }
+
+                return [...$descriptor, 'summary' => ['heading' => $descriptor['title'] ?? '', 'values' => $named]];
+            },
             $descriptors,
         );
     }
