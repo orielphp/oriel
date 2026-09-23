@@ -149,6 +149,10 @@ it('withholds a deferred table on a full response and runs none of its query', f
         $body = deferLoadingInvoke($page, inertiaRequest('/', ['sort' => '-reference', 'search' => 'ORD']));
     });
 
+    // Rule 9's fingerprint FIRST, because it is the mutation seam ADR-0099 named
+    // in advance: with the withhold branch removed, this is what goes red.
+    expect(implode("\n", $sql))->not->toContain('defer_loading_orders');
+
     $props = $body['props']['envelope']['schema']['children'][0]['props'];
 
     expect($props['withheld'])->toBe('load')
@@ -157,10 +161,7 @@ it('withholds a deferred table on a full response and runs none of its query', f
         ->and($props['search']['value'])->toBe('ORD')
         ->and($props['columns'][0]['key'])->toBe('reference')
         ->and($props['translations']['loading'])->toBe('Loading...')
-        ->and($props['emptyStateHeading'])->toBe('No records')
-        // Rule 9 at the request: the table's own from-clause never reached the
-        // database.
-        ->and(implode("\n", $sql))->not->toContain('defer_loading_orders');
+        ->and($props['emptyStateHeading'])->toBe('No records');
 });
 
 it('fills a deferred table on a partial whose loaded set names it', function (): void {
