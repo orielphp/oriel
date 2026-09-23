@@ -101,6 +101,24 @@ Flex::make([
 ])
 ```
 
-Design rationale: [ADR-0032 Layout completion](../adr/0032-layout-completion.md).
+## Deferring the loading of content
 
-Related pages: [Grid](06-grid.md), [Tabs](08-tabs.md), [Section](02-section.md), [Stack](01-stack.md).
+`deferLoading()` withholds a flex row's children until its placeholder scrolls into view; the row renders immediately, and only its schema is missing until the follow-up fills it. If the fetch fails, leaving and returning to the viewport tries again.
+
+```php
+use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Text;
+
+Flex::make([
+    Text::make('Left'),
+    Text::make('Right'),
+])
+    ->key('row')
+    ->deferLoading()
+```
+
+A deferred flex row needs a `key()`, because the renderer asks for a deferred node's content by that key. See [Deferring without a region](../21-deferred-regions.md#deferring-without-a-region) for the full mechanism, the refusals, and how it compares with deferring a table.
+
+Design rationale: [ADR-0032 Layout completion](../adr/0032-layout-completion.md) and [ADR-0099 Deferring without a region](../adr/0099-deferring-without-a-region.md).
+
+Related pages: [Grid](06-grid.md), [Tabs](08-tabs.md), [Section](02-section.md), [Stack](01-stack.md), [Deferred regions](../21-deferred-regions.md#deferring-without-a-region).

@@ -104,3 +104,35 @@ The unit is a **region** rather than a widget, because a region is the only part
 Both triggers ship. v5 has only the viewport triggered one, because it rides an intersection observer.
 
 The accessible busy state is a port rather than an improvement. v5's own placeholder carries `role="status"`, `aria-busy` and a screen reader label, and so does this one.
+
+## Deferring without a region
+
+A table or a display container can defer its own loading without belonging to a named region at all. `Table::deferLoading()`, documented in [Deferring the loading of records](10-tables/01-getting-started.md#deferring-the-loading-of-records), and `deferLoading()` on [Section](04-components/02-section.md#deferring-the-loading-of-content), [Fieldset](04-components/07-fieldset.md#deferring-the-loading-of-content), [Grid](04-components/06-grid.md#deferring-the-loading-of-content), [Flex](04-components/09-flex.md#deferring-the-loading-of-content), and a [Tabs](04-components/08-tabs.md#deferring-the-loading-of-content) tab, withhold one node's own expensive part rather than a whole named slice of the page. This section covers the mechanism underneath all of them, which a region shares.
+
+### How it works
+
+The page decides, on every request, whether a deferred node's expensive part is withheld. A full response, a first load, an in-app arrival, or the redirect after a same-page action, withholds every deferred node it finds. The renderer remembers which nodes it has already loaded and names them in an `X-Oriel-Loaded` request header on every partial reload the page makes: the table's own follow-up, a reactive form's re-evaluation, a poll, or a region refresh. A partial fills only the nodes named in that header, so a sort or a placeholder scrolling into view fills what was asked for and nothing else. However many deferred nodes ask to load within the same tick, one follow-up goes out per scope, the envelope as a whole, or one per region, and that follow-up re-renders the page's content, the same cost any table sort outside a region already pays today.
+
+### Keys
+
+Every deferred node needs a key the renderer can address it by. A table uses its id, the string passed to `Table::make()`, and a container uses `key()`. A `Tabs` tab is the one exception: it derives a key from its label automatically, the same slug [persisting the active tab in the URL](04-components/08-tabs.md#keeping-the-active-tab-in-the-url) reads, so you only need `key()` on a tab if you plan to reword the label later. A deferred container with no key, or two deferred nodes sharing one, is refused with a `LogicException` when the page serializes. That check does not evaluate visibility, so two deferred nodes sharing a key are refused even when a condition would hide one of them.
+
+### What is refused
+
+Four placements are refused, and each one would accept `deferLoading()` and do nothing with it, or worse. A table fed by `records()` is refused: its data is already built by the time the page serializes, so deferring it would withhold no work. A deferred table inside a deferred region is refused, because the region already defers the same work; drop one of the two. A deferred table inside a deferred container is refused for the same reason. A deferred container anywhere inside a `Form`, or inside a modal action's schema, is refused, because a form collects its state from the fields present when it first renders, so a field that arrived on a later fetch would never be submitted. A table inside a form is not form state itself, so it may still defer.
+
+### Only inside a Page
+
+Deferring only withholds anything when a `Page` serializes a node against a real request. `envelope()` called directly, and an envelope wired by hand outside a `Page`, serialize every deferred node eagerly: with no request there is nothing to decide against, so every deferred node ships in full, exactly as it did before this feature existed.
+
+### Forward compatibility
+
+A withheld node carries one wire prop, `withheld`, naming the trigger its follow-up waits for. A renderer that ignores that prop draws a withheld table's empty state and a withheld container with no content at all, because the rows and the children are simply absent from the response rather than marked as pending. The renderer this package ships understands the prop and paints the loading states described on the pages linked above instead.
+
+### Divergences from Filament v5
+
+Four choices depart from v5's own `deferLoading()` and `Schema::deferLoading()`, deliberately. The table keeps its header row while its rows are withheld; v5 withholds its header row too, so a reader there sees no columns until the table finishes loading, while here the columns are visible from the first response. A table may defer inside an eager region, which has no analogue in v5: its follow-up reloads that region alone rather than the whole page. And v5 defers a table once per component lifetime and never again, while Oriel withholds it again on every full response, so a table briefly shows its loader again after a bulk action. A container is also allowed to defer inside a form in v5; Oriel refuses it, for the reason above.
+
+Design rationale: [ADR-0070 Deferred, lazy, and polled regions](adr/0070-deferred-lazy-and-polled-regions.md) and [ADR-0099 Deferring without a region](adr/0099-deferring-without-a-region.md).
+
+Related pages: [Tables getting started](10-tables/01-getting-started.md#deferring-the-loading-of-records), [Section](04-components/02-section.md#deferring-the-loading-of-content), [Fieldset](04-components/07-fieldset.md#deferring-the-loading-of-content), [Grid](04-components/06-grid.md#deferring-the-loading-of-content), [Tabs](04-components/08-tabs.md#deferring-the-loading-of-content), [Flex](04-components/09-flex.md#deferring-the-loading-of-content), [Pages](15-pages.md).
