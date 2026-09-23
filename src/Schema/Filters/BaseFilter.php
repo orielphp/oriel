@@ -13,6 +13,7 @@ use Oriel\Oriel\Schema\Components\Fields\RuleBuilder;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Contracts\ParsesFilterState;
+use Oriel\Oriel\Schema\Filters\Concerns\HasIndicators;
 
 /**
  * The shared filter base (ADR-0030). Like a column, a filter is not a node: it
@@ -24,6 +25,7 @@ use Oriel\Oriel\Schema\Contracts\ParsesFilterState;
 abstract class BaseFilter
 {
     use EvaluatesClosures;
+    use HasIndicators;
     use ResolvesChrome;
 
     protected ?string $label = null;

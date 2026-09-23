@@ -1019,3 +1019,54 @@ it('routes the static constraint option builders through the loud-miss guard', f
 
     expect($build)->toThrow(InvalidArgumentException::class, 'date.tenses.past');
 });
+
+/*
+ * ADR-0097 D2: the chip text moved back to the server when the server began
+ * writing every chip. One chip per TOP-LEVEL rule, each removing that rule by
+ * index, with no filter-label prefix (v5's `getRuleSummaries()`).
+ */
+describe('the query builder writes its own chips (ADR-0097)', function (): void {
+    function qbIndicators(array $rules): ?array
+    {
+        app()->instance('request', Request::create('/t?'.http_build_query(['filter' => ['q' => ['rules' => $rules]]])));
+
+        return qbFilterTable([QueryBuilder::make('q')->constraints(array_values(qbConstraints()))])
+            ->toNode()['props']['filters'][0]['indicators'] ?? null;
+    }
+
+    it('summarises each top-level rule into its own removable chip', function (): void {
+        expect(qbIndicators([
+            ['type' => 'name', 'operator' => 'contains', 'settings' => ['text' => 'api']],
+            ['type' => 'status', 'operator' => 'is', 'settings' => ['value' => 'planned']],
+            ['type' => 'is_featured', 'operator' => 'isTrue.inverse'],
+        ]))->toBe([
+            ['label' => 'Name contains api', 'removeField' => '0'],
+            // A select setting reads through its OPTION label, not the stored value.
+            ['label' => 'Status is Planned', 'removeField' => '1'],
+            ['label' => 'Is featured is false', 'removeField' => '2'],
+        ]);
+    });
+
+    it('summarises an OR block into one chip, a multi-rule group in parentheses', function (): void {
+        expect(qbIndicators([
+            ['type' => 'or', 'groups' => [
+                ['rules' => [['type' => 'name', 'operator' => 'contains', 'settings' => ['text' => 'api']]]],
+                ['rules' => [
+                    ['type' => 'status', 'operator' => 'is', 'settings' => ['value' => 'active']],
+                    ['type' => 'name', 'operator' => 'contains.inverse', 'settings' => ['text' => 'old']],
+                ]],
+            ]],
+        ]))->toBe([
+            ['label' => 'Name contains api Or (Status is Active And Name does not contain old)', 'removeField' => '0'],
+        ]);
+    });
+
+    it('draws no chip on a table whose query builder holds no rules', function (): void {
+        app()->instance('request', Request::create('/t'));
+
+        expect(qbFilterTable([QueryBuilder::make('q')->constraints(array_values(qbConstraints()))])
+            ->toNode()['props']['filters'][0])->not->toHaveKey('indicators')
+            // POSITIVE CONTROL: one rule is one chip.
+            ->and(qbIndicators([['type' => 'name', 'operator' => 'contains', 'settings' => ['text' => 'x']]]))->toHaveCount(1);
+    });
+});

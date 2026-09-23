@@ -143,6 +143,143 @@ final class QueryBuilder extends BaseFilter
         return [self::RULES_FIELD => $applied->toWire()];
     }
 
+    /**
+     * One chip per TOP-LEVEL rule, each removing that rule (v5's granularity,
+     * `QueryBuilder.php:76-146` at v5.8.4), with no filter-label prefix. The
+     * summary reads the rule builder's own vocabulary, so a select setting names
+     * its option label rather than its stored value.
+     *
+     * ADR-0054 D3 moved this summary to the client; ADR-0097 D2 brings it back,
+     * because the server now writes every chip.
+     */
+    protected function defaultIndicators(mixed $applied, array $state): array
+    {
+        $tree = $state[self::RULES_FIELD] ?? [];
+        $node = $this->ruleBuilder->toNode();
+        $props = is_array($node['props'] ?? null) ? $node['props'] : [];
+        $constraints = is_array($props['constraints'] ?? null) ? $props['constraints'] : [];
+        $words = is_array($props['translations'] ?? null) ? $props['translations'] : [];
+        $and = is_string($words['and'] ?? null) ? $words['and'] : 'and';
+        $or = is_string($words['or'] ?? null) ? $words['or'] : 'or';
+        $indicators = [];
+
+        foreach (is_array($tree) ? $tree : [] as $index => $node) {
+            $summary = is_array($node) ? self::summarise($node, $constraints, $and, $or, 1) : '';
+
+            if ($summary !== '') {
+                $indicators[] = Indicator::make($summary)->removeField((string) $index);
+            }
+        }
+
+        return $indicators;
+    }
+
+    /** A query builder's chip removes one top-level rule, named by its index. */
+    protected function indicatorFieldNames(mixed $applied): array
+    {
+        $tree = $this->wireValue($applied)[self::RULES_FIELD] ?? [];
+
+        return is_array($tree) ? array_map('strval', array_keys($tree)) : [];
+    }
+
+    /**
+     * A node's summary: "{constraint} {operator} {values}" for a rule, an OR
+     * block's groups joined by the "or" word with a multi-rule group in
+     * parentheses, and a NESTED multi-group block parenthesised too, as v5's
+     * `getRuleSummaries()` does below the top level.
+     *
+     * @param  array<array-key, mixed>  $node
+     * @param  array<array-key, mixed>  $constraints
+     */
+    private static function summarise(array $node, array $constraints, string $and, string $or, int $depth): string
+    {
+        if (($node['type'] ?? null) === 'or') {
+            $groups = [];
+
+            foreach (is_array($node['groups'] ?? null) ? $node['groups'] : [] as $group) {
+                $parts = [];
+
+                foreach (is_array($group) && is_array($group['rules'] ?? null) ? $group['rules'] : [] as $rule) {
+                    $part = is_array($rule) ? self::summarise($rule, $constraints, $and, $or, $depth + 1) : '';
+
+                    if ($part !== '') {
+                        $parts[] = $part;
+                    }
+                }
+
+                if ($parts !== []) {
+                    $groups[] = count($parts) > 1 ? '('.implode(" {$and} ", $parts).')' : $parts[0];
+                }
+            }
+
+            $summary = implode(" {$or} ", $groups);
+
+            return $depth > 1 && count($groups) > 1 ? "({$summary})" : $summary;
+        }
+
+        $name = $node['operator'] ?? '';
+        $inverse = is_string($name) && str_ends_with($name, '.inverse');
+        $base = is_string($name) ? ($inverse ? substr($name, 0, -8) : $name) : '';
+
+        foreach ($constraints as $constraint) {
+            if (! is_array($constraint) || ($constraint['name'] ?? null) !== ($node['type'] ?? null)) {
+                continue;
+            }
+
+            foreach (is_array($constraint['operators'] ?? null) ? $constraint['operators'] : [] as $operator) {
+                if (! is_array($operator) || ($operator['name'] ?? null) !== $base) {
+                    continue;
+                }
+
+                $label = $inverse ? ($operator['inverseLabel'] ?? $operator['label'] ?? '') : ($operator['label'] ?? '');
+                $parts = [is_string($constraint['label'] ?? null) ? $constraint['label'] : '', mb_strtolower(is_string($label) ? $label : '')];
+                $settings = is_array($node['settings'] ?? null) ? $node['settings'] : [];
+
+                foreach (is_array($operator['settings'] ?? null) ? $operator['settings'] : [] as $setting) {
+                    $value = self::settingSummary(is_array($setting) ? $setting : [], $settings);
+
+                    if ($value !== '') {
+                        $parts[] = $value;
+                    }
+                }
+
+                return implode(' ', $parts);
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * One setting's value, a select setting's members read through its option
+     * labels.
+     *
+     * @param  array<array-key, mixed>  $setting
+     * @param  array<array-key, mixed>  $settings
+     */
+    private static function settingSummary(array $setting, array $settings): string
+    {
+        $props = is_array($setting['props'] ?? null) ? $setting['props'] : [];
+        $value = is_string($props['name'] ?? null) ? ($settings[$props['name']] ?? null) : null;
+        $labels = [];
+
+        foreach (is_array($props['options'] ?? null) ? $props['options'] : [] as $option) {
+            if (is_array($option) && is_scalar($option['value'] ?? null) && is_string($option['label'] ?? null)) {
+                $labels[(string) $option['value']] = $option['label'];
+            }
+        }
+
+        $members = [];
+
+        foreach (is_array($value) ? $value : ($value === null ? [] : [$value]) as $member) {
+            if (is_scalar($member)) {
+                $members[] = $labels[(string) $member] ?? (string) $member;
+            }
+        }
+
+        return implode(', ', $members);
+    }
+
     public function apply(Builder $query, mixed $value): Builder
     {
         return $value instanceof RuleTree ? $value->apply($query) : $query;

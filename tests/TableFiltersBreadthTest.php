@@ -9,11 +9,13 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Configurations\FiltersTrigger;
 use Oriel\Oriel\Schema\Enums\FiltersLayout;
 use Oriel\Oriel\Schema\Enums\FiltersResetPosition;
 use Oriel\Oriel\Schema\Filters\Filter;
+use Oriel\Oriel\Schema\Filters\Indicator;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Filters\TernaryFilter;
 
@@ -680,5 +682,119 @@ describe('the filters chrome (ADR-0094)', function (): void {
         expect($props)->not->toHaveKey('hiddenFilterIndicators')
             ->and($props)->not->toHaveKey('filtersTriggerIcon')
             ->and($props)->not->toHaveKey('filtersResetPosition');
+    });
+});
+
+/*
+ * ADR-0097 D2: the server writes every chip, from the applied value, in v5's
+ * shape. Each assertion that a chip appears sits beside the request where it
+ * does not, because "no indicators key" is also what a broken emitter produces.
+ */
+describe('server-authored indicators (ADR-0097)', function (): void {
+    function indicatorsOf(Table $table, string $query, string $name): ?array
+    {
+        app()->instance('request', Request::create('/users?'.$query));
+
+        foreach ($table->toNode()['props']['filters'] as $filter) {
+            if ($filter['name'] === $name) {
+                return $filter['indicators'] ?? null;
+            }
+        }
+
+        return null;
+    }
+
+    it('names a single select value through its option label, and only while applied', function () {
+        $table = breadthTable([SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member'])]);
+
+        expect(indicatorsOf($table, 'filter[role][value]=admin', 'role'))->toBe([['label' => 'Role: Admin']])
+            ->and(indicatorsOf($table, '', 'role'))->toBeNull();
+    });
+
+    it('joins a multiple select into ONE chip, in the options own order', function () {
+        $table = breadthTable([SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member', 'editor' => 'Editor'])->multiple()]);
+
+        expect(indicatorsOf($table, 'filter[role][values][]=editor&filter[role][values][]=admin', 'role'))->toBe([['label' => 'Role: Admin & Editor']])
+            ->and(indicatorsOf($table, 'filter[role][values][]=editor&filter[role][values][]=member&filter[role][values][]=admin', 'role'))->toBe([['label' => 'Role: Admin, Member & Editor']]);
+    });
+
+    it('names a lazy relationship value through its related title', function () {
+        $table = breadthTable([SelectFilter::make('team')->relationship('team', 'name')->searchable()->optionsUrl('/team-options')]);
+
+        expect(indicatorsOf($table, 'filter[team][value]=2', 'team'))->toBe([['label' => 'Team: Design']]);
+    });
+
+    it('draws no chip for a value nothing on the server can name, as v5 does', function () {
+        $table = breadthTable([SelectFilter::make('role')->options(['admin' => 'Admin'])->searchable()->optionsUrl('/role-options')]);
+
+        expect(indicatorsOf($table, 'filter[role][value]=unlisted', 'role'))->toBeNull()
+            // POSITIVE CONTROL: a declared value on the same filter is named.
+            ->and(indicatorsOf($table, 'filter[role][value]=admin', 'role'))->toBe([['label' => 'Role: Admin']]);
+    });
+
+    it('prefixes a ternary with its label, and keeps the zero verdict', function () {
+        $table = breadthTable([TernaryFilter::make('verified')->attribute('email_verified_at')->nullable()]);
+
+        expect(indicatorsOf($table, 'filter[verified][value]=1', 'verified'))->toBe([['label' => 'Verified: Yes']])
+            ->and(indicatorsOf($table, 'filter[verified][value]=0', 'verified'))->toBe([['label' => 'Verified: No']]);
+    });
+
+    it('labels a base filter with its label alone, or its indicator()', function () {
+        $filter = fn () => Filter::make('active')->label('Active only')->query(fn (Builder $query): Builder => $query->where('active', true));
+
+        expect(indicatorsOf(breadthTable([$filter()]), 'filter[active][isActive]=1', 'active'))->toBe([['label' => 'Active only']])
+            ->and(indicatorsOf(breadthTable([$filter()->indicator('Active')]), 'filter[active][isActive]=1', 'active'))->toBe([['label' => 'Active']]);
+    });
+
+    it('uses a whole Indicator handed to indicator() as the chip, colour and all', function () {
+        $table = breadthTable([SelectFilter::make('role')->options(['admin' => 'Admin'])->indicator(Indicator::make('Admins only')->color('danger')->removable(false))]);
+
+        expect(indicatorsOf($table, 'filter[role][value]=admin', 'role'))->toBe([['label' => 'Admins only', 'color' => 'danger', 'removable' => false]]);
+    });
+
+    it('gives a schema filter no chip until its author writes one, as v5 does', function () {
+        $filter = fn () => Filter::make('registered')
+            ->schema([DatePicker::make('from'), DatePicker::make('until')])
+            ->query(fn (Builder $query): Builder => $query);
+
+        expect(indicatorsOf(breadthTable([$filter()]), 'filter[registered][from]=2026-01-01', 'registered'))->toBeNull()
+            // A string key names the field its chip removes.
+            ->and(indicatorsOf(breadthTable([$filter()->indicateUsing(fn (array $data): array => array_filter([
+                'from' => isset($data['from']) ? 'From '.$data['from'] : null,
+                'until' => isset($data['until']) ? 'Until '.$data['until'] : null,
+            ]))]), 'filter[registered][from]=2026-01-01&filter[registered][until]=2026-02-01', 'registered'))
+            ->toBe([['label' => 'From 2026-01-01', 'removeField' => 'from'], ['label' => 'Until 2026-02-01', 'removeField' => 'until']]);
+    });
+
+    it('hands indicateUsing() the applied state under v5 names, and the filter itself', function () {
+        $seen = [];
+
+        $table = breadthTable([SelectFilter::make('role')->options(['admin' => 'Admin'])->indicateUsing(function (array $data, array $state, SelectFilter $filter) use (&$seen): string {
+            $seen = [$data, $state, $filter->name()];
+
+            return 'Custom';
+        })]);
+
+        expect(indicatorsOf($table, 'filter[role][value]=admin', 'role'))->toBe([['label' => 'Custom']])
+            ->and($seen)->toBe([['value' => 'admin'], ['value' => 'admin'], 'role']);
+    });
+
+    it('refuses a removeField() naming no field of the filter', function () {
+        $filter = fn (string $field) => Filter::make('registered')
+            ->schema([DatePicker::make('from')])
+            ->query(fn (Builder $query): Builder => $query)
+            ->indicateUsing(fn (): Indicator => Indicator::make('From')->removeField($field));
+
+        expect(fn () => indicatorsOf(breadthTable([$filter('form')]), 'filter[registered][from]=2026-01-01', 'registered'))
+            ->toThrow(InvalidArgumentException::class, 'removes the field "form", which the filter does not have')
+            // POSITIVE CONTROL: the real field is accepted.
+            ->and(indicatorsOf(breadthTable([$filter('from')]), 'filter[registered][from]=2026-01-01', 'registered'))
+            ->toBe([['label' => 'From', 'removeField' => 'from']]);
+    });
+
+    it('still emits the indicators under hiddenFilterIndicators(), which hides only the row', function () {
+        $table = breadthTable([SelectFilter::make('role')->options(['admin' => 'Admin'])])->hiddenFilterIndicators();
+
+        expect(indicatorsOf($table, 'filter[role][value]=admin', 'role'))->toBe([['label' => 'Role: Admin']]);
     });
 });

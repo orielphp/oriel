@@ -44,6 +44,7 @@ use Oriel\Oriel\Schema\Concerns\CanPoll;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
 use Oriel\Oriel\Schema\Configurations\SavedView;
 use Oriel\Oriel\Schema\Filters\BaseFilter;
+use Oriel\Oriel\Schema\Filters\Indicator;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
@@ -334,6 +335,17 @@ final class Table extends Component
                         // value is known.
                         if ($filter instanceof SelectFilter && ($pairs = $filter->selectedOptions($applied)) !== []) {
                             $wire['selectedOptions'] = $pairs;
+                        }
+
+                        // The server writes every chip (ADR-0097 D2), from the
+                        // same applied value, so a chip can never describe a
+                        // state the rows are not in. Emitted even under
+                        // hiddenFilterIndicators(), because the trigger's badge
+                        // counts them and that flag hides only the row.
+                        $indicators = $filter->indicators($applied);
+
+                        if ($indicators !== []) {
+                            $wire['indicators'] = array_map(static fn (Indicator $indicator): array => $indicator->toArray(), $indicators);
                         }
                     }
 
