@@ -9,13 +9,17 @@ use Illuminate\Support\Facades\Route as RouteFacade;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Inertia\Support\Header;
+use LogicException;
 use Oriel\Oriel\Routing\PageRoutes;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Concerns\WalksSerializedNodes;
+use Oriel\Oriel\Schema\Contracts\DefersLoading;
 use Oriel\Oriel\Schema\Enums\DeferTrigger;
 use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
@@ -42,6 +46,9 @@ abstract class Page
     protected static ?string $title = null;
 
     private ?Request $requestInstance = null;
+
+    /** The Inertia component this page renders, which is what a partial reload names. */
+    private ?string $pageComponent = null;
 
     /**
      * The reserved prop name regions travel under (ADR-0039 R1). Reserved
@@ -75,6 +82,13 @@ abstract class Page
      * framework path rather than an application one.
      */
     public const string REACTIVE_SEGMENT = '_oriel/reactive';
+
+    /**
+     * The header the renderer names its loaded deferred nodes in (ADR-0099 D6):
+     * the keys of every node it has loaded or is asking for, each URI-encoded,
+     * joined by commas. Read on partial reloads only, and only here.
+     */
+    public const string LOADED_HEADER = 'X-Oriel-Loaded';
 
     /**
      * Registers a page: its own GET, plus the POST a reactive form's state goes to
@@ -114,6 +128,8 @@ abstract class Page
         if (! is_string($component)) {
             throw new RuntimeException('The "oriel.inertia.page_component" config value must be a string.');
         }
+
+        $this->pageComponent = $component;
 
         $extra = $this->extraProps();
 
@@ -159,6 +175,7 @@ abstract class Page
         $content = $this->content();
 
         $this->prepareReactiveForms($content);
+        $this->prepareDeferredNodes($content, inDeferredRegion: false);
 
         return Envelope::make(
             Stack::make()->gap(6)->schema($content),
@@ -247,6 +264,144 @@ abstract class Page
                 }
             }
         }
+    }
+
+    /**
+     * Decides, for every deferred node in this scope, whether this request
+     * withholds it (ADR-0099). A full response withholds every one, which is
+     * ADR-0070's own rule for a deferred region (D3). A partial reload fills a
+     * node only when the renderer named its key in the loaded set, so a section
+     * scrolling into view, or a sort, fills what was asked for and nothing else
+     * (D6).
+     *
+     * The keys are checked on every call, request or not, so a parity test
+     * building the envelope directly still meets v5's `LogicException` rule.
+     * Only the withholding needs a request: with none, which is `envelope()`
+     * called directly, everything serializes as it did before this record.
+     *
+     * Visibility is NOT evaluated here, which is a measured limit rather than
+     * an oversight: a field's visibility closure may read form state, and that
+     * state exists only once its form serializes, so asking this early threw.
+     * Two deferred nodes sharing a key are therefore refused even when a
+     * condition would hide one of them. Containers inside a form are skipped,
+     * so the form's own refusal is the error an author sees.
+     *
+     * @param  array<Component>  $components
+     */
+    private function prepareDeferredNodes(array $components, bool $inDeferredRegion): void
+    {
+        $deferred = [];
+        $insideForm = [];
+
+        foreach ($components as $component) {
+            foreach ($component->subtreeComponents() as $descendant) {
+                // Document order puts a form before everything inside it.
+                if ($descendant instanceof Form) {
+                    foreach (array_slice($descendant->subtreeComponents(), 1) as $field) {
+                        $insideForm[spl_object_id($field)] = true;
+                    }
+                }
+
+                if (! $descendant instanceof DefersLoading) {
+                    continue;
+                }
+
+                if (! $descendant instanceof Table && isset($insideForm[spl_object_id($descendant)])) {
+                    continue;
+                }
+
+                if (! $descendant->isLoadingDeferred()) {
+                    continue;
+                }
+
+                $key = $this->guardDeferredNode($descendant, $inDeferredRegion);
+
+                if (isset($deferred[$key])) {
+                    throw new LogicException(sprintf(
+                        'Two deferred nodes on this page share the key "%s". The renderer asks for a deferred node by its key, so each needs its own.',
+                        $key,
+                    ));
+                }
+
+                $deferred[$key] = $descendant;
+            }
+        }
+
+        $request = $this->requestInstance;
+
+        if ($request === null || $deferred === []) {
+            return;
+        }
+
+        $loaded = $this->loadedKeys($request);
+
+        foreach ($deferred as $key => $node) {
+            if (! in_array($key, $loaded, true)) {
+                $node->withhold();
+            }
+        }
+    }
+
+    /**
+     * The refusals that need the page's view of a deferred node, returning its
+     * key. Each refused placement would accept `deferLoading()` and do nothing
+     * with it, or do worse than nothing.
+     */
+    private function guardDeferredNode(DefersLoading&Component $node, bool $inDeferredRegion): string
+    {
+        $key = $node->deferredLoadingKey();
+
+        if ($key === null) {
+            throw new LogicException(sprintf(
+                'A deferred %s has no key. The renderer asks for a deferred node by its key, so give it one with key().',
+                class_basename($node),
+            ));
+        }
+
+        if (! $node instanceof Table) {
+            foreach (array_slice($node->subtreeComponents(), 1) as $descendant) {
+                if ($descendant instanceof Table && $descendant->isLoadingDeferred()) {
+                    throw new LogicException(sprintf(
+                        'The table "%s" defers its loading inside the deferred "%s" container, which already defers it: the table would wait for a second request after the first. Drop one of the two deferLoading() calls.',
+                        $descendant->deferredLoadingKey(),
+                        $key,
+                    ));
+                }
+            }
+
+            return $key;
+        }
+
+        if ($inDeferredRegion) {
+            throw new LogicException(sprintf(
+                'The table "%s" defers its loading inside a deferred region, which already defers it. Drop deferLoading() from the table or DeferredRegion from the region.',
+                $key,
+            ));
+        }
+
+        return $key;
+    }
+
+    /**
+     * The loaded set, read only on a partial reload of this page. The partial
+     * test is Inertia's own (`PropsResolver`'s constructor), so the page and
+     * the resolver can never disagree about what kind of request this is.
+     *
+     * @return list<string>
+     */
+    private function loadedKeys(Request $request): array
+    {
+        if ($this->pageComponent === null || $request->header(Header::PARTIAL_COMPONENT) !== $this->pageComponent) {
+            return [];
+        }
+
+        $header = $request->header(self::LOADED_HEADER);
+
+        if (! is_string($header) || $header === '') {
+            return [];
+        }
+
+        return array_map(rawurldecode(...), explode(',', $header));
     }
 
     /**
@@ -454,6 +609,7 @@ abstract class Page
         // Placed after the element check so it is handed real components, and
         // before serialization because wiring is what serialization reads.
         $this->prepareReactiveForms($checked);
+        $this->prepareDeferredNodes($checked, inDeferredRegion: $declaration instanceof DeferredRegion);
 
         $nodes = [];
 

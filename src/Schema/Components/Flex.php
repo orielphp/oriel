@@ -7,6 +7,8 @@ namespace Oriel\Oriel\Schema\Components;
 use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
+use Oriel\Oriel\Schema\Contracts\DefersLoading;
 use Oriel\Oriel\Schema\Support\FlexVocabulary;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
@@ -24,8 +26,10 @@ use Oriel\Oriel\Schema\Support\GridVocabulary;
  * ignored inside a Flex (ADR-0028 L2's documented inertness). columnOrder() is
  * not: the CSS order property applies to flex items too, so it works here.
  */
-final class Flex extends Component
+final class Flex extends Component implements DefersLoading
 {
+    use CanDeferLoading;
+
     /**
      * The default is empty only to stay compatible with the base make()
      * signature, the same accommodation ActionGroup makes; a row with nothing

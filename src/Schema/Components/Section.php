@@ -9,19 +9,22 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\CanBeCollapsed;
 use Oriel\Oriel\Schema\Concerns\CanBeCompact;
 use Oriel\Oriel\Schema\Concerns\CanBeContained;
+use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Concerns\HasContainerIcon;
+use Oriel\Oriel\Schema\Contracts\DefersLoading;
 
 /**
  * The container primitive (ADR-0028): a bordered surface with an optional
  * heading, description, column grid, and client-only collapse, mirroring the
  * verified Filament v5 Section. Supersedes the retired Card node.
  */
-final class Section extends Component
+final class Section extends Component implements DefersLoading
 {
     use CanBeCollapsed;
     use CanBeCompact;
     use CanBeContained;
+    use CanDeferLoading;
     use HasColumns;
     use HasContainerIcon;
 

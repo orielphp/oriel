@@ -637,6 +637,7 @@ class Action extends Component
         // before the children serialize and the schema may still be mutated
         // after the setter returns.
         $this->markReactivityUnavailable('a modal action schema');
+        $this->refuseDeferredContainers('a modal action schema');
 
         if ($this->hasForm && ! array_key_exists('action', $props)) {
             throw new InvalidArgumentException('An action with a modal form declares the action() it submits to.');

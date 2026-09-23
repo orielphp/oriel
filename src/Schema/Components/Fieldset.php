@@ -7,16 +7,19 @@ namespace Oriel\Oriel\Schema\Components;
 use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
+use Oriel\Oriel\Schema\Contracts\DefersLoading;
 
 /**
  * A labelled, bordered group with its own column grid (ADR-0028), mirroring
  * the verified Filament v5 Fieldset. The two column default is applied
  * renderer side and omitted from the wire per canonical form.
  */
-final class Fieldset extends Component
+final class Fieldset extends Component implements DefersLoading
 {
+    use CanDeferLoading;
     use HasColumns;
     use HasLabel;
 

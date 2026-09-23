@@ -1,0 +1,436 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Schema;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fieldset;
+use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Region;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Tabs;
+use Oriel\Oriel\Schema\Components\Tabs\Tab;
+use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Filters\Filter;
+use Oriel\Oriel\Schema\Support\DeferredRegion;
+
+// ADR-0099: deferring a table or a container without a region. The load-bearing
+// assertions are the request-level ones: a full response carries no rows and runs
+// none of the table's own query, and a partial fills exactly the keys the
+// renderer named in the loaded set.
+
+class DeferLoadingOrder extends Model
+{
+    protected $table = 'defer_loading_orders';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+beforeEach(function (): void {
+    Schema::create('defer_loading_orders', function (Blueprint $table): void {
+        $table->id();
+        $table->string('reference');
+    });
+
+    DeferLoadingOrder::insert([
+        ['reference' => 'ORD-1'],
+        ['reference' => 'ORD-2'],
+    ]);
+});
+
+function deferLoadingOrdersTable(string $id = 'orders'): Table
+{
+    return Table::make($id)
+        ->columns([TextColumn::make('reference')->sortable()->searchable()])
+        ->query(DeferLoadingOrder::query())
+        ->deferLoading();
+}
+
+/**
+ * @param  array<Component>|Closure(): array<Component>  $content
+ * @param  array<string, mixed>  $regions
+ */
+function deferLoadingPage(array|Closure $content, array $regions = []): Page
+{
+    return new class($content, $regions) extends Page
+    {
+        /**
+         * @param  array<Component>|Closure(): array<Component>  $content
+         * @param  array<string, mixed>  $regions
+         */
+        public function __construct(private array|Closure $content, private array $regions) {}
+
+        protected function content(): array
+        {
+            return $this->content instanceof Closure ? ($this->content)() : $this->content;
+        }
+
+        protected function regions(): array
+        {
+            return $this->regions;
+        }
+    };
+}
+
+/**
+ * A partial reload of the page carrying a loaded set. The keys are sent the way
+ * the renderer sends them, URI-encoded and joined by commas.
+ *
+ * @param  list<string>  $only
+ * @param  list<string>  $loaded
+ * @param  array<string, mixed>  $query
+ */
+function deferLoadingPartial(array $only, array $loaded, array $query = [], string $component = 'OrielPage'): Request
+{
+    $server = [
+        'HTTP_X_INERTIA' => 'true',
+        'HTTP_X_INERTIA_PARTIAL_DATA' => implode(',', $only),
+        'HTTP_X_INERTIA_PARTIAL_COMPONENT' => $component,
+    ];
+
+    if ($loaded !== []) {
+        $server['HTTP_X_ORIEL_LOADED'] = implode(',', array_map(rawurlencode(...), $loaded));
+    }
+
+    return Request::create('/', 'GET', $query, server: $server);
+}
+
+/**
+ * Invokes the page against the request, binding it as the container request as
+ * well, because a table reads request() rather than the page's own copy.
+ *
+ * @return array<string, mixed>
+ */
+function deferLoadingInvoke(Page $page, Request $request): array
+{
+    app()->instance('request', $request);
+
+    return invokePage($page, $request);
+}
+
+/**
+ * @return list<string>
+ */
+function deferLoadingQueries(Closure $run): array
+{
+    $sql = [];
+
+    DB::listen(function ($query) use (&$sql): void {
+        $sql[] = $query->sql;
+    });
+
+    $run();
+
+    return $sql;
+}
+
+// ---------------------------------------------------------------------------
+// The table: withheld on a full response, filled on a partial that names it.
+// ---------------------------------------------------------------------------
+
+it('withholds a deferred table on a full response and runs none of its query', function (): void {
+    $page = deferLoadingPage(fn (): array => [deferLoadingOrdersTable()]);
+    $body = null;
+
+    $sql = deferLoadingQueries(function () use ($page, &$body): void {
+        $body = deferLoadingInvoke($page, inertiaRequest('/', ['sort' => '-reference', 'search' => 'ORD']));
+    });
+
+    $props = $body['props']['envelope']['schema']['children'][0]['props'];
+
+    expect($props['withheld'])->toBe('load')
+        ->and($props)->not->toHaveKeys(['rows', 'pagination', 'groups', 'summaries'])
+        ->and($props['sort'])->toBe(['column' => 'reference', 'direction' => 'desc'])
+        ->and($props['search']['value'])->toBe('ORD')
+        ->and($props['columns'][0]['key'])->toBe('reference')
+        ->and($props['translations']['loading'])->toBe('Loading...')
+        ->and($props['emptyStateHeading'])->toBe('No records')
+        // Rule 9 at the request: the table's own from-clause never reached the
+        // database.
+        ->and(implode("\n", $sql))->not->toContain('defer_loading_orders');
+});
+
+it('fills a deferred table on a partial whose loaded set names it', function (): void {
+    $page = deferLoadingPage(fn (): array => [deferLoadingOrdersTable()]);
+    $body = null;
+
+    $sql = deferLoadingQueries(function () use ($page, &$body): void {
+        $body = deferLoadingInvoke($page, deferLoadingPartial(['envelope'], ['orders'], ['sort' => '-reference']));
+    });
+
+    $props = $body['props']['envelope']['schema']['children'][0]['props'];
+
+    // The positive control for the fingerprint above: the same from-clause the
+    // full response never ran is here.
+    expect($props)->not->toHaveKeys(['withheld'])
+        ->and(array_column($props['rows'], 'reference'))->toBe(['ORD-2', 'ORD-1'])
+        ->and($props['pagination']['total'])->toBe(2)
+        ->and($props['translations'])->not->toHaveKey('loading')
+        ->and(implode("\n", $sql))->toContain('defer_loading_orders');
+});
+
+it('keeps a table withheld on a partial whose loaded set does not name it', function (): void {
+    $page = deferLoadingPage(fn (): array => [deferLoadingOrdersTable(), deferLoadingOrdersTable('invoices')->queryStringIdentifier('invoices')]);
+
+    $children = deferLoadingInvoke($page, deferLoadingPartial(['envelope'], ['invoices']))['props']['envelope']['schema']['children'];
+
+    expect($children[0]['props']['withheld'])->toBe('load')
+        ->and($children[1]['props'])->not->toHaveKey('withheld')
+        ->and($children[1]['props']['rows'])->toHaveCount(2);
+});
+
+it('treats a partial naming another component as a full response', function (): void {
+    // Inertia's own partial test compares the component header to the rendered
+    // one, and the page copies it rather than reading the header's presence.
+    $page = deferLoadingPage(fn (): array => [deferLoadingOrdersTable()]);
+
+    $request = deferLoadingPartial(['envelope'], ['orders'], component: 'SomeOtherPage');
+
+    expect(deferLoadingInvoke($page, $request)['props']['envelope']['schema']['children'][0]['props']['withheld'])->toBe('load');
+});
+
+it('decodes each key of the loaded set, so a key may carry a comma', function (): void {
+    $page = deferLoadingPage(fn (): array => [deferLoadingOrdersTable('orders,archived')]);
+
+    $props = deferLoadingInvoke($page, deferLoadingPartial(['envelope'], ['other', 'orders,archived']))['props']['envelope']['schema']['children'][0]['props'];
+
+    expect($props)->not->toHaveKey('withheld')
+        ->and($props['rows'])->toHaveCount(2);
+});
+
+it('withholds nothing when the envelope is built without a request', function (): void {
+    // The parity tests and every fixture build the envelope directly. With no
+    // request there is nothing to decide, so the table serializes as before.
+    $page = deferLoadingPage(fn (): array => [deferLoadingOrdersTable()]);
+
+    $props = $page->envelope()->toArray()['schema']['children'][0]['props'];
+
+    expect($props)->not->toHaveKey('withheld')
+        ->and($props['rows'])->toHaveCount(2);
+});
+
+it('skips the table\'s own search and filter closures while withheld', function (): void {
+    $calls = (object) ['filter' => 0];
+
+    $page = deferLoadingPage(fn (): array => [
+        deferLoadingOrdersTable()->filters([
+            Filter::make('first')->query(function ($query) use ($calls) {
+                $calls->filter++;
+
+                return $query->where('id', 1);
+            })->default(),
+        ]),
+    ]);
+
+    deferLoadingInvoke($page, inertiaRequest());
+    $withheld = $calls->filter;
+
+    deferLoadingInvoke($page, deferLoadingPartial(['envelope'], ['orders']));
+
+    expect($withheld)->toBe(0)
+        ->and($calls->filter)->toBeGreaterThan(0);
+});
+
+it('holds a deferred table\'s poll until its records arrive', function (): void {
+    $page = deferLoadingPage(
+        [Region::make('live')],
+        ['live' => fn (): array => [deferLoadingOrdersTable()->queryStringIdentifier('live')->pollingInterval('5s')]],
+    );
+
+    $withheld = deferLoadingInvoke($page, inertiaRequest())['props']['regions']['live'][0]['props'];
+    $filled = deferLoadingInvoke($page, deferLoadingPartial(['regions.live'], ['orders']))['props']['regions']['live'][0]['props'];
+
+    expect($withheld['withheld'])->toBe('load')
+        ->and($withheld)->not->toHaveKey('pollingInterval')
+        ->and($filled)->not->toHaveKey('withheld')
+        ->and($filled['pollingInterval'])->toBe(5000);
+});
+
+it('defers a table inside an eager region and fills it on that region\'s partial', function (): void {
+    $page = deferLoadingPage(
+        [Region::make('orders')],
+        ['orders' => fn (): array => [deferLoadingOrdersTable()->queryStringIdentifier('orders')]],
+    );
+
+    $full = deferLoadingInvoke($page, inertiaRequest())['props']['regions']['orders'][0]['props'];
+    $partial = deferLoadingInvoke($page, deferLoadingPartial(['regions.orders'], ['orders']))['props'];
+
+    expect($full['withheld'])->toBe('load')
+        ->and($partial['regions']['orders'][0]['props']['rows'])->toHaveCount(2)
+        // Scoped: the region partial never built the envelope.
+        ->and($partial)->not->toHaveKey('envelope');
+});
+
+// ---------------------------------------------------------------------------
+// The containers: withheld content, kept chrome.
+// ---------------------------------------------------------------------------
+
+it('withholds a deferred section\'s children and keeps its header and slots', function (): void {
+    $page = deferLoadingPage(fn (): array => [
+        Section::make('Activity')
+            ->key('activity')
+            ->description('The last thirty days')
+            ->headerActions([Action::make('Export')->url('/export')])
+            ->schema([Text::make('Expensive content')])
+            ->deferLoading(),
+    ]);
+
+    $withheld = deferLoadingInvoke($page, inertiaRequest())['props']['envelope']['schema']['children'][0];
+    $filled = deferLoadingInvoke($page, deferLoadingPartial(['envelope'], ['activity']))['props']['envelope']['schema']['children'][0];
+
+    expect($withheld['key'])->toBe('activity')
+        ->and($withheld['props']['withheld'])->toBe('visible')
+        ->and($withheld['props']['heading'])->toBe('Activity')
+        ->and($withheld['props']['description'])->toBe('The last thirty days')
+        ->and($withheld['slots']['after-header'][0]['props']['label'])->toBe('Export')
+        ->and($withheld)->not->toHaveKey('children')
+        ->and($filled['props'])->not->toHaveKey('withheld')
+        ->and($filled['children'][0]['props']['content'])->toBe('Expensive content');
+});
+
+it('defers each display container the ADR names', function (Closure $build): void {
+    $page = deferLoadingPage(fn (): array => [$build()]);
+
+    $node = deferLoadingInvoke($page, inertiaRequest())['props']['envelope']['schema']['children'][0];
+
+    expect($node['props']['withheld'])->toBe('visible')
+        ->and($node)->not->toHaveKey('children');
+})->with([
+    'fieldset' => [fn () => Fieldset::make('Totals')->key('totals')->schema([Text::make('x')])->deferLoading()],
+    'grid' => [fn () => Grid::make(2)->key('cards')->schema([Text::make('x')])->deferLoading()],
+    'flex' => [fn () => Flex::make([Text::make('x')])->key('row')->deferLoading()],
+]);
+
+it('defers a tab\'s panel content and keeps the tab itself', function (): void {
+    $page = deferLoadingPage(fn (): array => [
+        Tabs::make('Report')->tabs([
+            Tab::make('Summary')->schema([Text::make('Eager')]),
+            Tab::make('History')->schema([Text::make('Expensive')])->deferLoading(),
+        ]),
+    ]);
+
+    $tabs = deferLoadingInvoke($page, inertiaRequest())['props']['envelope']['schema']['children'][0]['children'];
+
+    expect($tabs[0]['children'][0]['props']['content'])->toBe('Eager')
+        ->and($tabs[1]['key'])->toBe('history')
+        ->and($tabs[1]['props']['label'])->toBe('History')
+        ->and($tabs[1]['props']['withheld'])->toBe('visible')
+        ->and($tabs[1])->not->toHaveKey('children');
+});
+
+it('fills a container nested in a filled container only once the renderer names it too', function (): void {
+    $page = deferLoadingPage(fn (): array => [
+        Section::make('Outer')->key('outer')->deferLoading()->schema([
+            Section::make('Inner')->key('inner')->deferLoading()->schema([Text::make('deep')]),
+        ]),
+    ]);
+
+    $outer = deferLoadingInvoke($page, deferLoadingPartial(['envelope'], ['outer']))['props']['envelope']['schema']['children'][0];
+
+    expect($outer['props'])->not->toHaveKey('withheld')
+        ->and($outer['children'][0]['props']['withheld'])->toBe('visible');
+});
+
+// ---------------------------------------------------------------------------
+// Refusals: each would accept deferLoading() and do nothing, or worse.
+// ---------------------------------------------------------------------------
+
+it('refuses a deferred container with no key', function (): void {
+    $page = deferLoadingPage(fn (): array => [Section::make('Activity')->schema([Text::make('x')])->deferLoading()]);
+
+    expect(fn () => $page->envelope())->toThrow(LogicException::class, 'A deferred Section has no key.');
+});
+
+it('refuses two deferred nodes sharing one key', function (): void {
+    $page = deferLoadingPage(fn (): array => [
+        Section::make('A')->key('stats')->schema([Text::make('a')])->deferLoading(),
+        Section::make('B')->key('stats')->schema([Text::make('b')])->deferLoading(),
+    ]);
+
+    expect(fn () => $page->envelope())->toThrow(LogicException::class, 'share the key "stats"');
+});
+
+it('accepts two containers sharing a key when only one of them defers', function (): void {
+    // The positive control for the refusal above: uniqueness is asked of the
+    // deferred nodes, because only they are addressed by key.
+    $page = deferLoadingPage(fn (): array => [
+        Section::make('A')->key('stats')->schema([Text::make('a')])->deferLoading(),
+        Section::make('B')->key('stats')->schema([Text::make('b')]),
+    ]);
+
+    expect($page->envelope()->toArray()['schema']['children'])->toHaveCount(2);
+});
+
+it('refuses a deferred table fed by records()', function (): void {
+    $table = Table::make('orders')
+        ->columns([TextColumn::make('reference')])
+        ->records([['reference' => 'ORD-1']])
+        ->deferLoading();
+
+    expect(fn () => $table->toNode())->toThrow(InvalidArgumentException::class, 'is fed by records()');
+});
+
+it('refuses a deferred table inside a deferred region', function (): void {
+    // A load-deferred region is rescued (ADR-0070 D4a), so the refusal is
+    // reported and the region's own failure state shows rather than a dialog.
+    Exceptions::fake();
+
+    $page = deferLoadingPage(
+        [Region::make('orders')],
+        ['orders' => DeferredRegion::make(fn (): array => [deferLoadingOrdersTable()->queryStringIdentifier('orders')])],
+    );
+
+    $body = deferLoadingInvoke($page, deferLoadingPartial(['regions.orders'], []));
+
+    expect($body['rescuedProps'])->toBe(['regions.orders']);
+    Exceptions::assertReported(fn (LogicException $e): bool => str_contains($e->getMessage(), 'inside a deferred region'));
+});
+
+it('refuses a deferred table inside a deferred container', function (): void {
+    $page = deferLoadingPage(fn (): array => [
+        Section::make('Orders')->key('orders-section')->deferLoading()->schema([deferLoadingOrdersTable()]),
+    ]);
+
+    expect(fn () => $page->envelope())->toThrow(LogicException::class, 'inside the deferred "orders-section" container');
+});
+
+it('refuses a deferred container inside a form', function (): void {
+    $page = deferLoadingPage(fn (): array => [
+        Form::make('/profile')->schema([
+            Section::make('Address')->key('address')->deferLoading()->schema([TextInput::make('street')]),
+        ]),
+    ]);
+
+    expect(fn () => $page->envelope()->toArray())->toThrow(LogicException::class, 'A Section inside a form calls deferLoading()');
+});
+
+it('refuses a deferred container inside a modal action schema', function (): void {
+    $action = Action::make('Edit')->action('/edit')->schema([
+        Fieldset::make('Details')->key('details')->deferLoading()->schema([TextInput::make('name')]),
+    ]);
+
+    expect(fn () => $action->toNode())->toThrow(LogicException::class, 'A Fieldset inside a modal action schema calls deferLoading()');
+});
+
+it('accepts a deferred table inside a form, which is not form state', function (): void {
+    $page = deferLoadingPage(fn (): array => [
+        Form::make('/orders')->schema([TextInput::make('note'), deferLoadingOrdersTable()]),
+    ]);
+
+    $form = deferLoadingInvoke($page, inertiaRequest())['props']['envelope']['schema']['children'][0];
+
+    expect($form['children'][1]['props']['withheld'])->toBe('load');
+});
