@@ -164,6 +164,8 @@ When a grouped table summarizes a column, each group also gets a summary row of 
 
 They cost a flat number of queries however many groups there are: one grouped query, one read of a sample row per group to key it exactly as the page's rows are keyed, and one single-row read when there is a next page. A `using()` summarizer adds one query per group on the page, scoped to that group. A group whose key comes from `getKeyFromRecordUsing()`, or from an accessor on the group column, is refused on a summarized `query()` table, because the grouped query runs in the database over the stored value and cannot reproduce a PHP closure; a `records()` table reads its keys in PHP, so it keeps either.
 
+On a case-insensitive collation such as MySQL's default `utf8mb4_0900_ai_ci`, two groups whose keys differ only by case (`Apple` and `apple`) are one value to the database, so its grouped query gives them one combined summary, shown on one of the two, and its ordering can interleave their rows: Oriel groups by the database's own equality rather than overriding it, and a binary collation on the group column keeps them apart.
+
 Reordering and grouping can both be declared on one table, and they take turns. While the reader is in reorder mode the table is ordered by its sequence column, so grouping stands aside and its control disappears; leaving the mode brings both back. This is v5's behaviour too.
 
 Grouping is not available in columns-layout mode, which renders a list of records rather than a table body, so there is no row for a heading to sit between. Declaring both is refused at construction rather than silently ignored.
