@@ -1300,6 +1300,28 @@ function fixtureBuilders(): array
                 ]),
             ]),
         'nodes/table.json' => fn (): Component => membersTable(),
+        // ADR-0099: the two withheld shapes, one fixture each, which is the whole
+        // of the wire change. withhold() stands in for Page's request-aware pass,
+        // which is the only thing that calls it in a real response. The table
+        // keeps its chrome and request state and carries no rows or pagination;
+        // the section keeps its header and slots and carries no children.
+        'nodes/table-withheld.json' => fn (): Component => Table::make('orders')
+            ->columns([
+                TextColumn::make('reference')->label('Reference')->sortable()->searchable(),
+                TextColumn::make('status')->label('Status'),
+            ])
+            ->filters([SelectFilter::make('status')->label('Status')->options(['open' => 'Open', 'shipped' => 'Shipped'])])
+            ->defaultSort('reference')
+            ->query(FixtureProject::query())
+            ->deferLoading()
+            ->withhold(),
+        'nodes/section-withheld.json' => fn (): Component => Section::make('Activity')
+            ->key('activity')
+            ->description('The last thirty days')
+            ->headerActions([Action::make('Export')->url('/activity/export')])
+            ->schema([Text::make('Arrives with the follow-up')])
+            ->deferLoading()
+            ->withhold(),
         // ADR-0024 amendment: columns without label() derive their header from
         // the key server-side (the exact Filament v5 column transform), so the
         // wire always carries a label.
