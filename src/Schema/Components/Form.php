@@ -282,6 +282,7 @@ final class Form extends Component
 
         $this->assertUniqueFieldNames();
         $this->prepareReactiveContext();
+        $this->refuseDeferredContainers('a form');
         $this->assertSaveIsCoherent();
 
         $props = parent::resolveProps();

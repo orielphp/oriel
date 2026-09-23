@@ -64,6 +64,7 @@ return [
     'pagination_last' => 'Last page',
     'pagination_summary' => 'Showing :first to :last of :total results',
     'empty_heading' => 'No records',
+    'loading' => 'Loading...',
     'selected_count' => ':count selected',
     'clear_selection' => 'Clear selection',
     'select_row' => 'Select row',

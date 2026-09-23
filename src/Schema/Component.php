@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema;
 use Closure;
 use InvalidArgumentException;
 use LogicException;
+use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
 use Oriel\Oriel\Schema\Concerns\CanGrow;
@@ -16,7 +17,9 @@ use Oriel\Oriel\Schema\Concerns\Configurable;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 use Oriel\Oriel\Schema\Concerns\HasExtraAttributes;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
+use Oriel\Oriel\Schema\Contracts\DefersLoading;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
+use Oriel\Oriel\Schema\Enums\DeferTrigger;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
@@ -724,6 +727,35 @@ abstract class Component
     }
 
     /**
+     * Refuses a deferred container anywhere beneath this one (ADR-0099 D2b). A
+     * form seeds its state once from the fields it can see at setup, so fields
+     * arriving on a follow-up would never post. The walk is reactiveComponents(),
+     * which reaches a repeater's item templates too. A table is not form state
+     * and stays allowed.
+     */
+    protected function refuseDeferredContainers(string $container): void
+    {
+        foreach (array_slice($this->reactiveComponents(), 1) as $component) {
+            if ($component instanceof DefersLoading && ! $component instanceof Table && $component->isLoadingDeferred()) {
+                throw new LogicException(sprintf(
+                    'A %s inside %s calls deferLoading(). A form collects its state from the fields present when it first renders, so fields that arrived later would never be submitted. Defer containers outside a form only.',
+                    class_basename($component),
+                    $container,
+                ));
+            }
+        }
+    }
+
+    /**
+     * The trigger this node's withheld content waits for, or null when nothing
+     * is withheld on this request (ADR-0099). Only `CanDeferLoading` answers.
+     */
+    protected function withheldTrigger(): ?DeferTrigger
+    {
+        return null;
+    }
+
+    /**
      * Reusing an instance across sibling positions is fine; an instance
      * appearing in its own subtree would recurse forever, so the ancestor
      * chain is tracked and a cycle fails fast instead of exhausting the
@@ -749,6 +781,11 @@ abstract class Component
         }
 
         $props = $this->resolveProps();
+        $withheld = $this->withheldTrigger();
+
+        if ($withheld !== null) {
+            $props[DefersLoading::WITHHELD_PROP] = $withheld->value;
+        }
 
         if ($props !== []) {
             $node['props'] = $props;
@@ -761,6 +798,14 @@ abstract class Component
 
         if ($slots !== []) {
             $node['slots'] = $slots;
+        }
+
+        // A withheld container keeps its named slots, which on a Section are its
+        // header actions, footer and aside, and sends none of its content: v5
+        // renders "the section and its header" at once and defers the child
+        // schema (ADR-0099 member 6, as built).
+        if ($withheld !== null) {
+            return $node;
         }
 
         $children = self::toNodes($this->children, $ancestors);

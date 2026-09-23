@@ -40,9 +40,12 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\HasToolbarActions;
 use Oriel\Oriel\Schema\Components\Table\Concerns\ReconcilesSelection;
 use Oriel\Oriel\Schema\Components\Table\Concerns\ResolvesRecordPaths;
 use Oriel\Oriel\Schema\Components\Table\Concerns\ResolvesSelection;
+use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
 use Oriel\Oriel\Schema\Concerns\CanPoll;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
 use Oriel\Oriel\Schema\Configurations\SavedView;
+use Oriel\Oriel\Schema\Contracts\DefersLoading;
+use Oriel\Oriel\Schema\Enums\DeferTrigger;
 use Oriel\Oriel\Schema\Filters\BaseFilter;
 use Oriel\Oriel\Schema\Filters\Indicator;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
@@ -69,9 +72,10 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
  * and the data source). This class keeps the serialization spine that weaves
  * their output into the canonical node and owns the ADR-0011 D3 boundary.
  */
-final class Table extends Component
+final class Table extends Component implements DefersLoading
 {
     use CanBeStriped;
+    use CanDeferLoading;
     use CanGroupRecords;
     use CanPaginateRecords;
     use CanPoll;
@@ -133,6 +137,23 @@ final class Table extends Component
     protected function type(): string
     {
         return 'table';
+    }
+
+    /**
+     * A table is addressed by its id, which make() already requires.
+     */
+    public function deferredLoadingKey(): string
+    {
+        return $this->id;
+    }
+
+    /**
+     * v5's `wire:init`: the follow-up fires on load, never on the viewport
+     * (ADR-0099 D5).
+     */
+    protected function deferredLoadingTrigger(): DeferTrigger
+    {
+        return DeferTrigger::Load;
     }
 
     /**
@@ -220,9 +241,21 @@ final class Table extends Component
         $this->assertReorderIsComplete();
         $this->assertSavedViewsAreComplete();
 
-        $state = $this->records !== null
-            ? $this->serializeRecords()
-            : $this->serializeQuery(request());
+        // A records() table's data is the author's own code, already run by the
+        // time content() returned (ADR-0099), so deferring it would withhold no
+        // work: an inert control, refused.
+        if ($this->records !== null && $this->isLoadingDeferred()) {
+            throw new InvalidArgumentException(sprintf(
+                'The table "%s" calls deferLoading() and is fed by records(): its records were built before the page serialized, so deferring them saves nothing. Feed it with query() or drop deferLoading().',
+                $this->id,
+            ));
+        }
+
+        $state = match (true) {
+            $this->records !== null => $this->serializeRecords(),
+            $this->isWithheld() => $this->serializeWithheldQuery(request()),
+            default => $this->serializeQuery(request()),
+        };
 
         $props = [
             'id' => $this->id,
@@ -577,7 +610,10 @@ final class Table extends Component
         // ($pollingInterval = ...)`). A poll landing mid-drag would replace the
         // rows under the reader's hand; the suppression lives here rather than
         // in the concern, which has to stay node-agnostic for its two widgets.
-        if (! $this->isReordering($this->tableState(request()))) {
+        //
+        // And withheld while the records are, so a deferred table's poll starts
+        // after its records arrive rather than racing its own first fetch.
+        if (! $this->isWithheld() && ! $this->isReordering($this->tableState(request()))) {
             $props = [...$props, ...$this->pollProps()];
         }
 
@@ -731,6 +767,12 @@ final class Table extends Component
             if ($this->savedViewsDelete !== null) {
                 $translations['savedViewDelete'] = $this->chrome('tables.saved_views_delete');
             }
+        }
+
+        // v5's `filament-tables::table.loading`, announced while the records are
+        // withheld (ADR-0099 member 9) and absent on every other response.
+        if ($this->isWithheld()) {
+            $translations['loading'] = $this->chrome('tables.loading');
         }
 
         // The footer summary chrome (ADR-0034 S4). The two headings are resolved
@@ -1749,6 +1791,47 @@ final class Table extends Component
             'summaries' => $this->hasSummarizedColumn()
                 ? $this->querySummaryRows($summaryQuery, $currentPage, $perPage, $hasPages)
                 : [],
+        ];
+    }
+
+    /**
+     * What a withheld table still reports (ADR-0099 member 5): the reader's
+     * sort, search, filters, column searches and grouping, so the chrome paints
+     * the state the records will arrive in, and none of the records, pages,
+     * group runs or summaries. The state resolvers are the ones serializeQuery()
+     * uses; the builder is never touched, so none of the author's search or
+     * filter closures run.
+     *
+     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, group: array<string, mixed>|null, groups: list<array<string, mixed>>, pagination: array<string, mixed>|null, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
+     */
+    private function serializeWithheldQuery(Request $request): array
+    {
+        $this->assertPathColumnsAreQueryable();
+
+        if ($this->query === null) {
+            throw new InvalidArgumentException('A table needs a data source: call query() or records().');
+        }
+
+        $state = $this->tableState($request);
+
+        $search = $this->resolveSearchTerm($state);
+        $columnSearches = $this->resolveColumnSearches($state);
+        $filters = $this->resolveFilters($state);
+        $grouping = $this->resolveGrouping($state);
+        $this->assertGroupsSummarizable();
+
+        $unsorted = $this->isReordering($state) || ($grouping !== null && $this->isGroupsOnly());
+
+        return [
+            'rows' => [],
+            'sort' => $unsorted ? null : $this->resolveSort($state),
+            'group' => $this->groupState($grouping),
+            'groups' => [],
+            'pagination' => null,
+            'search' => $search,
+            'columnSearches' => $columnSearches,
+            'filters' => $filters,
+            'summaries' => [],
         ];
     }
 

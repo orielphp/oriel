@@ -8,8 +8,10 @@ use Closure;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
+use Oriel\Oriel\Schema\Contracts\DefersLoading;
 
 /**
  * One panel of a Tabs container (ADR-0032 T1), mirroring the verified Filament
@@ -22,8 +24,9 @@ use Oriel\Oriel\Schema\Concerns\HasLabel;
  * activate a tab by and to write into the query string (T3), and a positional
  * index would break the moment a visible() condition removed a tab.
  */
-final class Tab extends Component
+final class Tab extends Component implements DefersLoading
 {
+    use CanDeferLoading;
     use HasColumns;
     use HasLabel;
 
