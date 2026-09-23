@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -397,6 +398,23 @@ it('carries the collapse flags on the active group, where only one can be active
     expect(groupedProps(
         groupedTable()->groups([Group::make('status')])->defaultGroup('status')->collapsedGroupsByDefault(),
     )['group'])->toBe(['key' => 'status']);
+});
+
+it('reads the empty value as "off" after Laravel has turned it into null', function () {
+    // The reported property: a reader who turns grouping off on a table with a
+    // defaultGroup() stays grouped. Laravel's global ConvertEmptyStringsToNull
+    // cleans the QUERY bag too (TransformsRequest::clean()), so the client's
+    // `group=` reaches the table as a present key holding null.
+    $request = Request::create('/rows', 'GET', ['group' => '']);
+    (new ConvertEmptyStringsToNull)->handle($request, fn () => null);
+
+    expect($request->query())->toBe(['group' => null]);
+
+    $table = fn (): Table => groupedTable()->groups([Group::make('status')])->defaultGroup('status');
+
+    expect(groupedProps($table(), $request))->not->toHaveKey('group')
+        // Absent stays absent: the default group still opens the table.
+        ->and(groupedProps($table(), Request::create('/rows')))->toHaveKey('group');
 });
 
 it('hides the selector without ungrouping the table', function () {

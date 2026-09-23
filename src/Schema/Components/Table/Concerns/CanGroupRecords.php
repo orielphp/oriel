@@ -338,21 +338,29 @@ trait CanGroupRecords
      *
      * An explicit empty value is the reader turning grouping OFF, and it has to
      * be distinguishable from an absent parameter, or a table with a
-     * defaultGroup() could never be ungrouped.
+     * defaultGroup() could never be ungrouped. The KEY's presence is the signal,
+     * not its value: Laravel's global ConvertEmptyStringsToNull cleans the query
+     * bag too (`TransformsRequest::clean()`), so under the default middleware the
+     * client's `group=` arrives as a present key holding null, and reading the
+     * value alone restored the default group (found by the ADR-0098 demo).
      *
      * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
      * @return array{group: Group|null, direction: 'asc'|'desc'}|null
      */
     private function requestedGrouping(array $state): ?array
     {
-        $param = $state['group'] ?? null;
-
-        if (! is_string($param)) {
+        if (! array_key_exists('group', $state)) {
             return null;
         }
 
-        if ($param === '') {
+        $param = $state['group'];
+
+        if ($param === null || $param === '') {
             return ['group' => null, 'direction' => 'asc'];
+        }
+
+        if (! is_string($param)) {
+            return null;
         }
 
         $descending = str_starts_with($param, '-');
