@@ -68,6 +68,15 @@ class SummaryGroupShapedRow extends SummaryGroupRow
     }
 }
 
+/** A legacy getXAttribute accessor, the other half of what counts as one. */
+class SummaryGroupLegacyAccessorRow extends SummaryGroupRow
+{
+    public function getStatusAttribute(?string $value): string
+    {
+        return strtoupper((string) $value);
+    }
+}
+
 class SummaryGroupTask extends Model
 {
     protected $table = 'summary_group_tasks';
@@ -391,6 +400,12 @@ describe('group keys that are not plain base-table columns (ADR-0097 D3 review)'
     it('refuses an accessor on the group column, and groups the stored column without one', function () {
         expect(fn () => summaryGroups(shapedTable('kind_label')))
             ->toThrow(InvalidArgumentException::class, 'reads "kind_label" through an accessor on SummaryGroupShapedRow')
+            ->and(fn () => summaryGroups(Table::make('rows')
+                ->query(SummaryGroupLegacyAccessorRow::query())
+                ->columns([TextColumn::make('name'), TextColumn::make('budget')->summarize(Sum::make())])
+                ->groups([Group::make('status')])
+                ->defaultGroup('status')))
+            ->toThrow(InvalidArgumentException::class, 'reads "status" through an accessor on SummaryGroupLegacyAccessorRow')
             ->and(summaryByKey(summaryGroups(summaryGroupTable('kind_label'))))
             ->toBe(['x' => ['budget' => '37'], 'y' => ['budget' => '35']]);
     });
