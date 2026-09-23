@@ -1239,7 +1239,9 @@ final class Table extends Component
             'group' => $this->groupState($grouping),
             // A static source is always a single page, so no run can carry over
             // from one and `continued` never applies here.
-            'groups' => $this->groupDescriptors($records, $grouping, continuesPreviousPage: false),
+            'groups' => $grouping !== null && $this->hasSummarizedColumn()
+                ? $this->recordGroupSummaries($this->groupDescriptors($records, $grouping, continuesPreviousPage: false), $records, $grouping)
+                : $this->groupDescriptors($records, $grouping, continuesPreviousPage: false),
             'pagination' => $pagination,
             'search' => null,
             'columnSearches' => [],
@@ -1561,6 +1563,7 @@ final class Table extends Component
         // reading that keeps a group's rows contiguous. resolveGrouping() returns
         // null while reordering, which is v5's own one-directional rule.
         $grouping = $this->resolveGrouping($state);
+        $this->assertGroupsSummarizable();
 
         // The ordering step is SHARED with record-to-record navigation
         // (ADR-0075), which resolves a neighbour out of the same ordered set the
@@ -1651,11 +1654,28 @@ final class Table extends Component
                 && $grouping['group']->resolveKey($previous) === $grouping['group']->resolveKey($items[0]);
         }
 
+        $groups = $this->groupDescriptors($items, $grouping, $continues);
+
+        // ADR-0097 D3. The trailing run keeps its summary only if its group ends
+        // on this page, v5's rule, which costs one single-row read of the row
+        // after it, and only when there is a next page to read.
+        if ($grouping !== null && $groups !== [] && $this->hasSummarizedColumn()) {
+            $lastEndsHere = true;
+
+            if ($pagination !== null && $currentPage < $pagination['lastPage']) {
+                $next = (clone $summaryQuery)->skip($currentPage * $perPage)->first();
+
+                $lastEndsHere = $next === null || $grouping['group']->resolveKey($next) !== $groups[count($groups) - 1]['key'];
+            }
+
+            $groups = $this->queryGroupSummaries($groups, $summaryQuery, $grouping, $lastEndsHere);
+        }
+
         return [
             'rows' => $rows,
             'sort' => $sort,
             'group' => $this->groupState($grouping),
-            'groups' => $this->groupDescriptors($items, $grouping, $continues),
+            'groups' => $groups,
             'pagination' => $pagination,
             'search' => $search,
             'columnSearches' => $columnSearches,

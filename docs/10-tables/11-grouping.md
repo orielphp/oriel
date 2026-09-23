@@ -156,7 +156,13 @@ Table::make('tasks')
 
 Selection still works, and a grouped heading grows a checkbox that ticks that group's rows on the current page. The rest of the selection surface is untouched, so the page-wide select-all and any bulk action keep behaving exactly as they did.
 
-Summaries stay a property of the table. The footer under a grouped table totals the whole filtered result set, not each group separately. Filament v5 also renders a summary row per group; that is not built here yet.
+The footer under a grouped table still totals the whole filtered result set.
+
+## A summary row per group
+
+When a grouped table summarizes a column, each group also gets a summary row of its own, directly after its last record and headed with the group's title, for example "Status: active summary". It covers the WHOLE group across every page, the same aggregates as the footer over that group's rows, so it is the server's number rather than a sum of the rows on screen. A group that runs past the end of a page shows its row on the page where it ends, which is Filament's rule, and a folded group keeps its row in view. The rows appear whenever a column is summarized, even with `summaries(page: false, all: false)`, which only turns the footer off.
+
+They cost one extra query however many groups there are, plus one single-row read when there is a next page. A `using()` summarizer adds one query per group on the page, scoped to that group. A group whose key comes from `getKeyFromRecordUsing()` is refused on a summarized `query()` table, because the grouped query runs in the database and cannot run a PHP closure; a `records()` table reads its keys in PHP, so it keeps the closure.
 
 Reordering and grouping can both be declared on one table, and they take turns. While the reader is in reorder mode the table is ordered by its sequence column, so grouping stands aside and its control disappears; leaving the mode brings both back. This is v5's behaviour too.
 
