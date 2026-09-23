@@ -146,8 +146,10 @@ abstract class Page
      * `Stack::make()->gap(6)`, the framework default that removes the outer
      * `Stack::make()->schema([...])` ceremony every page previously
      * repeated. Public so a parity test can assert the built tree without an
-     * HTTP round trip, and because rebuilding a page's table server-side
-     * (select-all-matching, ADR-0021 D7) is a real second consumer.
+     * HTTP round trip. ADR-0021 also expected select-all-matching to rebuild a
+     * page's table through here, but ADR-0022 gave the page and its bulk route
+     * a shared table factory instead, so no caller outside __invoke() is
+     * application code (ADR-0099, filed from a search).
      *
      * The declared region names travel with it so serialization can check the
      * placeholders against them in both directions (ADR-0039 R2).
