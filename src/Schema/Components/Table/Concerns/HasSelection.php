@@ -5,7 +5,13 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Columns\Summarizers\Summarizer;
+use Oriel\Oriel\Schema\Components\Table\Group;
+use Oriel\Oriel\Schema\Support\AggregateExpression;
 
 /**
  * Row selection as a capability in its own right (ADR-0040).
@@ -37,6 +43,8 @@ trait HasSelection
     private ?Closure $checkIfRecordIsSelectableUsing = null;
 
     private bool|Closure $selectsCurrentPageOnly = false;
+
+    private bool|Closure $selectsGroupsOnly = false;
 
     private int|Closure|null $maxSelectableRecords = null;
 
@@ -111,6 +119,24 @@ trait HasSelection
     }
 
     /**
+     * Leave the group checkbox as the table's only selection control, v5's
+     * `selectGroupsOnly()` (ADR-0098): no row checkbox, no page checkbox and no
+     * "Select all :total" offer, so every selection is a union of whole groups.
+     *
+     * It is a VIEW flag and nothing more, which is v5's own reading measured at
+     * v5.8.4: seven readers, every one in `index.blade.php` hiding a control, and
+     * none in `table.js` or on the server. v5's docs add that it prevents
+     * selecting across several groups at once; nothing in v5 enforces that, and
+     * the checkpoint elected the code over the sentence.
+     */
+    public function selectGroupsOnly(bool|Closure $condition = true): static
+    {
+        $this->selectsGroupsOnly = $condition;
+
+        return $this;
+    }
+
+    /**
      * Whether the table carries a checkbox column at all. An explicit
      * selectable() wins; otherwise a visible bulk action enables it, which is
      * the ADR-0019 D2 rule unchanged.
@@ -153,6 +179,99 @@ trait HasSelection
         return (bool) $this->evaluate($this->selectsCurrentPageOnly);
     }
 
+    private function selectsGroupsOnly(): bool
+    {
+        return (bool) $this->evaluate($this->selectsGroupsOnly);
+    }
+
+    /**
+     * Whether a group checkbox reaches past the page (ADR-0098), v5's default:
+     * its `getGroupedSelectableTableRecordKeys()` scopes the filtered query by
+     * the group unless `selectsCurrentPageOnly()` (`Concerns/HasBulkActions.php:173-206`,
+     * v5.8.4). A records() source is one page, so its group is already whole.
+     */
+    private function selectsGroupsAcrossPages(): bool
+    {
+        return $this->records === null
+            && $this->hasGroups()
+            && $this->isSelectionEnabled()
+            && ! $this->selectsCurrentPageOnly();
+    }
+
+    /**
+     * Each descriptor's group, whole: every selectable row key the group holds
+     * across every page of the filtered set, so the checkbox writes them into
+     * the ADR-0022 selection it already has (the explicit list, or out of the
+     * except-list in all mode). That is v5's own mechanism, and it is why the
+     * envelope needed no third mode (ADR-0098 D1).
+     *
+     * The rows are found through the shared grouped read, which knows every
+     * stored value each key collects, and then keyed in PHP exactly as the page's
+     * rows are, so a key the SQL scope and the row path would disagree on cannot
+     * slip between them. v5 scopes with `where(column, key)` instead
+     * (`Grouping/Group.php:395-423`), which reads the blank group as NULL alone.
+     *
+     * ponytail: every render ships the keys of the groups on its page and hydrates
+     * their rows, v5's cost; a third envelope mode naming groups rather than keys
+     * is the upgrade if a consumer's groups measure large.
+     *
+     * @param  list<array<string, mixed>>  $descriptors
+     * @param  Builder<covariant Model>  $summaryQuery  filtered and sorted, unpaginated
+     * @param  array{group: Group, direction: 'asc'|'desc'}  $grouping
+     * @param  array{keyed: QueryBuilder, byKey: array<string, list<array<string, mixed>>>, samples: array<string, Model>, plan: array<int, list<array{summarizer: Summarizer, aliases: list<string>}>>, selects: list<AggregateExpression>}  $keyedGroups
+     * @return list<array<string, mixed>>
+     */
+    private function withGroupSelectionKeys(array $descriptors, Builder $summaryQuery, array $grouping, array $keyedGroups): array
+    {
+        $group = $grouping['group'];
+        $wanted = [];
+        $stored = [];
+
+        foreach ($descriptors as $descriptor) {
+            $key = is_string($descriptor['key'] ?? null) ? $descriptor['key'] : '';
+            $wanted[$key] = [];
+
+            foreach ($keyedGroups['byKey'][$key] ?? [] as $row) {
+                $stored[] = $row[self::GROUP_KEY_ALIAS] ?? null;
+            }
+        }
+
+        if ($stored !== []) {
+            $model = $summaryQuery->getModel();
+
+            $members = $this->scopedGroupBase($keyedGroups['keyed'], $stored, 'oriel_group_members')->select($model->getKeyName());
+
+            $query = $this->eagerLoadGrouping((clone $summaryQuery)->reorder(), $grouping)
+                ->whereIn($model->getQualifiedKeyName(), $members);
+
+            foreach ($this->lazyByRowKey($query) as $record) {
+                $key = $group->resolveKey($record);
+
+                if (array_key_exists($key, $wanted) && $this->isRecordSelectable($record)) {
+                    $wanted[$key][] = $this->resolveRowKey($record);
+                }
+            }
+        }
+
+        return array_map(
+            static fn (array $descriptor): array => [...$descriptor, 'keys' => $wanted[is_string($descriptor['key'] ?? null) ? $descriptor['key'] : ''] ?? []],
+            $descriptors,
+        );
+    }
+
+    /**
+     * selectGroupsOnly() hides every selection control but the group checkbox,
+     * so on a table with no groups it would leave nothing to select with.
+     */
+    private function assertGroupsOnlySelectionHasGroups(): void
+    {
+        if (! $this->selectsGroupsOnly() || $this->hasGroups()) {
+            return;
+        }
+
+        throw new InvalidArgumentException('selectGroupsOnly() leaves the group checkbox as the only selection control, and this table declares no groups(), so nothing could ever be selected. Declare the groups, or drop the flag.');
+    }
+
     /**
      * A bulk action that can never be fired is author misuse, so an explicit
      * selectable(false) beside one fails fast rather than rendering a menu
@@ -185,6 +304,10 @@ trait HasSelection
 
         if ($this->isSelectionEnabled() && $this->selectsCurrentPageOnly()) {
             $props['selectCurrentPageOnly'] = true;
+        }
+
+        if ($this->isSelectionEnabled() && $this->selectsGroupsOnly()) {
+            $props['selectGroupsOnly'] = true;
         }
 
         // The cap (ADR-0071). Gated on selection being enabled, because a cap on

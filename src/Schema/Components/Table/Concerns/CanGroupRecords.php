@@ -60,6 +60,8 @@ trait CanGroupRecords
 
     private bool|Closure $groupingDirectionSettingHidden = false;
 
+    private bool|Closure $isGroupsOnly = false;
+
     /**
      * The ways this table may be grouped, offered to the reader in the toolbar.
      *
@@ -139,6 +141,139 @@ trait CanGroupRecords
         $this->groupingDirectionSettingHidden = $condition;
 
         return $this;
+    }
+
+    /**
+     * Show each group's summary row and hide its records, v5's `groupsOnly()`
+     * (ADR-0098): a report of one row per group across the whole filtered set.
+     *
+     * It takes effect only while a group is active, which is where v5's VIEW
+     * gates it (`index.blade.php:105`, `$isGroupsOnly() && $group`) and where its
+     * query does not: v5 also switches pagination, sorting and eager loading off
+     * on the flag alone (`Table/Concerns/CanPaginateRecords.php:134`,
+     * `Concerns/CanSortRecords.php:80`, `Concerns/HasRecords.php:47`, v5.8.4), so
+     * a v5 reader who ungroups gets every record unpaginated and unsorted. Here
+     * an ungrouped table is an ordinary table.
+     *
+     * While it is active no record is fetched at all. The groups come from the
+     * one grouped query the summaries already run (ADR-0097 D3), where v5 loads
+     * every record of the filtered set to find the boundaries. There are no
+     * pages, as in v5, no sort, which v5 ignores, and no selection, which v5
+     * switches off (`index.blade.php:115`).
+     */
+    public function groupsOnly(bool|Closure $condition = true): static
+    {
+        $this->isGroupsOnly = $condition;
+
+        return $this;
+    }
+
+    private function isGroupsOnly(): bool
+    {
+        return (bool) $this->evaluate($this->isGroupsOnly);
+    }
+
+    /**
+     * groupsOnly() replaces the records with the summary rows, so it needs both a
+     * group to summarize by and a summarized column: without one of them v5
+     * renders a table body with nothing in it.
+     */
+    private function assertGroupsOnlyRendersSomething(): void
+    {
+        if (! $this->isGroupsOnly()) {
+            return;
+        }
+
+        if (! $this->hasGroups()) {
+            throw new InvalidArgumentException('groupsOnly() shows each group\'s summary row in place of its records, and this table declares no groups(), so there is nothing for it to show. Declare the groups, or drop the flag.');
+        }
+
+        if (! $this->hasSummarizedColumn()) {
+            throw new InvalidArgumentException('groupsOnly() shows each group\'s summary row in place of its records, and no column here is summarized, so a grouped table would render an empty body. Summarize a column, or drop the flag.');
+        }
+    }
+
+    /**
+     * groupsOnly()'s descriptors on the query() path (ADR-0098): one per GROUP
+     * across the whole filtered set rather than one per run on a page, read off
+     * the shared grouped query in the group's own order, titled and described
+     * from each group's sample row, each carrying its summary headed by the
+     * title alone, which is v5's heading in this mode (`index.blade.php:2120`).
+     *
+     * @param  Builder<covariant Model>  $query  filtered, unpaginated
+     * @param  array{group: Group, direction: 'asc'|'desc'}  $grouping
+     * @return list<array<string, mixed>>
+     */
+    private function groupsOnlyDescriptors(Builder $query, array $grouping): array
+    {
+        $group = $grouping['group'];
+        $keyedGroups = $this->keyedGroups($query, $grouping);
+        $blankTitle = $this->chrome('tables.group_blank');
+        $descriptors = [];
+
+        foreach ($keyedGroups['byKey'] as $key => $rows) {
+            $key = (string) $key;
+            $sample = $keyedGroups['samples'][$key];
+            $title = $group->resolveTitle($sample, $key, $blankTitle);
+            $count = 0;
+
+            foreach ($rows as $row) {
+                $stored = $row[self::GROUP_COUNT_ALIAS] ?? 0;
+                $count += is_numeric($stored) ? (int) $stored : 0;
+            }
+
+            $descriptor = ['key' => $key, 'title' => $title, 'count' => $count];
+            $description = $group->resolveDescription($sample, $title);
+
+            if ($description !== null) {
+                $descriptor['description'] = $description;
+            }
+
+            $descriptors[] = $descriptor;
+        }
+
+        return self::headedByTitle($this->queryGroupSummaries($descriptors, $query, $grouping, lastEndsHere: true, keyedGroups: $keyedGroups));
+    }
+
+    /**
+     * groupsOnly() on the records() path: the runs a static source already holds,
+     * merged so each key is one row however the array interleaves them.
+     *
+     * @param  list<array<string, mixed>>  $records
+     * @param  array{group: Group, direction: 'asc'|'desc'}  $grouping
+     * @return list<array<string, mixed>>
+     */
+    private function recordGroupsOnlyDescriptors(array $records, array $grouping): array
+    {
+        $merged = [];
+
+        foreach ($this->groupDescriptors($records, $grouping, continuesPreviousPage: false) as $descriptor) {
+            $key = $descriptor['key'];
+
+            if (array_key_exists($key, $merged)) {
+                $merged[$key]['count'] += $descriptor['count'];
+
+                continue;
+            }
+
+            $merged[$key] = $descriptor;
+        }
+
+        return self::headedByTitle($this->recordGroupSummaries(array_values($merged), $records, $grouping));
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $descriptors
+     * @return list<array<string, mixed>>
+     */
+    private static function headedByTitle(array $descriptors): array
+    {
+        return array_map(
+            static fn (array $descriptor): array => is_array($descriptor['summary'] ?? null)
+                ? [...$descriptor, 'summary' => [...$descriptor['summary'], 'heading' => $descriptor['title'] ?? '']]
+                : $descriptor,
+            $descriptors,
+        );
     }
 
     private function hasGroups(): bool
@@ -381,16 +516,24 @@ trait CanGroupRecords
     }
 
     /**
-     * A summarized query table refuses a group whose key comes from a closure
-     * (ADR-0097 D3): its per-group summaries group in SQL, and no GROUP BY can
-     * reproduce a PHP closure. Checked over every declared group rather than the
-     * active one, so the author meets it on the first render instead of a reader
-     * meeting it on picking the group. v5 groups by the column and looks the
-     * result up by the closure's key, so its rows silently miss.
+     * A query table refuses a group whose key comes from a closure wherever the
+     * group is keyed in SQL: its per-group summaries group there (ADR-0097 D3),
+     * and its group checkbox finds the group's rows beyond the page there
+     * (ADR-0098). No GROUP BY can reproduce a PHP closure. Checked over every
+     * declared group rather than the active one, so the author meets it on the
+     * first render instead of a reader meeting it on picking the group. v5 groups
+     * by the column and looks the result up by the closure's key, so its rows
+     * silently miss, and it scopes a group checkbox with `where(column, key)`.
      */
     private function assertGroupsSummarizable(): void
     {
-        if (! $this->hasSummarizedColumn()) {
+        [$because, $instead] = match (true) {
+            $this->hasSummarizedColumn() => ['this table summarizes a column: each group\'s summary is grouped in SQL', 'drop the summarizer'],
+            $this->selectsGroupsAcrossPages() => ['its group checkbox selects the whole group across every page, which is scoped in SQL', 'keep the checkbox on the page with selectCurrentPageOnly()'],
+            default => [null, null],
+        };
+
+        if ($because === null) {
             return;
         }
 
@@ -398,7 +541,7 @@ trait CanGroupRecords
 
         foreach ($this->groups as $group) {
             if ($group->hasKeyClosure()) {
-                throw new InvalidArgumentException(sprintf('The group "%s" derives its key with getKeyFromRecordUsing(), and this table summarizes a column: each group\'s summary is grouped in SQL, which cannot run a PHP closure. Group by a column instead, or drop the summarizer.', $group->getId()));
+                throw new InvalidArgumentException(sprintf('The group "%s" derives its key with getKeyFromRecordUsing(), and %s, which cannot run a PHP closure. Group by a column instead, or %s.', $group->getId(), $because, $instead));
             }
 
             if ($model === null) {
@@ -414,7 +557,7 @@ trait CanGroupRecords
             [$owner, $attribute] = $path?->finalAttribute() ?? [$model, explode('.', $group->getColumn())[0]];
 
             if ($owner->hasGetMutator($attribute) || $owner->hasAttributeGetMutator($attribute)) {
-                throw new InvalidArgumentException(sprintf('The group "%s" reads "%s" through an accessor on %s, and this table summarizes a column: each group\'s summary is grouped in SQL over the stored value, which an accessor can key differently. Group by the stored column, or drop the summarizer.', $group->getId(), $attribute, $owner::class));
+                throw new InvalidArgumentException(sprintf('The group "%s" reads "%s" through an accessor on %s, and %s over the stored value, which an accessor can key differently. Group by the stored column, or %s.', $group->getId(), $attribute, $owner::class, $because, $instead));
             }
         }
     }

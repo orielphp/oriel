@@ -151,6 +151,8 @@ final class Table extends Component
         $this->guardLayoutColumns();
         $this->guardStriping();
         $this->guardRecordActionsPosition();
+        $this->assertGroupsOnlyRendersSomething();
+        $this->assertGroupsOnlySelectionHasGroups();
 
         // Refused rather than silently answered no. hasReorderableColumns()
         // already reports false in columns-layout mode, but an author who wrote
@@ -512,6 +514,14 @@ final class Table extends Component
 
         if ($state['group'] !== null) {
             $props['group'] = $state['group'];
+
+            // groupsOnly() (ADR-0098), emitted only while a group is ACTIVE,
+            // because that is the only state in which it changes anything: the
+            // client draws each descriptor's summary row and no record, header,
+            // pager, sort control or checkbox.
+            if ($this->isGroupsOnly()) {
+                $props['groupsOnly'] = true;
+            }
         }
 
         if ($state['groups'] !== []) {
@@ -1241,6 +1251,22 @@ final class Table extends Component
             }
         }
 
+        // groupsOnly() (ADR-0098) on a static source: the same report, from the
+        // records already in hand.
+        if ($grouping !== null && $this->isGroupsOnly()) {
+            return [
+                'rows' => [],
+                'sort' => null,
+                'group' => $this->groupState($grouping),
+                'groups' => $this->recordGroupsOnlyDescriptors($records, $grouping),
+                'pagination' => null,
+                'search' => null,
+                'columnSearches' => [],
+                'filters' => [],
+                'summaries' => $this->recordSummaryRows($records),
+            ];
+        }
+
         return [
             'rows' => $rows,
             'sort' => $this->defaultSortState(),
@@ -1573,6 +1599,24 @@ final class Table extends Component
         $grouping = $this->resolveGrouping($state);
         $this->assertGroupsSummarizable();
 
+        // groupsOnly() (ADR-0098): one summary row per group across the whole
+        // filtered set, so there are no records to fetch, no page to cut and no
+        // sort to apply, which v5 ignores in this mode too. The footer keeps its
+        // total; a page row would have no page.
+        if ($grouping !== null && $this->isGroupsOnly()) {
+            return [
+                'rows' => [],
+                'sort' => null,
+                'group' => $this->groupState($grouping),
+                'groups' => $this->groupsOnlyDescriptors($query, $grouping),
+                'pagination' => null,
+                'search' => $search,
+                'columnSearches' => $columnSearches,
+                'filters' => $filters,
+                'summaries' => $this->querySummaryRows($query, 1, 0, hasPages: false),
+            ];
+        }
+
         // The ordering step is SHARED with record-to-record navigation
         // (ADR-0075), which resolves a neighbour out of the same ordered set the
         // reader is looking at. Extracted rather than repeated so the two cannot
@@ -1664,10 +1708,16 @@ final class Table extends Component
 
         $groups = $this->groupDescriptors($items, $grouping, $continues);
 
+        // The one grouped read both per-group consumers share (ADR-0097 D3,
+        // ADR-0098), run once when either needs it.
+        $keyedGroups = $grouping !== null && $groups !== [] && ($this->hasSummarizedColumn() || $this->selectsGroupsAcrossPages())
+            ? $this->keyedGroups($summaryQuery, $grouping)
+            : null;
+
         // ADR-0097 D3. The trailing run keeps its summary only if its group ends
         // on this page, v5's rule, which costs one single-row read of the row
         // after it, and only when there is a next page to read.
-        if ($grouping !== null && $groups !== [] && $this->hasSummarizedColumn()) {
+        if ($grouping !== null && $keyedGroups !== null && $this->hasSummarizedColumn()) {
             $lastEndsHere = true;
 
             if ($pagination !== null && $currentPage < $pagination['lastPage']) {
@@ -1676,7 +1726,13 @@ final class Table extends Component
                 $lastEndsHere = $next === null || $grouping['group']->resolveKey($next) !== $groups[count($groups) - 1]['key'];
             }
 
-            $groups = $this->queryGroupSummaries($groups, $summaryQuery, $grouping, $lastEndsHere);
+            $groups = $this->queryGroupSummaries($groups, $summaryQuery, $grouping, $lastEndsHere, $keyedGroups);
+        }
+
+        // ADR-0098 D1/D3: the group checkbox covers its whole group across every
+        // page, as v5's does unless selectCurrentPageOnly().
+        if ($grouping !== null && $keyedGroups !== null && $this->selectsGroupsAcrossPages()) {
+            $groups = $this->withGroupSelectionKeys($groups, $summaryQuery, $grouping, $keyedGroups);
         }
 
         return [
