@@ -295,8 +295,13 @@ abstract class Page
 
         foreach ($components as $component) {
             foreach ($component->subtreeComponents() as $descendant) {
-                // Document order puts a form before everything inside it.
+                // Document order puts a form before everything inside it. The
+                // form's own refusal runs here too, rather than only when the
+                // form serializes, because a form inside a WITHHELD container
+                // first serializes on the follow-up, as a 500.
                 if ($descendant instanceof Form) {
+                    $descendant->refuseDeferredContainers('a form');
+
                     foreach (array_slice($descendant->subtreeComponents(), 1) as $field) {
                         $insideForm[spl_object_id($field)] = true;
                     }
@@ -318,7 +323,7 @@ abstract class Page
 
                 if (isset($deferred[$key])) {
                     throw new LogicException(sprintf(
-                        'Two deferred nodes on this page share the key "%s". The renderer asks for a deferred node by its key, so each needs its own.',
+                        'Two deferred nodes in one scope share the key "%s". The renderer asks for a deferred node by its key, so each needs its own. The check covers one scope, the page\'s content or one region, because a region\'s content is built on its own request.',
                         $key,
                     ));
                 }
@@ -359,7 +364,7 @@ abstract class Page
         }
 
         if (! $node instanceof Table) {
-            foreach (array_slice($node->subtreeComponents(), 1) as $descendant) {
+            foreach ($node->withheldSubtree() as $descendant) {
                 if ($descendant instanceof Table && $descendant->isLoadingDeferred()) {
                     throw new LogicException(sprintf(
                         'The table "%s" defers its loading inside the deferred "%s" container, which already defers it: the table would wait for a second request after the first. Drop one of the two deferLoading() calls.',

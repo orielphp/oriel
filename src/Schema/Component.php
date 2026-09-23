@@ -732,11 +732,18 @@ abstract class Component
      * arriving on a follow-up would never post. The walk is reactiveComponents(),
      * which reaches a repeater's item templates too. A table is not form state
      * and stays allowed.
+     *
+     * It asks whether deferLoading() was CALLED rather than evaluating it, so the
+     * page can run it before any form serializes (a closure there may read form
+     * state that does not exist yet). Public for that caller, and for a filter,
+     * whose schema is serialized by the filter itself and is its own root.
      */
-    protected function refuseDeferredContainers(string $container): void
+    public function refuseDeferredContainers(string $container, bool $includeSelf = false): void
     {
-        foreach (array_slice($this->reactiveComponents(), 1) as $component) {
-            if ($component instanceof DefersLoading && ! $component instanceof Table && $component->isLoadingDeferred()) {
+        $components = $this->reactiveComponents();
+
+        foreach ($includeSelf ? $components : array_slice($components, 1) as $component) {
+            if ($component instanceof DefersLoading && ! $component instanceof Table && $component->declaresLoadingDeferral()) {
                 throw new LogicException(sprintf(
                     'A %s inside %s calls deferLoading(). A form collects its state from the fields present when it first renders, so fields that arrived later would never be submitted. Defer containers outside a form only.',
                     class_basename($component),
