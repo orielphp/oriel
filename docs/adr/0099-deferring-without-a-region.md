@@ -1,7 +1,7 @@
 # ADR-0099: Deferring a table or a container without a region
 
 Date: 2026-09-23
-Status: accepted
+Status: accepted; BUILT 2026-09-23 (amendment below)
 
 The loop's second design session in the ADR-0077 shape: options derived and priced by measurement, the maintainer elects, and the build files with the verdict. No wire change ships here. The subject is the position-7 tail's first checkpoint (ADR-0095 C1), whose verdict was **"Build the second scope (M)."**: `deferLoading()` for a table that loads deferred WITHOUT being an ADR-0070 region. One XS rider shipped beside it, the selected row's fill filed at ADR-0098 (R1 below).
 
@@ -212,6 +212,91 @@ This closes ADR-0098's "Observed and filed" fill.
 - **One row added:** `Deferred schema loading (per-container)`, `missing`, in Schema / layout. The board goes 255 to 256 rows, and `missing` 11 to 12.
 - **One row moves nowhere:** `Async and live table loading` stays `partial`, and its residue now names this design.
 - **The gap map.** It gains the new row as BUILD at S-M, and the Async cell is rewritten whole. The gap goes 26 to 27. The truncation ceiling stays at 22, because the cell rewritten was not one of the 22.
+
+## Amendment 2026-09-23: BUILT
+
+The contract above was executed in one build session at the elected L, and the XL falsifier held (below). Every member and interplay cell is accounted for by name here. Where the build departed from the contract's wording, the departure is recorded as a delta with its reason rather than written back into the contract, so the record above still reads as what was elected.
+
+### Part 0 of the build
+
+- **Baseline, and the exception it took.** 74 commits were unpushed at start (30 core, 15 renderer, 29 playground) and no push authorization was given, so the start suites ran first: core Pest 3655 passed, PHPStan clean, Pint passed; renderer 1744 passed with 1 skipped, typecheck and lint exit 0 (2 pre-existing warnings); playground Pint, format check and PHPStan passed with 549 feature tests passed. On origin, the core's and the renderer's latest CI runs were green, and the playground's `tests` workflow was still red at `2beffac` (2026-09-18, its sixth day).
+- **The baseline browser suite** ran whole in both modes: 757 tests, 751 passed, 6 skipped each, and the verifier reported "7 documented exceptions, all still matching, over 353 scans". The run overlapped the first core commits, which were inert for every page that existed.
+- **References re-confirmed, not inherited.** Filament v5.8.4 (`168ecae`) is still current stable by `git ls-remote`, and every v5 citation above was re-read on a fresh clone at the same lines. `inertiajs/inertia-laravel` is still 3.1.1 in the playground and 3.3.1 in core development; `diff -u` of `PropsResolver.php` shows DevTools recorder lines only, and `Support/Header.php` differs by one added constant (`PRECOGNITION`), with `PARTIAL_COMPONENT` at `:35` in both. `@inertiajs/core` and `@inertiajs/vue3` are 3.6.1 in both JavaScript repositories.
+- **The two riders, red first.** Found and filed item 1 is FIXED: the probe was kept as a test and failed with "LogicException not thrown", and `Envelope::guardTableIdentities()` now refuses a `content()` table whose identity is a declared region name (`791e624`), beside a positive control. Item 2 is FIXED as docs: `rg -- '->envelope\(\)'` over `src`, the playground's `app` and `routes` returns only `src/Page.php:137` (the control: 9 hits in `tests`), because ADR-0022 built select-all-matching on a shared table factory, and the docblock now says so (`f06678f`). Item 3 stays in the pool, unsized, as the design session filed it.
+
+### The members, as built
+
+1. **`Table::deferLoading()`**: built (`src/Schema/Components/Table.php`), refused on a `records()` table at serialization and inside a deferred region by the page pass. The region refusal is reported rather than thrown at the reader, because a load-deferred region is rescued (ADR-0070 D4a), so the region's own failure state shows.
+2. **Containers**: built on Section, Fieldset, Grid, Flex and a Tabs tab through one concern (`src/Schema/Concerns/CanDeferLoading.php`) and one contract (`src/Schema/Contracts/DefersLoading.php`). Refused inside a `Form` and inside a modal action's schema, by `Component::refuseDeferredContainers()` over `reactiveComponents()`, which reaches a repeater's item templates too.
+3. **Keys**: built. A table keys on its id, a container on `key()`, a tab on its derived key. A missing key or a shared one is a `LogicException`.
+4. **The request-aware pass**: built as `Page::prepareDeferredNodes()`, run from `envelope()` and `regionNodes()`. The partial test copies Inertia's constructor exactly (`X-Inertia-Partial-Component` equal to the rendered component).
+5. **A withheld table**: built as `serializeWithheldQuery()`, which reports the request state through the same resolvers and never touches the builder. `reconciledSelection` stays outside the withheld set. The poll is withheld with the rows.
+6. **A withheld container**: built; see delta 2.
+7. **The wire**: one prop, `withheld`, and the protocol schema moves zero bytes. Two fixtures pin the shapes, `nodes/table-withheld.json` and `nodes/section-withheld.json`, written from the builders' own output; no existing fixture moved.
+8. **The loaded-set header**: `X-Oriel-Loaded`, each key URI-encoded and the set joined by commas, read in `Page` only.
+9. **The withheld table's renderer**: built in `OrielTable.vue`: its own loading body under the real header row, `aria-busy`, v5's announcement in a polite live region present from first paint, select-all and the selection banner gated, the empty state never drawn.
+10. **The withheld container's placeholder**: built as `components/region/OrielWithheldContent.vue`, the ADR-0070 skeleton with its shared label and its own IntersectionObserver, which keeps observing after a failure.
+11. **The trigger**: a watch, never `onMounted`.
+12. **The coalesced follow-up**: one `router.reload()` per scope per microtask, in `composables/orielDeferred.ts`.
+13. **The registry**: provided by `OrielPage` beside `orielRegionsKey`, one per page mount.
+
+### The interplay cells, as proven
+
+- **A deferred table in an eager region**: its follow-up scopes to `regions.<name>` and fills there (core `PageDeferLoadingTest`, playground feature and browser tests on the demo's feed region).
+- **One refused in a deferred region**: reported, and the region's rescue path shows (core test with `Exceptions::fake()`).
+- **A polling table**: the poll is withheld with the rows and starts on arrival, and every tick names the loaded set (core, renderer and browser tests).
+- **A saved view**: applying one is a state visit that carries the loaded set and fills, with no second follow-up; saving one is a full visit that re-keys the page, and the table asks again on mount (browser test). See delta 6 for why it re-keys rather than patches.
+- **A bulk action**: a full visit with `preserveState`, which withholds again, and the watch fires a second follow-up (browser test).
+- **A reactive form elsewhere on the page**: its re-evaluation carries the loaded set and supersedes a follow-up in flight, and the loaded table never returns to its loader (feature test, and a browser test whose sampler records it). The review found the cell's test counted rows only (rule 11's trap) while a PRE-EXISTING ADR-0048 defect re-rendered the table at its default order, because the re-evaluation endpoint carried none of the page's query; the renderer now posts with the page's query, and the cell asserts the order the reader sees. A follow-up that the re-evaluation's post cancels is asked for again (browser test).
+- **A cell edit**: never a page request, so the loaded table stays loaded (browser test, with the PATCH itself as the positive control).
+
+### Deltas from the contract
+
+1. **The table's marker carries its trigger too** (`withheld: "load"`), so one vocabulary serves both node kinds, the same one a region's `deferred` marker uses. The contract named the trigger for a container only.
+2. **A withheld container keeps its named slots.** The contract said it "withholds its children and slots". On these five containers the only named slots are Section's `after-header` (its header actions), `footer` and `aside`, and v5's own docs say "the section and its header will render immediately" (`schemas/docs/03-sections.md:187`), so withholding them would have diverged from v5 and from the contract's own "emits itself, meaning its heading, description and chrome". Only the children are withheld.
+3. **One refusal was added**: a deferred table inside a deferred container. The container already defers it, and the table would then wait for a second rebuild after the first, which is worse than inert.
+4. **The pass does not evaluate visibility**, and this was measured rather than chosen: the first draft pruned invisible subtrees, and four core tests threw "This closure reads or writes form state, which needs a reactive form" because a reactive field's condition reads state that exists only once its form serializes. The price is that two deferred nodes sharing a key are refused even when a condition would hide one, and the docs say so.
+5. **The coalescer closes three races that Inertia leaves open**, each measured at `@inertiajs/core` 3.6.1. Inertia applies an async response to any page with the same component and path whatever its query (`shouldSetPage`, `:2614-2627`), so a follow-up landing after a newer visit would put the old state back. Three rules follow.
+   - A same-scope state visit or reactive re-evaluation SUPERSEDES the follow-up in flight, through its cancel token.
+   - A node that sees a newer response while still withheld RENEWS its follow-up. The follow-up leaves the waiting set in `onBeforeUpdate`, which runs before `page.set` (`:2593`), so a node never mistakes its own response for a newer one.
+   - A follow-up reloads with `preserveUrl`. This one was FOUND BY THE BROWSER SUITE, red before the fix: the feed region's follow-up landed after a sort in the envelope and took `?sort=` off the address bar while the rows stayed sorted.
+   A follow-up that LANDS without filling its node is capped at three, so a server that withholds a key the renderer names cannot become a request loop. Failures are not counted, so a container keeps retrying on re-entry, as v5's does.
+6. **Premise correction: a same-page full visit usually RE-KEYS the page rather than patching it.** The corrections list above says six such visits "keep state and remount nothing" (`orielAction.ts:129,153,184`, `OrielForm.vue:1003`, `OrielTableSavedViews.vue:98,130`). Measured at 3.6.1, `router.visit()` defaults `preserveState` to false (`getPendingVisit`, `:3443-3456`), and the page component re-keys whenever it is false (`@inertiajs/vue3` `:579`). So only the bulk action (`orielAction.ts:188`) and the reactive post pass `preserveState: true`. The action and saved-view visits remount, and the table asks on mount. The watch covers both paths, which is why the trigger decision stands. Only the premise's count was wrong.
+7. **The loader window needed two instruments, not one.** `SlowSubmits` gains a `slow_load` arm that holds only a GET naming a loaded set, and the in-page sampler reads the window through it. It cannot serve an assertion made from PHP, because Pest's browser server runs inside the test process, so the middleware's `usleep` blocks the test code too and every PHP-side assertion runs after the delayed response has landed. The axe scans and the sort-before-arrival race therefore hold the follow-up in the browser instead, through a test probe that queues the XHR and reports a cancel of an unsent request to Inertia by hand.
+8. **The header is sent only while the set is non-empty**, so every partial on a page with no deferred node is byte-identical to before this record, and the existing tests that pin exact reload options stayed unchanged.
+9. **`OrielModalHost` reaches the registry through the mounted page**, because a host-mounted component sits outside the page tree; only the refresh effect and the poll use that pointer.
+10. **A cancelled follow-up's keys are OWED, and every page response is told to the registry** (the review's findings 1 to 3). Inertia cancels every async request when a visit leaves the path (`@inertiajs/core` `:3166-3171`), a superseding state visit can itself be interrupted by another (`:3172-3174`), and a redirect whose envelope is deep-equal keeps the old object (`preserveEqualProps`, `:2648-2658`), so a node's own props never saw the response. `OrielPage` now watches the page's props OBJECT, which is new on every response, and bumps a counter, and a node still withheld asks again while its key is owed. A FAILED follow-up leaves nothing owed, so D4's rule stands.
+11. **The waiting set is per scope** (finding 4), and the shared-key refusal says what it always covered: one scope, the page's content or one region, because a region's content is built on its own request. A key used in two scopes is one entry in the loaded set.
+12. **Three refusals were widened or narrowed** (findings 7 to 9). A form inside a withheld container is refused on the full response rather than as a 500 on the follow-up. A deferred container in a filter's schema is refused, because the page pass never sees it. A deferred table in a withheld container's named slot is allowed, because slots are sent at once. The refusals ask whether `deferLoading()` was CALLED rather than evaluating it, so they can run before any form serializes.
+
+### The adversarial review
+
+One read-only slice attacked the fetch and addressing logic against real `@inertiajs/core` 3.6.1 with only its HTTP client replaced, and confirmed TEN findings by execution; its probe files were created and deleted outside every tracked file.
+
+- **Fixed, each red first:** 1 to 3 (a cancelled follow-up never asked again; delta 10), 4 (one key in two scopes; delta 11), 6 (the reactive endpoint dropped the page's query), and 7 to 9 (delta 12).
+- **Already fixed when it reported:** 5, the follow-up taking `?sort=` off the address bar, which the browser suite had caught first (delta 5, third rule).
+- **Recorded, not fixed:** 10. With `preserveUrl` a follow-up no longer writes the history entry, so Back or Forward into it restores the withheld page and fetches again. Inertia's own deferred loads do not pay this. It is the price of delta 5's third rule, and it is accepted.
+- **Unconfirmed, and left as the review filed them:** the loading live region sits inside the table's `aria-busy` wrapper, so a screen reader may hold its announcement until the wrapper clears, which v5's own loader shares; an older follow-up can still land after a newer poll tick of the same region if the data changed in between.
+
+The review also probed and saw hold: no query on the withheld path under filters, search, groups, a summary, a bulk action, saved views and reorder; the key encoding round trip; the form refusal inside repeater items and builder blocks; the attempt cap; the scope of `supersede`; and every renderer-issued partial carrying the header.
+
+### The XL falsifier: held at L
+
+- **The loaded set never had to ride Inertia's own requests, and the review's verdict agrees.** Inertia's internal loaders (`<Deferred>`, `WhenVisible`, prefetch) only fetch a region whose content has not arrived, so nothing already loaded sits inside what they re-render. A deferred container inside such a region arrives withheld and asks through its own follow-up. After a same-page full visit Inertia fetches a deferred region again, and its containers re-withhold, which is D3's own rule rather than a regression. No global listener exists.
+- **The loader window was held by extending the existing instrument**, with delta 7's browser-side hold for the assertions a PHP test makes. The shape stayed inside L: the table half, the schema half and the shared addressing each landed at their priced sizes.
+
+### Verification plan, line by line
+
+- **Rule 9 at the request.** The first paint carries no rows, and neither table's from-clause reaches the database (the core `PageDeferLoadingTest` and the playground `OrielDeferLoadingTest` feature tests), with the positive control on the follow-up that names the table. In the browser, the follow-up carries `only: envelope` and the loaded set, one per scope, coalesced (`OrielDeferLoadingTest` browser test). Live on the Yerd site, the first paint sent exactly two follow-ups in one tick (`envelope` and `regions.feed`, each carrying `projects,feed`).
+- **A11y.** axe runs on the held loader and on arrival, in light and dark (two browser tests), with the loader's text read before and after the scan so the scan provably saw it.
+- **The loader window.** Held as delta 7 records, sampled every 40ms with a vacuity check.
+- **The mutation seam.** Named in advance and run against committed work: deleting the page pass's `withhold()` call reds BOTH first-paint fingerprint assertions, the core's "not to contain 'defer_loading_orders'" and the playground's "not to contain 'from "projects"'", which now run before any marker read so the fingerprint is what fails. Restored from a file backup and verified with `git diff --quiet`. Every member's own mutant went red the same way, and the four client-side fixes were proven served, with both builds rebuilt and their literals counted down and back.
+
+### Found and filed, not fixed here
+
+1. **A default page size outside the declared options paints an empty per-page select, unguarded.** Found while building the demo: `paginationPageOptions([5])` with the default of 10 serves 10 rows and a blank "Rows per page" control. Unsized, to the pool.
+2. **A poll can revert the address bar exactly as a follow-up did** (delta 5, third rule), by the same measured mechanism: a region's poll is an async reload without `preserveUrl`, and it is not superseded by a sort in its own region. This is reasoned from the mechanism and not yet confirmed by execution. XS-S, to the pool.
+3. **Selecting a Select option through agent-browser also submitted the enclosing form** on this demo and on ADR-0070's `/oriel-deferred`, which predates this build. Pest's Playwright click does not reproduce it, so it may be the harness's click landing on the Save button beneath the closing listbox. Unsized and unconfirmed as a product defect.
 
 ## References
 
