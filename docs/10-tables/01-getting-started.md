@@ -509,6 +509,27 @@ Only a column marked `sortable()` may be sorted, and a sort naming any other col
 
 A table can carry actions as well as columns. A row action sits on each row and acts on that one record; see [Row actions](04-row-actions.md). A toolbar action sits above the table: a bulk action acts on the rows a reader selects, and a plain action, such as a create button, is always available. Both are registered with `toolbarActions()`; see [Bulk actions](05-bulk-actions.md).
 
-Design rationale: [ADR-0011 Tables](../adr/0011-tables.md), [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md), and [ADR-0002 Wire protocol](../adr/0002-wire-protocol-v1.md).
+## Deferring the loading of records
 
-Related pages: [Columns](02-columns.md), [Row actions](04-row-actions.md), [Bulk actions](05-bulk-actions.md), [Rendering schemas](../03-rendering-schemas.md).
+`deferLoading()` lets a table's rows arrive after everything else on the page has already painted, which is useful when a table's own query is the slow part of an otherwise fast page. It takes a closure too, so you can defer only under a condition you decide.
+
+```php
+use App\Models\Order;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('orders')
+    ->query(Order::query())
+    ->columns([
+        TextColumn::make('reference')->label('Reference')->sortable(),
+    ])
+    ->deferLoading()
+```
+
+On every full response, a first load, an in-app arrival, or the redirect after a same-page action, the table sends its heading, its toolbar (the search box, the filters trigger, saved views, and the column manager), its header row, and the reader's current sort, search, filters, and grouping. It withholds its rows, its pagination, its group runs, its summaries, and its poll, and none of the table's own query, search, or filter closures run. The renderer paints the table's own loading body while it waits: skeleton rows under the real header row, marked `aria-busy`, with "Loading..." announced in a polite live region for a reader who cannot see the shimmer. It then fetches the rows through the same request a sort would make, so if you sort, search, or filter the table before the rows arrive, that interaction simply fills the table rather than waiting for a separate load.
+
+`deferLoading()` is refused on a table fed by `records()`: those rows are already built by the time the page serializes, so deferring them would withhold no work. See [Deferring without a region](../21-deferred-regions.md#deferring-without-a-region) for the mechanism behind this, including keys, refusals, and how a table's deferral compares with a container's.
+
+Design rationale: [ADR-0011 Tables](../adr/0011-tables.md), [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md), [ADR-0002 Wire protocol](../adr/0002-wire-protocol-v1.md), and [ADR-0099 Deferring without a region](../adr/0099-deferring-without-a-region.md).
+
+Related pages: [Columns](02-columns.md), [Row actions](04-row-actions.md), [Bulk actions](05-bulk-actions.md), [Rendering schemas](../03-rendering-schemas.md), [Deferred regions](../21-deferred-regions.md#deferring-without-a-region).

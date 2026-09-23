@@ -207,6 +207,24 @@ Section::make('API access')
     ])
 ```
 
-Design rationale: [ADR-0028 Layout](../adr/0028-layout-grid-section-fieldset.md), [ADR-0032 Layout completion](../adr/0032-layout-completion.md), [ADR-0086 Container chrome](../adr/0086-the-container-chrome.md), and [ADR-0004 Container layout defaults](../adr/0004-container-layout-defaults.md).
+## Deferring the loading of content
 
-Related pages: [Callout](11-callout.md), [Grid](06-grid.md), [Fieldset](07-fieldset.md), [Tabs](08-tabs.md), [Flex](09-flex.md), [Stack](01-stack.md), [Rendering schemas](../03-rendering-schemas.md).
+`deferLoading()` withholds a section's children until its placeholder scrolls into view, while the section paints itself immediately: its heading, description, header actions, footer, and aside all render on the first response, and only the schema inside is missing until the follow-up fills it. If the section is also `collapsible()`, that means expanded and scrolled into view; if the fetch fails, leaving and returning to the viewport tries again.
+
+```php
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Text;
+
+Section::make('Activity')
+    ->key('activity')
+    ->deferLoading()
+    ->schema([
+        Text::make('The last thirty days of activity.'),
+    ])
+```
+
+A deferred section needs a `key()`, because the renderer asks for a deferred node's content by that key. See [Deferring without a region](../21-deferred-regions.md#deferring-without-a-region) for the full mechanism, the refusals, and how it compares with deferring a table.
+
+Design rationale: [ADR-0028 Layout](../adr/0028-layout-grid-section-fieldset.md), [ADR-0032 Layout completion](../adr/0032-layout-completion.md), [ADR-0086 Container chrome](../adr/0086-the-container-chrome.md), [ADR-0004 Container layout defaults](../adr/0004-container-layout-defaults.md), and [ADR-0099 Deferring without a region](../adr/0099-deferring-without-a-region.md).
+
+Related pages: [Callout](11-callout.md), [Grid](06-grid.md), [Fieldset](07-fieldset.md), [Tabs](08-tabs.md), [Flex](09-flex.md), [Stack](01-stack.md), [Rendering schemas](../03-rendering-schemas.md), [Deferred regions](../21-deferred-regions.md#deferring-without-a-region).

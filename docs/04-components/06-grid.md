@@ -110,6 +110,25 @@ It accepts the numbers 1 to 12, their negatives (counting from the end), and `au
 
 Column counts run from 1 to 12, spans from 1 to 12 or `full`, orders and starts from 1 to 12 or -1 to -12 plus their keywords, and only the six breakpoint keys above exist. Values outside this vocabulary throw at construction. The vocabulary is bounded on purpose: the renderer maps every value through a fixed table of Tailwind classes shipped with the package, and a class outside that table would not exist in the compiled stylesheet.
 
-Design rationale: [ADR-0028 Layout](../adr/0028-layout-grid-section-fieldset.md) and [ADR-0032 Layout completion](../adr/0032-layout-completion.md).
+## Deferring the loading of content
 
-Related pages: [Section](02-section.md), [Fieldset](07-fieldset.md), [Flex](09-flex.md), [Tabs](08-tabs.md), [Stack](01-stack.md).
+`deferLoading()` withholds a grid's children until its placeholder scrolls into view; the grid renders immediately, and only its schema is missing until the follow-up fills it. If the fetch fails, leaving and returning to the viewport tries again.
+
+```php
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Text;
+
+Grid::make(2)
+    ->key('cards')
+    ->deferLoading()
+    ->schema([
+        Text::make('First card'),
+        Text::make('Second card'),
+    ])
+```
+
+A deferred grid needs a `key()`, because the renderer asks for a deferred node's content by that key. See [Deferring without a region](../21-deferred-regions.md#deferring-without-a-region) for the full mechanism, the refusals, and how it compares with deferring a table.
+
+Design rationale: [ADR-0028 Layout](../adr/0028-layout-grid-section-fieldset.md), [ADR-0032 Layout completion](../adr/0032-layout-completion.md), and [ADR-0099 Deferring without a region](../adr/0099-deferring-without-a-region.md).
+
+Related pages: [Section](02-section.md), [Fieldset](07-fieldset.md), [Flex](09-flex.md), [Tabs](08-tabs.md), [Stack](01-stack.md), [Deferred regions](../21-deferred-regions.md#deferring-without-a-region).

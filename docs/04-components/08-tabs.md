@@ -127,6 +127,26 @@ A form must never hide a validation failure. When a submit fails, the tabs compo
 
 The tab list carries the label you pass to `make()`. Arrow keys move between tabs and wrap around at the ends, Home and End jump to the first and last, and the focused tab activates as you go. The error marker is an icon plus text a screen reader announces, never colour alone.
 
-Design rationale: [ADR-0032 Layout completion](../adr/0032-layout-completion.md).
+## Deferring the loading of content
 
-Related pages: [Flex](09-flex.md), [Grid](06-grid.md), [Section](02-section.md), [Validation](../05-forms/07-validation.md).
+`deferLoading()` on a `Tab` withholds that tab's panel content until you select it. The tab itself, its label, its icon, and its badge, stays in the tab list and is clickable from the first response; if the fetch fails, leaving the tab and coming back to it tries again.
+
+```php
+use Oriel\Oriel\Schema\Components\Tabs;
+use Oriel\Oriel\Schema\Components\Tabs\Tab;
+use Oriel\Oriel\Schema\Components\Text;
+
+Tabs::make('Report')
+    ->tabs([
+        Tab::make('Summary')->schema([Text::make('Eager')]),
+        Tab::make('History')
+            ->deferLoading()
+            ->schema([Text::make('Expensive to compute')]),
+    ])
+```
+
+A tab needs no explicit `key()` to defer, because its key is already derived from its label, the same slug [persisting the active tab in the URL](#keeping-the-active-tab-in-the-url) reads; set one yourself with `key()` if you plan to reword the label later. See [Deferring without a region](../21-deferred-regions.md#deferring-without-a-region) for the full mechanism, the refusals, and how a tab's deferral compares with a table's.
+
+Design rationale: [ADR-0032 Layout completion](../adr/0032-layout-completion.md) and [ADR-0099 Deferring without a region](../adr/0099-deferring-without-a-region.md).
+
+Related pages: [Flex](09-flex.md), [Grid](06-grid.md), [Section](02-section.md), [Validation](../05-forms/07-validation.md), [Deferred regions](../21-deferred-regions.md#deferring-without-a-region).

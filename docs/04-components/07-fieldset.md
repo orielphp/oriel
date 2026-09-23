@@ -43,6 +43,24 @@ Fieldset::make('Address')
     ])
 ```
 
-Design rationale: [ADR-0028 Layout](../adr/0028-layout-grid-section-fieldset.md).
+## Deferring the loading of content
 
-Related pages: [Grid](06-grid.md), [Section](02-section.md), [Forms getting started](../05-forms/01-getting-started.md).
+`deferLoading()` withholds a fieldset's children until its placeholder scrolls into view; the fieldset keeps its labelled border, and only its schema is missing until the follow-up fills it. If the fetch fails, leaving and returning to the viewport tries again.
+
+```php
+use Oriel\Oriel\Schema\Components\Fieldset;
+use Oriel\Oriel\Schema\Components\Text;
+
+Fieldset::make('Totals')
+    ->key('totals')
+    ->deferLoading()
+    ->schema([
+        Text::make('Calculated once the page settles.'),
+    ])
+```
+
+A deferred fieldset needs a `key()`, because the renderer asks for a deferred node's content by that key. See [Deferring without a region](../21-deferred-regions.md#deferring-without-a-region) for the full mechanism, the refusals, and how it compares with deferring a table.
+
+Design rationale: [ADR-0028 Layout](../adr/0028-layout-grid-section-fieldset.md) and [ADR-0099 Deferring without a region](../adr/0099-deferring-without-a-region.md).
+
+Related pages: [Grid](06-grid.md), [Section](02-section.md), [Forms getting started](../05-forms/01-getting-started.md), [Deferred regions](../21-deferred-regions.md#deferring-without-a-region).
