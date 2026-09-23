@@ -143,6 +143,24 @@ it('carries v5 wording on all four of the filter strings', function () {
     ]);
 });
 
+// ADR-0097 D2: v5's trashed chip is the bare true or false label, with no
+// filter-label prefix, and it follows a relabelled filter.
+it('draws the trashed chip as its bare label, and follows a relabel', function () {
+    $chip = function (Table $table, string $query): ?array {
+        app()->instance('request', Request::create('/projects?'.$query));
+
+        return $table->toNode()['props']['filters'][0]['indicators'] ?? null;
+    };
+
+    expect($chip(sdTable(), 'filter[trashed][value]=1'))->toBe([['label' => 'With deleted records']])
+        ->and($chip(sdTable(), 'filter[trashed][value]=0'))->toBe([['label' => 'Only deleted records']])
+        ->and($chip(sdTable(), ''))->toBeNull();
+
+    $relabelled = sdTable()->filters([TrashedFilter::make()->trueLabel('Including archived')]);
+
+    expect($chip($relabelled, 'filter[trashed][value]=1'))->toBe([['label' => 'Including archived']]);
+});
+
 it('refuses loudly on a model that does not soft-delete, naming the model and the trait', function () {
     $table = Table::make('projects')
         ->columns([TextColumn::make('name')])

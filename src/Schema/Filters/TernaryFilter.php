@@ -100,6 +100,26 @@ final class TernaryFilter extends BaseFilter
         return $this->attribute ?? $this->name;
     }
 
+    public function getTrueLabel(): string
+    {
+        return $this->trueLabel ?? $this->chrome('tables.boolean_true');
+    }
+
+    public function getFalseLabel(): string
+    {
+        return $this->falseLabel ?? $this->chrome('tables.boolean_false');
+    }
+
+    /** v5's "{indicator}: {true or false label}" (`TernaryFilter.php:25-41`). */
+    protected function defaultIndicators(mixed $applied, array $state): array
+    {
+        return match ($applied) {
+            '1' => [$this->prefixedIndicator($state, $this->getTrueLabel())],
+            '0' => [$this->prefixedIndicator($state, $this->getFalseLabel())],
+            default => [],
+        };
+    }
+
     protected function parseTypedState(array $raw): mixed
     {
         $value = $raw['value'] ?? null;
@@ -212,8 +232,8 @@ final class TernaryFilter extends BaseFilter
             'name' => $this->name,
             'label' => $this->resolvedLabel(),
             'type' => 'ternary',
-            'trueLabel' => $this->trueLabel ?? $this->chrome('tables.boolean_true'),
-            'falseLabel' => $this->falseLabel ?? $this->chrome('tables.boolean_false'),
+            'trueLabel' => $this->getTrueLabel(),
+            'falseLabel' => $this->getFalseLabel(),
             'placeholder' => $this->placeholder ?? $this->chrome('tables.ternary_placeholder'),
         ];
 

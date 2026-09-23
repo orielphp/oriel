@@ -196,7 +196,7 @@ This matters more than it looks. An unfinished rule that quietly did nothing wou
 
 A query builder follows the same rules as every other filter. Building a query does not run it: the reader presses Apply, which is what keeps a half-finished rule from firing a request per keystroke.
 
-The applied query shows above the table as one chip per top-level rule, each describing that rule in words ("Query builder: Name contains api"). Clearing one chip removes that rule and leaves the rest applied. A rule inside an OR group is described as part of its group's chip, and is removed by editing the group rather than from the chip row.
+The applied query shows above the table as one chip per top-level rule, each describing that rule in words ("Name contains api"), with a select setting named by its option label. The server writes the chips since 2026-09-23, in Filament's shape, which dropped the "Query builder:" prefix they used to carry. Clearing one chip removes that rule and leaves the rest applied. A rule inside an OR group is described as part of its group's chip, and is removed by editing the group rather than from the chip row.
 
 The whole query lives in the URL, so a reader who has built something worth keeping can bookmark it or send it to someone, and it opens with every rule back in the editor, ready to be adjusted.
 

@@ -279,7 +279,7 @@ SelectFilter::make('role')
     ->multiple()
 ```
 
-The panel shows a checkbox per option instead of a select, and each chosen value gets its own chip, so removing one value narrows the filter to the rest rather than clearing it. Because the comma separates values on the URL, an option value itself cannot contain a comma when `multiple()` is on, and the table tells you so when you register one.
+The panel shows a checkbox per option instead of a select, and the chosen values share one chip, `Role: Admin & Member`, whose removal clears the filter. That is Filament's chip, and since 2026-09-23 it is Oriel's too: each chosen value used to get a chip of its own. Because the comma separates values on the URL, an option value itself cannot contain a comma when `multiple()` is on, and the table tells you so when you register one.
 
 A hand edited URL keeps the same guarantee the single select has: a value you never declared is dropped from the list while the valid remainder still applies, and a list with nothing valid left is treated as no filter at all.
 
@@ -571,11 +571,42 @@ A replaced word takes the place of the localized one rather than sitting beside 
 
 The toolbar keeps the search box on the left and gathers the filter controls into a group on the right. That group is where column and bulk controls will join the filter button later, so the layout already reserves their place.
 
-When a filter is active the table shows a row of chips just below the toolbar, reading as the filter label followed by the option you chose, for example Role: Admin. A multiple select shows one chip per chosen value, whose remove narrows the filter to the remaining values, a ternary chip shows its true or false label, and a base filter's chip is its label alone. Each chip carries a remove control, and the row offers a clear all that removes every filter at once. Chip removal applies immediately even while the panel defers, because removing one filter is a complete intent of its own. The search term is not a chip. It stays in the search box, which is its own place to change or clear it, so clearing the chips leaves a running search untouched. Removing one chip or clearing them all returns the table to the first page, the rule every narrowing change follows.
+When a filter is active the table shows a row of chips just below the toolbar. The server writes every chip, from the value that was applied, so a chip can never describe a state the rows are not in. A select reads as its label followed by the option you chose, for example Role: Admin, and a multiple select joins its choices into one chip. A ternary shows its true or false label, a base filter's chip is its label alone, a trashed filter's chip is the option you chose with no prefix, and a query builder draws one chip per rule. A filter carrying its own schema draws no chip until you write one, as below, because it has no options to name a value with. Each chip carries a remove control, and the row offers a clear all that removes every filter at once. Chip removal applies immediately even while the panel defers, because removing one filter is a complete intent of its own. The search term is not a chip. It stays in the search box, which is its own place to change or clear it, so clearing the chips leaves a running search untouched. Removing one chip or clearing them all returns the table to the first page, the rule every narrowing change follows.
 
 The chips are for seeing and removing filters, not for setting them. You still choose a filter in the panel behind the filter button, and the panel's reset clears the search and every filter together, which is also what the no results state offers when nothing matches.
 
-`hiddenFilterIndicators()` removes the chip row entirely, for a table whose surrounding page already says what is applied. The filter button keeps its active count, so the reader is never left with no sign that a filter is on.
+`hiddenFilterIndicators()` removes the chip row entirely, for a table whose surrounding page already says what is applied. The filter button keeps its active count, so the reader is never left with no sign that a filter is on. That count is Filament's: a select or a ternary counts once, a query builder once per rule, and any other filter once per chip.
+
+### Writing your own chips
+
+`indicator()` renames the prefix a filter's chip reads with, or takes a whole `Indicator` to use as the chip as it stands. `indicateUsing()` replaces the filter's own chips with yours. It is handed the applied state as `$data` (and `$state`, the same array), and returns one chip, a list of them, or nothing. A string key names the field that chip's removal clears, so a date range can offer one chip per end:
+
+```php
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\Filter;
+use Oriel\Oriel\Schema\Filters\Indicator;
+
+Table::make('users')
+    ->query(User::query())
+    ->columns([TextColumn::make('name')])
+    ->filters([
+        Filter::make('registered')
+            ->schema([DatePicker::make('from'), DatePicker::make('until')])
+            ->query(fn (Builder $query, array $data): Builder => $query
+                ->when($data['from'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('created_at', '>=', $date))
+                ->when($data['until'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('created_at', '<=', $date)))
+            ->indicateUsing(fn (array $data): array => array_filter([
+                'from' => isset($data['from']) ? 'Registered from '.$data['from'] : null,
+                'until' => isset($data['until']) ? Indicator::make('Registered until '.$data['until'])->color('warning') : null,
+            ])),
+    ])
+```
+
+An `Indicator` also takes `removable(false)`, which draws the chip with no remove control and keeps its filter when the reader clears all; the clear all itself disappears when no chip can be removed. A `removeField()` naming a field the filter does not have is refused when the table renders, where Filament quietly clears the whole filter instead. Filament's `removeLivewireClickHandler()` is not ported: it puts a JavaScript expression on the chip, and Filament overwrites it on every filter chip anyway.
 
 ### Renaming the filter button
 

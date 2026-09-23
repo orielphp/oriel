@@ -119,6 +119,27 @@ final class Filter extends BaseFilter
         return false;
     }
 
+    /** The typed state the query closure is handed too, v5's `['isActive' => true]`. */
+    protected function indicatorState(mixed $applied): array
+    {
+        return $this->hasSchema() ? parent::indicatorState($applied) : ['isActive' => $applied === true];
+    }
+
+    /**
+     * v5's: the label alone while active, and nothing for a filter carrying its
+     * own schema, which v5 leaves to `indicateUsing()` (`Filter.php:17-29`).
+     */
+    protected function defaultIndicators(mixed $applied, array $state): array
+    {
+        if ($this->hasSchema() || $applied !== true) {
+            return [];
+        }
+
+        $indicator = $this->resolvedIndicator($state);
+
+        return [$indicator instanceof Indicator ? $indicator : Indicator::make($indicator)];
+    }
+
     public function matchesRecord(array $record, mixed $value): bool
     {
         return true;

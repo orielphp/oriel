@@ -67,7 +67,15 @@ final class TrashedFilter
                 true: static fn (Builder $query): Builder => self::unscoped($query),
                 false: static fn (Builder $query): Builder => self::unscoped($query)->whereNotNull(self::deletedAtColumn($query)),
                 blank: static fn (Builder $query): Builder => self::unscoped($query)->whereNull(self::deletedAtColumn($query)),
-            );
+            )
+            // v5's chip is the bare label, with no filter-label prefix
+            // (`TrashedFilter.php:39-49` at v5.8.4), and reads the labels live
+            // so a relabelled filter's chip follows it.
+            ->indicateUsing(static fn (array $state, TernaryFilter $filter): array => match ($state['value'] ?? null) {
+                '1' => [Indicator::make($filter->getTrueLabel())],
+                '0' => [Indicator::make($filter->getFalseLabel())],
+                default => [],
+            });
     }
 
     /**

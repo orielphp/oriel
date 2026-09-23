@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Collection;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Support\OptionSearch;
 
@@ -288,6 +289,36 @@ final class SelectFilter extends BaseFilter
         }
 
         return $pairs;
+    }
+
+    /**
+     * v5's chip (`SelectFilter.php:54-146` at v5.8.4): "{indicator}: {label}",
+     * a multiple filter's labels joined into ONE chip with ", " and a final
+     * " & ", in the options' own order, and NO chip when no label names the
+     * applied value (an async value this server cannot name, for instance).
+     */
+    protected function defaultIndicators(mixed $applied, array $state): array
+    {
+        $values = array_map(static fn (mixed $member): string => is_scalar($member) ? (string) $member : '', is_array($applied) ? $applied : [$applied]);
+        $known = $this->options;
+
+        foreach ($this->selectedOptions($applied) as $pair) {
+            $known[$pair['value']] ??= $pair['label'];
+        }
+
+        $labels = [];
+
+        foreach ($known as $value => $label) {
+            if (in_array((string) $value, $values, true) && $label !== '') {
+                $labels[] = $label;
+            }
+        }
+
+        if ($labels === []) {
+            return [];
+        }
+
+        return [$this->prefixedIndicator($state, $this->multiple ? (new Collection($labels))->join(', ', ' & ') : $labels[0])];
     }
 
     private function resolvedOptionsLimit(): int
