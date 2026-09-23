@@ -224,6 +224,28 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
         return $this->propUnlessResolved('blockNumbers', $condition, true);
     }
 
+    /**
+     * A picker between each pair of blocks, so a block can be inserted where it
+     * belongs rather than appended and dragged (Filament v5's
+     * `addBetweenAction()`, `forms/src/Components/Builder.php:320-336`).
+     *
+     * OPT-IN here where v5 draws it whenever the builder is addable, which is a
+     * deliberate narrowing rather than an oversight: the control adds one trigger
+     * per gap, and a two-block builder that will never be reordered pays for a
+     * row of affordances nobody uses. An author who wants them asks.
+     *
+     * ONE DIVERGENCE, and it goes past v5 on the accessibility line. v5 names
+     * every between-slot with a single shared translation key and leaves DOM
+     * order to disambiguate them, so a reader hears "Add between" N times with
+     * nothing to tell the slots apart. Oriel's trigger names the block it sits
+     * under, which is the same vocabulary the reorder, collapse, clone and remove
+     * controls already use on the row above it.
+     */
+    public function addBetweenAction(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('addBetween', $condition, false);
+    }
+
     /** Whether a block's heading truncates to one line (Filament's name). */
     public function truncateBlockLabel(bool|Closure $condition = true): static
     {
@@ -582,6 +604,11 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
             ...$this->itemChrome('builder', $props),
             'picker_label' => $this->chrome('forms.builder_picker_label'),
             'unknown_block' => $this->chrome('forms.builder_unknown_block'),
+            // Gated on the affordance, so a builder that never asked for the
+            // between pickers carries no word for them and stays byte identical.
+            ...(($props['addBetween'] ?? false) === true
+                ? ['add_between' => $this->chrome('forms.builder_add_between')]
+                : []),
         ];
     }
 }

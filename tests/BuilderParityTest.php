@@ -474,6 +474,31 @@ function fixtureBuilders(): array
 
             return $field;
         },
+        // ADR-0096. The between-item pickers, and the ONE fixture fact worth
+        // pinning: the affordance gates its own word, so a builder without it
+        // carries no `add_between` string at all.
+        'nodes/builder-add-between.json' => function (): Component {
+            $field = OrielBuilder::make('sections')
+                ->label('Landing sections')
+                ->blocks([
+                    Block::make('hero')
+                        ->label('Hero banner')
+                        ->schema([TextInput::make('headline')->label('Headline')]),
+                    Block::make('pull-quote')
+                        ->label('Pull quote')
+                        ->schema([Textarea::make('quote')->label('Quote')]),
+                ])
+                ->addBetweenAction();
+
+            Form::make('/p')->schema([$field])->fill([
+                'sections' => [
+                    ['type' => 'hero', 'data' => ['headline' => 'Ship server-driven UI']],
+                    ['type' => 'pull-quote', 'data' => ['quote' => 'It reads like the framework it mirrors.']],
+                ],
+            ]);
+
+            return $field;
+        },
         'nodes/builder-chrome.json' => function (): Component {
             $field = OrielBuilder::make('sections')
                 ->label('Landing sections')

@@ -166,9 +166,32 @@ Builder::make('sections')
 
 Numbering is on by default, as Filament's is. Turning it off is safe for a reader who needs to name a block, because the position is in the accessible name of every per-block control already — "Reorder block 2", "Collapse block 2", and so on.
 
+### Inserting a block between two others
+
+By default a block is added at the end and dragged into place. `addBetweenAction()` puts a picker in every gap, so it can land where it belongs:
+
+```php
+use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\Fields\Builder;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Builder::make('sections')
+    ->blocks([
+        Block::make('hero')->schema([TextInput::make('headline')]),
+        Block::make('pull-quote')->schema([TextInput::make('quote')]),
+    ])
+    ->addBetweenAction()
+```
+
+There is one picker per GAP, so a builder holding three blocks draws two. Nothing is drawn after the last block, because that position is the add control at the bottom of the field and offering it twice would be two ways to do the same thing.
+
+The menu is the same menu: the same block types, the same per-type caps, the same width and column settings. Only where the chosen block lands is different.
+
+**Two differences from Filament.** It is opt-in here where Filament draws it on every addable builder, because one trigger per gap is a row of affordances a short list does not need. And every trigger names the block it sits under ("Add a block after block 2"), where Filament gives them all one shared label and leaves their order on the page to tell them apart; several controls with the same accessible name is a list a screen reader cannot navigate.
+
 ## Not shipped yet
 
-`addBetweenAction()`, inserting a block between two existing ones rather than only at the end, is absent: Filament draws that button by default on a Builder, so this is a gap rather than a decision. `preview()` and `blockPreviews()`, rendering a read-only preview of a block's content instead of its form, are absent. And `defaultItems()`, which the Repeater has, is deliberately not here at all: there is no answer to which type a default block would be, so a `Builder` always starts empty and the reader picks the first type themselves.
+`preview()` and `blockPreviews()`, rendering a read-only preview of a block's content instead of its form, are absent. And `defaultItems()`, which the Repeater has, is deliberately not here at all: there is no answer to which type a default block would be, so a `Builder` always starts empty and the reader picks the first type themselves.
 
 ## Where this differs from Filament
 

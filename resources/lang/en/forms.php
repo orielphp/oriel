@@ -47,6 +47,9 @@ return [
     'checkbox_list_deselect_all' => 'Deselect all',
 
     'builder_add' => 'Add block',
+    // Past v5, which names every between-slot with one shared string and
+    // leaves DOM order to disambiguate N identical controls.
+    'builder_add_between' => 'Add a block after block :position',
     'builder_add_first' => 'No blocks yet.',
     'builder_item_position' => 'Block :position',
     'builder_removed_item' => 'Block :position was removed after it failed validation.',
