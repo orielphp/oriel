@@ -49,7 +49,7 @@ final readonly class Envelope implements Arrayable, JsonSerializable
     {
         $schema = $this->schema->toNode();
 
-        self::guardTableIdentities($schema);
+        self::guardTableIdentities($schema, $this->regions);
         self::guardRegionPlacement($schema, $this->regions);
         self::guardPollPlacement($schema);
         self::guardSkeletonPlacement($schema, $this->deferred);
@@ -225,9 +225,15 @@ final readonly class Envelope implements Arrayable, JsonSerializable
      * across two envelopes in one Inertia response, or a bare `$table->toNode()`
      * a host wires up itself (still supported, ADR-0021), are outside it.
      *
+     * One cross-scope case IS inside it, because the envelope already holds the
+     * declared region names: a region's table must carry the region's name as
+     * its identity (ADR-0039 R2), so a content() table using that name shares
+     * every state key with it (ADR-0099, found by probe).
+     *
      * @param  array<string, mixed>  $schema
+     * @param  list<string>  $regions
      */
-    private static function guardTableIdentities(array $schema): void
+    private static function guardTableIdentities(array $schema, array $regions): void
     {
         $bare = [];
         $named = [];
@@ -236,6 +242,13 @@ final readonly class Envelope implements Arrayable, JsonSerializable
             $identifier = $props['queryStringIdentifier'] ?? null;
 
             if (is_string($identifier)) {
+                if (in_array($identifier, $regions, true)) {
+                    throw new LogicException(sprintf(
+                        'A table in content() declares the query string identity "%s", which is also the name of a region on this page. A region\'s table carries its region\'s name as its identity, so the two would share every table state key. Give this table another queryStringIdentifier().',
+                        $identifier,
+                    ));
+                }
+
                 $named[$identifier] = ($named[$identifier] ?? 0) + 1;
 
                 continue;
