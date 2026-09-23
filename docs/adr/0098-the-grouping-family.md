@@ -81,6 +81,8 @@ And the three closures ADR-0058 filed beside these features, `groupQueryUsing()`
 
 Oriel paints no fill on a selected record row, where v5 binds `fi-selected` on every ticked row (`index.blade.php`, the record row's class binding). It predates this record and matters most for a group checkbox that selects rows the reader cannot see, where the banner count is the only cue beyond the checkboxes on screen. A `bg-muted` fill has already failed axe contrast on this table once (the reorder lift, `OrielTable.vue` `rowClass()`), so it needs its own measured treatment and is filed rather than folded in.
 
+**Shipped 2026-09-23 (ADR-0099 R1):** the fill landed at the stripe's weight with v5's start edge, measured against the muted-foreground pair in both modes.
+
 ## The review, and what it changed (2026-09-23)
 
 An adversarial review of this record's diffs ran before the final suites and confirmed seven findings by execution. The load-bearing ones were re-run here before anything was touched, each fix has a test that failed first, and the two recorded limits were reproduced here too. The grouped keys themselves held: in every shape probed they matched the row path, and no probe found a key outside the search, the filters or the predicate reaching a descriptor.
