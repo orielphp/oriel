@@ -254,15 +254,14 @@ it('drops selectGroupsOnly() from a table with no selection, where it would gove
         ->and(groupSelectProps(groupSelectTable()->toolbarActions([])->selectable()->selectGroupsOnly()))->toHaveKey('selectGroupsOnly', true);
 });
 
-it('refuses selectGroupsOnly() on a table with no groups, where no control would be left to select with', function () {
+it('accepts selectGroupsOnly() on a table with no groups, where it still removes the page-wide controls', function () {
     $table = Table::make('rows')
         ->query(GroupSelectRow::query())
         ->columns([TextColumn::make('name')])
         ->toolbarActions([BulkAction::make('Archive selected')->action('/rows/archive')])
         ->selectGroupsOnly();
 
-    expect(fn () => groupSelectProps($table))
-        ->toThrow(InvalidArgumentException::class, 'selectGroupsOnly() leaves the group checkbox as the only selection control');
+    expect(groupSelectProps($table))->toHaveKey('selectGroupsOnly', true);
 });
 
 it('resolves a group\'s keys through the unchanged explicit envelope, held to the same gates', function () {

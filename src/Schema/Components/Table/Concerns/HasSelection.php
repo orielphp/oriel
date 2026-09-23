@@ -119,15 +119,18 @@ trait HasSelection
     }
 
     /**
-     * Leave the group checkbox as the table's only selection control, v5's
-     * `selectGroupsOnly()` (ADR-0098): no row checkbox, no page checkbox and no
-     * "Select all :total" offer, so every selection is a union of whole groups.
+     * Keep a selection inside groups, v5's `selectGroupsOnly()` (ADR-0098): the
+     * two controls that select across groups in one click, the page checkbox and
+     * the "Select all :total" offer, are removed, and the row and group
+     * checkboxes stay.
      *
      * It is a VIEW flag and nothing more, which is v5's own reading measured at
-     * v5.8.4: seven readers, every one in `index.blade.php` hiding a control, and
-     * none in `table.js` or on the server. v5's docs add that it prevents
-     * selecting across several groups at once; nothing in v5 enforces that, and
-     * the checkpoint elected the code over the sentence.
+     * v5.8.4: seven readers, every one in `index.blade.php` and every one a page
+     * checkbox or the select-all link, none in `table.js` and none on the server.
+     * v5's row checkbox does not read it (`index.blade.php:2351`). v5's docs say
+     * it prevents selecting across several groups at once; nothing in v5 enforces
+     * that beyond removing those two controls, and the checkpoint elected the
+     * code over the sentence.
      */
     public function selectGroupsOnly(bool|Closure $condition = true): static
     {
@@ -257,19 +260,6 @@ trait HasSelection
             static fn (array $descriptor): array => [...$descriptor, 'keys' => $wanted[is_string($descriptor['key'] ?? null) ? $descriptor['key'] : ''] ?? []],
             $descriptors,
         );
-    }
-
-    /**
-     * selectGroupsOnly() hides every selection control but the group checkbox,
-     * so on a table with no groups it would leave nothing to select with.
-     */
-    private function assertGroupsOnlySelectionHasGroups(): void
-    {
-        if (! $this->selectsGroupsOnly() || $this->hasGroups()) {
-            return;
-        }
-
-        throw new InvalidArgumentException('selectGroupsOnly() leaves the group checkbox as the only selection control, and this table declares no groups(), so nothing could ever be selected. Declare the groups, or drop the flag.');
     }
 
     /**
