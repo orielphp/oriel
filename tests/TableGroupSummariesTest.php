@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -46,12 +48,45 @@ class SummaryGroupOwner extends Model
     protected $guarded = [];
 
     public $timestamps = false;
+
+    protected $casts = ['active' => 'boolean'];
+}
+
+/** The review's shapes (ADR-0097 D3): a JSON column, a count alias, an accessor reading a sibling. */
+class SummaryGroupShapedRow extends SummaryGroupRow
+{
+    protected $casts = ['meta' => 'array'];
+
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(SummaryGroupTask::class, 'row_id');
+    }
+
+    protected function kindLabel(): Attribute
+    {
+        return Attribute::make(get: fn (mixed $value, array $attributes): string => $attributes['status'].':'.$value);
+    }
+}
+
+class SummaryGroupTask extends Model
+{
+    protected $table = 'summary_group_tasks';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
 }
 
 beforeEach(function () {
     Schema::create('summary_group_owners', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
+        $table->boolean('active')->nullable();
+    });
+
+    Schema::create('summary_group_tasks', function (Blueprint $table): void {
+        $table->id();
+        $table->foreignId('row_id');
     });
 
     Schema::create('summary_group_rows', function (Blueprint $table): void {
@@ -62,9 +97,11 @@ beforeEach(function () {
         $table->integer('budget');
         $table->boolean('done')->nullable();
         $table->dateTime('published_at')->nullable();
+        $table->json('meta')->nullable();
+        $table->string('kind_label')->nullable();
     });
 
-    SummaryGroupOwner::insert([['id' => 1, 'name' => 'Ada'], ['id' => 2, 'name' => 'Zoe']]);
+    SummaryGroupOwner::insert([['id' => 1, 'name' => 'Ada', 'active' => true], ['id' => 2, 'name' => 'Zoe', 'active' => false]]);
 
     SummaryGroupRow::insert([
         ['id' => 1, 'name' => 'A1', 'status' => 'active', 'owner_id' => 1, 'budget' => 10, 'done' => true, 'published_at' => '2026-03-04 09:00:00'],
@@ -78,6 +115,7 @@ beforeEach(function () {
 afterEach(function () {
     Schema::dropIfExists('summary_group_rows');
     Schema::dropIfExists('summary_group_owners');
+    Schema::dropIfExists('summary_group_tasks');
 });
 
 function summaryGroupTable(string $group = 'status', ?Group $declared = null): Table
@@ -141,6 +179,22 @@ it('runs ONE grouped query however many groups the page holds', function (string
     'two groups' => ['status', 2],
     'five groups' => ['name', 5],
 ]);
+
+it('costs the same number of queries for two groups as for five', function () {
+    // One running counter, each render read as a delta of it.
+    $total = 0;
+    DB::listen(function () use (&$total): void {
+        $total++;
+    });
+
+    summaryGroups(summaryGroupTable('status'));
+    $two = $total;
+    summaryGroups(summaryGroupTable('name'));
+    $five = $total - $two;
+
+    expect(count(summaryGroups(summaryGroupTable('name'))))->toBe(5)
+        ->and($five)->toBe($two);
+});
 
 it('totals a group across every page, where the page alone could not', function () {
     $table = summaryGroupTable()->paginationPageOptions([2])->defaultPaginationPageOption(2);
@@ -290,4 +344,116 @@ it('refuses a key closure on a summarized query table, and allows it on records(
         ->defaultGroup('status');
 
     expect(summaryByKey(summaryGroups($static)))->toBe(['X' => ['budget' => '7']]);
+});
+
+/*
+ * The review's findings (2026-09-23), each reproduced here before it was fixed:
+ * a group key read off anything but a plain base-table column, or normalised
+ * any way but the way a row's own key is, broke the summary.
+ */
+describe('group keys that are not plain base-table columns (ADR-0097 D3 review)', function (): void {
+    function shapedTable(string $group, ?Group $declared = null, ?Closure $query = null): Table
+    {
+        return Table::make('rows')
+            ->query(($query ?? fn (Builder $q): Builder => $q)(SummaryGroupShapedRow::query()))
+            ->columns([TextColumn::make('name'), TextColumn::make('budget')->summarize(Sum::make())])
+            ->groups([$declared ?? Group::make($group)])
+            ->defaultGroup($declared?->getId() ?? $group);
+    }
+
+    beforeEach(function (): void {
+        SummaryGroupRow::query()->whereKey(1)->update(['meta' => json_encode(['flag' => true, 'day' => '2026-03-04 09:00:00']), 'kind_label' => 'x']);
+        SummaryGroupRow::query()->whereKey(2)->update(['meta' => json_encode(['flag' => false, 'day' => '2026-03-04 17:00:00']), 'kind_label' => 'x']);
+        SummaryGroupRow::query()->whereKey(3)->update(['meta' => json_encode(['flag' => true, 'day' => '2026-03-05 08:00:00']), 'kind_label' => 'y']);
+        SummaryGroupRow::query()->whereKey(4)->update(['meta' => json_encode(['flag' => false, 'day' => '2026-03-05 20:00:00']), 'kind_label' => 'y']);
+        SummaryGroupRow::query()->whereKey(5)->update(['meta' => json_encode(['flag' => true, 'day' => '2026-03-06 10:00:00']), 'kind_label' => 'x']);
+        SummaryGroupTask::insert([['row_id' => 1], ['row_id' => 2], ['row_id' => 2]]);
+    });
+
+    it('groups by a count alias, which is no column of the table', function () {
+        expect(summaryByKey(summaryGroups(shapedTable('tasks_count', query: fn (Builder $q): Builder => $q->withCount('tasks')))))
+            ->toBe(['0' => ['budget' => '42'], '1' => ['budget' => '10'], '2' => ['budget' => '20']]);
+    });
+
+    it('groups a JSON path by its day', function () {
+        expect(summaryByKey(summaryGroups(shapedTable('meta.day', Group::make('meta.day')->date()))))
+            ->toBe(['2026-03-04' => ['budget' => '30'], '2026-03-05' => ['budget' => '35'], '2026-03-06' => ['budget' => '7']]);
+    });
+
+    it('keys a JSON boolean the way the row does, false as the blank group', function () {
+        expect(summaryByKey(summaryGroups(shapedTable('meta.flag'))))
+            ->toBe(['' => ['budget' => '25'], '1' => ['budget' => '47']]);
+    });
+
+    // An accessor reading a sibling makes 'x' two keys ('active:x', 'planned:x')
+    // that one GROUP BY row cannot tell apart, so it is refused like a key
+    // closure; the same column without the accessor groups fine.
+    it('refuses an accessor on the group column, and groups the stored column without one', function () {
+        expect(fn () => summaryGroups(shapedTable('kind_label')))
+            ->toThrow(InvalidArgumentException::class, 'reads "kind_label" through an accessor on SummaryGroupShapedRow')
+            ->and(summaryByKey(summaryGroups(summaryGroupTable('kind_label'))))
+            ->toBe(['x' => ['budget' => '37'], 'y' => ['budget' => '35']]);
+    });
+
+    it('keys a relation path through the related model\'s cast', function () {
+        // Owner 2 is inactive (false) and row 3 has no owner: the row path puts
+        // both in the blank group, so its total is 20 + 7 + 30.
+        expect(summaryByKey(summaryGroups(summaryGroupTable('owner.active'))))
+            ->toBe(['' => ['budget' => '57'], '1' => ['budget' => '15']]);
+    });
+
+    it('works on a connection with a table prefix', function () {
+        config()->set('database.connections.summary_prefixed', ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => 'app_']);
+
+        Schema::connection('summary_prefixed')->create('summary_group_rows', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->integer('budget');
+            $table->dateTime('published_at')->nullable();
+        });
+
+        $model = new class extends Model
+        {
+            protected $connection = 'summary_prefixed';
+
+            protected $table = 'summary_group_rows';
+
+            protected $guarded = [];
+
+            public $timestamps = false;
+        };
+
+        $model::query()->insert([
+            ['name' => 'a', 'budget' => 1, 'published_at' => '2026-03-04 09:00:00'],
+            ['name' => 'b', 'budget' => 10, 'published_at' => '2026-03-04 18:00:00'],
+            ['name' => 'c', 'budget' => 100, 'published_at' => '2026-03-05 09:00:00'],
+        ]);
+
+        $table = Table::make('rows')
+            ->query($model::query())
+            ->columns([TextColumn::make('name'), TextColumn::make('budget')->summarize(Sum::make())])
+            ->groups([Group::make('published_at')->date()])
+            ->defaultGroup('published_at');
+
+        expect(summaryByKey(summaryGroups($table)))->toBe(['2026-03-04' => ['budget' => '11'], '2026-03-05' => ['budget' => '100']]);
+    });
+
+    it('gives a key that recurs later on the page its row only on its LAST run', function () {
+        $static = Table::make('rows')
+            ->records([
+                ['_key' => '1', 'name' => 'A', 'status' => 'a', 'budget' => 1],
+                ['_key' => '2', 'name' => 'B', 'status' => 'b', 'budget' => 10],
+                ['_key' => '3', 'name' => 'C', 'status' => 'a', 'budget' => 100],
+            ])
+            ->columns([TextColumn::make('name'), TextColumn::make('budget')->summarize(Sum::make())])
+            ->groups([Group::make('status')])
+            ->defaultGroup('status');
+
+        $groups = summaryGroups($static);
+
+        expect(array_column($groups, 'key'))->toBe(['a', 'b', 'a'])
+            ->and($groups[0])->not->toHaveKey('summary')
+            ->and($groups[1]['summary']['values'])->toBe(['budget' => '10'])
+            ->and($groups[2]['summary']['values'])->toBe(['budget' => '101']);
+    });
 });

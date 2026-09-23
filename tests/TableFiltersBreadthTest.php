@@ -10,6 +10,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Configurations\FiltersTrigger;
 use Oriel\Oriel\Schema\Enums\FiltersLayout;
@@ -790,6 +792,39 @@ describe('server-authored indicators (ADR-0097)', function (): void {
             // POSITIVE CONTROL: the real field is accepted.
             ->and(indicatorsOf(breadthTable([$filter('from')]), 'filter[registered][from]=2026-01-01', 'registered'))
             ->toBe([['label' => 'From', 'removeField' => 'from']]);
+    });
+
+    // The 2026-09-23 review: a compound field's schema names include its
+    // children ('terms.0.word'), which the filter's state never keys by, so a
+    // chip naming one removed nothing when clicked.
+    it('refuses a removeField() naming a compound field\'s child, and accepts the field itself', function () {
+        $filter = fn (string $field) => Filter::make('tags')
+            ->schema([Repeater::make('terms')->schema([TextInput::make('word')])])
+            ->query(fn (Builder $query): Builder => $query)
+            ->indicateUsing(fn (): Indicator => Indicator::make('Tags')->removeField($field));
+
+        expect(fn () => indicatorsOf(breadthTable([$filter('terms.0.word')]), 'filter[tags][terms][0][word]=api', 'tags'))
+            ->toThrow(InvalidArgumentException::class, 'removes the field "terms.0.word"')
+            ->and(indicatorsOf(breadthTable([$filter('terms')]), 'filter[tags][terms][0][word]=api', 'tags'))
+            ->toBe([['label' => 'Tags', 'removeField' => 'terms']]);
+    });
+
+    // A schema filter APPLIES while absent (its closure can impose a default
+    // range), so v5 asks it for chips then too; a filter that does nothing
+    // while absent is not asked, because a chip there would describe nothing.
+    it('asks a filter that applies while absent for its chips, and no other absent filter', function () {
+        $table = breadthTable([
+            Filter::make('registered')
+                ->schema([DatePicker::make('from')])
+                ->query(fn (Builder $query): Builder => $query)
+                ->indicateUsing(fn (array $data): string => isset($data['from']) ? 'From '.$data['from'] : 'Last 30 days'),
+            SelectFilter::make('role')->options(['admin' => 'Admin'])->indicateUsing(fn (): string => 'Never absent'),
+        ]);
+
+        expect(indicatorsOf($table, '', 'registered'))->toBe([['label' => 'Last 30 days']])
+            ->and(indicatorsOf($table, '', 'role'))->toBeNull()
+            // POSITIVE CONTROL: applied, the select is asked too.
+            ->and(indicatorsOf($table, 'filter[role][value]=admin', 'role'))->toBe([['label' => 'Never absent']]);
     });
 
     it('still emits the indicators under hiddenFilterIndicators(), which hides only the row', function () {

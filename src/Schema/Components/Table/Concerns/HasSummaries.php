@@ -34,8 +34,12 @@ use Oriel\Oriel\Schema\Support\AggregateExpression;
  */
 trait HasSummaries
 {
-    /** The one alias every per-group read keys by (ADR-0097 D3). */
+    /** The aliases every per-group read keys by (ADR-0097 D3). */
     private const string GROUP_KEY_ALIAS = 'oriel_group_key';
+
+    private const string GROUP_RAW_ALIAS = 'oriel_group_raw';
+
+    private const string GROUP_SAMPLE_ALIAS = 'oriel_group_sample';
 
     private bool|Closure $pageSummary = true;
 
@@ -244,28 +248,44 @@ trait HasSummaries
     private function queryGroupSummaries(array $descriptors, Builder $summaryQuery, array $grouping, bool $lastEndsHere): array
     {
         $group = $grouping['group'];
-        $keyed = $this->groupKeyedQuery($summaryQuery, $group);
-        [$plan, $selects] = $this->summaryPlan($keyed);
-        $rows = $keyed->getQuery()
-            ->newQuery()
-            ->fromSub($keyed->toBase(), 'oriel_group_summary')
-            ->select([self::GROUP_KEY_ALIAS, ...$selects])
+        $model = $summaryQuery->getModel();
+        $grammar = $summaryQuery->getQuery()->getGrammar();
+        $keyed = $this->groupKeyedRows($summaryQuery, $group);
+        [$plan, $selects] = $this->summaryPlan($summaryQuery);
+
+        $rows = $keyed->newQuery()
+            ->fromSub($keyed, 'oriel_group_summary')
+            ->select([self::GROUP_KEY_ALIAS, AggregateExpression::make($grammar, 'min(%s)', $model->getKeyName(), self::GROUP_SAMPLE_ALIAS), ...$selects])
             ->groupBy(self::GROUP_KEY_ALIAS)
-            ->get();
+            ->get()
+            ->map(static fn (object $row): array => (array) $row)
+            ->all();
+
+        // A stored key is keyed by resolving one of its OWN rows exactly as the
+        // page's rows are resolved: through the table's query, its casts, its
+        // accessors and its relations. Normalising the stored value by hand
+        // cannot match a JSON boolean, a related model's cast or an accessor
+        // reading a sibling attribute, and each of those broke a total once.
+        $samples = $this->eagerLoadGrouping((clone $summaryQuery)->reorder(), $grouping)
+            ->whereKey(array_values(array_filter(array_column($rows, self::GROUP_SAMPLE_ALIAS), static fn (mixed $key): bool => $key !== null)))
+            ->get()
+            ->keyBy($model->getKeyName());
 
         $byKey = [];
 
         foreach ($rows as $row) {
-            $row = (array) $row;
-            $byKey[$this->groupKeyFromStored($group, $row[self::GROUP_KEY_ALIAS] ?? null, $keyed->getModel())][] = $row;
+            $sample = $samples->get($row[self::GROUP_SAMPLE_ALIAS] ?? null);
+
+            if ($sample instanceof Model) {
+                $byKey[$group->resolveKey($sample)][] = $row;
+            }
         }
 
-        $last = count($descriptors) - 1;
-
         foreach ($descriptors as $index => $descriptor) {
-            $matches = $byKey[is_string($descriptor['key'] ?? null) ? $descriptor['key'] : ''] ?? [];
+            $key = is_string($descriptor['key'] ?? null) ? $descriptor['key'] : '';
+            $matches = $byKey[$key] ?? [];
 
-            if ($matches === [] || ($index === $last && ! $lastEndsHere)) {
+            if ($matches === [] || ! $this->endsGroupHere($descriptors, $index, $lastEndsHere)) {
                 continue;
             }
 
@@ -278,7 +298,7 @@ trait HasSummaries
             $values = $this->summaryValues(
                 $plan,
                 $aggregated,
-                fn (Summarizer $summarizer, Column $column): mixed => $summarizer->summarizeQuery($this->scopedGroupQuery($keyed, $stored), $column->key),
+                fn (Summarizer $summarizer, Column $column): mixed => $summarizer->summarizeQuery($this->scopedGroupQuery($keyed, $model, $stored), $column->key),
             );
 
             if ($values !== []) {
@@ -287,6 +307,27 @@ trait HasSummaries
         }
 
         return $descriptors;
+    }
+
+    /**
+     * Whether a run is where its group's row belongs: the LAST run of its key on
+     * the page (a key can recur when the order does not keep a group's stored
+     * values together, as NULL and '' can under NULLS LAST), and not the page's
+     * trailing run when its group continues onto the next page.
+     *
+     * @param  list<array<string, mixed>>  $descriptors
+     */
+    private function endsGroupHere(array $descriptors, int $index, bool $lastEndsHere): bool
+    {
+        $key = $descriptors[$index]['key'] ?? null;
+
+        for ($later = $index + 1; $later < count($descriptors); $later++) {
+            if (($descriptors[$later]['key'] ?? null) === $key) {
+                return false;
+            }
+        }
+
+        return $index !== count($descriptors) - 1 || $lastEndsHere;
     }
 
     /**
@@ -305,6 +346,10 @@ trait HasSummaries
         $group = $grouping['group'];
 
         foreach ($descriptors as $index => $descriptor) {
+            if (! $this->endsGroupHere($descriptors, $index, lastEndsHere: true)) {
+                continue;
+            }
+
             $members = new Collection(array_values(array_filter(
                 $records,
                 static fn (array $record): bool => $group->resolveKey($record) === $descriptor['key'],
@@ -351,82 +396,54 @@ trait HasSummaries
     }
 
     /**
-     * The summary query with the group's key selected beside every column, under
-     * one alias, so the grouped read and each scoped one agree on what a key is.
-     * A relation path selects the correlated scalar its ordering already uses
-     * (ADR-0055 D1), so no outer join can change the row set; date() selects the
-     * day.
+     * The summary query's rows with the group's key beside every column, under
+     * one alias, read in a DERIVED table so the key is the value the row itself
+     * carries: a select alias such as a count, a JSON path, or a column on a
+     * prefixed connection all resolve there, where a qualified base-table
+     * reference would not. A relation path selects the correlated scalar its
+     * ordering already uses (ADR-0055 D1), inside the base query it correlates
+     * to; `date()` takes the day of whatever the key reads.
      *
      * @param  Builder<covariant Model>  $summaryQuery
-     * @return Builder<covariant Model>
      */
-    private function groupKeyedQuery(Builder $summaryQuery, Group $group): Builder
+    private function groupKeyedRows(Builder $summaryQuery, Group $group): QueryBuilder
     {
-        $keyed = (clone $summaryQuery)->reorder();
+        $base = (clone $summaryQuery)->reorder();
         $column = $group->getColumn();
-
-        // addSelect() keeps the row's own columns only for a subquery; a plain
-        // expression would otherwise become the whole select list.
-        if ($keyed->getQuery()->columns === null) {
-            $keyed->select($keyed->getModel()->qualifyColumn('*'));
-        }
+        $grammar = $base->getQuery()->getGrammar();
         $path = $this->relationPathFor($column, forOrder: true);
 
-        if ($path !== null) {
-            return $keyed->addSelect([self::GROUP_KEY_ALIAS => $path->orderSubquery($keyed)]);
-        }
+        $raw = $path !== null
+            ? $base->addSelect([self::GROUP_RAW_ALIAS => $path->orderSubquery($base)])->toBase()
+            : $base->getQuery()->newQuery()->fromSub($base->toBase(), 'oriel_group_base')->select(['*', str_replace('.', '->', $column).' as '.self::GROUP_RAW_ALIAS]);
 
-        $qualified = $keyed->getModel()->qualifyColumn(str_replace('.', '->', $column));
-
-        if ($group->isDate()) {
-            $grammar = $keyed->getQuery()->getGrammar();
-
-            return $keyed->addSelect(AggregateExpression::scalar($grammar, 'date(%s)', $keyed->getModel()->qualifyColumn($column), self::GROUP_KEY_ALIAS));
-        }
-
-        return $keyed->addSelect($qualified.' as '.self::GROUP_KEY_ALIAS);
+        return $raw->newQuery()
+            ->fromSub($raw, 'oriel_group_rows')
+            ->select(['*', AggregateExpression::make($grammar, $group->isDate() ? 'date(%s)' : '%s', self::GROUP_RAW_ALIAS, self::GROUP_KEY_ALIAS)]);
     }
 
     /**
-     * A stored key as the record path would key it. A plain column is read back
-     * through the model, so a boolean, enum or date cast keys exactly as the
-     * row's own attribute does; a relation path's value is the related column's.
-     */
-    private function groupKeyFromStored(Group $group, mixed $stored, Model $model): string
-    {
-        $column = $group->getColumn();
-
-        if (str_contains($column, '.')) {
-            return $group->keyFromValue($stored);
-        }
-
-        return $group->keyFromValue($model->newInstance()->setRawAttributes([$column => $stored])->getAttribute($column));
-    }
-
-    /**
-     * The keyed query narrowed to the stored values one group key collects.
+     * The keyed rows narrowed to the stored values one group key collects.
      *
-     * @param  Builder<covariant Model>  $keyed
      * @param  list<mixed>  $stored
      */
-    private function scopedGroupBase(Builder $keyed, array $stored): QueryBuilder
+    private function scopedGroupBase(QueryBuilder $keyed, array $stored): QueryBuilder
     {
-        return self::whereGroupKey($keyed->getQuery()->newQuery()->fromSub($keyed->toBase(), 'oriel_group_summary'), $stored);
+        return self::whereGroupKey($keyed->newQuery()->fromSub($keyed, 'oriel_group_summary'), $stored);
     }
 
     /**
      * The same narrowing as an Eloquent builder over the model's own table name,
      * which is the contract a using() closure is written against. Without the
-     * model's global scopes, which the subquery has already applied (or, under a
+     * model's global scopes, which the rows have already applied (or, under a
      * trashed filter, deliberately removed).
      *
-     * @param  Builder<covariant Model>  $keyed
      * @param  list<mixed>  $stored
-     * @return Builder<covariant Model>
+     * @return Builder<Model>
      */
-    private function scopedGroupQuery(Builder $keyed, array $stored): Builder
+    private function scopedGroupQuery(QueryBuilder $keyed, Model $model, array $stored): Builder
     {
-        $scoped = $keyed->getModel()->newQueryWithoutScopes()->fromSub($keyed->toBase(), $keyed->getModel()->getTable());
+        $scoped = $model->newQueryWithoutScopes()->fromSub($keyed, $model->getTable());
 
         self::whereGroupKey($scoped->getQuery(), $stored);
 
