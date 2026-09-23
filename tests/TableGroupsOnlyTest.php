@@ -55,6 +55,7 @@ beforeEach(function () {
         $table->string('status')->nullable();
         $table->foreignId('owner_id')->nullable();
         $table->integer('budget');
+        $table->integer('score')->nullable();
     });
 
     GroupsOnlyOwner::insert([['id' => 1, 'name' => 'Ada'], ['id' => 2, 'name' => 'Zoe']]);
@@ -271,4 +272,42 @@ it('reports a records() table by its keys, merging the runs an unsorted array ho
         ->and(array_column($props['groups'], 'count'))->toBe([2, 1])
         ->and($props)->not->toHaveKey('rows')
         ->and($props)->not->toHaveKey('pagination');
+});
+
+it('draws a group whose summaries all came out empty, naming each summarized column', function () {
+    // Review finding 5. Only the active group scores, so the blank and planned
+    // groups average nothing, and without their summary the renderer, which
+    // draws a groupsOnly row from its summary, dropped both groups.
+    GroupsOnlyRow::query()->whereIn('id', [1, 2])->update(['score' => 4]);
+
+    $table = groupsOnlyTable()->columns([
+        TextColumn::make('name'),
+        TextColumn::make('budget')->summarize(Sum::make()),
+        TextColumn::make('score')->summarize(Average::make()),
+    ]);
+
+    $groups = groupsOnlyProps($table)['groups'];
+
+    expect(array_column($groups, 'key'))->toBe(['', 'active', 'planned'])
+        ->and(array_map(static fn (array $group): array => array_keys($group['summary']['values']), $groups))
+        ->toBe([['budget', 'score'], ['budget', 'score'], ['budget', 'score']])
+        ->and($groups[0]['summary']['values']['score'])->toBe([])
+        ->and($groups[1]['summary']['values']['score'])->toBe('4');
+});
+
+it('names each summarized column on a records() report too', function () {
+    $table = Table::make('rows')
+        ->records([
+            ['_key' => 'a', 'name' => 'A', 'status' => 'x', 'score' => null],
+            ['_key' => 'b', 'name' => 'B', 'status' => 'y', 'score' => 5],
+        ])
+        ->columns([TextColumn::make('name'), TextColumn::make('score')->summarize(Average::make())])
+        ->groups([Group::make('status')])
+        ->defaultGroup('status')
+        ->groupsOnly();
+
+    $groups = groupsOnlyProps($table)['groups'];
+
+    expect($groups[0]['summary']['values'])->toBe(['score' => []])
+        ->and($groups[1]['summary']['values'])->toBe(['score' => '5']);
 });

@@ -272,3 +272,15 @@ it('resolves a group\'s keys through the unchanged explicit envelope, held to th
 
     expect($table->selectedKeys($request))->toBe(['4', '5']);
 });
+
+it('carries a group\'s keys when the table\'s own query joins a table that has an id too', function () {
+    // Review finding 1 on a plain query() table: the row-key cursor used a bare
+    // `id`, which a join makes ambiguous.
+    $table = groupSelectTable()->query(
+        GroupSelectRow::query()
+            ->join('group_select_owners', 'group_select_owners.id', '=', 'group_select_rows.owner_id')
+            ->select('group_select_rows.*'),
+    );
+
+    expect(groupSelectKeys($table, 'page=1'))->toBe(['active' => ['1', '2']]);
+});

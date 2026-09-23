@@ -19,9 +19,11 @@ use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Table\Group;
 
 /**
  * Relation managers (ADR-0037 R1/R2). Real models on in-memory sqlite, because
@@ -203,6 +205,29 @@ class TagsRelationManager extends RelationManager
             TextColumn::make('pivot.role'),
         ]);
     }
+}
+
+/** ADR-0098: a grouped manager whose group checkbox spans pages. */
+class GroupedTagsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'tags';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->columns([TextColumn::make('name'), TextColumn::make('pivot.role')])
+            ->groups([Group::make('name')])
+            ->defaultGroup('name')
+            ->toolbarActions([BulkAction::make('Detach selected')->action('/tags/detach')]);
+    }
+}
+
+/** ADR-0098: the same, keyed by pivot rows (ADR-0047 D4). */
+class GroupedDuplicateTagsRelationManager extends GroupedTagsRelationManager
+{
+    protected static bool $allowsDuplicates = true;
 }
 
 /**
@@ -1314,4 +1339,43 @@ it('routes the relation manager chrome cluster through the loud-miss guard', fun
     app('translator')->setLoaded(['oriel' => ['resources' => ['en' => $group]]]);
 
     expect($build)->toThrow(InvalidArgumentException::class, 'resources.record');
+});
+
+/*
+ * ADR-0098 review findings 1 and 2, reproduced before the fix. The group
+ * checkbox's keys are read through the table's row-key iteration, which a
+ * pivot query breaks twice over: the related table and the pivot both carry
+ * an `id`, and the pivot alias the duplicates regime pages by is stripped off
+ * each hydrated model.
+ */
+it('carries a grouped pivot manager\'s keys where the related table and the pivot both have an id', function () {
+    DB::table('rm_project_tag')->insert([
+        ['project_id' => 1, 'tag_id' => 100, 'role' => 'lead'],
+        ['project_id' => 1, 'tag_id' => 200, 'role' => 'member'],
+        ['project_id' => 1, 'tag_id' => 300, 'role' => 'member'],
+    ]);
+
+    app()->instance('request', Request::create('/projects/1'));
+
+    $groups = GroupedTagsRelationManager::getTable(RmProject::find(1))->toNode()['props']['groups'];
+
+    expect(array_column($groups, 'keys', 'key'))->toBe(['Alpha' => ['100'], 'Beta' => ['200'], 'Gamma' => ['300']]);
+});
+
+it('pages a duplicates manager\'s group keys past the first thousand pivot rows', function () {
+    $rows = [];
+
+    for ($i = 0; $i < 1006; $i++) {
+        $rows[] = ['project_id' => 1, 'tag_id' => 100, 'role' => 'r'.$i];
+    }
+
+    DB::table('rm_project_tag')->insert($rows);
+
+    app()->instance('request', Request::create('/projects/1'));
+
+    $groups = GroupedDuplicateTagsRelationManager::getTable(RmProject::find(1))->toNode()['props']['groups'];
+
+    expect($groups[0]['key'])->toBe('Alpha')
+        ->and($groups[0]['keys'])->toHaveCount(1006)
+        ->and($groups[0]['keys'])->toBe(DB::table('rm_project_tag')->orderBy('id')->pluck('id')->map(fn (int $id): string => (string) $id)->all());
 });
