@@ -139,6 +139,18 @@ final readonly class RelationPath
     }
 
     /**
+     * The FINAL model and the attribute it holds, head segment only (a JSON path
+     * inside it is the column's own business), for a caller asking what that
+     * model does to the value, such as whether an accessor rewrites it.
+     *
+     * @return array{0: Model, 1: string}
+     */
+    public function finalAttribute(): array
+    {
+        return [$this->related, explode('.', $this->attribute)[0]];
+    }
+
+    /**
      * The attribute as `whereRelation()` wants it: relative to the related model,
      * since the EXISTS subquery is already scoped to that table.
      */

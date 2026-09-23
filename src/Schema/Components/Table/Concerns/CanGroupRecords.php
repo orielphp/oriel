@@ -394,9 +394,27 @@ trait CanGroupRecords
             return;
         }
 
+        $model = $this->query?->getModel();
+
         foreach ($this->groups as $group) {
             if ($group->hasKeyClosure()) {
                 throw new InvalidArgumentException(sprintf('The group "%s" derives its key with getKeyFromRecordUsing(), and this table summarizes a column: each group\'s summary is grouped in SQL, which cannot run a PHP closure. Group by a column instead, or drop the summarizer.', $group->getId()));
+            }
+
+            if ($model === null) {
+                continue;
+            }
+
+            // An accessor is a closure too, and one reading a sibling attribute
+            // makes the stored value a COARSER key than the row's: two rows the
+            // row path keys apart share one GROUP BY row (found by the
+            // 2026-09-23 review). A cast is a function of the stored value alone,
+            // so it stays allowed.
+            $path = $this->relationPathFor($group->getColumn(), forOrder: true);
+            [$owner, $attribute] = $path?->finalAttribute() ?? [$model, explode('.', $group->getColumn())[0]];
+
+            if ($owner->hasGetMutator($attribute) || $owner->hasAttributeGetMutator($attribute)) {
+                throw new InvalidArgumentException(sprintf('The group "%s" reads "%s" through an accessor on %s, and this table summarizes a column: each group\'s summary is grouped in SQL over the stored value, which an accessor can key differently. Group by the stored column, or drop the summarizer.', $group->getId(), $attribute, $owner::class));
             }
         }
     }

@@ -236,6 +236,23 @@ abstract class BaseFilter
     }
 
     /**
+     * The names a schema filter's STATE is keyed by: every declared field that
+     * a compound owner does not claim, so `terms` and never `terms.0.word`.
+     * What an indicator's removeField() may name (ADR-0097 D2).
+     *
+     * @return list<string>
+     */
+    protected function stateFieldNames(): array
+    {
+        $structured = $this->structuredSchemaFields();
+
+        return array_values(array_filter(
+            $this->schemaFieldNames(),
+            static fn (string $field): bool => ! self::isClaimedByOwner($field, $structured),
+        ));
+    }
+
+    /**
      * Every field name the schema declares, gathered from the serialized nodes
      * so a field nested inside a Grid or Section is found exactly as a top-level
      * one is.

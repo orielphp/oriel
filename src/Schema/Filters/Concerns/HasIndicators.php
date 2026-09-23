@@ -113,14 +113,15 @@ trait HasIndicators
     }
 
     /**
-     * What `removeField()` may name: a schema's declared fields, or the typed
-     * field this filter's value rides under.
+     * What `removeField()` may name: the fields a schema filter's state is
+     * keyed by (a compound field, never its children), or the typed field this
+     * filter's value rides under.
      *
      * @return list<string>
      */
     protected function indicatorFieldNames(mixed $applied): array
     {
-        return $this->hasSchema() ? $this->schemaFieldNames() : array_map('strval', array_keys($this->wireValue($applied)));
+        return $this->hasSchema() ? $this->stateFieldNames() : array_map('strval', array_keys($this->wireValue($applied)));
     }
 
     /**

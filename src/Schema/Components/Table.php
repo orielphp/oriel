@@ -314,6 +314,7 @@ final class Table extends Component
             $props['filters'] = array_map(
                 function (BaseFilter $filter) use ($state): array {
                     $wire = $filter->toArray();
+                    $indicators = [];
 
                     // The applied value rides FIELD-KEYED for every filter type
                     // (ADR-0051 D1), so the client's URL writer needs no per-type
@@ -343,10 +344,17 @@ final class Table extends Component
                         // hiddenFilterIndicators(), because the trigger's badge
                         // counts them and that flag hides only the row.
                         $indicators = $filter->indicators($applied);
+                    } elseif ($filter->appliesWhenAbsent()) {
+                        // A filter that applies while absent (a schema filter's
+                        // closure can impose a default range) is asked for its
+                        // chips too, as v5 asks every filter; one that does
+                        // nothing while absent is not, because its chip would
+                        // describe nothing the rows are in.
+                        $indicators = $filter->indicators(null);
+                    }
 
-                        if ($indicators !== []) {
-                            $wire['indicators'] = array_map(static fn (Indicator $indicator): array => $indicator->toArray(), $indicators);
-                        }
+                    if ($indicators !== []) {
+                        $wire['indicators'] = array_map(static fn (Indicator $indicator): array => $indicator->toArray(), $indicators);
                     }
 
                     return $wire;
