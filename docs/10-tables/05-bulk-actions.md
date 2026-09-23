@@ -1,6 +1,6 @@
 # Bulk actions
 
-A bulk action operates on the rows a reader selects. Add one and the table grows a selection checkbox column, a per page select all, and a toolbar that reveals the action once a selection exists. Firing it posts the selected row keys to your route, which does the work and redirects back.
+A bulk action operates on the rows a reader selects. Add one and the table grows a selection checkbox column, a per page select all, and a toolbar that reveals the action once a selection exists. Firing it posts the selected row keys to your route, which does the work and redirects back. A ticked row is painted with a light fill and an edge on its leading cell, as Filament's is, so a selection stays visible after the pointer moves away.
 
 ## Adding a bulk action
 
