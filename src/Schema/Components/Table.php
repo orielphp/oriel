@@ -152,7 +152,6 @@ final class Table extends Component
         $this->guardStriping();
         $this->guardRecordActionsPosition();
         $this->assertGroupsOnlyRendersSomething();
-        $this->assertGroupsOnlySelectionHasGroups();
 
         // Refused rather than silently answered no. hasReorderableColumns()
         // already reports false in columns-layout mode, but an author who wrote

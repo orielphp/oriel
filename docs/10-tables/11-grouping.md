@@ -158,7 +158,7 @@ Selection still works on a grouped table, and each heading grows a checkbox for 
 
 `selectCurrentPageOnly()` keeps the checkbox on the page, as in Filament, where it ticks only the group's rows the reader can see. The same call also withholds the "Select all" offer (see [bulk actions](05-bulk-actions.md#restricting-the-selection-to-the-current-page)). A `records()` table is a single page, so its group checkbox covers the whole group either way.
 
-`selectGroupsOnly()` leaves the heading checkbox as the table's only selection control: no row checkboxes, no page checkbox and no "Select all" offer, so every selection is one or more whole groups.
+`selectGroupsOnly()` removes the two controls that select across groups in one click, the page checkbox and the "Select all" offer, and keeps the row checkboxes and the heading checkboxes, as Filament's does.
 
 <!-- oriel:parity nodes/table-select-groups-only.json -->
 ```php
@@ -193,7 +193,7 @@ Table::make('members')
     ->selectGroupsOnly();
 ```
 
-Filament's documentation says this flag prevents selecting across several groups at once. Nothing in Filament enforces that: its only readers hide controls, so a reader can tick two groups there, and can here too. `selectGroupsOnly()` needs `groups()`, and it is refused on a table without them, where nothing could ever be selected.
+Filament's documentation says this flag prevents selecting across several groups at once. What Filament does is remove those two controls and nothing more: its row checkbox does not read the flag, so a reader can still tick rows, or whole groups, from several groups there, and can here too.
 
 To find a group's records beyond the page, the server keys every row the way a heading is keyed, so the blank group collects both `NULL` and empty values. That keying runs in SQL, so on a `query()` table a group whose key comes from `getKeyFromRecordUsing()`, or from an accessor on the group column, is refused while its checkbox spans pages; `selectCurrentPageOnly()` or a `records()` source keeps either. It costs one grouped query over the group's stored values, shared with the per-group summaries when a column is summarized, and one read of the rows in the page's groups. Each heading carries its group's keys, so a group of many thousands of records sends that many keys with every page it appears on, which is Filament's cost too.
 
