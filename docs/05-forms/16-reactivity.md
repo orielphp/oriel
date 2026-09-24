@@ -245,11 +245,17 @@ Each takes a case, its string value, or a list mixing both. Any closure on the s
 
 ## What this costs
 
-Each reaction is one request. It posts the form's current values and receives the rebuilt part of the page, and the browser patches it in without navigating, so scroll position, focus, and anything typed into another field are all kept.
+Each reaction is one request. It posts the form's current values and receives that form alone, rebuilt, and the browser patches it in without navigating, so scroll position, focus, and anything typed into another field are all kept. Nothing else on the page is rebuilt by it: a table beside the form does not run its query again, and another form on the page is not touched.
 
 On the largest form in the reference application (23 fields, including a repeater and a builder) one reaction is 3 queries and about 10 KB, and completes in 13 to 21 milliseconds against a local server. `onBlur` and `debounce` are how you turn a field that would otherwise react on every keystroke into one request.
 
 Values are posted, never rules. Nothing about a condition reaches the browser, so a rule may read anything the server can read.
+
+## More than one form on a page
+
+The values a form posts belong to that form. The page hands them to the form that sent them and to no other, so a second form on the same page keeps every field its own reader revealed while the first one reacts. The form is named by its `key()`, or by its action when it has none, so two reactive forms on one page that post to the same action need a key on one of them. The page refuses the pair otherwise, naming the action they share.
+
+A request the form did not send, such as a sort on a table beside it, a poll, or a deferred section arriving elsewhere on the page, rebuilds the page from each form's first values rather than from what its reader has entered. A form therefore keeps drawing what its reader sees. When the rebuild changed nothing in the form, that is all that happens; when it did change the form and the reader holds other values, the form asks for itself once and draws the answer, without ever leaving a revealed field off the page in between.
 
 ## When a form cannot react
 

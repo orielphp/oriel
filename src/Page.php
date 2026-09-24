@@ -110,6 +110,23 @@ abstract class Page
     public const string REACTIVE_REGION_KEY = 'region';
 
     /**
+     * The payload member naming the page form a re-evaluation answers (the
+     * ADR-0048 amendment of 2026-09-24): its key, or its action when it has
+     * none. The posted state belongs to that form alone, so a payload naming no
+     * form hands it to none, and two reactive forms one name would address are
+     * refused.
+     */
+    public const string REACTIVE_FORM_KEY = 'form';
+
+    /**
+     * The reserved prop a page form's re-evaluation is answered under: the one
+     * form the payload names, re-serialized against its posted state, beside an
+     * envelope that stays unbuilt. The page form's counterpart of
+     * ACTION_SCOPE_PROP, and reserved the same way.
+     */
+    public const string FORM_SCOPE_PROP = 'formScope';
+
+    /**
      * The header the renderer names its loaded deferred nodes in (ADR-0099 D6):
      * the keys of every node it has loaded or is asking for, each URI-encoded,
      * joined by commas. Read on partial reloads only, and only here.
@@ -175,6 +192,14 @@ abstract class Page
             ));
         }
 
+        if (array_key_exists(self::FORM_SCOPE_PROP, $extra)) {
+            throw new RuntimeException(sprintf(
+                '%s::extraProps() declares the reserved "%s" prop, which carries a page form\'s re-evaluation. Rename the extra prop.',
+                static::class,
+                self::FORM_SCOPE_PROP,
+            ));
+        }
+
         return Inertia::render($component, [
             // A CLOSURE, not a built envelope (ADR-0039 R1). Inertia filters
             // before it resolves, so on an `only: ['regions.tasks']` visit this
@@ -190,6 +215,8 @@ abstract class Page
             // ADR-0102. Optional, so an ordinary response never carries the key
             // and never runs the closure; only a modal's partial reload names it.
             self::ACTION_SCOPE_PROP => Inertia::optional(fn (): ?array => $this->actionScope()),
+            // The page form's counterpart, optional for the same reason.
+            self::FORM_SCOPE_PROP => Inertia::optional(fn (): ?array => $this->formScope()),
             ...$extra,
         ]);
     }
@@ -265,11 +292,13 @@ abstract class Page
         $payload = $request->input(self::REACTIVE_KEY);
         $state = null;
         $scope = null;
+        $formScope = null;
 
         if (is_array($payload)) {
             $rawState = $payload['state'] ?? [];
             $updated = $payload['updated'] ?? null;
             $action = $payload[self::REACTIVE_ACTION_KEY] ?? null;
+            $form = $payload[self::REACTIVE_FORM_KEY] ?? null;
 
             $state = FormState::make(
                 is_array($rawState) ? $rawState : [],
@@ -280,9 +309,17 @@ abstract class Page
             // belongs to that modal alone: handed to a page form it would answer
             // that form's `$get` with fields the form does not have.
             $scope = is_string($action) && $action !== '' ? $action : null;
+
+            // The same holds between page forms (the ADR-0048 amendment of
+            // 2026-09-24). Handing one form's state to every form on the page
+            // rebuilt a second form against the first one's entries, so it lost
+            // the fields its own reader had revealed. A payload naming no form
+            // is nobody's, so it reaches none.
+            $formScope = $scope === null && is_string($form) && $form !== '' ? $form : null;
         }
 
         $verified = false;
+        $forms = [];
 
         foreach ($content as $component) {
             foreach ($component->subtreeComponents() as $descendant) {
@@ -303,9 +340,22 @@ abstract class Page
                     $verified = true;
                 }
 
+                $key = $descendant->reactiveScopeKey() ?? throw new LogicException(
+                    'A form whose fields read state (a live() field, a hook, or a closure asking for $get or $set) has no key() and no action. A re-evaluation names the form it answers, so give it one of them.',
+                );
+
+                if (isset($forms[$key])) {
+                    throw new LogicException(sprintf(
+                        'Two reactive forms answer to "%s" in one scope (the page\'s content or one region). A re-evaluation names the form it answers by its key, or by its action when it has none, so give one of them a key().',
+                        $key,
+                    ));
+                }
+
+                $forms[$key] = true;
+
                 $descendant->reactive($url);
 
-                if ($state !== null && $scope === null) {
+                if ($state !== null && $formScope === $key) {
                     $descendant->state($state);
                 }
             }
@@ -434,6 +484,89 @@ abstract class Page
         }
 
         return null;
+    }
+
+    /**
+     * The answer to a page form's re-evaluation (the ADR-0048 amendment of
+     * 2026-09-24): the one form the payload names, in the scope it names, built
+     * against its posted state. The envelope is not built, so no other form on
+     * the page is rebuilt from its defaults, and no table beside the form runs
+     * its query on the reader's keystroke. ADR-0102's actionScope() is the shape.
+     *
+     * The deferred pass runs, unlike an action's: a section withheld inside the
+     * form is filled here when the loaded set names it, which is how the form's
+     * own follow-up (ADR-0103 D2) fetches it. Only a form the reader can SEE
+     * answers, the form and every component around it asked in turn; a name no
+     * visible form carries, or a region the page does not declare, answers null
+     * and the renderer keeps the form as it was.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function formScope(): ?array
+    {
+        $payload = $this->requestInstance?->input(self::REACTIVE_KEY);
+        $key = is_array($payload) ? ($payload[self::REACTIVE_FORM_KEY] ?? null) : null;
+        $region = is_array($payload) ? ($payload[self::REACTIVE_REGION_KEY] ?? null) : null;
+        // A payload naming an action is a modal's, whatever else it names.
+        $action = is_array($payload) ? ($payload[self::REACTIVE_ACTION_KEY] ?? null) : null;
+
+        if (! is_string($key) || $key === '' || $action !== null) {
+            return null;
+        }
+
+        if ($region !== null && (! is_string($region) || ! array_key_exists($region, $this->regions()))) {
+            return null;
+        }
+
+        $components = $region === null ? $this->content() : $this->regionComponents($region);
+
+        $this->prepareReactiveForms($components);
+        $this->prepareDeferredNodes($components, inDeferredRegion: $region !== null && $this->regionDeclaration($region) instanceof DeferredRegion);
+
+        foreach ($this->reactiveForms($components) as [$form, $ancestors]) {
+            if ($form->reactiveScopeKey() !== $key) {
+                continue;
+            }
+
+            foreach ([...$ancestors, $form] as $component) {
+                if (! $component->isVisible()) {
+                    return null;
+                }
+            }
+
+            return $form->toNode();
+        }
+
+        return null;
+    }
+
+    /**
+     * Every reactive form in this scope, each beside the components it sits
+     * inside, in document order: the page-form walk of reactiveModalActions().
+     *
+     * @param  array<Component>  $components
+     * @param  list<Component>  $ancestors
+     * @return list<array{0: Form, 1: list<Component>}>
+     */
+    private function reactiveForms(array $components, array $ancestors = []): array
+    {
+        $found = [];
+
+        foreach ($components as $component) {
+            if ($component instanceof Form) {
+                if ($component->needsReactiveEvaluation()) {
+                    $found[] = [$component, $ancestors];
+                }
+
+                continue;
+            }
+
+            foreach ($this->reactiveForms($component->actionSearchChildren(), [...$ancestors, $component]) as $path) {
+                $found[] = $path;
+            }
+        }
+
+        return $found;
     }
 
     /**

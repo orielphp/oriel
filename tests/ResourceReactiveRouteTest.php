@@ -126,7 +126,7 @@ it('registers the re-evaluation endpoint beside a resource create page', functio
     $path = parse_url($url, PHP_URL_PATH);
 
     $reevaluated = $this->post($path, [
-        Page::REACTIVE_KEY => ['state' => ['kind' => 'a'], 'updated' => 'kind'],
+        Page::REACTIVE_KEY => ['state' => ['kind' => 'a'], 'updated' => 'kind', Page::REACTIVE_FORM_KEY => $advertised['schema']['children'][1]['props']['action']],
     ], ['X-Inertia' => 'true', 'X-Inertia-Version' => '1']);
 
     $reevaluated->assertOk();
@@ -154,7 +154,7 @@ it('registers the re-evaluation endpoint beside a resource edit page', function 
     expect($url)->toBeString();
 
     $this->post(parse_url($url, PHP_URL_PATH), [
-        Page::REACTIVE_KEY => ['state' => ['kind' => 'a'], 'updated' => 'kind'],
+        Page::REACTIVE_KEY => ['state' => ['kind' => 'a'], 'updated' => 'kind', Page::REACTIVE_FORM_KEY => $envelope['schema']['children'][1]['props']['action']],
     ], ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk();
 });
 

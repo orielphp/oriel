@@ -187,10 +187,13 @@ it('never hands a modal\'s state to the page\'s forms', function (): void {
     $post = fn (array $payload): array => $this->post('/ams/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => $payload], ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])
         ->assertOk()->json('props.envelope.schema.children.0');
 
-    // The same posted state, naming the modal and then naming nothing. Only the
-    // second is the page form's own re-evaluation, so only it reveals the field.
+    // The same posted state, naming the modal and then naming the page form
+    // (since 2026-09-24 a page form's re-evaluation names its form, ADR-0048
+    // amendment). Only the second is the page form's own, so only it reveals the
+    // field; a payload naming the modal AND the form still belongs to the modal.
     expect(amsFieldNames($post(['state' => ['plan' => 'annual'], 'updated' => 'plan', 'action' => 'estimate'])))->toBe(['plan'])
-        ->and(amsFieldNames($post(['state' => ['plan' => 'annual'], 'updated' => 'plan'])))->toBe(['plan', 'purchase_order']);
+        ->and(amsFieldNames($post(['state' => ['plan' => 'annual'], 'updated' => 'plan', 'action' => 'estimate', Page::REACTIVE_FORM_KEY => '/ams/submit'])))->toBe(['plan'])
+        ->and(amsFieldNames($post(['state' => ['plan' => 'annual'], 'updated' => 'plan', Page::REACTIVE_FORM_KEY => '/ams/submit'])))->toBe(['plan', 'purchase_order']);
 });
 
 it('finds a row action\'s modal inside its table, keeping the row placeholder for the client to fill', function (): void {

@@ -123,7 +123,7 @@ it('builds the arriving section against the posted state when the follow-up is t
     // reader's own state reveals inside it is missing.
     $reload = $this->get('/deferred-form', dfmPartial('budget'))->json('props.envelope.schema.children.0');
     $reevaluation = $this->post('/deferred-form/'.Page::REACTIVE_SEGMENT, [
-        Page::REACTIVE_KEY => ['state' => ['status' => 'archived', 'review_note' => ''], 'updated' => null],
+        Page::REACTIVE_KEY => ['state' => ['status' => 'archived', 'review_note' => ''], 'updated' => null, Page::REACTIVE_FORM_KEY => '/projects/1'],
     ], dfmPartial('budget'))->assertOk()->json('props.envelope.schema.children.0');
 
     expect(dfmNames($reload))->not->toContain('archive_reason')
@@ -135,12 +135,12 @@ it('answers a withheld field\'s default to $get on a re-evaluation that does not
     // it. Read as null, the note beside it would vanish on the first keystroke
     // anywhere in the form, although nothing the reader did touched the budget.
     $unsent = $this->post('/deferred-form/'.Page::REACTIVE_SEGMENT, [
-        Page::REACTIVE_KEY => ['state' => ['status' => 'archived', 'review_note' => ''], 'updated' => 'status'],
+        Page::REACTIVE_KEY => ['state' => ['status' => 'archived', 'review_note' => ''], 'updated' => 'status', Page::REACTIVE_FORM_KEY => '/projects/1'],
     ], dfmPartial(null))->assertOk()->json('props.envelope.schema.children.0');
 
     // The control: once the reader holds the budget, their value decides.
     $sent = $this->post('/deferred-form/'.Page::REACTIVE_SEGMENT, [
-        Page::REACTIVE_KEY => ['state' => ['status' => 'archived', 'review_note' => '', 'budget' => '500'], 'updated' => 'status'],
+        Page::REACTIVE_KEY => ['state' => ['status' => 'archived', 'review_note' => '', 'budget' => '500'], 'updated' => 'status', Page::REACTIVE_FORM_KEY => '/projects/1'],
     ], dfmPartial('budget'))->assertOk()->json('props.envelope.schema.children.0');
 
     expect(dfmNames($unsent))->toBe(['status', 'review_note'])
@@ -307,7 +307,7 @@ it('sends a withheld section whose field a $set wrote, carrying the written valu
     Page::route('deferred-form-set', DeferredFormSetPage::class);
 
     $form = $this->post('/deferred-form-set/'.Page::REACTIVE_SEGMENT, [
-        Page::REACTIVE_KEY => ['state' => ['status' => 'done'], 'updated' => 'status'],
+        Page::REACTIVE_KEY => ['state' => ['status' => 'done'], 'updated' => 'status', Page::REACTIVE_FORM_KEY => '/projects/1'],
     ], dfmPartial(null))->assertOk()->json('props.envelope.schema.children.0');
 
     expect($form['props']['reactiveWrites'])->toBe(['budget'])
@@ -334,7 +334,7 @@ it('keeps a section withheld when the $set wrote nowhere inside it', function ()
     Page::route('deferred-form-set-control', DeferredFormSetControlPage::class);
 
     $form = $this->post('/deferred-form-set-control/'.Page::REACTIVE_SEGMENT, [
-        Page::REACTIVE_KEY => ['state' => ['status' => 'b'], 'updated' => 'status'],
+        Page::REACTIVE_KEY => ['state' => ['status' => 'b'], 'updated' => 'status', Page::REACTIVE_FORM_KEY => '/x'],
     ], dfmPartial(null))->assertOk()->json('props.envelope.schema.children.0');
 
     expect($form['props']['reactiveWrites'])->toBe(['other'])
