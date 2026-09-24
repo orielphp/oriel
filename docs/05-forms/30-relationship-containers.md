@@ -34,7 +34,9 @@ $member->update($form->withoutRelationships($validated));
 $form->saveRelationships($member, $validated);
 ```
 
-The related record is found through the relation on the server, never from anything the browser sends, so nothing in the request can point the save at another member's team. A [resource](../16-resources.md) edit or create page does both for you.
+The related record is found through the relation on the server, never from anything the browser sends, so nothing in the request can point the save at another member's team. Only the fields the containers draw are written, so a key your request's rules let through that no field inside draws never reaches the related record. A [resource](../16-resources.md) edit or create page does both for you, and so does a relation manager for the containers its `form()` declares, prefilling them in its edit modal too.
+
+Which containers and fields the reader could see is judged against the state you pass, so pass what the request validated.
 
 ## What each relation does
 
@@ -45,7 +47,7 @@ The related record is found through the relation on the server, never from anyth
 
 ## Saving conditionally
 
-Pass a condition to save only when it holds. It receives the container's state:
+Pass a condition to save only when it holds. It receives the container's state as `$state`, and like every Oriel form closure it does not receive the record:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -62,7 +64,11 @@ A container the reader could not see is not posted at all, so nothing is read fr
 
 ## Two containers, one relation
 
-Two containers may bind the same relation to lay its fields out in two places. Their fields share the relation's prefix, so they arrive as one object, and the record is saved once. The first container's condition and related model decide, as in v5.
+Two containers may bind the same relation to lay its fields out in two places. Their fields share the relation's prefix, so they arrive as one object, and the record is saved once. The first container the reader could see decides, with its condition and its related model, as in v5: a hidden container is skipped, so its condition can never delete a record the reader did not see.
+
+## Inside the container
+
+Every field inside is the related record's, however deep in layout, including the fields in a Section's `footer()`, `aside()` and `afterHeader()`. A relationship select inside names a relation of the related record's model, not of the form's. An action inside keeps its modal fields to itself, because they post to the action's own endpoint. A field whose own name has a dot is nested under the relation too, so `meta.color` inside `relationship('team')` is `team.meta.color`.
 
 ## What is refused
 
@@ -70,6 +76,7 @@ Two containers may bind the same relation to lay its fields out in two places. T
 - A relation container inside another one.
 - A `Repeater` or a `Builder` inside a relation container. Its items are their own state, saved through their own relation ([Repeater](14-repeater.md) `relationship()`).
 - A relation that is not singular. A `HasMany` belongs to a repeater.
+- A name that is a method every model has, such as `delete` or `save`, which filling or saving would otherwise call on the parent.
 
 v5's `mutateRelationshipDataBeforeFillUsing()`, `mutateRelationshipDataBeforeCreateUsing()` and `mutateRelationshipDataBeforeSaveUsing()` are not offered: your controller already sits where that shaping belongs. Nor is `saveRelationshipsWhenHidden()`, because a hidden container's fields are never posted.
 
