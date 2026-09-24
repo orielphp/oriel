@@ -71,6 +71,14 @@ trait CanDeferLoading
         return $this;
     }
 
+    /** Sends this node's content after all on this response (ADR-0103). */
+    public function release(): static
+    {
+        $this->isWithheld = false;
+
+        return $this;
+    }
+
     protected function isWithheld(): bool
     {
         return $this->isWithheld;

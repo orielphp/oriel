@@ -313,6 +313,7 @@ final class Form extends Component
 
         $this->assertUniqueFieldNames();
         $this->prepareReactiveContext();
+        $this->sendWrittenContainers();
         $this->refuseDeferredItemAndStepContainers();
         $this->assertSaveIsCoherent();
 
@@ -373,6 +374,10 @@ final class Form extends Component
                 $component instanceof Repeater => 'a repeater item',
                 $component instanceof Builder => 'a builder block',
                 $component instanceof Wizard => 'a wizard step',
+                // An option form rides its select's slots and opens in a modal
+                // mounted outside the page, which no follow-up reaches (the
+                // review's F5).
+                $component instanceof Select => 'an option form',
                 default => null,
             };
 
@@ -380,14 +385,51 @@ final class Form extends Component
                 continue;
             }
 
+            $reason = $surface === 'an option form'
+                ? 'An option form opens in a modal mounted outside the page, which no follow-up reaches'
+                : 'A layout inside a form may defer its content, but deferring inside a repeater item, a builder block or a wizard step is not built yet, because each needs its own addressing and its own answer for a submit sent before it arrives';
+
             foreach (array_slice($component->reactiveComponents(), 1) as $descendant) {
                 if ($descendant instanceof DefersLoading && ! $descendant instanceof Table && $descendant->declaresLoadingDeferral()) {
                     throw new LogicException(sprintf(
-                        'A %s inside %s calls deferLoading(). A layout inside a form may defer its content, but deferring inside a repeater item, a builder block or a wizard step is not built yet, because each needs its own addressing and its own answer for a submit sent before it arrives (ADR-0103). Defer a layout around the %s instead.',
+                        'A %s inside %s calls deferLoading(). %s (ADR-0103).',
                         class_basename($descendant),
                         $surface,
-                        class_basename($component) === 'Wizard' ? 'wizard' : strtolower(class_basename($component)),
+                        $reason,
                     ));
+                }
+            }
+        }
+    }
+
+    /**
+     * A `$set` that wrote into a withheld section's field sends that section on
+     * this response (the review's F4). The page decided to withhold it before
+     * any hook ran; left withheld, the written value would reach no field, and
+     * the section would later arrive at its default.
+     */
+    private function sendWrittenContainers(): void
+    {
+        $written = $this->submittedState?->writtenPaths() ?? [];
+
+        if ($written === []) {
+            return;
+        }
+
+        $paths = array_flip([...$written, ...array_map(static fn (string $path): string => explode('.', $path)[0], $written)]);
+
+        foreach ($this->subtreeComponents() as $component) {
+            if (! $component instanceof DefersLoading || $component instanceof Table) {
+                continue;
+            }
+
+            foreach ($component->withheldSubtree() as $descendant) {
+                $name = $descendant instanceof Field ? $descendant->propValue('name') : null;
+
+                if (is_string($name) && isset($paths[$name])) {
+                    $component->release();
+
+                    break;
                 }
             }
         }
@@ -555,7 +597,8 @@ final class Form extends Component
             }
         }
 
-        return array_filter($seed, static fn (string|int $path): bool => isset($names[explode('.', (string) $path)[0]]), ARRAY_FILTER_USE_KEY);
+        // A field's own name, dotted or not, or the owner a subtree path sits under.
+        return array_filter($seed, static fn (string|int $path): bool => isset($names[(string) $path]) || isset($names[explode('.', (string) $path)[0]]), ARRAY_FILTER_USE_KEY);
     }
 
     /**

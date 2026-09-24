@@ -461,18 +461,33 @@ abstract class Page
     private function prepareDeferredNodes(array $components, bool $inDeferredRegion): void
     {
         $deferred = [];
+        $insideAction = [];
 
         foreach ($components as $component) {
             foreach ($component->subtreeComponents() as $descendant) {
-                // Document order puts a form before everything inside it. The
-                // form's own refusal runs here too, rather than only when the
-                // form serializes, because a form inside a WITHHELD container
-                // first serializes on the follow-up, as a 500.
+                // Document order puts a form or an action before everything
+                // inside it. Their own refusals run here too, rather than only
+                // when they serialize, because one inside a WITHHELD container
+                // first serializes on the follow-up, as a 500; and a container
+                // an action refuses is never registered, so its refusal, not a
+                // key check, is what an author reads (ADR-0103).
                 if ($descendant instanceof Form) {
                     $descendant->refuseDeferredItemAndStepContainers();
                 }
 
+                if ($descendant instanceof Action) {
+                    $descendant->refuseDeferredContainersInSchema();
+
+                    foreach (array_slice($descendant->subtreeComponents(), 1) as $member) {
+                        $insideAction[spl_object_id($member)] = true;
+                    }
+                }
+
                 if (! $descendant instanceof DefersLoading) {
+                    continue;
+                }
+
+                if (! $descendant instanceof Table && isset($insideAction[spl_object_id($descendant)])) {
                     continue;
                 }
 
