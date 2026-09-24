@@ -6,8 +6,9 @@ namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use InvalidArgumentException;
 use LogicException;
-use Oriel\Oriel\Schema\Enums\PaginationMode;
 
 /**
  * Turning a request's selection envelope into keys (ADR-0050 D1).
@@ -299,24 +300,28 @@ trait ResolvesSelection
      */
     private function dataSourceSelectedKeys(array $keys, array $deselected, bool $tracking, Request $request): array
     {
+        // A handler is held to the same refusals as the page, before the closure
+        // runs: a table the build refuses must not answer a bulk request either
+        // (found by the refuter, which resolved a crafted all-mode envelope on a
+        // table that never offered select-all).
+        $this->assertClosureSourceIsServable();
+
         if ($this->resolveSelectedRecordsUsing !== null) {
-            $resolved = $this->evaluate($this->resolveSelectedRecordsUsing, [
+            $records = $this->resolvedSelectionRows($this->evaluate($this->resolveSelectedRecordsUsing, [
                 'keys' => $keys,
                 'records' => $keys,
                 'deselectedKeys' => $deselected,
                 'deselectedRecords' => $deselected,
                 'isTrackingDeselectedKeys' => $tracking,
                 'isTrackingDeselectedRecords' => $tracking,
-            ]);
-
-            $records = $this->dataSourceItems($this->dataSourceResult($resolved, PaginationMode::Default));
+            ]));
         } else {
             // v5's `except()` when tracking deselections and `only()` otherwise;
             // the explicit half is the claimed-order filter below.
             $records = array_filter(
-                $this->dataSourceItems($this->resolveDataSource($request)['result']),
-                fn (array|Model $record, int|string $key): bool => ! $tracking || ! in_array($this->dataSourceRowKey($record, $key), $deselected, true),
-                ARRAY_FILTER_USE_BOTH,
+                $this->keyedDataSourceRows($this->dataSourceItems($this->resolveDataSource($request)['result'])),
+                static fn (int|string $key): bool => ! $tracking || ! in_array((string) $key, $deselected, true),
+                ARRAY_FILTER_USE_KEY,
             );
         }
 
@@ -324,7 +329,7 @@ trait ResolvesSelection
 
         foreach ($records as $key => $record) {
             if ($this->isRecordSelectable($record)) {
-                $selected[] = $this->dataSourceRowKey($record, $key);
+                $selected[] = (string) $key;
             }
         }
 
@@ -336,17 +341,30 @@ trait ResolvesSelection
     }
 
     /**
-     * @param  array<string, mixed>|Model  $record
+     * What `resolveSelectedRecordsUsing()` returned, held to rows and keyed by
+     * the one rule the render uses. Refused by name, where it was first worded as
+     * a pager error blaming the records() closure (found by the refuter).
+     *
+     * @return array<string, array<string, mixed>|Model>
      */
-    private function dataSourceRowKey(array|Model $record, int|string $key): string
+    private function resolvedSelectionRows(mixed $resolved): array
     {
-        if ($record instanceof Model) {
-            return $this->resolveRowKey($record);
+        $items = match (true) {
+            $resolved instanceof Collection => $resolved->all(),
+            is_array($resolved) => $resolved,
+            default => null,
+        };
+
+        if ($items === null || array_filter($items, static fn (mixed $row): bool => ! is_array($row) && ! $row instanceof Model) !== []) {
+            throw new InvalidArgumentException(sprintf(
+                'The resolveSelectedRecordsUsing() callback of table "%s" returned %s. It returns the selected rows: an array or a Collection of arrays or Eloquent models.',
+                $this->id,
+                $items === null ? get_debug_type($resolved) : 'a list holding something that is not a row',
+            ));
         }
 
-        $rawKey = $record['_key'] ?? $key;
-
-        return is_scalar($rawKey) ? (string) $rawKey : (string) $key;
+        /** @var array<array-key, array<string, mixed>|Model> $items */
+        return $this->keyedDataSourceRows($items);
     }
 
     /**

@@ -56,6 +56,7 @@ use Oriel\Oriel\Schema\Filters\Indicator;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use UnexpectedValueException;
+use WeakMap;
 
 /**
  * A table node (ADR-0011). It is a v1 leaf: it carries no children, slots, or
@@ -77,6 +78,8 @@ use UnexpectedValueException;
  * (columns, filters, record actions, sorting, search, pagination, empty state,
  * and the data source). This class keeps the serialization spine that weaves
  * their output into the canonical node and owns the ADR-0011 D3 boundary.
+ *
+ * @phpstan-type ResolvedDataSource array{result: LengthAwarePaginator<array-key, mixed>|Paginator<array-key, mixed>|CursorPaginator<array-key, mixed>|Collection<array-key, mixed>, sort: array{column: string, direction: 'asc'|'desc'}|null, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, pageOption: int|string|null}
  */
 final class Table extends Component implements DefersLoading
 {
@@ -120,6 +123,12 @@ final class Table extends Component implements DefersLoading
      * @var list<string>
      */
     private const array WINDOW_PARAMETERS = ['page', 'per_page'];
+
+    /** The page-number cap resolvePage() applies; see its docblock. */
+    private const int MAX_PAGE = 1_000_000_000;
+
+    /** @var WeakMap<Request, ResolvedDataSource>|null */
+    private ?WeakMap $resolvedDataSources = null;
 
     private string $id = '';
 
@@ -182,6 +191,7 @@ final class Table extends Component implements DefersLoading
         $this->assertDefaultPageOptionIsOffered();
         $this->assertPaginationModeIsDrawable();
         $this->assertClosureSourceIsServable();
+        $this->assertSelectionResolverHasASource();
         $this->assertBaseFiltersHaveQueries();
 
         // Refused rather than silently answered no. hasReorderableColumns()
@@ -1945,15 +1955,10 @@ final class Table extends Component implements DefersLoading
 
         $rows = [];
 
-        foreach ($this->dataSourceItems($result) as $key => $record) {
-            if ($record instanceof Model) {
-                $rows[] = $this->serializeModelRow($record);
-
-                continue;
-            }
-
-            $record['_key'] ??= (string) $key;
-            $rows[] = $this->serializeRecordRow($record, count($rows));
+        foreach ($this->keyedDataSourceRows($this->dataSourceItems($result)) as $record) {
+            $rows[] = $record instanceof Model
+                ? $this->serializeModelRow($record)
+                : $this->serializeRecordRow($record, count($rows));
         }
 
         return [
@@ -1986,9 +1991,24 @@ final class Table extends Component implements DefersLoading
      * on a table declaring paginationMode(Cursor), which is how the table knows
      * to read its page key as a token rather than floor it as a number.
      *
-     * @return array{result: LengthAwarePaginator<array-key, mixed>|Paginator<array-key, mixed>|CursorPaginator<array-key, mixed>|Collection<array-key, mixed>, sort: array{column: string, direction: 'asc'|'desc'}|null, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, pageOption: int|string|null}
+     * @return ResolvedDataSource
      */
     private function resolveDataSource(Request $request): array
+    {
+        // Once per request, however many resolvers a handler calls: a bulk handler
+        // that resolves its selection and then reconciles it would otherwise ask
+        // a remote source for the same page twice, where v5 caches the page it
+        // fetched. Keyed by the REQUEST rather than held on the table, because a
+        // table built once can outlive the request it answered (ADR-0101 F1).
+        $this->resolvedDataSources ??= new WeakMap;
+
+        return $this->resolvedDataSources[$request] ??= $this->runDataSource($request);
+    }
+
+    /**
+     * @return ResolvedDataSource
+     */
+    private function runDataSource(Request $request): array
     {
         $state = $this->tableState($request);
 
@@ -2026,10 +2046,14 @@ final class Table extends Component implements DefersLoading
             // The cursor clamp the query path applies (ADR-0100 D4): a hand-edited
             // token that decodes and names no order column throws from Laravel's
             // Cursor::parameter(), and the first page is the answer to it.
+            // Only Laravel's own cursor failure is caught: an UnexpectedValueException
+            // the closure raises for a reason of its own (an API answering with a
+            // payload it did not expect) reaches the reader as the error it is,
+            // rather than as a silent first page (found by the refuter).
             try {
                 $result = $this->dataSourceResult($run($cursor), $mode);
             } catch (UnexpectedValueException $exception) {
-                if ($cursor === '') {
+                if ($cursor === '' || ! str_ends_with(str_replace('\\', '/', $exception->getFile()), 'Pagination/Cursor.php')) {
                     throw $exception;
                 }
 
@@ -2127,6 +2151,50 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
+     * Rows keyed by their row key, the way v5 re-keys them (`mapWithKeys`,
+     * `tables/src/Concerns/HasRecords.php:124-135`): a row's own scalar `_key`,
+     * otherwise its key in what the closure returned, and a later row sharing a
+     * key replaces the earlier one. ONE rule for the render and for selection,
+     * so a key a reader ticked is the key a handler resolves (the refuter found
+     * the two disagreeing over a non-scalar `_key`, and duplicates drawn twice
+     * under one key).
+     *
+     * @param  array<array-key, array<string, mixed>|Model>  $items
+     * @return array<string, array<string, mixed>|Model>
+     */
+    private function keyedDataSourceRows(array $items): array
+    {
+        $rows = [];
+
+        foreach ($items as $key => $record) {
+            $rowKey = $this->dataSourceRowKey($record, $key);
+
+            if (is_array($record)) {
+                $record['_key'] = $rowKey;
+            }
+
+            $rows[$rowKey] = $record;
+        }
+
+        /** @var array<string, array<string, mixed>|Model> $rows */
+        return $rows;
+    }
+
+    /**
+     * @param  array<string, mixed>|Model  $record
+     */
+    private function dataSourceRowKey(array|Model $record, int|string $key): string
+    {
+        if ($record instanceof Model) {
+            return $this->resolveRowKey($record);
+        }
+
+        $own = $record['_key'] ?? null;
+
+        return is_scalar($own) ? (string) $own : (string) $key;
+    }
+
+    /**
      * The pagination block for what the closure returned, in the three shapes
      * the query path already emits, so the renderer draws a closure's pager
      * with no new vocabulary.
@@ -2136,7 +2204,11 @@ final class Table extends Component implements DefersLoading
      */
     private function dataSourcePagination(LengthAwarePaginator|Paginator|CursorPaginator|Collection $result, int|string|null $pageOption): ?array
     {
-        if ($pageOption === null) {
+        // Plain rows are every row there is, and v5 draws a pager only for a
+        // paginator (`tables/resources/views/index.blade.php:153`). A block here
+        // would paint "Showing 1 to 5 of 12" above twelve rows, beside a
+        // page-size select that changes nothing (found by the refuter).
+        if ($pageOption === null || $result instanceof Collection) {
             return null;
         }
 
@@ -2149,7 +2221,7 @@ final class Table extends Component implements DefersLoading
             ], static fn (mixed $value): bool => $value !== null);
         }
 
-        if ($result instanceof Paginator && ! $result instanceof LengthAwarePaginator) {
+        if (! $result instanceof LengthAwarePaginator) {
             return array_filter([
                 'page' => $result->currentPage(),
                 'perPage' => $pageOption,
@@ -2158,9 +2230,7 @@ final class Table extends Component implements DefersLoading
             ], static fn (mixed $value): bool => $value !== null);
         }
 
-        $pagination = $result instanceof LengthAwarePaginator
-            ? ['page' => $result->currentPage(), 'perPage' => $pageOption, 'total' => $result->total(), 'lastPage' => $result->lastPage(), 'pageOptions' => $this->paginationPageOptions]
-            : ['page' => 1, 'perPage' => $pageOption, 'total' => $result->count(), 'lastPage' => 1, 'pageOptions' => $this->paginationPageOptions];
+        $pagination = ['page' => $result->currentPage(), 'perPage' => $pageOption, 'total' => $result->total(), 'lastPage' => $result->lastPage(), 'pageOptions' => $this->paginationPageOptions];
 
         if ($this->hasExtremePaginationLinks()) {
             $pagination['extremeLinks'] = true;
@@ -2276,8 +2346,15 @@ final class Table extends Component implements DefersLoading
     // ---------------------------------------------------------------------
 
     /**
-     * The requested page number, floored at 1 (ADR-0011 D3 bounds the upper end
-     * against the paginator's own last page).
+     * The requested page number, floored at 1 and capped at a billion (ADR-0011
+     * D3 bounds the real upper end against the paginator's own last page).
+     *
+     * THE CAP IS A GUARD, not a bound. A page past `PHP_INT_MAX` saturates the
+     * cast, and the offset a paginator computes from it overflows into a float,
+     * which answered an address-bar edit with a 500 on every paginated table
+     * (found by the ADR-0102 refuter, and older than that record). A billion
+     * pages times the largest page size anyone offers stays an integer, and the
+     * last-page clamp then brings it down to a page that exists.
      *
      * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
      */
@@ -2285,7 +2362,7 @@ final class Table extends Component implements DefersLoading
     {
         $raw = $state['page'] ?? null;
 
-        return max(1, is_scalar($raw) ? (int) $raw : 1);
+        return min(self::MAX_PAGE, max(1, is_scalar($raw) ? (int) $raw : 1));
     }
 
     /**

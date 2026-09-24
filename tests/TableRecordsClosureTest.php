@@ -254,6 +254,23 @@ it('asks the closure again for the last page when the reader asks past the end',
         ->and(rclTitles($props))->toBe(['Book 11', 'Book 12']);
 });
 
+// Found by the refuter: an address-bar page past PHP_INT_MAX saturated the cast
+// and reached the closure as an offset no collection method can take.
+it('clamps an absurd page number before the closure sees it', function () {
+    $seen = [];
+    $api = rclApi();
+
+    $props = rclProps(rclTable(function (?string $search, ?array $filters, int $page, int $recordsPerPage) use ($api, &$seen): LengthAwarePaginator {
+        $seen[] = $page;
+
+        return $api($search, $filters, null, null, $page, $recordsPerPage);
+    }), ['page' => '99999999999999999999999']);
+
+    expect($seen[0])->toBeLessThan(PHP_INT_MAX)
+        ->and($props['pagination']['page'])->toBe(3)
+        ->and(rclTitles($props))->toBe(['Book 11', 'Book 12']);
+});
+
 it('keeps extreme links on a numbered closure pager', function () {
     expect(rclProps(rclTable(rclApi())->extremePaginationLinks())['pagination']['extremeLinks'])->toBeTrue();
 });
@@ -324,6 +341,21 @@ it('starts a hand-edited cursor at the first page when the closure cannot read i
         ->and(rclTitles($props))->toBe(['Book 01', 'Book 02', 'Book 03', 'Book 04', 'Book 05']);
 });
 
+it('lets an UnexpectedValueException of the closure\'s own reach the reader rather than a silent first page', function () {
+    $cursor = function (string $page, int $recordsPerPage): CursorPaginator {
+        if ($page !== '') {
+            throw new UnexpectedValueException('The catalogue API answered with an unexpected payload.');
+        }
+
+        return new CursorPaginator(array_slice(rclBooks(), 0, 6), $recordsPerPage, null, ['parameters' => ['n']]);
+    };
+
+    $valid = (new Cursor(['n' => 5], true))->encode();
+
+    expect(fn () => rclProps(rclTable($cursor)->paginationMode(PaginationMode::Cursor), ['page' => $valid]))
+        ->toThrow(UnexpectedValueException::class, 'unexpected payload');
+});
+
 it('refuses a cursor page from a table that reads its page key as a number', function () {
     $table = rclTable(fn (int $recordsPerPage): CursorPaginator => new CursorPaginator(array_slice(rclBooks(), 0, 6), $recordsPerPage, null, ['parameters' => ['n']]));
 
@@ -345,12 +377,16 @@ it('refuses extreme links beside a closure pager with no last page', function ()
     expect(fn () => rclProps(rclTable($simple)->extremePaginationLinks()))->toThrow(LogicException::class, 'extremePaginationLinks()');
 });
 
-it('shows every row of a plain array or collection on one page, as records() does', function () {
+// v5 draws a pager only for a paginator (`tables/resources/views/index.blade.php:153`),
+// and the refuter found why that matters: a pager block over plain rows painted
+// "Showing 1 to 5 of 12" above twelve rows, beside a page-size select that did
+// nothing.
+it('shows every row of a plain array or collection with no pager, as v5 does', function () {
     foreach ([fn (): array => rclBooks(), fn (): Collection => collect(rclBooks())] as $source) {
         $props = rclProps(rclTable($source));
 
         expect($props['rows'])->toHaveCount(12)
-            ->and($props['pagination'])->toBe(['page' => 1, 'perPage' => 5, 'total' => 12, 'lastPage' => 1, 'pageOptions' => [5, 10]]);
+            ->and($props)->not->toHaveKey('pagination');
     }
 });
 
@@ -553,6 +589,12 @@ it('resolves an all-mode envelope to the page minus its except-list', function (
     expect(rclSelectable()->selectedKeys($request))->toBe(['b1', 'b2', 'b4', 'b5']);
 });
 
+it('resolves a selection without a resolver against the page the request names', function () {
+    $request = Request::create('/books/archive?page=2', 'POST', ['mode' => 'explicit', 'records' => ['b1', 'b6', 'b7']]);
+
+    expect(rclSelectable()->selectedKeys($request))->toBe(['b6', 'b7']);
+});
+
 it('resolves a selection across pages through resolveSelectedRecordsUsing(), under v5\'s six names', function () {
     $seen = null;
 
@@ -587,6 +629,87 @@ it('still gates a resolver\'s records by selectability and the cap', function ()
     expect(fn () => rclSelectable(fn (array $keys): array => rclBooks())->maxSelectableRecords(3)
         ->selectedKeys(Request::create('/books/archive', 'POST', ['mode' => 'explicit', 'records' => ['b1']])))
         ->toThrow(LogicException::class, 'maxSelectableRecords');
+});
+
+it('refuses the same capabilities in a handler that the build refuses on the page', function () {
+    $calls = 0;
+    $grouped = rclTable(function () use (&$calls): array {
+        $calls++;
+
+        return rclBooks();
+    })->groups([Group::make('shelf')])->selectCurrentPageOnly()->toolbarActions([BulkAction::make('Archive')->action('/books/archive')]);
+
+    expect(fn () => $grouped->selectedKeys(Request::create('/books/archive', 'POST', ['mode' => 'explicit', 'records' => ['b1']])))
+        ->toThrow(LogicException::class, 'groups()')
+        ->and($calls)->toBe(0);
+
+    // A crafted all-mode envelope on a table that never offered select-all.
+    $unscoped = rclTable(rclApi())->toolbarActions([BulkAction::make('Archive')->action('/books/archive')]);
+
+    expect(fn () => $unscoped->selectedKeys(Request::create('/books/archive', 'POST', ['mode' => 'all'])))
+        ->toThrow(LogicException::class, 'selectCurrentPageOnly()');
+});
+
+it('names resolveSelectedRecordsUsing() when what it returns is not rows', function () {
+    expect(fn () => rclSelectable(fn (array $keys): string => 'nope')
+        ->selectedKeys(Request::create('/books/archive', 'POST', ['mode' => 'explicit', 'records' => ['b1']])))
+        ->toThrow(InvalidArgumentException::class, 'resolveSelectedRecordsUsing()');
+});
+
+it('refuses resolveSelectedRecordsUsing() on a table no closure feeds, where nothing would call it', function () {
+    $table = Table::make('static')
+        ->records(rclBooks())
+        ->columns([TextColumn::make('title')])
+        ->resolveSelectedRecordsUsing(fn (array $keys): array => []);
+
+    expect(fn () => rclProps($table))->toThrow(LogicException::class, 'resolveSelectedRecordsUsing()');
+});
+
+it('collapses rows sharing a key the way v5 re-keys them, the last one winning, in the render and the selection alike', function () {
+    $table = rclTable(fn (): array => [['_key' => 'x', 'title' => 'First'], ['_key' => 'x', 'title' => 'Second'], ['_key' => 'y', 'title' => 'Third']])
+        ->selectCurrentPageOnly()
+        ->toolbarActions([BulkAction::make('Archive')->action('/books/archive')]);
+
+    expect(rclProps($table)['rows'])->toHaveCount(2)
+        ->and(rclTitles(rclProps($table)))->toBe(['Second', 'Third'])
+        ->and($table->selectedKeys(Request::create('/books/archive', 'POST', ['mode' => 'all'])))->toBe(['x', 'y']);
+});
+
+it('keys a row whose _key is not a scalar by its place in what the closure returned, in the render and the selection alike', function () {
+    $table = rclTable(fn (int $page, int $recordsPerPage): LengthAwarePaginator => new LengthAwarePaginator(
+        collect(range(1, 12))->map(fn (int $n): array => ['_key' => ['id' => $n], 'title' => 'T'.$n])->forPage($page, $recordsPerPage),
+        12,
+        $recordsPerPage,
+        $page,
+    ))->selectCurrentPageOnly()->toolbarActions([BulkAction::make('Archive')->action('/books/archive')]);
+
+    $rendered = array_column(rclProps($table, ['page' => '2'])['rows'], '_key');
+
+    expect($rendered)->toBe(['5', '6', '7', '8', '9'])
+        ->and($table->selectedKeys(Request::create('/books/archive?page=2', 'POST', ['mode' => 'all'])))->toBe($rendered);
+});
+
+it('runs the closure once per request however many resolvers a handler calls', function () {
+    $calls = 0;
+    $api = rclApi();
+
+    $table = rclTable(function (?string $search, ?array $filters, int $page, int $recordsPerPage) use ($api, &$calls): LengthAwarePaginator {
+        $calls++;
+
+        return $api($search, $filters, null, null, $page, $recordsPerPage);
+    })->selectCurrentPageOnly()->toolbarActions([BulkAction::make('Archive')->action('/books/archive')]);
+
+    $request = Request::create('/books/archive', 'POST', ['mode' => 'explicit', 'records' => ['b1', 'b2']]);
+
+    $table->selectedKeys($request);
+    $table->reconcileSelection($request);
+
+    expect($calls)->toBe(1);
+
+    // A second request is a second read: the cache is the request's, not the table's.
+    $table->selectedKeys(Request::create('/books/archive', 'POST', ['mode' => 'explicit', 'records' => ['b1']]));
+
+    expect($calls)->toBe(2);
 });
 
 it('refuses to resolve select-all-matching on a closure table', function () {
