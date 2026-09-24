@@ -303,6 +303,27 @@ it('hands a cursor table its opaque token and draws the cursor pager', function 
         ->and($second['pagination'])->toHaveKeys(['previousCursor', 'nextCursor']);
 });
 
+// The clamp the query path owes a hand-edited cursor (ADR-0100 D4), held for a
+// closure that pages through Laravel's own cursor: a token that decodes and
+// names no order column throws UnexpectedValueException from Cursor::parameter().
+it('starts a hand-edited cursor at the first page when the closure cannot read it', function () {
+    $seen = [];
+
+    $cursor = function (string $page, int $recordsPerPage) use (&$seen): CursorPaginator {
+        $seen[] = $page;
+        $after = Cursor::fromEncoded($page)?->parameter('n') ?? 0;
+        $rows = collect(rclBooks())->filter(fn (array $row): bool => $row['n'] > $after)->values();
+
+        return new CursorPaginator($rows->take($recordsPerPage + 1), $recordsPerPage, Cursor::fromEncoded($page), ['parameters' => ['n']]);
+    };
+
+    $edited = (new Cursor(['title' => 'Book 06'], true))->encode();
+    $props = rclProps(rclTable($cursor)->paginationMode(PaginationMode::Cursor), ['page' => $edited]);
+
+    expect($seen)->toBe([$edited, ''])
+        ->and(rclTitles($props))->toBe(['Book 01', 'Book 02', 'Book 03', 'Book 04', 'Book 05']);
+});
+
 it('refuses a cursor page from a table that reads its page key as a number', function () {
     $table = rclTable(fn (int $recordsPerPage): CursorPaginator => new CursorPaginator(array_slice(rclBooks(), 0, 6), $recordsPerPage, null, ['parameters' => ['n']]));
 
@@ -373,6 +394,12 @@ it('serializes Eloquent models the closure returns', function () {
 
 it('refuses what the closure returns when it is neither rows nor a page', function () {
     expect(fn () => rclProps(rclTable(fn (): string => 'nope')))->toThrow(InvalidArgumentException::class, 'string');
+});
+
+it('still requires a query closure of a base filter declared before a query() source', function () {
+    $table = Table::make('x')->filters([Filter::make('featured')])->query(RclShelfItem::query())->columns([TextColumn::make('title')]);
+
+    expect(fn () => rclProps($table))->toThrow(InvalidArgumentException::class, 'requires a query() closure');
 });
 
 it('refuses a closure beside query(), in either order', function () {
