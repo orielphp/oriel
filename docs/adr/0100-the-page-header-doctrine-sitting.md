@@ -151,3 +151,11 @@ The first verdict-execution bundle built D1 and D4 as filed and recorded them in
 - **D1's residue 4 named one `filteredQuery()` refusal where there are two**: a `maxSelectableRecords()` cap the matching set exceeds refuses too. Both are one read-only sibling at S, filed.
 - **D4 needed two refusals the filing did not name**: a cursor cannot order by a relation or JSON path (measured: `cursorPaginate()` failed on the subquery), and a selectable table still carries the matching total, which v5 counts in the same case.
 - **The poll sibling filed as reasoned is CONFIRMED BY EXECUTION and FIXED**, with the supersede rule a deferred follow-up already follows. **Map item 8's server half is PRICED at M**, and the price the research slice returned (S-M) missed a submit sent before a withheld section arrives.
+
+## Amendment 2026-09-24 (a third time that day): D3 and D6 built, map item 8 decided (ADR-0102)
+
+The second verdict-execution bundle built D3 and D6 as filed and put the one question this record inventoried without putting, and [ADR-0102](0102-the-custom-data-source-and-the-modal-reactive-scope.md) records all three. What belongs beside the verdicts here:
+
+- **Map item 8 was put: VERDICT "Build M + price the rest"**, against the recommendation to build the M alone. Filed: the M for layout containers in a page form, the pre-arrival submit included, and a pricing rider for Wizard-step, Repeater-item and Builder-block deferral. The gap map has no DECIDE row left.
+- **D3's grounds moved in two places.** v5 does not disable grouping on a records table; it still draws a header per run, over an order it never gave the closure. And reorder's missing guard is a fatal on persist rather than an inert control. Both are refused, as filed.
+- **D6's record scope dissolved.** "A row action's modal re-evaluates against its record" rested on a record injection no Oriel form closure has ever had (`ReactiveContext::namedBag()` holds `$get`, `$set` and `$operation`), so no record rides the request and the map's falsifier for the M fired. The address that does ride is the action's key and its region. The missing `$record` is general to every form, so ADR-0102 filed it and corrected the `Closure utility injection` row from `full` to `partial` rather than building it into modals alone.
