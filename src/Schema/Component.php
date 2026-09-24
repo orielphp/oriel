@@ -66,6 +66,9 @@ abstract class Component
 
     private ?string $key = null;
 
+    /** See resolveRelativeTo(). */
+    private ?string $containerStatePath = null;
+
     private bool|Closure $visibleCondition = true;
 
     private bool|Closure $hiddenCondition = false;
@@ -525,13 +528,26 @@ abstract class Component
         $name = $this->props['name'] ?? null;
 
         if (! is_string($name) || ! str_contains($name, '.')) {
-            return '';
+            return $this->containerStatePath ?? '';
         }
 
         $segments = explode('.', $name);
         array_pop($segments);
 
         return implode('.', $segments);
+    }
+
+    /**
+     * The path an UNNAMED component inside a container bound to a relation
+     * resolves a relative `$get()` against (ADR-0104): the relation, as v5's
+     * container `statePath` scopes every child. A field needs none, since its own
+     * name carries the relation; a text or a layout inside the container would
+     * otherwise read the form's root, so a `$get('name')` beside the team's name
+     * field read the member's name. Set by the container's walk, never by an author.
+     */
+    protected function resolveRelativeTo(?string $path): void
+    {
+        $this->containerStatePath = $path;
     }
 
     /**

@@ -19,8 +19,7 @@
         {
             "type": "section",
             "props": {
-                "heading": "Team",
-                "statePath": "team"
+                "heading": "Team"
             },
             "children": [
                 {

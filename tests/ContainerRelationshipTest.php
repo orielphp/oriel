@@ -23,6 +23,7 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Support\FormState;
 
@@ -150,12 +151,11 @@ function crNames(array $node): array
     return $names;
 }
 
-it('names the fields inside after the relation and carries the path on the wire', function (): void {
+it('names the fields inside after the relation, and adds nothing else to the wire', function (): void {
     $node = crForm()->toNode();
 
     expect(crNames($node))->toBe(['name', 'team.name', 'profile.bio'])
-        ->and($node['children'][1]['props']['statePath'])->toBe('team')
-        ->and($node['children'][2]['props']['statePath'])->toBe('profile');
+        ->and(array_keys($node['children'][1]['props']))->toBe(['heading']);
 });
 
 it('names the same fields whichever of relationship() and schema() came last', function (): void {
@@ -317,6 +317,31 @@ it('resolves a relative $get inside the container against the relation', functio
     expect(crNames($form->toNode()))->toBe(['team.name', 'team.slug']);
 });
 
+it('resolves a relative $get from an unnamed component inside the container against the relation too', function (): void {
+    $form = Form::make('/m')->reactive('/m/_oriel/reactive')->schema([
+        TextInput::make('name')->live(),
+        // Outside: the member's name, at the root.
+        Text::make('The member has no name.')->visible(fn (Get $get): bool => blank($get('name'))),
+        Section::make('Team')->relationship('team')->schema([
+            TextInput::make('name')->live(),
+            // Inside, and unnamed: the TEAM's name, as v5's statePath scopes it.
+            Grid::make(1)->schema([Text::make('The team has no name.')->visible(fn (Get $get): bool => blank($get('name')))]),
+        ]),
+    ]);
+
+    $form->state(FormState::make(['name' => 'Ada', 'team.name' => ''], 'team.name'));
+
+    $texts = [];
+    $node = $form->toNode();
+    array_walk_recursive($node, function (mixed $value, string|int $key) use (&$texts): void {
+        if ($key === 'content' && is_string($value)) {
+            $texts[] = $value;
+        }
+    });
+
+    expect($texts)->toBe(['The team has no name.']);
+});
+
 it('refuses a relation that is not singular, a relation that is missing, a nested one, and a repeater inside', function (Closure $build, string $message): void {
     expect($build)->toThrow(LogicException::class, $message);
 })->with([
@@ -375,8 +400,7 @@ it('fills a resource edit form\'s relation container from the record', function 
         ->assertOk()
         ->json('props.envelope.schema.children.1');
 
-    expect($form['children'][1]['props']['statePath'])->toBe('team')
-        ->and($form['children'][1]['children'][0]['props'])->toMatchArray(['name' => 'team.name', 'default' => 'Platform']);
+    expect($form['children'][1]['children'][0]['props'])->toMatchArray(['name' => 'team.name', 'default' => 'Platform']);
 });
 
 it('saves a resource\'s relation container after the record, keeping its state off the record', function (): void {

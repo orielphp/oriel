@@ -27,10 +27,10 @@ use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
  * `schemas/src/Components/Concerns/EntanglesStateWithSingularRelationship.php:38`,
  * v5.8.4), so its fields nest under it. Oriel does the same to the field names
  * (`team` and `name` become `team.name`), which is also the path a relative
- * `$get()` inside the container resolves against (ADR-0048), and the container
- * carries the path on the wire as `statePath` so the renderer posts those fields
- * as one nested object. Laravel's validator cannot reach a flat dotted body key
- * (it escapes the dot), so a flat body would fail the fields' own rules.
+ * `$get()` inside the container resolves against (ADR-0048). Nothing else rides
+ * the wire: Inertia's form data already nests a dotted field name, so those
+ * fields are posted as one nested object, the shape Laravel validates (its
+ * validator cannot reach a flat dotted key, since it escapes the dot).
  *
  * Oriel owns no submit, so the WRITE is re-shaped the way ADR-0067 re-shaped the
  * Repeater's: the application's controller calls the form's
@@ -69,7 +69,6 @@ trait EntanglesStateWithSingularRelationship
         $this->relationshipCondition = $condition;
         $this->relatedModel = $relatedModel;
 
-        $this->prop('statePath', $name);
         $this->nameFieldsUnderRelationship();
 
         return $this;
@@ -299,6 +298,8 @@ trait EntanglesStateWithSingularRelationship
 
                 continue;
             }
+
+            $component->resolveRelativeTo($this->relationshipName);
 
             foreach ($this->fieldsUnderRelationship([...$component->componentChildren(), ...$component->slotComponents()]) as $field) {
                 $fields[] = $field;
