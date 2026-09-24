@@ -9,20 +9,22 @@ use Illuminate\Support\Str;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
-use Oriel\Oriel\Schema\Components\Heading;
 
 /**
  * ADR-0029 R5: the resource list page. The resource's table() is served
- * as-is, with two suppressible defaults applied around it: rows link to the
+ * as-is, with the auto record URL applied around it: rows link to the view or
  * edit page when the author never called recordUrl() (the v5 framework
- * behavior with View removed from its precedence), and a "New {label}"
- * Create action is appended when the table declares no toolbar actions at
- * all (our sugar, since Filament places its CreateAction by scaffolding).
- * The auto record URL applies to the Eloquent query() path; a table built on
- * the array records() path sets its own.
+ * behavior). The auto record URL applies to the Eloquent query() path; a
+ * table built on the array records() path sets its own.
+ *
+ * The "New {label}" Create action is the page's default header action beside
+ * the heading (ADR-0100 D1, BREAKING against R5's table toolbar), which is
+ * where v5's generated list page puts it. Overriding getHeaderActions()
+ * replaces it; the table's own toolbarActions() no longer touch it.
  */
 class ListRecords extends Page
 {
+    use InteractsWithHeader;
     use InteractsWithResource;
 
     /**
@@ -63,20 +65,26 @@ class ListRecords extends Page
             break;
         }
 
+        return $this->withHeader([$table]);
+    }
+
+    /**
+     * @return array<Action>
+     */
+    protected function getHeaderActions(): array
+    {
+        $resource = $this->resource($this->request());
+
         // Only when the resource declares a create page (ADR-0029 amendment):
-        // an index-only resource has nothing to link, and building the action
-        // eagerly would throw inside getUrl('create') before the was-called
-        // deferral could even apply.
-        if ($resource::hasPage('create')) {
-            $table->defaultToolbarActions([
-                Action::make($this->chrome('resources.create', ['label' => $resource::getModelLabel()]))
-                    ->url($resource::getUrl('create')),
-            ]);
+        // an index-only resource has nothing to link, and getUrl('create')
+        // throws on an undeclared page.
+        if (! $resource::hasPage('create')) {
+            return [];
         }
 
         return [
-            Heading::make($this->getTitle())->level(1),
-            $table,
+            Action::make($this->chrome('resources.create', ['label' => $resource::getModelLabel()]))
+                ->url($resource::getUrl('create')),
         ];
     }
 

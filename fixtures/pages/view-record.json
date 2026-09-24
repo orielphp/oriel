@@ -7,18 +7,34 @@
         },
         "children": [
             {
-                "type": "heading",
+                "type": "flex",
                 "props": {
-                    "content": "View project",
-                    "level": 1
-                }
-            },
-            {
-                "type": "action",
-                "props": {
-                    "label": "Edit",
-                    "url": "/projects/1/edit"
-                }
+                    "from": "sm"
+                },
+                "children": [
+                    {
+                        "type": "heading",
+                        "props": {
+                            "content": "View project",
+                            "level": 1
+                        }
+                    },
+                    {
+                        "type": "flex",
+                        "props": {
+                            "grow": false
+                        },
+                        "children": [
+                            {
+                                "type": "action",
+                                "props": {
+                                    "label": "Edit",
+                                    "url": "/projects/1/edit"
+                                }
+                            }
+                        ]
+                    }
+                ]
             },
             {
                 "type": "infolist",
