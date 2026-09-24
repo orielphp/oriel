@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\CanDeselectRecordsAfterCompletion;
 use Oriel\Oriel\Schema\Concerns\CanOpenModal;
+use Oriel\Oriel\Schema\Concerns\CanReevaluateModal;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Concerns\HasParentActions;
 use Oriel\Oriel\Schema\Concerns\HasWizard;
@@ -30,6 +31,7 @@ class Action extends Component
 {
     use CanDeselectRecordsAfterCompletion;
     use CanOpenModal;
+    use CanReevaluateModal;
     use HasLabel;
     use HasParentActions;
     use HasWizard;
@@ -631,12 +633,13 @@ class Action extends Component
     {
         $props = parent::resolveProps();
 
-        // An action's schema is a component list rather than a Form, so there is
-        // no re-evaluation endpoint anywhere beneath it (the fifth election, 0c
-        // C2). Marked here rather than in schema(), because resolveProps() runs
-        // before the children serialize and the schema may still be mutated
-        // after the setter returns.
-        $this->markReactivityUnavailable('a modal action schema');
+        // An action's schema is a component list rather than a Form, so it owns
+        // an endpoint only when the page wired one onto it (ADR-0102); unwired,
+        // nothing beneath it can be live (the fifth election, 0c C2). Run here
+        // rather than in schema(), because resolveProps() runs before the
+        // children serialize and the schema may still be mutated after the
+        // setter returns.
+        $props = [...$props, ...$this->prepareModalScope()];
         $this->refuseDeferredContainers('a modal action schema');
 
         if ($this->hasForm && ! array_key_exists('action', $props)) {

@@ -635,6 +635,19 @@ abstract class Component
     }
 
     /**
+     * Where a page looks next for an action whose modal re-evaluates (ADR-0102):
+     * the children and the slots. A component that renders actions somewhere
+     * else, as a table does in its props, adds them; a form and an action narrow
+     * it, because neither's fields are a place such an action may sit.
+     *
+     * @return list<Component>
+     */
+    public function actionSearchChildren(): array
+    {
+        return [...$this->componentChildren(), ...$this->slotComponents()];
+    }
+
+    /**
      * Every Component in this subtree, this one included, in document order,
      * children before named slots (ADR-0036 E2).
      *

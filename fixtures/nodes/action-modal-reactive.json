@@ -1,0 +1,37 @@
+{
+    "type": "action",
+    "key": "estimate",
+    "props": {
+        "label": "Estimate delivery",
+        "action": "/orders/estimate",
+        "reactive": "/orders/_oriel/reactive"
+    },
+    "children": [
+        {
+            "type": "select",
+            "props": {
+                "name": "method",
+                "label": "Delivery method",
+                "options": [
+                    {
+                        "value": "standard",
+                        "label": "Standard"
+                    },
+                    {
+                        "value": "express",
+                        "label": "Express"
+                    }
+                ],
+                "default": "express",
+                "live": true
+            }
+        },
+        {
+            "type": "text-input",
+            "props": {
+                "name": "fee",
+                "label": "Express fee"
+            }
+        }
+    ]
+}

@@ -13,6 +13,7 @@ use Inertia\Support\Header;
 use LogicException;
 use Oriel\Oriel\Routing\PageRoutes;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Stack;
@@ -84,6 +85,23 @@ abstract class Page
     public const string REACTIVE_SEGMENT = '_oriel/reactive';
 
     /**
+     * The reserved prop a modal's re-evaluation is answered under (ADR-0102):
+     * the one action the payload names, re-serialized against the modal's posted
+     * state. An OPTIONAL prop, so it is absent from every ordinary response and
+     * resolved only when a partial reload names it, and a sibling of the envelope,
+     * so the envelope and every page form in it stay unbuilt while a modal
+     * re-evaluates. Reserved like REGIONS_PROP: `extraProps()` may not use it.
+     */
+    public const string ACTION_SCOPE_PROP = 'actionScope';
+
+    /**
+     * The payload member naming the action a re-evaluation answers (ADR-0102),
+     * beside ADR-0048's `state` and `updated`. Absent on a page form's own
+     * re-evaluation, which is how the page tells the two apart.
+     */
+    public const string REACTIVE_ACTION = 'action';
+
+    /**
      * The header the renderer names its loaded deferred nodes in (ADR-0099 D6):
      * the keys of every node it has loaded or is asking for, each URI-encoded,
      * joined by commas. Read on partial reloads only, and only here.
@@ -141,6 +159,14 @@ abstract class Page
             ));
         }
 
+        if (array_key_exists(self::ACTION_SCOPE_PROP, $extra)) {
+            throw new RuntimeException(sprintf(
+                '%s::extraProps() declares the reserved "%s" prop, which carries a modal\'s re-evaluation. Rename the extra prop.',
+                static::class,
+                self::ACTION_SCOPE_PROP,
+            ));
+        }
+
         return Inertia::render($component, [
             // A CLOSURE, not a built envelope (ADR-0039 R1). Inertia filters
             // before it resolves, so on an `only: ['regions.tasks']` visit this
@@ -153,6 +179,9 @@ abstract class Page
             'envelope' => fn (): Envelope => $this->envelope(),
             'title' => $this->getTitle(),
             ...$this->regionProps(),
+            // ADR-0102. Optional, so an ordinary response never carries the key
+            // and never runs the closure; only a modal's partial reload names it.
+            self::ACTION_SCOPE_PROP => Inertia::optional(fn (): ?array => $this->actionScope()),
             ...$extra,
         ]);
     }
@@ -227,15 +256,22 @@ abstract class Page
 
         $payload = $request->input(self::REACTIVE_KEY);
         $state = null;
+        $scope = null;
 
         if (is_array($payload)) {
             $rawState = $payload['state'] ?? [];
             $updated = $payload['updated'] ?? null;
+            $action = $payload[self::REACTIVE_ACTION] ?? null;
 
             $state = FormState::make(
                 is_array($rawState) ? $rawState : [],
                 is_string($updated) ? $updated : null,
             );
+
+            // A modal's re-evaluation names its action (ADR-0102), and its state
+            // belongs to that modal alone: handed to a page form it would answer
+            // that form's `$get` with fields the form does not have.
+            $scope = is_string($action) && $action !== '' ? $action : null;
         }
 
         $verified = false;
@@ -245,6 +281,8 @@ abstract class Page
                 if (! $descendant instanceof Form) {
                     continue;
                 }
+
+                $this->refuseReactiveModalsInside($descendant);
 
                 if (! $descendant->needsReactiveEvaluation()) {
                     continue;
@@ -259,10 +297,154 @@ abstract class Page
 
                 $descendant->reactive($url);
 
-                if ($state !== null) {
+                if ($state !== null && $scope === null) {
                     $descendant->state($state);
                 }
             }
+        }
+
+        $actions = [];
+
+        foreach ($this->reactiveModalActions($content) as [$action]) {
+            $key = $action->requireReactiveScopeKey();
+
+            if (isset($actions[$key])) {
+                throw new LogicException(sprintf(
+                    'Two actions whose modals re-evaluate share the key "%s" in one scope (the page\'s content or one region). A re-evaluation names the action it answers by that key, so each needs its own.',
+                    $key,
+                ));
+            }
+
+            $actions[$key] = $action;
+        }
+
+        if ($actions !== [] && ! $verified) {
+            self::assertReactiveEndpointIsRouted($url);
+        }
+
+        foreach ($actions as $key => $action) {
+            $action->reactive($url);
+
+            if ($state !== null && $scope === $key) {
+                $action->state($state);
+            }
+        }
+    }
+
+    /**
+     * Every action in this scope whose modal re-evaluates, each beside the
+     * components it sits inside, in document order. Visibility is not asked
+     * here, for the reason prepareDeferredNodes() records; the ancestors travel
+     * so that a re-evaluation can ask it of the one action it answers.
+     *
+     * @param  array<Component>  $components
+     * @param  list<Component>  $ancestors
+     * @return list<array{0: Action, 1: list<Component>}>
+     */
+    private function reactiveModalActions(array $components, array $ancestors = []): array
+    {
+        $found = [];
+
+        foreach ($components as $component) {
+            if ($component instanceof Action && $component->needsReactiveEvaluation()) {
+                $found[] = [$component, $ancestors];
+            }
+
+            foreach ($this->reactiveModalActions($component->actionSearchChildren(), [...$ancestors, $component]) as $path) {
+                $found[] = $path;
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * An action whose modal re-evaluates cannot sit inside a form: the page
+     * answers a modal's re-evaluation by rebuilding the action on its own, with
+     * no form state to evaluate the form around it against, so its visibility
+     * could not be asked.
+     */
+    private function refuseReactiveModalsInside(Form $form): void
+    {
+        foreach (array_slice($form->subtreeComponents(), 1) as $descendant) {
+            if ($descendant instanceof Action && $descendant->needsReactiveEvaluation()) {
+                $descendant->refuseReactiveScopeInsideForm();
+            }
+        }
+    }
+
+    /**
+     * The answer to a modal's re-evaluation (ADR-0102): the one action the
+     * payload names, found in the page's content or in one of its regions,
+     * re-serialized against the modal's posted state.
+     *
+     * Only an action the reader can SEE answers, the action and every component
+     * it sits inside asked in turn, exactly as a render would ask them. Naming a
+     * hidden action's key is otherwise a way to read a schema the page would never
+     * have drawn. A key no visible action carries answers null, and the renderer
+     * keeps the modal as it was.
+     *
+     * The content is searched first and the regions only when it holds no match,
+     * in declared order, and a key found in two scopes is refused rather than
+     * answered from whichever came first.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function actionScope(): ?array
+    {
+        $payload = $this->requestInstance?->input(self::REACTIVE_KEY);
+        $key = is_array($payload) ? ($payload[self::REACTIVE_ACTION] ?? null) : null;
+
+        if (! is_string($key) || $key === '') {
+            return null;
+        }
+
+        $matches = [];
+
+        foreach ($this->reactiveScopes() as $components) {
+            $this->prepareReactiveForms($components);
+
+            foreach ($this->reactiveModalActions($components) as [$action, $ancestors]) {
+                if ($action->reactiveScopeKey() === $key) {
+                    $matches[] = [$action, $ancestors];
+                }
+            }
+        }
+
+        if (count($matches) > 1) {
+            throw new LogicException(sprintf(
+                'Two actions whose modals re-evaluate share the key "%s" across the page\'s content and its regions, so a re-evaluation naming it could answer either. Give each its own key.',
+                $key,
+            ));
+        }
+
+        if ($matches === []) {
+            return null;
+        }
+
+        [$action, $ancestors] = $matches[0];
+
+        foreach ([...$ancestors, $action] as $component) {
+            if (! $component->isVisible()) {
+                return null;
+            }
+        }
+
+        return $action->toNode();
+    }
+
+    /**
+     * The page's content, then each region's components, built lazily, so a
+     * region's factory runs only when the content held no answer.
+     *
+     * @return iterable<array<Component>>
+     */
+    private function reactiveScopes(): iterable
+    {
+        yield $this->content();
+
+        foreach (array_keys($this->regions()) as $name) {
+            yield $this->regionComponents($name);
         }
     }
 
@@ -567,37 +749,8 @@ abstract class Page
      */
     private function regionNodes(string $name): array
     {
-        $declaration = $this->regions()[$name] ?? throw new RuntimeException(sprintf(
-            '%s has no region named "%s".',
-            static::class,
-            $name,
-        ));
-
-        // One resolution path whichever way the region was declared: a deferred
-        // region is the same content behind the same visibility rules, arriving
-        // on a second request rather than the first (ADR-0070 D2).
-        $factory = $declaration instanceof DeferredRegion ? $declaration->factory() : $declaration;
-
-        // Deliberately widened from the declared array<Component>: the value
-        // comes from author code, so the element check below is a real runtime
-        // guard rather than a tautology, and it earns a legible error instead of
-        // a "call to isVisible() on string" further down.
-        /** @var array<mixed> $components */
-        $components = $factory();
-
-        $checked = [];
-
-        foreach ($components as $component) {
-            if (! $component instanceof Component) {
-                throw new RuntimeException(sprintf(
-                    'The "%s" region of %s must return a list of components, the same flat sibling list content() returns.',
-                    $name,
-                    static::class,
-                ));
-            }
-
-            $checked[] = $component;
-        }
+        $declaration = $this->regionDeclaration($name);
+        $checked = $this->regionComponents($name);
 
         // A region's forms are wired for reactivity exactly as content()'s are.
         //
@@ -627,6 +780,58 @@ abstract class Page
         $this->guardRegionIdentity($name, $nodes);
 
         return $nodes;
+    }
+
+    /**
+     * @return (callable(): array<Component>)|DeferredRegion
+     */
+    private function regionDeclaration(string $name): callable|DeferredRegion
+    {
+        return $this->regions()[$name] ?? throw new RuntimeException(sprintf(
+            '%s has no region named "%s".',
+            static::class,
+            $name,
+        ));
+    }
+
+    /**
+     * One region's components, built and checked but not wired or serialized:
+     * what regionNodes() serializes, and what a modal's re-evaluation searches
+     * (ADR-0102) without serializing any of it.
+     *
+     * @return list<Component>
+     */
+    private function regionComponents(string $name): array
+    {
+        $declaration = $this->regionDeclaration($name);
+
+        // One resolution path whichever way the region was declared: a deferred
+        // region is the same content behind the same visibility rules, arriving
+        // on a second request rather than the first (ADR-0070 D2).
+        $factory = $declaration instanceof DeferredRegion ? $declaration->factory() : $declaration;
+
+        // Deliberately widened from the declared array<Component>: the value
+        // comes from author code, so the element check below is a real runtime
+        // guard rather than a tautology, and it earns a legible error instead of
+        // a "call to isVisible() on string" further down.
+        /** @var array<mixed> $components */
+        $components = $factory();
+
+        $checked = [];
+
+        foreach ($components as $component) {
+            if (! $component instanceof Component) {
+                throw new RuntimeException(sprintf(
+                    'The "%s" region of %s must return a list of components, the same flat sibling list content() returns.',
+                    $name,
+                    static::class,
+                ));
+            }
+
+            $checked[] = $component;
+        }
+
+        return $checked;
     }
 
     /**
