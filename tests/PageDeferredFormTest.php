@@ -1,0 +1,225 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\Fields\Builder;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Tabs;
+use Oriel\Oriel\Schema\Components\Tabs\Tab;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
+use Oriel\Oriel\Schema\Components\Wizard;
+use Oriel\Oriel\Schema\Components\Wizard\Step;
+
+// ADR-0103: a layout container deferred inside a page form. The page withholds
+// it exactly as it withholds one outside a form (ADR-0099); what is new is that
+// the form's own walks and its reactive pass must agree about fields the reader
+// has not been sent yet.
+
+/**
+ * The status select is live, the review note reads a WITHHELD field, and the
+ * archive reason inside the withheld section reads a field that is not.
+ */
+function dfmForm(): Form
+{
+    return Form::make('/projects/1')->schema([
+        Select::make('status')
+            ->options(['active' => 'Active', 'archived' => 'Archived'])
+            ->default('active')
+            ->live(),
+        TextInput::make('review_note')
+            ->visible(fn (Get $get): bool => (int) $get('budget') > 1000),
+        Section::make('Budget')->key('budget')->deferLoading()->schema([
+            TextInput::make('budget')->required()->default('1200'),
+            TextInput::make('archive_reason')
+                ->visible(fn (Get $get): bool => $get('status') === 'archived'),
+        ]),
+    ]);
+}
+
+class DeferredFormPage extends Page
+{
+    protected function content(): array
+    {
+        return [dfmForm()];
+    }
+}
+
+const DFM_INERTIA = ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'];
+
+/**
+ * @return array<string, string>
+ */
+function dfmPartial(?string $loaded): array
+{
+    return [
+        ...DFM_INERTIA,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+        'X-Inertia-Partial-Data' => 'envelope',
+        ...($loaded === null ? [] : [Page::LOADED_HEADER => $loaded]),
+    ];
+}
+
+/**
+ * @param  array<string, mixed>  $form
+ * @return list<string>
+ */
+function dfmNames(array $form): array
+{
+    $names = [];
+
+    foreach ($form['children'] ?? [] as $child) {
+        if (isset($child['props']['name'])) {
+            $names[] = $child['props']['name'];
+        }
+
+        foreach (dfmNames($child) as $name) {
+            $names[] = $name;
+        }
+    }
+
+    return $names;
+}
+
+beforeEach(function (): void {
+    Page::route('deferred-form', DeferredFormPage::class);
+});
+
+it('withholds a deferred section inside a page form on a full response', function (): void {
+    $form = $this->get('/deferred-form', DFM_INERTIA)->assertOk()->json('props.envelope.schema.children.0');
+    $section = $form['children'][2];
+
+    expect($section['props']['withheld'])->toBe('visible')
+        ->and($section)->not->toHaveKey('children')
+        ->and($section['props']['heading'])->toBe('Budget')
+        // The first render seeds the withheld field's default, so the note
+        // reading it is shown.
+        ->and(dfmNames($form))->toBe(['status', 'review_note']);
+});
+
+it('fills the section on a partial that names it, and keeps it withheld on one that does not', function (): void {
+    $filled = $this->get('/deferred-form', dfmPartial('budget'))->assertOk()->json('props.envelope.schema.children.0');
+    $withheld = $this->get('/deferred-form', dfmPartial('other'))->assertOk()->json('props.envelope.schema.children.0');
+
+    expect(dfmNames($filled))->toBe(['status', 'review_note', 'budget'])
+        ->and($filled['children'][2])->not->toHaveKey('props.withheld')
+        ->and($withheld['children'][2]['props']['withheld'])->toBe('visible');
+});
+
+it('builds the arriving section against the posted state when the follow-up is the form\'s re-evaluation', function (): void {
+    // Why the renderer sends a reactive form's follow-up as its re-evaluation:
+    // a plain reload builds the section from the defaults, so a field the
+    // reader's own state reveals inside it is missing.
+    $reload = $this->get('/deferred-form', dfmPartial('budget'))->json('props.envelope.schema.children.0');
+    $reevaluation = $this->post('/deferred-form/'.Page::REACTIVE_SEGMENT, [
+        Page::REACTIVE_KEY => ['state' => ['status' => 'archived', 'review_note' => ''], 'updated' => null],
+    ], dfmPartial('budget'))->assertOk()->json('props.envelope.schema.children.0');
+
+    expect(dfmNames($reload))->not->toContain('archive_reason')
+        ->and(dfmNames($reevaluation))->toBe(['status', 'review_note', 'budget', 'archive_reason']);
+});
+
+it('answers a withheld field\'s default to $get on a re-evaluation that does not carry it', function (): void {
+    // The reader has not been sent the budget, so the re-evaluation cannot post
+    // it. Read as null, the note beside it would vanish on the first keystroke
+    // anywhere in the form, although nothing the reader did touched the budget.
+    $unsent = $this->post('/deferred-form/'.Page::REACTIVE_SEGMENT, [
+        Page::REACTIVE_KEY => ['state' => ['status' => 'archived', 'review_note' => ''], 'updated' => 'status'],
+    ], dfmPartial(null))->assertOk()->json('props.envelope.schema.children.0');
+
+    // The control: once the reader holds the budget, their value decides.
+    $sent = $this->post('/deferred-form/'.Page::REACTIVE_SEGMENT, [
+        Page::REACTIVE_KEY => ['state' => ['status' => 'archived', 'review_note' => '', 'budget' => '500'], 'updated' => 'status'],
+    ], dfmPartial('budget'))->assertOk()->json('props.envelope.schema.children.0');
+
+    expect(dfmNames($unsent))->toBe(['status', 'review_note'])
+        ->and($unsent['children'][2]['props']['withheld'])->toBe('visible')
+        ->and(dfmNames($sent))->toBe(['status', 'budget', 'archive_reason']);
+});
+
+it('keeps a withheld section\'s fields in every walk the form runs on a submit', function (): void {
+    // The validation, savable and declared walks read the server's tree, which
+    // withholding never touches, so a submit that arrives without the section's
+    // fields is refused rather than trusted (the renderer holds it until they
+    // arrive; this is the server's half of that answer).
+    $request = Request::create('/projects/1', 'POST', ['status' => 'active']);
+    $form = dfmForm();
+    $rules = $form->getValidationRules($request);
+
+    expect($rules)->toHaveKey('budget')
+        ->and(Validator::make($request->all(), $rules)->errors()->keys())->toBe(['budget'])
+        ->and(dfmForm()->savableFieldNames())->toContain('budget')
+        ->and(dfmForm()->declaredFieldNames())->toContain('archive_reason');
+});
+
+it('refuses a field name a withheld section shares with the rest of the form', function (): void {
+    $form = Form::make('/x')->schema([
+        TextInput::make('budget'),
+        Section::make('Budget')->key('budget')->deferLoading()->schema([TextInput::make('budget')]),
+    ]);
+
+    expect(fn () => $form->toNode())->toThrow(LogicException::class, 'budget');
+});
+
+it('accepts every layout that defers outside a form inside one too', function (): void {
+    $form = Form::make('/x')->schema([
+        Grid::make(2)->key('grid')->deferLoading()->schema([TextInput::make('a')]),
+        Tabs::make('Detail')->tabs([
+            Tab::make('Overview')->schema([TextInput::make('b')]),
+            Tab::make('Notes')->deferLoading()->schema([TextInput::make('c')]),
+        ]),
+    ]);
+
+    expect($form->toNode()['children'])->toHaveCount(2);
+});
+
+it('refuses a container deferring inside a repeater item, a builder block or a wizard step', function (Closure $field, string $message): void {
+    expect(fn () => Form::make('/x')->schema([$field()])->toNode())
+        ->toThrow(LogicException::class, $message);
+})->with([
+    'repeater item' => [
+        fn () => Repeater::make('items')->schema([Section::make('Item')->key('item')->deferLoading()->schema([TextInput::make('title')])]),
+        'A Section inside a repeater item calls deferLoading()',
+    ],
+    'builder block' => [
+        fn () => Builder::make('content')->blocks([
+            Block::make('paragraph')->schema([Grid::make(1)->key('para')->deferLoading()->schema([TextInput::make('text')])]),
+        ]),
+        'A Grid inside a builder block calls deferLoading()',
+    ],
+    'wizard step' => [
+        fn () => Wizard::make([
+            Step::make('Details')->schema([Section::make('More')->key('more')->deferLoading()->schema([TextInput::make('name')])]),
+        ]),
+        'A Section inside a wizard step calls deferLoading()',
+    ],
+]);
+
+// ADR-0099 review finding 7, kept for the narrower refusal: a form inside a
+// withheld container first serializes on the follow-up, so the page refuses on
+// the full response rather than as a 500 later.
+it('refuses an item deferral on the full response even when the form sits inside a withheld container', function (): void {
+    $page = new class extends Page
+    {
+        protected function content(): array
+        {
+            return [
+                Section::make('Outer')->key('outer')->deferLoading()->schema([
+                    Form::make('/save')->schema([
+                        Repeater::make('items')->schema([Section::make('Item')->key('item')->deferLoading()->schema([TextInput::make('title')])]),
+                    ]),
+                ]),
+            ];
+        }
+    };
+
+    expect(fn () => invokePage($page, inertiaRequest()))->toThrow(LogicException::class, 'inside a repeater item');
+});

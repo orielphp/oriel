@@ -1352,6 +1352,20 @@ function fixtureBuilders(): array
             ->schema([Text::make('Arrives with the follow-up')])
             ->deferLoading()
             ->withhold(),
+        // ADR-0103: a layout withheld inside a page form is the ADR-0099 shape
+        // unchanged; the form around it carries nothing new.
+        'nodes/form-withheld-section.json' => fn (): Component => Form::make('/projects/1')
+            ->method('put')
+            ->submitLabel('Save project')
+            ->schema([
+                TextInput::make('name')->label('Project name'),
+                Section::make('Budget')
+                    ->key('budget')
+                    ->description('Loaded when this section scrolls into view.')
+                    ->schema([TextInput::make('budget')->label('Budget')])
+                    ->deferLoading()
+                    ->withhold(),
+            ]),
         // ADR-0024 amendment: columns without label() derive their header from
         // the key server-side (the exact Filament v5 column transform), so the
         // wire always carries a label.

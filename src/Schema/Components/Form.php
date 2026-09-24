@@ -9,11 +9,14 @@ use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Form\Concerns\CanBeValidated;
 use Oriel\Oriel\Schema\Components\Form\Concerns\CanSaveWithoutNavigating;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
+use Oriel\Oriel\Schema\Contracts\DefersLoading;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\FormState;
@@ -310,7 +313,7 @@ final class Form extends Component
 
         $this->assertUniqueFieldNames();
         $this->prepareReactiveContext();
-        $this->refuseDeferredContainers('a form');
+        $this->refuseDeferredItemAndStepContainers();
         $this->assertSaveIsCoherent();
 
         $props = parent::resolveProps();
@@ -352,6 +355,42 @@ final class Form extends Component
         }
 
         return $props;
+    }
+
+    /**
+     * A layout inside a form may defer its content (ADR-0103); a container
+     * deferring inside a repeater item, a builder block or a wizard step may not
+     * yet. Each of those needs an addressing and a pre-arrival answer of its own
+     * that the layout build does not give it: an item's key has to survive the
+     * reader adding and moving items, and a step's Next validates only the fields
+     * the reader holds. Public for the page, which runs it before a form inside a
+     * withheld container first serializes on the follow-up.
+     */
+    public function refuseDeferredItemAndStepContainers(): void
+    {
+        foreach ($this->reactiveComponents() as $component) {
+            $surface = match (true) {
+                $component instanceof Repeater => 'a repeater item',
+                $component instanceof Builder => 'a builder block',
+                $component instanceof Wizard => 'a wizard step',
+                default => null,
+            };
+
+            if ($surface === null) {
+                continue;
+            }
+
+            foreach (array_slice($component->reactiveComponents(), 1) as $descendant) {
+                if ($descendant instanceof DefersLoading && ! $descendant instanceof Table && $descendant->declaresLoadingDeferral()) {
+                    throw new LogicException(sprintf(
+                        'A %s inside %s calls deferLoading(). A layout inside a form may defer its content, but deferring inside a repeater item, a builder block or a wizard step is not built yet, because each needs its own addressing and its own answer for a submit sent before it arrives (ADR-0103). Defer a layout around the %s instead.',
+                        class_basename($descendant),
+                        $surface,
+                        class_basename($component) === 'Wizard' ? 'wizard' : strtolower(class_basename($component)),
+                    ));
+                }
+            }
+        }
     }
 
     /**
@@ -412,6 +451,12 @@ final class Form extends Component
             // its own slice through fillDefault(), which is where a Repeater turns a
             // list of rows into items and a FileUpload keeps a token a token.
             $this->fill($state->all());
+
+            // A field inside a deferred container is absent from a re-evaluation
+            // until the reader has been sent it (ADR-0103), and read as null a
+            // condition beside it would flip on the reader's first keystroke
+            // anywhere in the form. Its seed stands in until the reader holds it.
+            $state->fillAbsent($this->deferredSeed($old));
         }
 
         $state ??= FormState::make($old);
@@ -482,6 +527,35 @@ final class Form extends Component
         }
 
         return ['owner' => $matches[1], 'index' => (int) $matches[2], 'rest' => $matches[3]];
+    }
+
+    /**
+     * The seed entries belonging to fields inside a container that defers its
+     * loading, each owner's subtree paths included. Named slots are sent at
+     * once, so their fields are never absent and never here.
+     *
+     * @param  array<string, mixed>  $seed
+     * @return array<string, mixed>
+     */
+    private function deferredSeed(array $seed): array
+    {
+        $names = [];
+
+        foreach ($this->subtreeComponents() as $component) {
+            if (! $component instanceof DefersLoading || $component instanceof Table || ! $component->declaresLoadingDeferral()) {
+                continue;
+            }
+
+            foreach ($component->withheldSubtree() as $descendant) {
+                $name = $descendant instanceof Field ? $descendant->propValue('name') : null;
+
+                if (is_string($name)) {
+                    $names[$name] = true;
+                }
+            }
+        }
+
+        return array_filter($seed, static fn (string|int $path): bool => isset($names[explode('.', (string) $path)[0]]), ARRAY_FILTER_USE_KEY);
     }
 
     /**

@@ -356,19 +356,28 @@ it('refuses a deferred container with no key', function (): void {
     expect(fn () => $page->envelope())->toThrow(LogicException::class, 'A deferred Section has no key.');
 });
 
-// ADR-0099 adversarial review, finding 7: a form inside a WITHHELD container
-// never serializes on the full response, so the form's own refusal first fired
-// on the follow-up, as a 500.
-it('refuses a deferred container inside a form even when the form sits inside a withheld container', function (): void {
-    $page = deferLoadingPage(fn (): array => [
+// ADR-0099 adversarial review, finding 7, re-read under ADR-0103: a form inside
+// a WITHHELD container first serializes on the follow-up. A layout deferring in
+// that form is legal now, and it waits for a follow-up of its own; the refusal
+// that finding kept early is the item and step one (PageDeferredFormTest).
+it('withholds a deferred container inside a form that sits inside a withheld container, then fills it on its own follow-up', function (): void {
+    $page = fn (): Page => deferLoadingPage(fn (): array => [
         Section::make('Outer')->key('outer')->deferLoading()->schema([
             Form::make('/save')->schema([
+                TextInput::make('title'),
                 Section::make('Inner')->key('inner')->deferLoading()->schema([TextInput::make('name')]),
             ]),
         ]),
     ]);
+    $outer = fn (Request $request): array => deferLoadingInvoke($page(), $request)['props']['envelope']['schema']['children'][0];
 
-    expect(fn () => deferLoadingInvoke($page, inertiaRequest()))->toThrow(LogicException::class, 'A Section inside a form calls deferLoading()');
+    $first = $outer(deferLoadingPartial(['envelope'], ['outer']));
+    $second = $outer(deferLoadingPartial(['envelope'], ['outer', 'inner']));
+
+    expect($outer(inertiaRequest())['props']['withheld'])->toBe('visible')
+        ->and($first['children'][0]['children'][0]['props']['name'])->toBe('title')
+        ->and($first['children'][0]['children'][1]['props']['withheld'])->toBe('visible')
+        ->and($second['children'][0]['children'][1]['children'][0]['props']['name'])->toBe('name');
 });
 
 // Finding 8: a filter's schema is serialized by the filter, never seen by the
@@ -453,14 +462,24 @@ it('refuses a deferred table inside a deferred container', function (): void {
     expect(fn () => $page->envelope())->toThrow(LogicException::class, 'inside the deferred "orders-section" container');
 });
 
-it('refuses a deferred container inside a form', function (): void {
-    $page = deferLoadingPage(fn (): array => [
+// ADR-0103 lifted this refusal for layouts in a page form, and v5's key rule
+// holds there as it does outside one.
+it('accepts a deferred container inside a form, keyed as it must be anywhere', function (): void {
+    $keyed = deferLoadingPage(fn (): array => [
         Form::make('/profile')->schema([
             Section::make('Address')->key('address')->deferLoading()->schema([TextInput::make('street')]),
         ]),
     ]);
+    $keyless = deferLoadingPage(fn (): array => [
+        Form::make('/profile')->schema([
+            Section::make('Address')->deferLoading()->schema([TextInput::make('street')]),
+        ]),
+    ]);
 
-    expect(fn () => $page->envelope()->toArray())->toThrow(LogicException::class, 'A Section inside a form calls deferLoading()');
+    $form = deferLoadingInvoke($keyed, inertiaRequest())['props']['envelope']['schema']['children'][0];
+
+    expect($form['children'][0]['props']['withheld'])->toBe('visible')
+        ->and(fn () => $keyless->envelope())->toThrow(LogicException::class, 'A deferred Section has no key.');
 });
 
 it('refuses a deferred container inside a modal action schema', function (): void {

@@ -453,15 +453,14 @@ abstract class Page
      * an oversight: a field's visibility closure may read form state, and that
      * state exists only once its form serializes, so asking this early threw.
      * Two deferred nodes sharing a key are therefore refused even when a
-     * condition would hide one of them. Containers inside a form are skipped,
-     * so the form's own refusal is the error an author sees.
+     * condition would hide one of them. A layout inside a page form is
+     * registered like any other (ADR-0103).
      *
      * @param  array<Component>  $components
      */
     private function prepareDeferredNodes(array $components, bool $inDeferredRegion): void
     {
         $deferred = [];
-        $insideForm = [];
 
         foreach ($components as $component) {
             foreach ($component->subtreeComponents() as $descendant) {
@@ -470,18 +469,10 @@ abstract class Page
                 // form serializes, because a form inside a WITHHELD container
                 // first serializes on the follow-up, as a 500.
                 if ($descendant instanceof Form) {
-                    $descendant->refuseDeferredContainers('a form');
-
-                    foreach (array_slice($descendant->subtreeComponents(), 1) as $field) {
-                        $insideForm[spl_object_id($field)] = true;
-                    }
+                    $descendant->refuseDeferredItemAndStepContainers();
                 }
 
                 if (! $descendant instanceof DefersLoading) {
-                    continue;
-                }
-
-                if (! $descendant instanceof Table && isset($insideForm[spl_object_id($descendant)])) {
                     continue;
                 }
 
