@@ -80,6 +80,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Grouping records](10-tables/11-grouping.md)
 - [Saved views](10-tables/12-saved-views.md)
 - [Soft deletes](10-tables/13-soft-deletes.md)
+- [Custom data](10-tables/14-custom-data.md)
 
 ## Interaction
 
