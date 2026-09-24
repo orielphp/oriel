@@ -142,3 +142,12 @@ A sibling is filed and not confirmed: a tick sent before a sort IN ITS OWN REGIO
 - Renderer: `npm test` 1783 passed, 1 skipped, against 1782 and 1; typecheck, lint (0 errors, the 2 pre-existing warnings) and build green; the `preserveUrl` literal counted 2 to 3 in `dist/index.js` and in the served playground bundle.
 - Playground: the non-browser suite, and the browser suite WHOLE in both modes with the axe verifier after each (results in the session report).
 - Rule 6 does not bind: nothing shipped depends on middleware the testing environment disables; the poll is a GET.
+
+## Amendment 2026-09-24 (later the same day): D1 and D4 built, the poll sibling fixed, map item 8 priced (ADR-0101)
+
+The first verdict-execution bundle built D1 and D4 as filed and recorded them in [ADR-0101](0101-resource-page-headers-and-count-free-pagination.md). Four things it found belong beside the verdicts here.
+
+- **D1's item 2 shape was right in substance and needed three measured details**: the header degrades to a bare `Heading` or a `Stack` when it holds no actions, which kept the create and edit envelopes byte-identical; the actions need their own `Flex` with `grow(false)`, without which the row splits in half; and the actions sit level with the heading's top where v5 centres them against a subheading. The recipe this record added to `docs/15-pages.md` was never rendered, and rendered verbatim it painted its button mid-row; it is corrected and pinned by a browser test.
+- **D1's residue 4 named one `filteredQuery()` refusal where there are two**: a `maxSelectableRecords()` cap the matching set exceeds refuses too. Both are one read-only sibling at S, filed.
+- **D4 needed two refusals the filing did not name**: a cursor cannot order by a relation or JSON path (measured: `cursorPaginate()` failed on the subquery), and a selectable table still carries the matching total, which v5 counts in the same case.
+- **The poll sibling filed as reasoned is CONFIRMED BY EXECUTION and FIXED**, with the supersede rule a deferred follow-up already follows. **Map item 8's server half is PRICED at M**, and the price the research slice returned (S-M) missed a submit sent before a withheld section arrives.
