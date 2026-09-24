@@ -215,7 +215,9 @@ it('states a gap total that agrees with the inventory', function (): void {
  * out in full, plus the one carried member's cell, which is what the ceiling was
  * always for. ADR-0095 lowered it once more, 23 to 22, by that same third route:
  * the searchable family's own residue bullet was rewritten at source as the
- * member shipped. That is the ceiling
+ * member shipped. ADR-0100 lowered it 22 to 16 the same way: the position-8
+ * sitting rewrote five truncated DECIDE cells and one truncated residue bullet
+ * whole as it recorded their verdicts. That is the ceiling
  * working as intended in all three ways -- the number can only fall. That is the
  * clearest evidence the ceiling was worth keeping as a number rather than a ban:
  * two of those ten grounds turned out to be FALSE, and neither could be seen
@@ -253,7 +255,7 @@ it('does not truncate more of itself than it already has', function (): void {
     $truncated = preg_match_all('/…\s*\|?\s*$/mu', $raw);
 
     expect($truncated)->toBeLessThanOrEqual(
-        22,
-        'docs/gap-to-one.md has MORE truncated cells than the 22 recorded on 2026-09-22 (ADR-0095). A cell that ends mid-sentence states no ground, and the map\'s fifth column is titled "What the size rests on".',
+        16,
+        'docs/gap-to-one.md has MORE truncated cells than the 16 recorded on 2026-09-24 (ADR-0100). A cell that ends mid-sentence states no ground, and the map\'s fifth column is titled "What the size rests on".',
     );
 });
