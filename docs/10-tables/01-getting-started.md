@@ -51,6 +51,8 @@ Table::make('members')
     ])
 ```
 
+Given a closure instead of an array, `records()` becomes a custom data source: the table hands the closure the reader's validated sort, search, filters and page, and the closure fetches that page from wherever your data lives. See [custom data](14-custom-data.md).
+
 A table takes one source or the other. Setting both `query()` and `records()` throws an `InvalidArgumentException` as you build it.
 
 ## Setting the initial order
