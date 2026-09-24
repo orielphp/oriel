@@ -26,6 +26,14 @@ interface CanEntangleWithSingularRelationships
     public function fillFromRelationship(?Model $record): static;
 
     /**
+     * The related record's values for this container's fields, by each field's
+     * full name.
+     *
+     * @return array<string, mixed>
+     */
+    public function stateFromRelationship(?Model $record): array;
+
+    /**
      * Writes this container's validated state to the related record the parent
      * reaches through the relation, and returns that record (null when there is
      * none afterwards).
@@ -33,4 +41,20 @@ interface CanEntangleWithSingularRelationships
      * @param  array<string, mixed>|null  $state
      */
     public function saveRelationship(Model $parent, ?array $state): ?Model;
+
+    /**
+     * The names, relative to the relation, of the fields this container draws
+     * under the form's current state: what a save writes.
+     *
+     * @return list<string>
+     */
+    public function savedFieldNames(): array;
+
+    /**
+     * The model this container's own selects resolve against, given the form's.
+     *
+     * @param  class-string<Model>  $parent
+     * @return class-string<Model>
+     */
+    public function relatedModelFor(string $parent): string;
 }

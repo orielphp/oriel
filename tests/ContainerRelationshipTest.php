@@ -13,9 +13,12 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
+use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fieldset;
 use Oriel\Oriel\Schema\Components\Flex;
@@ -78,6 +81,18 @@ class CrTeam extends Model
     protected $guarded = [];
 
     public $timestamps = false;
+
+    /** @return BelongsTo<CrMember, $this> */
+    public function lead(): BelongsTo
+    {
+        return $this->belongsTo(CrMember::class, 'lead_id');
+    }
+
+    /** @return HasMany<CrMember, $this> */
+    public function members(): HasMany
+    {
+        return $this->hasMany(CrMember::class, 'cr_team_id');
+    }
 }
 
 class CrProfile extends Model
@@ -422,4 +437,187 @@ it('creates a resource record and then its BelongsTo record, the parent carrying
     $member = CrMember::query()->where('name', 'Grace')->sole();
 
     expect($member->team?->name)->toBe('Compilers');
+});
+
+// The adversarial review of ADR-0104, each finding reproduced red first.
+
+it('lets a hidden container neither decide nor delete: the first VISIBLE one decides (v5 :83-85)', function (): void {
+    Schema::table('cr_profiles', function (Blueprint $table): void {
+        $table->string('nick')->nullable();
+    });
+
+    $form = fn (): Form => Form::make('/m')->schema([
+        Select::make('advanced')->options(['yes' => 'Yes', 'no' => 'No']),
+        Section::make('Bio')
+            ->relationship('profile', fn (?array $state): bool => filled($state['bio'] ?? null))
+            ->visible(fn (Get $get): bool => $get('advanced') === 'yes')
+            ->schema([TextInput::make('bio')]),
+        Section::make('Nick')->relationship('profile')->schema([TextInput::make('nick')]),
+    ]);
+
+    $member = CrMember::query()->create(['name' => 'Ada']);
+    $member->profile()->create(['bio' => 'Keep me']);
+
+    $form()->saveRelationships($member, ['advanced' => 'no', 'profile' => ['nick' => 'new']]);
+
+    expect(CrProfile::query()->sole()->only(['bio', 'nick']))->toBe(['bio' => 'Keep me', 'nick' => 'new']);
+
+    // The positive control: shown, the same first container's false condition
+    // deletes the member's own record, as v5's does.
+    $form()->saveRelationships($member, ['advanced' => 'yes', 'profile' => ['bio' => '', 'nick' => 'x']]);
+
+    expect(CrProfile::query()->count())->toBe(0);
+});
+
+it('writes only the fields its visible containers draw, whatever else the validated state carries', function (): void {
+    Schema::table('cr_teams', function (Blueprint $table): void {
+        $table->string('secret')->default('orig');
+        $table->string('slug')->default('orig');
+    });
+
+    $team = CrTeam::query()->create(['name' => 'Platform']);
+    $member = CrMember::query()->create(['name' => 'Ada', 'cr_team_id' => $team->getKey()]);
+
+    Form::make('/m')->schema([
+        Section::make('Team')->relationship('team')->schema([
+            TextInput::make('name'),
+            TextInput::make('slug')->hidden(),
+        ]),
+    ])->saveRelationships($member, ['team' => ['name' => 'Core', 'secret' => 'PWNED', 'slug' => 'forged']]);
+
+    expect($team->fresh()->only(['name', 'secret', 'slug']))->toBe(['name' => 'Core', 'secret' => 'orig', 'slug' => 'orig']);
+});
+
+it('resolves a relationship select inside the container against the related model, as v5 gives the child schema its model', function (): void {
+    Schema::table('cr_teams', function (Blueprint $table): void {
+        $table->foreignId('lead_id')->nullable();
+    });
+
+    CrMember::query()->create(['name' => 'Grace']);
+
+    $node = Form::make('/m')->schema([
+        Section::make('Team')->relationship('team')->schema([Select::make('lead_id')->relationship('lead', 'name')]),
+    ])->model(CrMember::class)->toNode();
+
+    expect(json_encode($node))->toContain('Grace');
+});
+
+it('names the fields in a relation Section\'s other slots under the relation too, in either order', function (): void {
+    $after = Section::make('Team')->relationship('team')->schema([TextInput::make('name')])->footer([TextInput::make('code')]);
+    $before = Section::make('Team')->footer([TextInput::make('code')])->schema([TextInput::make('name')])->relationship('team');
+
+    expect(crNames($after->toNode()))->toContain('team.code')->not->toContain('code')
+        ->and(crNames($before->toNode()))->toContain('team.code')->not->toContain('code');
+});
+
+it('leaves an action\'s modal fields inside the container to the action, which posts them to its own endpoint', function (): void {
+    $node = Section::make('Team')->relationship('team')->schema([
+        TextInput::make('name'),
+        Action::make('Flag')->action('/teams/flag')->schema([TextInput::make('reason')]),
+    ])->toNode();
+
+    expect(crNames($node))->toContain('team.name')->toContain('reason')->not->toContain('team.reason');
+});
+
+it('refuses a relation named after one of the model\'s own methods before anything calls it', function (): void {
+    $member = CrMember::query()->create(['name' => 'Ada']);
+
+    expect(fn () => Section::make('X')->relationship('delete'))->toThrow(LogicException::class, "relationship('delete') names a method every model has");
+
+    expect($member->fresh())->not->toBeNull();
+});
+
+// v5 nests an author's dotted name under the container's state path whatever it
+// starts with; the first shape read a name starting with the relation as one it
+// had already prefixed, whenever schema() came after relationship().
+it('names an author-dotted field the same whichever of relationship() and schema() came last', function (): void {
+    $schemaFirst = Section::make('Team')->schema([TextInput::make('team.x')])->relationship('team');
+    $relationFirst = Section::make('Team')->relationship('team')->schema([TextInput::make('team.x')]);
+    $renamed = Section::make('Team')->relationship('team')->schema([TextInput::make('team.x')])->relationship('crew');
+
+    expect(crNames($schemaFirst->toNode()))->toBe(['team.team.x'])
+        ->and(crNames($relationFirst->toNode()))->toBe(['team.team.x'])
+        ->and(crNames($renamed->toNode()))->toBe(['crew.team.x']);
+});
+
+class CrTeamResource extends Resource
+{
+    protected static ?string $model = CrTeam::class;
+
+    protected static ?string $slug = 'cr-teams';
+
+    protected static ?string $storeRequest = CrTeamMemberRequest::class;
+
+    protected static ?string $updateRequest = CrTeamMemberRequest::class;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('name')]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(CrTeam::query())->columns([TextColumn::make('name')]);
+    }
+}
+
+class CrTeamMemberRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /** @return array<string, mixed> */
+    public function rules(): array
+    {
+        return ['name' => ['required', 'string'], 'profile.bio' => ['nullable', 'string']];
+    }
+}
+
+class CrMembersRelationManager extends RelationManager
+{
+    protected static string $relationship = 'members';
+
+    protected static ?string $storeRequest = CrTeamMemberRequest::class;
+
+    protected static ?string $updateRequest = CrTeamMemberRequest::class;
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('name')]);
+    }
+
+    public function form(Form $form): Form
+    {
+        return $form->schema([
+            TextInput::make('name'),
+            Section::make('Profile')->relationship('profile')->schema([TextInput::make('bio')]),
+        ]);
+    }
+}
+
+// A relation manager's create and edit are v5's CreateAction and EditAction over
+// the manager's form(), and v5 saves that schema's relationships; the first
+// shape wrote them nowhere and prefilled none.
+it('creates, prefills and updates a relation container through a relation manager\'s form()', function (): void {
+    CrTeamResource::routes('cr-teams');
+    CrMembersRelationManager::routes(CrTeamResource::class);
+    $team = CrTeam::query()->create(['name' => 'Platform']);
+
+    $this->post("/cr-teams/{$team->getKey()}/members", ['name' => 'Olga', 'profile' => ['bio' => 'Hello']])->assertRedirect();
+
+    $member = CrMember::query()->where('name', 'Olga')->sole();
+
+    expect($member->cr_team_id)->toBe($team->getKey())
+        ->and(CrProfile::query()->where('cr_member_id', $member->getKey())->sole()->bio)->toBe('Hello');
+
+    $this->getJson("/cr-teams/{$team->getKey()}/members/{$member->getKey()}")
+        ->assertOk()
+        ->assertJsonFragment(['profile.bio' => 'Hello']);
+
+    $this->put("/cr-teams/{$team->getKey()}/members/{$member->getKey()}", ['name' => 'Olga R.', 'profile' => ['bio' => 'Renamed']])->assertRedirect();
+
+    expect($member->fresh()->name)->toBe('Olga R.')
+        ->and(CrProfile::query()->sole()->bio)->toBe('Renamed');
 });

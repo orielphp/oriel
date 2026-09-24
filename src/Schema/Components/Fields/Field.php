@@ -40,6 +40,9 @@ abstract class Field extends Component
     /** @var array<string, mixed> */
     private array $oldState = [];
 
+    /** The name before a relation container placed the field under its path. */
+    private ?string $authoredName = null;
+
     /**
      * The name is the essential argument and comes first, Filament-style
      * (TextInput::make('email')). It is the state path binding the form value,
@@ -63,6 +66,20 @@ abstract class Field extends Component
     public function name(string $name): static
     {
         return $this->prop('name', $name);
+    }
+
+    /**
+     * Places the field under a relation container's path (ADR-0104), always
+     * from the name its author gave it, so a second placement renames rather
+     * than stacks and an author's own dotted name is nested whatever it starts
+     * with, as v5's state path nests it.
+     */
+    public function nameUnder(string $prefix): static
+    {
+        $name = $this->propValue('name');
+        $this->authoredName ??= is_string($name) ? $name : '';
+
+        return $this->name($prefix.'.'.$this->authoredName);
     }
 
     public function helperText(string|Closure $helperText): static

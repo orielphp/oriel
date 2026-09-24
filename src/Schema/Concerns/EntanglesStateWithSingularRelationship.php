@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -48,21 +50,18 @@ trait EntanglesStateWithSingularRelationship
     private string|Closure|null $relatedModel = null;
 
     /**
-     * The prefix the fields inside carry now, so a second relationship() renames
-     * from the author's names rather than stacking prefixes. Derived from the
-     * names on every walk rather than held as references to the fields, because
-     * a container is deep-cloned (`Component::__clone()`) and references would
-     * point at the original's fields.
-     */
-    private ?string $prefixedAs = null;
-
-    /**
      * @param  class-string<Model>|Closure|null  $relatedModel  the class a MorphTo creates, since the relation alone cannot say
      */
     public function relationship(string $name, bool|Closure $condition = true, string|Closure|null $relatedModel = null): static
     {
         if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name) !== 1) {
             throw new InvalidArgumentException(sprintf("%s::relationship('%s') needs a plain relation method name.", class_basename(static::class), $name));
+        }
+
+        // Filling and saving CALL the method before they can see what it returns,
+        // so a name like delete would run on the parent first.
+        if (method_exists(Model::class, $name)) {
+            throw new LogicException(sprintf("%s::relationship('%s') names a method every model has, not a relation.", class_basename(static::class), $name));
         }
 
         $this->relationshipName = $name;
@@ -80,6 +79,21 @@ trait EntanglesStateWithSingularRelationship
     public function schema(array $components): static
     {
         parent::schema($components);
+
+        $this->nameFieldsUnderRelationship();
+
+        return $this;
+    }
+
+    /**
+     * A Section's footer, aside and afterHeader are its child schemas in v5 too,
+     * under the same state path.
+     *
+     * @param  array<Component>  $components
+     */
+    public function slot(string $name, array $components): static
+    {
+        parent::slot($name, $components);
 
         $this->nameFieldsUnderRelationship();
 
@@ -109,21 +123,42 @@ trait EntanglesStateWithSingularRelationship
      */
     public function fillFromRelationship(?Model $record): static
     {
-        if ($record === null) {
-            return $this;
-        }
+        $state = $this->stateFromRelationship($record);
 
-        $attributes = $record->attributesToArray();
-
-        foreach ($this->fieldsUnderRelationship($this->componentChildren()) as $field) {
-            $name = substr(self::fieldName($field), strlen((string) $this->relationshipName) + 1);
-
-            if (array_key_exists($name, $attributes) && $attributes[$name] !== null) {
-                $field->fillDefault($attributes[$name]);
+        foreach ($this->fieldsUnderRelationship($this->containedComponents()) as $field) {
+            if (array_key_exists(self::fieldName($field), $state)) {
+                $field->fillDefault($state[self::fieldName($field)]);
             }
         }
 
         return $this;
+    }
+
+    /**
+     * What the fill reads, by each field's full name: the shape a prefill read
+     * answers with (a relation manager's edit modal, ADR-0018 A2).
+     *
+     * @return array<string, mixed>
+     */
+    public function stateFromRelationship(?Model $record): array
+    {
+        if ($record === null) {
+            return [];
+        }
+
+        $attributes = $record->attributesToArray();
+        $prefix = strlen((string) $this->relationshipName) + 1;
+        $state = [];
+
+        foreach ($this->fieldsUnderRelationship($this->containedComponents()) as $field) {
+            $attribute = substr(self::fieldName($field), $prefix);
+
+            if (array_key_exists($attribute, $attributes) && $attributes[$attribute] !== null) {
+                $state[self::fieldName($field)] = $attributes[$attribute];
+            }
+        }
+
+        return $state;
     }
 
     /**
@@ -203,6 +238,51 @@ trait EntanglesStateWithSingularRelationship
     }
 
     /**
+     * v5 writes each container's own child state (`:123-127`), which holds only
+     * the fields it draws, so a validated key no field draws is never the
+     * record's, however loose the application's own rules for the relation.
+     *
+     * @return list<string>
+     */
+    public function savedFieldNames(): array
+    {
+        $prefix = strlen((string) $this->relationshipName) + 1;
+
+        return array_map(
+            static fn (Field $field): string => substr(self::fieldName($field), $prefix),
+            $this->fieldsUnderRelationship($this->containedComponents(), visibleOnly: true),
+        );
+    }
+
+    /**
+     * v5 gives the child schema the related record's model (`getChildSchema()`,
+     * `:217-229`), so a relationship select inside names a relation of the
+     * related model. A MorphTo that names no class cannot say which model that
+     * is, so its selects keep the form's.
+     *
+     * @param  class-string<Model>  $parent
+     * @return class-string<Model>
+     */
+    public function relatedModelFor(string $parent): string
+    {
+        $related = $this->evaluate($this->relatedModel);
+
+        if (is_string($related) && is_subclass_of($related, Model::class)) {
+            return $related;
+        }
+
+        $relation = $this->singularRelation(new $parent);
+
+        return $relation instanceof MorphTo ? $parent : $relation->getRelated()::class;
+    }
+
+    /** @return list<Component> */
+    private function containedComponents(): array
+    {
+        return [...$this->componentChildren(), ...$this->slotComponents()];
+    }
+
+    /**
      * @return HasOne<Model, Model>|MorphOne<Model, Model>|BelongsTo<Model, Model>
      */
     private function singularRelation(Model $parent): HasOne|MorphOne|BelongsTo
@@ -240,17 +320,9 @@ trait EntanglesStateWithSingularRelationship
             return;
         }
 
-        foreach ($this->fieldsUnderRelationship($this->componentChildren()) as $field) {
-            $name = self::fieldName($field);
-
-            if ($this->prefixedAs !== null && str_starts_with($name, $this->prefixedAs.'.')) {
-                $name = substr($name, strlen($this->prefixedAs) + 1);
-            }
-
-            $field->name($this->relationshipName.'.'.$name);
+        foreach ($this->fieldsUnderRelationship($this->containedComponents()) as $field) {
+            $field->nameUnder($this->relationshipName);
         }
-
-        $this->prefixedAs = $this->relationshipName;
     }
 
     /** A field the walk returns always has a string name. */
@@ -265,16 +337,21 @@ trait EntanglesStateWithSingularRelationship
      * Every field inside, however deep in layout. The walk refuses loudly what
      * cannot be one record's field: a container with a relationship of its own
      * inside this one, and a Repeater or a Builder, whose items are their own
-     * state with their own relation (ADR-0067). It does not descend into a field.
+     * state with their own relation (ADR-0067). It does not descend into a field,
+     * nor into an action, whose modal fields it posts to its own endpoint.
      *
      * @param  list<Component>  $components
      * @return list<Field>
      */
-    private function fieldsUnderRelationship(array $components): array
+    private function fieldsUnderRelationship(array $components, bool $visibleOnly = false): array
     {
         $fields = [];
 
         foreach ($components as $component) {
+            if ($component instanceof Action || $component instanceof ActionGroup || ($visibleOnly && ! $component->isVisible())) {
+                continue;
+            }
+
             if ($component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null) {
                 throw new LogicException(sprintf(
                     "A container with relationship('%s') sits inside one with relationship('%s'). A relation of the related record is not something the form's record can reach, so move it out.",
@@ -301,7 +378,7 @@ trait EntanglesStateWithSingularRelationship
 
             $component->resolveRelativeTo($this->relationshipName);
 
-            foreach ($this->fieldsUnderRelationship([...$component->componentChildren(), ...$component->slotComponents()]) as $field) {
+            foreach ($this->fieldsUnderRelationship([...$component->componentChildren(), ...$component->slotComponents()], $visibleOnly) as $field) {
                 $fields[] = $field;
             }
         }

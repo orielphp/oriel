@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use RuntimeException;
 
@@ -40,7 +41,12 @@ final class RelationManagerController
         /** @var array<string, mixed> $data */
         $data = $formRequest->validated();
 
-        $manager::handleRecordCreation($parent, $manager::mutateFormDataBeforeCreate($data));
+        // A container bound to a relation (ADR-0104) is saved after the child,
+        // through the child's relation, as v5's CreateAction saves its form's.
+        $form = self::form($manager);
+
+        $child = $manager::handleRecordCreation($parent, $manager::mutateFormDataBeforeCreate($form->withoutRelationships($data)));
+        $form->saveRelationships($child, $data);
         $manager::sendCreatedNotification();
 
         return $manager::redirectAfterMutation($resource, $parent);
@@ -60,7 +66,7 @@ final class RelationManagerController
         $parent = $manager::resolveParent($resource, $request);
 
         $record = $manager::resolveRecord($parent, $this->childKey($request));
-        $data = $record->attributesToArray();
+        $data = [...$record->attributesToArray(), ...self::form($manager)->relationshipState($record)];
 
         // The pivot's own attributes, merged FLAT (ADR-0047 D3), which is both
         // v5's shape and what an edit form's field names have to be for the
@@ -91,9 +97,10 @@ final class RelationManagerController
         /** @var FormRequest $formRequest */
         $formRequest = app($manager::getUpdateRequest());
 
-        /** @var array<string, mixed> $data */
-        $data = $formRequest->validated();
-        $data = $manager::mutateFormDataBeforeSave($data);
+        /** @var array<string, mixed> $validated */
+        $validated = $formRequest->validated();
+        $form = self::form($manager);
+        $data = $manager::mutateFormDataBeforeSave($form->withoutRelationships($validated));
 
         // The pivot half first, then the record's own (ADR-0047 D3). v5 splits
         // the same way inside EditAction; the split has to happen before the
@@ -109,7 +116,8 @@ final class RelationManagerController
             $data = Arr::except($data, $columns);
         }
 
-        $manager::handleRecordUpdate($record, $data);
+        $record = $manager::handleRecordUpdate($record, $data);
+        $form->saveRelationships($record, $validated);
         $manager::sendSavedNotification();
 
         return $manager::redirectAfterMutation($resource, $parent);
@@ -309,6 +317,18 @@ final class RelationManagerController
         $manager::sendBulkDeletedNotification(is_numeric($deleted) ? (int) $deleted : 0);
 
         return $manager::redirectAfterMutation($resource, $parent);
+    }
+
+    /**
+     * The manager's own form(), the schema v5's create and edit actions use. It
+     * is built only to save through (and read) its relation containers, so its
+     * url is never rendered.
+     *
+     * @param  class-string<RelationManager>  $manager
+     */
+    private static function form(string $manager): Form
+    {
+        return (new $manager)->form(Form::make('/'));
     }
 
     /**

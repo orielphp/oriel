@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Component;
@@ -152,34 +153,75 @@ final class Form extends Component
     }
 
     /**
+     * The relation containers' values for a record, by each field's full name,
+     * for a prefill read to merge beside the record's own attributes.
+     *
+     * @return array<string, mixed>
+     */
+    public function relationshipState(Model $parent): array
+    {
+        $state = [];
+
+        foreach ($this->relationshipContainers() as $container) {
+            $state = [...$state, ...$container->stateFromRelationship($container->getRelatedRecord($parent))];
+        }
+
+        return $state;
+    }
+
+    /**
      * Writes each relation's validated state to its record (ADR-0104), once per
-     * relation: the first container naming it decides, as v5's first-sibling rule
-     * does (`schemas/src/Components/Concerns/EntanglesStateWithSingularRelationship.php:108-110`,
-     * v5.8.4), and a later one naming it shares the state because its fields share
-     * the path. Call it after saving the parent, with the parent and what the
-     * request validated; a BelongsTo saves the parent again once it points at its
-     * record (v5's inverted write).
+     * relation: the first VISIBLE container naming it decides, as v5's
+     * first-sibling rule does after skipping hidden ones
+     * (`schemas/src/Components/Concerns/EntanglesStateWithSingularRelationship.php:83-85`
+     * and `:108-110`, v5.8.4), and a later one naming it shares the state
+     * because its fields share the path. Only the fields those containers draw
+     * are written (`:123-127`). Call it after saving the parent, with the parent
+     * and what the request validated; a BelongsTo saves the parent again once it
+     * points at its record (v5's inverted write).
      *
      * @param  array<string, mixed>  $validated
      */
     public function saveRelationships(Model $parent, array $validated): void
     {
-        $saved = [];
+        // What was shown is judged against what was validated, as a validation
+        // call judges it against what was posted. The form now holds the
+        // reader's values as its defaults, so it may not be rendered.
+        $this->consumedByValidation = true;
+        $this->pushState(FormState::make($validated));
 
-        foreach ($this->relationshipContainers() as $container) {
-            $name = (string) $container->getRelationshipName();
+        $sharing = [];
 
-            if (isset($saved[$name])) {
-                continue;
-            }
+        foreach ($this->relationshipContainers(visibleOnly: true) as $container) {
+            $sharing[(string) $container->getRelationshipName()][] = $container;
+        }
 
-            $saved[$name] = true;
+        foreach ($sharing as $name => $containers) {
+            $drawn = array_merge(...array_map(static fn (CanEntangleWithSingularRelationships $container): array => $container->savedFieldNames(), $containers));
 
             /** @var array<string, mixed>|null $state a relation's state is keyed by its fields' own names */
-            $state = is_array($validated[$name] ?? null) ? $validated[$name] : null;
+            $state = is_array($validated[$name] ?? null) ? self::onlyPaths($validated[$name], $drawn) : null;
 
-            $container->saveRelationship($parent, $state);
+            $containers[0]->saveRelationship($parent, $state);
         }
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $state
+     * @param  list<string>  $paths
+     * @return array<string, mixed>
+     */
+    private static function onlyPaths(array $state, array $paths): array
+    {
+        $picked = [];
+
+        foreach ($paths as $path) {
+            if (Arr::has($state, $path)) {
+                Arr::set($picked, $path, Arr::get($state, $path));
+            }
+        }
+
+        return $picked;
     }
 
     /**
@@ -218,12 +260,12 @@ final class Form extends Component
      *
      * @return list<CanEntangleWithSingularRelationships>
      */
-    private function relationshipContainers(): array
+    private function relationshipContainers(bool $visibleOnly = false): array
     {
         $found = [];
-        $walk = function (array $components) use (&$walk, &$found): void {
+        $walk = function (array $components) use (&$walk, &$found, $visibleOnly): void {
             foreach ($components as $component) {
-                if ($component instanceof Form) {
+                if ($component instanceof Form || ($visibleOnly && ! $component->isVisible())) {
                     continue;
                 }
 
@@ -253,11 +295,33 @@ final class Form extends Component
      */
     public function model(string $model): static
     {
-        foreach ($this->selectFieldsIn($this->componentChildren()) as $select) {
-            $select->resolveUsingModel($model);
-        }
+        $this->resolveSelectsUsing($this->componentChildren(), $model);
 
         return $this;
+    }
+
+    /**
+     * A relation container hands its own selects the related model, as v5 gives
+     * its child schema that model (ADR-0104).
+     *
+     * @param  list<Component>  $components
+     * @param  class-string<Model>  $model
+     */
+    private function resolveSelectsUsing(array $components, string $model): void
+    {
+        foreach ($components as $component) {
+            if ($component instanceof Select) {
+                $component->resolveUsingModel($model);
+
+                continue;
+            }
+
+            $inner = $component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null
+                ? $component->relatedModelFor($model)
+                : $model;
+
+            $this->resolveSelectsUsing([...$component->componentChildren(), ...$component->slotComponents()], $inner);
+        }
     }
 
     /**
