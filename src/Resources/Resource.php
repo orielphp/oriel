@@ -280,6 +280,7 @@ abstract class Resource
 
         Route::prefix($prefix ?? $slug)->group(static function () use ($slug, $index, $pages, $resource): void {
             Route::get('/', $index)->name("{$slug}.index")->defaults('resource', $resource);
+            Route::post('/'.Page::REACTIVE_SEGMENT, $index)->defaults('resource', $resource);
 
             // The generic options route (ADR-0031 D2): a read-only GET that
             // reconstructs the resource's schemas per request and serves an
@@ -296,10 +297,13 @@ abstract class Resource
             // advertised the endpoint anyway, so a reactive field on a resource
             // form 404'd on its first interaction.
             //
-            // Only create and edit get a twin, because they are the only generic
-            // pages that build a Form. That is deliberately narrow rather than
-            // blanket: the serialization guard makes any page that later grows a
-            // reactive form without a twin fail loudly instead of silently.
+            // EVERY page gets a twin since ADR-0102, where this said only create
+            // and edit did because only they build a Form. An action's modal
+            // re-evaluates through the same endpoint, and the list's row actions
+            // and the view page's header actions are exactly where modals live,
+            // so a reactive one there was wired to an endpoint nothing answered
+            // and the page refused to render (found by that record's refuter).
+            // The index twin is above, the view twin beside its GET below.
             if (isset($pages['create'])) {
                 Route::get('/create', $pages['create'])->name("{$slug}.create")->defaults('resource', $resource);
                 Route::post('/create/'.Page::REACTIVE_SEGMENT, $pages['create'])->defaults('resource', $resource);
@@ -338,6 +342,7 @@ abstract class Resource
             // /options/{field} would never be reached.
             if (isset($pages['view'])) {
                 Route::get('/{record}', $pages['view'])->name("{$slug}.view")->defaults('resource', $resource);
+                Route::post('/{record}/'.Page::REACTIVE_SEGMENT, $pages['view'])->defaults('resource', $resource);
             }
         });
     }

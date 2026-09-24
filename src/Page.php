@@ -102,6 +102,14 @@ abstract class Page
     public const string REACTIVE_ACTION = 'action';
 
     /**
+     * The payload member naming the region a modal's action sits in (ADR-0102),
+     * absent for an action in the page's own content. The request names its
+     * scope, so only that scope is built and a key need only be unique within
+     * one, as a deferred node's is.
+     */
+    public const string REACTIVE_REGION = 'region';
+
+    /**
      * The header the renderer names its loaded deferred nodes in (ADR-0099 D6):
      * the keys of every node it has loaded or is asking for, each URI-encoded,
      * joined by commas. Read on partial reloads only, and only here.
@@ -375,18 +383,21 @@ abstract class Page
 
     /**
      * The answer to a modal's re-evaluation (ADR-0102): the one action the
-     * payload names, found in the page's content or in one of its regions,
-     * re-serialized against the modal's posted state.
+     * payload names, in the scope it names (the page's content, or one declared
+     * region), re-serialized against the modal's posted state.
+     *
+     * ONLY THAT SCOPE IS BUILT. The first shape searched every scope so it could
+     * refuse a key two of them shared, which ran every region factory, deferred
+     * ones included, on every keystroke in any modal, and let such a page render
+     * and then fail as the reader typed (both found by the refuter). The renderer
+     * knows which region the action was opened from and says so, which makes the
+     * address the scope plus the key and leaves nothing to arbitrate.
      *
      * Only an action the reader can SEE answers, the action and every component
      * it sits inside asked in turn, exactly as a render would ask them. Naming a
      * hidden action's key is otherwise a way to read a schema the page would never
-     * have drawn. A key no visible action carries answers null, and the renderer
-     * keeps the modal as it was.
-     *
-     * The content is searched first and the regions only when it holds no match,
-     * in declared order, and a key found in two scopes is refused rather than
-     * answered from whichever came first.
+     * have drawn. A key no visible action carries, or a region the page does not
+     * declare, answers null, and the renderer keeps the modal as it was.
      *
      * @return array<string, mixed>|null
      */
@@ -394,58 +405,35 @@ abstract class Page
     {
         $payload = $this->requestInstance?->input(self::REACTIVE_KEY);
         $key = is_array($payload) ? ($payload[self::REACTIVE_ACTION] ?? null) : null;
+        $region = is_array($payload) ? ($payload[self::REACTIVE_REGION] ?? null) : null;
 
         if (! is_string($key) || $key === '') {
             return null;
         }
 
-        $matches = [];
-
-        foreach ($this->reactiveScopes() as $components) {
-            $this->prepareReactiveForms($components);
-
-            foreach ($this->reactiveModalActions($components) as [$action, $ancestors]) {
-                if ($action->reactiveScopeKey() === $key) {
-                    $matches[] = [$action, $ancestors];
-                }
-            }
-        }
-
-        if (count($matches) > 1) {
-            throw new LogicException(sprintf(
-                'Two actions whose modals re-evaluate share the key "%s" across the page\'s content and its regions, so a re-evaluation naming it could answer either. Give each its own key.',
-                $key,
-            ));
-        }
-
-        if ($matches === []) {
+        if ($region !== null && (! is_string($region) || ! array_key_exists($region, $this->regions()))) {
             return null;
         }
 
-        [$action, $ancestors] = $matches[0];
+        $components = $region === null ? $this->content() : $this->regionComponents($region);
 
-        foreach ([...$ancestors, $action] as $component) {
-            if (! $component->isVisible()) {
-                return null;
+        $this->prepareReactiveForms($components);
+
+        foreach ($this->reactiveModalActions($components) as [$action, $ancestors]) {
+            if ($action->reactiveScopeKey() !== $key) {
+                continue;
             }
+
+            foreach ([...$ancestors, $action] as $component) {
+                if (! $component->isVisible()) {
+                    return null;
+                }
+            }
+
+            return $action->toNode();
         }
 
-        return $action->toNode();
-    }
-
-    /**
-     * The page's content, then each region's components, built lazily, so a
-     * region's factory runs only when the content held no answer.
-     *
-     * @return iterable<array<Component>>
-     */
-    private function reactiveScopes(): iterable
-    {
-        yield $this->content();
-
-        foreach (array_keys($this->regions()) as $name) {
-            yield $this->regionComponents($name);
-        }
+        return null;
     }
 
     /**
