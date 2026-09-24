@@ -89,6 +89,8 @@ trait HasRecordNavigation
             return $this->orderedRecordKeys();
         }
 
+        $this->refuseNavigatingDataSource();
+
         $query = $this->orderedFilteredQuery($request);
 
         if ($query === null) {
@@ -117,6 +119,8 @@ trait HasRecordNavigation
      */
     public function recordNeighbours(Request $request, string $key): ?array
     {
+        $this->refuseNavigatingDataSource();
+
         $window = $this->records === null ? $this->neighbourWindow($request) : null;
 
         if ($window !== null) {
@@ -362,5 +366,17 @@ trait HasRecordNavigation
             'Record-to-record navigation needs a TOTAL order and this table\'s order does not reach "%s", so two tying rows would have no defined neighbour. Leave defaultKeySort() on, or name the row key in defaultSort().',
             $rowKey,
         ));
+    }
+
+    /**
+     * A records() closure returns one page (ADR-0100 D3), so no call can see the
+     * whole ordered set a neighbour is drawn from; answering from the page alone
+     * would hand the last row on it no next record while one exists.
+     */
+    private function refuseNavigatingDataSource(): void
+    {
+        if ($this->dataSource !== null) {
+            throw new LogicException('This table is fed by a records() closure, which returns one page, so record-to-record navigation has no ordered set to draw a neighbour from. Navigate a query() table, or resolve neighbours from your own source.');
+        }
     }
 }

@@ -218,6 +218,12 @@ trait CanPaginateRecords
             ));
         }
 
+        // A records() closure pages itself, and what it returns is held to the
+        // mode once it has run (ADR-0100 D3), since only then is it known.
+        if ($this->dataSource !== null) {
+            return;
+        }
+
         if ($mode === PaginationMode::Cursor && ($key = $this->firstOrderACursorCannotCarry()) !== null) {
             throw new LogicException(sprintf(
                 'This table pages by cursor and can order by [%s], which is not a plain column on the table: a relation or JSON path orders by a subquery or an expression, and Laravel\'s cursor can only carry plain columns. Page this table in simple mode, or order it by a column.',
