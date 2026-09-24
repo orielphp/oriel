@@ -173,6 +173,7 @@ final class Table extends Component implements DefersLoading
         $this->guardStriping();
         $this->guardRecordActionsPosition();
         $this->assertGroupsOnlyRendersSomething();
+        $this->assertDefaultPageOptionIsOffered();
 
         // Refused rather than silently answered no. hasReorderableColumns()
         // already reports false in columns-layout mode, but an author who wrote
@@ -1276,7 +1277,7 @@ final class Table extends Component implements DefersLoading
         if ($this->isPaginated()) {
             $pagination = [
                 'page' => 1,
-                'perPage' => $this->defaultPaginationPageOption,
+                'perPage' => $this->getDefaultPaginationPageOption(),
                 'total' => count($records),
                 'lastPage' => 1,
                 'pageOptions' => $this->paginationPageOptions,
@@ -1959,12 +1960,12 @@ final class Table extends Component implements DefersLoading
         if ($raw === self::ALL_PAGES) {
             return in_array(self::ALL_PAGES, $this->paginationPageOptions, true)
                 ? self::ALL_PAGES
-                : $this->defaultPaginationPageOption;
+                : $this->getDefaultPaginationPageOption();
         }
 
         $requested = is_scalar($raw) ? (int) $raw : 0;
 
-        return in_array($requested, $this->paginationPageOptions, true) ? $requested : $this->defaultPaginationPageOption;
+        return in_array($requested, $this->paginationPageOptions, true) ? $requested : $this->getDefaultPaginationPageOption();
     }
 
     /**

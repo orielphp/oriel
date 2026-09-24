@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
 use Closure;
+use InvalidArgumentException;
 
 /**
  * The page-size configuration and the request clamp (ADR-0011 D3): a per_page
@@ -41,8 +42,8 @@ trait CanPaginateRecords
     /** @var list<int|'all'> */
     private array $paginationPageOptions = [10, 25, 50];
 
-    /** @var int|'all' */
-    private int|string $defaultPaginationPageOption = 10;
+    /** @var int|'all'|null */
+    private int|string|null $defaultPaginationPageOption = null;
 
     private bool|Closure $hasExtremePaginationLinks = false;
 
@@ -131,6 +132,43 @@ trait CanPaginateRecords
         $this->defaultPaginationPageOption = $option === self::ALL_PAGES ? self::ALL_PAGES : (int) $option;
 
         return $this;
+    }
+
+    /**
+     * v5's derivation for an unset default (ADR-0100 D2): ten when the options
+     * offer it, else the first option (`Table/Concerns/CanPaginateRecords.php:107-121`,
+     * v5.8.4). A hard-coded ten painted a blank per-page select on any table
+     * whose options left it out.
+     *
+     * @return int|'all'
+     */
+    public function getDefaultPaginationPageOption(): int|string
+    {
+        if ($this->defaultPaginationPageOption !== null) {
+            return $this->defaultPaginationPageOption;
+        }
+
+        return in_array(10, $this->paginationPageOptions, true) ? 10 : ($this->paginationPageOptions[0] ?? 10);
+    }
+
+    /**
+     * An EXPLICIT default the options do not offer is refused, where v5 falls
+     * back to the first option in silence (ADR-0100 D2, the ADR-0084 guard
+     * precedent). Only where a select is drawn: with pagination off it is inert.
+     */
+    private function assertDefaultPageOptionIsOffered(): void
+    {
+        $default = $this->defaultPaginationPageOption;
+
+        if ($default === null || ! $this->isPaginated() || in_array($default, $this->paginationPageOptions, true)) {
+            return;
+        }
+
+        throw new InvalidArgumentException(sprintf(
+            'The table calls defaultPaginationPageOption(%s), but paginationPageOptions() offers [%s]: the per-page select would show no choice. Add the size to the options or drop the default.',
+            var_export($default, true),
+            implode(', ', array_map(static fn (int|string $option): string => var_export($option, true), $this->paginationPageOptions)),
+        ));
     }
 
     // THE PAGE AND PAGE-SIZE CLAMPS ARE NOT HERE. `resolvePage()`,
