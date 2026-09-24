@@ -255,7 +255,7 @@ Values are posted, never rules. Nothing about a condition reaches the browser, s
 
 The values a form posts belong to that form. The page hands them to the form that sent them and to no other, so a second form on the same page keeps every field its own reader revealed while the first one reacts. The form is named by its `key()`, or by its action when it has none, so two reactive forms on one page that post to the same action need a key on one of them. The page refuses the pair otherwise, naming the action they share.
 
-A request the form did not send, such as a sort on a table beside it, a poll, or a deferred section arriving elsewhere on the page, rebuilds the page from each form's first values rather than from what its reader has entered. A form therefore keeps drawing what its reader sees. When the rebuild changed nothing in the form, that is all that happens; when it did change the form and the reader holds other values, the form asks for itself once and draws the answer, without ever leaving a revealed field off the page in between.
+A request the form did not send, such as a sort on a table beside it, a poll, or a deferred section arriving elsewhere on the page, rebuilds the page from each form's first values rather than from what its reader has entered. A form whose reader has changed nothing takes the rebuilt form as it is. A form whose reader holds other values keeps drawing what the reader sees and asks for itself once, so whatever the server now draws for those values arrives, and a field the reader revealed never leaves the page in between. That is one extra request per rebuild for each such form.
 
 ## When a form cannot react
 
