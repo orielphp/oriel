@@ -216,9 +216,44 @@ Hand-wiring an envelope yourself stays supported, but a `Region` cannot go in on
 
 Design rationale: [ADR-0039 Per-region partial reloads](adr/0039-per-region-partial-reloads.md).
 
+## Composing a page header
+
+A page has no header region of its own, and that is decided rather than missing ([ADR-0100](adr/0100-the-page-header-doctrine-sitting.md)): Filament's heading, subheading, header actions and header and footer widgets are ordinary components at the top and bottom of `content()`. Filament draws the heading and its subheading as one group with the actions beside it, stacked on a narrow screen and in a row from `sm` upward, and this is that shape:
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Components\Text;
+
+Flex::make([
+    Stack::make()->schema([
+        Heading::make('Projects')->level(1),
+        Text::make('Everything your team is working on.')->color('gray'),
+    ]),
+    Action::make('New project')->url('/projects/create'),
+])->from('sm')->align('between')->verticalAlignment('center')
+```
+
+Header widgets are a `Grid` placed before the body, and footer widgets one placed after it, each with its own column count and its own `visible()`:
+
+```php
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Stat;
+
+Grid::make(3)->schema([
+    Stat::make('Open', 12),
+    Stat::make('In review', 4),
+    Stat::make('Shipped this week', 9),
+])
+```
+
+A band like this re-renders with the page when a table in `content()` changes its state. To keep it apart from those re-renders, put the widgets (not the table) in a [region](#regions-reloading-one-part-of-a-page), which reloads on its own.
+
 ## What a page is not yet
 
-A page removes the render boilerplate and nothing more. It does not yet provide navigation, menus, panels, breadcrumbs beyond a raw extra prop, or page level header actions. Each of those is its own future addition, and until one lands you compose it in your own layout or reach for a hand wired controller (see [Rendering schemas](03-rendering-schemas.md)), which stays a fully supported path.
+A page removes the render boilerplate and nothing more. It does not provide navigation, menus, panels or breadcrumbs beyond a raw extra prop, and those stay with your own layout: they are application shell, which Oriel does not draw ([ADR-0052](adr/0052-global-search-and-the-registry.md)). Where you need a page Oriel does not model, reach for a hand wired controller (see [Rendering schemas](03-rendering-schemas.md)), which stays a fully supported path.
 
 When the screens you are wiring are a model's List, Create, and Edit, reach for a [Resource](16-resources.md) instead of three hand built pages: a Resource is pages, composed, and it closes the record binding gap a bare page has (a page's `__invoke(Request)` leaves no room for a bound model, so a Resource's edit page resolves its record from the route parameter for you).
 
