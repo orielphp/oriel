@@ -3075,16 +3075,20 @@ function structuredEntriesInfolist(): Component
 
 /**
  * ADR-0036 E4: the view page envelope as the shipped ViewRecord composes it,
- * heading then Edit action then infolist, with an entry carrying a columnSpan
- * inside a Grid to pin the E1 claim that an entry is an ordinary Component and
- * needs no layout plumbing of its own.
+ * the header row then the infolist, with an entry carrying a columnSpan inside
+ * a Grid to pin the E1 claim that an entry is an ordinary Component and needs
+ * no layout plumbing of its own. ADR-0100 D1 moved the Edit action beside the
+ * heading, v5's header row, and reconciled this fixture with the page's real
+ * output, which had carried a Flex where the fixture showed a bare action.
  */
 function viewRecordPage(): Envelope
 {
     return Envelope::make(
         Stack::make()->gap(6)->schema([
-            Heading::make('View project')->level(1),
-            Action::make('Edit')->url('/projects/1/edit'),
+            Flex::make([
+                Heading::make('View project')->level(1),
+                Flex::make([Action::make('Edit')->url('/projects/1/edit')])->grow(false),
+            ])->from('sm'),
             Infolist::make()
                 ->record(['name' => 'Wire protocol v2', 'status' => 'Active'])
                 ->schema([

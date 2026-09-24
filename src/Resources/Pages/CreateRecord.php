@@ -13,7 +13,6 @@ use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Form;
-use Oriel\Oriel\Schema\Components\Heading;
 
 /**
  * ADR-0029 R3: the resource create page and its store handler. The form the
@@ -29,6 +28,7 @@ use Oriel\Oriel\Schema\Components\Heading;
  */
 class CreateRecord extends Page
 {
+    use InteractsWithHeader;
     use InteractsWithResource;
 
     /**
@@ -46,10 +46,7 @@ class CreateRecord extends Page
         // Model context and async option URLs (ADR-0031 D6, D2).
         $resource::prepareForm($form);
 
-        return [
-            Heading::make($this->getTitle())->level(1),
-            $form,
-        ];
+        return $this->withHeader([$form]);
     }
 
     public function store(Request $request): RedirectResponse

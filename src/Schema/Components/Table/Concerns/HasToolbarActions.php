@@ -24,8 +24,6 @@ trait HasToolbarActions
     /** @var list<Action|ActionGroup> */
     private array $toolbarActions = [];
 
-    private bool $toolbarActionsWereSet = false;
-
     /**
      * @param  array<Action|ActionGroup>  $actions
      */
@@ -37,22 +35,8 @@ trait HasToolbarActions
         }
 
         $this->toolbarActions = array_values($actions);
-        $this->toolbarActionsWereSet = true;
 
         return $this;
-    }
-
-    /**
-     * Applies only when toolbarActions() was never called (ADR-0029 R5): the
-     * resource List page appends its Create action through this, and an
-     * author suppresses that default by declaring any toolbar actions,
-     * including an explicit empty array.
-     *
-     * @param  array<Action|ActionGroup>  $actions
-     */
-    public function defaultToolbarActions(array $actions): static
-    {
-        return $this->toolbarActionsWereSet ? $this : $this->toolbarActions($actions);
     }
 
     /**

@@ -266,6 +266,8 @@ it('guards a missing $model and missing FormRequest classes', function () {
 
 // ADR-0036 E4 (BREAKING against ADR-0029 R5): rows link to the VIEW page now
 // that resources register one, matching v5's literal ['view', 'edit'] chain.
+// ADR-0100 D1 (BREAKING against R5 again): the Create action left the table
+// toolbar for the page header, beside the heading.
 it('serves the list page with the derived title, the auto record url, and the default create action', function () {
     $project = ResourceTestProject::create(['name' => 'Alpha']);
 
@@ -275,11 +277,13 @@ it('serves the list page with the derived title, the auto record url, and the de
 
     $schema = $page['props']['envelope']['schema'];
     $table = resourceFindNode($schema, 'table');
+    $create = resourceFindNode($schema['children'][0], 'action');
 
     expect(resourceFindNode($schema, 'heading')['props']['content'])->toBe('Resource Test Projects')
         ->and($table['props']['rows'][0]['_url'])->toBe("/test-projects/{$project->id}")
-        ->and($table['props']['toolbarActions'][0]['props']['label'])->toBe('New resource test project')
-        ->and($table['props']['toolbarActions'][0]['props']['url'])->toBe('/test-projects/create');
+        ->and($create['props']['label'])->toBe('New resource test project')
+        ->and($create['props']['url'])->toBe('/test-projects/create')
+        ->and($table['props'])->not->toHaveKey('toolbarActions');
 });
 
 it('serves the create page with a pre-configured form and evaluating closure defaults', function () {
@@ -453,7 +457,6 @@ it('lets an author suppress the list defaults explicitly', function () {
         ->toolbarActions([]);
 
     $table->defaultRecordUrl('/nope/{key}');
-    $table->defaultToolbarActions([]);
 
     ResourceTestProject::create(['name' => 'Alpha']);
 

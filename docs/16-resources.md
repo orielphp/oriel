@@ -120,7 +120,9 @@ class Project extends Model
 
 ## List page defaults
 
-The list page serves your `table()` as is, with two suppressible defaults. When you never call `recordUrl()`, rows link to each record's **view** page, falling back to the edit page when the resource registers no view page (suppress either with an explicit `->recordUrl(null)`). When the table declares no toolbar actions at all, a Create action labelled `New {label}` linking to the create page is appended (declaring any toolbar actions, including an explicit empty array, suppresses it). The auto record URL applies to the Eloquent `query()` path; a table on the array `records()` path sets its own.
+The list page serves your `table()` as is, with two defaults. When you never call `recordUrl()`, rows link to each record's **view** page, falling back to the edit page when the resource registers no view page (suppress either with an explicit `->recordUrl(null)`). The auto record URL applies to the Eloquent `query()` path; a table on the array `records()` path sets its own. And when the resource registers a create page, a Create action labelled `New {label}` sits in the [page header](#the-page-header-and-widgets), beside the heading, which is where Filament's generated list page puts it. Override `getHeaderActions()` to replace or remove it; the table's own `toolbarActions()` no longer touch it.
+
+This moved in ADR-0100. Before it, the Create action was appended to the table toolbar, and declaring any toolbar action suppressed it. A resource that restated `New {label}` in its own toolbar to keep the button now shows it twice, so drop the restatement.
 
 A Delete row action is deliberately not automatic. When you want one, it is the existing action machinery against the destroy route:
 
@@ -150,7 +152,7 @@ Infolist::make()->record(['name' => 'Alpha', 'status' => 'active'])->schema([
 
 In a resource that is an `infolist(Infolist $infolist): Infolist` method, and the view page renders whatever it returns. The method is **optional**: a resource that never overrides it renders an empty container rather than failing, which is what keeps an index only resource legal.
 
-The view page lives at the bare `/{record}` path and is named `{slug}.view`. It renders the title, an Edit action when the resource registers an edit page, and the infolist.
+The view page lives at the bare `/{record}` path and is named `{slug}.view`. It renders the title with an Edit action beside it when the resource registers an edit page, then the infolist.
 
 See [Infolists](17-infolists.md) for the entry vocabulary.
 
@@ -250,6 +252,51 @@ They are the ordered members of the same family as `filteredQuery()` and `matchi
 A `records()` table works too, and trivially: that source never consults the request, so its set is the whole array in the order you handed it over.
 
 Filament v5 has no equivalent. Its `EditRecord` and `ViewRecord` resolve one record by key and never see the table, so a prev/next there would have nothing to derive a set from. See [ADR-0075](adr/0075-record-to-record-navigation.md).
+
+## The page header and widgets
+
+The four pages draw Filament's header row: the heading, an optional subheading under it, and the header actions beside them, stacked on a narrow screen and in a row from `sm` upward. Around the body sit two widget bands, one after the header and one after the body. Each is a hook under Filament's name, so a subclass changes one position without splicing `content()`:
+
+```php
+use App\Models\Project;
+use App\Resources\ProjectResource;
+use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Schema\Components\Stat;
+
+class ListProjects extends ListRecords
+{
+    protected ?string $subheading = 'Every project, its owner and its budget.';
+
+    protected function getHeaderWidgets(): array
+    {
+        $inView = ProjectResource::getTable()->filteredQuery($this->request()) ?? Project::query();
+
+        return [
+            Stat::make('Projects in view', fn (): int => (clone $inView)->count()),
+            Stat::make('Active in view', fn (): int => (clone $inView)->where('status', 'active')->count()),
+        ];
+    }
+
+    public function getHeaderWidgetsColumns(): int|array
+    {
+        return 3;
+    }
+}
+```
+
+| Hook | Default |
+| --- | --- |
+| `getHeading()`, or `protected ?string $heading` | the page title |
+| `getSubheading()`, or `protected ?string $subheading` | none |
+| `getHeaderActions()` | Create on the list page, Edit on the view page, none on the create and edit pages |
+| `getHeaderWidgets()` and `getHeaderWidgetsColumns()` | none, 2 columns |
+| `getFooterWidgets()` and `getFooterWidgetsColumns()` | none, 2 columns |
+
+The widgets are ordinary components in a `Grid`, so a `Stat`, a `Chart` or anything else composes there, and an empty band is not drawn. The view and edit pages answer `getRecord()`, which is how a widget reaches the record. The heading is separate from the browser title: overriding `$heading` changes the `h1` and leaves the `<title>` alone.
+
+A widget over the list table's rows reads the table directly, as above, because the table and the widget are built in the same request. Filament needs a bridge between two components for this (`InteractsWithPageTable`) and Oriel does not. One case refuses: on a table that declares `checkIfRecordIsSelectableUsing()`, `filteredQuery()` throws rather than answer, because it also serves bulk actions and a predicate written in PHP cannot ride a query. Count over the table's `query()` yourself there.
+
+A page that overrides `content()` and splices `parent::content()` still can: the header row is always the first element, followed by the header widget band when there is one.
 
 ## Labels and titles
 

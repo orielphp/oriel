@@ -1,0 +1,388 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Schema;
+use Oriel\Oriel\Resources\Pages\CreateRecord;
+use Oriel\Oriel\Resources\Pages\EditRecord;
+use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Resources\Pages\ViewRecord;
+use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Infolist;
+use Oriel\Oriel\Schema\Components\Stat;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+/**
+ * ADR-0100 D1: the page header and widget hooks on the four generic resource
+ * pages, under v5's names, composed from shipped nodes inside content().
+ */
+class HeaderTestItem extends Model
+{
+    protected $table = 'header_test_items';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+class HeaderTestRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /** @return array<string, mixed> */
+    public function rules(): array
+    {
+        return ['name' => ['required']];
+    }
+}
+
+class HeaderTestItemResource extends Resource
+{
+    protected static ?string $model = HeaderTestItem::class;
+
+    protected static ?string $storeRequest = HeaderTestRequest::class;
+
+    protected static ?string $updateRequest = HeaderTestRequest::class;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('name')]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(HeaderTestItem::query())->columns([TextColumn::make('name')]);
+    }
+
+    public static function infolist(Infolist $infolist): Infolist
+    {
+        return $infolist->schema([TextEntry::make('name')]);
+    }
+}
+
+/** Declares its own toolbar, which under ADR-0029 R5 used to suppress Create. */
+class HeaderTestToolbarResource extends Resource
+{
+    protected static ?string $model = HeaderTestItem::class;
+
+    protected static ?string $slug = 'toolbar-items';
+
+    protected static ?string $storeRequest = HeaderTestRequest::class;
+
+    protected static ?string $updateRequest = HeaderTestRequest::class;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('name')]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->query(HeaderTestItem::query())
+            ->columns([TextColumn::make('name')])
+            ->toolbarActions([Action::make('Export')->url('/export')]);
+    }
+}
+
+class HeaderTestNoActionsList extends ListRecords
+{
+    protected function getHeaderActions(): array
+    {
+        return [];
+    }
+}
+
+class HeaderTestDressedList extends ListRecords
+{
+    protected ?string $heading = 'All the items';
+
+    protected ?string $subheading = 'Everything on record.';
+
+    /** @return array<Component> */
+    protected function getHeaderWidgets(): array
+    {
+        return [Stat::make('Items', 3)];
+    }
+
+    public function getHeaderWidgetsColumns(): int|array
+    {
+        return 3;
+    }
+
+    /** @return array<Component> */
+    protected function getFooterWidgets(): array
+    {
+        return [Stat::make('Archived', 1), Stat::make('Drafts', 2)];
+    }
+}
+
+class HeaderTestRecordView extends ViewRecord
+{
+    /** @return array<Component> */
+    protected function getHeaderWidgets(): array
+    {
+        return [Stat::make('Name', (string) $this->getRecord()->getAttribute('name'))];
+    }
+}
+
+class HeaderTestEditWithActions extends EditRecord
+{
+    protected function getHeaderActions(): array
+    {
+        return [Action::make('Preview')->url('/preview')];
+    }
+}
+
+class HeaderTestDressedResource extends Resource
+{
+    protected static ?string $model = HeaderTestItem::class;
+
+    protected static ?string $slug = 'dressed-items';
+
+    protected static ?string $storeRequest = HeaderTestRequest::class;
+
+    protected static ?string $updateRequest = HeaderTestRequest::class;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('name')]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(HeaderTestItem::query())->columns([TextColumn::make('name')]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => HeaderTestDressedList::class,
+            'create' => CreateRecord::class,
+            'view' => HeaderTestRecordView::class,
+            'edit' => HeaderTestEditWithActions::class,
+        ];
+    }
+}
+
+class HeaderTestBareResource extends Resource
+{
+    protected static ?string $model = HeaderTestItem::class;
+
+    protected static ?string $slug = 'bare-items';
+
+    protected static ?string $storeRequest = HeaderTestRequest::class;
+
+    protected static ?string $updateRequest = HeaderTestRequest::class;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('name')]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(HeaderTestItem::query())->columns([TextColumn::make('name')]);
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => HeaderTestNoActionsList::class, 'create' => CreateRecord::class];
+    }
+}
+
+class HeaderTestIndexOnlyResource extends Resource
+{
+    protected static ?string $model = HeaderTestItem::class;
+
+    protected static ?string $slug = 'index-only-items';
+
+    public static function form(Form $form): Form
+    {
+        return $form;
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(HeaderTestItem::query())->columns([TextColumn::make('name')]);
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ListRecords::class];
+    }
+}
+
+beforeEach(function () {
+    Schema::create('header_test_items', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+
+    HeaderTestItemResource::routes();
+    HeaderTestToolbarResource::routes();
+    HeaderTestDressedResource::routes();
+    HeaderTestBareResource::routes();
+    HeaderTestIndexOnlyResource::routes();
+});
+
+afterEach(function () {
+    Schema::dropIfExists('header_test_items');
+});
+
+/** @return list<array<string, mixed>> The page's top-level children. */
+function headerPageChildren(string $url): array
+{
+    $response = test()->get($url, ['X-Inertia' => 'true']);
+    $response->assertOk();
+
+    return json_decode($response->getContent(), associative: true, flags: JSON_THROW_ON_ERROR)['props']['envelope']['schema']['children'];
+}
+
+/**
+ * v5's header row (`panels/resources/css/components/header.css:2`): the title
+ * group and the actions beside it, stacked below `sm` and a row from it.
+ *
+ * @param  array<string, mixed>  $header
+ * @return array<string, mixed> The actions group.
+ */
+function headerActionsGroup(array $header): array
+{
+    expect($header['type'])->toBe('flex')
+        ->and($header['props'])->toBe(['from' => 'sm'])
+        ->and($header['children'])->toHaveCount(2);
+
+    $actions = $header['children'][1];
+
+    expect($actions['type'])->toBe('flex')
+        ->and($actions['props'])->toBe(['grow' => false]);
+
+    return $actions;
+}
+
+it('draws the list page Create action beside the heading, not on the table toolbar', function () {
+    [$header, $table] = headerPageChildren('/header-test-items');
+
+    $actions = headerActionsGroup($header);
+
+    expect($header['children'][0])->toBe(['type' => 'heading', 'props' => ['content' => 'Header Test Items', 'level' => 1]])
+        ->and($actions['children'])->toHaveCount(1)
+        ->and($actions['children'][0]['props'])->toBe(['label' => 'New header test item', 'url' => '/header-test-items/create'])
+        ->and($table['type'])->toBe('table')
+        ->and($table['props'])->not->toHaveKey('toolbarActions');
+});
+
+it('keeps the header Create when the table declares its own toolbar actions', function () {
+    [$header, $table] = headerPageChildren('/toolbar-items');
+
+    expect(headerActionsGroup($header)['children'][0]['props']['url'])->toBe('/toolbar-items/create')
+        ->and(array_column(array_column($table['props']['toolbarActions'], 'props'), 'label'))->toBe(['Export']);
+});
+
+it('draws a bare heading when getHeaderActions() returns nothing', function () {
+    [$header, $table] = headerPageChildren('/bare-items');
+
+    expect($header)->toBe(['type' => 'heading', 'props' => ['content' => 'Header Test Items', 'level' => 1]])
+        ->and($table['type'])->toBe('table')
+        ->and($table['props'])->not->toHaveKey('toolbarActions');
+});
+
+it('offers no Create on a resource without a create page', function () {
+    [$header] = headerPageChildren('/index-only-items');
+
+    expect($header)->toBe(['type' => 'heading', 'props' => ['content' => 'Header Test Items', 'level' => 1]]);
+});
+
+it('draws the view page Edit action beside the heading', function () {
+    $item = HeaderTestItem::create(['name' => 'Ada']);
+
+    $children = headerPageChildren("/header-test-items/{$item->id}");
+
+    expect($children)->toHaveCount(2)
+        ->and(headerActionsGroup($children[0])['children'][0]['props'])->toBe(['label' => 'Edit', 'url' => "/header-test-items/{$item->id}/edit"])
+        ->and($children[1]['type'])->toBe('infolist');
+});
+
+it('keeps the create and edit headers a bare heading, the form second', function () {
+    $item = HeaderTestItem::create(['name' => 'Ada']);
+
+    foreach (['/header-test-items/create' => 'Create header test item', "/header-test-items/{$item->id}/edit" => 'Edit header test item'] as $url => $title) {
+        $children = headerPageChildren($url);
+
+        expect($children)->toHaveCount(2)
+            ->and($children[0])->toBe(['type' => 'heading', 'props' => ['content' => $title, 'level' => 1]])
+            ->and($children[1]['type'])->toBe('form');
+    }
+});
+
+it('draws an edit page header action the author declares', function () {
+    $item = HeaderTestItem::create(['name' => 'Ada']);
+
+    [$header, $form] = headerPageChildren("/dressed-items/{$item->id}/edit");
+
+    expect(headerActionsGroup($header)['children'][0]['props'])->toBe(['label' => 'Preview', 'url' => '/preview'])
+        ->and($form['type'])->toBe('form');
+});
+
+it('groups the subheading under the heading and places the widget bands around the body', function () {
+    $children = headerPageChildren('/dressed-items');
+
+    expect(array_column($children, 'type'))->toBe(['flex', 'grid', 'table', 'grid']);
+
+    $title = $children[0]['children'][0];
+
+    expect($title)->toBe([
+        'type' => 'stack',
+        'props' => ['gap' => 2],
+        'children' => [
+            ['type' => 'heading', 'props' => ['content' => 'All the items', 'level' => 1]],
+            ['type' => 'text', 'props' => ['content' => 'Everything on record.', 'color' => 'gray', 'size' => 'lg']],
+        ],
+    ])
+        ->and(headerActionsGroup($children[0])['children'][0]['props']['url'])->toBe('/dressed-items/create')
+        ->and($children[1]['props']['columns'])->toBe(3)
+        ->and(array_column(array_column($children[1]['children'], 'props'), 'label'))->toBe(['Items'])
+        ->and($children[3]['props'] ?? [])->not->toHaveKey('columns')
+        ->and(array_column(array_column($children[3]['children'], 'props'), 'label'))->toBe(['Archived', 'Drafts']);
+});
+
+it('keeps the browser title apart from a heading the page overrides', function () {
+    $response = test()->get('/dressed-items', ['X-Inertia' => 'true']);
+
+    expect($response->json('props.title'))->toBe('Header Test Items');
+});
+
+it('hands a view page widget the page record', function () {
+    $item = HeaderTestItem::create(['name' => 'Grace']);
+
+    $children = headerPageChildren("/dressed-items/{$item->id}");
+
+    expect(array_column($children, 'type'))->toBe(['flex', 'grid', 'infolist'])
+        ->and($children[1]['children'][0]['props']['value'])->toBe('Grace');
+});
+
+// ADR-0100 correction 8: the fixture had drifted from the page's real output
+// with nothing to notice. Values aside, the page emits the fixture's header.
+it('emits the header row the view-record fixture pins', function () {
+    $item = HeaderTestItem::create(['name' => 'Ada']);
+
+    $real = headerPageChildren("/header-test-items/{$item->id}")[0];
+
+    $fixture = json_decode((string) file_get_contents(__DIR__.'/../fixtures/pages/view-record.json'), associative: true, flags: JSON_THROW_ON_ERROR)['schema']['children'][0];
+    $fixture['children'][0]['props']['content'] = 'View header test item';
+    $fixture['children'][1]['children'][0]['props']['url'] = "/header-test-items/{$item->id}/edit";
+
+    expect($real)->toBe($fixture);
+});

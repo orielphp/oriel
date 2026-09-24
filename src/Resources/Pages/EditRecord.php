@@ -13,7 +13,6 @@ use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Form;
-use Oriel\Oriel\Schema\Components\Heading;
 use RuntimeException;
 
 /**
@@ -31,6 +30,8 @@ use RuntimeException;
  */
 class EditRecord extends Page
 {
+    use InteractsWithHeader;
+    use InteractsWithRecord;
     use InteractsWithResource;
 
     /**
@@ -39,7 +40,7 @@ class EditRecord extends Page
     protected function content(): array
     {
         $resource = $this->resource($this->request());
-        $record = $this->record($resource, $this->request());
+        $record = $this->getRecord();
 
         $form = $resource::form(
             Form::make(route($resource::getSlug().'.update', ['record' => $record], absolute: false))
@@ -53,10 +54,7 @@ class EditRecord extends Page
         // the filled value participates in the edit-value resolution.
         $resource::prepareForm($form);
 
-        return [
-            Heading::make($this->getTitle())->level(1),
-            $form,
-        ];
+        return $this->withHeader([$form]);
     }
 
     public function update(Request $request): RedirectResponse
@@ -166,24 +164,5 @@ class EditRecord extends Page
     protected function getRedirectUrl(string $resource): string
     {
         return $resource::getUrl('index');
-    }
-
-    /**
-     * @param  class-string<resource>  $resource
-     */
-    private function record(string $resource, Request $request): Model
-    {
-        // A URL segment is always a string; nothing else binds {record}
-        // because the base Page __invoke consumes no route parameters.
-        $key = $request->route('record');
-
-        if (! is_string($key)) {
-            throw new RuntimeException(sprintf(
-                '%s expects a {record} route parameter; register the route through YourResource::routes().',
-                static::class,
-            ));
-        }
-
-        return $resource::resolveRecord($key);
     }
 }

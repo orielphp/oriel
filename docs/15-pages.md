@@ -228,13 +228,19 @@ use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Text;
 
 Flex::make([
-    Stack::make()->schema([
+    Stack::make()->gap(2)->schema([
         Heading::make('Projects')->level(1),
-        Text::make('Everything your team is working on.')->color('gray'),
+        Text::make('Everything your team is working on.')->color('gray')->size('lg'),
     ]),
-    Action::make('New project')->url('/projects/create'),
-])->from('sm')->align('between')->verticalAlignment('center')
+    Flex::make([
+        Action::make('New project')->url('/projects/create'),
+    ])->grow(false),
+])->from('sm')
 ```
+
+Two details carry the layout. The actions sit in their own `Flex` with `grow(false)`: every child of a `Flex` fills the free space by default, so without it the title and the actions split the row in half and the button paints in the middle of the page rather than at its edge. And the actions stay one row on a phone because they are grouped, where a flat list of actions would stack one per line. The resource pages build exactly this row for you ([Resources](16-resources.md#the-page-header-and-widgets)).
+
+One difference from Filament is measured and deliberate. Filament centres its actions against a two line title from `sm` upward, and `Flex` has no cross axis alignment per breakpoint, so here they sit level with the heading's top edge: about 20px higher than Filament beside a heading and subheading, and about 4px higher beside a heading alone. Asking for `verticalAlignment('center')` would centre them on wide screens and also push them to the middle of the column on a phone, which is the worse trade.
 
 Header widgets are a `Grid` placed before the body, and footer widgets one placed after it, each with its own column count and its own `visible()`:
 
