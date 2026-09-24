@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\Cursor;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Schema\Columns\CheckboxColumn;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -104,6 +107,7 @@ use Oriel\Oriel\Schema\Enums\FontWeight;
 use Oriel\Oriel\Schema\Enums\HeaderActionsPosition;
 use Oriel\Oriel\Schema\Enums\IconPosition;
 use Oriel\Oriel\Schema\Enums\IconSize;
+use Oriel\Oriel\Schema\Enums\PaginationMode;
 use Oriel\Oriel\Schema\Enums\RecordActionsPosition;
 use Oriel\Oriel\Schema\Enums\TextSize;
 use Oriel\Oriel\Schema\Enums\Width;
@@ -1305,6 +1309,13 @@ function fixtureBuilders(): array
         // which is the only thing that calls it in a real response. The table
         // keeps its chrome and request state and carries no rows or pagination;
         // the section keeps its header and slots and carries no children.
+        // ADR-0100 D4: the two modes that skip the count. The cursor one is
+        // mid-set, so it pins both cursors on the page key.
+        'nodes/table-pagination-simple.json' => fn (): Component => paginationModeTable(PaginationMode::Simple),
+        'nodes/table-pagination-cursor.json' => fn (): Component => paginationModeTable(
+            PaginationMode::Cursor,
+            ['page' => (new Cursor(['fixture_projects.id' => 2], true))->encode()],
+        ),
         'nodes/table-withheld.json' => fn (): Component => Table::make('orders')
             ->columns([
                 TextColumn::make('reference')->label('Reference')->sortable()->searchable(),
@@ -3071,6 +3082,37 @@ function structuredEntriesInfolist(): Component
                 TextEntry::make('owner'),
             ]),
         ]);
+}
+
+/**
+ * ADR-0100 D4: a table paging in a mode that skips the count, built over a
+ * real query because a query is the only source either mode can page (a
+ * records() table refuses one). The table is created here, in the builder,
+ * because this suite otherwise runs with no schema at all.
+ *
+ * @param  array<string, mixed>  $query
+ */
+function paginationModeTable(PaginationMode $mode, array $query = []): Table
+{
+    Schema::dropIfExists('fixture_projects');
+    Schema::create('fixture_projects', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+
+    FixtureProject::insert(array_map(
+        static fn (string $name): array => ['name' => $name],
+        ['Ada Lovelace', 'Grace Hopper', 'Hedy Lamarr', 'Katherine Johnson', 'Margaret Hamilton'],
+    ));
+
+    app()->instance('request', Request::create('/members', 'GET', $query));
+
+    return Table::make('members')
+        ->query(FixtureProject::query())
+        ->columns([TextColumn::make('name')->label('Name')])
+        ->paginationPageOptions([2, 5])
+        ->defaultPaginationPageOption(2)
+        ->paginationMode($mode);
 }
 
 /**

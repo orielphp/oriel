@@ -1,0 +1,40 @@
+{
+    "type": "table",
+    "props": {
+        "id": "members",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name"
+            }
+        ],
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Ada Lovelace"
+            },
+            {
+                "_key": "2",
+                "name": "Grace Hopper"
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "perPage": 2,
+            "pageOptions": [
+                2,
+                5
+            ],
+            "hasMorePages": true
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "perPageAll": "All",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results"
+        }
+    }
+}

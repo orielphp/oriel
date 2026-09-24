@@ -357,6 +357,37 @@ Table::make('projects')
 
 They sit inside the same gate the numbered pager is behind, so a table that fits on one page draws neither, and the page-size control stays visible either way. Both are icon-only and carry an accessible name, which Filament's own pair does too.
 
+## Paging without a count
+
+The numbered pager needs the total, which is a `COUNT` over the whole filtered set on every request. On a large table that count is the slow part, and `paginationMode()` skips it, under Filament's names:
+
+```php
+use App\Models\Task;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Enums\PaginationMode;
+
+Table::make('activity')
+    ->columns([TextColumn::make('title')])
+    ->paginationMode(PaginationMode::Simple)
+    ->query(Task::query()->latest('id'))
+```
+
+`PaginationMode::Simple` pages by number and asks the database for one row more than the page holds, which is how it knows there is a next page. `PaginationMode::Cursor` pages by the last row's own values instead of an offset, which stays fast however deep a reader goes and never skips or repeats a row when rows are inserted above the page. `PaginationMode::Default` is the numbered pager.
+
+Both draw what Filament draws for them: a Previous control and a Next control, each only where there is a page that way, beside the page-size control, and no summary and no numbered items, since neither knows how many pages there are.
+
+A cursor is URL state like a page number. It rides the table's own page key (`page`, or `tasks[page]` under a [query string identifier](#naming-the-table)) as an opaque token, so a cursor page can be bookmarked and shared, and a sort, a search or a filter change starts it from the first page again. A token is unsigned, so a reader can edit one by hand: one that no longer matches the table's order starts at the first page rather than failing, and so does a simple page number past the end.
+
+Four things to know.
+
+- A cursor can only order by plain columns on the table, because the token carries the last row's values for each one. A sortable column, a default sort or a group over a relation or JSON path is refused at build time on a cursor table, with the column named. Simple mode has no such limit.
+- Extreme links need a last page, which neither mode knows, so `extremePaginationLinks()` beside either is refused rather than drawn and ignored.
+- A table with bulk actions still counts, because "select all matching" is sized by the matching total. Filament does the same in the same case, and a table with no selection keeps the saving.
+- Saved views never capture the page ([ADR-0069](../adr/0069-saved-views-and-session-persistence.md)), so a view applied while a reader is deep in a cursor starts at the first page like any other state change. The two need nothing from each other.
+
+A [deferred](#deferring-the-loading-of-records) table pages the same way: the first response carries no pagination at all, and the follow-up is sent from the same URL, so it reads the cursor back off the page key.
+
 ## Naming the table
 
 A table can carry a heading, a description, and a row of actions above everything else it draws. Together they are the header region, and they render in that order: the heading, the description beneath it, then the header actions beside them (or under them at a narrow width). The toolbar, which holds the search box, the filter trigger, the column manager, and the toolbar actions, sits below the whole region, and the rows below that.

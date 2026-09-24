@@ -1,0 +1,40 @@
+{
+    "type": "table",
+    "props": {
+        "id": "members",
+        "columns": [
+            {
+                "key": "name",
+                "label": "Name"
+            }
+        ],
+        "rows": [
+            {
+                "_key": "3",
+                "name": "Hedy Lamarr"
+            },
+            {
+                "_key": "4",
+                "name": "Katherine Johnson"
+            }
+        ],
+        "pagination": {
+            "perPage": 2,
+            "pageOptions": [
+                2,
+                5
+            ],
+            "previousCursor": "eyJmaXh0dXJlX3Byb2plY3RzLmlkIjozLCJfcG9pbnRzVG9OZXh0SXRlbXMiOmZhbHNlfQ",
+            "nextCursor": "eyJmaXh0dXJlX3Byb2plY3RzLmlkIjo0LCJfcG9pbnRzVG9OZXh0SXRlbXMiOnRydWV9"
+        },
+        "emptyStateHeading": "No records",
+        "translations": {
+            "perPage": "Rows per page",
+            "perPageAll": "All",
+            "paginationPrevious": "Previous page",
+            "paginationNext": "Next page",
+            "paginationMore": "More pages",
+            "paginationSummary": "Showing :first to :last of :total results"
+        }
+    }
+}
