@@ -226,3 +226,7 @@ The endpoint design is confirmed as the template for a second non-navigating mut
 - ADR-0022 D2 and ADR-0026 amendment 2, the selection questions D5 answers.
 - ADR-0025, the accessible keyboard COLUMN reorder that makes D6's requirement a port rather than an invention.
 - Filament v5.7.6 (`e220b31`) sources cited inline throughout.
+
+## Amendment 2026-09-24: the default page-size list is v5's (ADR-0100 D7)
+
+This record cited v5's default `[5, 10, 25, 50]` while Oriel's default stayed `[10, 25, 50]`, and no record elected the difference. The position-8 sitting elected v5's list and executed it in session ("Adopt and execute now"), a BREAKING wire change moving the 42 fixtures that carry the default. The starting size stays ten.

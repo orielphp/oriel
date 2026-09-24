@@ -141,3 +141,7 @@ D2's "combined with OR across the searchable columns" is promoted from an implem
 ## Alternatives weighed
 
 Recorded above at each decision: prepending versus replacing versus a per-table switch (O1); a `Castable` interface versus a column declaration versus both (P1); wrapping an author's filter closure versus documenting the requirement (S2). The one alternative with no home above is doing nothing about O1 and documenting the `reorder()` workaround instead. It was rejected because the workaround has to be applied by every author who ever hands Oriel a relation, and Laravel's own `notifications()` relation is one — a default that requires a workaround to be usable is a defect with documentation, not a design.
+
+## Amendment 2026-09-24: O1 and a source the table cannot hold (ADR-0100 D3)
+
+O1 stands for every source the table can order. The position-8 sitting elected v5's `records(Closure)` ("Port v5's records(Closure) (Recommended)"), and a closure that fetches one page from a remote source cannot be ordered by a table that never holds the rest of it. So for that source only, the table owns the STATE (the reader's sort, search and filters, validated against what it declares) and the closure APPLIES it, as v5's closure does with its eight injections. Filed at M; nothing about the query path changes.
