@@ -51,4 +51,10 @@ interface DefersLoading
      * called by `Page`, never by an author.
      */
     public function withhold(): static;
+
+    /**
+     * Undoes withhold() for this response, for a node whose content a hook has
+     * just written into (ADR-0103).
+     */
+    public function release(): static;
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -16,8 +17,10 @@ use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Tabs;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
+use Oriel\Oriel\Schema\Components\Utilities\Set;
 use Oriel\Oriel\Schema\Components\Wizard;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
+use Oriel\Oriel\Schema\Support\FormState;
 
 // ADR-0103: a layout container deferred inside a page form. The page withholds
 // it exactly as it withholds one outside a form (ADR-0099); what is new is that
@@ -222,4 +225,153 @@ it('refuses an item deferral on the full response even when the form sits inside
     };
 
     expect(fn () => invokePage($page, inertiaRequest()))->toThrow(LogicException::class, 'inside a repeater item');
+});
+
+// ---------------------------------------------------------------------------
+// The adversarial review's findings (ADR-0103), each red before its fix
+// ---------------------------------------------------------------------------
+
+/**
+ * A repeater inside a deferred section, whose row condition reads the row's
+ * own kind. The seed row is "hours", so the seed alone would ask for a rate.
+ */
+function dfmLinesForm(): Form
+{
+    return Form::make('/invoices/1')->schema([
+        Section::make('Lines')->key('lines')->deferLoading()->schema([
+            Repeater::make('items')->schema([
+                Select::make('kind')->options(['hours' => 'Hours', 'fixed' => 'Fixed'])->live(),
+                TextInput::make('rate')
+                    ->visible(fn (Get $get): bool => $get('kind') === 'hours')
+                    ->required(fn (Get $get): bool => $get('kind') === 'hours'),
+            ]),
+        ]),
+    ])->fill(['items' => [['kind' => 'hours', 'rate' => '']]]);
+}
+
+// Review F1 (blocker): the seed of a repeater's rows was added BESIDE the
+// posted rows, and a flat seed path is read before a nested posted one, so
+// every row condition answered from the seed, in validation too.
+it('lets posted repeater rows decide their own conditions, in validation as in a re-evaluation', function (): void {
+    $bypass = Request::create('/invoices/1', 'POST', ['items' => [['kind' => 'hours', 'rate' => '']]]);
+    $falseError = Request::create('/invoices/1', 'POST', ['items' => [['kind' => 'fixed']]]);
+
+    $seededFixed = Form::make('/invoices/1')->schema([
+        Section::make('Lines')->key('lines')->deferLoading()->schema([
+            Repeater::make('items')->schema([
+                Select::make('kind')->options(['hours' => 'Hours', 'fixed' => 'Fixed'])->live(),
+                TextInput::make('rate')->required(fn (Get $get): bool => $get('kind') === 'hours'),
+            ]),
+        ]),
+    ])->fill(['items' => [['kind' => 'fixed']]]);
+
+    expect(array_keys(Validator::make($bypass->all(), $seededFixed->getValidationRules($bypass))->errors()->toArray()))->toBe(['items.0.rate'])
+        ->and(Validator::make($falseError->all(), dfmLinesForm()->getValidationRules($falseError))->errors()->keys())->toBe([]);
+});
+
+// Review F9: a dotted field name inside a deferred section was never matched,
+// so its seed never stood in.
+it('stands a dotted field\'s seed in when a re-evaluation does not carry it', function (): void {
+    $form = Form::make('/x')->reactive('/x/_oriel/reactive')->schema([
+        Select::make('status')->options(['a' => 'A', 'b' => 'B'])->default('a')->live(),
+        TextInput::make('note')->visible(fn (Get $get): bool => $get('meta.code') === 'X'),
+        Section::make('Meta')->key('meta')->deferLoading()->schema([TextInput::make('meta.code')->default('X')]),
+    ])->state(FormState::make(['status' => 'b'], 'status'));
+
+    expect(dfmNames($form->toNode()))->toContain('note');
+});
+
+class DeferredFormSetPage extends Page
+{
+    protected function content(): array
+    {
+        return [
+            Form::make('/projects/1')->schema([
+                Select::make('status')
+                    ->options(['active' => 'Active', 'done' => 'Done'])
+                    ->default('active')
+                    ->live()
+                    ->afterStateUpdated(fn (Set $set) => $set('budget', '0')),
+                Section::make('Budget')->key('budget')->deferLoading()->schema([
+                    TextInput::make('budget')->default('1200'),
+                ]),
+            ]),
+        ];
+    }
+}
+
+// Review F4: a $set into a field whose section had not arrived named the path
+// in reactiveWrites while the section stayed withheld, so the written value was
+// sent nowhere and the section later arrived at its default.
+it('sends a withheld section whose field a $set wrote, carrying the written value', function (): void {
+    Page::route('deferred-form-set', DeferredFormSetPage::class);
+
+    $form = $this->post('/deferred-form-set/'.Page::REACTIVE_SEGMENT, [
+        Page::REACTIVE_KEY => ['state' => ['status' => 'done'], 'updated' => 'status'],
+    ], dfmPartial(null))->assertOk()->json('props.envelope.schema.children.0');
+
+    expect($form['props']['reactiveWrites'])->toBe(['budget'])
+        ->and($form['children'][1])->not->toHaveKey('props.withheld')
+        ->and($form['children'][1]['children'][0]['props']['default'])->toBe('0');
+});
+
+class DeferredFormSetControlPage extends Page
+{
+    protected function content(): array
+    {
+        return [
+            Form::make('/x')->schema([
+                Select::make('status')->options(['a' => 'A', 'b' => 'B'])->live()->afterStateUpdated(fn (Set $set) => $set('other', 'y')),
+                TextInput::make('other'),
+                Section::make('Budget')->key('budget')->deferLoading()->schema([TextInput::make('budget')]),
+            ]),
+        ];
+    }
+}
+
+it('keeps a section withheld when the $set wrote nowhere inside it', function (): void {
+    // The control for the test above: only a write INTO the section sends it.
+    Page::route('deferred-form-set-control', DeferredFormSetControlPage::class);
+
+    $form = $this->post('/deferred-form-set-control/'.Page::REACTIVE_SEGMENT, [
+        Page::REACTIVE_KEY => ['state' => ['status' => 'b'], 'updated' => 'status'],
+    ], dfmPartial(null))->assertOk()->json('props.envelope.schema.children.0');
+
+    expect($form['props']['reactiveWrites'])->toBe(['other'])
+        ->and($form['children'][2]['props']['withheld'])->toBe('visible');
+});
+
+// Review F5: an option form rides its select's slots, the page pass reached
+// it, and a deferred container there was withheld inside a modal that is
+// mounted outside the page, where nothing could ask for it.
+it('refuses a container deferring inside a select\'s option form', function (): void {
+    $form = Form::make('/x')->schema([
+        Select::make('team_id')->options(['1' => 'Platform'])
+            ->createOptionForm([Section::make('More')->key('more')->deferLoading()->schema([TextInput::make('name')])])
+            ->createOptionUrl('/teams'),
+    ]);
+
+    expect(fn () => $form->toNode())->toThrow(LogicException::class, 'A Section inside an option form calls deferLoading()');
+});
+
+// Review F10: the page pass registered a container inside an action's modal
+// schema before the action refused it, so a keyless one reported its missing
+// key, and adding the key then produced the refusal.
+it('reports the modal refusal, not a missing key, for a keyless container in a modal inside a form', function (): void {
+    $page = new class extends Page
+    {
+        protected function content(): array
+        {
+            return [
+                Form::make('/x')->schema([
+                    TextInput::make('name'),
+                    Action::make('Edit')->action('/edit')->schema([
+                        Section::make('Details')->deferLoading()->schema([TextInput::make('code')]),
+                    ]),
+                ]),
+            ];
+        }
+    };
+
+    expect(fn () => invokePage($page, inertiaRequest()))->toThrow(LogicException::class, 'inside a modal action schema calls deferLoading()');
 });

@@ -131,13 +131,24 @@ final class FormState
      */
     /**
      * Adds the entries whose paths the posted state does not carry, leaving
-     * every posted value as it was (ADR-0103).
+     * every posted value as it was (ADR-0103). A path is carried when it is
+     * posted itself or its root is: a repeater posts its rows under its own
+     * name, and a flat seed path beside them would be read first by get(), so
+     * the seed would answer every row condition (the review's F1).
      *
      * @param  array<string, mixed>  $values
      */
     public function fillAbsent(array $values): void
     {
-        $this->state += $values;
+        foreach ($values as $path => $value) {
+            $path = (string) $path;
+
+            if (array_key_exists($path, $this->state) || array_key_exists(explode('.', $path)[0], $this->state)) {
+                continue;
+            }
+
+            $this->state[$path] = $value;
+        }
     }
 
     public function updatedPath(): ?string

@@ -618,6 +618,21 @@ class Action extends Component
     }
 
     /**
+     * Refuses a deferred container in this action's schema or slots. Walked from
+     * the action's own children and slots, because the action is the boundary of
+     * the reactive walk this refusal rides (ADR-0102). Public for the page, which
+     * runs it before a withheld container's follow-up first serializes the
+     * action, and before its own key checks could report a missing key instead
+     * (ADR-0103, the review's F10).
+     */
+    public function refuseDeferredContainersInSchema(): void
+    {
+        foreach ([...$this->componentChildren(), ...$this->slotComponents()] as $component) {
+            $component->refuseDeferredContainers('a modal action schema', includeSelf: true);
+        }
+    }
+
+    /**
      * Assembles the modal chrome and the confirm marker (ADR-0018 D8). The
      * "modal" prop is emitted whenever the action opens a modal that carries
      * chrome. For a confirmation its heading and its submit and cancel labels
@@ -641,11 +656,7 @@ class Action extends Component
         // setter returns.
         $props = [...$props, ...$this->prepareModalScope()];
 
-        // Walked from the action's own children and slots, because the action is
-        // the boundary of the reactive walk this refusal rides (ADR-0102).
-        foreach ([...$this->componentChildren(), ...$this->slotComponents()] as $component) {
-            $component->refuseDeferredContainers('a modal action schema', includeSelf: true);
-        }
+        $this->refuseDeferredContainersInSchema();
 
         if ($this->hasForm && ! array_key_exists('action', $props)) {
             throw new InvalidArgumentException('An action with a modal form declares the action() it submits to.');
