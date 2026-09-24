@@ -430,7 +430,7 @@ it('refuses to register a resource whose getPages() dropped index', function () 
         ->toThrow(RuntimeException::class, 'must keep an "index" page');
 });
 
-it('defers the list defaults to an explicit recordUrl and declared toolbar actions (M2)', function () {
+it('defers the list record url to an explicit recordUrl and serves the declared toolbar as is (M2)', function () {
     ResourceTestModalResource::routes('modal-things');
     $record = ResourceTestProject::create(['name' => 'Alpha']);
 
@@ -449,7 +449,7 @@ it('exposes the configured list table through getTable for the shared-table patt
         ->and($node['props']['columns'][0])->toBe(['key' => 'name', 'label' => 'Name']);
 });
 
-it('lets an author suppress the list defaults explicitly', function () {
+it('lets an author suppress the default record url explicitly', function () {
     $table = Table::make('suppressed')
         ->query(ResourceTestProject::query())
         ->columns([TextColumn::make('name')])
