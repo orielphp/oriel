@@ -257,6 +257,8 @@ The values a form posts belong to that form. The page hands them to the form tha
 
 A request the form did not send, such as a sort on a table beside it, a poll, or a deferred section arriving elsewhere on the page, rebuilds the page from each form's first values rather than from what its reader has entered. A form whose reader has changed nothing takes the rebuilt form as it is. A form whose reader holds other values keeps drawing what the reader sees and asks for itself once, so whatever the server now draws for those values arrives, and a field the reader revealed never leaves the page in between. That is one extra request per rebuild for each such form. The forms on a page send these requests one at a time, because a request to the reactive endpoint would otherwise cancel another form's request in flight.
 
+A submit waits for its form's request still in flight rather than cancelling it, and draws nothing that request answers. Laravel saves the whole session when a request ends, so a request cancelled in the browser still finishes on the server and would overwrite the errors or the notice the submit left for the page it redirects to. On a page, no form's request is sent while a submit is in flight either.
+
 ## When a form cannot react
 
 A form inside an Oriel [Page](../06-pages.md) or a [Resource](../08-resources.md) page reacts automatically. A form you assemble by hand into an envelope has no page behind it to rebuild its schema, so a closure that reads `$get` on one raises an error naming what is missing. Give it the URL that rebuilds it:
