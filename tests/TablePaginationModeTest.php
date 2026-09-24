@@ -154,8 +154,9 @@ it('starts an undecodable cursor at the first page, as Laravel already does', fu
         ->toBe(['Item 01', 'Item 02', 'Item 03', 'Item 04', 'Item 05']);
 });
 
-// A null cursor hands resolution back to Laravel's request resolver, which reads
-// the UNSCOPED key: a namespaced table would then page off another table's token.
+// Laravel's own resolver looks the cursor name up as a literal key, so it never
+// finds a namespaced `items[page]`: left to it, this table could not leave its
+// first page. The bare key beside it belongs to another table and is ignored.
 it('reads a namespaced table cursor off its own key and ignores the bare one', function () {
     $table = fn (): Table => modeTable(PaginationMode::Cursor)->queryStringIdentifier('items');
     $next = modeProps($table(), [])['pagination']['nextCursor'];

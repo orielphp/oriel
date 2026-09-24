@@ -2034,10 +2034,12 @@ final class Table extends Component implements DefersLoading
 
     /**
      * The requested cursor, the opaque string on this table's page key
-     * (ADR-0100 D4). Always a string: a null hands resolution back to Laravel's
-     * request resolver, which reads the UNSCOPED key and would page a namespaced
-     * table off another table's token. An empty string decodes to no cursor,
-     * which is the first page.
+     * (ADR-0100 D4). Always a string, for two measured reasons. A null hands
+     * resolution to Laravel's request resolver, which looks the cursor name up
+     * as a literal key, so a namespaced table's `tasks[page]` is never found and
+     * that table could not leave its first page. And the clamp's fallback must
+     * not let the resolver read the same bad token back and throw again. An
+     * empty string decodes to no cursor, which is the first page.
      *
      * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
      */
