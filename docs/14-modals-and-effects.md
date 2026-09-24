@@ -23,6 +23,38 @@ Action::make('Edit')
 
 A form modal submits through its action, so it cannot also navigate with `url()`, and an action opens either a form or a confirmation, not both. Setting a form on a `url()` action, or on a confirming one, fails fast as you build it. Placed in `recordActions()`, the `{key}` in the action carries the row's key the same way it does for any row action.
 
+## Fields that react inside the modal
+
+A modal's fields react the way a page form's do. `live()`, a `visible()` or `disabled()` closure that reads `$get`, and `afterStateUpdated()` with `$set` all work inside `schema()`, because the page hands its own re-evaluation endpoint to the modal. Give the action a `key()`: the modal's request names the action it belongs to, and an action whose modal reacts without one is refused as the page is built.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
+use Oriel\Oriel\Schema\Components\Utilities\Set;
+
+Action::make('Estimate delivery')
+    ->key('estimate')
+    ->action('/orders/estimate')
+    ->schema([
+        Select::make('method')
+            ->options(['standard' => 'Standard', 'express' => 'Express'])
+            ->live()
+            ->afterStateUpdated(fn (?string $state, Set $set) => $set('eta', $state === 'express' ? '1 day' : '5 days')),
+        TextInput::make('eta'),
+        TextInput::make('fee')->visible(fn (Get $get): bool => $get('method') === 'express'),
+    ])
+```
+
+The modal's request carries the modal's own values and nothing else, and the page answers with that one action. The page's forms are not rebuilt, and they never see the modal's values, so a modal left open over the page with `modalClickThrough()` and a form on the page behind it can both react without either disturbing the other.
+
+A closure inside a modal sees what a closure in a page form sees: the modal's own fields through `$get` and `$set`, and `$operation`, which is `null` in a modal where Filament names the action. It does not see the page form's values, another open modal's values, or the table's selection, and it receives no `$record`, which no Oriel form closure does. A row's values reach a row's modal through [prefill](#prefilling-the-form-from-the-record), and a modal that opens holding prefilled values reacts once as it opens, and again after a "create another" reset, so a condition that depends on those values is already met when the reader sees the form. On a resource's view or edit page, a header action's closures can read the page's own record through `$this->getRecord()`, since the modal's request goes to that page's own route; every resource page, the list included, answers a modal's request.
+
+A key needs to be unique only within the page's content or within one region: the modal's request names the region its action was opened from, and only that part of the page is built to answer it.
+
+Only an action the reader can see answers: a hidden action, or one inside a hidden container, is never rebuilt for a request that names it. An action whose modal reacts cannot sit inside a form; an action placed inside another modal's form reacts only from `extraModalFooterActions()`, where the page can reach it; a modal opened by a server effect cannot react because its action is not on the page; and a field in `modalContent()` or `modalContentFooter()` cannot be live because only the form's fields are posted. Each is refused rather than left to do nothing.
+
 ## Setting the modal heading, description, and width
 
 The modal chrome uses the same setters a confirmation does, since a confirmation is just another modal: `modalHeading()`, `modalDescription()`, and `modalWidth()`. The heading falls back to the action's label when you leave it unset. The width takes a `Width` enum whose members mirror Filament's, from `ExtraSmall` to `SevenExtraLarge` and `Screen`.
