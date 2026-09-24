@@ -598,7 +598,7 @@ it('reveals a region form\'s conditional field once its state says so', function
 
     $nodes = $this
         ->post('/reactive-region/'.Page::REACTIVE_SEGMENT, [
-            Page::REACTIVE_KEY => ['state' => ['plan' => 'annual'], 'updated' => 'plan'],
+            Page::REACTIVE_KEY => ['state' => ['plan' => 'annual'], 'updated' => 'plan', Page::REACTIVE_FORM_KEY => '/checkout'],
         ], ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])
         ->assertOk()
         ->json('props.regions.billing');

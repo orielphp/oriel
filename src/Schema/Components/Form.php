@@ -232,6 +232,19 @@ final class Form extends Component
     }
 
     /**
+     * The name a re-evaluation addresses this form by (the ADR-0048 amendment of
+     * 2026-09-24): its key, or its action when it has none. Both already ride the
+     * node, so the renderer names the form it posts from without a prop of its
+     * own. Public for the Page, which matches it against the posted payload.
+     */
+    public function reactiveScopeKey(): ?string
+    {
+        $action = $this->propValue('action');
+
+        return $this->keyValue() ?? (is_string($action) ? $action : null);
+    }
+
+    /**
      * What this form is being rendered for (ADR-0048 D5), which `$operation`
      * resolves to and which `visibleOn()` / `hiddenOn()` / `disabledOn()` gate on.
      * The Resource pages set it; a standalone Page form may set it by hand.
