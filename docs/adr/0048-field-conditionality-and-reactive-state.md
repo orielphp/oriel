@@ -256,3 +256,105 @@ The second half of the same finding was the client's, and is recorded in ADR-007
 Filament v5 verified live at **v5.7.4**; every path in the table above. Laravel verified as installed: `Illuminate\Validation\Rule::excludeIf` (`Rule.php:176`), `Validator::sometimes()` (`Validator.php:1329`), `useForm`'s `data()` keying off a deep-cloned defaults object (`@inertiajs/vue3` dist, `data()`/`defaults()`).
 
 Builds on ADR-0017 (the closure machinery and the empty named bag this fills, and the D3 omission semantics a hidden field still uses), ADR-0039 (the partial-reload mechanism this rides, its errors-bag fix, and its rejection of a dedicated route), ADR-0041 (the Precognition seam `live()` validation already speaks, and the P2 sizing lesson), ADR-0042 (upload tokens, which is why full form state is JSON-clean), ADR-0043 (item paths, the template/expansion split, and the owner-death bag rule extended here), ADR-0045 (the bounded-object precedent candidate B mirrored), ADR-0046 (the when-to-mint test, answered in the negative), ADR-0029 (`fill()` and `fillDefault()`, reused as the state route), and ADR-0016 (conventions and checkpoint protocol v3).
+
+## Amendment (2026-09-24): a reactive form's state belongs to the form that posted it
+
+The form-state repair, filed at ADR-0103 F8 and led red-first as the session's floor. Two shipped defects shared one root: the page treated reactive state as the page's rather than a form's.
+
+### Terms used in this amendment
+
+- **A rebuild the form did not send**: any response that rebuilds the envelope without this form's state, such as a table sort or page change beside the form, a poll, a deferred node's follow-up outside the form, or a same-page redirect.
+- **The form scope**: the new optional page prop a page form's re-evaluation is answered under, holding that one form's node; the page form's counterpart of ADR-0102's action scope.
+- **The hold**: a node renderer position drawing a node other than the one the tree holds there. Not ADR-0103's pre-arrival hold, which is named "the pre-arrival hold" below.
+- **Diverged**: a form whose reader holds values the rebuilt node was not built from.
+- **Owed**: a re-evaluation someone else cancelled, to be sent again at the next response.
+
+### The defects, reproduced first
+
+- **(a) A rebuild the form did not send reset the form to its defaults.** The rebuild serializes every form from its seed, so a field the reader's own choice had revealed disappeared while the control that revealed it still showed the choice, and what the reader had typed into it was replaced by its seed when it returned. Reproduced on `/oriel-defer-loading` by a table sort and by a deferred section outside the form arriving, each sampled every 40ms: the field was absent in the samples after the rebuild.
+- **(b) A re-evaluation handed one form's state to every form.** `prepareReactiveForms()` passed the posted state to each reactive form it wired, so a second form was serialized against the first form's entries and lost the fields its own reader had revealed. Reproduced at the server (the contact form's default-revealed `email` vanished under the plan form's post, `tests/PageFormScopeTest.php`) and in the browser on `/oriel-reactive` (the billing form's "Company name" vanished when the assignment form re-evaluated).
+
+### D7. A re-evaluation names its form, and only that form gets the state
+
+The payload gains a member, `form` (`Page::REACTIVE_FORM_KEY`), naming the form by its `key()`, else its action, else the url of its save that does not navigate (ADR-0068), which is what names a save-only form. All three already ride the node, so the renderer names the form it posts from without a prop of its own. The page hands the posted state to the named form and to no other. A payload naming no form is nobody's, so it reaches none, and a payload naming an action stays a modal's (ADR-0102).
+
+**A form's name is never its position.** Two reactive forms one name addresses, and one that nothing names, are refused loudly, on the maintainer's verdict **"Refuse them loudly (Recommended)"** (BREAKING for such a page, which the leak this amendment closes had already reached). The alternative was measured before it was put: numbering unnamed forms by position in document order let a list that gained an item above a reader's form send that reader's draft to another record, because a position shifts when the page's content changes shape between two requests (the review's second pass, below). Keeping such forms on the old page-wide transport was the other option, and it kept the leak for them.
+
+The answer can be that form alone, under the optional `formScope` prop (`Page::FORM_SCOPE_PROP`), with the envelope unbuilt, which is ADR-0102's `actionScope()` mirrored rather than reused: the one form the payload names, in the scope it names (the content, or one declared region), built against its posted state, and only if the form and every component around it is visible. Unlike an action's, the answer runs the deferred pass, so a section withheld inside the form is filled when the loaded set names it, which is how the form's own follow-up (ADR-0103 D2) now arrives. A payload naming an unknown form, a hidden one, or an undeclared region answers null.
+
+### D8. The renderer draws the answer at the form's own position
+
+The form's children are drawn by the node renderer through a slot, so the form cannot swap them itself. Each node renderer position therefore offers a hold (`composables/orielNodeHold.ts`): the component drawn there may draw a node in place of the tree's own, and is asked, synchronously and before anything draws, whether to keep what it draws when the tree hands the position a new node. A page form takes its position's hold only when the position draws its own node, so a form a host mounts inside another component's position keeps the envelope transport.
+
+A page form's re-evaluation and its deferred follow-ups post async, naming the form, asking for the form scope alone, and the answer is drawn at the form's position. Nothing else on the page is rebuilt: a table beside the form no longer runs its query on the reader's keystroke. Answers are drawn in the order they were asked, never older over newer. The form's submit supersedes a re-evaluation in flight, so its answer is not drawn, and waits for it to finish rather than cancelling it; a follow-up is never superseded, because the pre-arrival hold waits on one. A form holds its position only for its own node, by type and name, and a form that has left its position draws nothing there.
+
+**The submit waits; it does not cancel (amended the same day, on ADR-0104's rule 6 measurement).** The first shape cancelled the re-evaluation, as the sync visit it replaced had been cancelled by the submit's own, and a cancel reaches only the browser. Laravel saves the whole session when a request ends, so a re-evaluation finishing on the server after the submit overwrote the errors or the notice the submit had flashed for its redirect: 2 of 5 refusals were lost when Save was clicked straight from a `live(onBlur)` field, and none of 6 after the change. A page form's submit therefore takes a slot in the page's lane (D10), so it leaves once the round trip in flight has finished and no form's round trip leaves beside it; a form off the lane (a modal's, one a host mounted) waits on its own round trips. A held submit supersedes again as it leaves, since it carries the latest values. Unmounting still cancels. PRE-EXISTING: the envelope transport's submit cancelled its sync re-evaluation the same way. Pest's browser server answers one request at a time, so the race is pinned at the renderer layer by the order of the requests.
+
+**The answer is drawn as the page updates, not on success.** Inertia updates the page before `onSuccess`, and the pre-arrival hold reads that update: drawn on success, the hold read its section as still withheld after the follow-up had finished, took that for a failure and dropped the submit. Found by ADR-0103's own browser test going red, and pinned at the renderer layer once its test helper answered in Inertia's order.
+
+### D9. A rebuild the form did not send never takes a revealed field away
+
+When the tree hands the form a new node, the form asks whether the reader has diverged from it: a field the reader sees that the new node would not draw, or a field drawn now whose seed in the new node is not the reader's value. A field inside a container either node withholds is parked, not missing (ADR-0103 D4), and a field that appears is an arrival. A form still at its seed adopts the rebuild at once and asks nothing. A diverged form keeps drawing what it draws, so the revealed field never leaves, not even for the length of a round trip, and asks for itself once (`updated: null`), so whatever the server now draws for the reader's entries arrives. One extra request per rebuild for each diverged form, which is the size the filing priced ("one round trip per reactive form").
+
+It cannot feed itself: the answer is drawn at the position and never touches the tree, and Inertia keeps a deep-equal prop's old object (`preserveEqualProps`), so a rebuild that changed nothing hands the position no new node at all. Measured in the browser: the envelope object survived a form-scope answer unchanged.
+
+### D10. The page's forms round-trip one at a time, and a round trip someone else cancelled is owed
+
+Inertia cancels every async request in flight when a visit targets another path (`@inertiajs/core`, the `isSamePage` check in `router.visit`), and the reactive endpoint, `{page}/_oriel/reactive`, is another path. So two forms' round trips in flight at once cancel each other, and the first shape, which re-sent a cancelled one at the next response, let two forms re-ask on each other's responses without end: over a thousand requests in three seconds on the reactive demo after one refused submit (the review's blocker).
+
+**The page's deferred registry therefore carries one lane** for page forms' round trips (`roundTrip()`, `forget()`). One leaves at a time, and the next only a macrotask after the last has finished, when Inertia's `cancel()` can no longer reach it (it returns early for a finished request). A queued re-evaluation reads its state and its loaded set when it leaves, and a newer one for the same form and field replaces it. A visit Inertia never starts (an `onBefore` or an `inertia:before` listener prevented it) fires nothing, not even `onFinish`, so the lane moves on when `router.post` returns without having called `onStart`; the first lane waited for the rest of the page's life (the review's second pass). A form that unmounts takes its queued round trips with it.
+
+A visit the lane does not carry (a modal's round trip, another form's submit) can still cancel a round trip in flight. A re-evaluation cancelled that way is owed, by field, and sent again through the lane at the next response, so its field's hook still runs and nothing can loop. This is the registry's own rule for a cancelled follow-up (ADR-0099), and the same Inertia rule is what ADR-0099 review finding 1 observed.
+
+### Weighed and refused
+
+- **Carry every reactive form's state on the page's own requests.** A table sort, a poll and a follow-up are GETs, which carry no body, and a header is bounded where a form's state is not.
+- **Keep the drawn form and never ask again.** Stale: a default-built form never draws what the reader's choice reveals, so state-dependent content the server changed (the defer-loading form's featured count, shown only under "Featured only") would stay at its old value. This was the first shape; a mutant showed the browser suite reached only its unchanged branch, and the shortcut guarded against no loop, so it went.
+- **Ask again after adopting the rebuild.** The revealed field would leave for the length of the round trip, which the 40ms samplers catch.
+- **Keep the reactive endpoint from saving the session**, so an abandoned round trip could not overwrite anything. It needs the session (the page it rebuilds may read the user, and a POST needs its CSRF token), and Laravel offers no read-only session. Session blocking (`Route::block()`) is Laravel's remedy for concurrent requests, and it is the application's to choose for requests Oriel does not send.
+
+### Interplay, by name
+
+- **ADR-0102.** Mirrored, not reused: `actionScope` and `formScope` are sibling optional props; a payload naming an action is never a page form's; the modal's own transport is unchanged.
+- **ADR-0103.** The pre-arrival hold survives: its follow-up is the form's scoped round trip, drawn before the update so the hold reads the arrival; a held submit survives a rebuild landing mid-hold (renderer-pinned); parking still covers a form that adopts a rebuild withholding its section. On the deferral demo the section is no longer fetched a second time after a refused submit, because the redirect's envelope is deep-equal to the first paint's and Inertia keeps the old object.
+- **ADR-0099.** A deferred node outside the form still fills through its own follow-up; the form no longer fills it, since its answer holds the form alone. Finding 1's re-ask stands, with its cause now named: Inertia's other-path rule, not the reactive post leaving a sync path.
+- **ADR-0070.** A form inside a region names the region in its payload rather than in its partial, and the page builds that region's form.
+
+### Wire posture
+
+The node wire is unchanged: no fixture and no byte of the protocol schema moved. The reactive endpoint's contract gains the payload member `form` and the optional prop `formScope`. A payload naming no form now hands its state to none, which breaks only a mixed pair of a renderer older than this amendment and a core newer than it; the renderer and the core ship together.
+
+### Found beside it
+
+- ADR-0103's parking commit (`995264f`) imported Vue's `reactive()` into a component with a `reactive` prop, which `vue/no-dupe-keys` refuses, although that record reported lint clean. Fixed with `shallowReactive()`.
+- **A second submit posted no dotted field at all (PRE-EXISTING, found by ADR-0104's rule 6, fixed in the renderer).** After a successful submit, Inertia's `useForm` rebuilds its defaults from `data()`, which nests a dotted name, so the defaults lost `team.name` for a `team` the form holds nothing under. The form now sets its own defaults, by its flat names. The account is ADR-0104's.
+- **Other requests can still overlap a submit (filed).** A Precognition validate is debounced, so one can leave after the submit, and a deferred node's fetch or a poll in flight when the reader submits is cancelled in the browser only. Each finishes on the server and saves the session the same way. Precognition's request is short and was not seen to lose anything in the measurement; the rest is Laravel's concurrency, answered by session blocking.
+- **A reactive form never posted a dotted field (PRE-EXISTING, fixed at the root by ADR-0104's build).** Inertia's form data nests a dotted field name, and a reactive form's filter to the fields it draws compared the body's top-level keys with field names, so `meta.code` arrived as `meta` and was dropped. The filter now looks into an object that holds a drawn field.
+
+### The adversarial review
+
+One refuter attacked the repair in two passes, instructed to refute and to confirm every behavioural claim with a probe it then deleted. **Verdict both times: refuted.** Every finding below was reproduced by hand, red first, before it was fixed.
+
+**First pass.**
+- **F1 (blocker): two page forms started a request loop that never stopped.** The mechanism in D10. Reproduced in the browser on the reactive demo, 1,122 reactive requests in three seconds, and pinned there with a bound of three; fixed by the lane.
+- **F2 (major): a keyless form grabbed a sibling's position.** The tree patches unkeyed children by index, so an unkeyed notice above a form handed the form's position the notice's node, the form held it, and a second form mounted below. Fixed: a form holds only its own node, by type and name.
+- **F3 (minor): a rebuild during a hook's round trip dropped that hook's `$set`.** The lane queues the re-ask behind the hook's round trip instead of cancelling it, and owed round trips are kept by field.
+- **F4 (minor): refusing a reactive form with no key and no action broke a save-only form on its first render.** Answered by naming a form by its save url; the positional keys first tried in its place were the second pass's blocker.
+- **F5 (nit): an empty action named nothing,** so such a form never reacted. An empty action now names nothing and falls through to the rules above.
+- **F6 (nit): the form scope answered for a form inside a withheld container.** It answers nothing until the loaded set names that container.
+
+**Second pass, on the fixes.**
+- **Blocker: positional names sent a draft to another record** (D7). Withdrawn for semantic names and the verdict's refusal.
+- **Major: a prevented visit jammed the lane for the page's life** (D10). Fixed by the start check.
+- **Major: an unmounted form's follow-up drew over the node that replaced it** (D8). Fixed.
+- **Minor: an author key colliding with a positional one errored the page.** Gone with the positional keys.
+
+The refuter's clean probes held on re-run: the scoped state reaches only the named form, and a modal payload wins over a form name. No header or payload narrows validation (`CanBeValidated` seeds from the submit body, never from `_oriel_reactive`), and `fillAbsent` runs only for the named form. A refused submit with nothing changed sends no round trip. A single diverged form sends exactly one. Five diverged keyed forms and a sort sent five. Children in Tabs, Grid, Flex, Section and Region keep their hold.
+
+### Verification
+
+Red first, each defect: (a) by the 40ms samplers on `/oriel-defer-loading` and by a sort and a deferred arrival beside the form, (b) at the server (`tests/PageFormScopeTest.php`) and on `/oriel-reactive`, and the submit's race live only, since Pest's browser server answers one request at a time. Rule 6 was clicked live under real CSRF for the scoped round trip and for the submit, and the race re-measured at 6 of 6 refusals drawn.
+
+Mutations, each on committed work, by line and literal, restored and checked: the divergence check forced true (M3), the hold bypassed (M4), the answer drawn on success (M6), the lane bypassed (M9), the sibling check, the two withheld-form checks, the not-started release and the unmounted draw (M10 to M14), a save-only form's name removed (M15), and, for the submit's wait, the lane slot, the count's zero test, each transport's count, the second supersede and the not-started release (W1 to W7). Every one went red at some layer. Three survived a layer first and were chased: M3 and M6 at the browser, where the demo exercised only the unchanged branch and a new changed-branch test was added; M8, where the host test had no position above the form and was rewritten. M15's first attempt was degenerate (an empty line number rewrote the whole file) and was redone with a guarded grep; the degenerate result was discarded. Served proofs: each browser-layer mutant rebuilt both bundles, and the fix's literal counted 1, 0 under the mutant, and 1 restored, where a literal survives minification.
+
+Suites at the end: core 3889 passed; renderer 1863 passed and 1 skipped, typecheck and lint clean; playground 560 feature tests, PHPStan, Pint, Prettier, vue-tsc and ESLint clean; browser suite whole in both modes, 814 tests with 808 passed and 6 skipped each, and the axe verifier clean after each (7 exceptions, all matching, over 375 scans).
