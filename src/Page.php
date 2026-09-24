@@ -99,7 +99,7 @@ abstract class Page
      * beside ADR-0048's `state` and `updated`. Absent on a page form's own
      * re-evaluation, which is how the page tells the two apart.
      */
-    public const string REACTIVE_ACTION = 'action';
+    public const string REACTIVE_ACTION_KEY = 'action';
 
     /**
      * The payload member naming the region a modal's action sits in (ADR-0102),
@@ -107,7 +107,7 @@ abstract class Page
      * scope, so only that scope is built and a key need only be unique within
      * one, as a deferred node's is.
      */
-    public const string REACTIVE_REGION = 'region';
+    public const string REACTIVE_REGION_KEY = 'region';
 
     /**
      * The header the renderer names its loaded deferred nodes in (ADR-0099 D6):
@@ -269,7 +269,7 @@ abstract class Page
         if (is_array($payload)) {
             $rawState = $payload['state'] ?? [];
             $updated = $payload['updated'] ?? null;
-            $action = $payload[self::REACTIVE_ACTION] ?? null;
+            $action = $payload[self::REACTIVE_ACTION_KEY] ?? null;
 
             $state = FormState::make(
                 is_array($rawState) ? $rawState : [],
@@ -404,8 +404,8 @@ abstract class Page
     private function actionScope(): ?array
     {
         $payload = $this->requestInstance?->input(self::REACTIVE_KEY);
-        $key = is_array($payload) ? ($payload[self::REACTIVE_ACTION] ?? null) : null;
-        $region = is_array($payload) ? ($payload[self::REACTIVE_REGION] ?? null) : null;
+        $key = is_array($payload) ? ($payload[self::REACTIVE_ACTION_KEY] ?? null) : null;
+        $region = is_array($payload) ? ($payload[self::REACTIVE_REGION_KEY] ?? null) : null;
 
         if (! is_string($key) || $key === '') {
             return null;
