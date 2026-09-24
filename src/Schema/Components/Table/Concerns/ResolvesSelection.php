@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use LogicException;
+use Oriel\Oriel\Schema\Enums\PaginationMode;
 
 /**
  * Turning a request's selection envelope into keys (ADR-0050 D1).
@@ -64,6 +66,17 @@ trait ResolvesSelection
     public function selectedKeys(Request $request): array
     {
         $withinFilters = $this->deselectsAllRecordsWhenFiltered();
+
+        if ($this->dataSource !== null) {
+            $tracking = $this->selectionMode($request) === 'all';
+
+            return $this->withinSelectionCap($this->dataSourceSelectedKeys(
+                $tracking ? [] : $this->envelopeKeys($request, 'records'),
+                $tracking ? $this->envelopeKeys($request, 'deselected') : [],
+                $tracking,
+                $request,
+            ));
+        }
 
         if ($this->selectionMode($request) === 'all') {
             return $this->withinSelectionCap(array_values(array_diff(
@@ -246,9 +259,11 @@ trait ResolvesSelection
             ? fn (): array => $this->matchingRecordKeys($request)
             : fn (): array => $this->selectableRecordKeys();
 
-        $surviving = $this->records !== null
-            ? array_intersect($keys, $held())
-            : $this->survivingQueryKeys($keys, $request, $withinFilters);
+        $surviving = match (true) {
+            $this->records !== null => array_intersect($keys, $held()),
+            $this->dataSource !== null => $this->dataSourceSelectedKeys($keys, [], false, $request),
+            default => $this->survivingQueryKeys($keys, $request, $withinFilters),
+        };
 
         $lookup = array_flip($surviving);
 
@@ -268,6 +283,73 @@ trait ResolvesSelection
                 return true;
             },
         ));
+    }
+
+    /**
+     * A records() closure's selection (ADR-0100 D3), resolved as v5 resolves it
+     * (`tables/src/Concerns/HasBulkActions.php:241-260`, v5.8.4): through
+     * `resolveSelectedRecordsUsing()` when the author declared one, which is how
+     * a selection spans pages, and otherwise against the page the reader is on,
+     * re-run with the request's own state. Selectability gates either way, in
+     * the order given, as the other sources do.
+     *
+     * @param  list<string>  $keys
+     * @param  list<string>  $deselected
+     * @return list<string>
+     */
+    private function dataSourceSelectedKeys(array $keys, array $deselected, bool $tracking, Request $request): array
+    {
+        if ($this->resolveSelectedRecordsUsing !== null) {
+            $resolved = $this->evaluate($this->resolveSelectedRecordsUsing, [
+                'keys' => $keys,
+                'records' => $keys,
+                'deselectedKeys' => $deselected,
+                'deselectedRecords' => $deselected,
+                'isTrackingDeselectedKeys' => $tracking,
+                'isTrackingDeselectedRecords' => $tracking,
+            ]);
+
+            $records = $this->dataSourceItems($this->dataSourceResult($resolved, PaginationMode::Default));
+        } else {
+            $page = $this->dataSourceItems($this->resolveDataSource($request)['result']);
+            $records = [];
+
+            foreach ($page as $key => $record) {
+                $rowKey = $this->dataSourceRowKey($record, $key);
+
+                if ($tracking ? ! in_array($rowKey, $deselected, true) : in_array($rowKey, $keys, true)) {
+                    $records[$key] = $record;
+                }
+            }
+        }
+
+        $selected = [];
+
+        foreach ($records as $key => $record) {
+            if ($this->isRecordSelectable($record)) {
+                $selected[] = $this->dataSourceRowKey($record, $key);
+            }
+        }
+
+        if ($tracking || $this->resolveSelectedRecordsUsing !== null) {
+            return array_values(array_unique($selected));
+        }
+
+        return array_values(array_filter(array_unique($keys), static fn (string $key): bool => in_array($key, $selected, true)));
+    }
+
+    /**
+     * @param  array<string, mixed>|Model  $record
+     */
+    private function dataSourceRowKey(array|Model $record, int|string $key): string
+    {
+        if ($record instanceof Model) {
+            return $this->resolveRowKey($record);
+        }
+
+        $rawKey = $record['_key'] ?? $key;
+
+        return is_scalar($rawKey) ? (string) $rawKey : (string) $key;
     }
 
     /**

@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components;
 
+use Illuminate\Contracts\Pagination\CursorPaginator;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Columns\Column;
@@ -177,6 +181,8 @@ final class Table extends Component implements DefersLoading
         $this->assertGroupsOnlyRendersSomething();
         $this->assertDefaultPageOptionIsOffered();
         $this->assertPaginationModeIsDrawable();
+        $this->assertClosureSourceIsServable();
+        $this->assertBaseFiltersHaveQueries();
 
         // Refused rather than silently answered no. hasReorderableColumns()
         // already reports false in columns-layout mode, but an author who wrote
@@ -258,6 +264,7 @@ final class Table extends Component implements DefersLoading
         $state = match (true) {
             $this->records !== null => $this->serializeRecords(),
             $this->isWithheld() => $this->serializeWithheldQuery(request()),
+            $this->dataSource !== null => $this->serializeDataSource(request()),
             default => $this->serializeQuery(request()),
         };
 
@@ -1185,6 +1192,10 @@ final class Table extends Component implements DefersLoading
             return $this->matchingRecordKeys($request);
         }
 
+        if ($this->dataSource !== null) {
+            throw new LogicException('This table is fed by a records() closure, which returns one page, so there is no matching set to resolve and the table refuses to offer select-all-matching. Resolve the selection through selectedKeys(), which reads the page or resolveSelectedRecordsUsing().');
+        }
+
         $query = $this->searchedAndFilteredQuery($request);
 
         if ($query === null) {
@@ -1878,9 +1889,14 @@ final class Table extends Component implements DefersLoading
      */
     private function serializeWithheldQuery(Request $request): array
     {
-        $this->assertPathColumnsAreQueryable();
+        // A records() closure is withheld the same way (ADR-0100 D3): its state
+        // resolves here and the closure itself runs on the follow-up. Its paths
+        // are the closure's to resolve, so there is no model to check them on.
+        if ($this->dataSource === null) {
+            $this->assertPathColumnsAreQueryable();
+        }
 
-        if ($this->query === null) {
+        if ($this->query === null && $this->dataSource === null) {
             throw new InvalidArgumentException('A table needs a data source: call query() or records().');
         }
 
@@ -1905,6 +1921,252 @@ final class Table extends Component implements DefersLoading
             'filters' => $filters,
             'summaries' => [],
         ];
+    }
+
+    /**
+     * A records() closure's page (ADR-0100 D3). The state is the query path's,
+     * resolved by the same resolvers and clamped by the same bounds, and the
+     * closure applies it, so ADR-0038 O1 holds in its amended form: the table
+     * owns the state, and a source the table cannot hold applies it.
+     *
+     * WHAT THE CLOSURE RETURNS DECIDES THE PAGER, as it does in v5 (whose view
+     * reads the record set's runtime type): a LengthAwarePaginator draws the
+     * numbered pager, a simple Paginator draws Previous and Next, a
+     * CursorPaginator draws the cursor pager, and plain rows are one page, as a
+     * records() array is. Summaries and groups never reach here: the build
+     * refused them before the closure ran.
+     *
+     * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, group: array<string, mixed>|null, groups: list<array<string, mixed>>, pagination: array<string, mixed>|null, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
+     */
+    private function serializeDataSource(Request $request): array
+    {
+        $source = $this->resolveDataSource($request);
+        $result = $source['result'];
+
+        $rows = [];
+
+        foreach ($this->dataSourceItems($result) as $key => $record) {
+            if ($record instanceof Model) {
+                $rows[] = $this->serializeModelRow($record);
+
+                continue;
+            }
+
+            $record['_key'] ??= (string) $key;
+            $rows[] = $this->serializeRecordRow($record, count($rows));
+        }
+
+        return [
+            'rows' => $rows,
+            'sort' => $source['sort'],
+            'group' => null,
+            'groups' => [],
+            'pagination' => $this->dataSourcePagination($result, $source['pageOption']),
+            'search' => $source['search'],
+            'columnSearches' => $source['columnSearches'],
+            'filters' => $source['filters'],
+            'summaries' => [],
+        ];
+    }
+
+    /**
+     * Resolves the reader's state and runs the closure with it, under v5's
+     * eight names (`tables/src/Concerns/HasRecords.php:102-111`, v5.8.4). Shared
+     * by the render and by selection, so the page a selection resolves against
+     * is the page the reader saw.
+     *
+     * Three things differ from v5, each recorded in ADR-0100's build record.
+     * `sortColumn` and `sortDirection` carry the RESOLVED sort, a declared
+     * default included, because the header draws the declared primary as the
+     * active column (ADR-0038 O2) and the rows must agree with it; v5 hands its
+     * closure null until the reader clicks. `filters` carries the applied
+     * filters only, each in the field-keyed shape its URL carries (`isActive`,
+     * `value`, `values`, or a schema filter's own field names), where v5 hands
+     * over every declared filter's form state. And `page` is the opaque cursor
+     * on a table declaring paginationMode(Cursor), which is how the table knows
+     * to read its page key as a token rather than floor it as a number.
+     *
+     * @return array{result: LengthAwarePaginator<array-key, mixed>|Paginator<array-key, mixed>|CursorPaginator<array-key, mixed>|Collection<array-key, mixed>, sort: array{column: string, direction: 'asc'|'desc'}|null, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, pageOption: int|string|null}
+     */
+    private function resolveDataSource(Request $request): array
+    {
+        $state = $this->tableState($request);
+
+        $search = $this->resolveSearchTerm($state);
+        $columnSearches = $this->resolveColumnSearches($state);
+        $filters = $this->resolveFilters($state);
+        $sort = $this->resolveSort($state);
+
+        $paginated = $this->isPaginated();
+        $mode = $paginated ? $this->getPaginationMode() : PaginationMode::Default;
+        $pageOption = $paginated ? $this->resolvePageOption($state) : null;
+
+        $filterState = [];
+
+        foreach ($this->filters as $filter) {
+            if (array_key_exists($filter->name(), $filters)) {
+                $filterState[$filter->name()] = $filter->wireValue($filters[$filter->name()]);
+            }
+        }
+
+        $run = fn (int|string $page): mixed => $this->evaluate($this->dataSource, [
+            'columnSearches' => $columnSearches,
+            'filters' => $filterState,
+            'page' => $page,
+            'recordsPerPage' => $pageOption,
+            'search' => $search,
+            'sort' => [$sort['column'] ?? null, $sort['direction'] ?? null],
+            'sortColumn' => $sort['column'] ?? null,
+            'sortDirection' => $sort['direction'] ?? null,
+        ]);
+
+        if ($mode === PaginationMode::Cursor) {
+            $cursor = $this->resolveCursor($state);
+
+            // The cursor clamp the query path applies (ADR-0100 D4): a hand-edited
+            // token that decodes and names no order column throws from Laravel's
+            // Cursor::parameter(), and the first page is the answer to it.
+            try {
+                $result = $this->dataSourceResult($run($cursor), $mode);
+            } catch (UnexpectedValueException $exception) {
+                if ($cursor === '') {
+                    throw $exception;
+                }
+
+                $result = $this->dataSourceResult($run(''), $mode);
+            }
+        } else {
+            $page = $this->resolvePage($state);
+            $result = $this->dataSourceResult($run($page), $mode);
+
+            // The upper page clamp (ADR-0011 D3), one extra call and only for an
+            // address past the end: the last page for a counted pager, the first
+            // for a simple one, which has no count to clamp to.
+            if ($result instanceof LengthAwarePaginator && $page > $result->lastPage()) {
+                $result = $this->dataSourceResult($run($result->lastPage()), $mode);
+            } elseif ($result instanceof Paginator && ! $result instanceof LengthAwarePaginator && $page > 1 && $result->isEmpty()) {
+                $result = $this->dataSourceResult($run(1), $mode);
+            }
+        }
+
+        return [
+            'result' => $result,
+            'sort' => $sort,
+            'search' => $search,
+            'columnSearches' => $columnSearches,
+            'filters' => $filters,
+            'pageOption' => $pageOption,
+        ];
+    }
+
+    /**
+     * Holds what the closure returned to what the table can draw, and refuses a
+     * pager the reader could not use: a page on a table that draws no pager, a
+     * cursor page the table read as a number, a mode the closure did not answer
+     * in, and extreme links beside a pager with no last page.
+     *
+     * @return LengthAwarePaginator<array-key, mixed>|Paginator<array-key, mixed>|CursorPaginator<array-key, mixed>|Collection<array-key, mixed>
+     */
+    private function dataSourceResult(mixed $result, PaginationMode $mode): LengthAwarePaginator|Paginator|CursorPaginator|Collection
+    {
+        if (is_array($result)) {
+            $result = collect($result);
+        }
+
+        if (! $result instanceof Collection && ! $result instanceof Paginator && ! $result instanceof CursorPaginator) {
+            throw new InvalidArgumentException(sprintf(
+                'The records() closure of table "%s" returned %s. It returns rows (an array or a Collection of arrays or models) or a page (a LengthAwarePaginator, a Paginator, or a CursorPaginator under paginationMode(Cursor)).',
+                $this->id,
+                get_debug_type($result),
+            ));
+        }
+
+        $refusal = match (true) {
+            $result instanceof Collection => $mode === PaginationMode::Default ? null : sprintf('declares paginationMode(%s) and its closure returned plain rows, which are one page. Return a %s', $mode->name, $mode === PaginationMode::Cursor ? 'CursorPaginator' : 'Paginator'),
+            ! $this->isPaginated() => sprintf('calls paginated(false) and its closure returned a %s: no pager is drawn, so the reader could never leave this page. Return the rows, or paginate the table', class_basename($result)),
+            $result instanceof CursorPaginator => $mode === PaginationMode::Cursor ? null : 'reads its page key as a page number and its closure returned a CursorPaginator, which pages by an opaque token. Declare paginationMode(PaginationMode::Cursor) so the table hands the closure its cursor',
+            $mode === PaginationMode::Cursor => sprintf('declares paginationMode(Cursor), so it hands the closure an opaque cursor, and the closure returned a %s. Return a CursorPaginator', class_basename($result)),
+            $result instanceof LengthAwarePaginator => $mode === PaginationMode::Simple ? 'declares paginationMode(Simple) and its closure returned a LengthAwarePaginator, which counts its rows. Return a simple Paginator, or drop the mode' : null,
+            $this->hasExtremePaginationLinks() => 'calls extremePaginationLinks() and its closure returned a simple Paginator: jump-to-last needs a last page, which only a LengthAwarePaginator counts',
+            default => null,
+        };
+
+        if ($refusal !== null) {
+            throw new LogicException(sprintf('The table "%s" %s.', $this->id, $refusal));
+        }
+
+        return $result;
+    }
+
+    /**
+     * The rows of a closure's result, keyed as v5 keys them: a row's own `_key`
+     * where it carries one, otherwise its key in what the closure returned, so a
+     * `forPage()` slice keeps its place across pages (v5's `mapWithKeys` over
+     * `ArrayRecord::getKeyName()`, `tables/src/Concerns/HasRecords.php:124-135`;
+     * v5's reserved name is `__key`, Oriel's has always been `_key`).
+     *
+     * @param  LengthAwarePaginator<array-key, mixed>|Paginator<array-key, mixed>|CursorPaginator<array-key, mixed>|Collection<array-key, mixed>  $result
+     * @return array<array-key, array<string, mixed>|Model>
+     */
+    private function dataSourceItems(LengthAwarePaginator|Paginator|CursorPaginator|Collection $result): array
+    {
+        $items = $result instanceof Collection ? $result->all() : $result->items();
+
+        foreach ($items as $record) {
+            if (! is_array($record) && ! $record instanceof Model) {
+                throw new InvalidArgumentException(sprintf(
+                    'The records() closure of table "%s" returned a row of type %s. Each row is an array of column data or an Eloquent model.',
+                    $this->id,
+                    get_debug_type($record),
+                ));
+            }
+        }
+
+        /** @var array<array-key, array<string, mixed>|Model> $items */
+        return $items;
+    }
+
+    /**
+     * The pagination block for what the closure returned, in the three shapes
+     * the query path already emits, so the renderer draws a closure's pager
+     * with no new vocabulary.
+     *
+     * @param  LengthAwarePaginator<array-key, mixed>|Paginator<array-key, mixed>|CursorPaginator<array-key, mixed>|Collection<array-key, mixed>  $result
+     * @return array<string, mixed>|null
+     */
+    private function dataSourcePagination(LengthAwarePaginator|Paginator|CursorPaginator|Collection $result, int|string|null $pageOption): ?array
+    {
+        if ($pageOption === null) {
+            return null;
+        }
+
+        if ($result instanceof CursorPaginator) {
+            return array_filter([
+                'perPage' => $pageOption,
+                'pageOptions' => $this->paginationPageOptions,
+                'previousCursor' => $result->previousCursor()?->encode(),
+                'nextCursor' => $result->nextCursor()?->encode(),
+            ], static fn (mixed $value): bool => $value !== null);
+        }
+
+        if ($result instanceof Paginator && ! $result instanceof LengthAwarePaginator) {
+            return array_filter([
+                'page' => $result->currentPage(),
+                'perPage' => $pageOption,
+                'pageOptions' => $this->paginationPageOptions,
+                'hasMorePages' => $result->hasMorePages() ?: null,
+            ], static fn (mixed $value): bool => $value !== null);
+        }
+
+        $pagination = $result instanceof LengthAwarePaginator
+            ? ['page' => $result->currentPage(), 'perPage' => $pageOption, 'total' => $result->total(), 'lastPage' => $result->lastPage(), 'pageOptions' => $this->paginationPageOptions]
+            : ['page' => 1, 'perPage' => $pageOption, 'total' => $result->count(), 'lastPage' => 1, 'pageOptions' => $this->paginationPageOptions];
+
+        if ($this->hasExtremePaginationLinks()) {
+            $pagination['extremeLinks'] = true;
+        }
+
+        return $pagination;
     }
 
     /**

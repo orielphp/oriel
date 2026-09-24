@@ -338,7 +338,11 @@ trait HasFilters
      */
     private function assertValidFilter(BaseFilter $filter): void
     {
-        if ($filter instanceof Filter && ! $filter->hasQueryCallback()) {
+        // Only once the source is known to apply filters itself. A records()
+        // closure applies them (ADR-0100 D3), so there a base filter declares no
+        // query, as v5's custom-data filters do; a filters() call made before any
+        // source is checked again at serialization.
+        if ($filter instanceof Filter && ! $filter->hasQueryCallback() && ($this->query !== null || $this->records !== null)) {
             throw new InvalidArgumentException(sprintf('The filter "%s" requires a query() closure.', $filter->name()));
         }
 
@@ -348,6 +352,24 @@ trait HasFilters
 
         if ($filter->hasRelationship() && $filter->hasDeclaredOptions()) {
             throw new InvalidArgumentException(sprintf('The filter "%s" takes either relationship() or options(), never both.', $filter->name()));
+        }
+    }
+
+    /**
+     * The registration guard above, run again where the source is certain: a
+     * filters() call can precede query() or records(), and only a records()
+     * closure applies a base filter without a query closure of its own.
+     */
+    private function assertBaseFiltersHaveQueries(): void
+    {
+        if ($this->dataSource !== null) {
+            return;
+        }
+
+        foreach ($this->filters as $filter) {
+            if ($filter instanceof Filter && ! $filter->hasQueryCallback()) {
+                throw new InvalidArgumentException(sprintf('The filter "%s" requires a query() closure.', $filter->name()));
+            }
         }
     }
 
