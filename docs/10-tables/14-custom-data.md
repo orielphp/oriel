@@ -4,7 +4,7 @@
 
 ## Returning rows
 
-The simplest closure returns every row, as an array or a `Collection`. Each row is an associative array keyed by your column keys, and the table draws them all on one page, as it does for a `records()` array.
+The simplest closure returns every row, as an array or a `Collection`. Each row is an associative array keyed by your column keys, and the table draws them all, with no pager, as Filament does: plain rows are every row there is.
 
 ```php
 use Illuminate\Support\Collection;
@@ -32,11 +32,11 @@ Ask for any of these by name. The table resolves each one from the request and v
 | --- | --- |
 | `$search` | The reader's search term, trimmed, or `null` when there is none. |
 | `$columnSearches` | The per-column search terms, keyed by column key, for columns declared `searchable(isIndividual: true)`. |
-| `$filters` | The applied filters, keyed by filter name, each holding its fields: `isActive` for a checkbox filter, `value` for a single select or a ternary, `values` for a multiple select, and your own field names for a filter with a schema. |
+| `$filters` | The applied filters, keyed by filter name, each holding its fields: `isActive` for a checkbox filter, `value` for a single select or a ternary, `values` for a multiple select, and your own field names for a filter with a schema. A select filter whose options load from `optionsUrl()` has no list to check a value against, so its value arrives as the reader sent it: treat it as untrusted input, as you would a query parameter. |
 | `$sortColumn` and `$sortDirection` | The column and direction the rows should be in, or `null` for both. |
 | `$sort` | The same pair as a list, `[$sortColumn, $sortDirection]`. |
 | `$page` | The page number, never below 1. On a table declaring `paginationMode(PaginationMode::Cursor)` it is the opaque cursor instead, an empty string on the first page. |
-| `$recordsPerPage` | The page size the reader chose, or `'all'` when you offer it. It is `null` on a table that calls `paginated(false)`. |
+| `$recordsPerPage` | The page size the reader chose, or `'all'` when you offer it, so type it `int\|string` if you do. It is `null` on a table that calls `paginated(false)`. |
 
 Three of these differ from Filament, each on purpose. `$sortColumn` and `$sortDirection` carry a declared `defaultSort()` when the reader has not clicked a header, because the table draws that column as the active one and the rows should agree with it; Filament passes `null` until a click. `$filters` holds only the filters that apply, each in the shape its address carries, so a ticked checkbox filter reads `'1'`; Filament passes every declared filter's form state. And `$page` is the cursor on a cursor table, which is how the table knows to read its page key as a token rather than as a number.
 
@@ -62,7 +62,7 @@ Table::make('products')
 
 Return a simple `Paginator` to draw Previous and Next with no total, the shape an API that reports only "there is more" can serve. For a cursor-paged source, declare `paginationMode(PaginationMode::Cursor)`, read the cursor from `$page` and return a `CursorPaginator`. Laravel's own `Cursor::fromEncoded($page)` decodes the token the table hands you, and `nextCursor()` and `previousCursor()` on what you return are what the pager links to.
 
-The table keeps the bounds it keeps for a query. A page number past the end asks your closure once more, for the last page of a numbered pager or the first page of a simple one, which has no count to stop at. A hand-edited cursor that your closure cannot read, because Laravel's `Cursor::parameter()` throws `UnexpectedValueException` on it, starts at the first page.
+The table keeps the bounds it keeps for a query. A page number past the end asks your closure once more, for the last page of a numbered pager or the first page of a simple one, which has no count to stop at. A hand-edited cursor that your closure cannot read, because Laravel's `Cursor::parameter()` throws `UnexpectedValueException` on it, starts at the first page; an `UnexpectedValueException` your closure raises for a reason of its own reaches the reader as the error it is.
 
 Some combinations are refused because the reader could not use the result. A closure that returns a `CursorPaginator` on a table without `paginationMode(PaginationMode::Cursor)` is refused, since the table handed it a page number rather than a cursor. So is a pager that does not match a declared mode, a page returned on a table that calls `paginated(false)`, and `extremePaginationLinks()` beside a pager with no last page.
 
@@ -70,7 +70,7 @@ Two tables on one page each need their own `queryStringIdentifier()`, as any two
 
 ## Row keys
 
-Give each row a `_key` when your source has one. A row without one is keyed by its key in what the closure returned, which is also Filament's rule, and it is why `forPage()` is a good way to cut a page: it keeps each row's position in the whole set, so the same record keeps the same key on every page. Filament names this key `__key`; in Oriel it has always been `_key`.
+Give each row a `_key` when your source has one. A row without one, or with a `_key` that is not a scalar, is keyed by its key in what the closure returned, which is also Filament's rule, and it is why `forPage()` is a good way to cut a page: it keeps each row's position in the whole set, so the same record keeps the same key on every page. Two rows sharing a key collapse to the later one, as Filament's re-keying does. Filament names this key `__key`; in Oriel it has always been `_key`.
 
 ## Selecting records
 
@@ -91,7 +91,7 @@ Table::make('catalogue')
     ->toolbarActions([BulkAction::make('Reserve')->action('/catalogue/reserve')])
 ```
 
-`matchingKeys()` has no matching set to resolve on a closure table and throws, and `filteredQuery()` answers `null`, as it does for a `records()` array.
+A handler is held to the same refusals as the page, so `selectedKeys()` on a table the build would refuse throws before your closure runs. Within one request the closure runs once, however many of these a handler calls. `resolveSelectedRecordsUsing()` on a table no closure feeds is refused, since nothing would call it. `matchingKeys()` has no matching set to resolve on a closure table and throws, and `filteredQuery()` answers `null`, as it does for a `records()` array.
 
 ## Fetching after the page arrives
 

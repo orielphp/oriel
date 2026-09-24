@@ -138,6 +138,21 @@ trait HasQuery
         }
     }
 
+    /**
+     * `resolveSelectedRecordsUsing()` is read only by a records() closure's
+     * selection, so on any other source it would do nothing, and v5 ignores it
+     * there in silence too (found by the refuter).
+     */
+    private function assertSelectionResolverHasASource(): void
+    {
+        if ($this->resolveSelectedRecordsUsing !== null && $this->dataSource === null) {
+            throw new LogicException(sprintf(
+                'The table "%s" declares resolveSelectedRecordsUsing() and is not fed by a records() closure. Only a closure\'s selection is resolved through it; a query() or a records() array resolves its own, so the callback would never run.',
+                $this->id,
+            ));
+        }
+    }
+
     private function firstQueryShapedDeclaration(): ?string
     {
         if ($this->searchUsing !== null) {

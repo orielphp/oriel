@@ -113,6 +113,18 @@ it('pages a simple table by number with no total, and says when there is more', 
         ->and(modeNames($last))->toBe(['Item 11', 'Item 12']);
 });
 
+// Found by the ADR-0102 refuter, and older than it: the page floor had no
+// ceiling, so a page past PHP_INT_MAX saturated the cast and the offset the
+// paginator computed from it overflowed into a float, a 500 from the address bar.
+it('clamps an absurd page number in either counted mode rather than failing', function () {
+    $counted = modeProps(modeTable(PaginationMode::Default), ['page' => '99999999999999999999999']);
+    $simple = modeProps(modeTable(PaginationMode::Simple), ['page' => '99999999999999999999999']);
+
+    expect($counted['pagination']['page'])->toBe(3)
+        ->and(modeNames($counted))->toBe(['Item 11', 'Item 12'])
+        ->and($simple['pagination']['page'])->toBe(1);
+});
+
 it('sends a simple table past its end back to the first page rather than an empty one with no controls', function () {
     $props = modeProps(modeTable(PaginationMode::Simple), ['page' => '9']);
 
