@@ -1354,6 +1354,17 @@ function fixtureBuilders(): array
             ->withhold(),
         // ADR-0103: a layout withheld inside a page form is the ADR-0099 shape
         // unchanged; the form around it carries nothing new.
+        // ADR-0104: a container bound to a relation carries its path, and the
+        // fields inside are named under it, so the renderer posts them nested.
+        'nodes/section-relationship.json' => fn (): Component => Form::make('/members/1')
+            ->method('put')
+            ->submitLabel('Save member')
+            ->schema([
+                TextInput::make('name')->label('Name'),
+                Section::make('Team')
+                    ->relationship('team')
+                    ->schema([TextInput::make('name')->label('Team name')]),
+            ]),
         'nodes/form-withheld-section.json' => fn (): Component => Form::make('/projects/1')
             ->method('put')
             ->submitLabel('Save project')

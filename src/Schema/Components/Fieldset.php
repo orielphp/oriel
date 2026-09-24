@@ -8,8 +8,10 @@ use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
+use Oriel\Oriel\Schema\Concerns\EntanglesStateWithSingularRelationship;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
+use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
 
 /**
@@ -17,9 +19,10 @@ use Oriel\Oriel\Schema\Contracts\DefersLoading;
  * the verified Filament v5 Fieldset. The two column default is applied
  * renderer side and omitted from the wire per canonical form.
  */
-final class Fieldset extends Component implements DefersLoading
+final class Fieldset extends Component implements CanEntangleWithSingularRelationships, DefersLoading
 {
     use CanDeferLoading;
+    use EntanglesStateWithSingularRelationship;
     use HasColumns;
     use HasLabel;
 

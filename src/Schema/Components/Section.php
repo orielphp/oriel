@@ -10,8 +10,10 @@ use Oriel\Oriel\Schema\Concerns\CanBeCollapsed;
 use Oriel\Oriel\Schema\Concerns\CanBeCompact;
 use Oriel\Oriel\Schema\Concerns\CanBeContained;
 use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
+use Oriel\Oriel\Schema\Concerns\EntanglesStateWithSingularRelationship;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Concerns\HasContainerIcon;
+use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
 
 /**
@@ -19,12 +21,13 @@ use Oriel\Oriel\Schema\Contracts\DefersLoading;
  * heading, description, column grid, and client-only collapse, mirroring the
  * verified Filament v5 Section. Supersedes the retired Card node.
  */
-final class Section extends Component implements DefersLoading
+final class Section extends Component implements CanEntangleWithSingularRelationships, DefersLoading
 {
     use CanBeCollapsed;
     use CanBeCompact;
     use CanBeContained;
     use CanDeferLoading;
+    use EntanglesStateWithSingularRelationship;
     use HasColumns;
     use HasContainerIcon;
 
