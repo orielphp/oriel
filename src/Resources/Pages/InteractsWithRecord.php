@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Oriel\Oriel\Resources\Resource;
 use RuntimeException;
+use WeakMap;
 
 /**
  * The record a view or edit page acts on, resolved from the raw {record}
@@ -18,11 +19,23 @@ use RuntimeException;
  */
 trait InteractsWithRecord
 {
-    private ?Model $record = null;
+    /**
+     * Keyed by the REQUEST, never held on the page alone: Laravel keeps one
+     * controller instance per route (`Route::getController()`), so a record
+     * cached on the page would be served to every later request on that route
+     * in the same application, which is every feature test and Pest's
+     * in-process browser server (found by the ADR-0100 D1 adversarial review).
+     *
+     * @var WeakMap<Request, Model>|null
+     */
+    private ?WeakMap $records = null;
 
     public function getRecord(): Model
     {
-        return $this->record ??= $this->record($this->resource($this->request()), $this->request());
+        $request = $this->request();
+        $this->records ??= new WeakMap;
+
+        return $this->records[$request] ??= $this->resolveRouteRecord($this->resource($request), $request);
     }
 
     /**
@@ -31,7 +44,7 @@ trait InteractsWithRecord
      *
      * @param  class-string<resource>  $resource
      */
-    protected function record(string $resource, Request $request): Model
+    protected function resolveRouteRecord(string $resource, Request $request): Model
     {
         // A URL segment is always a string; nothing else binds {record}
         // because the base Page __invoke consumes no route parameters.

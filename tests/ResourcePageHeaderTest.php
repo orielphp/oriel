@@ -386,3 +386,20 @@ it('emits the header row the view-record fixture pins', function () {
 
     expect($real)->toBe($fixture);
 });
+
+// Laravel keeps ONE controller instance per route (Route::getController()), so a
+// page that caches its record on itself serves the first request's record to
+// every later request on that route in the same app: feature tests, and Pest's
+// in-process browser server. Found by the adversarial review of ADR-0100 D1.
+it('resolves the record per request when the route reuses the page instance', function () {
+    $first = HeaderTestItem::create(['name' => 'Ada']);
+    $second = HeaderTestItem::create(['name' => 'Grace']);
+
+    foreach (['', '/edit'] as $suffix) {
+        test()->get("/dressed-items/{$first->id}{$suffix}", ['X-Inertia' => 'true'])->assertOk();
+
+        $again = json_encode(test()->get("/dressed-items/{$second->id}{$suffix}", ['X-Inertia' => 'true'])->json('props.envelope'), JSON_THROW_ON_ERROR);
+
+        expect($again)->toContain('Grace')->not->toContain('Ada');
+    }
+});
