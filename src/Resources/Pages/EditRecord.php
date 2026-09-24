@@ -49,6 +49,7 @@ class EditRecord extends Page
         );
 
         $form->fill($resource::mutateFormDataBeforeFill($record->attributesToArray()));
+        $form->fillRelationships($record);
 
         // Model context and async option URLs (ADR-0031 D6, D2), after fill so
         // the filled value participates in the edit-value resolution.
@@ -68,7 +69,14 @@ class EditRecord extends Page
         /** @var array<string, mixed> $data */
         $data = $formRequest->validated();
 
-        $resource::handleRecordUpdate($record, $resource::mutateFormDataBeforeSave($data));
+        // A container bound to a relation (ADR-0104) is saved after the record,
+        // through the relation, and its state is not the record's own, as v5's
+        // edit page does it. The same declaration the page rendered decides.
+        $form = $resource::form(Form::make(route($resource::getSlug().'.update', ['record' => $record], absolute: false)));
+
+        $record = $resource::handleRecordUpdate($record, $resource::mutateFormDataBeforeSave($form->withoutRelationships($data)));
+
+        $form->saveRelationships($record, $data);
 
         Notification::make()
             ->title($this->chrome('resources.saved'))

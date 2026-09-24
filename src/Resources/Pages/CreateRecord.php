@@ -59,7 +59,14 @@ class CreateRecord extends Page
         /** @var array<string, mixed> $data */
         $data = $formRequest->validated();
 
-        $record = $resource::handleRecordCreation($resource::mutateFormDataBeforeCreate($data));
+        // A container bound to a relation (ADR-0104) is saved after the record,
+        // through the relation, and its state is not the record's own, as v5's
+        // create page does it. The same declaration the page rendered decides.
+        $form = $resource::form(Form::make(route($resource::getSlug().'.store', absolute: false)));
+
+        $record = $resource::handleRecordCreation($resource::mutateFormDataBeforeCreate($form->withoutRelationships($data)));
+
+        $form->saveRelationships($record, $data);
 
         Notification::make()
             ->title($this->chrome('resources.created'))

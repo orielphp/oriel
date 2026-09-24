@@ -16,6 +16,7 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Form\Concerns\CanBeValidated;
 use Oriel\Oriel\Schema\Components\Form\Concerns\CanSaveWithoutNavigating;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
+use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 use Oriel\Oriel\Schema\Enums\Operation;
@@ -133,6 +134,112 @@ final class Form extends Component
             $this->fillComponents($component->componentChildren(), $state);
             $this->fillComponents($component->slotComponents(), $state);
         }
+    }
+
+    /**
+     * Fills every container bound to a relation (ADR-0104) from the record the
+     * parent reaches through it. v5 does this as the form loads; Oriel's form owns
+     * no record, so the page that filled the form from its record calls this beside
+     * `fill()`. A resource page calls it for you.
+     */
+    public function fillRelationships(Model $parent): static
+    {
+        foreach ($this->relationshipContainers() as $container) {
+            $container->fillFromRelationship($container->getRelatedRecord($parent));
+        }
+
+        return $this;
+    }
+
+    /**
+     * Writes each relation's validated state to its record (ADR-0104), once per
+     * relation: the first container naming it decides, as v5's first-sibling rule
+     * does (`schemas/src/Components/Concerns/EntanglesStateWithSingularRelationship.php:108-110`,
+     * v5.8.4), and a later one naming it shares the state because its fields share
+     * the path. Call it after saving the parent, with the parent and what the
+     * request validated; a BelongsTo saves the parent again once it points at its
+     * record (v5's inverted write).
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    public function saveRelationships(Model $parent, array $validated): void
+    {
+        $saved = [];
+
+        foreach ($this->relationshipContainers() as $container) {
+            $name = (string) $container->getRelationshipName();
+
+            if (isset($saved[$name])) {
+                continue;
+            }
+
+            $saved[$name] = true;
+
+            /** @var array<string, mixed>|null $state a relation's state is keyed by its fields' own names */
+            $state = is_array($validated[$name] ?? null) ? $validated[$name] : null;
+
+            $container->saveRelationship($parent, $state);
+        }
+    }
+
+    /**
+     * The validated state without the relations' paths, which is what the parent
+     * itself is saved with: v5 marks a relation container `dehydrated(false)`
+     * (`:174`) for the same reason.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    public function withoutRelationships(array $validated): array
+    {
+        $names = array_map(static fn (CanEntangleWithSingularRelationships $container): string => (string) $container->getRelationshipName(), $this->relationshipContainers());
+
+        return array_diff_key($validated, array_flip($names));
+    }
+
+    /**
+     * Refused by name (ADR-0104). v5's Form component takes a relationship
+     * because it is a schema nested inside another; an Oriel Form is the page's
+     * submit root, which HTML does not let nest, and it owns no record.
+     */
+    public function relationship(string $name): never
+    {
+        throw new LogicException(sprintf(
+            "Form::relationship('%s') is refused: a form is the page's submit root and owns no record. Fill it from the related record and save it to that record in your controller, or put the fields in a Section, Fieldset, Grid or Flex with relationship('%s').",
+            $name,
+            $name,
+        ));
+    }
+
+    /**
+     * Every container in this form bound to a relation, in document order. A form
+     * inside this one (a select's option form, ADR-0046) is its own and is not
+     * searched.
+     *
+     * @return list<CanEntangleWithSingularRelationships>
+     */
+    private function relationshipContainers(): array
+    {
+        $found = [];
+        $walk = function (array $components) use (&$walk, &$found): void {
+            foreach ($components as $component) {
+                if ($component instanceof Form) {
+                    continue;
+                }
+
+                if ($component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null) {
+                    $found[] = $component;
+
+                    continue;
+                }
+
+                $walk([...$component->componentChildren(), ...$component->slotComponents()]);
+            }
+        };
+
+        $walk([...$this->componentChildren(), ...$this->slotComponents()]);
+
+        return $found;
     }
 
     /**
