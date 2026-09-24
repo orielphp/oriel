@@ -99,6 +99,19 @@ class PfsNamelessPage extends Page
     }
 }
 
+class PfsSaveOnlyPage extends Page
+{
+    protected function content(): array
+    {
+        return [
+            Form::make()->saveUsing('/pfs/items/ada')->saveWithoutAuthorization()->schema([
+                Select::make('plan')->options(['monthly' => 'Monthly', 'annual' => 'Annual'])->live()->savesOnChange(),
+                TextInput::make('purchase_order')->visible(fn (Get $get): bool => $get('plan') === 'annual'),
+            ]),
+        ];
+    }
+}
+
 class PfsDuplicateKeyPage extends Page
 {
     protected function content(): array
@@ -164,6 +177,7 @@ beforeEach(function (): void {
     Page::route('pfs-reserved', PfsReservedPropPage::class);
     Page::route('pfs-nameless', PfsNamelessPage::class);
     Page::route('pfs-duplicate-key', PfsDuplicateKeyPage::class);
+    Page::route('pfs-save-only', PfsSaveOnlyPage::class);
     Page::route('pfs-withheld', PfsWithheldPage::class);
 });
 
@@ -233,27 +247,25 @@ it('builds only the region the request names', function (): void {
         ->and($undeclared)->toBeNull();
 });
 
-it('names two reactive forms sharing an action apart, and each answers for itself (review finding 4)', function (): void {
-    [$first, $second] = $this->get('/pfs-twin', PFS_INERTIA)->assertOk()->json('props.envelope.schema.children');
+it('refuses two reactive forms one name would address, on the maintainer\'s verdict', function (): void {
+    $this->withoutExceptionHandling();
 
-    // The action cannot tell them apart, so each is given a key the renderer names it by.
-    expect($first['key'])->not->toBe($second['key'])
-        ->and($first['props']['action'])->toBe($second['props']['action']);
+    $this->get('/pfs-twin', PFS_INERTIA);
+})->throws(LogicException::class, 'Two reactive forms answer to "/pfs/plan"');
 
-    $answer = pfsPost($this, '/pfs-twin', ['state' => ['plan' => 'annual'], 'updated' => 'plan', Page::REACTIVE_FORM_KEY => $second['key']], 'envelope')['envelope']['schema']['children'];
+it('refuses a reactive form nothing names, an empty action naming nothing (review finding 5)', function (): void {
+    $this->withoutExceptionHandling();
 
-    expect(pfsNames($answer[0]))->toBe(['plan'])
-        ->and(pfsNames($answer[1]))->toBe(['plan', 'purchase_order']);
-});
+    $this->get('/pfs-nameless', PFS_INERTIA);
+})->throws(LogicException::class, 'has no key(), no action and no saveUsing() url');
 
-it('names a reactive form with no action, or an empty one, and it reacts (review findings 4 and 5)', function (): void {
-    [$none, $empty] = $this->get('/pfs-nameless', PFS_INERTIA)->assertOk()->json('props.envelope.schema.children');
+it('names a save-only form by its save url, and it reacts (review finding 4)', function (): void {
+    [$form] = $this->get('/pfs-save-only', PFS_INERTIA)->assertOk()->json('props.envelope.schema.children');
 
-    expect($none['key'])->toBeString()
-        ->and($empty['key'])->toBeString()
-        ->and($none['key'])->not->toBe($empty['key']);
+    expect($form)->not->toHaveKey('key')
+        ->and($form['props']['save']['url'])->toBe('/pfs/items/ada');
 
-    $scope = pfsPost($this, '/pfs-nameless', ['state' => ['plan' => 'annual'], 'updated' => 'plan', Page::REACTIVE_FORM_KEY => $none['key']], Page::FORM_SCOPE_PROP)[Page::FORM_SCOPE_PROP];
+    $scope = pfsPost($this, '/pfs-save-only', ['state' => ['plan' => 'annual'], 'updated' => 'plan', Page::REACTIVE_FORM_KEY => '/pfs/items/ada'], Page::FORM_SCOPE_PROP)[Page::FORM_SCOPE_PROP];
 
     expect(pfsNames($scope))->toBe(['plan', 'purchase_order']);
 });

@@ -233,27 +233,24 @@ final class Form extends Component
 
     /**
      * The name a re-evaluation addresses this form by (the ADR-0048 amendment of
-     * 2026-09-24): its key, or its action when it has none. Both already ride the
-     * node, so the renderer names the form it posts from without a prop of its
-     * own. Public for the Page, which matches it against the posted payload.
+     * 2026-09-24): its key, else its action, else the URL of its save that does
+     * not navigate (ADR-0068), which is what names a save-only form. All three
+     * already ride the node, so the renderer names the form it posts from without
+     * a prop of its own. Never a position: a position shifts when the page's
+     * content changes shape between two requests, and a name that shifted sent a
+     * reader's draft to another record (the review's second pass). Public for the
+     * Page, which matches it against the posted payload.
      */
     public function reactiveScopeKey(): ?string
     {
         $action = $this->propValue('action');
+        $save = $this->propValue('save');
 
         // An empty action names nothing (review finding 5): the payload refuses
         // an empty name, so a form answering to one would never react.
-        return $this->keyValue() ?? (is_string($action) && $action !== '' ? $action : null);
-    }
-
-    /**
-     * Whether the AUTHOR keyed this form, as opposed to its action naming it.
-     * Public for the Page, which gives a key to a reactive form nothing else
-     * names apart (the ADR-0048 amendment of 2026-09-24).
-     */
-    public function hasReactiveKey(): bool
-    {
-        return $this->keyValue() !== null;
+        return $this->keyValue()
+            ?? (is_string($action) && $action !== '' ? $action : null)
+            ?? (is_array($save) && is_string($save['url'] ?? null) ? $save['url'] : null);
     }
 
     /**

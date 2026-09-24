@@ -336,25 +336,6 @@ abstract class Page
             }
         }
 
-        // A form no action names apart, because it has none or shares one with
-        // another reactive form here, is given a key, which rides its node, so
-        // the renderer names it by that (review finding 4: refusing it broke a
-        // save-only form, which has no action, on its first render). Numbered in
-        // document order within the scope, which a re-evaluation of the same page
-        // rebuilds in the same order.
-        $actions = array_count_values(array_filter(array_map(
-            static fn (Form $form): ?string => $form->hasReactiveKey() ? null : $form->reactiveScopeKey(),
-            $reactiveForms,
-        )));
-
-        foreach ($reactiveForms as $position => $form) {
-            $name = $form->reactiveScopeKey();
-
-            if (! $form->hasReactiveKey() && ($name === null || ($actions[$name] ?? 0) > 1)) {
-                $form->key('oriel-form-'.($position + 1));
-            }
-        }
-
         foreach ($reactiveForms as $descendant) {
             // Verified ONCE, and only when a form actually needs the
             // endpoint, so a page with no reactive field pays nothing.
@@ -363,11 +344,17 @@ abstract class Page
                 $verified = true;
             }
 
-            $key = (string) $descendant->reactiveScopeKey();
+            // Refused loudly, on the maintainer's verdict ("Refuse them loudly
+            // (Recommended)", 2026-09-24, BREAKING for such a page): a form the
+            // page cannot name, or two it cannot tell apart, would share one
+            // form's state, which is the defect this amendment closes.
+            $key = $descendant->reactiveScopeKey() ?? throw new LogicException(
+                'A form whose fields read state (a live() field, a hook, or a closure asking for $get or $set) has no key(), no action and no saveUsing() url. A re-evaluation names the form it answers, so give it a key().',
+            );
 
             if (isset($forms[$key])) {
                 throw new LogicException(sprintf(
-                    'Two reactive forms answer to "%s" in one scope (the page\'s content or one region). A re-evaluation names the form it answers by its key, so give each its own key().',
+                    'Two reactive forms answer to "%s" in one scope (the page\'s content or one region). A re-evaluation names the form it answers by its key, else its action, else its saveUsing() url, so give each its own key().',
                     $key,
                 ));
             }
@@ -558,7 +545,7 @@ abstract class Page
                 // A form inside a container this request leaves withheld is not
                 // on the reader's page either (review finding 6): it is drawn by
                 // the follow-up that names the container, and answered then.
-                if ($component instanceof DefersLoading && $component !== $form && $component->isLoadingDeferred() && ! in_array($component->deferredLoadingKey(), $loaded, true)) {
+                if ($component instanceof DefersLoading && $component->isLoadingDeferred() && ! in_array($component->deferredLoadingKey(), $loaded, true)) {
                     return null;
                 }
             }
