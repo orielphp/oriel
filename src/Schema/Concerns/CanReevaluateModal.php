@@ -29,8 +29,11 @@ use Oriel\Oriel\Schema\Support\FormState;
  *
  * What a modal's closures can see is exactly what a page form's can: the
  * modal's own state through `$get`, its own fields through `$set`, and
- * `$operation`, which is null in a modal. No record rides the request, because
- * no Oriel form closure receives one; a row's values reach a row's modal through
+ * `$operation`, which is null in a modal. That last is a divergence: v5 sets a
+ * modal schema's operation to the mounted action names joined by dots
+ * (`InteractsWithActions.php:797-802`), and Oriel's operation vocabulary is the
+ * three page operations only. No record rides the request, because no Oriel
+ * form closure receives one; a row's values reach a row's modal through
  * prefill, as they always have.
  */
 trait CanReevaluateModal
@@ -86,6 +89,23 @@ trait CanReevaluateModal
         }
 
         return false;
+    }
+
+    /**
+     * An action is the BOUNDARY of a reactive scope. Its modal's fields belong to
+     * its own scope, so a surrounding form's pass, or an outer modal's, stops
+     * here rather than pushing its context onto them. Without the boundary an
+     * action nested in a wired modal's schema, or sitting inside a page form, had
+     * its own `live()` field satisfied by someone else's context and shipped a
+     * flag nothing answered (found by ADR-0102's refuter; the page-form half is
+     * older than that record). Each action marks or wires its own fields in
+     * prepareModalScope().
+     *
+     * @return list<Component>
+     */
+    public function reactiveComponents(): array
+    {
+        return [$this];
     }
 
     /**
@@ -152,7 +172,9 @@ trait CanReevaluateModal
     private function prepareModalScope(): array
     {
         if (! $this->hasProp('reactive')) {
-            $this->markReactivityUnavailable('a modal action schema');
+            foreach ([...$this->componentChildren(), ...$this->slotComponents()] as $component) {
+                $component->markReactivityUnavailable('a modal action schema');
+            }
 
             return [];
         }

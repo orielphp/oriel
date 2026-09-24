@@ -2,17 +2,29 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Page;
+use Oriel\Oriel\Resources\Pages\CreateRecord;
+use Oriel\Oriel\Resources\Pages\EditRecord;
+use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Resources\Pages\ViewRecord;
+use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+use Oriel\Oriel\Schema\Support\DeferredRegion;
 
 /**
  * ADR-0100 D6: the page's re-evaluation endpoint reaches an action's modal.
@@ -188,12 +200,70 @@ it('finds a row action\'s modal inside its table, keeping the row placeholder fo
         ->and($scope['props']['action'])->toBe('/ams/refund/{key}');
 });
 
-it('finds a row action inside a region', function (): void {
+it('finds a row action inside the region the request names', function (): void {
     Page::route('ams-region', AmsRegionPage::class);
 
-    $scope = amsScope($this, '/ams-region', ['state' => ['reason' => 'other'], 'updated' => 'reason', 'action' => 'refund'])[Page::ACTION_SCOPE_PROP];
+    $scope = amsScope($this, '/ams-region', ['state' => ['reason' => 'other'], 'updated' => 'reason', 'action' => 'refund', 'region' => 'orders'])[Page::ACTION_SCOPE_PROP];
 
     expect(amsFieldNames($scope))->toBe(['reason', 'note']);
+});
+
+class AmsCountedPage extends Page
+{
+    /** @var array<string, int> */
+    public static array $built = [];
+
+    protected function content(): array
+    {
+        self::$built['content'] = (self::$built['content'] ?? 0) + 1;
+
+        return [amsEstimateAction('shared'), Region::make('orders'), Region::make('later')];
+    }
+
+    protected function regions(): array
+    {
+        return [
+            'orders' => function (): array {
+                self::$built['orders'] = (self::$built['orders'] ?? 0) + 1;
+
+                return [amsEstimateAction('shared')->label('In the region')];
+            },
+            'later' => DeferredRegion::make(function (): array {
+                self::$built['later'] = (self::$built['later'] ?? 0) + 1;
+
+                return [];
+            }),
+        ];
+    }
+}
+
+// Found by the refuter, as two findings with one cause: the request named an
+// action but not WHERE it sat, so every region factory ran on every modal
+// keystroke (deferred ones included) and a key shared between the content and a
+// region rendered fine and failed only when the reader typed. The request now
+// names its scope, and a key need only be unique within one, as a deferred
+// node's is (ADR-0099).
+it('builds only the scope the request names, and answers each scope\'s own action', function (): void {
+    Page::route('ams-counted', AmsCountedPage::class);
+    AmsCountedPage::$built = [];
+
+    $content = amsScope($this, '/ams-counted', ['state' => ['method' => 'express'], 'updated' => 'method', 'action' => 'shared'])[Page::ACTION_SCOPE_PROP];
+
+    expect(AmsCountedPage::$built)->toBe(['content' => 1])
+        ->and($content['props']['label'])->toBe('Estimate delivery');
+
+    AmsCountedPage::$built = [];
+    $region = amsScope($this, '/ams-counted', ['state' => ['method' => 'express'], 'updated' => 'method', 'action' => 'shared', 'region' => 'orders'])[Page::ACTION_SCOPE_PROP];
+
+    expect(AmsCountedPage::$built)->toBe(['orders' => 1])
+        ->and($region['props']['label'])->toBe('In the region')
+        ->and(amsFieldNames($region))->toBe(['method', 'eta', 'fee']);
+});
+
+it('answers nothing for a region the page does not declare', function (): void {
+    Page::route('ams-counted', AmsCountedPage::class);
+
+    expect(amsScope($this, '/ams-counted', ['state' => [], 'updated' => 'method', 'action' => 'shared', 'region' => 'nope'])[Page::ACTION_SCOPE_PROP])->toBeNull();
 });
 
 it('re-evaluates no action the reader cannot see, and none the page does not carry', function (): void {
@@ -225,6 +295,43 @@ it('refuses a reactive modal action with no key, two sharing one, and one inside
     'inside a form' => [fn (): array => [Form::make('/x')->schema([amsEstimateAction()])], 'inside a form'],
 ]);
 
+// Found by the refuter: the modal's pass pushed its context onto an action
+// nested in its schema, so that action's own live() field passed the refusal and
+// shipped as a flag nothing answered. An action is the boundary of the scope.
+it('keeps refusing a live field in an action nested inside a wired modal\'s schema', function (): void {
+    $outer = fn (): array => [Action::make('Outer')->key('outer')->action('/x/o')->schema([
+        Select::make('m')->options(['a' => 'A', 'b' => 'B'])->live(),
+        TextInput::make('x')->visible(fn (Get $get): bool => $get('m') === 'b'),
+        Action::make('Inner')->key('inner')->action('/x/i')->schema([Select::make('q')->options(['a' => 'A'])->live()]),
+    ])];
+
+    $page = new class($outer) extends Page
+    {
+        public function __construct(private Closure $build) {}
+
+        protected function content(): array
+        {
+            return ($this->build)();
+        }
+    };
+
+    Page::route('ams-nested', $page::class);
+    app()->instance($page::class, $page);
+    $this->withoutExceptionHandling();
+
+    expect(fn () => invokePage($page, inertiaRequest('/ams-nested')))->toThrow(LogicException::class, 'The field "q" cannot be live()');
+});
+
+it('stops a page form\'s context at an action inside it, so that action\'s modal field cannot ride it', function (): void {
+    $form = Form::make('/x')->reactive('/x/_oriel/reactive')->schema([
+        Select::make('plan')->options(['a' => 'A'])->live(),
+        TextInput::make('po')->visible(fn (Get $get): bool => $get('plan') === 'a'),
+        Action::make('Help')->action('/x/help')->schema([Select::make('topic')->options(['a' => 'A'])->live()]),
+    ]);
+
+    expect(fn () => $form->toNode())->toThrow(LogicException::class, 'The field "topic" cannot be live()');
+});
+
 it('keeps refusing live() in a modal no page wires', function (): void {
     $unwired = Action::make('Estimate')->key('estimate')->action('/x')->schema([Select::make('method')->options(['a' => 'A'])->live()]);
 
@@ -251,4 +358,94 @@ it('refuses extraProps that declare the reserved action scope prop', function ()
     };
 
     expect(fn () => invokePage($page, inertiaRequest()))->toThrow(RuntimeException::class, Page::ACTION_SCOPE_PROP);
+});
+
+// Found by the refuter: the resource routes gave only create and edit a
+// re-evaluation twin, so a reactive row action on a resource's list, or a
+// reactive header action on its view page, was wired to an endpoint nothing
+// answered and the page itself refused to render.
+class AmsWidget extends Model
+{
+    protected $table = 'ams_widgets';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+class AmsWidgetRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    public function rules(): array
+    {
+        return ['name' => ['required']];
+    }
+}
+
+class AmsWidgetView extends ViewRecord
+{
+    protected function getHeaderActions(): array
+    {
+        return [amsEstimateAction('view-estimate')->label('Estimate for '.$this->getRecord()->getAttribute('name'))];
+    }
+}
+
+class AmsWidgetResource extends Resource
+{
+    protected static ?string $model = AmsWidget::class;
+
+    protected static ?string $storeRequest = AmsWidgetRequest::class;
+
+    protected static ?string $updateRequest = AmsWidgetRequest::class;
+
+    public static function getPages(): array
+    {
+        return ['index' => ListRecords::class, 'create' => CreateRecord::class, 'view' => AmsWidgetView::class, 'edit' => EditRecord::class];
+    }
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('name')]);
+    }
+
+    public static function infolist(Infolist $infolist): Infolist
+    {
+        return $infolist->schema([TextEntry::make('name')]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(AmsWidget::query())->columns([TextColumn::make('name')])->recordActions([amsEstimateAction('row-estimate')]);
+    }
+}
+
+it('answers a reactive modal on a resource\'s list and view pages, each through its own route', function (): void {
+    Schema::create('ams_widgets', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+
+    AmsWidgetResource::routes('ams-widgets');
+    $widget = AmsWidget::create(['name' => 'Anvil']);
+
+    $this->get('/ams-widgets', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk();
+    $this->get("/ams-widgets/{$widget->getKey()}", ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk();
+
+    $row = amsScope($this, '/ams-widgets', ['state' => ['method' => 'express'], 'updated' => 'method', 'action' => 'row-estimate'])[Page::ACTION_SCOPE_PROP];
+    $header = amsScope($this, "/ams-widgets/{$widget->getKey()}", ['state' => ['method' => 'express'], 'updated' => 'method', 'action' => 'view-estimate'])[Page::ACTION_SCOPE_PROP];
+
+    // The view page's header action is rebuilt with the record its own route
+    // resolved, which is how a record page's modal reaches its record.
+    expect(amsFieldNames($row))->toBe(['method', 'eta', 'fee'])
+        ->and(amsFieldNames($header))->toBe(['method', 'eta', 'fee'])
+        ->and($header['props']['label'])->toBe('Estimate for Anvil');
+
+    Schema::dropIfExists('ams_widgets');
 });

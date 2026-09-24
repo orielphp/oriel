@@ -640,7 +640,12 @@ class Action extends Component
         // children serialize and the schema may still be mutated after the
         // setter returns.
         $props = [...$props, ...$this->prepareModalScope()];
-        $this->refuseDeferredContainers('a modal action schema');
+
+        // Walked from the action's own children and slots, because the action is
+        // the boundary of the reactive walk this refusal rides (ADR-0102).
+        foreach ([...$this->componentChildren(), ...$this->slotComponents()] as $component) {
+            $component->refuseDeferredContainers('a modal action schema', includeSelf: true);
+        }
 
         if ($this->hasForm && ! array_key_exists('action', $props)) {
             throw new InvalidArgumentException('An action with a modal form declares the action() it submits to.');
