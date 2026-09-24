@@ -255,6 +255,34 @@ final class Form extends Component
     }
 
     /**
+     * A form's own descendants are out of the page's search for a reactive modal
+     * action (ADR-0102): the page refuses one inside a form, because it rebuilds
+     * a modal's action with no form state to evaluate its surroundings against.
+     *
+     * @return list<Component>
+     */
+    public function actionSearchChildren(): array
+    {
+        return [];
+    }
+
+    /**
+     * Runs this form's reactive pass over its schema without serializing it, for
+     * a container that draws the same fields itself: an action's modal, whose
+     * schema the page re-evaluates through this one engine rather than a second
+     * one (ADR-0102). Returns the paths a `$set` wrote.
+     *
+     * @return list<string>
+     */
+    public function evaluateReactiveScope(?FormState $state): array
+    {
+        $this->assertUniqueFieldNames();
+        $this->pushState($state);
+
+        return $state?->writtenPaths() ?? [];
+    }
+
+    /**
      * SERIALIZATION IS WHERE THE CONTEXT LANDS, and this is why.
      *
      * Two things have to be true at once: a child's `visible()` closure must see

@@ -597,6 +597,25 @@ function fixtureBuilders(): array
                     TextInput::make('slug')->label('Slug')->live(debounce: 500),
                 ]);
         },
+        // ADR-0102. The page's endpoint on an action whose modal re-evaluates:
+        // the `reactive` prop is the whole wire addition, and the conditional
+        // field is shown in its REVEALED state from its literal default, as the
+        // form fixture above shows its own. `reactiveWrites` cannot appear here,
+        // for the reason that fixture records.
+        'nodes/action-modal-reactive.json' => fn (): Component => Action::make('Estimate delivery')
+            ->key('estimate')
+            ->action('/orders/estimate')
+            ->schema([
+                Select::make('method')
+                    ->label('Delivery method')
+                    ->options(['standard' => 'Standard', 'express' => 'Express'])
+                    ->default('express')
+                    ->live(),
+                TextInput::make('fee')
+                    ->label('Express fee')
+                    ->visible(fn (Get $get): bool => $get('method') === 'express'),
+            ])
+            ->reactive('/orders/_oriel/reactive'),
         // ADR-0068. ONE additive fixture for the non-navigating save, carrying
         // all three of the new wire shapes at once because they only mean
         // anything together: the form's `save` endpoint pair, a field trigger in

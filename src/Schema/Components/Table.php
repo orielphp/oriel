@@ -2186,6 +2186,18 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
+     * A table draws its actions in its props rather than as children, so the
+     * page's search for a reactive modal action (ADR-0102) is handed them here:
+     * the row, toolbar, header and empty-state actions.
+     *
+     * @return list<Component>
+     */
+    public function actionSearchChildren(): array
+    {
+        return [...$this->recordActions, ...$this->toolbarActions, ...$this->headerActions, ...$this->emptyStateActions];
+    }
+
+    /**
      * Every Select inside the table's action schemas (record and toolbar
      * alike, groups included), the surface the ADR-0031 async plumbing walks.
      *
