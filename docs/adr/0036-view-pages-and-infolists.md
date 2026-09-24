@@ -140,3 +140,7 @@ The maintainer elected the v5-faithful shape over a derived one at the checkpoin
 **Consequence for the demo, stated because it is a visible change.** The playground checklist stops using `hiddenLabel()` per child and uses `table()` instead. The child labels are no longer suppressed, and that is required rather than incidental: at a narrow width there is no heading row, so those labels are the only thing naming each value.
 
 `grid()` and `contained()` stay filed. They are the lighter layout tuners beside this one and neither is blocked by anything.
+
+## Amendment 2026-09-24: E4's deferral is decided (ADR-0100 D1)
+
+The header-actions concept E4 deferred "with reasoning rather than by omission" was put at the position-8 doctrine sitting and decided: no named page-header region, and the four generic resource pages gain v5-named `getHeaderActions()`, `getHeaderWidgets()` and `getFooterWidgets()` hooks composed inside their own `content()`. The verdict was "Composition + resource hooks (Recommended)". E4's ground, that a header concept would be "an app shell by another name", overstated the risk for the heading, subheading and actions: measured against ADR-0052's test, a band drawn inside the page body owns no URL namespace and claims no navigation, and only breadcrumbs, sub-navigation and render hooks fail it. What decided it was the inherited body: `ListRecords` returns `[Heading, $table]`, so a stat band between the two forced a positional splice. The build is filed at S. `ViewRecord`'s Edit action moves beside the heading, where v5 draws it.

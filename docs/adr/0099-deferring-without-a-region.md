@@ -314,3 +314,9 @@ The review also probed and saw hold: no query on the withheld path under filters
   - ADR-0095, the verdict this designs;
   - ADR-0098, the fill R1 closes;
   - ADR-0016, the checkpoint protocol.
+
+## Amendment 2026-09-24: two filings closed and one premise corrected (ADR-0100)
+
+- **Found and filed 1, the blank per-page select: CLOSED.** The filing was half right. v5 derives an unset default (ten when offered, else the first option), so a guard on the resolved default would have refused v5-legal configurations. Built as the derivation plus a build-time refusal of an explicit default the options do not offer (ADR-0100 D2).
+- **Found and filed 2, a poll reverting the address bar: CONFIRMED by execution and FIXED.** A held tick of the feed region's poll, released after a sort of the projects table, took `?sort=budget` off the address bar. The poll now reloads with `preserveUrl`, delta 5's third rule. A same-region sibling, older rows landing after a sort in the polled region itself, is filed in ADR-0100.
+- **The form-bound price rests on a false premise.** This record priced deferral inside a form at L to XL on the reading that `OrielForm` seeds its state once, so a late field could never post. `OrielForm` already registers every field that appears after setup through `form.defaults(seeds)` (`../oriel-vue3/src/components/OrielForm.vue:927-967`, ADR-0048), so the client half of the form-state record this record named as a prerequisite already exists. The row stays DECIDE; its server half is unpriced.
