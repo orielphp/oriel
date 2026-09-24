@@ -107,7 +107,7 @@ trait InteractsWithHeader
             Text::make($subheading)->color('gray')->size('lg'),
         ]);
 
-        $actions = $this->getHeaderActions();
+        $actions = self::visibleOnly($this->getHeaderActions());
 
         // The actions stay one row below `sm`, and grow(false) keeps them at
         // their own width beside the title from it.
@@ -120,6 +120,24 @@ trait InteractsWithHeader
      */
     private function widgets(array $widgets, int|array $columns): ?Grid
     {
+        $widgets = self::visibleOnly($widgets);
+
         return $widgets === [] ? null : Grid::make($columns)->schema($widgets);
+    }
+
+    /**
+     * A band or an action group decides from what it will actually draw, as
+     * v5's does (it hides a widget band whose filtered list is empty,
+     * `panels/src/Pages/Page.php:443-465`), so a hidden member leaves no empty
+     * container and no gap behind it.
+     *
+     * @template T of Component
+     *
+     * @param  array<T>  $components
+     * @return list<T>
+     */
+    private static function visibleOnly(array $components): array
+    {
+        return array_values(array_filter($components, static fn (Component $component): bool => $component->isVisible()));
     }
 }

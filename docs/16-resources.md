@@ -294,9 +294,13 @@ class ListProjects extends ListRecords
 
 The widgets are ordinary components in a `Grid`, so a `Stat`, a `Chart` or anything else composes there, and an empty band is not drawn. The view and edit pages answer `getRecord()`, which is how a widget reaches the record. The heading is separate from the browser title: overriding `$heading` changes the `h1` and leaves the `<title>` alone.
 
-A widget over the list table's rows reads the table directly, as above, because the table and the widget are built in the same request. Filament needs a bridge between two components for this (`InteractsWithPageTable`) and Oriel does not. One case refuses: on a table that declares `checkIfRecordIsSelectableUsing()`, `filteredQuery()` throws rather than answer, because it also serves bulk actions and a predicate written in PHP cannot ride a query. Count over the table's `query()` yourself there.
+A widget over the list table's rows reads the table directly, as above, because the table and the widget are built in the same request. Filament needs a bridge between two components for this (`InteractsWithPageTable`) and Oriel does not. Two cases refuse, both because `filteredQuery()` also serves bulk actions: a table that declares `checkIfRecordIsSelectableUsing()`, since a predicate written in PHP cannot ride a query, and a table with `maxSelectableRecords()` whose matching set is larger than the cap. Count over the table's `query()` yourself on either.
 
-A page that overrides `content()` and splices `parent::content()` still can: the header row is always the first element, followed by the header widget band when there is one.
+A page that overrides `content()` and splices `parent::content()` still can: the header row is always the first element, followed by the header widget band when there is one. A hidden widget or header action takes no space, and a band or action group with nothing visible in it is not drawn at all.
+
+Three differences from Filament's header are deliberate and measured. The heading fills the row, so a long one squeezes beside the actions rather than pushing them onto a line of their own from `sm`, where Filament's header wraps. The actions sit level with the top of the heading (see [Composing a page header](15-pages.md#composing-a-page-header)). And the widgets are built with the page rather than loaded one by one as Filament's Livewire widgets are, so they rebuild when a table in the body changes state; a slow one belongs in a [region](15-pages.md#regions-reloading-one-part-of-a-page).
+
+The hooks added members to the four pages: `getHeading()`, `getSubheading()`, `$heading`, `$subheading`, `getRecord()` and `resolveRouteRecord()`, the last replacing the private `record()` both record pages carried. A subclass written before them that declares one of these names with a narrower visibility, a `private $heading` for instance, no longer loads; rename it or take Filament's member.
 
 ## Labels and titles
 

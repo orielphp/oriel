@@ -138,6 +138,49 @@ class HeaderTestRecordView extends ViewRecord
     }
 }
 
+/** Everything hidden: v5 hides a band whose widgets are all hidden. */
+class HeaderTestHiddenList extends ListRecords
+{
+    protected function getHeaderActions(): array
+    {
+        return [Action::make('Secret')->url('/secret')->hidden()];
+    }
+
+    /** @return array<Component> */
+    protected function getHeaderWidgets(): array
+    {
+        return [Stat::make('Hidden', 1)->visible(false)];
+    }
+
+    /** @return array<Component> */
+    protected function getFooterWidgets(): array
+    {
+        return [Stat::make('Shown', 2), Stat::make('Hidden too', 3)->hidden()];
+    }
+}
+
+class HeaderTestHiddenResource extends Resource
+{
+    protected static ?string $model = HeaderTestItem::class;
+
+    protected static ?string $slug = 'hidden-items';
+
+    public static function form(Form $form): Form
+    {
+        return $form;
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(HeaderTestItem::query())->columns([TextColumn::make('name')]);
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => HeaderTestHiddenList::class];
+    }
+}
+
 class HeaderTestEditWithActions extends EditRecord
 {
     protected function getHeaderActions(): array
@@ -236,6 +279,7 @@ beforeEach(function () {
     HeaderTestDressedResource::routes();
     HeaderTestBareResource::routes();
     HeaderTestIndexOnlyResource::routes();
+    HeaderTestHiddenResource::routes();
 });
 
 afterEach(function () {
@@ -402,4 +446,13 @@ it('resolves the record per request when the route reuses the page instance', fu
 
         expect($again)->toContain('Grace')->not->toContain('Ada');
     }
+});
+
+// The adversarial review measured two bare grids and an empty action group
+// here, each adding a gap to the page. A band decides from what it will draw.
+it('draws no band or action group for widgets and actions that are all hidden', function () {
+    $children = headerPageChildren('/hidden-items');
+
+    expect(array_column($children, 'type'))->toBe(['heading', 'table', 'grid'])
+        ->and(array_column(array_column($children[2]['children'], 'props'), 'label'))->toBe(['Shown']);
 });
