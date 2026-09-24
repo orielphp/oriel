@@ -544,6 +544,15 @@ it('resolves an explicit selection against the page the reader is on, as v5 does
         ->and(rclSelectable()->checkIfRecordIsSelectableUsing(fn (array $record): bool => $record['_key'] !== 'b2')->selectedKeys($request))->toBe(['b1']);
 });
 
+// The client never sends all mode for a table that selects the current page
+// only, so this is a crafted request, and it resolves to the page minus the
+// except-list rather than to a matching set nothing can enumerate.
+it('resolves an all-mode envelope to the page minus its except-list', function () {
+    $request = Request::create('/books/archive', 'POST', ['mode' => 'all', 'deselected' => ['b3', 'b9']]);
+
+    expect(rclSelectable()->selectedKeys($request))->toBe(['b1', 'b2', 'b4', 'b5']);
+});
+
 it('resolves a selection across pages through resolveSelectedRecordsUsing(), under v5\'s six names', function () {
     $seen = null;
 

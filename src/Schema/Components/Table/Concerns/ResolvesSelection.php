@@ -311,16 +311,13 @@ trait ResolvesSelection
 
             $records = $this->dataSourceItems($this->dataSourceResult($resolved, PaginationMode::Default));
         } else {
-            $page = $this->dataSourceItems($this->resolveDataSource($request)['result']);
-            $records = [];
-
-            foreach ($page as $key => $record) {
-                $rowKey = $this->dataSourceRowKey($record, $key);
-
-                if ($tracking ? ! in_array($rowKey, $deselected, true) : in_array($rowKey, $keys, true)) {
-                    $records[$key] = $record;
-                }
-            }
+            // v5's `except()` when tracking deselections and `only()` otherwise;
+            // the explicit half is the claimed-order filter below.
+            $records = array_filter(
+                $this->dataSourceItems($this->resolveDataSource($request)['result']),
+                fn (array|Model $record, int|string $key): bool => ! $tracking || ! in_array($this->dataSourceRowKey($record, $key), $deselected, true),
+                ARRAY_FILTER_USE_BOTH,
+            );
         }
 
         $selected = [];
