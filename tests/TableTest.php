@@ -126,7 +126,7 @@ it('omits rows and sort when empty but always carries the translated defaults', 
                 'perPage' => 10,
                 'total' => 0,
                 'lastPage' => 1,
-                'pageOptions' => [10, 25, 50],
+                'pageOptions' => [5, 10, 25, 50],
             ],
             'emptyStateHeading' => 'No records',
             'translations' => [

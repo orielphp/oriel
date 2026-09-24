@@ -250,7 +250,9 @@ The key is skipped when your own order already reaches it, so `defaultSort('id',
 
 ## Choosing the page sizes
 
-By default the table shows ten rows a page and offers ten, twenty five, and fifty in the per page selector. `defaultPaginationPageOption()` sets the starting page size, and `paginationPageOptions()` sets the choices the selector offers. Both follow Filament's names.
+By default the table shows ten rows a page and offers five, ten, twenty five, and fifty in the per page selector, which are Filament's defaults. `defaultPaginationPageOption()` sets the starting page size, and `paginationPageOptions()` sets the choices the selector offers. Both follow Filament's names.
+
+When you set the options and not the default, the table starts on ten if your options offer it and on your first option otherwise, as Filament does, so `paginationPageOptions([15, 30, 50])` starts on fifteen. A default your options do not offer is refused when the table is built, because the selector would show no choice. Filament quietly switches to the first option instead.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;

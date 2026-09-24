@@ -40,7 +40,7 @@ trait CanPaginateRecords
     public const string ALL_PAGES = 'all';
 
     /** @var list<int|'all'> */
-    private array $paginationPageOptions = [10, 25, 50];
+    private array $paginationPageOptions = [5, 10, 25, 50];
 
     /** @var int|'all'|null */
     private int|string|null $defaultPaginationPageOption = null;
