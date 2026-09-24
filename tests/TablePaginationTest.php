@@ -308,3 +308,63 @@ it('drops the PAGE summary row and re-heads the survivor as the total, the one r
         ->and($off['summaries'])->toHaveCount(1)
         ->and($off['summaries'][0]['heading'])->toBe('Total');
 });
+
+// ADR-0100 D2: the default page size. v5 derives an UNSET default (10 when it
+// is offered, else the first option, `Table/Concerns/CanPaginateRecords.php:107-121`,
+// v5.8.4), so a table that never names a default can never land outside its own
+// options. An EXPLICIT default outside them is refused at build time, where v5
+// silently falls back to the first option.
+it('lands an unset default on the first option when ten is not offered, as v5 derives it', function () {
+    $pagination = Table::make('rows')
+        ->query(PagedRow::query())
+        ->paginationPageOptions([2, 4])
+        ->columns([TextColumn::make('name')])
+        ->toNode()['props']['pagination'];
+
+    expect($pagination['perPage'])->toBe(2)
+        ->and($pagination['pageOptions'])->toContain($pagination['perPage']);
+});
+
+it('lands an unset default on ten whenever ten is offered, wherever it sits in the list', function () {
+    expect(Table::make('rows')
+        ->query(PagedRow::query())
+        ->paginationPageOptions([2, 10, 25])
+        ->columns([TextColumn::make('name')])
+        ->toNode()['props']['pagination']['perPage'])->toBe(10);
+});
+
+it('derives the unset default on the records() source too', function () {
+    expect(Table::make('rows')
+        ->records([['name' => 'a']])
+        ->paginationPageOptions([15, 30, 50])
+        ->columns([TextColumn::make('name')])
+        ->toNode()['props']['pagination']['perPage'])->toBe(15);
+});
+
+it('refuses an explicit default the options do not offer, naming both', function () {
+    Table::make('rows')
+        ->query(PagedRow::query())
+        ->paginationPageOptions([5])
+        ->defaultPaginationPageOption(10)
+        ->columns([TextColumn::make('name')])
+        ->toNode();
+})->throws(InvalidArgumentException::class, 'defaultPaginationPageOption(10)');
+
+it('serves an explicit default the options do offer, the guard\'s positive control', function () {
+    expect(Table::make('rows')
+        ->query(PagedRow::query())
+        ->paginationPageOptions([5, 20])
+        ->defaultPaginationPageOption(20)
+        ->columns([TextColumn::make('name')])
+        ->toNode()['props']['pagination']['perPage'])->toBe(20);
+});
+
+it('stands the guard down on a table that paginates nothing, where no select is drawn', function () {
+    expect(Table::make('rows')
+        ->query(PagedRow::query())
+        ->paginationPageOptions([5])
+        ->defaultPaginationPageOption(10)
+        ->paginated(false)
+        ->columns([TextColumn::make('name')])
+        ->toNode()['props'])->not->toHaveKey('pagination');
+});
