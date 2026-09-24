@@ -320,6 +320,7 @@ abstract class Page
 
         $verified = false;
         $forms = [];
+        $reactiveForms = [];
 
         foreach ($content as $component) {
             foreach ($component->subtreeComponents() as $descendant) {
@@ -329,35 +330,54 @@ abstract class Page
 
                 $this->refuseReactiveModalsInside($descendant);
 
-                if (! $descendant->needsReactiveEvaluation()) {
-                    continue;
+                if ($descendant->needsReactiveEvaluation()) {
+                    $reactiveForms[] = $descendant;
                 }
+            }
+        }
 
-                // Verified ONCE, and only when a form actually needs the
-                // endpoint, so a page with no reactive field pays nothing.
-                if (! $verified) {
-                    self::assertReactiveEndpointIsRouted($url);
-                    $verified = true;
-                }
+        // A form no action names apart, because it has none or shares one with
+        // another reactive form here, is given a key, which rides its node, so
+        // the renderer names it by that (review finding 4: refusing it broke a
+        // save-only form, which has no action, on its first render). Numbered in
+        // document order within the scope, which a re-evaluation of the same page
+        // rebuilds in the same order.
+        $actions = array_count_values(array_filter(array_map(
+            static fn (Form $form): ?string => $form->hasReactiveKey() ? null : $form->reactiveScopeKey(),
+            $reactiveForms,
+        )));
 
-                $key = $descendant->reactiveScopeKey() ?? throw new LogicException(
-                    'A form whose fields read state (a live() field, a hook, or a closure asking for $get or $set) has no key() and no action. A re-evaluation names the form it answers, so give it one of them.',
-                );
+        foreach ($reactiveForms as $position => $form) {
+            $name = $form->reactiveScopeKey();
 
-                if (isset($forms[$key])) {
-                    throw new LogicException(sprintf(
-                        'Two reactive forms answer to "%s" in one scope (the page\'s content or one region). A re-evaluation names the form it answers by its key, or by its action when it has none, so give one of them a key().',
-                        $key,
-                    ));
-                }
+            if (! $form->hasReactiveKey() && ($name === null || ($actions[$name] ?? 0) > 1)) {
+                $form->key('oriel-form-'.($position + 1));
+            }
+        }
 
-                $forms[$key] = true;
+        foreach ($reactiveForms as $descendant) {
+            // Verified ONCE, and only when a form actually needs the
+            // endpoint, so a page with no reactive field pays nothing.
+            if (! $verified) {
+                self::assertReactiveEndpointIsRouted($url);
+                $verified = true;
+            }
 
-                $descendant->reactive($url);
+            $key = (string) $descendant->reactiveScopeKey();
 
-                if ($state !== null && $formScope === $key) {
-                    $descendant->state($state);
-                }
+            if (isset($forms[$key])) {
+                throw new LogicException(sprintf(
+                    'Two reactive forms answer to "%s" in one scope (the page\'s content or one region). A re-evaluation names the form it answers by its key, so give each its own key().',
+                    $key,
+                ));
+            }
+
+            $forms[$key] = true;
+
+            $descendant->reactive($url);
+
+            if ($state !== null && $formScope === $key) {
+                $descendant->state($state);
             }
         }
 
@@ -523,6 +543,8 @@ abstract class Page
         $this->prepareReactiveForms($components);
         $this->prepareDeferredNodes($components, inDeferredRegion: $region !== null && $this->regionDeclaration($region) instanceof DeferredRegion);
 
+        $loaded = $this->requestInstance === null ? [] : $this->loadedKeys($this->requestInstance);
+
         foreach ($this->reactiveForms($components) as [$form, $ancestors]) {
             if ($form->reactiveScopeKey() !== $key) {
                 continue;
@@ -530,6 +552,13 @@ abstract class Page
 
             foreach ([...$ancestors, $form] as $component) {
                 if (! $component->isVisible()) {
+                    return null;
+                }
+
+                // A form inside a container this request leaves withheld is not
+                // on the reader's page either (review finding 6): it is drawn by
+                // the follow-up that names the container, and answered then.
+                if ($component instanceof DefersLoading && $component !== $form && $component->isLoadingDeferred() && ! in_array($component->deferredLoadingKey(), $loaded, true)) {
                     return null;
                 }
             }
