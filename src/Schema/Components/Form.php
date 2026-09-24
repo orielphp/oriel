@@ -241,7 +241,19 @@ final class Form extends Component
     {
         $action = $this->propValue('action');
 
-        return $this->keyValue() ?? (is_string($action) ? $action : null);
+        // An empty action names nothing (review finding 5): the payload refuses
+        // an empty name, so a form answering to one would never react.
+        return $this->keyValue() ?? (is_string($action) && $action !== '' ? $action : null);
+    }
+
+    /**
+     * Whether the AUTHOR keyed this form, as opposed to its action naming it.
+     * Public for the Page, which gives a key to a reactive form nothing else
+     * names apart (the ADR-0048 amendment of 2026-09-24).
+     */
+    public function hasReactiveKey(): bool
+    {
+        return $this->keyValue() !== null;
     }
 
     /**

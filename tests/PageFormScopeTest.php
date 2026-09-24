@@ -81,6 +81,40 @@ class PfsTwinPage extends Page
     }
 }
 
+/** Reactive forms no action names: one with none, one with an empty one. */
+class PfsNamelessPage extends Page
+{
+    protected function content(): array
+    {
+        return [
+            Form::make()->schema([
+                Select::make('plan')->options(['monthly' => 'Monthly', 'annual' => 'Annual'])->live(),
+                TextInput::make('purchase_order')->visible(fn (Get $get): bool => $get('plan') === 'annual'),
+            ]),
+            Form::make('')->schema([
+                Select::make('notify')->options(['yes' => 'Yes', 'no' => 'No'])->default('yes')->live(),
+                TextInput::make('email')->visible(fn (Get $get): bool => $get('notify') === 'yes'),
+            ]),
+        ];
+    }
+}
+
+class PfsDuplicateKeyPage extends Page
+{
+    protected function content(): array
+    {
+        return [pfsPlanForm()->key('billing'), pfsContactForm()->key('billing')];
+    }
+}
+
+class PfsWithheldPage extends Page
+{
+    protected function content(): array
+    {
+        return [Section::make('Later')->key('later')->deferLoading()->schema([pfsPlanForm()])];
+    }
+}
+
 class PfsReservedPropPage extends Page
 {
     protected function content(): array
@@ -128,6 +162,9 @@ beforeEach(function (): void {
     Page::route('pfs-region', PfsRegionPage::class);
     Page::route('pfs-twin', PfsTwinPage::class);
     Page::route('pfs-reserved', PfsReservedPropPage::class);
+    Page::route('pfs-nameless', PfsNamelessPage::class);
+    Page::route('pfs-duplicate-key', PfsDuplicateKeyPage::class);
+    Page::route('pfs-withheld', PfsWithheldPage::class);
 });
 
 it('hands a re-evaluation\'s state to the form it names and to no other', function (): void {
@@ -196,11 +233,45 @@ it('builds only the region the request names', function (): void {
         ->and($undeclared)->toBeNull();
 });
 
-it('refuses two reactive forms one name would address', function (): void {
+it('names two reactive forms sharing an action apart, and each answers for itself (review finding 4)', function (): void {
+    [$first, $second] = $this->get('/pfs-twin', PFS_INERTIA)->assertOk()->json('props.envelope.schema.children');
+
+    // The action cannot tell them apart, so each is given a key the renderer names it by.
+    expect($first['key'])->not->toBe($second['key'])
+        ->and($first['props']['action'])->toBe($second['props']['action']);
+
+    $answer = pfsPost($this, '/pfs-twin', ['state' => ['plan' => 'annual'], 'updated' => 'plan', Page::REACTIVE_FORM_KEY => $second['key']], 'envelope')['envelope']['schema']['children'];
+
+    expect(pfsNames($answer[0]))->toBe(['plan'])
+        ->and(pfsNames($answer[1]))->toBe(['plan', 'purchase_order']);
+});
+
+it('names a reactive form with no action, or an empty one, and it reacts (review findings 4 and 5)', function (): void {
+    [$none, $empty] = $this->get('/pfs-nameless', PFS_INERTIA)->assertOk()->json('props.envelope.schema.children');
+
+    expect($none['key'])->toBeString()
+        ->and($empty['key'])->toBeString()
+        ->and($none['key'])->not->toBe($empty['key']);
+
+    $scope = pfsPost($this, '/pfs-nameless', ['state' => ['plan' => 'annual'], 'updated' => 'plan', Page::REACTIVE_FORM_KEY => $none['key']], Page::FORM_SCOPE_PROP)[Page::FORM_SCOPE_PROP];
+
+    expect(pfsNames($scope))->toBe(['plan', 'purchase_order']);
+});
+
+it('refuses two reactive forms an author gave one key', function (): void {
     $this->withoutExceptionHandling();
 
-    $this->get('/pfs-twin', PFS_INERTIA);
-})->throws(LogicException::class, 'Two reactive forms answer to "/pfs/plan"');
+    $this->get('/pfs-duplicate-key', PFS_INERTIA);
+})->throws(LogicException::class, 'Two reactive forms answer to "billing"');
+
+it('answers nothing for a form inside a container the request leaves withheld (review finding 6)', function (): void {
+    $withheld = pfsPost($this, '/pfs-withheld', ['state' => ['plan' => 'annual'], 'updated' => 'plan', Page::REACTIVE_FORM_KEY => '/pfs/plan'], Page::FORM_SCOPE_PROP);
+    // The positive control: named in the loaded set, the container is filled and the form answers.
+    $loaded = pfsPost($this, '/pfs-withheld', ['state' => ['plan' => 'annual'], 'updated' => 'plan', Page::REACTIVE_FORM_KEY => '/pfs/plan'], Page::FORM_SCOPE_PROP, [Page::LOADED_HEADER => 'later']);
+
+    expect($withheld[Page::FORM_SCOPE_PROP])->toBeNull()
+        ->and(pfsNames($loaded[Page::FORM_SCOPE_PROP]))->toBe(['plan', 'purchase_order']);
+});
 
 it('refuses extraProps that declare the reserved form scope prop', function (): void {
     $this->withoutExceptionHandling();
