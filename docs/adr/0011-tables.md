@@ -145,3 +145,15 @@ Multi table URL namespacing, and per prop Inertia partial reloads, which wait on
 ## Amendment (2026-07-17, ADR-0020)
 
 The pagination bar composition is superseded by ADR-0020, which aligns the table chrome to Filament: the footer gains a record summary on the leading edge, centers the per page selector, and keeps a numbered previous and next pager while dropping the First and Last jump controls. The URL state contract and the paginator behavior recorded here are unchanged; only the bar's composition moves.
+
+## Amendment (2026-09-24): a static source keeps its pager, and the pager counts the page it draws
+
+ADR-0102 filed a defect in the `records()` array path and ADR-0103 re-sized it: a table fed a fixed array serializes a pagination block (page 1, the default page size, the row count, a single last page), and the renderer computed the summary's range from the page size alone, so twelve rows under a page size of ten read "Showing 1 to 10 of 12" above all twelve. Two fix shapes were put to the maintainer: paginate the rows the table holds (M, amending D2 above, since a static source is request blind and single page), or draw no pager for a static array, as Filament v5 draws none for plain rows (a few lines of code, but 42 fixture files and 43 tables would move).
+
+**VERDICT, verbatim: "I actually like how it currently is"**, which elected neither shape. The sub-question the verdict left open, whether the summary should keep its wording when the rows outnumber the page size, was restated once. **VERDICT, verbatim: "Truthful count (Recommended)"**.
+
+**What changed.** Only the renderer's summary. With one page there is nothing past it, so the range ends at the total (`OrielTablePagination.vue`): the twelve rows read "Showing 1 to 12 of 12". A query-backed single page already held every row, so its text is the same either way. Measured before the vote rather than assumed: removing the static pager turns exactly 42 builder-parity fixtures red, and the two Simple and Cursor pagination fixtures are built from `query()`, so neither shape would have moved them.
+
+**What did not change, recorded as the verdict's scope.** D2 stands: a static source is request blind and one page, and its pagination block keeps its shape, so no fixture and no byte of the protocol moved. The page-size control still draws on a static table and still changes nothing, because the static source never reads the request. That is part of what the maintainer kept, and it is a deliberate divergence from v5, which draws no pager for plain rows (`tables/resources/views/index.blade.php:153`, where the gate needs a paginator, and `tables/src/Concerns/HasRecords.php:113-114`, where an array becomes a plain collection, v5.8.4).
+
+**Verification.** A renderer test and a browser test, both red before the change: a playground demo table fed six rows under a page size of five (the shelf on `/oriel-custom-data`) read "Showing 1 to 5 of 6". Mutation: the single-page branch removed, the renderer test and the browser test both went red, with the fix's code fragment counted in both built bundles 1, then 0 under the mutant, then 1 restored.
