@@ -497,7 +497,8 @@ final class Form extends Component
             // A field inside a deferred container is absent from a re-evaluation
             // until the reader has been sent it (ADR-0103), and read as null a
             // condition beside it would flip on the reader's first keystroke
-            // anywhere in the form. Its seed stands in until the reader holds it.
+            // anywhere in the form. Its seed stands in wherever neither it nor
+            // its owner was posted, in a validation call as in a re-evaluation.
             $state->fillAbsent($this->deferredSeed($old));
         }
 
