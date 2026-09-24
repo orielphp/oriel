@@ -129,6 +129,17 @@ final class FormState
      * `afterStateUpdated` hooks, which is what stops a re-evaluation from
      * replaying every hook on the form.
      */
+    /**
+     * Adds the entries whose paths the posted state does not carry, leaving
+     * every posted value as it was (ADR-0103).
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public function fillAbsent(array $values): void
+    {
+        $this->state += $values;
+    }
+
     public function updatedPath(): ?string
     {
         return $this->updatedPath;

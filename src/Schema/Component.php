@@ -740,16 +740,17 @@ abstract class Component
     }
 
     /**
-     * Refuses a deferred container anywhere beneath this one (ADR-0099 D2b). A
-     * form seeds its state once from the fields it can see at setup, so fields
-     * arriving on a follow-up would never post. The walk is reactiveComponents(),
+     * Refuses a deferred container anywhere beneath this one, for a schema no
+     * follow-up ever fills: a modal action's, whose open modal keeps the node it
+     * opened with, and a filter's, which the page pass never sees (ADR-0099,
+     * narrowed for page forms by ADR-0103). The walk is reactiveComponents(),
      * which reaches a repeater's item templates too. A table is not form state
      * and stays allowed.
      *
-     * It asks whether deferLoading() was CALLED rather than evaluating it, so the
-     * page can run it before any form serializes (a closure there may read form
-     * state that does not exist yet). Public for that caller, and for a filter,
-     * whose schema is serialized by the filter itself and is its own root.
+     * It asks whether deferLoading() was CALLED rather than evaluating it, so it
+     * can run before any form serializes (a closure there may read form state
+     * that does not exist yet). Public for a filter, whose schema is serialized
+     * by the filter itself and is its own root.
      */
     public function refuseDeferredContainers(string $container, bool $includeSelf = false): void
     {
@@ -758,8 +759,9 @@ abstract class Component
         foreach ($includeSelf ? $components : array_slice($components, 1) as $component) {
             if ($component instanceof DefersLoading && ! $component instanceof Table && $component->declaresLoadingDeferral()) {
                 throw new LogicException(sprintf(
-                    'A %s inside %s calls deferLoading(). A form collects its state from the fields present when it first renders, so fields that arrived later would never be submitted. Defer containers outside a form only.',
+                    'A %s inside %s calls deferLoading(). A container defers in a page\'s content, in a region or in a page form, whose follow-up fills it; %s draws its fields from a node no follow-up fills, so the content would never arrive.',
                     class_basename($component),
+                    $container,
                     $container,
                 ));
             }

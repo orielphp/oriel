@@ -119,7 +119,33 @@ Every deferred node needs a key the renderer can address it by. A table uses its
 
 ### What is refused
 
-Four placements are refused, and each one would accept `deferLoading()` and do nothing with it, or worse. A table fed by `records()` is refused: its data is already built by the time the page serializes, so deferring it would withhold no work. A deferred table inside a deferred region is refused, because the region already defers the same work; drop one of the two. A deferred table inside a deferred container's content is refused for the same reason; a container's named slots, such as a section's footer, are sent at once, so a table there may defer. A deferred container anywhere inside a `Form`, a modal action's schema, or a filter's schema is refused, because a form collects its state from the fields present when it first renders, so a field that arrived on a later fetch would never be submitted; the refusal holds whether or not the form itself sits inside a deferred container, and it applies as soon as `deferLoading()` is called, even with a closure. A table inside a form is not form state itself, so it may still defer.
+Five placements are refused, and each one would accept `deferLoading()` and do nothing with it, or worse. A table fed by `records()` is refused: its data is already built by the time the page serializes, so deferring it would withhold no work. A deferred table inside a deferred region is refused, because the region already defers the same work; drop one of the two. A deferred table inside a deferred container's content is refused for the same reason; a container's named slots, such as a section's footer, are sent at once, so a table there may defer. A deferred container inside a modal action's schema or a filter's schema is refused, because no follow-up ever fills those: an open modal keeps the schema it opened with, and a filter's schema is drawn by the filter rather than by the page. And a deferred container inside a repeater item, a builder block or a wizard step is refused, even inside a form that accepts a deferred layout (below), because each of those needs its own addressing and its own answer for a submit sent before it arrives. Each refusal applies as soon as `deferLoading()` is called, even with a closure, and holds whether or not the form or schema around it sits inside a deferred container. A table inside a form is not form state itself, so it may still defer.
+
+### Inside a form
+
+A layout container may defer inside a page form: a Section, a Fieldset, a Grid, a Flex row or a Tabs tab. The form paints with every field outside the container, and the container's fields arrive with its content when its placeholder scrolls into view. Three rules make that safe.
+
+- **A submit waits for them.** Pressing the form's submit before every deferred container in the form has arrived holds the submit: the form asks at once for each container still withheld, including one below the fold or in a tab nobody opened, disables its submit button, and sends the submit when they have all arrived. A [non-navigating save](05-forms/23-saving-without-navigating.md) sends the same body and waits the same way. Sent earlier, the request would post none of those fields, so a required one would fail validation for a field the reader never saw, and on an edit screen the record's values would be missing from the body. If a fetch fails, nothing is sent, and the next press asks again.
+- **The server stays strict.** Validation reads the whole schema, so a request that arrives without a deferred container's fields, however it was sent, fails every rule those fields carry. Nothing a request carries can tell the server to skip them.
+- **Conditions read what the reader holds.** When the form is reactive, the container's content is fetched through the form's own re-evaluation rather than a plain reload, so a condition inside it sees what the reader has entered rather than the form's defaults. Until the reader has been sent a deferred field, a condition elsewhere in the form that reads it sees the field's default, exactly as it did on the first render.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Section;
+
+Form::make('/projects/1')
+    ->method('put')
+    ->schema([
+        TextInput::make('name')->required(),
+        Section::make('Budget')
+            ->key('budget')
+            ->deferLoading()
+            ->schema([
+                TextInput::make('budget')->required(),
+            ]),
+    ]);
+```
 
 ### Only inside a Page
 
@@ -131,8 +157,8 @@ A withheld node carries one wire prop, `withheld`, naming the trigger its follow
 
 ### Divergences from Filament v5
 
-Four choices depart from v5's own `deferLoading()` and `Schema::deferLoading()`, deliberately. The table keeps its header row while its rows are withheld; v5 withholds its header row too, so a reader there sees no columns until the table finishes loading, while here the columns are visible from the first response. A table may defer inside an eager region, which has no analogue in v5: its follow-up reloads that region alone rather than the whole page. And v5 defers a table once per component lifetime and never again, while Oriel withholds it again on every full response, so a table briefly shows its loader again after a bulk action. A container is also allowed to defer inside a form in v5; Oriel refuses it, for the reason above.
+Five choices depart from v5's own `deferLoading()` and `Schema::deferLoading()`, deliberately. The table keeps its header row while its rows are withheld; v5 withholds its header row too, so a reader there sees no columns until the table finishes loading, while here the columns are visible from the first response. A table may defer inside an eager region, which has no analogue in v5: its follow-up reloads that region alone rather than the whole page. And v5 defers a table once per component lifetime and never again, while Oriel withholds it again on every full response, so a table briefly shows its loader again after a bulk action. v5 keeps a form's state on the server, so a submit sent before a deferred container loads still carries that container's fields; Oriel's form state lives in the browser, so the form holds the submit until the fields arrive instead. And v5 lets a repeater item, a builder block and a wizard step defer their schemas too; Oriel refuses those, for the reason above.
 
-Design rationale: [ADR-0070 Deferred, lazy, and polled regions](adr/0070-deferred-lazy-and-polled-regions.md) and [ADR-0099 Deferring without a region](adr/0099-deferring-without-a-region.md).
+Design rationale: [ADR-0070 Deferred, lazy, and polled regions](adr/0070-deferred-lazy-and-polled-regions.md), [ADR-0099 Deferring without a region](adr/0099-deferring-without-a-region.md), and [ADR-0103 Deferring inside a form](adr/0103-deferring-inside-a-form.md).
 
 Related pages: [Tables getting started](10-tables/01-getting-started.md#deferring-the-loading-of-records), [Section](04-components/02-section.md#deferring-the-loading-of-content), [Fieldset](04-components/07-fieldset.md#deferring-the-loading-of-content), [Grid](04-components/06-grid.md#deferring-the-loading-of-content), [Tabs](04-components/08-tabs.md#deferring-the-loading-of-content), [Flex](04-components/09-flex.md#deferring-the-loading-of-content), [Pages](15-pages.md).

@@ -1,0 +1,29 @@
+{
+    "type": "form",
+    "props": {
+        "action": "/projects/1",
+        "method": "put",
+        "submitLabel": "Save project",
+        "translations": {
+            "orphanErrors": "This form could not be saved, and the problem below is not shown beside any field on this page."
+        }
+    },
+    "children": [
+        {
+            "type": "text-input",
+            "props": {
+                "name": "name",
+                "label": "Project name"
+            }
+        },
+        {
+            "type": "section",
+            "key": "budget",
+            "props": {
+                "heading": "Budget",
+                "description": "Loaded when this section scrolls into view.",
+                "withheld": "visible"
+            }
+        }
+    ]
+}
