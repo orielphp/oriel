@@ -22,6 +22,7 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Tabs;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Enums\PaginationMode;
 use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
 
@@ -478,4 +479,26 @@ it('accepts a deferred table inside a form, which is not form state', function (
     $form = deferLoadingInvoke($page, inertiaRequest())['props']['envelope']['schema']['children'][0];
 
     expect($form['children'][1]['props']['withheld'])->toBe('load');
+});
+
+// ADR-0100 D4 with ADR-0099, by name: a cursor table that defers. The withheld
+// response carries no pagination, so the cursor is never on the wire there; the
+// follow-up is sent from the same URL and reads it back off the page key.
+it('carries a cursor through a deferred table\'s follow-up', function (): void {
+    DeferLoadingOrder::insert([['reference' => 'ORD-3'], ['reference' => 'ORD-4']]);
+
+    $page = fn (): Page => deferLoadingPage(fn (): array => [
+        deferLoadingOrdersTable()->paginationPageOptions([2])->paginationMode(PaginationMode::Cursor),
+    ]);
+    $table = fn (Request $request): array => deferLoadingInvoke($page(), $request)['props']['envelope']['schema']['children'][0]['props'];
+
+    $cursor = $table(deferLoadingPartial(['envelope'], ['orders']))['pagination']['nextCursor'];
+
+    $withheld = $table(inertiaRequest('/', ['page' => $cursor]));
+    $filled = $table(deferLoadingPartial(['envelope'], ['orders'], ['page' => $cursor]));
+
+    expect($withheld['withheld'])->toBe('load')
+        ->and($withheld)->not->toHaveKey('pagination')
+        ->and(array_column($filled['rows'], 'reference'))->toBe(['ORD-3', 'ORD-4'])
+        ->and($filled['pagination'])->toHaveKey('previousCursor');
 });

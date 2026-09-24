@@ -46,10 +46,12 @@ use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
 use Oriel\Oriel\Schema\Configurations\SavedView;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
 use Oriel\Oriel\Schema\Enums\DeferTrigger;
+use Oriel\Oriel\Schema\Enums\PaginationMode;
 use Oriel\Oriel\Schema\Filters\BaseFilter;
 use Oriel\Oriel\Schema\Filters\Indicator;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
+use UnexpectedValueException;
 
 /**
  * A table node (ADR-0011). It is a v1 leaf: it carries no children, slots, or
@@ -174,6 +176,7 @@ final class Table extends Component implements DefersLoading
         $this->guardRecordActionsPosition();
         $this->assertGroupsOnlyRendersSomething();
         $this->assertDefaultPageOptionIsOffered();
+        $this->assertPaginationModeIsDrawable();
 
         // Refused rather than silently answered no. hasReorderableColumns()
         // already reports false in columns-layout mode, but an author who wrote
@@ -1678,6 +1681,10 @@ final class Table extends Component implements DefersLoading
         // the same place and to the same shape: `$query->get()` instead of a
         // paginator (`Concerns/HasRecords.php:171-176`, v5.7.6), which is why its
         // view can derive `$hasPagination` from the record set's runtime TYPE.
+        $pageName = $this->pageParameterName();
+        $previousCursor = null;
+        $nextCursor = null;
+
         if ($this->isPaginated()) {
             $pageOption = $this->resolvePageOption($state);
             $page = $this->resolvePage($state);
@@ -1692,40 +1699,96 @@ final class Table extends Component implements DefersLoading
 
             $perPage = $this->pageSizeFor($pageOption, $total ?? 0);
 
-            $pageName = $this->pageParameterName();
+            $mode = $this->getPaginationMode();
 
-            $paginator = $query->paginate(perPage: $perPage, pageName: $pageName, page: $page, total: $total);
+            // ADR-0100 D4. Neither mode counts, so the wire carries what v5's
+            // pager reads off each paginator (`onFirstPage()`, `hasMorePages()`,
+            // the two cursors) and no total or last page.
+            if ($mode === PaginationMode::Cursor) {
+                // THE CLAMP (ADR-0100 D4). A Laravel cursor is unsigned base64
+                // JSON, so a reader can edit one by hand: an undecodable token
+                // already reads as no cursor, but one that decodes and names no
+                // order column throws from Cursor::parameter() as the query is
+                // built. It starts at the first page, as the page clamp floors a
+                // bad page number at 1, rather than answering with a 500.
+                try {
+                    $paginator = (clone $query)->cursorPaginate($perPage, ['*'], $pageName, $this->resolveCursor($state));
+                } catch (UnexpectedValueException) {
+                    $paginator = (clone $query)->cursorPaginate($perPage, ['*'], $pageName, '');
+                }
 
-            if ($page > $paginator->lastPage()) {
-                $paginator = $query->paginate(perPage: $perPage, pageName: $pageName, page: $paginator->lastPage(), total: $total);
-            }
+                $items = array_values($paginator->items());
+                $currentPage = 1;
+                $hasPages = false;
+                $hasMorePages = $paginator->hasMorePages();
+                $previousCursor = $paginator->previousCursor();
+                $nextCursor = $paginator->nextCursor();
 
-            $items = array_values($paginator->items());
-            $currentPage = $paginator->currentPage();
-            $hasPages = $paginator->hasPages();
+                $pagination = array_filter([
+                    'perPage' => $pageOption,
+                    'total' => $this->selectionTotal($query),
+                    'pageOptions' => $this->paginationPageOptions,
+                    'previousCursor' => $previousCursor?->encode(),
+                    'nextCursor' => $nextCursor?->encode(),
+                ], static fn (mixed $value): bool => $value !== null);
+            } elseif ($mode === PaginationMode::Simple) {
+                $paginator = (clone $query)->simplePaginate($perPage, ['*'], $pageName, $page);
 
-            // The wire carries the selected OPTION, so `'all'` survives the round
-            // trip and the reader's control still shows what they chose. The
-            // renderer reads the row range off page/total when it is `'all'`.
-            $pagination = [
-                'page' => $currentPage,
-                'perPage' => $pageOption,
-                'total' => $paginator->total(),
-                'lastPage' => $paginator->lastPage(),
-                'pageOptions' => $this->paginationPageOptions,
-            ];
+                // Past the end there is no count to clamp to, and v5 leaves an
+                // empty page with no pager to leave it by; the first page is
+                // the one page known to exist, as the cursor clamp decides.
+                if ($page > 1 && $paginator->isEmpty()) {
+                    $paginator = (clone $query)->simplePaginate($perPage, ['*'], $pageName, 1);
+                }
 
-            // ADR-0071. Pager chrome, so it rides the pagination block rather
-            // than becoming a table-level prop of its own: everything the bar
-            // draws is described in one place.
-            if ($this->hasExtremePaginationLinks()) {
-                $pagination['extremeLinks'] = true;
+                $items = array_values($paginator->items());
+                $currentPage = $paginator->currentPage();
+                $hasPages = $paginator->hasPages();
+                $hasMorePages = $paginator->hasMorePages();
+
+                $pagination = array_filter([
+                    'page' => $currentPage,
+                    'perPage' => $pageOption,
+                    'total' => $this->selectionTotal($query),
+                    'pageOptions' => $this->paginationPageOptions,
+                    'hasMorePages' => $hasMorePages ?: null,
+                ], static fn (mixed $value): bool => $value !== null);
+            } else {
+                $paginator = $query->paginate(perPage: $perPage, pageName: $pageName, page: $page, total: $total);
+
+                if ($page > $paginator->lastPage()) {
+                    $paginator = $query->paginate(perPage: $perPage, pageName: $pageName, page: $paginator->lastPage(), total: $total);
+                }
+
+                $items = array_values($paginator->items());
+                $currentPage = $paginator->currentPage();
+                $hasPages = $paginator->hasPages();
+                $hasMorePages = $paginator->hasMorePages();
+
+                // The wire carries the selected OPTION, so `'all'` survives the round
+                // trip and the reader's control still shows what they chose. The
+                // renderer reads the row range off page/total when it is `'all'`.
+                $pagination = [
+                    'page' => $currentPage,
+                    'perPage' => $pageOption,
+                    'total' => $paginator->total(),
+                    'lastPage' => $paginator->lastPage(),
+                    'pageOptions' => $this->paginationPageOptions,
+                ];
+
+                // ADR-0071. Pager chrome, so it rides the pagination block rather
+                // than becoming a table-level prop of its own: everything the bar
+                // draws is described in one place.
+                if ($this->hasExtremePaginationLinks()) {
+                    $pagination['extremeLinks'] = true;
+                }
             }
         } else {
             $items = array_values($query->get()->all());
             $currentPage = 1;
             $perPage = 0;
             $hasPages = false;
+            $hasMorePages = false;
             $pagination = null;
         }
 
@@ -1740,8 +1803,12 @@ final class Table extends Component implements DefersLoading
         // v5 already pays for its own next-page summary peek.
         $continues = false;
 
-        if ($grouping !== null && $currentPage > 1) {
-            $previous = (clone $summaryQuery)->skip(($currentPage - 1) * $perPage - 1)->first();
+        if ($grouping !== null && ($currentPage > 1 || $previousCursor !== null)) {
+            // A cursor page has no offset, so it reads the row before it the way
+            // v5 reads the row after one: one row, off the page's own cursor.
+            $previous = $previousCursor !== null
+                ? ((clone $summaryQuery)->cursorPaginate(1, ['*'], $pageName, $previousCursor)->items()[0] ?? null)
+                : (clone $summaryQuery)->skip(($currentPage - 1) * $perPage - 1)->first();
 
             $continues = $previous !== null
                 && $items !== []
@@ -1762,8 +1829,12 @@ final class Table extends Component implements DefersLoading
         if ($grouping !== null && $keyedGroups !== null && $this->hasSummarizedColumn()) {
             $lastEndsHere = true;
 
-            if ($pagination !== null && $currentPage < $pagination['lastPage']) {
-                $next = (clone $summaryQuery)->skip($currentPage * $perPage)->first();
+            if ($hasMorePages) {
+                // v5's own peek at the next page's first row, by cursor where
+                // there is one (`Concerns/CanSummarizeRecords.php:46-58`, v5.8.4).
+                $next = $nextCursor !== null
+                    ? ((clone $summaryQuery)->cursorPaginate(1, ['*'], $pageName, $nextCursor)->items()[0] ?? null)
+                    : (clone $summaryQuery)->skip($currentPage * $perPage)->first();
 
                 $lastEndsHere = $next === null || $grouping['group']->resolveKey($next) !== $groups[count($groups) - 1]['key'];
             }
@@ -1941,6 +2012,40 @@ final class Table extends Component implements DefersLoading
         $raw = $state['page'] ?? null;
 
         return max(1, is_scalar($raw) ? (int) $raw : 1);
+    }
+
+    /**
+     * The matching count a mode that skips the count still owes a selectable
+     * table, because "select all matching" is sized by it. v5 runs the same
+     * count in the same case (`Concerns/HasBulkActions.php:226-230`, v5.8.4),
+     * and nowhere else, so a table with no selection still skips it. There is
+     * no last page beside it, which is how the pager knows it is not counted.
+     *
+     * @param  Builder<covariant Model>  $query
+     */
+    private function selectionTotal(Builder $query): ?int
+    {
+        if (! $this->isSelectionEnabled() || $this->selectsCurrentPageOnly()) {
+            return null;
+        }
+
+        return (clone $query)->toBase()->getCountForPagination();
+    }
+
+    /**
+     * The requested cursor, the opaque string on this table's page key
+     * (ADR-0100 D4). Always a string: a null hands resolution back to Laravel's
+     * request resolver, which reads the UNSCOPED key and would page a namespaced
+     * table off another table's token. An empty string decodes to no cursor,
+     * which is the first page.
+     *
+     * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
+     */
+    private function resolveCursor(array $state): string
+    {
+        $raw = $state['page'] ?? null;
+
+        return is_string($raw) ? $raw : '';
     }
 
     /**

@@ -6,6 +6,8 @@ namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
 use Closure;
 use InvalidArgumentException;
+use LogicException;
+use Oriel\Oriel\Schema\Enums\PaginationMode;
 
 /**
  * The page-size configuration and the request clamp (ADR-0011 D3): a per_page
@@ -48,6 +50,8 @@ trait CanPaginateRecords
     private bool|Closure $hasExtremePaginationLinks = false;
 
     private bool|Closure $isPaginated = true;
+
+    private PaginationMode|Closure|null $paginationMode = null;
 
     /**
      * Whether the table paginates at all (v5's `paginated()`, ADR-0071 D2). The
@@ -125,6 +129,27 @@ trait CanPaginateRecords
     }
 
     /**
+     * How the table pages its query (ADR-0100 D4, v5's `paginationMode()`).
+     * `Simple` and `Cursor` skip the total count, which is their point on a
+     * large table, and so draw Previous and Next only, as v5's pager does. A
+     * cursor rides the table's own page key as an opaque token, so it is URL
+     * state like a page number and namespaces with the table's identity.
+     */
+    public function paginationMode(PaginationMode|Closure|null $mode): static
+    {
+        $this->paginationMode = $mode;
+
+        return $this;
+    }
+
+    public function getPaginationMode(): PaginationMode
+    {
+        $mode = $this->evaluate($this->paginationMode);
+
+        return $mode instanceof PaginationMode ? $mode : PaginationMode::Default;
+    }
+
+    /**
      * The page size a reader lands on (v5's `defaultPaginationPageOption()`).
      */
     public function defaultPaginationPageOption(int|string $option): static
@@ -169,6 +194,75 @@ trait CanPaginateRecords
             var_export($default, true),
             implode(', ', array_map(static fn (int|string $option): string => var_export($option, true), $this->paginationPageOptions)),
         ));
+    }
+
+    /**
+     * A mode v5 would leave inert is refused, where v5 ignores it in silence
+     * (the ADR-0084 guard precedent). Extreme links need a last page, which only
+     * the counted pager knows, and a records() source is one request-blind page
+     * with nothing to page. Only where a pager is drawn: with pagination off
+     * both are inert and this stands down, as the page-option guard does.
+     */
+    private function assertPaginationModeIsDrawable(): void
+    {
+        $mode = $this->getPaginationMode();
+
+        if ($mode === PaginationMode::Default || ! $this->isPaginated()) {
+            return;
+        }
+
+        if ($this->hasExtremePaginationLinks()) {
+            throw new LogicException(sprintf(
+                'This table pages in %s mode and calls extremePaginationLinks(): jump-to-last needs a last page, which only the default mode counts. Drop one or the other.',
+                $mode->value,
+            ));
+        }
+
+        if ($mode === PaginationMode::Cursor && ($key = $this->firstOrderACursorCannotCarry()) !== null) {
+            throw new LogicException(sprintf(
+                'This table pages by cursor and can order by [%s], which is not a plain column on the table: a relation or JSON path orders by a subquery or an expression, and Laravel\'s cursor can only carry plain columns. Page this table in simple mode, or order it by a column.',
+                $key,
+            ));
+        }
+
+        if ($this->query === null) {
+            throw new LogicException(sprintf(
+                'This table sets paginationMode() to %s on a records() source, which serves one request-blind page with nothing to page. Give it a query().',
+                $mode->name,
+            ));
+        }
+    }
+
+    /**
+     * The first order a cursor could not carry: a sortable column, a declared
+     * default or a group that is a path, or an expression rather than a plain
+     * column reference. Measured, not assumed: a relation-path sort made
+     * `cursorPaginate()` fail with an `array_flip()` error over the subquery's
+     * Expression, so a reader clicking that header got a 500.
+     */
+    private function firstOrderACursorCannotCarry(): ?string
+    {
+        $expressions = $this->defaultSortExpressions;
+
+        foreach ($this->flatColumns as $column) {
+            if ($column->sortable) {
+                $expressions[] = $this->columnSortExpression($column->key, 'asc');
+            }
+        }
+
+        foreach ($expressions as $expression) {
+            if (! $expression->isPlainColumnReference() || $this->isPath($expression->primaryColumn())) {
+                return $expression->primaryColumn();
+            }
+        }
+
+        foreach ($this->groups as $group) {
+            if ($this->isPath($group->getColumn())) {
+                return $group->getColumn();
+            }
+        }
+
+        return null;
     }
 
     // THE PAGE AND PAGE-SIZE CLAMPS ARE NOT HERE. `resolvePage()`,
