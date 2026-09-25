@@ -46,6 +46,10 @@ return [
     'checkbox_list_select_all' => 'Select all',
     'checkbox_list_deselect_all' => 'Deselect all',
 
+    // ADR-0105 D3, past v5, which names every handle of a range slider with the
+    // field's one label. Joined to that label, so a handle reads "Price, 1 of 2".
+    'slider_handle' => ':position of :count',
+
     'builder_add' => 'Add block',
     // Past v5, which names every between-slot with one shared string and
     // leaves DOM order to disambiguate N identical controls.

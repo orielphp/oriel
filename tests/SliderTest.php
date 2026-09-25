@@ -1,0 +1,235 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Http\Request;
+use Oriel\Oriel\Schema\Components\Fields\Slider;
+use Oriel\Oriel\Schema\Components\Fields\Slider\Enums\Behavior;
+use Oriel\Oriel\Schema\Components\Fields\Slider\Enums\PipsMode;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Envelope;
+
+/**
+ * ADR-0105: v5's slider, its 21 setters on the wire as data, the RawJs refusals,
+ * the per-handle names v5 does not give, and the rules it derives.
+ */
+function sliderProps(Slider $field): array
+{
+    return Envelope::make($field)->toArray()['schema']['props'];
+}
+
+/** @return array<string, mixed> */
+function sliderRules(Slider $field): array
+{
+    return Form::make('/prices')->schema([$field])->getValidationRules(Request::create('/prices', 'POST'));
+}
+
+// ---------------------------------------------------------------------------
+// The wire
+// ---------------------------------------------------------------------------
+
+it('serializes as a slider carrying only what was asked for, and required as v5 makes it', function (): void {
+    expect(sliderProps(Slider::make('rating')->label('Rating')))->toEqual([
+        'name' => 'rating',
+        'label' => 'Rating',
+        'required' => true,
+    ]);
+});
+
+it('lets an author say a slider is not required', function (): void {
+    expect(sliderProps(Slider::make('rating')->required(false)))->not->toHaveKey('required');
+});
+
+it('carries every option v5 hands noUiSlider, each under its setter\'s name', function (): void {
+    $props = sliderProps(Slider::make('price')
+        ->range(10, 90)
+        ->step(5)
+        ->decimalPlaces(1)
+        ->rangePadding([5, 10])
+        ->fillTrack([false, true, false])
+        ->vertical()
+        ->rtl(false)
+        ->behavior([Behavior::Tap, Behavior::Drag, Behavior::SmoothSteps])
+        ->tooltips([true, false])
+        ->pips(PipsMode::Positions, density: 4)
+        ->pipsValues([0, 50, 100])
+        ->steppedPips()
+        ->nonLinearPoints(['20%' => 30, '50%' => [60, 1]])
+        ->minDifference(10)
+        ->default([20, 70]));
+
+    expect($props)->toMatchArray([
+        'minValue' => 10,
+        'maxValue' => 90,
+        'step' => 5,
+        'decimalPlaces' => 1,
+        'rangePadding' => [5, 10],
+        'fillTrack' => [false, true, false],
+        'vertical' => true,
+        'rtl' => false,
+        'behavior' => 'tap-drag-smooth-steps',
+        'tooltips' => [true, false],
+        'pipsMode' => 'positions',
+        'pipsDensity' => 4,
+        'pipsValues' => [0, 50, 100],
+        'steppedPips' => true,
+        'nonLinearPoints' => ['20%' => 30, '50%' => [60, 1]],
+        'minDifference' => 10,
+        'default' => [20, 70],
+        'translations' => ['handle' => ':position of :count'],
+    ]);
+});
+
+it('resolves every option from a closure', function (): void {
+    $props = sliderProps(Slider::make('price')
+        ->minValue(fn (): int => 1)
+        ->maxValue(fn (): int => 9)
+        ->step(fn (): int => 2)
+        ->vertical(fn (): bool => true)
+        ->rtl(fn (): bool => true)
+        ->behavior(fn (): Behavior => Behavior::Drag)
+        ->tooltips(fn (): bool => true)
+        ->pips(fn (): PipsMode => PipsMode::Steps)
+        ->default(fn (): int => 3));
+
+    expect($props)->toMatchArray([
+        'minValue' => 1, 'maxValue' => 9, 'step' => 2, 'vertical' => true, 'rtl' => true,
+        'behavior' => 'drag', 'tooltips' => true, 'pipsMode' => 'steps', 'default' => 3,
+    ]);
+});
+
+it('omits each option at its v5 default, including a closure that resolves to it', function (): void {
+    $props = sliderProps(Slider::make('price')
+        ->minValue(fn (): int => 0)
+        ->maxValue(100)
+        ->vertical(fn (): bool => false)
+        ->behavior(Behavior::Tap)
+        ->tooltips([false])
+        ->steppedPips(false));
+
+    expect($props)->toEqual(['name' => 'price', 'required' => true]);
+});
+
+it('keeps rtl a three-way value, since false is what runs a vertical track top to bottom', function (): void {
+    expect(sliderProps(Slider::make('a')->rtl()))->toHaveKey('rtl', true)
+        ->and(sliderProps(Slider::make('a')->rtl(false)))->toHaveKey('rtl', false)
+        ->and(sliderProps(Slider::make('a')))->not->toHaveKey('rtl')
+        ->and(sliderProps(Slider::make('a')->rtl(null)))->not->toHaveKey('rtl');
+});
+
+it('switches every behavior off, Tap included, with behavior(null)', function (): void {
+    expect(sliderProps(Slider::make('a')->behavior(null))['behavior'])->toBe('none')
+        ->and(sliderProps(Slider::make('a')->behavior([]))['behavior'])->toBe('none');
+});
+
+// v5 sends its pips object only when a mode is set (slider.js:47-56), so the
+// rest of the family is inert without one and does not travel.
+it('drops the pip density, values and stepping when no pip mode is set, and carries them with one', function (): void {
+    $inert = sliderProps(Slider::make('a')->pipsDensity(5)->pipsValues(4)->steppedPips());
+    $live = sliderProps(Slider::make('a')->pips(PipsMode::Count, 5)->pipsValues(4)->steppedPips());
+
+    expect($inert)->not->toHaveKeys(['pipsMode', 'pipsDensity', 'pipsValues', 'steppedPips'])
+        ->and($live)->toMatchArray(['pipsMode' => 'count', 'pipsDensity' => 5, 'pipsValues' => 4, 'steppedPips' => true]);
+});
+
+it('names a handle only on a slider with several, since one handle is the field', function (): void {
+    expect(sliderProps(Slider::make('a')->default(40)))->not->toHaveKey('translations')
+        ->and(sliderProps(Slider::make('a')->default([20, 40, 60]))['translations'])->toBe(['handle' => ':position of :count']);
+});
+
+// ---------------------------------------------------------------------------
+// The refusals: code on the wire, and what noUiSlider would throw in the browser
+// ---------------------------------------------------------------------------
+
+it('refuses v5\'s two RawJs pip setters by name', function (string $method): void {
+    expect(fn () => Slider::make('a')->{$method}('$value'))->toThrow(LogicException::class, "Slider::{$method}() is refused: v5 takes a RawJs expression there");
+})->with(['pipsFormatter', 'pipsFilter']);
+
+it('refuses anything but a boolean where v5 also takes a RawJs tooltip formatter', function (): void {
+    expect(fn () => Slider::make('a')->tooltips([true, '`$${$value}`']))->toThrow(InvalidArgumentException::class, 'which is refused: a prop that can carry executable source')
+        ->and(fn () => sliderProps(Slider::make('a')->default([1, 2])->tooltips(fn (): array => [true, 'x'])))->toThrow(InvalidArgumentException::class, 'which is refused');
+});
+
+it('refuses, at build, each option noUiSlider would throw on in the browser', function (Closure $build, string $message): void {
+    expect(fn () => sliderProps($build()))->toThrow(InvalidArgumentException::class, $message);
+})->with([
+    'a range with no room' => [fn () => Slider::make('a')->range(50, 50), 'needs a minValue below its maxValue'],
+    'a fill that miscounts the segments' => [fn () => Slider::make('a')->default([10, 20])->fillTrack([true, false]), 'one boolean per segment of the track: 3 for 2 handles'],
+    'tooltips that miscount the handles' => [fn () => Slider::make('a')->default([10, 20])->tooltips([true]), 'lists 1 tooltips for 2 handles'],
+    'a fixed pair of one handle' => [fn () => Slider::make('a')->behavior([Behavior::Drag, Behavior::Fixed]), 'Behavior::Fixed, which noUiSlider allows only with two handles'],
+    'a maximum difference on one handle' => [fn () => Slider::make('a')->maxDifference(10), 'supports only on a linear track with two or more handles'],
+    'a maximum difference on a non-linear track' => [fn () => Slider::make('a')->default([10, 20])->maxDifference(10)->nonLinearPoints(['50%' => 70]), 'supports only on a linear track'],
+    'unconstrained handles held apart' => [fn () => Slider::make('a')->default([10, 20])->minDifference(5)->behavior(Behavior::Unconstrained), 'combines Behavior::Unconstrained with a minimum or maximum difference'],
+    'a negative padding' => [fn () => Slider::make('a')->rangePadding(-1), 'one or two non-negative numbers'],
+    'a padding wider than the range' => [fn () => Slider::make('a')->range(0, 10)->rangePadding([6, 6]), 'together fit inside its range'],
+    'a padding of three numbers' => [fn () => Slider::make('a')->rangePadding([1, 2, 3]), 'one or two non-negative numbers'],
+    'a count of pips below two' => [fn () => Slider::make('a')->pips(PipsMode::Count)->pipsValues(1), 'needs pipsValues() to be a count of at least 2'],
+    'positions with no list' => [fn () => Slider::make('a')->pips(PipsMode::Positions), 'needs pipsValues() to be a list of numbers'],
+    'a non-linear point at the end' => [fn () => Slider::make('a')->nonLinearPoints(['100%' => 50]), 'strictly between 0% and 100%'],
+    'a non-linear point with no percent' => [fn () => Slider::make('a')->nonLinearPoints(['20' => 50]), 'strictly between 0% and 100%'],
+    'a non-linear point of three numbers' => [fn () => Slider::make('a')->nonLinearPoints(['20%' => [1, 2, 3]]), 'strictly between 0% and 100%'],
+]);
+
+it('refuses a default that is not a number or a list of them', function (): void {
+    expect(fn () => Slider::make('a')->default([]))->toThrow(InvalidArgumentException::class, 'a non-empty list of numbers')
+        ->and(fn () => Slider::make('a')->default([1, '2']))->toThrow(InvalidArgumentException::class, 'a non-empty list of numbers')
+        ->and(fn () => Slider::make('a')->default(['low' => 1]))->toThrow(InvalidArgumentException::class, 'a non-empty list of numbers');
+});
+
+// ---------------------------------------------------------------------------
+// Fill
+// ---------------------------------------------------------------------------
+
+it('fills from a record, taking a decimal column and an array cast as numbers', function (): void {
+    $form = Form::make('/prices')->schema([Slider::make('one'), Slider::make('pair')->default([0, 100]), Slider::make('kept')->default(5)])
+        ->fill(['one' => '12.5', 'pair' => ['20', 70], 'kept' => 'not a number']);
+    $children = Envelope::make($form)->toArray()['schema']['children'];
+
+    expect($children[0]['props']['default'])->toBe(12.5)
+        ->and($children[1]['props']['default'])->toBe([20, 70])
+        ->and($children[2]['props']['default'])->toBe(5);
+});
+
+// ---------------------------------------------------------------------------
+// The rules (ADR-0073 composition of v5's setUp())
+// ---------------------------------------------------------------------------
+
+it('derives v5\'s rules for one handle, the bounds moved in by the padding', function (): void {
+    expect(sliderRules(Slider::make('price')))->toBe(['price' => ['required', 'numeric', 'min:0', 'max:100']])
+        ->and(sliderRules(Slider::make('price')->range(10, 90)->rangePadding([5, 10])))->toBe(['price' => ['required', 'numeric', 'min:15', 'max:80']]);
+});
+
+it('derives integer for a step of exactly 1 and multiple_of for any other, as v5 does', function (): void {
+    expect(sliderRules(Slider::make('a')->step(1))['a'])->toContain('integer')->not->toContain('multiple_of:1')
+        ->and(sliderRules(Slider::make('a')->step(5))['a'])->toContain('multiple_of:5')->not->toContain('integer')
+        ->and(sliderRules(Slider::make('a')->step(0.5))['a'])->toContain('multiple_of:0.5');
+});
+
+it('refuses a value carrying more places than decimalPlaces() rounds to', function (): void {
+    expect(sliderRules(Slider::make('a')->decimalPlaces(2))['a'])->toBe(['required', 'numeric', 'min:0', 'max:100', 'decimal:0,2']);
+});
+
+it('derives a list of exactly one value per handle, and moves the value rules to each', function (): void {
+    expect(sliderRules(Slider::make('price')->default([20, 70])->step(5)))->toBe([
+        'price' => ['required', 'array', 'list', 'size:2'],
+        'price.*' => ['numeric', 'min:0', 'max:100', 'multiple_of:5'],
+    ]);
+});
+
+it('composes the author\'s own rules after v5\'s, for the value and for each value', function (): void {
+    expect(sliderRules(Slider::make('a')->rule('gt:0')))->toBe(['a' => ['required', 'numeric', 'min:0', 'max:100', 'gt:0']])
+        ->and(sliderRules(Slider::make('a')->default([1, 2])->nestedRecursiveRule('distinct'))['a.*'])->toBe(['numeric', 'min:0', 'max:100', 'distinct']);
+});
+
+it('validates a submission against those rules: a forged count, shape and place are refused, a real one passes', function (array $body, bool $passes): void {
+    $rules = sliderRules(Slider::make('price')->default([20, 70])->decimalPlaces(1));
+
+    expect(validator($body, $rules)->passes())->toBe($passes);
+})->with([
+    'the two handles' => [['price' => [20.5, 70]], true],
+    'a third value' => [['price' => [20, 70, 90]], false],
+    'a scalar' => [['price' => 20], false],
+    'keyed, not a list' => [['price' => ['a' => 20, 'b' => 70]], false],
+    'past the maximum' => [['price' => [20, 101]], false],
+    'an unrounded value' => [['price' => [20.25, 70]], false],
+]);
