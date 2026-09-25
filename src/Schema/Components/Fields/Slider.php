@@ -25,7 +25,7 @@ use Oriel\Oriel\Schema\Components\Fields\Slider\Enums\PipsMode;
  *
  * The state is a number, or a list of numbers for a slider with several
  * handles, which v5 decides from the state's shape (`isMultiple()`) and Oriel
- * decides from the default the form seeds it with.
+ * decides from the default the author declares, which no fill can change.
  */
 final class Slider extends Field
 {
@@ -36,6 +36,15 @@ final class Slider extends Field
     private bool|array|Closure $tooltips = false;
 
     private PipsMode|Closure|null $pipsMode = null;
+
+    /**
+     * The default the author declared, which alone decides the slider's shape.
+     * A fill (a record, or the body a composed request pushes before it reads
+     * the rules) replaces the seeded value but never the shape (ADR-0105 D5).
+     *
+     * @var int|float|list<int|float>|Closure|null
+     */
+    private int|float|array|Closure|null $declared = null;
 
     /**
      * v5's `setUp()` marks a slider required: it can never be empty, because an
@@ -61,23 +70,29 @@ final class Slider extends Field
             self::assertValues($default);
         }
 
+        $this->declared = $default;
+
         return $this->prop('default', $default);
     }
 
     /**
      * ADR-0029 fill. A decimal column reads back as a numeric string and an
-     * array cast as a list of them, so both are taken as numbers; anything else
-     * is left to the default, per the fill tolerance contract.
+     * array cast as a list of them, so both are taken as numbers. Only a value
+     * of the declared shape is taken, one number or one per declared handle;
+     * anything else is left to the default, per the fill tolerance contract,
+     * and a posted one is left to the rules that shape derives.
      */
     protected function fillDefault(mixed $value): void
     {
-        if (is_numeric($value)) {
-            $this->prop('default', +$value);
+        if (! $this->isMultiple()) {
+            if (is_numeric($value)) {
+                $this->prop('default', +$value);
+            }
 
             return;
         }
 
-        if (is_array($value) && $value !== [] && array_is_list($value) && array_filter($value, is_numeric(...)) === $value) {
+        if (is_array($value) && array_is_list($value) && count($value) === $this->handleCount() && array_filter($value, is_numeric(...)) === $value) {
             $this->prop('default', array_map(static fn (mixed $number): int|float => +$number, $value));
         }
     }
@@ -257,10 +272,14 @@ final class Slider extends Field
         return $this->getMaxValue() - $this->padding()[1];
     }
 
-    /** Whether the slider has one handle per value of a list: v5's `isMultiple()`, read off the seeded default. */
+    /**
+     * Whether the slider has one handle per value of a list: v5's `isMultiple()`,
+     * which reads the state's shape. This reads the declared default instead, so
+     * a posted scalar cannot earn a range slider scalar rules.
+     */
     public function isMultiple(): bool
     {
-        return is_array($this->resolve('default'));
+        return is_array($this->evaluate($this->declared, $this->evaluationBag()));
     }
 
     /**
@@ -370,9 +389,9 @@ final class Slider extends Field
 
     private function handleCount(): int
     {
-        $default = $this->resolve('default');
+        $declared = $this->evaluate($this->declared, $this->evaluationBag());
 
-        return is_array($default) ? count($default) : 1;
+        return is_array($declared) ? count($declared) : 1;
     }
 
     /** @return array{0: int|float, 1: int|float} */

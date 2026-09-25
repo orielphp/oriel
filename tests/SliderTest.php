@@ -233,3 +233,32 @@ it('validates a submission against those rules: a forged count, shape and place 
     'past the maximum' => [['price' => [20, 101]], false],
     'an unrounded value' => [['price' => [20.25, 70]], false],
 ]);
+
+// The composed request pushes the posted body into the form, through each
+// field's fill, before the rules are read. A slider's shape therefore cannot be
+// read off its state, or a posted scalar would earn a range slider scalar rules
+// and a posted third value would earn `size:3`. v5 reads it off the state
+// (`isMultiple()`); Oriel reads the author's default (ADR-0105 D5).
+it('keeps the shape the author declared, whatever the body posts', function (mixed $posted): void {
+    $form = Form::make('/prices')->schema([Slider::make('price')->default([20, 70])]);
+    $request = Request::create('/prices', 'POST', ['price' => $posted]);
+
+    expect(validator($request->all(), $form->getValidationRules($request))->passes())->toBeFalse();
+})->with([
+    'a scalar' => [20],
+    'a third value' => [[20, 70, 90]],
+    'one value' => [[20]],
+]);
+
+it('fills only a value that fits the declared shape', function (): void {
+    $form = Form::make('/prices')->schema([
+        Slider::make('pair')->default([0, 100]),
+        Slider::make('single')->default(5),
+        Slider::make('undeclared'),
+    ])->fill(['pair' => 40, 'single' => [1, 2], 'undeclared' => [3, 4]]);
+    $children = Envelope::make($form)->toArray()['schema']['children'];
+
+    expect($children[0]['props']['default'])->toBe([0, 100])
+        ->and($children[1]['props']['default'])->toBe(5)
+        ->and($children[2]['props'])->not->toHaveKey('default');
+});
