@@ -11,10 +11,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\HeaderActionsPosition;
 
-/**
- * ADR-0044 H1: the table header region, the gap the ADR-0040 audit found UNDER
- * the headerActions() row rather than beside it.
- */
+/** The table header region, under the headerActions() row rather than beside it. */
 function headerTable(): Table
 {
     return Table::make('members')
@@ -178,9 +175,8 @@ it('resolves a closure position', function () {
 });
 
 it('keeps the header region in columns-layout mode, where there is no table element at all', function () {
-    // H2. The region is chrome outside the row model, so the mode that drops
-    // the <table> entirely (ADR-0034 L1) must not drop the heading with it.
-    // v5 agrees: its header block precedes fi-ta-content-ctn and is
+    // The region is chrome outside the row model, so the mode that drops the <table> entirely must
+    // not drop the heading with it. v5 agrees: its header block precedes fi-ta-content-ctn and is
     // independent of $hasContentLayout.
     $props = headerProps(
         Table::make('members')
@@ -200,8 +196,8 @@ it('keeps the header region in columns-layout mode, where there is no table elem
 });
 
 it('keeps the header region on a table with no rows at all', function () {
-    // H2 again, and v5's own answer: $hasHeader carries no record-count term,
-    // and the empty-state block is a SIBLING after the content container.
+    // v5's own answer: $hasHeader carries no record-count term, and the empty-state block is a
+    // sibling after the content container.
     $props = headerProps(
         Table::make('members')
             ->heading('Team members')
@@ -216,11 +212,9 @@ it('keeps the header region on a table with no rows at all', function () {
 });
 
 it('serializes a modal-bearing header action exactly as its toolbar sibling does', function () {
-    // The users-table demo is the only place a header action carries modal
-    // chrome, so the equivalence rested on one playground page. Pinned as an
-    // equivalence rather than as a shape: the two slots differ in WHERE an
-    // action sits and in what H1b refuses there (a BulkAction), never in how an
-    // action serializes, so a divergence between them is the defect to catch.
+    // Pinned as an equivalence rather than as a shape: the two slots differ in where an action
+    // sits and in what the header refuses there (a BulkAction), never in how an action serializes,
+    // so a divergence between them is the defect to catch.
     $action = fn (): Action => Action::make('Invite member')
         ->action('/members/invite')
         ->modalHeading('Invite a member')

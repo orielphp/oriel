@@ -7,15 +7,11 @@ use Oriel\Oriel\Schema\Concerns\Display\HasTextDisplay;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 
 /**
- * The enforceable half of ADR-0049 Part B's extraction.
+ * The text-display API is shared by extraction, never duplication, between TextColumn and
+ * TextEntry. A docblock cannot fail; this can.
  *
- * ADR-0036 E1's contract was "extraction, never duplication", and the TEXT half
- * of the display surface was copied into TextColumn and TextEntry anyway while
- * TextEntry's docblock asserted otherwise. A docblock cannot fail; this can.
- *
- * The test is deliberately reflective rather than a hand-kept list: a tuner
- * added to only one of the two classes fails here without anyone remembering to
- * extend a fixture.
+ * The test is reflective rather than a hand-kept list: a tuner added to only one of the two
+ * classes fails here without anyone remembering to extend a fixture.
  */
 it('exposes the identical text-display API on a column and an entry', function (): void {
     $shared = get_class_methods(new class

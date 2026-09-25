@@ -8,12 +8,11 @@ use Oriel\Oriel\Schema\Components\Fields\Hidden;
 use Oriel\Oriel\Schema\Components\Fields\TimePicker;
 
 /**
- * ADR-0049: the elected leaf-field ride-along (DateTimePicker, TimePicker,
- * ColorPicker, Hidden), mirroring FormFieldWaveTest's structure for the
- * ADR-0027 leaves.
+ * The leaf fields DateTimePicker, TimePicker, ColorPicker and Hidden, mirroring
+ * FormFieldWaveTest's structure.
  */
 
-// DateTimePicker (ADR-0049, sharing DatePicker's HasDateTuners plus the new HasTimeTuners)
+// DateTimePicker, sharing DatePicker's HasDateTuners plus HasTimeTuners
 
 it('builds a native date-time picker, omitting every tuner at its default', function () {
     expect(DateTimePicker::make('appointment')->label('Appointment')->toNode())->toBe([
@@ -66,7 +65,7 @@ it('omits an empty date-time default and emits a set one', function () {
         ->toBe(['name' => 'appointment', 'default' => '2026-08-01T14:30:00']);
 });
 
-// TimePicker (ADR-0049, sharing only HasTimeTuners; no date tuners at all)
+// TimePicker, sharing only HasTimeTuners
 
 it('builds a time picker, omitting every tuner at its default', function () {
     expect(TimePicker::make('slot')->label('Time slot')->toNode())->toBe([
@@ -90,10 +89,8 @@ it('omits an empty time default and emits a set one', function () {
 });
 
 it('carries a native switch, which is not a date tuner', function () {
-    // v5 sits CanBeNative on the DateTimePicker base and lets getType() pick
-    // `time` from the same flag, so a native <input type="time"> is this field's
-    // DEFAULT rendering. Filing native() under the DATE tuners cost TimePicker
-    // that control, and this test previously asserted the defect.
+    // v5 sits CanBeNative on the DateTimePicker base and lets getType() pick `time` from the same
+    // flag, so a native <input type="time"> is this field's default rendering.
     expect(method_exists(TimePicker::class, 'native'))->toBeTrue()
         ->and(TimePicker::make('slot')->native(false)->toNode()['props'])->toBe(['name' => 'slot', 'native' => false])
         ->and(TimePicker::make('slot')->native()->toNode()['props'])->toBe(['name' => 'slot']);
@@ -105,8 +102,6 @@ it('carries none of DatePicker\'s date tuners', function () {
         ->and(method_exists(TimePicker::class, 'displayFormat'))->toBeFalse()
         ->and(method_exists(TimePicker::class, 'captionLayout'))->toBeFalse();
 });
-
-// ColorPicker (ADR-0049)
 
 it('builds a color picker, omitting format at its hex default', function () {
     expect(ColorPicker::make('brand_color')->label('Brand color')->toNode())->toBe([
@@ -129,8 +124,6 @@ it('emits the format only away from its hex default, through each sugar setter',
 it('rejects an unknown color format, naming the legal set', function () {
     ColorPicker::make('brand_color')->format('hsla');
 })->throws(InvalidArgumentException::class, 'hex, hsl, rgb, rgba');
-
-// Hidden (ADR-0049)
 
 it('builds a hidden field carrying only its name', function () {
     expect(Hidden::make('token')->toNode())->toBe([

@@ -86,9 +86,8 @@ it('emits the clipboard chrome only for a table carrying a copyable column', fun
 });
 
 it('stays record-link eligible, since a swatch inside an anchor is valid HTML', function () {
-    // The ADR-0033 rule excludes only INTERACTIVE columns from carrying the row
-    // anchor. A plain swatch is not interactive, so it stays eligible exactly as
-    // an image or an icon does.
+    // Only interactive columns are excluded from carrying the row anchor. A plain swatch is not
+    // interactive, so it stays eligible, as an image or icon does.
     expect(ColorColumn::make('hex')->isRecordLinkEligible())->toBeTrue();
 });
 

@@ -64,10 +64,8 @@ it('rejects an empty nested group at construction', function () {
     ]);
 })->throws(InvalidArgumentException::class, 'An action group must contain at least one action.');
 
-// ADR-0050 D3a: depth is unbounded, matching v5's own recursion, so what used to
-// throw at the second level now serializes. The assertion walks all the way down
-// rather than only checking that construction survived, since the old cap threw
-// at construction and a silently truncated tree would look the same from there.
+// Depth is unbounded, as v5 recurses. The assertion walks all the way down rather than only
+// checking construction survived, since a silently truncated tree would look the same from there.
 it('nests submenus to any depth, as v5 recurses', function () {
     $node = ActionGroup::make([
         ActionGroup::make([
@@ -117,8 +115,8 @@ it('rejects dropdown(false) on a root group, which has no parent to flatten into
     ActionGroup::make([Action::make('A')->action('/a')])->dropdown(false)->toNode();
 })->throws(InvalidArgumentException::class, 'nothing to flatten into');
 
-// ADR-0017 D2: the flag is a Closure like any other prop, resolved at
-// serialization, so the guards see the resolved value rather than the Closure.
+// The flag is a Closure like any other prop, resolved at serialization, so the guards see the
+// resolved value.
 it('resolves a Closure dropdown flag at serialization', function () {
     $node = ActionGroup::make([
         ActionGroup::make([Action::make('B')->action('/b')])->dropdown(fn (): bool => false),

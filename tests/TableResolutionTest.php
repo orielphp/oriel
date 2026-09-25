@@ -11,8 +11,8 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * A real model on an in-memory sqlite table, so the ADR-0022 D2 resolution API's
- * query path executes against a genuine builder rather than a mock.
+ * A real model on an in-memory sqlite table, so the resolution API's query path executes against a
+ * genuine builder rather than a mock.
  */
 class ResolutionUser extends Model
 {
@@ -94,8 +94,8 @@ it('applies search to the resolved matching set (query path)', function () {
 });
 
 it('ignores sort and pagination parameters in the resolved set (query path)', function () {
-    // page and per_page would slice a rendered table to one row; resolution
-    // returns every matching key regardless (ADR-0022 D2).
+    // page and per_page would slice a rendered table to one row; resolution returns every matching
+    // key regardless.
     $keys = resolutionQueryTable()->matchingKeys(requestWith([
         'sort' => '-name',
         'page' => '2',
@@ -106,16 +106,14 @@ it('ignores sort and pagination parameters in the resolved set (query path)', fu
 });
 
 it('ignores a non-whitelisted filter parameter during resolution (query path)', function () {
-    // A filter key that names no declared filter is dropped, so it cannot narrow
-    // the set (ADR-0022 D5, D7 security pin).
+    // A filter key that names no declared filter is dropped, so it cannot narrow the set.
     $keys = resolutionQueryTable()->matchingKeys(requestWith(['filter' => ['secret' => ['value' => 'x']]]));
 
     expect($keys)->toHaveCount(4);
 });
 
 it('ignores an undeclared option value during resolution (query path)', function () {
-    // A declared filter with an undeclared value resolves as if absent, not as an
-    // empty result (ADR-0022 D5, D7 security pin).
+    // A declared filter with an undeclared value resolves as if absent, not as an empty result.
     $keys = resolutionQueryTable()->matchingKeys(requestWith(['filter' => ['role' => ['value' => 'hacker']]]));
 
     expect($keys)->toHaveCount(4);

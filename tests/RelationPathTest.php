@@ -18,10 +18,9 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Support\SortExpression;
 
 /**
- * Relation-path sorting and searching (ADR-0055 D1). Real models on in-memory
- * sqlite for the same reason ColumnPathTest uses them: the deliverable is the
- * SQL the grammar compiles, and a mock would prove the intent rather than the
- * query.
+ * Relation-path sorting and searching. Real models on in-memory sqlite for the same reason
+ * ColumnPathTest uses them: the deliverable is the SQL the grammar compiles, and a mock would
+ * prove the intent rather than the query.
  */
 class RpCompany extends Model
 {
@@ -379,8 +378,8 @@ it('composes a relation path with a JSON path in its tail', function (): void {
 });
 
 it('resolves an EXPLICIT search target through its whole chain, closing the ADR-0051 divergence', function (): void {
-    // ADR-0051 resolved only the LEADING segment, so this searched for a column
-    // literally named "company.name" on the authors table.
+    // A dotted path resolves every relation segment, not only the leading one, so this does not
+    // search for a column literally named "company.name" on the authors table.
     $rows = rpRows(
         rpPosts()->columns([TextColumn::make('id'), TextColumn::make('title')->searchable(['author.company.name'])]),
         ['search' => 'Zenith'],
@@ -425,9 +424,8 @@ it('refuses a sortable to-many path on the RENDER path, before any reader clicks
 });
 
 it('keeps a searchable to-many path buildable, which the shared eager check must not refuse', function (): void {
-    // The positive control for the pin above: the eager check reads sortable and
-    // searchable SEPARATELY since ADR-0055, and a single combined condition
-    // would have refused this table at construction.
+    // The positive control for the pin above: the eager check reads sortable and searchable
+    // separately, and a single combined condition would refuse this table at construction.
     expect(fn (): array => rpRows(
         rpPosts()->columns([TextColumn::make('id'), TextColumn::make('comments.body')->searchable()]),
     ))->not->toThrow(InvalidArgumentException::class);

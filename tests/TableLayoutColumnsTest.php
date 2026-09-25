@@ -13,12 +13,11 @@ use Oriel\Oriel\Schema\Columns\ToggleColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
 /**
- * ADR-0034 L1/L2: columns-layout mode.
+ * Columns-layout mode.
  *
- * The refusals get the most coverage here on purpose. A container's whole
- * design is that certain combinations cannot be expressed, and an unguarded
- * refusal is indistinguishable from a feature that silently does nothing —
- * which is precisely the v5 behaviour L1 elected to correct in two places.
+ * The refusals get the most coverage here on purpose. A container's whole design is that certain
+ * combinations cannot be expressed, and an unguarded refusal is indistinguishable from a feature
+ * that silently does nothing, which is v5's behaviour in two places.
  */
 function inboxRows(): array
 {
@@ -148,8 +147,8 @@ it('nests containers arbitrarily and keeps document order through the tree', fun
         ]),
     ]);
 
-    // The row shape is the FLATTENED child list in document order, four levels
-    // deep, which is the whole of L2's "children are the unit".
+    // The row shape is the flattened child list in document order, four levels deep: children are
+    // the unit.
     $row = $table->toNode()['props']['rows'][0];
 
     expect(array_keys($row))->toBe(['_key', 'avatar', 'title', 'body', 'when']);

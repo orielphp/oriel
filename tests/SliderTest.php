@@ -11,8 +11,8 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Envelope;
 
 /**
- * ADR-0105: v5's slider, its 21 setters on the wire as data, the RawJs refusals,
- * the per-handle names v5 does not give, and the rules it derives.
+ * v5's slider, its 21 setters on the wire as data, the RawJs refusals, the per-handle names v5
+ * does not give, and the rules it derives.
  */
 function sliderProps(Slider $field): array
 {
@@ -191,7 +191,7 @@ it('fills from a record, taking a decimal column and an array cast as numbers', 
 });
 
 // ---------------------------------------------------------------------------
-// The rules (ADR-0073 composition of v5's setUp())
+// The rules (a composition of v5's setUp())
 // ---------------------------------------------------------------------------
 
 it('derives v5\'s rules for one handle, the bounds moved in by the padding', function (): void {
@@ -236,11 +236,10 @@ it('validates a submission against those rules: a forged count, shape and place 
     'an unrounded value' => [['price' => [20.25, 70]], false],
 ]);
 
-// The composed request pushes the posted body into the form, through each
-// field's fill, before the rules are read. A slider's shape therefore cannot be
-// read off its state, or a posted scalar would earn a range slider scalar rules
-// and a posted third value would earn `size:3`. v5 reads it off the state
-// (`isMultiple()`); Oriel reads the author's default (ADR-0105 D5).
+// The composed request pushes the posted body into the form, through each field's fill, before the
+// rules are read. A slider's shape therefore cannot be read off its state, or a posted scalar
+// would earn a range slider scalar rules and a posted third value would earn `size:3`. v5 reads it
+// off the state (`isMultiple()`); Oriel reads the author's default.
 it('keeps the shape the author declared, whatever the body posts', function (mixed $posted): void {
     $form = Form::make('/prices')->schema([Slider::make('price')->default([20, 70])]);
     $request = Request::create('/prices', 'POST', ['price' => $posted]);
@@ -265,10 +264,9 @@ it('fills only a value that fits the declared shape', function (): void {
         ->and($children[2]['props'])->not->toHaveKey('default');
 });
 
-// The review's F5, and measured against noUiSlider 15.8.1 itself (ADR-0105 D5):
-// it counts steps from the minimum, rounds a padded end to its NEAREST step even
-// past the padding, and reaches the maximum exactly only with no end padding.
-// v5's `multiple_of` counts from zero and its padded `max:` refuses such values.
+// Measured against noUiSlider 15.8.1 itself: it counts steps from the minimum, rounds a padded end
+// to its nearest step even past the padding, and reaches the maximum exactly only with no end
+// padding. v5's `multiple_of` counts from zero and its padded `max:` refuses such values.
 it('accepts exactly the values noUiSlider can land on', function (Closure $build, array $landable, array $not): void {
     $rules = sliderRules($build());
 
@@ -294,22 +292,20 @@ it('keeps v5\'s own rule where it agrees with noUiSlider', function (): void {
         ->and(sliderRules(Slider::make('a')->step(1))['a'])->toBe(['required', 'numeric', 'min:0', 'max:100', 'integer']);
 });
 
-// A non-linear track steps per section, which the server cannot know, as v5
-// says; v5 still derived the whole track's `multiple_of`, refusing a section's
-// own steps.
+// A non-linear track steps per section, which the server cannot know, as v5 says; v5 still derives
+// the whole track's `multiple_of`, refusing a section's own steps.
 it('derives no step rule on a non-linear track', function (): void {
     expect(sliderRules(Slider::make('a')->step(10)->nonLinearPoints(['50%' => [60, 5]]))['a'])->toBe(['required', 'numeric', 'min:0', 'max:100']);
 });
 
-// The review's F9 and F8.
 it('refuses a step that is not above zero, and allows a maximum difference on a non-linear track', function (): void {
     expect(fn () => sliderProps(Slider::make('a')->step(0)))->toThrow(InvalidArgumentException::class, 'needs a step above zero')
         ->and(fn () => sliderProps(Slider::make('a')->step(-5)))->toThrow(InvalidArgumentException::class, 'needs a step above zero')
         ->and(sliderProps(Slider::make('a')->default([10, 60])->nonLinearPoints(['50%' => 20])->maxDifference(30))['maxDifference'])->toBe(30);
 });
 
-// The review's second pass. Each landable value below was produced by a real
-// noUiSlider 15.8.1 instance (happy-dom), and each refused one was not.
+// Each landable value below was produced by a real noUiSlider 15.8.1 instance (happy-dom), and
+// each refused one was not.
 it('mirrors noUiSlider\'s own arithmetic at the padded ends and past them', function (Closure $build, array $landable, array $not): void {
     $rules = sliderRules($build());
 
@@ -321,19 +317,19 @@ it('mirrors noUiSlider\'s own arithmetic at the padded ends and past them', func
         expect(validator(['a' => $value], $rules)->passes())->toBeFalse(json_encode($value).' is not landable');
     }
 })->with([
-    // F1: noUiSlider rounds in percent of the track, where float ties fall
-    // differently from value units: End reaches 1 here, and only 0.5 there.
+    // noUiSlider rounds in percent of the track, where float ties fall differently from value
+    // units: End reaches 1 here, and only 0.5 there.
     'a tie at the end that rounds up to the maximum' => [fn () => Slider::make('a')->range(0, 1)->step(0.1)->rangePadding([0.05, 0.05]), [0.1, 1], [0]],
     'a tie at the end that rounds down' => [fn () => Slider::make('a')->range(0.1, 0.7)->step(0.2)->rangePadding([0.1, 0.1]), [0.30000000000000004, 0.5], [0.7, 0.1]],
-    // noUiSlider posts 20.000000000000004 on this track; the renderer now rounds
-    // it to the step, and a client that does not is still judged by its value.
+    // noUiSlider posts 20.000000000000004 on this track; the renderer rounds it to the step, and a
+    // client that does not is still judged by its value.
     'float noise on a track the step does not divide' => [fn () => Slider::make('a')->range(0, 95)->step(10), [20, 20.000000000000004, 74.99999999999999 + 5.000000000000001], [25]],
-    // F7: a bound past twelve significant digits.
+    // A bound past twelve significant digits.
     'a very large range' => [fn () => Slider::make('a')->range(0, 1234567890123), [1234567890123], [1234567890124]],
 ]);
 
-// F5: with Behavior::Unconstrained noUiSlider pads the first handle at the start
-// and the last at the end only, so either may reach the other end.
+// With Behavior::Unconstrained noUiSlider pads the first handle at the start and the last at the
+// end only, so either may reach the other end.
 it('lets an unconstrained handle reach the far end', function (): void {
     $rules = sliderRules(Slider::make('a')->default([30, 60])->rangePadding(10)->behavior([Behavior::Tap, Behavior::Unconstrained]));
 
@@ -342,7 +338,7 @@ it('lets an unconstrained handle reach the far end', function (): void {
         ->and(validator(['a' => [0, 101]], $rules)->passes())->toBeFalse();
 });
 
-// F6: on a non-linear track noUiSlider rounds a padding to its section's step.
+// On a non-linear track noUiSlider rounds a padding to its section's step.
 it('bounds a padded non-linear track at its ends, since the section rounds the padding', function (): void {
     expect(validator(['a' => 10], sliderRules(Slider::make('a')->step(10)->rangePadding(12)->nonLinearPoints(['50%' => 50])))->passes())->toBeTrue()
         ->and(validator(['a' => 90], sliderRules(Slider::make('a')->step(10)->rangePadding([0, 12])->nonLinearPoints(['50%' => [50, 10]])))->passes())->toBeTrue()

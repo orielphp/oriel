@@ -17,8 +17,8 @@ use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /*
- * ADR-0098: groupsOnly(), a report of one summary row per group. The claims
- * are about what is fetched and what is left out, so they run on sqlite.
+ * groupsOnly(), a report of one summary row per group. The claims are about what is fetched and
+ * what is left out, so they run on sqlite.
  */
 class GroupsOnlyRow extends Model
 {
@@ -275,9 +275,8 @@ it('reports a records() table by its keys, merging the runs an unsorted array ho
 });
 
 it('draws a group whose summaries all came out empty, naming each summarized column', function () {
-    // Review finding 5. Only the active group scores, so the blank and planned
-    // groups average nothing, and without their summary the renderer, which
-    // draws a groupsOnly row from its summary, dropped both groups.
+    // Only the active group scores, so the blank and planned groups average nothing. The renderer
+    // draws a groupsOnly row from its summary, so without one both groups would drop.
     GroupsOnlyRow::query()->whereIn('id', [1, 2])->update(['score' => 4]);
 
     $table = groupsOnlyTable()->columns([

@@ -17,8 +17,8 @@ use Oriel\Oriel\Schema\QueryBuilder\InvalidRuleTree;
 use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
 
 /**
- * ADR-0069. A real model on in-memory sqlite, because the capture runs THROUGH
- * the resolvers and a mock would let a whitelist pass that a builder would not.
+ * A real model on in-memory sqlite, because the capture runs through the resolvers and a mock
+ * would let a whitelist pass that a builder would not.
  */
 class ViewedMember extends Model
 {
@@ -72,7 +72,7 @@ function viewTable(): Table
 }
 
 // ---------------------------------------------------------------------------
-// The wire, and the byte-identity of every table that never asked for this
+// The wire, and every table that never asked for this
 // ---------------------------------------------------------------------------
 
 it('emits nothing for a table that declares no saved views', function (): void {
@@ -176,7 +176,7 @@ it('serializes once the author states who may write', function (): void {
 });
 
 // ---------------------------------------------------------------------------
-// D3: the column payload
+// The column payload
 // ---------------------------------------------------------------------------
 
 it('carries column state only when a view opts in', function (): void {
@@ -298,9 +298,8 @@ it('resolves a bulk action riding ?view= against the view own matching set (ADR-
 });
 
 it('gives a records() table the picker but never claims an active view', function (): void {
-    // A records() table is request blind (ADR-0011 D2): serializeRecords() never
-    // reads the state, so no view is applied to its rows and saying one was would
-    // be a lie the reader could see.
+    // A records() table is request blind: serializeRecords() never reads the state, so no view is
+    // applied to its rows and saying one was would be a lie the reader could see.
     $props = viewProps(
         Table::make('members')
             ->columns([TextColumn::make('name')->sortable()])
@@ -315,7 +314,7 @@ it('gives a records() table the picker but never claims an active view', functio
 });
 
 // ---------------------------------------------------------------------------
-// D2: the drift contract
+// The drift contract
 // ---------------------------------------------------------------------------
 
 it('surfaces a stored sort naming a column that is no longer sortable', function (): void {
@@ -375,11 +374,10 @@ it('does not report a family the reader overrode as drift', function (): void {
 });
 
 it('CONTAINS the one family that throws, instead of 422-ing the page load', function (): void {
-    // The single most consequential line of the drift contract. Six families drop
-    // an unresolvable value silently; the QueryBuilder filter throws
-    // `InvalidRuleTree`, a real 422, and `resolveFilters()` has no catch. A view
-    // holding a rule tree for a constraint the author has since REMOVED would
-    // therefore have broken the page outright rather than degrading.
+    // The single most consequential line of the drift contract. Six families drop an unresolvable
+    // value silently; the QueryBuilder filter throws `InvalidRuleTree`, a real 422, and
+    // `resolveFilters()` has no catch. A view holding a rule tree for a constraint the author has
+    // since removed would otherwise break the page outright rather than degrading.
     $table = Table::make('members')
         ->query(ViewedMember::query())
         ->columns([TextColumn::make('name')->sortable()])
@@ -404,9 +402,9 @@ it('CONTAINS the one family that throws, instead of 422-ing the page load', func
 });
 
 it('still refuses a crafted rule tree that arrives on the REQUEST rather than from a view', function (): void {
-    // The positive control for the containment above, and the line that keeps it
-    // from being a hole: the catch is scoped to expansion, so the ADR-0054 D2
-    // boundary is untouched for a tree a client sends directly.
+    // The positive control for the containment above, and the line that keeps it from being a
+    // hole: the catch is scoped to expansion, so the boundary is untouched for a tree a client
+    // sends directly.
     $table = Table::make('members')
         ->query(ViewedMember::query())
         ->columns([TextColumn::make('name')->sortable()])

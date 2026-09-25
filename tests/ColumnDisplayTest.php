@@ -8,7 +8,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\Alignment;
 
-// ADR-0024 D4: TextColumn decorations.
+// TextColumn decorations.
 
 it('omits alignment when start and carries center or end on the column', function () {
     expect(TextColumn::make('n')->alignStart()->toArray())->not->toHaveKey('align')
@@ -20,9 +20,8 @@ it('rejects an unknown alignment at construction', function () {
     TextColumn::make('n')->alignment('middle');
 })->throws(InvalidArgumentException::class, 'alignment');
 
-// ADR-0016 amendment M3: the Alignment enum. A typed member and the tolerant
-// bare string normalise to the same backed value on the wire, so the enum is a
-// convenience layer and the fixtures stay byte identical.
+// The Alignment enum: a typed member and the tolerant bare string normalise to the same backed
+// value on the wire, so the enum is a convenience layer.
 it('accepts the Alignment enum and emits its backed string', function () {
     expect(TextColumn::make('n')->alignment(Alignment::Center)->toArray()['align'])->toBe('center')
         ->and(TextColumn::make('n')->alignment(Alignment::Start)->toArray())->not->toHaveKey('align');
@@ -37,10 +36,9 @@ it('carries a Filament alignment member beyond the rendered three on the wire (t
     expect(TextColumn::make('n')->alignment(Alignment::Justify)->toArray()['align'])->toBe('justify');
 });
 
-// ADR-0016 amendment M2: the retired getter methods are now public-read state,
-// written only through the fluent setters (asymmetric visibility / a computed
-// get hook), so a read is a property access and the setter stays the sole
-// mutation path.
+// The column read surface is public-read state, written only through the fluent setters
+// (asymmetric visibility or a computed get hook), so a read is a property access and the setter
+// stays the only mutation path.
 it('exposes the column read surface as public-read state', function () {
     $column = TextColumn::make('email')->sortable()->searchable();
 
@@ -89,7 +87,7 @@ it('omits a null-resolved decoration, leaving a scalar cell', function () {
     expect(TextColumn::make('n')->color(fn (): ?string => null)->serializeCell('x'))->toBe('x');
 });
 
-// ADR-0024 D5: IconColumn.
+// IconColumn.
 
 it('maps a boolean state to an icon, color, and accessible label', function () {
     $column = IconColumn::make('subscribed');
@@ -121,7 +119,7 @@ it('carries icon size on the column when set', function () {
     expect(IconColumn::make('s')->size('lg')->toArray()['size'])->toBe('lg');
 });
 
-// ADR-0024 D5: ImageColumn.
+// ImageColumn.
 
 it('emits a structured value and alt cell, alt defaulting to the label', function () {
     $column = ImageColumn::make('avatar')->label('Avatar');
@@ -131,8 +129,8 @@ it('emits a structured value and alt cell, alt defaulting to the label', functio
 });
 
 it('defaults the image alt to the derived label when there is no label', function () {
-    // ADR-0024 D5 says the alt falls back to the LABEL, and getLabel() always
-    // derives one, so an unlabelled column reads "Avatar", never the raw key.
+    // The alt falls back to the label, and getLabel() always derives one, so an unlabelled column
+    // reads "Avatar", never the raw key.
     expect(ImageColumn::make('avatar')->serializeCell('/a.png'))->toBe(['value' => '/a.png', 'alt' => 'Avatar'])
         ->and(ImageColumn::make('avatar_url')->serializeCell('/a.png'))->toBe(['value' => '/a.png', 'alt' => 'Avatar url']);
 });
@@ -150,7 +148,7 @@ it('falls back to the label when the alt closure yields nothing usable', functio
         ->toBe('Avatar');
 });
 
-// ADR-0024 D2: the row security whitelist survives structured cells.
+// The row security whitelist survives structured cells.
 
 it('never leaks an undeclared attribute through a structured cell', function () {
     $node = Table::make('users')

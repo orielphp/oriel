@@ -18,16 +18,12 @@ use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Enums\Width;
 
 /**
- * ADR-0043 B1. A Builder is a Repeater whose items are TYPED, built on
- * ExpandsItemSchemas so it shares every mechanism the two have in common
- * (RepeaterTest.php N1/N2) and differs in exactly the one thing typing forces:
- * a stored block is `{type, data}` (v5's own shape, Builder.php:182), so a
- * block's fields sit one segment deeper than a repeater's row does, at
- * `content.0.data.text` rather than `items.0.title`. There is deliberately no
- * `defaultItems()` here: an unfilled Builder starts with zero blocks, because
- * there is no answer to which type a default block would be, and it still
- * ships N templates (one per declared type) so the client can add any of them
- * without a round trip.
+ * A Builder is a Repeater whose items are typed, built on ExpandsItemSchemas so it shares every
+ * common mechanism (RepeaterTest.php) and differs in the one thing typing forces: a stored block
+ * is `{type, data}` (v5's shape, Builder.php:182), so a block's fields sit one segment deeper, at
+ * `content.0.data.text` rather than `items.0.title`. There is no `defaultItems()`: an unfilled
+ * Builder starts with zero blocks, since no type is the obvious default, and it ships one template
+ * per declared type so the client can add any without a round trip.
  */
 function contentField(string $name = 'content'): Builder
 {
@@ -334,10 +330,9 @@ describe('tolerance for an unknown stored type (BD5)', function (): void {
     });
 
     it('still expands the surrounding known blocks normally beside an unknown one', function (): void {
-        // Positive control (doctrine, 2026-07-26): the previous test's
-        // "no children" assertion would pass just as happily if expansion were
-        // simply broken, so this proves a KNOWN block beside the unknown one
-        // still expands its fields.
+        // Positive control: the previous test's "no children" assertion would pass if expansion
+        // were simply broken, so this proves a known block beside the unknown one still expands
+        // its fields.
         $field = Builder::make('content')->blocks([Block::make('heading')->schema([TextInput::make('text')])]);
 
         Form::make('/p')->schema([$field])->fill([
@@ -416,10 +411,8 @@ beforeEach(function (): void {
 });
 
 /**
- * ADR-0043 B1. The routing design rests on Rule::forEach resolving each
- * item's rules from that item's OWN discriminator, so this is pinned against a
- * real request rather than reasoned about, the same way N2 was for the
- * repeater's flat wildcard rules.
+ * The routing design rests on Rule::forEach resolving each item's rules from that item's own
+ * discriminator, so this is pinned against a real request rather than reasoned about.
  */
 describe('the error keys a real request produces, per block type (Rule::forEach)', function (): void {
     it('produces exactly the key content.1.data.body for an invalid paragraph at index 1', function (): void {
@@ -457,15 +450,12 @@ describe('the error keys a real request produces, per block type (Rule::forEach)
     });
 
     it('orders the error bag ITEM-major, unlike the repeater flat wildcard rules which are RULE-major', function (): void {
-        // Measured on Laravel 13.20.0. Rule::forEach walks each submitted item
-        // in turn and runs THAT item's own rule set to completion before moving
-        // to the next item, so both of item 0's failures land before item 1's
-        // single failure. RepeaterTest.php pins the opposite order for a flat
-        // wildcard rule (`items.*.title`): Laravel walks the RULE list there and
-        // expands each wildcard across every item, so every title failure comes
-        // before any qty failure regardless of item position. A renderer that
-        // assumed one ordering for the other field type would attach an error
-        // to the wrong row.
+        // Measured on Laravel 13.20.0. Rule::forEach runs each submitted item's own rule set to
+        // completion before the next item, so both of item 0's failures land before item 1's.
+        // RepeaterTest.php pins the opposite order for a flat wildcard rule (`items.*.title`):
+        // Laravel walks the rule list there and expands each wildcard across every item, so every
+        // title failure precedes any qty failure. A renderer assuming one ordering for the other
+        // field type would attach an error to the wrong row.
         $response = test()->postJson('/builder-probe', [
             'content' => [
                 ['type' => 'heading', 'data' => []],
@@ -500,19 +490,13 @@ describe('the error keys a real request produces, per block type (Rule::forEach)
     });
 
     it('documents a trap: sometimes(\'content.*.data.text\', ..., $callback) cannot condition on type for this shape', function (): void {
-        // Measured on Laravel 13.20.0, reading Validator::sometimes() itself
-        // (Validator.php:1323-1360): the condition callback is invoked with
-        // TWO arguments, the whole payload first and then, per matched
-        // wildcard rule key, dataForSometimesIteration() strips the LAST path
-        // segment off the attribute before calling data_get(). For
-        // `content.*.data.text` that means `content.0.data.text` loses `.text`
-        // and resolves `content.0.data`, not `content.0`. `type` sits BESIDE
-        // `data`, not inside it, so that second argument never carries a
-        // `type` key, and a condition written as
-        // `($item['type'] ?? null) === 'heading'` never fires, whatever the
-        // item's real type is. This is exactly the trap an author reaching for
-        // sometimes() as a per-type shortcut would ship instead of
-        // Rule::forEach: the rule silently never runs, rather than erroring.
+        // Measured on Laravel 13.20.0 (Validator.php:1323-1360): the sometimes() callback gets two
+        // arguments, the whole payload and, per matched wildcard rule key,
+        // dataForSometimesIteration(), which strips the last path segment before data_get(). For
+        // `content.*.data.text` that resolves `content.0.data`, not `content.0`, and `type` sits
+        // beside `data`, so a condition written as `($item['type'] ?? null) === 'heading'` never
+        // fires. An author reaching for sometimes() as a per-type shortcut instead of
+        // Rule::forEach would ship a rule that silently never runs.
         $observed = [];
 
         $validator = Validator::make(

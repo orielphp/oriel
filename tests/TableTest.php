@@ -13,9 +13,9 @@ it('builds a minimal text column with only its key', function () {
     expect(TextColumn::make('name')->toArray())->toBe(['key' => 'name', 'label' => 'Name']);
 });
 
-// ADR-0024 amendment: an unlabeled column derives its header from the key via
-// the exact Filament v5 column transform (sentence case; the v5 dot-segment
-// chain keeps the FIRST segment of a two-segment key). label() always wins.
+// An unlabeled column derives its header from the key via the exact Filament v5 column transform
+// (sentence case; the v5 dot-segment chain keeps the first segment of a two-segment key). label()
+// always wins.
 it('derives a sentence-case label from the key when label() was never called', function (string $key, string $label) {
     expect(TextColumn::make($key)->toArray())->toBe(['key' => $key, 'label' => $label]);
 })->with([
@@ -108,9 +108,8 @@ it('serializes only declared column keys plus the row key', function () {
 });
 
 it('omits rows and sort when empty but always carries the translated defaults', function () {
-    // Rows, sort, and the empty-state description stay minimized when empty, but
-    // the empty-state heading and the per-page label are always-present
-    // translated defaults (ADR-0014).
+    // Rows, sort, and the empty-state description stay minimized when empty, but the empty-state
+    // heading and the per-page label are always-present translated defaults.
     $node = Table::make('members')
         ->columns([TextColumn::make('name')])
         ->records([])
@@ -150,13 +149,10 @@ it('falls back to the list position when a record carries no row key', function 
     expect(array_column($node['props']['rows'], '_key'))->toBe(['0', '1']);
 });
 
-// Part 0b (2026-07-26, ADR-0034 amendment): the duplicate column key refusal,
-// widened from the layout tree to EVERY table. A row is a map keyed by column
-// key in both rendering modes, so the second declaration silently replaces the
-// first either way. A header row makes the collision visible where a layout
-// tree hides it, which is why layout mode found it first, but "visible if you
-// look" is not a guarantee, and the two modes disagreeing about what is legal
-// is its own trap.
+// The duplicate column key refusal applies to every table. A row is a map keyed by column key in
+// both rendering modes, so the second declaration silently replaces the first either way. A header
+// row makes the collision visible where a layout tree hides it, but "visible if you look" is not a
+// guarantee.
 it('refuses the same column key declared twice in a headed table', function () {
     expect(fn () => Table::make('members')->columns([
         TextColumn::make('name'),

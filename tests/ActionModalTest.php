@@ -114,7 +114,7 @@ it('omits prefill when explicitly false', function () {
     expect((array) $node['props']['modal'])->not->toHaveKey('prefill');
 });
 
-// ADR-0065 D1: the literal mode, on the same key.
+// The literal mode, on the same key.
 
 it('carries literal prefill data on the same wire key the url modes use', function () {
     $node = Action::make('Edit')
@@ -160,11 +160,9 @@ it('omits an empty literal, since prefilling with no values is declaring no pref
 });
 
 it('lets a later prefill call replace an earlier one in either direction', function () {
-    // The legality line (ADR-0065 D1). A literal and a url cannot BOTH be set,
-    // because one setter holds one value, so there is no illegal pairing to
-    // refuse: the last call wins the way every fluent setter's does. v5 behaves
-    // identically for the same structural reason, fillForm() being a mountUsing()
-    // call on one slot.
+    // A literal and a url cannot both be set, because one setter holds one value, so there is no
+    // illegal pairing to refuse: the last call wins, as with every fluent setter. v5 behaves
+    // identically, fillForm() being a mountUsing() call on one slot.
     $literalWins = Action::make('Edit')
         ->action('/users/{key}')
         ->prefill('/users/{key}/data')
@@ -188,8 +186,8 @@ it('rejects literal prefill on an action with no form modal, as the url modes ar
 })->throws(InvalidArgumentException::class, 'apply only to a form modal');
 
 it('does not scan a literal prefill for placeholders, which only a url can carry', function () {
-    // The ADR-0012 D4 guard reads urls. A literal is data, and a value inside it
-    // that happens to look like a token is a value, not a route to substitute.
+    // The {key} guard reads urls. A literal is data, and a value inside it that looks like a token
+    // is a value, not a route to substitute.
     $node = Action::make('Edit')
         ->action('/users/{key}')
         ->prefill(['label' => 'Row {key}'])

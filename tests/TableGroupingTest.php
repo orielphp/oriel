@@ -15,9 +15,9 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
 
 /**
- * Record grouping (ADR-0058). A real model on in-memory sqlite wherever the
- * claim is about SQL, because the load-bearing half of this feature is which
- * ORDER BY clause leads and what a relation path compiles to.
+ * Record grouping. A real model on in-memory sqlite wherever the claim is about SQL, because the
+ * load-bearing half of this feature is which ORDER BY clause leads and what a relation path
+ * compiles to.
  */
 class GroupedRow extends Model
 {
@@ -120,9 +120,8 @@ function groupedOrderBy(Table $table, Request $request = new Request): string
 }
 
 it('carries no grouping keys at all on a table that declares none', function () {
-    // The additive guarantee. Every pre-ADR-0058 table has to serialize byte
-    // identically, and canonical minimisation is what makes that true rather than
-    // a fixture diff nobody ran.
+    // The additive guarantee. A table that declares no groups serializes as before, and canonical
+    // minimisation is what makes that true rather than a fixture diff nobody ran.
     $props = groupedProps(groupedTable());
 
     expect($props)->not->toHaveKey('group')
@@ -280,10 +279,8 @@ it('puts the group clause in front of the reader sort, so a click orders WITHIN 
 });
 
 it('compiles a relationship group to the correlated subquery ADR-0055 already built', function () {
-    // The roadmap filed this as the half ADR-0045's vocabulary could NOT express.
-    // It was already expressible: RelationPath::orderSubquery() is Oriel's own
-    // equivalent of v5's RelationshipOrderer, and a group order is an ordinary
-    // SortExpression::column() over the path.
+    // RelationPath::orderSubquery() is Oriel's equivalent of v5's RelationshipOrderer, so a group
+    // order is an ordinary SortExpression::column() over the path.
     $sql = groupedOrderBy(
         groupedTable()->groups([Group::make('owner.name')])->defaultGroup('owner.name'),
     );
@@ -343,9 +340,8 @@ it('suppresses grouping while the reader is reordering, which is v5s own rule', 
 });
 
 it('marks a run that carries over from the previous page', function () {
-    // D2. v5 re-emits the header with nothing marking it, because
-    // $previousRecordGroupTitle is re-initialized per page render, so a continued
-    // group is indistinguishable from a new one.
+    // v5 re-emits the header with nothing marking it, because $previousRecordGroupTitle is
+    // re-initialized per page render, so a continued group is indistinguishable from a new one.
     $table = fn (): Table => groupedTable()
         ->groups([Group::make('status')])
         ->defaultGroup('status')
@@ -458,8 +454,8 @@ it('ships the grouping chrome only once a table declares groups', function () {
 });
 
 it('namespaces the group parameter for a table that declares an identifier', function () {
-    // ADR-0037 T1 costs nothing here: the parameter rides the same table state
-    // slice every other one does.
+    // Table identity costs nothing here: the parameter rides the same table state slice every
+    // other one does.
     $props = groupedProps(
         groupedTable()
             ->queryStringIdentifier('tasks')
@@ -522,8 +518,8 @@ it('refuses an empty group id and an empty group column', function () {
 });
 
 it('refuses to group through a to-many relation, which has no one value per row', function () {
-    // Inherited from ADR-0055's own guard rather than re-implemented, which is
-    // the evidence the group order really did ride the existing seam.
+    // Inherited from the relation-path sort guard rather than re-implemented, which shows the
+    // group order rides the existing seam.
     expect(fn (): array => groupedProps(
         Table::make('rows')
             ->query(GroupOwner::query())
@@ -548,18 +544,12 @@ it('refuses grouping in columns-layout mode, where there is no row to head', fun
 });
 
 /**
- * ADR-0094, closing the `Group::date()` member of the grouping row's four-part
- * residue. TWO of v5's four `isDate()` branches, and the other two are named
- * rather than half-built: `groupByRaw("date(col)")`
- * (`tables/src/Grouping/Group.php:343` at v5.8.4) serves PER-GROUP AGGREGATES
- * and `whereDate()` (`:422`) serves a GROUP SCOPE, and Oriel has neither
- * mechanism yet — they are the other two members of this same row. What ships
- * is the pair that is live today: the key folds to a day and the title formats.
+ * Group::date(): the key folds to a day and the title formats. v5 has two more `isDate()`
+ * branches: `groupByRaw("date(col)")` (`tables/src/Grouping/Group.php:343` at v5.8.4) serves
+ * per-group aggregates and `whereDate()` (`:422`) serves a group scope.
  *
- * The 1.0 gap read's own correction is confirmed here rather than inherited:
- * the title half needed no new decision, because the date display vocabulary
- * ADR-0066 D2 shipped is reusable — it is extracted to a support class in this
- * change and the reason its bound travels is recorded there.
+ * The title reuses the shared date display vocabulary, extracted to a support class that records
+ * why its bound travels.
  */
 describe('Group::date() (ADR-0094)', function (): void {
     it('folds a datetime column to its day, where a plain group splits every row', function () {
@@ -579,9 +569,8 @@ describe('Group::date() (ADR-0094)', function (): void {
             ->and($plain['groups'])->toHaveCount(5);
     });
 
-    // ADR-0097: found while pricing per-group summaries. A cast attribute is a
-    // Carbon, the key resolver refused anything non-scalar BEFORE folding the
-    // day, and every row of a real model landed in the blank group.
+    // A cast attribute is a Carbon, so the key resolver must fold the day before refusing anything
+    // non-scalar, or every row of a real model lands in the blank group.
     it('folds a CAST datetime to its day, as it folds a raw string', function () {
         $props = groupedProps(
             Table::make('rows')

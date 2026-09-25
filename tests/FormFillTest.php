@@ -17,10 +17,7 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Section;
 
-/**
- * ADR-0029 R4: Form::fill() maps record state onto field defaults by name,
- * eagerly and compound-aware per the ADR-0027 shapes.
- */
+/** Form::fill() maps record state onto field defaults by name, eagerly and compound-aware. */
 
 /** @return array<string, mixed> The props of the field node named $name, searched depth-first. */
 function fillFieldProps(array $node, string $name): ?array

@@ -13,9 +13,8 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
 /**
- * Dot-path column keys (ADR-0035 amendment, DB2). A real model on in-memory
- * sqlite, because the whole point of the query half is that the path compiles
- * to `json_extract` through Laravel's own grammar; a mock would prove the
+ * Dot-path column keys. A real model on in-memory sqlite, because the query half's point is that
+ * the path compiles to `json_extract` through Laravel's own grammar; a mock would prove the
  * translation and not the SQL.
  */
 class PathEnvelope extends Model
@@ -45,9 +44,8 @@ class PathOwner extends Model
 }
 
 /**
- * The jsonPath() case (ADR-0038 Q3): a JSON column behind a CLASS cast, which
- * `Model::hasCast()` compares by class string and so can never match against a
- * list of cast names.
+ * The jsonPath() case: a JSON column behind a class cast, which `Model::hasCast()` compares by
+ * class string and so never matches a list of cast names.
  */
 class CastEnvelope extends Model
 {
@@ -184,13 +182,8 @@ it('searches a JSON path by compiling it to the arrow form', function () {
     expect(array_column($rows, 'data.title'))->toBe(['Adapter drift']);
 });
 
-// THESE TWO PINS CHANGED SIDES (ADR-0055 D1), on the ADR-0045 precedent: the
-// FIXTURE is untouched, because it is what exposed the gap, and only the
-// expectation inverts. Both are renamed for what they now guarantee. What they
-// asserted — that a relation path is refused for sort and for search — is
-// exactly the limitation this record exists to lift, and the refusal they were
-// really protecting (a head that is NEITHER a relation NOR a JSON cast) keeps
-// its own pin below, so nothing is lost by inverting these.
+// A relation path sorts and searches. The refusal that remains (a head that is neither a relation
+// nor a JSON cast) keeps its own pin below.
 it('sorts a relation path, which used to be refused outright', function () {
     $request = Request::create('/envelopes', 'GET', ['sort' => 'owner.name']);
 
@@ -201,8 +194,8 @@ it('sorts a relation path, which used to be refused outright', function () {
         $request,
     );
 
-    // Row 3 owns no owner, so its subquery yields null and sqlite leads with it;
-    // the two Ada rows then settle on the ADR-0053 key tiebreaker.
+    // Row 3 has no owner, so its subquery yields null and sqlite leads with it; the two Ada rows
+    // then settle on the key tiebreaker.
     expect(array_column($rows, 'id'))->toBe([3, 1, 2]);
 });
 
@@ -220,9 +213,9 @@ it('searches a relation path, which used to be refused outright', function () {
 });
 
 it('still refuses a path whose head is neither a relation nor a JSON cast', function () {
-    // The positive control for the pair above: lifting the relation refusal must
-    // not lift the one that has no answer. `owner_id` is a real column, cast as
-    // nothing and relating to nothing, so a path over it means nothing at all.
+    // The positive control for the pair above: allowing relation paths must not allow a path with
+    // no answer. `owner_id` is a real column with no cast and no relation, so a path over it means
+    // nothing.
     $table = Table::make('envelopes')
         ->query(PathEnvelope::query())
         ->columns([TextColumn::make('owner_id.name')->sortable()]);
@@ -246,12 +239,11 @@ it('keeps refusing to summarize any path, through the guard that already existed
         ->toThrow(InvalidArgumentException::class, 'must be a plain identifier');
 });
 
-// jsonPath() (ADR-0038 Q3): contract over sniffing. The inference above reads
-// the head's cast, and Laravel's own cast machinery cannot answer for a class
-// cast: isJsonCastable() matches nine literal names, and getCastType() returns
-// the raw class string for anything Castable, so AsArrayObject, AsCollection,
-// and every application cast are invisible to it. A false refusal was the
-// result, and no widening of the name list could ever have fixed it.
+// jsonPath(): a declared contract over sniffing. The inference reads the head's cast, and
+// Laravel's cast machinery cannot answer for a class cast: isJsonCastable() matches nine literal
+// names, and getCastType() returns the raw class string for anything Castable, so AsArrayObject,
+// AsCollection and every application cast are invisible to it. No widening of the name list could
+// fix that.
 
 it('compiles a declared jsonPath for a cast the inference cannot recognise', function () {
     $request = Request::create('/casts', 'GET', ['sort' => 'payload.title']);
@@ -282,9 +274,8 @@ it('searches a declared jsonPath the same way it sorts one', function () {
 });
 
 it('refuses a path the model does not cast, and names jsonPath as the way to say so', function () {
-    // The refusal stays the default, so nothing that works today changes. What
-    // changes is that the message now names the escape hatch instead of telling
-    // an author with a legitimate JSON column to go sort something else.
+    // The refusal stays the default; its message names the escape hatch rather than sending an
+    // author with a legitimate JSON column elsewhere.
     $table = Table::make('casts')
         ->query(CastEnvelope::query())
         ->columns([TextColumn::make('payload.title')->sortable()]);
@@ -358,18 +349,15 @@ it('matches a dot path in the in-memory search twin', function () {
     $request = Request::create('/envelopes', 'GET', ['search' => 'DRIFT']);
     app()->instance('request', $request);
 
-    // The array source is request blind for rendering (ADR-0011 D2), so the
-    // twin is exercised through the ADR-0022 resolution path, which is the
-    // caller that actually consults the term.
+    // The array source is request-blind for rendering, so the term is exercised through the
+    // selection resolution path, the caller that consults it.
     expect($table->matchingKeys($request))->toBe(['2']);
 });
 
-// jsonPath() is consumed only on the query branch (ResolvesRecordPaths), so a
-// records() array source never reaches the code that reads it: no model, no
-// SQL, nothing to compile a path against. Refused at serialization rather
-// than left a silent no-op, and checked there rather than in jsonPath()
-// itself because records() may be called on the table before or after
-// jsonPath() on the column (order independence).
+// jsonPath() is read only on the query branch (ResolvesRecordPaths), so a records() source never
+// reaches it: no model, no SQL, nothing to compile against. Refused at serialization rather than
+// left a silent no-op, and checked there rather than in jsonPath() because records() may be called
+// before or after jsonPath().
 it('refuses jsonPath on a records() array source, at serialization', function () {
     $table = Table::make('envelopes')
         ->columns([TextColumn::make('data.title')->jsonPath()])
@@ -379,10 +367,9 @@ it('refuses jsonPath on a records() array source, at serialization', function ()
         ->toThrow(InvalidArgumentException::class, 'data.title');
 });
 
-// THE POSITIVE CONTROL: the same jsonPath() column serializes fine on a
-// query()-backed table, reusing the CastEnvelope fixture and the pathRows()
-// helper the declared-jsonPath tests above already exercise, so the refusal
-// above is proven targeted at records() rather than the feature being broken.
+// The positive control: the same jsonPath() column serializes on a query()-backed table (the
+// CastEnvelope fixture and pathRows() above), so the refusal targets records() rather than a
+// broken feature.
 it('still serializes a jsonPath column fine on a query()-source table', function () {
     $rows = pathRows(
         Table::make('casts')
@@ -394,11 +381,10 @@ it('still serializes a jsonPath column fine on a query()-source table', function
 });
 
 it('emits the path verbatim as the column key, and derives the v5 label from it', function () {
-    // The key travels whole; the label does not. Filament v5's own chain is
-    // beforeLast('.')->afterLast('.')->kebab()->replace(['-','_'],' ')->ucfirst()
-    // (re-read from v5.7.3 HasLabel for this feature), so a path headers as its
-    // FIRST segment in both. An author labels a path column explicitly, exactly
-    // as they would in Filament; this pins that Oriel does not quietly diverge.
+    // The key travels whole; the label does not. v5's chain is
+    // beforeLast('.')->afterLast('.')->kebab()->replace(['-','_'],' ')->ucfirst(), so a path
+    // headers as its first segment in both. An author labels a path column explicitly, as in
+    // Filament; this pins that Oriel does not diverge.
     expect(TextColumn::make('data.title')->toArray())
         ->toBe(['key' => 'data.title', 'label' => 'Data'])
         ->and(TextColumn::make('data.title')->label('Notification')->toArray())

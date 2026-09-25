@@ -13,8 +13,8 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * ADR-0040 S1, S2, and T2: selection as its own capability, the per-record
- * selectability predicate, and the two selection flags.
+ * Selection as its own capability, the per-record selectability predicate, and the two selection
+ * flags.
  */
 class SelectableUser extends Model
 {
@@ -76,7 +76,7 @@ function selectableRecordsTable(): Table
         ]);
 }
 
-// S1: selection without a bulk action.
+// Selection without a bulk action.
 
 it('emits selectable when nothing else makes the checkbox column inferable', function () {
     $props = selectableRecordsTable()->selectable()->toNode()['props'];
@@ -141,7 +141,7 @@ it('refuses the redundant selection flag on a bulk action', function () {
         ->toThrow(InvalidArgumentException::class, 'already carries the selection');
 });
 
-// T2: the two selection flags.
+// The two selection flags.
 
 it('emits selectCurrentPageOnly only when the table declines the cross-page offer', function () {
     expect(selectableRecordsTable()->selectable()->selectCurrentPageOnly()->toNode()['props'])
@@ -185,7 +185,7 @@ it('refuses deselection on an action with no selection to clear', function () {
         ->toThrow(InvalidArgumentException::class, 'carries a selection');
 });
 
-// S2: the reserved row key, and the widened ADR-0011 D3 whitelist.
+// The reserved row key, and the widened row whitelist.
 
 it('marks only the rows the predicate refuses, and stays silent on the rest', function () {
     $rows = selectableRecordsTable()
@@ -224,9 +224,8 @@ it('widens the reserved row keys to exactly _key, _url, _selectable and _class',
         }
     }
 
-    // The ADR-0011 D3 whitelist. Widened by ADR-0071 with `_class`, which is
-    // the first reserved key whose value is author-authored TEXT rather than a
-    // key, a url or a boolean.
+    // The row whitelist. `_class` is the one reserved key whose value is author-authored text
+    // rather than a key, a url or a boolean.
     expect(array_keys($reserved))->toEqualCanonicalizing(['_key', '_url', '_selectable', '_class']);
 });
 
@@ -242,7 +241,7 @@ it('evaluates the predicate against a model on the query path', function () {
         ->and($refused[0]['name'])->toBe('Grace Hopper');
 });
 
-// S2: the load-bearing half. Render equals resolution.
+// The load-bearing half. Render equals resolution.
 
 it('keeps an unselectable record out of a mode=all resolution on the query path', function () {
     $request = Request::create('/users');
@@ -256,8 +255,8 @@ it('keeps an unselectable record out of a mode=all resolution on the query path'
     $owner = (string) SelectableUser::where('role', 'owner')->value('id');
     $member = (string) SelectableUser::where('name', 'Ada Lovelace')->value('id');
 
-    // The suppression, and its positive control: the owner leaves the resolved
-    // set, and a selectable member is still in it (doctrine, 2026-07-26).
+    // The suppression, and its positive control: the owner leaves the resolved set, and a
+    // selectable member is still in it.
     expect($all)->toContain($owner)
         ->and($selectableOnly)->not->toContain($owner)
         ->and($selectableOnly)->toContain($member);
@@ -305,10 +304,9 @@ it('refuses filteredQuery on a table that declares a selectability predicate', f
     $table = selectableQueryTable()
         ->checkIfRecordIsSelectableUsing(fn (SelectableUser $user): bool => $user->role !== 'owner');
 
-    // A PHP predicate cannot ride an Eloquent builder, so this builder would see
-    // every matching record. ADR-0040 S2 recorded that as a caveat and left the
-    // call answering; the ADR-0041 amendment makes it refuse, because a silently
-    // wider set on a write path is a correctness trap rather than a caveat.
+    // A PHP predicate cannot ride an Eloquent builder, so this builder would see every matching
+    // record. It refuses, because a silently wider set on a write path is a correctness trap
+    // rather than a caveat.
     expect(fn () => $table->filteredQuery($request))
         ->toThrow(LogicException::class, 'checkIfRecordIsSelectableUsing()');
 });

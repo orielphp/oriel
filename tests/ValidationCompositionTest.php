@@ -23,10 +23,9 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 
-// ADR-0073: validation composition. The schema is a rules SOURCE the application's
-// FormRequest composes; the FormRequest stays the authority (ADR-0005) and wins
-// per key. A hidden field derives `exclude`, evaluated server side from the posted
-// values, which is what keeps the "a form may never hide a validation failure"
+// Validation composition. The schema is a rules source the application's FormRequest composes; the
+// FormRequest stays the authority and wins per key. A hidden field derives `exclude`, evaluated
+// server side from the posted values, which keeps the "a form may never hide a validation failure"
 // contract once required() is a rule.
 
 function composedRequest(array $body): Request
@@ -34,7 +33,7 @@ function composedRequest(array $body): Request
     return Request::create('/account', 'POST', $body);
 }
 
-/** The ADR-0048 demo's shape: a branch per account type, a per-row condition. */
+/** A branch per account type, and a per-row condition. */
 function accountForm(): Form
 {
     return Form::make('/account')->schema([
@@ -99,8 +98,8 @@ it('derives an in rule from a declared option list, per value for a multi-valued
         ->and($list->getNestedRecursiveValidationRules()[0])->toBeInstanceOf(In::class)
         ->and($radio[1])->toBeInstanceOf(In::class)
         ->and(Select::make('a')->optionsUrl('/opts')->getValidationRules())->toBe(['nullable'])
-        // A static list beside an async source is a PARTIAL list (ADR-0031 E2), so
-        // it whitelists nothing; the FormRequest's exists/in carries that case.
+        // A static list beside an async source is a partial list, so it whitelists nothing; the
+        // FormRequest's exists/in carries that case.
         ->and(Select::make('a')->options(['x' => 'X'])->optionsUrl('/opts')->getValidationRules())->toBe(['nullable'])
         ->and(Select::make('a')->options(['x' => 'X'])->getSearchResultsUsing(fn (): array => [])->getValidationRules())->toBe(['nullable']);
 });
@@ -299,7 +298,7 @@ it('collects attributes for every declared block under the builder wildcard path
         ->toBe(['content.*.data.text' => 'heading text', 'content.*.data.quote' => 'quote']);
 });
 
-// ---- the review's findings, each pinned where it bit ----
+// ---- edge cases, each pinned where it bit ----
 
 it('evaluates the exclusion against the data the validator validates when a request overrides validationData()', function (): void {
     $request = new class(['company_name' => '']) extends FormRequest

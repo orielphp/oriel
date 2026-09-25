@@ -12,15 +12,10 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Filters\Filter;
 
 /**
- * A query-shaping closure may return the Builder, or return nothing and mutate
- * it in place. Both are idiomatic, and Filament v5 supports both through a
- * plain `?? $query` null coalesce.
- *
- * What v5 does NOT do is tolerate a non-null return of the wrong type: it
- * assigns whatever came back and fails later, confusingly. Oriel's
- * `$result instanceof Builder ? $result : $query` was more permissive still,
- * silently DISCARDING the wrong-typed return and running the unfiltered query.
- * A filter that quietly does not filter is the worst of the three outcomes.
+ * A query-shaping closure may return the Builder, or return nothing and mutate it in place; both
+ * are idiomatic, and v5 supports both through `?? $query`. A non-null return of the wrong type is
+ * refused: v5 assigns it and fails later, confusingly, and discarding it silently would run the
+ * unfiltered query, a filter that quietly does not filter.
  */
 beforeEach(function () {
     Schema::create('closure_builder_models', function (Blueprint $table): void {

@@ -13,12 +13,12 @@ use Oriel\Oriel\Schema\Configurations\ReorderTrigger;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * Record reordering (ADR-0055 D4, D5), the boundary and the permute write.
+ * Record reordering, the boundary and the permute write.
  *
- * A real model on sqlite, because posture seven is a claim about what the
- * DATABASE holds afterwards, not about what a builder was asked. The whole point
- * of permuting held values rather than assigning 1..N is that rows the reader
- * never saw keep the positions they had, and only a real table can show that.
+ * A real model on sqlite, because the permute is a claim about what the database holds afterwards,
+ * not about what a builder was asked. The whole point of permuting held values rather than
+ * assigning 1..N is that rows the reader never saw keep the positions they had, and only a real
+ * table can show that.
  */
 class SortedRow extends Model
 {
@@ -119,13 +119,13 @@ it('carries the record-scoped chrome, never the column reorder pair', function (
         'reorderRecordDropped', 'reorderRecordCancelled',
         'reorderRecordSaved', 'reorderRecordFailed',
     ])
-        // A row moves up and down; the ADR-0025 column copy says arrow keys about
-        // a left/right run, which is why these are their own keys.
+        // A row moves up and down; the column reorder copy says arrow keys about a left/right run,
+        // which is why these are their own keys.
         ->and($translations['reorderRecordGrabbed'])->toContain('up and down');
 });
 
 // ---------------------------------------------------------------------------
-// The mode (D5)
+// The mode
 // ---------------------------------------------------------------------------
 
 it('orders by the sequence column and drops the reader sort while the mode is on', function () {
@@ -165,10 +165,9 @@ it('keeps the defaultKeySort tiebreaker behind the sequence column, where v5 ret
 });
 
 it('keeps pagination on while reordering, diverging from v5 by design', function () {
-    // v5 switches pagination OFF by default the moment a reader enters the mode
-    // (isPaginatedWhileReordering defaults false), which silently loads every
-    // matching row nobody declared. D5 keeps it on so the decision agrees with
-    // D2's "an unbounded load is opt-in and named".
+    // v5 switches pagination off by default the moment a reader enters the mode
+    // (isPaginatedWhileReordering defaults false), which silently loads every matching row nobody
+    // declared. Oriel keeps it on, because an unbounded load is opt-in and named.
     app()->instance('request', Request::create('/rows', 'GET', ['reordering' => '1', 'per_page' => '2']));
 
     $props = reorderTable()->toNode()['props'];
@@ -178,7 +177,7 @@ it('keeps pagination on while reordering, diverging from v5 by design', function
 });
 
 // ---------------------------------------------------------------------------
-// The boundary (D4)
+// The boundary
 // ---------------------------------------------------------------------------
 
 it('refuses an empty claim whole', function () {
@@ -201,10 +200,10 @@ it('refuses a key outside the table query entirely', function () {
 });
 
 it('refuses a key the ACTIVE FILTER excludes, where v5 scopes only by the persistent query', function () {
-    // THE SHARPEST BOUNDARY. v5's write runs `whereIn` against getQuery(), the
-    // persistent query, and never the filtered one, so a client may name any row
-    // the base scope holds. Here the reader was looking at bucket=a; row 2 is in
-    // bucket b, so a claim naming it is a forged claim.
+    // The sharpest boundary. v5's write runs `whereIn` against getQuery(), the persistent query,
+    // and never the filtered one, so a client may name any row the base scope holds. Here the
+    // reader was looking at bucket=a; row 2 is in bucket b, so a claim naming it is a forged
+    // claim.
     $request = Request::create('/rows/reorder?filter[bucket][value]=a', 'PATCH', ['keys' => ['1', '2']]);
 
     expect(fn () => reorderTable()->validateReorder($request))->toThrow(ValidationException::class);
@@ -218,7 +217,7 @@ it('accepts the same filtered claim once every key really is inside the view', f
 });
 
 // ---------------------------------------------------------------------------
-// Posture seven: the permute write
+// The permute write
 // ---------------------------------------------------------------------------
 
 it('permutes the values the claimed rows already hold, rather than assigning 1..N', function () {
@@ -230,11 +229,10 @@ it('permutes the values the claimed rows already hold, rather than assigning 1..
 });
 
 it('leaves the positions of rows the reader never saw exactly where they were', function () {
-    // THE OBSERVABLE PROPERTY of posture seven, asserted against the DATABASE
-    // rather than against the visible order. The reader filtered to bucket=a
-    // (rows 1, 3, 5 at 10, 30, 50) and reversed them. Rows 2 and 4 were not in
-    // the claim, and v5's 1..N would have renumbered 1, 3, 5 to 1, 2, 3 and put
-    // them on top of positions nobody moved.
+    // The observable property of the permute, asserted against the database rather than against
+    // the visible order. The reader filtered to bucket=a (rows 1, 3, 5 at 10, 30, 50) and reversed
+    // them. Rows 2 and 4 were not in the claim, and v5's 1..N would have renumbered 1, 3, 5 to 1,
+    // 2, 3 and put them on top of positions nobody moved.
     reorderTable()->applyReorder(['5', '3', '1']);
 
     expect(positions())->toBe([1 => 50, 2 => 20, 3 => 30, 4 => 40, 5 => 10]);
@@ -318,10 +316,9 @@ it('refuses half a declaration, in either direction', function () {
 });
 
 it('validates a records() claim but refuses to WRITE one, because there is no column', function () {
-    // An array source is a first-class citizen at the boundary, on the ADR-0022
-    // D2 precedent that gave records() a real matchingKeys(): the scope check
-    // works, so an app persisting its own array order still gets the refusals.
-    // What it cannot do is have Oriel write, and that fails loudly rather than
+    // An array source is a first-class citizen at the boundary, as records() has a real
+    // matchingKeys(): the scope check works, so an app persisting its own array order still gets
+    // the refusals. What it cannot do is have Oriel write, and that fails loudly rather than
     // returning as though something had been saved.
     $table = Table::make('rows')
         ->records([['_key' => '1', 'name' => 'a'], ['_key' => '2', 'name' => 'b']])
@@ -349,13 +346,11 @@ it('refuses a direction that is neither asc nor desc', function () {
 });
 
 it('reorders correctly under an active SEARCH, exactly as under a filter', function () {
-    // The D5 matrix names search as its own cell, on the same reasoning as
-    // filters: it narrows what the reader sees, and the permute write is what
-    // makes narrowing safe. Pinned separately because "same reasoning" is an
-    // argument, not a test.
-    // The term is 'l', not 'a': alpha, bravo, charlie and delta all contain an
-    // 'a', so an 'a' search excludes only echo and the refusal below would have
-    // had nothing to refuse. Caught by the pin rather than by reading it back.
+    // Search is its own cell, on the same reasoning as filters: it narrows what the reader sees,
+    // and the permute write is what makes narrowing safe. Pinned separately because "same
+    // reasoning" is an argument, not a test.
+    // The term is 'l', not 'a': alpha, bravo, charlie and delta all contain an 'a', so an 'a'
+    // search excludes only echo and the refusal below would have nothing to refuse.
     app()->instance('request', Request::create('/rows', 'GET', ['search' => 'l']));
 
     // alpha, charlie and delta match; bravo and echo do not.
@@ -377,16 +372,14 @@ it('reorders correctly under an active SEARCH, exactly as under a filter', funct
 });
 
 // ---------------------------------------------------------------------------
-// ADR-0071 D2's `reorderRecordsTriggerAction()` (built by that record's
-// amendment). v5's name and v5's closure arguments; a `ReorderTrigger` carrier
-// rather than v5's `Action`, because the toggle is chrome rather than an action
-// node and Oriel's Action has no icon surface (ReorderTrigger's own docblock).
+// `reorderRecordsTriggerAction()`. v5's name and v5's closure arguments; a `ReorderTrigger`
+// carrier rather than v5's `Action`, because the toggle is chrome rather than an action node and
+// Oriel's Action has no icon surface (ReorderTrigger's own docblock).
 // ---------------------------------------------------------------------------
 
 it('draws v5s own icon pair per state, which Oriel did not swap at all before', function () {
-    // Nothing is emitted, because the RENDERER owns the default pair. The pin
-    // is that an untouched table adds no keys: two unconditional icon keys would
-    // have landed in every reorderable table's fixture.
+    // Nothing is emitted, because the renderer owns the default pair. The pin is that an untouched
+    // table adds no keys.
     $props = reorderTable()->toNode()['props'];
 
     expect($props['reorder'])->not->toHaveKey('icon')

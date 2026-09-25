@@ -5,11 +5,9 @@ declare(strict_types=1);
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
-// ADR-0025 (table-level reorder amendment): toggleable and toggledHiddenByDefault
-// ride the column definition; reordering is a single table-level switch,
-// reorderableColumns(), with fixed() the per-column opt out. Every manager flag
-// is omitted when at its default, so a plain column and a plain table carry none
-// of it.
+// toggleable and toggledHiddenByDefault ride the column definition; reordering is one table-level
+// switch, reorderableColumns(), with fixed() the per-column opt-out. Every manager flag is omitted
+// at its default, so a plain column and table carry none.
 
 afterEach(function () {
     TextColumn::flushConfiguration();
@@ -64,8 +62,8 @@ it('exposes the evaluated manager state as public-read hooks', function () {
 });
 
 it('pins a column type globally through configureUsing, still overridable per column', function () {
-    // ADR-0025 / ADR-0013: an app that wants a column type always pinned registers
-    // it once; a single column opts back into the reorderable region with fixed(false).
+    // An app wanting a column type always pinned registers it once; a single column opts back into
+    // the reorderable region with fixed(false).
     TextColumn::configureUsing(fn (TextColumn $column) => $column->fixed());
 
     expect(TextColumn::make('name')->toArray())->toHaveKey('fixed', true)

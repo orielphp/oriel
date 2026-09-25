@@ -13,8 +13,8 @@ use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Concerns\CanBeCollapsed;
 
-// ADR-0028: the bounded layout vocabulary, its canonical wire minimisation,
-// and the construction guards that are the boundedness.
+// The bounded layout vocabulary, its canonical wire minimisation, and the construction guards that
+// are the boundedness.
 
 it('omits the grid columns prop at the Filament default of 2', function () {
     expect(Grid::make()->toNode())->toBe(['type' => 'grid'])
@@ -189,12 +189,9 @@ it('nests grid context containers and spans', function () {
 });
 
 /**
- * The collapsible unification (ninth election verdict 8, 2026-09-08). One
- * shared concern across the three components v5 shares its own across, so the
- * three cannot drift. The per-component tests elsewhere still assert each one's
- * own behaviour; these assert the three are the SAME behaviour, which is the
- * only thing a shared trait buys and the only thing that can regress silently
- * if someone re-copies it.
+ * One shared collapse concern across the three components v5 shares its own across. The
+ * per-component tests assert each one's behaviour; these assert the three are the same behaviour,
+ * which is what a shared trait buys and what regresses silently if someone re-copies it.
  */
 describe('one collapse concern across Section, Repeater and Builder', function () {
     $subjects = [
@@ -220,9 +217,8 @@ describe('one collapse concern across Section, Repeater and Builder', function (
     }
 
     it('literally shares one trait rather than three copies of it', function () {
-        // The suppression half of the unification: asserting behaviour alone
-        // would pass just as happily on three identical copies, which is the
-        // state this replaced.
+        // Asserting behaviour alone would pass on three identical copies, so this asserts the
+        // concern is shared.
         $shared = CanBeCollapsed::class;
 
         expect(class_uses_recursive(Section::class))->toContain($shared)
@@ -232,13 +228,10 @@ describe('one collapse concern across Section, Repeater and Builder', function (
     });
 
     it('keeps persistCollapsed on Section alone, because only Section can honour it', function () {
-        // NOT an oversight of the unification and NOT v5's shape: v5 carries
-        // persistCollapsed() in the shared trait. It is held back because
-        // Oriel's renderer reads persistCollapsed on OrielSection.vue alone,
-        // and per-item persistence needs an across-visit item identity Oriel
-        // has not got. Shipping it on the compound fields would serialise a
-        // prop nothing reads. This asserts the deliberate gap so that closing
-        // it is a decision rather than an accident.
+        // Not v5's shape: v5 carries persistCollapsed() in the shared trait. Oriel's renderer
+        // reads persistCollapsed on OrielSection.vue alone, and per-item persistence needs an
+        // across-visit item identity Oriel has not got, so on the compound fields it would
+        // serialise a prop nothing reads. This asserts the deliberate gap.
         expect(method_exists(Section::class, 'persistCollapsed'))->toBeTrue()
             ->and(method_exists(Repeater::class, 'persistCollapsed'))->toBeFalse()
             ->and(method_exists(Builder::class, 'persistCollapsed'))->toBeFalse();

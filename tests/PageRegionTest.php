@@ -30,14 +30,13 @@ class RegionTask extends Model
     public $timestamps = false;
 }
 
-// ADR-0039: regions and their partial reloads. The load-bearing assertions here
-// are the two that cost money if they are wrong: that a page declaring no region
-// serializes exactly as it did before this record (the additivity proof), and
-// that a region-scoped partial resolves ONLY the requested region (the saving).
+// Regions and their partial reloads. The load-bearing assertions are the two that cost money if
+// they are wrong: that a page declaring no region serializes with no regions prop (the additivity
+// proof), and that a region-scoped partial resolves only the requested region (the saving).
 
 /**
- * A records()-backed table carrying its own query string identity, which is what
- * a region requires of the table inside it (R2).
+ * A records()-backed table carrying its own query string identity, which is what a region requires
+ * of the table inside it.
  */
 function regionTable(string $identifier, string $id = 'tasks-table'): Table
 {
@@ -188,8 +187,8 @@ it('resolves one region without dropping a sibling region from the page', functi
 });
 
 it('still resolves the envelope on a visit scoped to the envelope', function (): void {
-    // The pre-ADR-0039 scoping keeps working unchanged: a table that is not in
-    // a region still reloads the whole envelope.
+    // Envelope scoping keeps working: a table that is not in a region still reloads the whole
+    // envelope.
     $counters = regionCounters();
 
     $body = invokePage(countingRegionPage($counters), regionPartialRequest(['envelope']));
@@ -201,9 +200,9 @@ it('still resolves the envelope on a visit scoped to the envelope', function ():
 });
 
 it('keeps the shared oriel bag on a region-scoped partial', function (): void {
-    // ADR-0035 N2a wrapped the bag in Inertia::always(), and a region visit is a
-    // partial like any other: a notification raised just before one must still
-    // arrive, or it is destroyed rather than delayed.
+    // The bag is wrapped in Inertia::always(), and a region visit is a partial like any other: a
+    // notification raised just before one must still arrive, or it is destroyed rather than
+    // delayed.
     Notification::make()->title('Saved')->success()->send();
 
     $body = invokePage(countingRegionPage(regionCounters()), regionPartialRequest(['regions.tasks']));
@@ -213,10 +212,9 @@ it('keeps the shared oriel bag on a region-scoped partial', function (): void {
 });
 
 it('resolves a region against its own namespaced query string state', function (): void {
-    // A real model on in-memory sqlite, for the reason TableIdentityTest gives:
-    // a records() array source never consults the request at all (ADR-0011 D2),
-    // so it could not show that the namespaced state still reaches the table
-    // when the visit is scoped to the region rather than to the envelope.
+    // A real model on in-memory sqlite, for the reason TableIdentityTest gives: a records() array
+    // source never consults the request, so it could not show that the namespaced state still
+    // reaches the table when the visit is scoped to the region rather than to the envelope.
     Schema::create('region_tasks', function (Blueprint $table): void {
         $table->id();
         $table->string('title');
@@ -329,9 +327,8 @@ it('refuses the same region placed twice', function (): void {
         ->toThrow(LogicException::class, 'places the "tasks" region twice');
 });
 
-// ADR-0099 "Found and filed" item 1, shown by probe and fixed red-first: a
-// content() table and a region's table sharing one identity share every state
-// key under it, exactly as two content() tables would.
+// A content() table and a region's table sharing one identity share every state key under it,
+// exactly as two content() tables would.
 it('refuses a content() table whose query string identity is a declared region name', function (): void {
     $page = new class extends Page
     {
@@ -368,8 +365,8 @@ it('accepts a content() table whose identity differs from every region name', fu
 });
 
 it('refuses a region in a hand-wired envelope, which has no regions prop to resolve against', function (): void {
-    // Hand wiring stays supported (ADR-0021); placing a region in a hand wired
-    // envelope does not, because nothing would ever fill it.
+    // Hand wiring stays supported; placing a region in a hand wired envelope does not, because
+    // nothing would ever fill it.
     $envelope = Envelope::make(Section::make('Tasks')->schema([Region::make('tasks')]));
 
     expect(fn () => $envelope->toArray())
@@ -482,9 +479,8 @@ it('refuses extraProps() that claims the reserved regions prop', function (): vo
 });
 
 it('refuses two tables sharing one query string identity', function (): void {
-    // The other half of the ADR-0037 collision, found while making the region
-    // identity unique: sharing an identifier collides exactly as omitting one
-    // does, and the original guard counted only the omission.
+    // The other half of the identity collision: sharing an identifier collides exactly as omitting
+    // one does.
     $envelope = Envelope::make(
         Section::make('Both')->schema([
             regionTable('tasks', 'first'),
@@ -510,7 +506,7 @@ it('still allows two tables with distinct identities', function (): void {
 });
 
 // ---------------------------------------------------------------------------
-// The refresh effect (R5).
+// The refresh effect.
 // ---------------------------------------------------------------------------
 
 it('builds a refresh effect naming its region', function (): void {
@@ -527,17 +523,15 @@ it('refuses a refresh effect naming a malformed region', function (): void {
 });
 
 // ---------------------------------------------------------------------------
-// Reactive forms inside a region (defect found by ADR-0070 D5, pre-existing)
+// Reactive forms inside a region
 // ---------------------------------------------------------------------------
 
 /**
- * A page whose ONLY form lives in a region, and whose form is reactive.
+ * A page whose only form lives in a region, and whose form is reactive.
  *
- * Routed through `Page::route()` and driven over real HTTP rather than through
- * `invokePage()`, for the reason ADR-0048's own route-twin guard gives: the
- * re-evaluation endpoint has to EXIST, and a hand-built Request has no routes to
- * resolve against. The region here is EAGER on purpose, because the defect this
- * covers was never about deferral.
+ * Routed through `Page::route()` and driven over real HTTP rather than through `invokePage()`: the
+ * re-evaluation endpoint has to exist, and a hand-built Request has no routes to resolve against.
+ * The region is eager on purpose, because this is not about deferral.
  */
 class ReactiveRegionPage extends Page
 {
@@ -564,17 +558,13 @@ class ReactiveRegionPage extends Page
 }
 
 it('wires a region\'s forms for reactivity, exactly as it wires the page\'s own', function (): void {
-    // THE OBSERVED PROPERTY (rule 11): the region did not render AT ALL, because
-    // resolving its form's first `$get()` threw. So this asserts that the region
-    // resolves and that the condition actually decided something, never merely
-    // that some reactive-looking prop is present.
+    // The observed property: resolving the region's form's first `$get()` must not throw, or the
+    // region does not render at all. So this asserts that the region resolves and that the
+    // condition actually decided something, never merely that some reactive-looking prop is
+    // present.
     //
-    // PRE-EXISTING and unrelated to deferral: `prepareReactiveForms()` was only
-    // ever called from `envelope()` over `content()`, so region content bypassed
-    // it whether the region was deferred or not. Confirmed against an eager
-    // region before it was attributed to ADR-0070, and this test is that eager
-    // region. It survived since ADR-0048 because no demo had ever put a reactive
-    // form inside a region.
+    // Region content must go through `prepareReactiveForms()` as `content()` does, whether the
+    // region is deferred or not, and this eager region is what shows it.
     Page::route('reactive-region', ReactiveRegionPage::class);
 
     $nodes = $this

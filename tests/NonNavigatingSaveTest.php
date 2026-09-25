@@ -13,7 +13,7 @@ use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
 
-// ADR-0068: the non-navigating form save, its triggers, and the write boundary.
+// The non-navigating form save, its triggers, and the write boundary.
 
 /**
  * A form carrying the elected shape: an endpoint, a declared authorization
@@ -45,7 +45,7 @@ function saveRequest(array $body, ?Authenticatable $viewer = null): Request
     return $request;
 }
 
-// ---- D1: the endpoint pair on the wire ----
+// ---- The endpoint pair on the wire ----
 
 it('emits no save block until the author declares an endpoint', function (): void {
     $props = Form::make('/settings')->schema([TextInput::make('name')])->toNode()['props'];
@@ -80,7 +80,7 @@ it('never serializes the authorization decision', function (): void {
     expect(json_encode($node))->not->toContain('authorize');
 });
 
-// ---- D4: the two triggers ----
+// ---- The two triggers ----
 
 it('emits the field trigger in both of its forms', function (): void {
     $onChange = Toggle::make('a')->savesOnChange()->toNode()['props'];
@@ -175,7 +175,7 @@ it('leaves a form that declares no save exactly as it was', function (): void {
     expect($before['props'])->toBe(['action' => '/settings', 'submitLabel' => 'Submit', ...formChrome()]);
 });
 
-// ---- D3: the authorization boundary ----
+// ---- The authorization boundary ----
 
 it('refuses the write when the check does not return true', function (): void {
     $form = savableForm(fn (): bool => false);
@@ -185,10 +185,10 @@ it('refuses the write when the check does not return true', function (): void {
 });
 
 it('fails closed on a viewer-less check that answers NULL, not false', function (): void {
-    // The M2 pattern, and the assertion has to be about NULL specifically. A chain
-    // like `$viewer?->is($record->owner)` answers null for a signed-out reader
-    // rather than false, and null is the value an author is most likely to return
-    // by accident; a boundary that only refused `false` would let it through.
+    // The assertion has to be about null specifically. A chain like `$viewer?->is($record->owner)`
+    // answers null for a signed-out reader rather than false, and null is the value an author is
+    // most likely to return by accident; a boundary that only refused `false` would let it
+    // through.
     $form = savableForm(fn (?Authenticatable $viewer): ?bool => $viewer === null ? null : true);
 
     expect(fn (): array => $form->validateSave(saveRequest(['name' => 'x'])))
@@ -268,7 +268,7 @@ it('authorizes BEFORE it looks at the body, so a refusal leaks no field names', 
         ->toThrow(AuthorizationException::class, 'not allowed to save');
 });
 
-// ---- D1: the scope bound ----
+// ---- The scope bound ----
 
 it('returns exactly the declared fields the body carried', function (): void {
     $state = savableForm()->validateSave(saveRequest([

@@ -21,12 +21,12 @@ use Oriel\Oriel\Search\OrielSearch;
 use Oriel\Oriel\Search\SearchRegistry;
 
 /**
- * ADR-0078: actions on a global search result.
+ * Actions on a global search result.
  *
- * The descriptor is verified against Filament v5.8.1's own surface: the static
- * that produces them (`packages/panels/src/Resources/Resource/Concerns/
- * HasGlobalSearch.php:67-70`) and the link view every returned Action is forced
- * into (`packages/support/resources/views/components/link.blade.php`, 22 props).
+ * The descriptor is verified against Filament v5.8.1's own surface: the static that produces them
+ * (`packages/panels/src/Resources/Resource/Concerns/HasGlobalSearch.php:67-70`) and the link view
+ * every returned Action is forced into
+ * (`packages/support/resources/views/components/link.blade.php`, 22 props).
  */
 class GsaThing extends Model
 {
@@ -140,9 +140,8 @@ it('serializes the declared actions per result, keyed on that result\'s own reco
 // --- The descriptor -----------------------------------------------------
 
 it('accepts v5\'s fifth size step on all three action props, by case and by string', function () {
-    // The step ADR-0078 could not express: `TextSize` has four cases and v5
-    // types these three props on the FIVE-case `Size`. Both authoring forms are
-    // asserted because the setters accept either (the tenth election, verdict 1).
+    // `TextSize` has four cases, and v5 types these three props on the five-case `Size`. Both
+    // authoring forms are asserted because the setters accept either.
     expect(GlobalSearchResultAction::make('Edit')->url('/x')
         ->size(Size::ExtraLarge)->badgeSize(Size::ExtraLarge)->iconSize(IconSize::ExtraLarge)
         ->toArray())
@@ -155,13 +154,9 @@ it('accepts v5\'s fifth size step on all three action props, by case and by stri
 });
 
 it('reaches v5\'s SIXTH step on iconSize and refuses it on the two action props', function () {
-    // The last narrowing this surface carried, closed 2026-09-16. `2xl` is a
-    // real v5 value on the six-case `IconSize` and not on the five-case `Size`,
-    // so it is the one value that tells the two vocabularies apart, and it is
-    // asserted in BOTH directions rather than only the new one: accepted where
-    // v5 accepts it, refused where v5 has no case for it. A test that only
-    // proved the acceptance would pass just as happily on a single widened enum,
-    // which is the divergence the tenth election refused.
+    // `2xl` is a v5 value on the six-case `IconSize` and not on the five-case `Size`, so it tells
+    // the two vocabularies apart. It is asserted in both directions, because a test that only
+    // proved the acceptance would pass on a single widened enum.
     expect(GlobalSearchResultAction::make('Edit')->url('/x')
         ->iconSize(IconSize::TwoExtraLarge)->toArray()['iconSize'])->toBe('2xl');
 
@@ -185,20 +180,16 @@ it('refuses a size outside its own vocabulary on each of the three props', funct
 });
 
 it('leaves the display vocabulary with no action props on it', function () {
-    // Verdict 1's actual subject. `TextSize` is v5's DISPLAY enum and is at
-    // exact parity with it; the narrowing was that three ACTION props were
-    // typed on it. This asserts the correction structurally rather than by
-    // reading the file: the reflected types are the new vocabulary.
+    // `TextSize` is v5's display enum, and the action props are not typed on it. This asserts that
+    // structurally, through the reflected types.
     $reflection = new ReflectionClass(GlobalSearchResultAction::class);
 
     foreach (['size', 'badgeSize'] as $prop) {
         expect((string) $reflection->getProperty($prop)->getType())->toBe('?'.Size::class);
     }
 
-    // And `iconSize` is on the THIRD vocabulary since 2026-09-16, which is v5's
-    // own factoring rather than drift: v5 types `size` and `badgeSize` on `Size`
-    // and `iconSize` on `IconSize`, and this asserts the split rather than
-    // merely that each prop has some enum on it.
+    // And `iconSize` is on the third vocabulary, which is v5's own factoring: v5 types `size` and
+    // `badgeSize` on `Size` and `iconSize` on `IconSize`.
     expect((string) $reflection->getProperty('iconSize')->getType())->toBe('?'.IconSize::class);
 });
 

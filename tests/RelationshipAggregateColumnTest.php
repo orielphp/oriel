@@ -13,10 +13,9 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
 /**
- * Relationship aggregate columns (ADR-0084). A real model on in-memory sqlite,
- * because the whole capability is which SQL the table's one builder carries:
- * asserting a stored property would pass on an aggregate that never reached a
- * query.
+ * Relationship aggregate columns. A real model on in-memory sqlite, because the whole capability
+ * is which SQL the table's one builder carries: asserting a stored property would pass on an
+ * aggregate that never reached a query.
  */
 class AggregateSquad extends Model
 {
@@ -141,7 +140,7 @@ it('lands every one of v5s six aggregates under Laravels own alias', function ()
     ]);
 });
 
-// ---- the interaction the gap map sized the whole row on ----
+// ---- the footer reads the same builder ----
 
 it('summarizes an aggregate column, because the footer reads the same builder', function () {
     $table = aggregateTable([

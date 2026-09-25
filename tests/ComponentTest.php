@@ -116,12 +116,9 @@ it('emits non-default action props', function () {
     ]);
 });
 
-// hiddenLabel() is a Schema\Concerns\HasLabel setter (2026-07-26), but the
-// renderer draws an action's button from its label and Action has no icon()
-// API at all to fall back on, so suppressing the label would leave an
-// invisible control. Refused rather than silently accepted; the positive
-// control for the trait's field-side behaviour lives in
-// FieldsTest.php:160-174.
+// hiddenLabel() is a shared HasLabel setter, but an action's button is drawn from its label and
+// Action has no icon() to fall back on, so suppressing the label would leave an invisible control.
+// Refused rather than silently accepted; the field-side behaviour is in FieldsTest.php.
 it('rejects hiddenLabel on an action, since it would render an invisible button', function () {
     Action::make('Save')->hiddenLabel();
 })->throws(InvalidArgumentException::class, 'icon');
@@ -142,8 +139,8 @@ it('omits urlInNewTab when false', function () {
 });
 
 it('fills a bare confirmation with the localized default labels', function () {
-    // A bare confirmation no longer serializes as {} (ADR-0014): its heading and
-    // its submit and cancel labels are always-present translated defaults.
+    // A bare confirmation does not serialize as {}: its heading and its submit and cancel labels
+    // are always-present translated defaults.
     $json = json_encode(
         Action::make('Go')->action('/x')->requiresConfirmation()->toNode(),
         JSON_UNESCAPED_SLASHES,

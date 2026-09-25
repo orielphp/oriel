@@ -8,10 +8,8 @@ use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * ADR-0046: the createOptionForm() surface on Select, and the ADR-0053 D2b move
- * of where its fields sit. They used to ride the node's own children; they now
- * ride the named `create-option` slot, symmetric with the edit form beside it.
- * The chrome still rides one `createOption` object.
+ * The createOptionForm() surface on Select. Its fields ride the named `create-option` slot,
+ * symmetric with the edit form beside it, and the chrome rides one `createOption` object.
  */
 it('serializes the create form into the create-option slot and the chrome as one object', function () {
     $node = Select::make('team_id')
@@ -34,8 +32,7 @@ it('serializes the create form into the create-option slot and the chrome as one
         ->and($node['slots']['create-option'][0]['props']['name'])->toBe('name');
 });
 
-// ADR-0061 V3: the two Oriel-only chrome setters, ONE PAIR SERVING BOTH MODALS
-// (the dated ADR-0053 amendment). v5 has neither name, verified three times.
+// The two Oriel-only chrome setters, one pair serving both modals. v5 has neither name.
 
 describe('the option modal chrome (ADR-0061 V3)', function () {
     $withBoth = fn (): Select => Select::make('team_id')
@@ -50,7 +47,7 @@ describe('the option modal chrome (ADR-0061 V3)', function () {
         $props = $withBoth()->toNode()['props'];
 
         expect($props['createOption'])->not->toHaveKeys(['submitLabel', 'width'])
-            // The edit modal keeps its hardcoded default, unchanged.
+            // The edit modal keeps its hardcoded default.
             ->and($props['editOption']['submitLabel'])->toBe('Save')
             ->and($props['editOption'])->not->toHaveKey('width');
     });
@@ -157,9 +154,9 @@ it('refuses an empty create form, which would open a modal with nothing to fill'
 });
 
 /**
- * The legality matrix (ADR-0046 S1). Every combination the wire admits is
- * asserted legal here; SelectFilter is absent from the matrix because the
- * methods do not exist on it, which is v5's own answer at v5.7.4.
+ * The legality matrix. Every combination the wire admits is asserted legal here; SelectFilter is
+ * absent from the matrix because the methods do not exist on it, which is v5's own answer at
+ * v5.7.4.
  */
 it('is legal on every options source the field has', function (callable $configure) {
     $node = $configure(Select::make('team_id'))

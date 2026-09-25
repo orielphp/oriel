@@ -13,15 +13,12 @@ use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Components\Action;
 
 /**
- * The ADR-0035 N5 writer. There is no fixture here and there never will be: a
- * notification is not a node, has no type/props/children, never appears inside
- * an Envelope, and the protocol schema cannot validate it (N6). The wire
- * contract is held by these payload tests instead.
+ * The database notification writer. A notification is not a node and never appears inside an
+ * Envelope, so the protocol schema cannot validate it and the wire contract is held by these
+ * payload tests.
  *
- * The round-trip half runs against a real `notifications` table on in-memory
- * sqlite, because the claim worth proving is not "we built an array" but "the
- * array survives Laravel's own channel, its `data` cast, and comes back
- * unchanged".
+ * The round trip runs against a real `notifications` table on in-memory sqlite, because the claim
+ * is that the array survives Laravel's own channel and its `data` cast unchanged.
  */
 class NotifiableRecipient extends Model
 {
@@ -76,8 +73,8 @@ it('stores the toast payload with the id dropped, the duration forced, and the f
         'status' => 'success',
         'icon' => 'circle-check',
         'iconColor' => 'info',
-        // Forced over the author's 3000: a stored notification has no
-        // auto-dismissal to speak of (N5, matching v5's getDatabaseMessage).
+        // Forced over the author's 3000: a stored notification has no auto-dismissal, as in v5's
+        // getDatabaseMessage.
         'duration' => Notification::PERSISTENT,
         'format' => 'oriel',
     ]);
@@ -189,10 +186,9 @@ it('returns itself, so a send can be chained the way a flashed one can', functio
 });
 
 it('leaves the notifications table entirely to Laravel', function () {
-    // N5: no migration ships from Oriel, because duplicating a table Oriel does
-    // not own would be a second source of truth. Asserted rather than asserted
-    // in prose, since the failure mode (a helpful migration added later) is
-    // silent until two apps disagree about the schema.
+    // No migration ships from Oriel: duplicating a table Oriel does not own would be a second
+    // source of truth. Asserted, since a helpful migration added later would stay silent until two
+    // apps disagreed about the schema.
     $migrations = glob(__DIR__.'/../database/migrations/*.php') ?: [];
 
     expect($migrations)->toBe([]);

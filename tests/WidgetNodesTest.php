@@ -13,8 +13,8 @@ use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Enums\IconPosition;
 use Oriel\Oriel\Schema\Envelope;
 
-// ADR-0059. The stat and chart nodes, their construction guards, and the poll
-// placement guard the region mechanism needs.
+// The stat and chart nodes, their construction guards, and the poll placement guard the region
+// mechanism needs.
 
 it('serializes a stat in canonical minimised form', function () {
     expect(Stat::make('Open projects', 42)->toNode())->toBe([
@@ -34,10 +34,9 @@ it('refuses a stat with no label', function () {
 });
 
 it('resolves a stat closure at serialization rather than deferring it per record', function () {
-    // The shared display concerns defer a Closure to a per-record decoration,
-    // because their other consumers have a record. A stat has none, so the
-    // closure is an ordinary ADR-0017 serialization-time closure and the wire
-    // carries the resolved value, never a urlPerRecord marker.
+    // The shared display concerns defer a Closure to a per-record decoration, because their other
+    // consumers have a record. A stat has none, so the closure is an ordinary serialization-time
+    // closure and the wire carries the resolved value, never a urlPerRecord marker.
     $props = Stat::make('Open', fn (): int => 7)
         ->color(fn (): string => 'success')
         ->url(fn (): string => '/projects')
@@ -55,8 +54,7 @@ it('refuses a {key} placeholder in a stat url, where a column accepts one', func
 });
 
 it('refuses a {key} a stat url closure only resolves to at serialization', function () {
-    // The ADR-0017 amendment rule: the same assertion runs twice, because
-    // registration cannot see what a closure will return.
+    // The same assertion runs twice, because registration cannot see what a closure will return.
     expect(fn () => Stat::make('Open', 1)->url(fn (): string => '/projects/{key}')->toNode())
         ->toThrow(InvalidArgumentException::class, 'no record in scope');
 });
@@ -107,11 +105,10 @@ it('serializes a chart with its datasets and labels', function () {
             'type' => 'line',
             'datasets' => [['label' => 'Created', 'data' => [4, 9]]],
             'labels' => ['June', 'July'],
-            // ADR-0061 Part 0b: the data table's chrome is server-resolved and
-            // rides every chart, the same rule the select's combobox chrome
-            // follows. Asserted in full here rather than as a key check, so a
-            // key that silently stops resolving fails this test as well as the
-            // guard in Component::chrome().
+            // The data table's chrome is server-resolved and rides every chart, the same rule the
+            // select's combobox chrome follows. Asserted in full here rather than as a key check,
+            // so a key that silently stops resolving fails this test as well as the guard in
+            // Component::chrome().
             'translations' => [
                 'data_table' => 'View as data table',
                 'label' => 'Label',
@@ -131,17 +128,16 @@ it('resolves the chart chrome through the active locale rather than painting Eng
     $node = Chart::make('Projets')->labels(['Juin'])->dataset('Créés', [4])->toNode();
 
     expect($node['props']['translations']['data_table'])->toBe('Voir le tableau')
-        // ...and the untranslated siblings fall back to the English lines rather
-        // than to their own key names, which is the ADR-0014 tolerance.
+        // ...and the untranslated siblings fall back to the English lines rather than to their own
+        // key names.
         ->and($node['props']['translations']['label'])->toBe('Label');
 
     app()->setLocale('en');
 });
 
 it('refuses a chrome string with no translation instead of rendering its own key', function () {
-    // The string-fallback lesson (ADR-0061 Part 0b). Laravel answers a missing
-    // key with the key, so without this guard the browser renders the literal
-    // "oriel::widgets.chart_data_table" and only a reader notices.
+    // Laravel answers a missing key with the key, so without this guard the browser renders the
+    // literal "oriel::widgets.chart_data_table" and only a reader notices.
     app('translator')->setLoaded([]);
     app('translator')->addNamespace('oriel', __DIR__.'/../resources/lang-missing');
 
@@ -183,10 +179,9 @@ it('requires point maps for a scatter chart and no labels', function () {
         ->toThrow(InvalidArgumentException::class, 'must hold {x, y} points');
 });
 
-// ADR-0059 amendment (2026-08-11): the data table is VISUALLY opt-in. The
-// default keeps the table in the DOM for assistive technology and takes the
-// visible disclosure away, so the assertable surface is unchanged while the
-// canvas stops being followed by a control most readers never open.
+// The data table is visually opt-in. The default keeps the table in the DOM for assistive
+// technology and takes the visible disclosure away, so the assertable surface is unchanged while
+// the canvas is not followed by a control most readers never open.
 it('omits the data-table posture at its screen-reader default', function () {
     expect(Chart::make('P')->chartType('bar')->labels(['a'])->dataset('d', [1])->toNode()['props'])
         ->not->toHaveKey('dataTable');

@@ -19,12 +19,10 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * ADR-0031: the select breadth wire contract (multiple, searchable,
- * optionsUrl, searchDebounce, the combobox chrome), the relationship preload
- * and its model context, the edit-value guarantee (selectedOptions), the
- * server-side search behind the resource options route, and the filter-side
- * combobox, on a real in-memory sqlite model per the TableResolutionTest
- * pattern.
+ * The select breadth wire contract (multiple, searchable, optionsUrl, searchDebounce, the combobox
+ * chrome), the relationship preload and its model context, the edit-value guarantee
+ * (selectedOptions), the server-side search behind the resource options route, and the filter-side
+ * combobox, on a real in-memory sqlite model per the TableResolutionTest pattern.
  */
 class SelectBreadthRegion extends Model
 {
@@ -280,13 +278,8 @@ describe('the edit-value guarantee (selectedOptions)', function () {
 });
 
 /**
- * preload() (ADR-0061 D1), BREAKING against ADR-0031's preload-by-construction.
- *
- * The eager half below was never pinned for a SEARCHABLE relationship select,
- * which is how a breaking change to it broke no test: the only two tests that
- * paired relationship() with searchable() called searchResults() directly or
- * asserted the injected url, and neither read the serialized options. Both modes
- * are pinned here so the next change to this gate is loud.
+ * preload(). Both modes are pinned for a searchable relationship select, reading the serialized
+ * options, so a change to this gate is loud.
  */
 describe('preload()', function () {
     it('does not embed the options of a searchable relationship select, and says so on the wire', function () {
@@ -415,8 +408,8 @@ describe('the server-side search (ADR-0031 D2)', function () {
             ->optionsUrl('/x')
             ->getSearchResultsUsing(fn (string $search): array => $search === 'gr' ? ['2' => 'Grace'] : []);
 
-        // PHP coerces the int-like string key (ADR-0006: explicit pairs are
-        // the escape hatch when the exact type matters).
+        // PHP coerces the int-like string key (explicit pairs are the escape hatch when the exact
+        // type matters).
         expect($select->searchResults('gr'))->toBe([['value' => 2, 'label' => 'Grace']])
             ->and($select->searchResults('zz'))->toBe([]);
     });
@@ -443,9 +436,8 @@ describe('the declared search columns (ADR-0061 V2)', function () {
     };
 
     it('ORs the search across every declared column', function () use ($searchable) {
-        // "dsn" is the Design team's CODE and no team's NAME, so a search that
-        // only ever reads the first declared column comes back empty. This is
-        // the ADR-0061 V2 mutation staging, asserted here at the SQL layer.
+        // "dsn" is the Design team's code and no team's name, so a search that only ever reads the
+        // first declared column comes back empty.
         expect($searchable(['name', 'code'])->searchResults('dsn'))
             ->toBe([['value' => 2, 'label' => 'Design']]);
     });
@@ -474,13 +466,8 @@ describe('the declared search columns (ADR-0061 V2)', function () {
     });
 
     /**
-     * REWRITTEN in ADR-0063, and the test it replaces is worth recording because
-     * it asserted the defect as the feature. Its name read "so a search for %
-     * matches nothing rather than everything" and it expected `[]` — but nothing
-     * is the wrong answer too, and the reason it looked right is that no seeded
-     * team held a metacharacter, so `[]` was ALSO what a correct implementation
-     * returned. The assertion could not tell the two apart in either direction:
-     * rule 11's shape, one level out.
+     * A LIKE metacharacter matches literally. Matching nothing is as wrong as matching everything,
+     * and only a seeded metacharacter tells either from a correct implementation.
      */
     it('matches a LIKE metacharacter literally, rather than as a wildcard or not at all', function () use ($searchable) {
         // Seeded here rather than in the shared fixture, so every other

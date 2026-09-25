@@ -14,13 +14,11 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * ADR-0026 D4, executing the design its 2026-07-27 amendment recorded: after a
- * bulk action the SERVER computes which of the submitted keys survive, and the
- * survivors ride a table-scoped prop.
+ * After a bulk action the server computes which of the submitted keys survive, and the survivors
+ * ride a table-scoped prop.
  *
- * Filament v5 does none of this, verified at v5.7.3: nothing prunes a held
- * selection, so a deleted record's key stays selected indefinitely. Parity is
- * the floor.
+ * Filament v5 does none of this, verified at v5.7.3: nothing prunes a held selection, so a deleted
+ * record's key stays selected indefinitely. Parity is the floor.
  */
 class ReconcilableUser extends Model
 {
@@ -66,8 +64,8 @@ function reconcilableTable(): Table
 }
 
 /**
- * A bulk-action POST carrying the ADR-0022 D5 envelope, with the table's own
- * query string riding along exactly as the client sends it.
+ * A bulk-action POST carrying the selection envelope, with the table's own query string riding
+ * along exactly as the client sends it.
  *
  * @param  array<string, mixed>  $body
  */

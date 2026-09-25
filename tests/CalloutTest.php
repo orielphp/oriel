@@ -24,11 +24,10 @@ it('resolves a named status into a colour, an icon and an announcement', functio
 ]);
 
 /**
- * The elected shape: `status()` takes any string. A status outside v5's four
- * colours the surface and resolves neither a default icon nor an
- * announcement, which is v5's own behaviour — its `getIcon()` match falls
- * through, and it drops a label it has no translation for rather than reading
- * out a raw key. The four-status case above is this one's positive control.
+ * `status()` takes any string. A status outside v5's four colours the surface and resolves neither
+ * a default icon nor an announcement, as in v5: its `getIcon()` match falls through, and it drops
+ * a label it has no translation for rather than reading out a raw key. The four-status case above
+ * is the positive control.
  */
 it('accepts a status outside the four and resolves no icon or announcement for it', function () {
     expect(Callout::make('Heads up')->status('error')->toNode()['props'])->toBe([

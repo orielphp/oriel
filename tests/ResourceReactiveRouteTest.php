@@ -18,16 +18,13 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 
 /**
- * The ADR-0048 re-evaluation endpoint on a Resource's own pages.
+ * The re-evaluation endpoint on a Resource's own pages.
  *
- * Filed by the 2026-08-07 depth audit as a live defect: `Page::route()` pairs a
- * page's GET with the POST its reactive forms send state to, and documents that
- * pairing as a security decision, but `Resource::routes()` registered its page
- * GETs bare. `Page::prepareReactiveForms()` derives the endpoint from the
- * request URL by string arithmetic and never asks whether it is routed, so a
- * Resource create or edit form carrying any reactive trigger advertised a URL
- * that 404'd on the first interaction. Nothing caught it because no playground
- * resource used a reactive field.
+ * `Page::route()` pairs a page's GET with the POST its reactive forms send state to, and documents
+ * that pairing as a security decision. `Page::prepareReactiveForms()` derives the endpoint from
+ * the request URL by string arithmetic and never asks whether it is routed, so
+ * `Resource::routes()` must register the same pairing, or a Resource create or edit form carrying
+ * any reactive trigger advertises a URL that 404s on the first interaction.
  */
 class ReactiveRouteProject extends Model
 {
@@ -99,9 +96,8 @@ beforeEach(function (): void {
 });
 
 /**
- * Rule 9: the behaviour under test is what the CLIENT does with the URL it was
- * handed, so these assert the REQUEST reaching a real route, not only that the
- * envelope carries a string.
+ * The behaviour under test is what the client does with the URL it was handed, so these assert the
+ * request reaching a real route, not only that the envelope carries a string.
  */
 it('registers the re-evaluation endpoint beside a resource create page', function (): void {
     ReactiveRouteResource::routes('reactive-projects');
@@ -176,11 +172,9 @@ it('does not mark a form reactive when no field carries a trigger', function ():
 });
 
 it('refuses at serialization when a reactive form has no routed endpoint', function (): void {
-    // The resource's own routes exist (the create page needs its named store
-    // route to build the form's action), and THIS page is registered by hand
-    // at a second URI WITHOUT the paired POST, which is exactly the shape
-    // Resource::routes() had before this fix and the shape any future
-    // registration path could reintroduce.
+    // The resource's own routes exist (the create page needs its named store route to build the
+    // form's action), and this page is registered by hand at a second URI without the paired POST,
+    // the shape any registration path could introduce.
     ReactiveRouteResource::routes('reactive-projects');
 
     Route::get('/unpaired', CreateRecord::class)

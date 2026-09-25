@@ -48,9 +48,7 @@ it('emits boolean field indicators only when true', function () {
 });
 
 it('omits boolean field indicators when false', function () {
-    // live(condition: false) is the ADR-0048 D3 spelling of "not live". The bare
-    // positional form used to mean this and now means onBlur, which is why the
-    // signature change is recorded as BREAKING; this is the entire migration.
+    // live(condition: false) spells "not live". The bare positional form means onBlur.
     expect(TextInput::make('email')->required(false)->disabled(false)->live(condition: false)->toNode())
         ->toBe(['type' => 'text-input', 'props' => ['name' => 'email']]);
 });
@@ -77,7 +75,7 @@ it('emits a checked checkbox default and omits an unchecked one', function () {
 });
 
 it('sets the form action from make sugar and omits the default method', function () {
-    // The submit label is an always-present translated default (ADR-0014).
+    // The submit label is an always-present translated default.
     expect(Form::make('/contact')->toNode())->toBe([
         'type' => 'form',
         'props' => ['action' => '/contact', 'submitLabel' => 'Submit', ...formChrome()],
@@ -155,11 +153,9 @@ it('emits an on toggle default and omits an off one', function () {
         ->toBe(['type' => 'toggle', 'props' => ['name' => 'notifications']]);
 });
 
-// hiddenLabel() ships on the shared Schema\Concerns\HasLabel concern (2026-07-26),
-// so every field inherits it alongside label(). It hides the label VISUALLY, not
-// from the wire: the label is the accessible name, and canonical minimisation
-// omits the flag until set, matching the entry-side precedent in
-// InfolistEntriesTest.php.
+// hiddenLabel() lives on the shared HasLabel concern, so every field inherits it beside label().
+// It hides the label visually, not from the wire: the label is the accessible name, and canonical
+// minimisation omits the flag until set, as InfolistEntriesTest.php does for entries.
 it('carries hiddenLabel only once set, and keeps the label on the wire beside it', function () {
     $bare = TextInput::make('email')->label('Email')->toNode();
     $hidden = TextInput::make('email')->label('Email')->hiddenLabel()->toNode();
@@ -177,9 +173,8 @@ it('resolves a field hiddenLabel closure at serialization like every other prop'
     expect($node['props']['hiddenLabel'])->toBeTrue();
 });
 
-// The last call wins, so a setter called with its wire default after another
-// value clears it, as a second literal call replaces the first. It used to keep
-// the earlier value, which a slider required by its own setup exposed (ADR-0105).
+// The last call wins, so a setter called with its wire default after another value clears it, as a
+// second literal call replaces the first.
 it('clears a prop when a later call passes its default', function () {
     $props = fn (TextInput $field): array => $field->toNode()['props'];
 

@@ -29,11 +29,10 @@ use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
 use Oriel\Oriel\Schema\Support\SortExpression;
 
 /**
- * ADR-0100 D3: v5's `records(Closure)`. The table owns the reader's state and
- * validates it against what it declares (the ADR-0011 D3 clamp); the closure
- * receives it through v5's eight injections and applies it
- * (`tables/src/Concerns/HasRecords.php:102-111`, v5.8.4). Where v5 goes quiet
- * on a capability the closure cannot serve, Oriel refuses at build time.
+ * v5's `records(Closure)`. The table owns the reader's state and validates it against what it
+ * declares; the closure receives it through v5's eight injections and applies it
+ * (`tables/src/Concerns/HasRecords.php:102-111`, v5.8.4). Where v5 goes quiet on a capability the
+ * closure cannot serve, Oriel refuses at build time.
  */
 class RclShelfItem extends Model
 {
@@ -254,8 +253,8 @@ it('asks the closure again for the last page when the reader asks past the end',
         ->and(rclTitles($props))->toBe(['Book 11', 'Book 12']);
 });
 
-// Found by the refuter: an address-bar page past PHP_INT_MAX saturated the cast
-// and reached the closure as an offset no collection method can take.
+// An address-bar page past PHP_INT_MAX saturates the cast and would reach the closure as an offset
+// no collection method can take.
 it('clamps an absurd page number before the closure sees it', function () {
     $seen = [];
     $api = rclApi();
@@ -320,9 +319,9 @@ it('hands a cursor table its opaque token and draws the cursor pager', function 
         ->and($second['pagination'])->toHaveKeys(['previousCursor', 'nextCursor']);
 });
 
-// The clamp the query path owes a hand-edited cursor (ADR-0100 D4), held for a
-// closure that pages through Laravel's own cursor: a token that decodes and
-// names no order column throws UnexpectedValueException from Cursor::parameter().
+// The clamp the query path gives a hand-edited cursor, held for a closure that pages through
+// Laravel's own cursor: a token that decodes and names no order column throws
+// UnexpectedValueException from Cursor::parameter().
 it('starts a hand-edited cursor at the first page when the closure cannot read it', function () {
     $seen = [];
 
@@ -377,10 +376,9 @@ it('refuses extreme links beside a closure pager with no last page', function ()
     expect(fn () => rclProps(rclTable($simple)->extremePaginationLinks()))->toThrow(LogicException::class, 'extremePaginationLinks()');
 });
 
-// v5 draws a pager only for a paginator (`tables/resources/views/index.blade.php:153`),
-// and the refuter found why that matters: a pager block over plain rows painted
-// "Showing 1 to 5 of 12" above twelve rows, beside a page-size select that did
-// nothing.
+// v5 draws a pager only for a paginator (`tables/resources/views/index.blade.php:153`): a pager
+// block over plain rows would paint "Showing 1 to 5 of 12" above twelve rows, beside a page-size
+// select that did nothing.
 it('shows every row of a plain array or collection with no pager, as v5 does', function () {
     foreach ([fn (): array => rclBooks(), fn (): Collection => collect(rclBooks())] as $source) {
         $props = rclProps(rclTable($source));

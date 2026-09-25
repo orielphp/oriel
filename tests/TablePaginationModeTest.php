@@ -16,11 +16,11 @@ use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Enums\PaginationMode;
 
 /**
- * ADR-0100 D4: v5's Simple and Cursor pagination modes. v5 keys the cursor on
- * the table's page name (`tables/src/Concerns/CanPaginateRecords.php:37-49`,
- * v5.8.4) and draws both modes identically, Previous and Next with no total
- * (`support/resources/views/components/pagination/index.blade.php:16`), so the
- * wire carries what that pager reads off the paginator and nothing more.
+ * v5's Simple and Cursor pagination modes. v5 keys the cursor on the table's page name
+ * (`tables/src/Concerns/CanPaginateRecords.php:37-49`, v5.8.4) and draws both modes identically,
+ * Previous and Next with no total
+ * (`support/resources/views/components/pagination/index.blade.php:16`), so the wire carries what
+ * that pager reads off the paginator and nothing more.
  */
 class ModeItem extends Model
 {
@@ -113,9 +113,8 @@ it('pages a simple table by number with no total, and says when there is more', 
         ->and(modeNames($last))->toBe(['Item 11', 'Item 12']);
 });
 
-// Found by the ADR-0102 refuter, and older than it: the page floor had no
-// ceiling, so a page past PHP_INT_MAX saturated the cast and the offset the
-// paginator computed from it overflowed into a float, a 500 from the address bar.
+// The page floor needs a ceiling: a page past PHP_INT_MAX saturates the cast, and the offset the
+// paginator computes from it overflows into a float, a 500 from the address bar.
 it('clamps an absurd page number in either counted mode rather than failing', function () {
     $counted = modeProps(modeTable(PaginationMode::Default), ['page' => '99999999999999999999999']);
     $simple = modeProps(modeTable(PaginationMode::Simple), ['page' => '99999999999999999999999']);
@@ -149,9 +148,9 @@ it('pages a cursor table by an opaque token on the page key, both ways', functio
     expect(modeNames($back))->toBe(modeNames($first));
 });
 
-// The clamp ADR-0100 D4 owed. A Laravel cursor is unsigned base64 JSON, so a
-// reader can hand-edit it; one that decodes but names no order column throws
-// UnexpectedValueException from Cursor::parameter() deep in the query builder.
+// A Laravel cursor is unsigned base64 JSON, so a reader can hand-edit it; one that decodes but
+// names no order column throws UnexpectedValueException from Cursor::parameter() deep in the query
+// builder.
 it('starts a hand-edited cursor at the first page instead of throwing', function () {
     $edited = (new Cursor(['name' => 'Item 06'], true))->encode();
 
@@ -243,9 +242,9 @@ it('counts the matching set for a selectable table in either mode, and only then
     }
 });
 
-// Measured, not assumed: a relation-path sort orders by a correlated subquery,
-// and Laravel's cursorPaginate() dies on it (array_flip over an Expression), so
-// a reader clicking that header got a 500. A cursor orders by plain columns only.
+// Measured: a relation-path sort orders by a correlated subquery, and Laravel's cursorPaginate()
+// dies on it (array_flip over an Expression), so a reader clicking that header would get a 500. A
+// cursor orders by plain columns only.
 it('refuses a cursor table an order that is not a plain column, and leaves simple mode alone', function () {
     $pathSort = fn (PaginationMode $mode): Table => modeTable($mode)
         ->columns([TextColumn::make('name'), TextColumn::make('owner.name')->sortable()]);

@@ -12,19 +12,15 @@ use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Filters\TernaryFilter;
 
 /**
- * THE SCOPING GUARANTEE (ADR-0038 Q4). A table's query() is frequently the
- * security boundary: the notifications reader starts from one notifiable's own
- * relation, a resource over a tenant scopes to that tenant, and a relation
- * manager is scoped to its parent. Everything the table then appends, search
- * and filters alike, must land INSIDE that constraint.
+ * The scoping guarantee. A table's query() is frequently the security boundary: the notifications
+ * reader starts from one notifiable's own relation, a resource over a tenant scopes to that
+ * tenant, and a relation manager is scoped to its parent. Everything the table then appends,
+ * search and filters alike, must land inside that constraint.
  *
- * A bare `orWhere` chain would not. `where(a)->orWhere(b)->orWhere(c)` compiles
- * to `a OR b OR c`, so a search on a scoped table would return every row
- * matching the term anywhere in the table. These pins exist so that cannot
- * regress into the appliers unnoticed, and each carries the positive control the
- * doctrine requires: the same term matching inside the scope, and the same row
- * being reachable when the scope is removed, so "absent" cannot pass by being
- * broken.
+ * A bare `orWhere` chain would not. `where(a)->orWhere(b)->orWhere(c)` compiles to `a OR b OR c`,
+ * so a search on a scoped table would return every row matching the term anywhere in the table.
+ * Each pin carries its positive control: the same term matching inside the scope, and the same row
+ * being reachable when the scope is removed, so "absent" cannot pass by being broken.
  */
 class ScopedRow extends Model
 {
@@ -102,9 +98,8 @@ it('keeps an active search inside the base query constraint', function () {
 });
 
 it('groups the search OR set in SQL rather than chaining it onto the caller', function () {
-    // The row pins above would also pass on an ungrouped chain if the data
-    // happened to cooperate. This one reads the compiled SQL, and it is the
-    // assertion the ADR-0038 mutation check kills.
+    // The row pins above would also pass on an ungrouped chain if the data happened to cooperate.
+    // This one reads the compiled SQL.
     $request = Request::create('/rows', 'GET', ['search' => 'Ada']);
     $sql = scopedTable(1)->filteredQuery($request)->toRawSql();
 
@@ -140,9 +135,9 @@ it('keeps a search and a filter together inside the base query constraint', func
 });
 
 it('keeps the mode=all resolution inside the base query constraint', function () {
-    // The ADR-0022 twin: a select-all-matching bulk action re-resolves through
-    // filteredQuery(), so a leak here would hand a write path rows the reader was
-    // never allowed to see. It shares the one applier, and this pins that it does.
+    // A select-all-matching bulk action re-resolves through filteredQuery(), so a leak here would
+    // hand a write path rows the reader was never allowed to see. It shares the one applier, and
+    // this pins that it does.
     $request = Request::create('/rows', 'GET', ['search' => 'Ada']);
 
     expect(scopedTable(1)->matchingKeys($request))->toBe(['1']);
@@ -157,8 +152,8 @@ it('keeps the mode=all resolution inside the base query constraint', function ()
 });
 
 it('keeps a multiple() filter inside the base query constraint', function () {
-    // whereIn is a single clause, so it cannot escape; pinned anyway because the
-    // comma URL convention means this path parses a list and could grow an OR.
+    // whereIn is a single clause, so it cannot escape; pinned anyway because this path parses a
+    // list and could grow an OR.
     $table = fn (?int $tenant): Table => Table::make('rows')
         ->query($tenant === null
             ? ScopedRow::query()->orderBy('id')

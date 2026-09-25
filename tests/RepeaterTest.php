@@ -20,14 +20,13 @@ use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Repeater\TableColumn as RepeaterTableColumn;
 
 /**
- * ADR-0043. A field whose children are variable in number and whose item schema
- * is a TEMPLATE the client can instantiate without a round trip.
+ * A field whose children are variable in number and whose item schema is a template the client can
+ * instantiate without a round trip.
  *
- * The two things under test are the two things the ADR decided. N1: existing
- * items are server-expanded exactly like every other node, and one blank
- * template rides a named slot for the add path. N2: an item's fields are named
- * by INDEX, because the submitted value is an ordered list, and the client is
- * what maps a returned index back to the item it belonged to at submit time.
+ * Existing items are server-expanded exactly like every other node, and one blank template rides a
+ * named slot for the add path. An item's fields are named by index, because the submitted value is
+ * an ordered list, and the client is what maps a returned index back to the item it belonged to at
+ * submit time.
  */
 function itemsField(string $name = 'items'): Repeater
 {
@@ -199,18 +198,12 @@ describe('fill (ADR-0029)', function (): void {
     });
 
     /**
-     * ADR-0062 D5, built in ADR-0063. Carried across three sessions and closed
-     * here. KeyValue appeared nowhere inside a Repeater item or Builder block in
-     * any of the three repos, and Filament v5 never nests it either — verified
-     * with a command-backed negative across its tests, its demo app and its docs —
-     * so these assertions DEFINE the contract rather than mirroring one.
+     * A KeyValue at depth. Filament v5 never nests one inside a Repeater item or Builder block, so
+     * these assertions define the contract rather than mirroring one.
      *
-     * It is the interesting compound field at depth for a reason ADR-0062 named
-     * without following up: a repeater's leaf write replaces at the row's top
-     * level and never descends, which is exactly why the Builder's clone defect
-     * spared the Repeater. A KeyValue is the first repeater value that is itself
-     * an OBJECT, so it is the case that would have joined that defect, and it is
-     * now covered rather than reasoned about.
+     * A repeater's leaf write replaces at the row's top level and never descends, and a KeyValue
+     * is the first repeater value that is itself an object, so it is the case a clone-aliasing
+     * defect would reach.
      */
     it('carries a KeyValue at depth: an object-valued field inside an item', function (): void {
         $field = Repeater::make('items')->schema([
@@ -238,9 +231,8 @@ describe('fill (ADR-0029)', function (): void {
             ->and($first['keyLabel'])->toBe('Attribute')
             ->and($first['valueLabel'])->toBeString()
             ->and($first['translations'])->toHaveKey('duplicate')
-            // An empty map minimises away per ADR-0002, so the second item's
-            // field carries no default at all rather than an empty object. That
-            // is the canonical form, not a fill that missed.
+            // An empty map minimises away, so the second item's field carries no default at all
+            // rather than an empty object. That is the canonical form, not a fill that missed.
             ->and($second['name'])->toBe('items.1.meta')
             ->and($second)->not->toHaveKey('default');
 
@@ -253,9 +245,8 @@ describe('fill (ADR-0029)', function (): void {
     });
 
     it('keeps a KeyValue at depth independent per item, so two rows cannot share one map', function (): void {
-        // The aliasing question the Builder's clone defect was: two items whose
-        // object-valued fields are the SAME object would write through to each
-        // other. Asserted on the serialized nodes, which is where a shared
+        // The aliasing question: two items whose object-valued fields are the same object would
+        // write through to each other. Asserted on the serialized nodes, which is where a shared
         // reference would show up as a shared value.
         $field = Repeater::make('items')->schema([KeyValue::make('meta')]);
 
@@ -410,10 +401,9 @@ describe('the wire props', function (): void {
         expect(itemNodes(itemsField())[0])->not->toHaveKey('props');
     });
 
-    // ADR-0043 amendment (D3). v5 injects `index` alongside `state`
-    // (Repeater::getItemLabel(), 5.x :1264-1277) and Oriel injected only
-    // `state`, so an author could not write a positional label server side at
-    // all. The template has no index, so it receives null.
+    // v5 injects `index` alongside `state` (Repeater::getItemLabel(), 5.x :1264-1277), so an
+    // author can write a positional label server side. The template has no index, so it receives
+    // null.
     it('injects the item index into an itemLabel closure, and null for the template', function (): void {
         $field = Repeater::make('items')
             ->schema([TextInput::make('title')])
@@ -477,9 +467,9 @@ beforeEach(function (): void {
 });
 
 /**
- * ADR-0043 N2. The whole routing design rests on ONE fact about Laravel, so it
- * is pinned against a real request rather than reasoned about: a wildcard rule
- * reports its failure under the index that was SUBMITTED.
+ * The whole routing design rests on one fact about Laravel, so it is pinned against a real request
+ * rather than reasoned about: a wildcard rule reports its failure under the index that was
+ * submitted.
  */
 describe('the error keys a real request produces (N2)', function (): void {
     it('keys a wildcard failure by the submitted index', function (): void {
@@ -520,10 +510,9 @@ describe('the error keys a real request produces (N2)', function (): void {
 });
 
 /**
- * ADR-0043 I1. A wizard step containing a repeater has to send patterns that
- * actually reach the item rules, and the obvious guess does not: Laravel turns a
- * pattern into `/^...$/` with `*` replaced by `[^.]+`, which spans exactly one
- * segment. Rule 9 - these assert the REQUEST's effect, because the DOM after a
+ * A wizard step containing a repeater has to send patterns that actually reach the item rules, and
+ * the obvious guess does not: Laravel turns a pattern into `/^...$/` with `*` replaced by `[^.]+`,
+ * which spans exactly one segment. These assert the request's effect, because the DOM after a
  * gated step looks the same whether the rules ran or not.
  */
 describe('the Precognition patterns a step containing a repeater must send (I1)', function (): void {
@@ -559,9 +548,8 @@ describe('the Precognition patterns a step containing a repeater must send (I1)'
     });
 
     it('does NOT reach the item rules from the parent name alone', function (): void {
-        // The ADR-0041 rule of thumb (send `name` and `name.*`) silently
-        // validates nothing inside a repeater: `items.*` is a two-segment
-        // pattern and `items.*.title` is a three-segment rule key.
+        // The `name` and `name.*` rule of thumb silently validates nothing inside a repeater:
+        // `items.*` is a two-segment pattern and `items.*.title` is a three-segment rule key.
         validateRepeaterOnly(['items', 'items.*'], ['items' => [['title' => '', 'qty' => 1]]])
             ->assertNoContent();
     });
@@ -799,9 +787,9 @@ describe('table mode (ADR-0064 D2)', function (): void {
 
         $node = $field->toNode();
 
-        // One column for one non-hidden field is accepted, and the Hidden node
-        // still rides the item — v5 drops a trailing Hidden from the DOM
-        // entirely once the columns run out (Repeater.php:2059-2061, v5.7.6).
+        // One column for one non-hidden field is accepted, and the Hidden node still rides the
+        // item; v5 drops a trailing Hidden from the DOM entirely once the columns run out
+        // (Repeater.php:2059-2061, v5.7.6).
         expect($node['props']['tableColumns'])->toHaveCount(1)
             ->and(fieldNamesIn($node))->toContain('lines.0.kind');
     });
@@ -846,10 +834,8 @@ describe('table mode (ADR-0064 D2)', function (): void {
 });
 
 describe('repeater table column vertical alignment', function (): void {
-    // ADR-0064 amendment 2026-08-17 (V0). v5.7.6 reads getVerticalAlignment()
-    // in exactly one place, on the cell (Repeater.php:2070), where the header
-    // reads getAlignment()/getWidth() at :1966-67 — so this is cell-only, and
-    // that is verified rather than inherited from the filing.
+    // v5.7.6 reads getVerticalAlignment() in exactly one place, on the cell (Repeater.php:2070),
+    // where the header reads getAlignment()/getWidth() at :1966-67, so this is cell-only.
     it('carries each of the three cross-axis values on the wire', function (string $value): void {
         $column = RepeaterTableColumn::make('Notes')->verticalAlignment($value);
 
@@ -889,9 +875,8 @@ describe('repeater table column vertical alignment', function (): void {
     })->throws(InvalidArgumentException::class, 'Unknown flex vertical alignment "middle"');
 
     it('refuses a value a closure resolves to outside the vocabulary', function (): void {
-        // A Closure escapes the setter, so the guard has to run again at
-        // serialization (the ADR-0017 deferred-guard shape). Without this the
-        // renderer would receive a value with no class-table row.
+        // A Closure escapes the setter, so the guard has to run again at serialization. Without
+        // this the renderer would receive a value with no class-table row.
         RepeaterTableColumn::make('Notes')->verticalAlignment(fn (): string => 'baseline')->toArray();
     })->throws(InvalidArgumentException::class, 'Unknown flex vertical alignment "baseline"');
 
@@ -903,13 +888,11 @@ describe('repeater table column vertical alignment', function (): void {
     });
 
     it('tolerates the two writing-direction aliases FlexVocabulary folds', function (): void {
-        // A DELIBERATE TOLERANCE, recorded rather than accidental. This is
-        // FlexVocabulary's third consumer and it takes the concern whole,
-        // aliases included, so Flex::verticalAlignment() and this method behave
-        // identically. v5 is narrower here (VerticalAlignment::tryFrom('left')
-        // fails, and its string branch then emits "left" as a raw CSS class),
-        // but Flex already carries the same tolerance and one shared normaliser
-        // beats two that disagree on two values nobody writes.
+        // A deliberate tolerance. This is FlexVocabulary's third consumer and it takes the concern
+        // whole, aliases included, so Flex::verticalAlignment() and this method behave
+        // identically. v5 is narrower here (VerticalAlignment::tryFrom('left') fails, and its
+        // string branch then emits "left" as a raw CSS class), but one shared normaliser beats two
+        // that disagree on two values nobody writes.
         expect(RepeaterTableColumn::make('Notes')->verticalAlignment('right')->toArray())
             ->toBe(['label' => 'Notes', 'verticalAlignment' => 'end'])
             ->and(RepeaterTableColumn::make('Notes')->verticalAlignment('left')->toArray())

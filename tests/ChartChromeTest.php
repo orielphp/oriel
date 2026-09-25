@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use Oriel\Oriel\Schema\Components\Chart;
 
-// ADR-0082, the chart's half: the collapse pair over the shared vocabulary, and
-// an empty state with more than one fixed string in it.
+// The chart's half: the collapse pair over the shared vocabulary, and an empty state with more
+// than one fixed string.
 
 function chromeChart(): Chart
 {
@@ -24,9 +24,8 @@ it('carries the shared collapse pair, and omits it when unasked', function () {
 it('carries an author empty state and falls back to the localized string otherwise', function () {
     $bare = chromeChart()->toNode()['props'];
 
-    // The default is NOT emitted under a second key: it has ridden the
-    // translations bag since ADR-0061, in the request's own language, and
-    // emitting it twice would change every shipped chart fixture to say what it
+    // The default is not emitted under a second key: it rides the translations bag in the
+    // request's language, and emitting it twice would change every chart fixture to say what it
     // already said.
     expect($bare)->not->toHaveKey('emptyStateHeading')
         ->and($bare['translations']['no_data'])->toBe('No data');
@@ -50,9 +49,8 @@ it('resolves closures for the empty state at serialization', function () {
 });
 
 it('lets a chart with nothing to plot serialize, and still refuses a mix', function () {
-    // ADR-0082 makes an all-empty chart a LEGAL state, which it was not: the
-    // guard refused an empty dataset outright, so a query returning no rows
-    // threw rather than drawing the empty state the author wrote.
+    // An all-empty chart is a legal state: a query returning no rows draws the author's empty
+    // state rather than throwing.
     $empty = Chart::make('Invoices raised')
         ->labels(['Jan', 'Feb'])
         ->dataset('Raised', [])

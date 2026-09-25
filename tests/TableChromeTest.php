@@ -7,9 +7,8 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Table;
 
-// ADR-0082, the table-level half: the search box's own words and timing, the
-// columns-layout sort control's "no sort" option, and the empty state's icon
-// and actions.
+// The table-level chrome: the search box's own words and timing, the columns-layout sort control's
+// "no sort" option, and the empty state's icon and actions.
 
 function chromeTable(): Table
 {
@@ -59,8 +58,8 @@ it('emits no search block at all on a table with nothing searchable', function (
 });
 
 it('replaces the columns-layout default sort label in place', function () {
-    // The sort control only exists in columns-layout mode, which a table enters
-    // by declaring a layout container rather than by a flag (ADR-0034 L1).
+    // The sort control only exists in columns-layout mode, which a table enters by declaring a
+    // layout container rather than by a flag.
     $table = fn (): Table => Table::make('projects')
         ->columns([LayoutStack::make([TextColumn::make('name')->sortable()])])
         ->records([['_key' => '1', 'name' => 'Ada']]);

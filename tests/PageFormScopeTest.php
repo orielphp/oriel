@@ -10,15 +10,12 @@ use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 
-// The ADR-0048 amendment of 2026-09-24: a reactive form's state belongs to the
-// form that posted it. A re-evaluation names its form, the page hands the posted
-// state to that form alone, and the answer can be that form alone, under the
-// `formScope` prop, the page form's counterpart of ADR-0102's `actionScope`.
+// A reactive form's state belongs to the form that posted it. A re-evaluation names its form, the
+// page hands the posted state to that form alone, and the answer can be that form alone, under the
+// `formScope` prop, the page form's counterpart of `actionScope`.
 //
-// The shipped defect this pins at the server (filed at ADR-0103 F8): the page
-// handed one form's posted state to every reactive form it built, so a second
-// form was serialized against the first form's entries and lost the fields its
-// own state revealed.
+// The page must not hand one form's posted state to every reactive form it builds, or a second
+// form is serialized against the first form's entries and loses the fields its own state reveals.
 
 /** The plan select reveals a purchase order field on the annual plan. */
 function pfsPlanForm(): Form
@@ -188,9 +185,8 @@ it('hands a re-evaluation\'s state to the form it names and to no other', functi
 
     // The named form answers from what it posted.
     expect(pfsNames($plan))->toBe(['plan', 'purchase_order'])
-        // The other form answers from its OWN seed: its default reveals the
-        // email field. Handed the plan form's state, it read `notify` as null and
-        // lost it, which is the defect.
+        // The other form answers from its own seed: its default reveals the email field. Handed
+        // the plan form's state, it would read `notify` as null and lose it.
         ->and(pfsNames($contact))->toBe(['notify', 'email']);
 });
 

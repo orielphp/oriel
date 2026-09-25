@@ -15,7 +15,7 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Table;
 
-// ADR-0033: editable columns, the D2 security posture, and cell links/actions.
+// Editable columns, the security posture, and cell links and actions.
 
 /** @return array<string, mixed> */
 function editableColumnWire(Column $column): array
@@ -23,7 +23,7 @@ function editableColumnWire(Column $column): array
     return $column->toArray();
 }
 
-// ---- D2: endpoint emission and minimisation ----
+// ---- endpoint emission and minimisation ----
 
 it('emits no editable block until the author declares an endpoint', function (): void {
     $wire = editableColumnWire(ToggleColumn::make('done'));
@@ -69,7 +69,7 @@ it('rejects a placeholder other than {key} in an update endpoint', function (): 
         ->toThrow(InvalidArgumentException::class, '{id}');
 });
 
-// ---- C1/C2: cell shapes ----
+// ---- cell shapes ----
 
 it('serializes a toggle cell as a real boolean', function (): void {
     expect(ToggleColumn::make('done')->serializeCell(1))->toBe(['value' => true])
@@ -103,9 +103,8 @@ it('normalizes select options through the shared ADR-0006 encoding', function ()
 });
 
 it('resolves a closure options list per row and never at column level', function (): void {
-    // BREAKING, ADR-0061 V1: a Closure source used to resolve once for the whole
-    // table. It is now the per-row declaration the whitelist re-derives from, so
-    // the column serialization never runs it and each cell runs it once.
+    // A Closure source is the per-row declaration the whitelist re-derives from, so the column
+    // serialization never runs it and each cell runs it once.
     $calls = 0;
     $column = SelectColumn::make('s')->options(function (mixed $record) use (&$calls): array {
         $calls++;
@@ -161,7 +160,7 @@ it('keeps formatStateUsing governing what a text input cell shows', function ():
     expect($column->serializeCell('ada'))->toBe(['value' => 'ADA']);
 });
 
-// ---- C1: the editable chrome, including the 419 message ----
+// ---- the editable chrome, including the 419 message ----
 
 it('emits the editable chrome, expiry message included, only for an editable table', function (): void {
     $plain = Table::make('tasks')
@@ -179,7 +178,7 @@ it('emits the editable chrome, expiry message included, only for an editable tab
         ->and($editable)->toHaveKeys(['editCell', 'editSaving', 'editFailed']);
 });
 
-// ---- D2b: validation authority, server side only ----
+// ---- validation authority, server side only ----
 
 it('never serializes the declared rules', function (): void {
     $wire = editableColumnWire(
@@ -202,12 +201,11 @@ it('falls back to the column label as the validation attribute', function (): vo
         ->toBe('Deadline');
 });
 
-// ---- D2: the server-side security gate ----
+// ---- the server-side security gate ----
 
 /**
- * The one row the fixture table holds. An array-backed table's "record" IS the
- * row array, and validateEdit() now requires it (ADR-0061 V1), so the tests pass
- * the same thing the serializer would.
+ * The one row the fixture table holds. An array-backed table's record is the row array, and
+ * validateEdit() requires it, so the tests pass what the serializer would.
  *
  * @return array<string, mixed>
  */
@@ -297,7 +295,7 @@ it('exposes only editable columns through the editable lookup', function (): voi
         ->and($table->findColumn('title'))->not->toBeNull();
 });
 
-// ---- ADR-0071 completion: the lifecycle hooks ----
+// ---- the lifecycle hooks ----
 
 /**
  * A table whose one editable column carries whichever hooks the test declares.
@@ -453,10 +451,9 @@ it('replaces a previously declared hook rather than appending, and clears on nul
 });
 
 it('refuses a hook on a column with no endpoint, at serialization, in either chaining order', function (): void {
-    // The hook could never fire: nothing but the edit path calls one, and only an
-    // endpoint opens that path. An inert setter is refused by name rather than
-    // shipped (ADR-0018 D8). The guard is at serialization because the pair is
-    // not knowable until both calls have been made.
+    // The hook could never fire: only the edit path calls one, and only an endpoint opens that
+    // path. An inert setter is refused by name, at serialization because the pair is not knowable
+    // until both calls have been made.
     expect(fn (): array => ToggleColumn::make('done')->beforeStateUpdated(fn () => null)->toArray())
         ->toThrow(InvalidArgumentException::class)
         ->and(fn (): array => ToggleColumn::make('done')->afterStateUpdated(fn () => null)->toArray())
@@ -482,7 +479,7 @@ it('keeps both hooks off the wire entirely', function (): void {
         ->and(json_encode($wire))->not->toContain('StateUpdated');
 });
 
-// ---- L1/L2: cell links, cell actions, and anchor precedence ----
+// ---- cell links, cell actions, and anchor precedence ----
 
 it('emits a static cell url on the column and a per-record url on the cell', function (): void {
     $static = editableColumnWire(TextColumn::make('t')->url('/docs/{key}'));
@@ -496,7 +493,7 @@ it('emits a static cell url on the column and a per-record url on the cell', fun
 });
 
 it('omits a per-record url for a row whose closure resolves null', function (): void {
-    // ADR-0024 D2 holds: an undecorated cell stays a scalar.
+    // An undecorated cell stays a scalar.
     $column = TextColumn::make('o')->url(fn (mixed $state): ?string => $state === 'Ada' ? '/people/1' : null);
 
     expect($column->serializeCell('Grace'))->toBe('Grace');
@@ -546,16 +543,15 @@ it('resolves record-link eligibility so no cell can nest inside the row anchor',
         ->and(ToggleColumn::make('t')->updateStateUsing('/cell')->isRecordLinkEligible())->toBeFalse()
         ->and(SelectColumn::make('s')->options(['a' => 'A'])->isRecordLinkEligible())->toBeFalse()
         ->and(TextInputColumn::make('n')->isRecordLinkEligible())->toBeFalse()
-        // A non-text DISPLAY column stays eligible: an image inside an anchor
-        // is valid HTML, and ADR-0017 D5's amendment relies on that fallback.
+        // A non-text display column stays eligible: an image inside an anchor is valid HTML, and
+        // the text-first anchor falls back to it.
         ->and(ImageColumn::make('avatar')->isRecordLinkEligible())->toBeTrue();
 });
 
 it('runs the copyable disqualifier from the base for every column type', function (): void {
-    // The copyable rule moved onto the shared display concern, so the base asks
-    // it of EVERY column rather than one type overriding the predicate. These
-    // types never declared a guard: they answer false and are untouched, which
-    // is the positive control that the move stayed additive.
+    // The copyable rule lives on the shared display concern, so the base asks it of every column.
+    // These types never declared a guard: they answer false and are untouched, the positive
+    // control that the rule stays additive.
     expect(TextColumn::make('plain')->isRecordLinkEligible())->toBeTrue()
         ->and(ImageColumn::make('avatar')->isRecordLinkEligible())->toBeTrue()
         ->and(IconColumn::make('done')->isRecordLinkEligible())->toBeTrue()
@@ -566,7 +562,7 @@ it('runs the copyable disqualifier from the base for every column type', functio
         ->and(IconColumn::make('i')->url('/d')->hasCellUrl())->toBeTrue();
 });
 
-// ---- ADR-0061 V1: per-row options, the lazy transport, and the boundary ----
+// ---- per-row options, the lazy transport, and the boundary ----
 
 /**
  * Two rows whose allowed sets do not overlap, which is what makes every
@@ -690,9 +686,9 @@ it('embeds nothing but the current pair under the lazy mode', function (): void 
     expect($column['optionsUrl'])->toBe('/projects/{key}/owner-options')
         ->and($column['optionsPerRecord'])->toBeTrue()
         ->and($column)->not->toHaveKey('options')
-        // The ADR-0031 D5 edit-value guarantee at cell scale: the pair for the
-        // value this row holds, and nothing else, so the label renders with no
-        // fetch while the list still costs a request only when opened.
+        // The edit-value guarantee at cell scale: the pair for the value this row holds, and
+        // nothing else, so the label renders with no fetch while the list costs a request only
+        // when opened.
         ->and($wire['props']['rows'][0]['owner_id'])->toBe([
             'value' => 3,
             'selectedOptions' => [['value' => 3, 'label' => 'Ada']],
@@ -805,7 +801,7 @@ it('lets one row offer nothing while its neighbour offers choices', function ():
         ->toThrow(ValidationException::class);
 });
 
-// ---- ADR-0061 D5: the create-option surface on a cell (past v5) ----
+// ---- the create-option surface on a cell (past v5) ----
 
 it('serializes the create-option modal with its fields on the column', function (): void {
     $wire = editableColumnWire(
@@ -867,10 +863,9 @@ it('refuses create-option chrome that describes a modal which cannot open', func
 });
 
 /**
- * ADR-0094, executing ADR-0083 D3. TWO things, elected together and for one
- * reason: the column alone would have bought the affordance and left native
- * form participation missing on BOTH boolean controls, because neither Oriel
- * primitive is a native input.
+ * Two things, together, for one reason: the column alone would add the affordance and leave native
+ * form participation missing on both boolean controls, because neither Oriel primitive is a native
+ * input.
  */
 describe('CheckboxColumn and the editable name (ADR-0094)', function (): void {
     it('is the toggle column in every respect but the type it draws', function (): void {

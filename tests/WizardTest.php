@@ -17,11 +17,10 @@ use Oriel\Oriel\Schema\Components\Wizard\Step;
 use Oriel\Oriel\Schema\Envelope;
 
 /**
- * ADR-0041: the Wizard node, its steps, and Action::steps().
+ * The Wizard node, its steps, and Action::steps().
  *
- * The last describe block is the one that carries the P1 verdict as executable
- * evidence rather than as prose: it drives real precognitive requests through a
- * real FormRequest and pins what validate-only does and does not scope.
+ * The last describe block drives real precognitive requests through a real FormRequest and pins
+ * what validate-only does and does not scope.
  */
 function wizardSteps(): array
 {
@@ -31,7 +30,7 @@ function wizardSteps(): array
     ];
 }
 
-// W1: the wire shape and its minimisation.
+// The wire shape and its minimisation.
 
 it('serializes a wizard with its steps and omits every default', function () {
     $node = Wizard::make(wizardSteps())->toNode();
@@ -55,10 +54,9 @@ it('always carries the step chrome, because a step error is unknowable at serial
         'hasErrors' => 'Contains errors',
         'stepProgress' => 'Step :current of :total',
         'unavailable' => 'That step could not be checked just now. Try again.',
-        // ADR-0090, BREAKING: the cancel's default word. It is here rather than
-        // beside `cancelLabel` because the control is now drawn whether or not
-        // an author named it, and a page wizard cannot know at serialization
-        // that its enclosure will never draw one.
+        // The cancel's default word. It is here rather than beside `cancelLabel` because the
+        // control is drawn whether or not an author named it, and a page wizard cannot know at
+        // serialization that its enclosure will never draw one.
         'cancel' => 'Cancel',
     ]);
 });
@@ -75,10 +73,9 @@ it('emits the elected optional flags only when asked for', function () {
         ->and($props['stepQueryStringKey'])->toBe('phase');
 });
 
-// ADR-0090. The flag is a plain opt-in boolean, so the assertion that matters
-// beside it is the SUPPRESSION one, and it ships with its positive control per
-// the standing doctrine: a wizard that asks for no header omits the key, and a
-// wizard that asks for one emits it true.
+// The flag is a plain opt-in boolean, so the assertion that matters beside it is the suppression
+// one, with its positive control: a wizard that asks for no header omits the key, and a wizard
+// that asks for one emits it true.
 it('suppresses the step strip only when asked, and omits the flag otherwise', function () {
     $hidden = Wizard::make(wizardSteps())->hiddenHeader()->toNode()['props'];
     $shown = Wizard::make(wizardSteps())->toNode()['props'];
@@ -150,7 +147,7 @@ it('accepts steps through make or through steps, identically', function () {
         ->toBe(Wizard::make()->steps(wizardSteps())->toNode());
 });
 
-// W1: the children guards.
+// The children guards.
 
 it('refuses a child that is not a step', function () {
     expect(fn () => Wizard::make([Text::make('Loose content')]))
@@ -167,11 +164,9 @@ it('requires a step label, because it is both the name and the key', function ()
     expect(fn () => Step::make(''))->toThrow(InvalidArgumentException::class, 'non-empty label');
 });
 
-// ADR-0094. The refusal this replaces read hiddenLabel() as DROPPING the
-// step's accessible name, and v5 does not mean that: `Wizard.php:484` at
-// v5.8.4 keeps the label text in the button and adds `fi-sr-only` to its span,
-// so the name survives and only the pixels go. The flag rides the shared
-// concern, so the positive control beside it is the omission.
+// hiddenLabel() hides the step label visually and keeps the accessible name: `Wizard.php:484` at
+// v5.8.4 keeps the label text in the button and adds `fi-sr-only` to its span. The flag rides the
+// shared concern, so the positive control beside it is the omission.
 it('hides a step label visually only when asked, and omits the flag otherwise', function () {
     $hidden = Step::make('Details')->hiddenLabel()->toNode()['props'];
     $shown = Step::make('Details')->toNode()['props'];
@@ -205,7 +200,7 @@ it('carries a step decoration set and its own column grid', function () {
     ]);
 });
 
-// W1: the footer action customisers, and what a client gesture can honour.
+// The footer action customisers, and what a client gesture can honour.
 
 it('reads only label and color off a customised footer control', function () {
     $props = Wizard::make(wizardSteps())
@@ -243,7 +238,7 @@ it('clears a footer customisation when passed null', function () {
         ->not->toHaveKey('nextAction');
 });
 
-// W3: a wizard outside a form is legal, elected at the checkpoint.
+// A wizard outside a form is legal.
 
 it('serializes a wizard outside a form, which is a read-only stepper', function () {
     $envelope = Envelope::make(Wizard::make(wizardSteps())->skippable())->toArray();
@@ -252,7 +247,7 @@ it('serializes a wizard outside a form, which is a read-only stepper', function 
         ->and($envelope['schema']['props']['skippable'])->toBeTrue();
 });
 
-// S1: Action::steps(), and which combinations are legal.
+// Action::steps(), and which combinations are legal.
 
 it('makes the steps the whole modal body, as exactly one wizard node', function () {
     $node = Action::make('Set up')->action('/setup')->steps(wizardSteps())->toNode();
@@ -330,7 +325,7 @@ it('nests a wizard inside a form without either noticing', function () {
     expect($node['children'][0]['type'])->toBe('wizard');
 });
 
-// P1 and W2: the validate-only scoping, driven through a real FormRequest.
+// The validate-only scoping, driven through a real FormRequest.
 
 class WizardStepRequest extends FormRequest
 {
@@ -384,12 +379,12 @@ it('runs only the scoped rules, so a later step cannot block an earlier one', fu
 it('needs the name.* wildcard to reach a compound field child rule', function () {
     $payload = ['invites' => ['not-an-email']];
 
-    // The parent name alone matches the rule key "invites" and never "invites.*",
-    // because the server compares each RULE KEY against an anchored regex. This
-    // is the mechanism behind ADR-0027 S2's parent-level compound validation.
+    // The parent name alone matches the rule key "invites" and never "invites.*", because the
+    // server compares each rule key against an anchored regex. This is the mechanism behind
+    // parent-level compound validation.
     validateOnly(['invites'], $payload)->assertNoContent();
 
-    // Which is why a step's gate sends both patterns (W2).
+    // Which is why a step's gate sends both patterns.
     validateOnly(['invites', 'invites.*'], $payload)
         ->assertStatus(422)
         ->assertJsonValidationErrors(['invites.0']);
@@ -413,7 +408,7 @@ it('runs every rule on the real submit, which is what reveals an earlier step', 
         ->assertJsonValidationErrors(['name']);
 });
 
-// ---- ADR-0087: the wizard's own label setters ----
+// ---- the wizard's own label setters ----
 
 it('puts its own submit and cancel words on the wire', function () {
     $node = Wizard::make(wizardSteps())
@@ -441,9 +436,9 @@ it('resolves a closure label, like every other authoring string', function () {
 });
 
 it('keeps the enclosing form\'s own submit label beside the wizard\'s, because the renderer decides which wins', function () {
-    // Both words reach the wire. The precedence is the RENDERER's (ADR-0087),
-    // which is what lets a wizard that sets nothing keep drawing the form's
-    // word. A server that dropped one here would make the contest unobservable.
+    // Both words reach the wire. The precedence is the renderer's, which is what lets a wizard
+    // that sets nothing keep drawing the form's word. A server that dropped one here would make
+    // the contest unobservable.
     $node = Form::make('/projects')
         ->submitLabel('Create project')
         ->schema([Wizard::make(wizardSteps())->submitLabel('Create it')])

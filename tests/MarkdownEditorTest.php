@@ -9,10 +9,7 @@ use Oriel\Oriel\Markdown\MarkdownRenderer;
 use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
 use Oriel\Oriel\Schema\Envelope;
 
-/**
- * ADR-0056: the markdown editor, its server-rendered preview, and the trust
- * statement that preview owes.
- */
+/** The markdown editor, its server-rendered preview, and the trust statement that preview owes. */
 function markdownProps(MarkdownEditor $field): array
 {
     return Envelope::make($field)->toArray()['schema']['props'];
@@ -88,7 +85,7 @@ it('requires a non-empty name like every other field', function () {
 });
 
 // ---------------------------------------------------------------------------
-// The toolbar (D4)
+// The toolbar
 // ---------------------------------------------------------------------------
 
 it('defaults to v5s five toolbar groups', function () {
@@ -163,7 +160,7 @@ it('refuses a toolbar modification against a closure-valued toolbar, as v5 does'
 });
 
 // ---------------------------------------------------------------------------
-// The preview endpoint (D2)
+// The preview endpoint
 // ---------------------------------------------------------------------------
 
 it('carries a preview endpoint on the wire, and omits the default method', function () {
@@ -199,7 +196,7 @@ it('treats a missing or non-string body as an empty editor rather than an error'
 });
 
 // ---------------------------------------------------------------------------
-// Attachments (D3)
+// Attachments
 // ---------------------------------------------------------------------------
 
 it('carries the attachment surface under v5 names once an endpoint is declared', function () {
@@ -276,15 +273,14 @@ it('re-checks the declared size ceiling on the SERVER, where the wire copy is on
 });
 
 // ---------------------------------------------------------------------------
-// THE HOSTILE MATRIX (D6), layer one: the render pipeline itself
+// The hostile matrix, layer one: the render pipeline itself
 // ---------------------------------------------------------------------------
 
 it('renders benign markdown as formatted HTML', function () {
-    // THE POSITIVE CONTROL. Every assertion below says something did NOT survive,
-    // and "did not survive" passes just as happily when nothing ran at all — which
-    // is not hypothetical here: the first draft of MarkdownRenderer registered no
-    // core extension and returned an empty string for every input, hostile and
-    // benign alike. This test is what tells the two apart.
+    // The positive control. Every assertion below says something did not survive, and "did not
+    // survive" passes just as happily when nothing ran at all, for example a renderer that
+    // registered no core extension and returned an empty string for every input. This test tells
+    // the two apart.
     $html = (new MarkdownRenderer)->render("# Title\n\n**bold** and [link](https://example.test)\n\n- one\n- two");
 
     expect($html)->toContain('<h1>Title</h1>')
@@ -309,13 +305,10 @@ dataset('hostile markdown', [
 ]);
 
 it('never lets reader-supplied markup become markup', function (string $source) {
-    // ASSERTED AGAINST A PARSED DOM rather than against substrings, and the reason
-    // is a false positive this test hit while being written: the escaped rendering
-    // of `<a href="#" onclick="alert(1)">` legitimately CONTAINS the text "onclick",
-    // because escaping it to text is exactly the correct outcome. A substring
-    // assertion cannot tell an executable attribute from the visible word, so it
-    // would have to be weakened until it proved nothing. Element and attribute
-    // identity is the property that actually matters, so that is what is measured.
+    // Asserted against a parsed DOM rather than substrings: the escaped rendering of `<a href="#"
+    // onclick="alert(1)">` legitimately contains the text "onclick", because escaping it to text
+    // is the correct outcome. A substring assertion cannot tell an executable attribute from the
+    // visible word, so element and attribute identity is what is measured.
     $dom = renderedDom((new MarkdownRenderer)->render($source));
 
     $dangerous = (new DOMXPath($dom))->query('//script | //iframe | //object | //embed | //style | //form | //svg | //*[starts-with(name(), "on")]');
@@ -362,11 +355,9 @@ it('drops a data: image, which is stricter than CommonMark alone would be', func
 });
 
 it('keeps a relative link and a relative image, which carry no scheme to refuse', function () {
-    // The ADR-0056 amendment of 2026-08-10. A scheme allow-list answers "which
-    // protocols may appear", and a relative URL HAS no protocol, so the two never
-    // meet: symfony/html-sanitizer treats relative as its own axis and defaults it
-    // OFF, which silently dropped every in-app href a writer typed. Silence is the
-    // harm here, because the link renders as unlinked text with nothing said.
+    // A scheme allow-list answers "which protocols may appear", and a relative URL has no
+    // protocol, so the two never meet: symfony/html-sanitizer treats relative as its own axis and
+    // defaults it off, which silently drops every in-app href a writer types.
     $html = (new MarkdownRenderer)->render("[docs](/docs/getting-started)\n\n![logo](/img/logo.png)");
 
     expect($html)->toContain('href="/docs/getting-started"')
@@ -374,10 +365,9 @@ it('keeps a relative link and a relative image, which carry no scheme to refuse'
 });
 
 it('still refuses an unsafe protocol once relative URLs are allowed', function () {
-    // The positive control's other half, per the standing doctrine: allowing the
-    // scheme-less case must not widen the scheme-bearing one. A relative URL cannot
-    // carry a scheme by construction, so this pair is what proves the boundary moved
-    // exactly as far as the verdict said and no further.
+    // The other half: allowing the scheme-less case must not widen the scheme-bearing one. A
+    // relative URL cannot carry a scheme by construction, so this pair proves the boundary moved
+    // exactly that far.
     $html = (new MarkdownRenderer)->render("[click](javascript:alert('xss'))\n\n![x](javascript:alert(1))");
 
     expect($html)->not->toContain('javascript:');

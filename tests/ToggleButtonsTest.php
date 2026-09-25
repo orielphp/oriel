@@ -6,12 +6,11 @@ use Illuminate\Validation\Rules\In;
 use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
 
 /**
- * ADR-0091: the segmented choice field.
+ * The segmented choice field.
  *
- * The load-bearing assertion in this file is the one about what does NOT move:
- * the colours, icons and tooltips ride beside the options rather than inside
- * them, which is why the shared normaliser and every fixture that uses it stay
- * where they are.
+ * The load-bearing assertion in this file is the one about what does not move: the colours, icons
+ * and tooltips ride beside the options rather than inside them, which is why the shared normaliser
+ * and every fixture that uses it stay where they are.
  */
 function toggleOptions(): array
 {
@@ -36,10 +35,8 @@ it('serializes the options through the shared normaliser and omits every default
         ->and($node['props'])->not->toHaveKey('tooltips');
 });
 
-// The whole reason this member is S. If the per-option chrome had to live
-// inside the option entries, every builder sharing OptionList would move with
-// it; it does not, and this pins the shape so a later change cannot quietly
-// migrate it inward.
+// If the per-option chrome had to live inside the option entries, every builder sharing OptionList
+// would move with it. This pins the shape so a later change cannot quietly migrate it inward.
 it('keeps the per-option chrome BESIDE the options rather than inside them', function () {
     $props = ToggleButtons::make('status')
         ->options(toggleOptions())
@@ -152,9 +149,9 @@ it('allows multiple() over ordinary options', function () {
         ->toBeTrue();
 });
 
-// ADR-0073's derived `in` rule. The single control puts the whitelist on the
-// field's own key; multiple() moves it to `{name}.*`, because the state is a
-// list and the whitelist is about each chosen value.
+// The derived `in` rule. The single control puts the whitelist on the field's own key; multiple()
+// moves it to `{name}.*`, because the state is a list and the whitelist is about each chosen
+// value.
 it('derives the option whitelist per item under multiple and whole otherwise', function () {
     $single = ToggleButtons::make('status')->options(toggleOptions());
     $many = ToggleButtons::make('channels')->options(toggleOptions())->multiple();

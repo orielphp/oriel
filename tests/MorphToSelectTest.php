@@ -10,9 +10,7 @@ use Oriel\Oriel\Tests\Fixtures\FixtureProject;
 use Oriel\Oriel\Tests\Fixtures\FixtureTask;
 
 /**
- * ADR-0092: the polymorphic picker.
- *
- * The assertion that carries the record is the FIRST one: this builder adds no
+ * The polymorphic picker. The assertion that carries it is the first one: this builder adds no
  * node type. Everything else follows from that.
  */
 function morphForm(MorphToSelect $field): array
@@ -133,10 +131,9 @@ it('refuses a nameless relationship and a model class that does not exist', func
     expect(fn () => Type::make('')->resolvedAlias())->toThrow(InvalidArgumentException::class, 'does not exist');
 });
 
-// ADR-0094. v5 swaps ONLY the type half and leaves the key select alone
-// (`forms/src/Components/MorphToSelect.php:85-99` at v5.8.4), so the assertions
-// that matter are the swap, the untouched sibling, and the one call the toggle
-// branch does NOT inherit.
+// v5 swaps only the type half and leaves the key select alone
+// (`forms/src/Components/MorphToSelect.php:85-99` at v5.8.4), so the assertions that matter are
+// the swap, the untouched sibling, and the one call the toggle branch does not inherit.
 it('draws the type half as toggle buttons when asked, and leaves the key half a select', function () {
     $children = morphForm(morphField()->typeSelectToggleButtons())['children'][0]['children'];
     $asSelect = morphForm(morphField())['children'][0]['children'];

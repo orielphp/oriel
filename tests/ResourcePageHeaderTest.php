@@ -22,8 +22,8 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 
 /**
- * ADR-0100 D1: the page header and widget hooks on the four generic resource
- * pages, under v5's names, composed from shipped nodes inside content().
+ * The page header and widget hooks on the four generic resource pages, under v5's names, composed
+ * from shipped nodes inside content().
  */
 class HeaderTestItem extends Model
 {
@@ -72,7 +72,7 @@ class HeaderTestItemResource extends Resource
     }
 }
 
-/** Declares its own toolbar, which under ADR-0029 R5 used to suppress Create. */
+/** Declares its own toolbar, which must not suppress Create. */
 class HeaderTestToolbarResource extends Resource
 {
     protected static ?string $model = HeaderTestItem::class;
@@ -417,8 +417,8 @@ it('hands a view page widget the page record', function () {
         ->and($children[1]['children'][0]['props']['value'])->toBe('Grace');
 });
 
-// ADR-0100 correction 8: the fixture had drifted from the page's real output
-// with nothing to notice. Values aside, the page emits the fixture's header.
+// Values aside, the page emits the fixture's header, so the fixture cannot drift from the page's
+// real output.
 it('emits the header row the view-record fixture pins', function () {
     $item = HeaderTestItem::create(['name' => 'Ada']);
 
@@ -431,10 +431,9 @@ it('emits the header row the view-record fixture pins', function () {
     expect($real)->toBe($fixture);
 });
 
-// Laravel keeps ONE controller instance per route (Route::getController()), so a
-// page that caches its record on itself serves the first request's record to
-// every later request on that route in the same app: feature tests, and Pest's
-// in-process browser server. Found by the adversarial review of ADR-0100 D1.
+// Laravel keeps one controller instance per route (Route::getController()), so a page that caches
+// its record on itself would serve the first request's record to every later request on that route
+// in the same app: feature tests, and Pest's in-process browser server.
 it('resolves the record per request when the route reuses the page instance', function () {
     $first = HeaderTestItem::create(['name' => 'Ada']);
     $second = HeaderTestItem::create(['name' => 'Grace']);
@@ -448,8 +447,8 @@ it('resolves the record per request when the route reuses the page instance', fu
     }
 });
 
-// The adversarial review measured two bare grids and an empty action group
-// here, each adding a gap to the page. A band decides from what it will draw.
+// Bare grids and an empty action group would each add a gap to the page. A band decides from what
+// it will draw.
 it('draws no band or action group for widgets and actions that are all hidden', function () {
     $children = headerPageChildren('/hidden-items');
 

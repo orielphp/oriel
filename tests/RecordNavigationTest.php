@@ -16,12 +16,10 @@ use Oriel\Oriel\Schema\Configurations\SavedView;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * ADR-0075: record-to-record navigation inside the table's filtered, ordered
- * set.
+ * Record-to-record navigation inside the table's filtered, ordered set.
  *
- * The suite's spine is the D1 verdict: neighbours are anchored on the current
- * record's KEY and re-derived from where it now sits, never read off a stored
- * position. So the drift cases are the tests that matter most, and each one
+ * Neighbours are anchored on the current record's key and re-derived from where it now sits, never
+ * read off a stored position. So the drift cases are the tests that matter most, and each one
  * mutates the set between two derivations rather than asserting a shape.
  */
 class NavProject extends Model
@@ -299,9 +297,8 @@ it('ignores request state on a records() source, matching what its rows render',
             ['_key' => 'b', 'name' => 'Grace'],
         ]);
 
-    // serializeRecords() never consults the request (ADR-0011 D2), so the rows
-    // a reader saw are the whole array; navigation moves through that same set
-    // or Next would jump over a row plainly on screen.
+    // serializeRecords() never consults the request, so the rows a reader saw are the whole array;
+    // navigation moves through that same set or Next would jump over a row plainly on screen.
     expect($table->orderedKeys(navRequest(['search' => 'Ada'])))->toBe(['a', 'b']);
 });
 
@@ -431,8 +428,8 @@ it('carries nothing onto a records() neighbour url, because that source has no r
         ->url('/crew/{key}')
         ->toNode()['props'];
 
-    // A records() source never consults the request (ADR-0011 D2), so it HAS no
-    // state; carrying one would claim something its own rows do not reflect.
+    // A records() source never consults the request, so it has no state; carrying one would claim
+    // something its own rows do not reflect.
     expect($props['nextUrl'])->toBe('/crew/b');
 
     // The positive control for that suppression: a query() table on the same
@@ -488,9 +485,8 @@ it('resolves the set a SAVED VIEW defines, because the expansion is upstream of 
         ]),
     ]);
 
-    // `?view=` expands inside tableState(), the ONE state read (ADR-0069 D1), and
-    // orderedKeys() goes through it, so navigation sees the expanded families
-    // without knowing a view was involved. No second code path to keep in step.
+    // `?view=` expands inside tableState(), the one state read, and orderedKeys() goes through it,
+    // so navigation sees the expanded families without knowing a view was involved.
     $keys = $table->orderedKeys(navRequest(['view' => 'active']));
 
     expect($keys)->toBe([
@@ -533,9 +529,9 @@ it('spans every page, because a set is not a window', function (): void {
 it('follows the GROUPED order, so Next stays inside the run the reader sees', function (): void {
     navProjects();
 
-    // Grouping's clause LEADS the order (ADR-0058 D3), so a grouped table's
-    // "next" is the next row within the group and then the first of the next
-    // group. Navigation reads the same composition the rows were rendered with.
+    // Grouping's clause leads the order, so a grouped table's "next" is the next row within the
+    // group and then the first of the next group. Navigation reads the same composition the rows
+    // were rendered with.
     $table = navTable()
         ->groups([Group::make('status')])
         ->defaultGroup('status');
@@ -571,20 +567,12 @@ function navQueryOf(string $url): array
 }
 
 /**
- * THE TRUTH ASSERTION for the transfer cost, and it is a measurement rather
- * than an assertion about shape.
+ * A measurement of the transfer cost rather than an assertion about shape.
  *
- * ADR-0075:67 priced this feature as "O(N) in the reader's position ... (M) [in]
- * transferred scalars". That was false from the day it shipped and nothing could
- * see it: `orderedKeys()` reaches `pluckRowKeys()`, which takes no limit, so a
- * record page transferred EVERY matching key on every render and was bounded by
- * the SET rather than by the reader's position. Every existing test in this file
- * asserts the ANSWER, which was always right, so the suite was green on a
- * statement the record did not make.
- *
- * What makes this catch it is that it counts the rows the database actually
- * hands back, at two different set sizes. A transfer bounded by the set grows
- * with the set; a transfer bounded by nothing does not.
+ * Every other test in this file asserts the answer, which stays right even when a record page
+ * transfers every matching key on every render. This counts the rows the database actually hands
+ * back, at two different set sizes: a transfer bounded by the set grows with the set, and a
+ * bounded one does not.
  *
  * @return list<int> one row count per query the closure ran
  */
@@ -627,7 +615,7 @@ it('transfers a bounded number of rows however large the matching set is', funct
     // come from having measured nothing.
     expect($small)->not->toBeEmpty()->and($large)->not->toBeEmpty();
 
-    // The measurement. Under the transfer this replaced these were 5 and 30.
+    // The measurement. A transfer bounded by the set would read 5 and 30.
     expect(max($small))->toBe(1)
         ->and(max($large))->toBe(1);
 });
@@ -635,9 +623,8 @@ it('transfers a bounded number of rows however large the matching set is', funct
 it('still answers the same neighbours, position and total through the bounded path', function (): void {
     navProjects();
 
-    // The answer is the other half of the claim: a bounded transfer that got the
-    // neighbour wrong would pass the measurement above and be worse than what it
-    // replaced. Alpha, Beta, Delta, Epsilon, Gamma is the name order.
+    // The answer is the other half of the claim: a bounded transfer that got the neighbour wrong
+    // would pass the measurement above. Alpha, Beta, Delta, Epsilon, Gamma is the name order.
     expect(navTable()->recordNeighbours(navRequest(), navKeyOf('Delta')))->toBe([
         'previous' => navKeyOf('Beta'),
         'next' => navKeyOf('Epsilon'),

@@ -20,14 +20,12 @@ use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 
-// ADR-0060, the field tuner breadth: the seven `partial` rows the depth election
-// clustered onto the ADR-0049 shared-concern seam.
+// The field tuner breadth, on the shared-concern seam.
 
 // ---------------------------------------------------------------------------
-// The shared placement (D2), enforced reflectively rather than by a hand-kept
-// list, following tests/TextColumnEntryParityTest.php. A tuner added to one
-// consumer and not the others fails here without anyone remembering to extend a
-// fixture, which is the whole reason the concern exists.
+// The shared placement, enforced reflectively rather than by a hand-kept list, as in
+// tests/TextColumnEntryParityTest.php. A tuner added to one consumer and not the others fails here
+// without anyone extending a fixture.
 // ---------------------------------------------------------------------------
 
 /** Every class v5 gives the capability to, so the two sets are compared rather than asserted separately. */
@@ -154,9 +152,8 @@ it('refuses an input type or inputmode the renderer has never drawn', function (
 });
 
 // ---------------------------------------------------------------------------
-// D3: no tuner may make a form reactive. A closure here resolves at
-// serialization (ADR-0017), and none of them is handed form state, so adding a
-// prefix icon can never start a static form advertising a reactive endpoint.
+// No tuner may make a form reactive. A closure here resolves at serialization, and none is handed
+// form state, so adding a prefix icon can never make a static form advertise a reactive endpoint.
 // ---------------------------------------------------------------------------
 
 it('never marks a form reactive through a tuner closure', function () {
@@ -168,10 +165,8 @@ it('never marks a form reactive through a tuner closure', function () {
         KeyValue::make('limits')->editableKeys(fn (): bool => false),
     ]);
 
-    // needsReactiveEvaluation() is the FORM-level entry point; needsReactivity()
-    // on the form asks only about the form's own props and would pass here
-    // vacuously, which is how the first cut of this test went green while
-    // asserting nothing.
+    // needsReactiveEvaluation() is the form-level entry point; needsReactivity() on the form asks
+    // only about its own props and would pass here vacuously.
     expect($form->needsReactiveEvaluation())->toBeFalse();
 
     // The positive control: the marker still fires for something that really is
@@ -207,11 +202,10 @@ it('serializes the same toggle appearance vocabulary on the field and the column
 });
 
 /**
- * The input-sugar four (ninth election verdict 3, 2026-09-08). Each is one
- * inputType() call plus the rule v5 pairs with it, riding ADR-0073's
- * composition so the FormRequest keeps sole enforcement authority. numeric() is
- * excluded BY NAME: v5's installs a NumberStateCast that changes the submitted
- * value's PHP type and Oriel has no field-level state-cast mechanism.
+ * The input-sugar four. Each is one inputType() call plus the rule v5 pairs with it, riding the
+ * rule composition so the FormRequest keeps sole enforcement authority. numeric() is excluded by
+ * name: v5's installs a NumberStateCast that changes the submitted value's PHP type, and Oriel has
+ * no field-level state-cast mechanism.
  */
 describe('the input-sugar four', function () {
     it('writes v5\'s type attribute and v5\'s paired rule for each', function () {
@@ -285,7 +279,7 @@ describe('the input-sugar four', function () {
     });
 });
 
-// ---- ADR-0088: the calendar tuners ----
+// ---- the calendar tuners ----
 
 it('puts every calendar tuner on the wire, from both fields that carry the trait', function (string $class) {
     $props = $class::make('when')
@@ -304,16 +298,14 @@ it('puts every calendar tuner on the wire, from both fields that carry the trait
 })->with([DatePicker::class, DateTimePicker::class]);
 
 it('leaves TimePicker without them, because v5 draws it no calendar to tune', function () {
-    // v5's TimePicker overrides hasDate() to false (TimePicker.php, v5.8.2
-    // 7f52d19) and the calendar grid is gated on it (DateTimePicker.php:245),
-    // so scoring Oriel against those setters would score it against a v5
-    // control that does nothing. Oriel's TimePicker does not use the trait.
+    // v5's TimePicker overrides hasDate() to false and gates the calendar grid on it
+    // (DateTimePicker.php:245), so these setters would be a v5 control that does nothing. Oriel's
+    // TimePicker does not use the trait.
     expect(method_exists(TimePicker::class, 'firstDayOfWeek'))->toBeFalse()
         ->and(method_exists(TimePicker::class, 'disabledDates'))->toBeFalse()
-        // Positive control: its OWN tuners are there, so this is measuring the
-        // trait boundary rather than a misspelled method name. It carries
-        // HasTimeTuners and not HasDateTuners, which is why displayFormat()
-        // would have been a WRONG control here — that one is on the date trait.
+        // Positive control: its own tuners are there, so this measures the trait boundary rather
+        // than a misspelled method. It carries HasTimeTuners and not HasDateTuners, which is why
+        // displayFormat(), on the date trait, would be the wrong control here.
         ->and(method_exists(TimePicker::class, 'minutesStep'))->toBeTrue()
         ->and(method_exists(DatePicker::class, 'firstDayOfWeek'))->toBeTrue();
 });
@@ -362,7 +354,7 @@ it('resolves a closure tuner, like every other authoring value', function () {
         ->and($props['locale'])->toBe('fr-FR');
 });
 
-// ---- ADR-0089: the TagsInput breadth ----
+// ---- the TagsInput breadth ----
 
 it('puts every new tags member on the wire', function () {
     $props = TagsInput::make('skills')
@@ -395,8 +387,8 @@ it('minimises the two members that have a default, and keeps the rest absent', f
 
 it('emits color whenever it is set, because no value of it means "what Oriel draws when absent"', function () {
     // Oriel's chips default to `secondary` and v5's to `primary`
-    // (forms/src/Components/TagsInput.php:229, v5.8.2 7f52d19). Minimising
-    // either name away would make that name inert for an author who writes it.
+    // (forms/src/Components/TagsInput.php:229), so minimising either name away would make it inert
+    // for an author who writes it.
     expect(TagsInput::make('skills')->color('primary')->toNode()['props']['color'])->toBe('primary')
         ->and(TagsInput::make('skills')->color('secondary')->toNode()['props']['color'])->toBe('secondary');
 });
@@ -414,9 +406,8 @@ it('resolves closure members like every other authoring value', function () {
 });
 
 it('still has no separator(), which is refused rather than unbuilt', function () {
-    // It dehydrates the array into one delimited string and ADR-0005 gives
-    // Oriel no save-time shaping step to do that in. Positive control: the
-    // sibling that DID ship is found by the same check.
+    // It dehydrates the array into one delimited string, and Oriel has no save-time shaping step
+    // to do that in. Positive control: the sibling that did ship is found by the same check.
     expect(method_exists(TagsInput::class, 'separator'))->toBeFalse()
         ->and(method_exists(TagsInput::class, 'splitKeys'))->toBeTrue();
 });

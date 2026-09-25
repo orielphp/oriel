@@ -22,10 +22,9 @@ use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Filters\TernaryFilter;
 
 /**
- * The ADR-0030 filters-breadth doctrine on a real in-memory sqlite model, the
- * TableResolutionTest pattern: each type's application, the per-type value
- * vocabulary (D2), the registration guards, defaults with the explicit-clear
- * dialect, and the render == resolution property.
+ * The filters-breadth doctrine on a real in-memory sqlite model, the TableResolutionTest pattern:
+ * each type's application, the per-type value vocabulary, the registration guards, defaults with
+ * the explicit-clear dialect, and the render == resolution property.
  */
 class BreadthTeam extends Model
 {
@@ -99,7 +98,7 @@ function breadthNames(Table $table, string $query): array
     return $builder->orderBy('id')->pluck('name')->all();
 }
 
-// D4: multiple()
+// multiple()
 
 it('applies a multiple select as whereIn over the comma convention', function () {
     $table = breadthTable([SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member', 'editor' => 'Editor'])->multiple()]);
@@ -130,7 +129,7 @@ it('serializes the multiple wire shape with the applied value list', function ()
         ->toHaveKey('value', ['values' => ['admin', 'member']]);
 });
 
-// D3: ternary
+// Ternary
 
 it('applies a ternary on a boolean column through both verdicts', function () {
     $table = fn () => breadthTable([TernaryFilter::make('active')]);
@@ -199,7 +198,7 @@ it('routes custom queries through the three branches with the v5 injections', fu
         ]);
 });
 
-// D1: the base filter
+// The base filter
 
 it('applies a base filter query closure only on the literal activation token', function () {
     $filter = fn () => Filter::make('verified_only')
@@ -233,11 +232,8 @@ it('rejects a base filter without a query closure', function () {
 })->throws(InvalidArgumentException::class, 'requires a query() closure');
 
 it('allows a comma option value on a multiple select now that the URL rides a real bracketed array', function () {
-    // ADR-0051 D4a retired the comma-joined `values` convention in favour of a
-    // real bracketed array, so the guard that rejected a comma inside an
-    // option value (reserved punctuation under the old convention) is gone
-    // with it: a comma is an ordinary character in an option value now, on a
-    // multiple select exactly as it already was on a single one below.
+    // Values travel as a real bracketed array, so a comma is an ordinary character in an option
+    // value, on a multiple select exactly as on a single one below.
     expect(breadthTable([SelectFilter::make('tags')->options(['a,b' => 'A and B'])->multiple()]))->toBeInstanceOf(Table::class);
 });
 
@@ -253,7 +249,7 @@ it('rejects an empty relationship name', function () {
     SelectFilter::make('team')->relationship('', 'name');
 })->throws(InvalidArgumentException::class, 'non-empty relationship name');
 
-// D4: relationship
+// Relationship
 
 it('resolves relationship options at serialization and applies as whereHas', function () {
     $request = Request::create('/users?filter[team][value]=1');
@@ -300,8 +296,7 @@ it('rejects an unknown relationship name at resolution', function () {
     breadthNames(breadthTable([SelectFilter::make('squad')->relationship('squad', 'name')]), '');
 })->throws(InvalidArgumentException::class, 'unknown relationship');
 
-// ADR-0061 V5: the filter's preload(), which is v5's own lever and v5's own
-// default. BREAKING against ADR-0030 D4's preload-by-construction.
+// The filter's preload(), which is v5's own lever and v5's own default.
 
 describe('the filter preload port (ADR-0061 V5)', function () {
     it('keeps a non-searchable relationship filter eager, because it renders its whole list', function () {
@@ -316,7 +311,7 @@ describe('the filter preload port (ADR-0061 V5)', function () {
             SelectFilter::make('team')->relationship('team', 'name')->searchable()->optionsUrl('/teams'),
         ])->toNode()['props']['filters'][0];
 
-        // The BREAKING half: no options ride the node any more.
+        // No options ride the node.
         expect($wire['options'])->toBe([])
             ->and($wire['lazyOptions'])->toBeTrue()
             ->and($wire['searchable'])->toBeTrue()
@@ -349,9 +344,8 @@ describe('the filter preload port (ADR-0061 V5)', function () {
             SelectFilter::make('team')->relationship('team', 'name')->searchable()->optionsUrl('/teams'),
         ]);
 
-        // The value applies even though no options rode the node: a lazy filter's
-        // declared list is incomplete by design, which is the ADR-0031 D7 posture
-        // an optionsUrl filter already had.
+        // The value applies even though no options rode the node: a lazy filter's declared list is
+        // incomplete by design, as an optionsUrl filter's is.
         expect(breadthNames($table(), 'filter[team][value]=1'))->toBe(['Ada', 'Adele'])
             // And an unknown key still matches nothing, through whereHas.
             ->and(breadthNames($table(), 'filter[team][value]=999'))->toBe([]);
@@ -384,9 +378,8 @@ describe('the filter preload port (ADR-0061 V5)', function () {
     });
 
     it('keeps the membership whitelist on a PRELOADED filter, even once a route rides beside it', function () {
-        // The defect this pins: V5 injects an options route into every searchable
-        // relationship filter, and the whitelist gate used to be "has no url", so
-        // a preloaded filter would have silently started accepting any key.
+        // Every searchable relationship filter gets an options route, so the whitelist gate must
+        // not be "has no url", or a preloaded filter would silently accept any key.
         $eager = fn () => breadthTable([
             SelectFilter::make('team')->relationship('team', 'name')->searchable()->optionsUrl('/teams')->preload(),
         ]);
@@ -397,9 +390,9 @@ describe('the filter preload port (ADR-0061 V5)', function () {
     });
 
     it('sends the applied values own pair, so a lazy filter can still be named', function () {
-        // The defect the browser layer found: with no options on the wire, the
-        // active-filter chip read the raw key ("Team: 1") where it had read
-        // "Team: Platform". This is the field's ADR-0031 D5 guarantee, on a filter.
+        // With no options on the wire, the active-filter chip must still read the label ("Team:
+        // Platform"), not the raw key ("Team: 1"). The field's selectedOptions guarantee, on a
+        // filter.
         app()->instance('request', Request::create('/users?filter[team][value]=1'));
 
         $wire = breadthTable([
@@ -441,7 +434,7 @@ describe('the filter preload port (ADR-0061 V5)', function () {
     });
 });
 
-// D4: default() and the explicit-clear dialect
+// default() and the explicit-clear dialect
 
 it('applies a select default when the parameter is absent', function () {
     $table = breadthTable([SelectFilter::make('role')->options(['admin' => 'Admin', 'member' => 'Member'])->default('member')]);
@@ -488,7 +481,7 @@ it('applies a multiple default list', function () {
     expect(breadthNames($table, ''))->toBe(['Ada', 'Adele']);
 });
 
-// D5: deferFilters wire
+// The deferFilters wire
 
 it('omits liveFilters by default and emits it under deferFilters(false)', function () {
     $request = Request::create('/users');
@@ -503,7 +496,7 @@ it('omits liveFilters by default and emits it under deferFilters(false)', functi
         ->and($live['props']['translations'])->not->toHaveKey('filtersApply');
 });
 
-// D7: the in-memory path
+// The in-memory path
 
 it('matches multiple and ternary filters in memory on the array path', function () {
     $table = Table::make('static')
@@ -531,7 +524,7 @@ it('throws loudly when an array table resolves a closure-backed filter in memory
         ->matchingKeys(Request::create('/static'));
 })->throws(InvalidArgumentException::class, 'cannot resolve in memory');
 
-// ADR-0022: render == resolution
+// Render == resolution
 
 it('keeps the serialized active set and the resolved set in agreement', function () {
     $request = Request::create('/users?filter[role][values][]=admin&filter[role][values][]=superuser&filter[active][value]=1&filter[bogus]=x');
@@ -551,16 +544,11 @@ it('keeps the serialized active set and the resolved set in agreement', function
 });
 
 /**
- * ADR-0094, family (a) of the filter chrome row: the trigger's label and icon,
- * the Apply word, the clear-all word, and the indicator suppression. Four
- * members, and the fifth v5 declares — `filtersResetActionPosition()` — is
- * deliberately NOT here: Oriel draws the reset only at v5's Footer while v5
- * defaults to Header, so porting it is a default decision rather than a setter,
- * and it is filed rather than guessed.
+ * The filter chrome: the trigger's label and icon, the Apply word, the clear-all word, and the
+ * indicator suppression.
  *
- * Every assertion below is paired with the byte-identity control, because the
- * whole claim of a chrome bundle is that a table which asked for nothing is
- * unchanged.
+ * Every assertion below is paired with the byte-identity control, because the whole claim of a
+ * chrome bundle is that a table which asked for nothing is unchanged.
  */
 describe('the filters chrome (ADR-0094)', function (): void {
     function filterChromeTable(): Table
@@ -650,7 +638,7 @@ describe('the filters chrome (ADR-0094)', function (): void {
             ->and(filterChromeTable()->hiddenFilterIndicators(fn (): bool => true)->toNode()['props']['hiddenFilterIndicators'])->toBeTrue();
     });
 
-    // ADR-0097: Header is v5's default and so rides nowhere; only Footer does.
+    // Header is v5's default and so rides nowhere; only Footer does.
     it('carries the reset position only when it moved to the footer', function () {
         app()->instance('request', Request::create('/users'));
 
@@ -688,9 +676,9 @@ describe('the filters chrome (ADR-0094)', function (): void {
 });
 
 /*
- * ADR-0097 D2: the server writes every chip, from the applied value, in v5's
- * shape. Each assertion that a chip appears sits beside the request where it
- * does not, because "no indicators key" is also what a broken emitter produces.
+ * The server writes every chip, from the applied value, in v5's shape. Each assertion that a chip
+ * appears sits beside the request where it does not, because "no indicators key" is also what a
+ * broken emitter produces.
  */
 describe('server-authored indicators (ADR-0097)', function (): void {
     function indicatorsOf(Table $table, string $query, string $name): ?array
@@ -794,9 +782,8 @@ describe('server-authored indicators (ADR-0097)', function (): void {
             ->toBe([['label' => 'From', 'removeField' => 'from']]);
     });
 
-    // The 2026-09-23 review: a compound field's schema names include its
-    // children ('terms.0.word'), which the filter's state never keys by, so a
-    // chip naming one removed nothing when clicked.
+    // A compound field's schema names include its children ('terms.0.word'), which the filter's
+    // state never keys by, so a chip naming one would remove nothing when clicked.
     it('refuses a removeField() naming a compound field\'s child, and accepts the field itself', function () {
         $filter = fn (string $field) => Filter::make('tags')
             ->schema([Repeater::make('terms')->schema([TextInput::make('word')])])

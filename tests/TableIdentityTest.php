@@ -14,12 +14,11 @@ use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * Table identity and query string namespacing (ADR-0037 T1).
+ * Table identity and query string namespacing.
  *
- * A real model on in-memory sqlite, because the claim under test is that two
- * tables resolving against ONE request produce two independent result sets. A
- * crafted array source never consults the request at all (ADR-0011 D2), so it
- * could not prove the thing that matters.
+ * A real model on in-memory sqlite, because the claim under test is that two tables resolving
+ * against one request produce two independent result sets. A crafted array source never consults
+ * the request at all, so it could not prove the thing that matters.
  */
 class IdentityTask extends Model
 {
@@ -81,9 +80,8 @@ function appliedStatus(array $props): mixed
     return $props['filters'][0]['value'] ?? null;
 }
 
-// THE ADDITIVITY PROOF. A table that never asks for an identity must read the
-// bare spatie keys exactly as it did before ADR-0037, so every table shipped
-// before this change is untouched. This is the control for every test below.
+// The additivity proof. A table that never asks for an identity reads the bare spatie keys. This
+// is the control for every test below.
 
 it('reads bare parameters when no identity is declared', function () {
     $props = identityProps(
@@ -183,8 +181,8 @@ it('paginates two namespaced tables independently', function () {
         ->and($right['pagination']['page'])->toBe(1);
 });
 
-// ADR-0022: the mode=all ride-along must resolve against the table's OWN
-// namespace, or a nested bulk action would act on the parent's filter.
+// The mode=all ride-along must resolve against the table's own namespace, or a nested bulk action
+// would act on the parent's filter.
 
 it('resolves filteredQuery and matchingKeys from the table own namespace', function () {
     $request = Request::create('/p?filter[status][value]=open&tasks[filter][status][value]=done');
@@ -195,8 +193,7 @@ it('resolves filteredQuery and matchingKeys from the table own namespace', funct
 });
 
 it('ignores a foreign namespace in the ride-along', function () {
-    // The ADR-0022 D5 boundary, extended: an undeclared namespace on the URL is
-    // as inert as an undeclared filter key.
+    // An undeclared namespace on the URL is as inert as an undeclared filter key.
     $request = Request::create('/p?other[filter][status][value]=done');
 
     expect(identityTable('tasks')->matchingKeys($request))->toBe(['1', '2', '3', '4', '5']);
@@ -227,8 +224,8 @@ it('restores the bare keys when the identity is set back to null', function () {
 });
 
 it('keeps the whitelist under a namespace', function () {
-    // ADR-0011 D3 is not weakened by namespacing: a non-sortable column is
-    // still refused, it is just refused from under the identity.
+    // Namespacing does not weaken the sort whitelist: a non-sortable column is still refused, from
+    // under the identity.
     $props = identityProps(
         identityTable('tasks'),
         Request::create('/p?tasks[sort]=status&tasks[filter][status][value]=hacker'),
@@ -238,12 +235,9 @@ it('keeps the whitelist under a namespace', function () {
         ->and(appliedStatus($props))->toBeNull();
 });
 
-// THE COLLISION GUARD (ADR-0037 amendment, 2026-07-26). ADR-0037 recorded this
-// as unguardable because "the server never sees a page as a unit"; that is
-// wrong for every table that reaches a browser, because a Page assembles
-// content() into ONE Envelope and Envelope::toArray() walks the whole tree. Two
-// identity-less tables in one envelope silently share every query string key,
-// so paging one pages the other.
+// The collision guard. A Page assembles content() into one Envelope and Envelope::toArray() walks
+// the whole tree, so the server can see a page as a unit. Two identity-less tables in one envelope
+// silently share every query string key, so paging one pages the other.
 
 function collidingTable(string $id, ?string $identifier = null): Table
 {
@@ -276,8 +270,8 @@ it('finds a colliding table at any depth, and names every one of them', function
 });
 
 it('allows one identity-less table beside an identified one', function () {
-    // The shipped ADR-0037 shape: the parent table stays bare so every existing
-    // bookmark keeps working, and the nested one is namespaced.
+    // The parent table stays bare so every existing bookmark keeps working, and the nested one is
+    // namespaced.
     $envelope = Envelope::make(Stack::make()->schema([
         collidingTable('projects'),
         collidingTable('tasks', 'tasks'),

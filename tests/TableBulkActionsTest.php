@@ -12,8 +12,8 @@ use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
 
 /**
- * Serializes a one-column records table with the given toolbar actions
- * (ADR-0019). Records-based so it needs no request.
+ * Serializes a one-column records table with the given toolbar actions. Records-based so it needs
+ * no request.
  *
  * @param  array<Action|ActionGroup>  $toolbarActions
  * @return array<string, mixed>
@@ -146,8 +146,8 @@ it('pulls the selection chrome into translations when a bulk action exists', fun
 });
 
 it('pulls the select-all-matching chrome into translations when a bulk action exists', function () {
-    // The ADR-0022 D6 cluster rides the same hasBulkAction() gate, interpolated
-    // client side with :total (the grand total).
+    // The select-all cluster rides the same hasBulkAction() gate, interpolated client side with
+    // :total (the grand total).
     $node = bulkActionsTableNode([BulkAction::make('Deactivate')->action('/users/deactivate')]);
 
     $translations = $node['props']['translations'];

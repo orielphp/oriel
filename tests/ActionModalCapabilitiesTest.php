@@ -16,9 +16,8 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Testing\SchemaAssertions;
 
 /**
- * ADR-0040 M1, M2, and M3: the presentation flag, the two dismissal flags, the
- * schema body and footer slots, the extra footer actions, and the parent-stack
- * close.
+ * The presentation flag, the two dismissal flags, the schema body and footer slots, the extra
+ * footer actions, and the parent-stack close.
  */
 function modalFormAction(): Action
 {
@@ -27,7 +26,7 @@ function modalFormAction(): Action
         ->schema([TextInput::make('name')->label('Name')]);
 }
 
-// M1: slideOver.
+// slideOver.
 
 it('flags a slide-over inside the existing modal chrome', function () {
     $modal = modalFormAction()->slideOver()->toNode()['props']['modal'];
@@ -46,7 +45,7 @@ it('refuses a slide-over on an action that opens nothing', function () {
         ->toThrow(InvalidArgumentException::class, 'slideOver()');
 });
 
-// M1: the dismissal flags. Both default true, so only false travels.
+// The dismissal flags. Both default true, so only false travels.
 
 it('emits a dismissal opt-out only when the author declares one', function () {
     $modal = (array) modalFormAction()
@@ -72,7 +71,7 @@ it('refuses a dismissal flag on an action that opens nothing', function () {
         ->toThrow(InvalidArgumentException::class, 'closeModalByClickingAway()');
 });
 
-// M1: cancelParentActions.
+// cancelParentActions.
 
 it('flags the parent-stack close', function () {
     $modal = (array) modalFormAction()->cancelParentActions()->toNode()['props']['modal'];
@@ -85,7 +84,7 @@ it('refuses the parent-stack close on an action that opens nothing', function ()
         ->toThrow(InvalidArgumentException::class, 'opens a modal');
 });
 
-// M2: modalContent and modalContentFooter.
+// modalContent and modalContentFooter.
 
 it('opens a modal on content alone, with no form and no confirmation', function () {
     $node = Action::make('View')
@@ -127,7 +126,7 @@ it('guards a bulk action modal body against shadowing a selection key', function
         ->toThrow(InvalidArgumentException::class, 'collides with the selection payload');
 });
 
-// M3: extraModalFooterActions.
+// extraModalFooterActions.
 
 it('carries extra footer actions in their own slot', function () {
     $node = modalFormAction()
@@ -175,22 +174,9 @@ it('forwards the registration scope into a footer action', function () {
 });
 
 /**
- * COMPOUND AND REACTIVE FIELDS IN A MODAL SCHEMA (the depth-coverage sweep,
- * 2026-08-17).
- *
- * The sweep's charter said every modal-action schema test uses a bare TextInput,
- * "so nothing combines a modal schema with a Repeater, a Builder or a live()
- * field". Re-verified: one third of that is now false — a Repeater IS exercised
- * in a relation-manager modal (`../oriel-playground` TasksRelationManager, pinned
- * by OrielRepeaterTest's "grows, routes an error, and persists a repeater inside a
- * relation manager modal"). The Builder and the live() field were both still
- * absent, confirmed with a command over all three repos.
- *
- * Why this composition is worth a test rather than an assumption: a modal
- * schema is a bare component LIST rather than a Form node (the scoping ADR-0048's
- * reactive-endpoint fix turned on), and ADR-0031 walks that list separately to
- * preload relationship options. So a field whose machinery lives BELOW itself
- * travels a path here that a top-level Form never takes.
+ * Compound and reactive fields in a modal schema. A modal schema is a bare component list rather
+ * than a Form node, and relationship options preload by walking that list separately, so a field
+ * whose machinery lives below itself travels a path here that a top-level Form never takes.
  */
 it('carries a Builder inside a modal schema, blocks and template intact', function () {
     $node = Action::make('Compose')
@@ -218,19 +204,11 @@ it('carries a Builder inside a modal schema, blocks and template intact', functi
 });
 
 it('refuses a state-reading conditional inside a modal schema, loudly', function () {
-    // The charter's third sub-claim was "nothing combines a modal schema with a
-    // live() field", and the answer is not a coverage gap: a modal schema is a
-    // bare component LIST rather than a Form node, so there is no reactive form
-    // for a state-reading closure to resolve against, and the ADR-0048 guard
-    // says so instead of resolving it against nothing. This is disposition (iv):
-    // the combination is illegal by design, and the guard is cited rather than
-    // a test being written around it.
-    //
-    // The `live()` that used to sit on the Select here was REMOVED 2026-08-17 by
-    // the fifth election's 0c C2: that flag is now refused in this position too,
-    // and it is refused FIRST, so leaving it here would have turned this test's
-    // subject into the other guard without the test's name changing. Rule 11's
-    // shape at the level of which guard a test is actually exercising.
+    // A live() field in a modal schema is illegal by design, not a coverage gap: a modal schema is
+    // a bare component list rather than a Form node, so there is no reactive form for a
+    // state-reading closure to resolve against, and the guard says so. The Select here carries no
+    // live() flag, because that flag is refused first in this position and would turn this test's
+    // subject into the other guard.
     expect(fn (): array => Action::make('Filter')
         ->action('/reports/run')
         ->schema([
@@ -242,16 +220,10 @@ it('refuses a state-reading conditional inside a modal schema, loudly', function
 });
 
 it('refuses live() in a modal schema, the half that used to be silent', function () {
-    // REWRITTEN 2026-08-17 by the fifth election's 0c C2. This test used to pin
-    // the opposite: `live()` alone serialized here, reaching the wire while the
-    // action node carried no reactive endpoint, and the pin existed so the
-    // silence would not be rediscovered from scratch. The maintainer elected the
-    // loud refusal over stripping the flag, so the two halves of one capability
-    // now agree — the state-reading conditional above and the bare flag here are
-    // both illegal in a container that cannot be reactive.
-    //
-    // The refusal's own coverage, including the positive controls that keep it
-    // from over-refusing, lives in tests/InertReactivityTest.php.
+    // The bare live() flag is refused too, so both halves of the capability agree: a state-reading
+    // conditional and the bare flag are both illegal in a container that cannot be reactive. The
+    // refusal's own coverage, with the positive controls that keep it from over-refusing, is in
+    // tests/InertReactivityTest.php.
     expect(fn (): array => Action::make('Filter')
         ->action('/reports/run')
         ->schema([Select::make('scope')->options(['all' => 'All'])->live()])
