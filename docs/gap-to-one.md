@@ -225,6 +225,8 @@ Import/export (the demand SPLITS — high for execution across ten the consumer 
 
 *What would move it:* nothing cheap. These are the rows where 1.0 actually costs something, and an election that wants them done should start one early rather than stack them at the end.
 
+*Rider, filed 2026-09-25:* the numeric-string cast (S, ADR-0105 F7). `"1e2"` passes `numeric` and reaches `validated()` as a string; the answer is one cast in `ComposesSchemaValidation`, shared by every numeric field, and it walks wildcard rule keys (repeater items, a range slider's two handles), which is why it is S rather than XS.
+
 
 ## The rows
 
