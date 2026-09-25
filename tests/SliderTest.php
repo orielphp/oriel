@@ -345,5 +345,8 @@ it('lets an unconstrained handle reach the far end', function (): void {
 // F6: on a non-linear track noUiSlider rounds a padding to its section's step.
 it('bounds a padded non-linear track at its ends, since the section rounds the padding', function (): void {
     expect(validator(['a' => 10], sliderRules(Slider::make('a')->step(10)->rangePadding(12)->nonLinearPoints(['50%' => 50])))->passes())->toBeTrue()
-        ->and(validator(['a' => 90], sliderRules(Slider::make('a')->step(10)->rangePadding([0, 12])->nonLinearPoints(['50%' => [50, 10]])))->passes())->toBeTrue();
+        ->and(validator(['a' => 90], sliderRules(Slider::make('a')->step(10)->rangePadding([0, 12])->nonLinearPoints(['50%' => [50, 10]])))->passes())->toBeTrue()
+        // A second section stepping by 5 lands End on 95 (measured), where the
+        // linear arithmetic, which ignores the section, would stop at 90.
+        ->and(validator(['a' => 95], sliderRules(Slider::make('a')->step(10)->rangePadding([0, 7])->nonLinearPoints(['50%' => [80, 5]])))->passes())->toBeTrue();
 });
