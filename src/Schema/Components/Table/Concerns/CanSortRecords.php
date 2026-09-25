@@ -183,7 +183,7 @@ trait CanSortRecords
     /**
      * A requested sort on a sortable() column, or null.
      *
-     * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
+     * @param  array<string, mixed>  $state  This table's slice of the query string.
      * @return array{column: string, direction: 'asc'|'desc'}|null
      */
     private function requestedSort(array $state): ?array
@@ -207,7 +207,7 @@ trait CanSortRecords
      * Only a column and a direction: the clicked column or the declared primary. An expression's
      * shape never reaches the wire.
      *
-     * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
+     * @param  array<string, mixed>  $state  This table's slice of the query string.
      * @return array{column: string, direction: 'asc'|'desc'}|null
      */
     private function resolveSort(array $state): ?array
@@ -247,7 +247,7 @@ trait CanSortRecords
      * the declared tiebreakers ("unread first, newest throughout"). Empty means no order: the base
      * query keeps its own.
      *
-     * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
+     * @param  array<string, mixed>  $state  This table's slice of the query string.
      * @return list<SortExpression>
      */
     private function resolveOrder(array $state): array

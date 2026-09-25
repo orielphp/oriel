@@ -23,8 +23,8 @@ final readonly class Envelope implements Arrayable, JsonSerializable
     public const int PROTOCOL = 1;
 
     /**
-     * @param  list<string>  $regions  The region names the surrounding page declares (ADR-0039).
-     * @param  array<string, DeferTrigger>  $deferred  Which of those the page defers, and under which trigger (ADR-0070).
+     * @param  list<string>  $regions  The region names the surrounding page declares.
+     * @param  array<string, DeferTrigger>  $deferred  Which of those the page defers, and under which trigger.
      */
     private function __construct(
         private Component $schema,

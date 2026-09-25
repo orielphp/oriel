@@ -3,13 +3,12 @@
 declare(strict_types=1);
 
 /*
- * ADR-0054. The query builder's chrome and its operator vocabulary.
+ * The query builder's chrome and its operator vocabulary.
  *
- * Every operator carries two labels, one per direction, because the inverse is
- * an option of the same select rather than a separate control. The wording is
- * Filament v5's (packages/query-builder/resources/lang/en/query-builder.php,
- * v5.7.6), including the readings that surprise: "Is minimum" inverts to "Is
- * less than", not to "Is not minimum".
+ * Every operator carries two labels, one per direction, because the inverse is an option of the
+ * same select rather than a separate control. The wording is Filament v5's
+ * (packages/query-builder/resources/lang/en/query-builder.php, v5.7.6), including the readings
+ * that surprise: "Is minimum" inverts to "Is less than", not to "Is not minimum".
  */
 
 return [
@@ -28,19 +27,17 @@ return [
     'rule' => 'Rule :position',
     'max_rules_reached' => 'This query builder allows at most :count rules.',
     /*
-     * ADR-0054 D2 (renderer session, 2026-08-08). A rule whose required setting
-     * is still blank never reaches the wire, because the boundary refuses a tree
-     * whose settings are not exactly the declared set. The reader is TOLD that,
-     * which is where Oriel departs from v5: v5 keeps such a rule in state, leaves
-     * Apply enabled, shows nothing at all, and drops the rule silently at compile
-     * time (`ruleSchemaPassesValidation()`, v5.7.6). Silence is the client-side
-     * twin of the widening the boundary exists to refuse.
+     * A rule whose required setting is still blank never reaches the wire, because the boundary
+     * refuses a tree whose settings are not exactly the declared set. The reader is told that,
+     * which is where Oriel departs from v5: v5 keeps such a rule in state, leaves Apply enabled,
+     * shows nothing at all, and drops the rule silently at compile time
+     * (`ruleSchemaPassesValidation()`, v5.7.6). Silence is the client-side twin of the widening
+     * the boundary exists to refuse.
      *
-     * Interpolated rather than pluralised, matching `tables.selected_count`
-     * (":count selected") and `resources.bulk_deleted` ("Deleted :count
-     * records"): the count is only known on the client, and no locale-aware
-     * plural engine ships there, so a `trans_choice` string would arrive as an
-     * unresolved "{1} ...|[2,*] ..." literal.
+     * Interpolated rather than pluralised, matching `tables.selected_count` (":count selected")
+     * and `resources.bulk_deleted` ("Deleted :count records"): the count is only known on the
+     * client, and no locale-aware plural engine ships there, so a `trans_choice` string would
+     * arrive as an unresolved "{1} ...|[2,*] ..." literal.
      */
     'incomplete_rules' => ':count incomplete rules are not applied.',
     'incomplete_rule' => 'Incomplete',
@@ -63,12 +60,11 @@ return [
         'equals' => ['label' => 'Equals', 'inverse_label' => 'Does not equal'],
 
         /*
-         * ADR-0054 slice 2. v5's four aggregate labels verbatim
-         * (`operators.number.aggregates.*.label`, v5.7.6), plus `any` — the
-         * mode v5 reaches by leaving its aggregate select BLANK and therefore
-         * never labels at all. Naming it is the divergence Aggregate's own
-         * docblock argues for: blank silently changes the question from "the
-         * sum satisfies this" to "at least one related row satisfies this".
+         * v5's four aggregate labels verbatim (`operators.number.aggregates.*.label`, v5.7.6),
+         * plus `any`, the mode v5 reaches by leaving its aggregate select blank and therefore
+         * never labels at all. Naming it is the divergence Aggregate's own docblock argues for:
+         * blank silently changes the question from "the sum satisfies this" to "at least one
+         * related row satisfies this".
          */
         'aggregates' => [
             'any' => 'Any one of',
@@ -80,15 +76,13 @@ return [
     ],
 
     /*
-     * ADR-0054 slice 2, the relationship family. v5's own wording
-     * (`operators.relationship.*.label.direct` / `.inverse`, v5.7.6),
-     * including the readings that surprise: "Has minimum" inverts to "Has less
-     * than", and `equals` reads simply "Has" / "Does not have".
+     * The relationship family. v5's own wording (`operators.relationship.*.label.direct` /
+     * `.inverse`, v5.7.6), including the readings that surprise: "Has minimum" inverts to "Has
+     * less than", and `equals` reads simply "Has" / "Does not have".
      *
-     * The picker carries FOUR labels rather than two because v5 words it by
-     * cardinality as well as by direction: a to-one relation reads "Is" / "Is
-     * not" and a to-many reads "Contains" / "Does not contain". One flag picks
-     * the pair here, where v5 has two that can disagree.
+     * The picker carries four labels rather than two because v5 words it by cardinality as well as
+     * by direction: a to-one relation reads "Is" / "Is not" and a to-many reads "Contains" / "Does
+     * not contain". One flag picks the pair here, where v5 has two that can disagree.
      */
     'relationship' => [
         'has_min' => ['label' => 'Has minimum', 'inverse_label' => 'Has less than'],

@@ -34,20 +34,18 @@ return [
     'key_value_reorder' => 'Reorder row',
     'key_value_duplicate' => 'Keys must be unique.',
 
-    // ADR-0060, and only TWO keys rather than four. v5's own
-    // filament-forms::components.checkbox_list block declares nothing but these
-    // two action labels, because its search chrome falls back to the SELECT's
-    // keys: getSearchPrompt() and getNoSearchResultsMessage() resolve
-    // `components.select.search_prompt` and
-    // `components.select.no_search_results_message`
-    // (`packages/forms/src/Components/Concerns/CanBeSearchable.php:89,94`). The
-    // searchable checkbox list therefore reuses `select_search_prompt` and
-    // `select_no_results` here, exactly as v5 reuses its own.
+    // Only two keys rather than four. v5's own filament-forms::components.checkbox_list block
+    // declares nothing but these two action labels, because its search chrome falls back to the
+    // select's keys: getSearchPrompt() and getNoSearchResultsMessage() resolve
+    // `components.select.search_prompt` and `components.select.no_search_results_message`
+    // (`packages/forms/src/Components/Concerns/CanBeSearchable.php:89,94`). The searchable
+    // checkbox list therefore reuses `select_search_prompt` and `select_no_results` here, exactly
+    // as v5 reuses its own.
     'checkbox_list_select_all' => 'Select all',
     'checkbox_list_deselect_all' => 'Deselect all',
 
-    // ADR-0105 D3, past v5, which names every handle of a range slider with the
-    // field's one label. Joined to that label, so a handle reads "Price, 1 of 2".
+    // Past v5, which names every handle of a range slider with the field's one label. Joined to
+    // that label, so a handle reads "Price, 1 of 2".
     'slider_handle' => ':position of :count',
 
     'builder_add' => 'Add block',
@@ -65,21 +63,20 @@ return [
     'builder_picker_label' => 'Choose a block type',
     'builder_unknown_block' => 'This block type (:type) is no longer available, and its content is kept as it was saved.',
 
-    // ADR-0067: the relationship repeater's boundary refusals. Each names what
-    // the SUBMISSION was wrong about and nothing about the relation's contents,
-    // so a prober learns no more than an author does.
+    // The relationship repeater's boundary refusals. Each names what the submission was wrong
+    // about and nothing about the relation's contents, so a prober learns no more than an author
+    // does.
     'relationship_items_missing' => 'This field needs its list of items.',
     'relationship_item_shape' => 'This item was not sent as a set of fields.',
     'relationship_item_key' => 'This item claims a record in a form the server cannot read.',
     'relationship_duplicate_claim' => 'Two items claim the same record.',
     'relationship_out_of_scope' => 'An item claims a record this list does not hold.',
 
-    // ADR-0074: the form level notice for an error the renderer can place on no
-    // field. It names the failure and says WHERE the reader should stop looking,
-    // because the messages beneath it are the server's own and they name a field
-    // that is not on the page; without that sentence a reader hunts for it. It
-    // invents no label of its own, which is the whole discipline here: the only
-    // words about the field are the ones the server already wrote.
+    // The form level notice for an error the renderer can place on no field. It names the failure
+    // and says where the reader should stop looking, because the messages beneath it are the
+    // server's own and they name a field that is not on the page; without that sentence a reader
+    // hunts for it. It invents no label of its own: the only words about the field are the ones
+    // the server already wrote.
     'orphan_errors' => 'This form could not be saved, and the problem below is not shown beside any field on this page.',
     'repeater_add' => 'Add item',
     'repeater_add_first' => 'No items yet.',
