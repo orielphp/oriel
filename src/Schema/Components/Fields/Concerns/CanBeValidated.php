@@ -288,7 +288,7 @@ trait CanBeValidated
      * do not carry, so this is a recorded divergence rather than a port. An item
      * owner overrides this with `array` and its item bounds.
      *
-     * @return list<string>
+     * @return list<mixed>
      */
     protected function derivedShapeRules(): array
     {
