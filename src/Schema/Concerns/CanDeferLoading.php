@@ -9,13 +9,10 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Enums\DeferTrigger;
 
 /**
- * v5's `deferLoading()`, on a table (`Table::deferLoading()`) and on the display
- * containers that hold a child schema (`Schema::deferLoading()`, new in v5.8.0).
- * ADR-0099 records the contract.
- *
- * The setter only declares the wish. Whether THIS request withholds is the
- * page's decision, made by `Page`'s request-aware pass, because it depends on
- * what kind of request it is and on which keys the renderer says it has loaded.
+ * v5's `deferLoading()`, on a table and on the display containers that hold a child schema
+ * (`Schema::deferLoading()`). The setter only declares the wish: whether this request withholds is
+ * `Page`'s decision, since it depends on the kind of request and on which keys the renderer says
+ * it has loaded.
  */
 trait CanDeferLoading
 {
@@ -71,7 +68,6 @@ trait CanDeferLoading
         return $this;
     }
 
-    /** Sends this node's content after all on this response (ADR-0103). */
     public function release(): static
     {
         $this->isWithheld = false;
@@ -85,8 +81,8 @@ trait CanDeferLoading
     }
 
     /**
-     * A container waits for the viewport, as v5.8.0's schema deferral does
-     * (ADR-0099 D2a). A table overrides this with `Load`.
+     * A container waits for the viewport, as v5's schema deferral does. A table overrides this
+     * with `Load`.
      */
     protected function deferredLoadingTrigger(): DeferTrigger
     {

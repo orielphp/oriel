@@ -17,9 +17,8 @@ use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
 
 /**
- * The container primitive (ADR-0028): a bordered surface with an optional
- * heading, description, column grid, and client-only collapse, mirroring the
- * verified Filament v5 Section. Supersedes the retired Card node.
+ * v5's Section: a bordered surface with an optional heading, description, column grid and
+ * client-only collapse.
  */
 final class Section extends Component implements CanEntangleWithSingularRelationships, DefersLoading
 {
@@ -55,15 +54,8 @@ final class Section extends Component implements CanEntangleWithSingularRelation
     }
 
     /**
-     * Remember the open or closed state across visits (ADR-0032 P1), the v5
-     * name. Implies collapsible for the same reason collapsed() does: there is
-     * nothing to persist about a section that cannot close.
-     *
-     * Storage is the browser's localStorage, which is where Filament v5 puts it
-     * too (an Alpine $persist keyed `section-{id}-isCollapsed`), so this is one
-     * of the few persistence surfaces with no divergence to record. Identity is
-     * the node key, falling back to the heading, hashed with the page path
-     * renderer-side; the wire carries only the flag.
+     * Implies collapsible. Stored in localStorage, as v5 does; identity is the node key, else the
+     * heading, hashed with the page path in the renderer.
      */
     public function persistCollapsed(bool|Closure $condition = true): static
     {
@@ -74,36 +66,20 @@ final class Section extends Component implements CanEntangleWithSingularRelation
         return $this->collapsible()->propUnlessResolved('persistCollapsed', $condition, false);
     }
 
-    /**
-     * A muted surface instead of the ordinary one (ADR-0086), for a section
-     * that supports the one beside it rather than standing on its own.
-     */
     public function secondary(bool|Closure $condition = true): static
     {
         return $this->propUnlessResolved('secondary', $condition, false);
     }
 
-    /**
-     * Rules between the section's children instead of gaps (ADR-0086). The
-     * renderer moves the padding from the content region onto each child, which
-     * is what makes a divider run the full width, so this is a layout change
-     * rather than a border.
-     */
+    /** The renderer moves the padding onto each child so a divider spans the full width. */
     public function divided(bool|Closure $condition = true): static
     {
         return $this->propUnlessResolved('divided', $condition, false);
     }
 
     /**
-     * A region at the end of the header row, beside the heading (ADR-0086).
-     *
-     * `headerActions()` IS THIS SAME REGION UNDER v5'S OTHER NAME, and that is
-     * v5's own factoring rather than a shortcut: its `Section::setUp()` calls
-     * `$this->afterHeader(fn (Section $component): array =>
-     * $component->getHeaderActions())`, so header actions are the DEFAULT
-     * content of the after-header slot and setting `afterHeader()` replaces
-     * them. Oriel writes one slot from both setters, which reproduces that
-     * precedence exactly: whichever call comes last wins.
+     * headerActions() writes this same slot, as in v5 (whose header actions are the after-header
+     * default); the last call wins.
      *
      * @param  array<Component>  $components
      */
@@ -113,7 +89,7 @@ final class Section extends Component implements CanEntangleWithSingularRelation
     }
 
     /**
-     * Actions beside the heading. v5's other name for afterHeader(); see there.
+     * v5's other name for afterHeader().
      *
      * @param  array<Component>  $components
      */
@@ -123,25 +99,10 @@ final class Section extends Component implements CanEntangleWithSingularRelation
     }
 
     /**
-     * A footer region below the section's content (ADR-0032 P3), typically
-     * actions. A named region rather than a string prop because its content is
-     * components; it rides the ADR-0002 slots map, so an empty array serializes
-     * to nothing at all.
-     *
-     * THIS IS ALSO v5'S `footerActions()`, which is why no such method exists.
-     * v5 keeps two setters because its footer takes a Schema and its footer
-     * actions take Actions, and its own `setUp()` resolves the second into the
-     * first through `Schema::start()`/`end()`/`center()`/`between()` per
-     * `footerActionsAlignment()`. In Oriel an Action IS a Component
-     * (`Action.php` extends `Component`) and alignment is `Flex::align()`, so
-     * `footer([Flex::make([$action->grow(false)])->align('end')])` is the whole
-     * of `footerActions($action)` plus `footerActionsAlignment(Alignment::End)`
-     * with no second setter and no fifth alignment vocabulary.
-     *
-     * The `grow(false)` is not decoration. A flex item grows by default
-     * (ADR-0032 F1), so a lone action fills the row and there is no free space
-     * for `align()` to distribute — the alignment silently does nothing. This
-     * was found by looking at the page rather than by reading the builders.
+     * Also v5's footerActions(): an Action is a Component, so
+     * `footer([Flex::make([$action->grow(false)])->align('end')])` covers footerActions() plus its
+     * alignment. The `grow(false)` matters: a flex item grows by default, leaving no space to
+     * align in.
      *
      * @param  array<Component>  $components
      */
@@ -151,10 +112,8 @@ final class Section extends Component implements CanEntangleWithSingularRelation
     }
 
     /**
-     * An aside region beside the section's content (ADR-0032 P3). The renderer
-     * lays content and aside out as a two-column split from the md breakpoint
-     * up and stacks below it; the section's own columns() grid still governs the
-     * content region alone, so the two never fight over the same axis.
+     * Two columns from md up, stacked below; the section's columns() still governs the content
+     * region alone.
      *
      * @param  array<Component>  $components
      */

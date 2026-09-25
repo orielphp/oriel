@@ -20,50 +20,23 @@ use Oriel\Oriel\Schema\Support\ReactiveContext;
 use WeakReference;
 
 /**
- * The rules, attributes and messages a form DERIVES from its schema, under
- * Filament v5's names (`Filament\Schemas\Concerns\CanBeValidated`), for the
- * application's FormRequest to compose (ADR-0073).
+ * The rules, attributes and messages a form derives from its schema, under v5's names, for the
+ * application's FormRequest to compose (ComposesSchemaValidation is the request half). The request
+ * spreads them under its own, so its keys win.
  *
- * THE FORMREQUEST IS THE AUTHORITY, UNCHANGED (ADR-0005). This trait validates
- * nothing. It hands the request three maps the request spreads UNDER its own, so
- * a key the request declares itself replaces the derived one, and where the two
- * disagree the request wins. `Oriel\Oriel\Http\Concerns\ComposesSchemaValidation`
- * is the request-side half of that contract.
+ * Visibility is judged by the server from the values the validator will validate, through the same
+ * FormState/Get machinery as a reactive round trip, never from the browser's claim. A hidden field
+ * derives `exclude`, so a 422 never lands on a field with nothing on screen. A disabled or
+ * dehydrated(false) field's posted value is replaced by its literal default before any condition
+ * reads it.
  *
- * EACH TAKES THE REQUEST because the posted values are what the walk evaluates
- * visibility against. A field a condition has hidden derives `exclude`, so its
- * key is dropped from the validated data and none of its rules run, which is what
- * keeps `docs/05-forms/07-validation.md`'s contract ("a form may never hide a
- * validation failure") when `required()` is a rule: a 422 can never land on a
- * field with nothing on screen to draw it. The verdict is the SERVER'S, computed
- * from the values the validator itself will validate (`FormRequest::validationData()`
- * when the request overrides it, the body otherwise) through the same
- * `FormState`/`Get` machinery a reactive round trip uses (ADR-0048 D1), never from
- * any claim the browser makes about what was visible. That is ADR-0048 D2's
- * invariant, and it is what survives that record's amendment. v5 does the same
- * thing one layer down: its schema-level `getValidationRules()` skips a hidden
- * component outright.
+ * Item fields compile per row under the owner's wildcard key (`lines.*`) through Laravel's
+ * CompilableRules seam, so a per-row condition is answered per row and failures report at
+ * `lines.2.hours`. Rows past maxItems() compile to nothing; the owner's `max:` reports them. v5
+ * keys items by uuid; the wire here keys them by index.
  *
- * A value the form does not let the reader WRITE is not let to DECIDE either: a
- * disabled or `dehydrated(false)` field's posted value is replaced by the field's
- * own literal default before any condition reads it, the same trust line ADR-0068
- * draws for what a save may persist.
- *
- * ITEM FIELDS ARE COMPILED PER ROW under the owner's WILDCARD key (`lines.*`)
- * through Laravel's own `CompilableRules` seam (`ItemRules`, the linear form of
- * `Rule::forEach`), so the author-facing key is the one a FormRequest can name and
- * override at authoring time, while the validator expands it against the submitted
- * rows and reports each failure under the row's concrete key (`lines.2.hours`). A
- * per-row condition (`visible(fn (Get $get) => $get('kind') === 'hours')`) is
- * therefore answered per row, which one wildcard rule could never express. Rows
- * beyond a declared `maxItems()` compile to nothing and the owner's own `max:`
- * reports them. v5 registers one child schema per item and reaches the same
- * concrete keys; the divergence, recorded in ADR-0073, is that v5 keys items by
- * UUID where Oriel's wire keys them by index (ADR-0043).
- *
- * THE FORM IS CONSUMED. Pushing the posted body as state writes it into the
- * fields' defaults, so a form that has answered a validation call refuses to
- * serialize afterwards rather than paint a reader's values as the author's.
+ * A form that answered a validation call refuses to serialize afterwards, since its defaults now
+ * hold the reader's values.
  */
 trait CanBeValidated
 {
@@ -103,8 +76,7 @@ trait CanBeValidated
     }
 
     /**
-     * Keyed `{name}.{rule}` for Laravel, `{name}.*.{rule}` for an item field, which
-     * the validator resolves back from the row's concrete key.
+     * `{name}.{rule}`, or `{name}.*.{rule}` for an item field.
      *
      * @return array<string, string>
      */
@@ -115,20 +87,15 @@ trait CanBeValidated
         return $this->validationMeta()['messages'];
     }
 
-    /** Whether a validation call has pushed a request's body into this form. */
     public function isConsumedByValidation(): bool
     {
         return $this->consumedByValidation;
     }
 
     /**
-     * Seeds and pushes the request's data as the form's state, once per request
-     * OBJECT (held weakly, so a recycled object id cannot answer a later request
-     * with an earlier one's body), so every condition, `required()` Closure and
-     * rule resolver below reads the values the validator will validate. This is
-     * prepareReactiveContext()'s body without its gate: a form needs no
-     * `reactive()` endpoint to be VALIDATED against its own state, because
-     * validation is not serialization and nothing here reaches the wire.
+     * Once per request object (held weakly, so a recycled id cannot answer with another request's
+     * body), so every condition and rule resolver reads what the validator will validate. No
+     * reactive() endpoint is needed: nothing here reaches the wire.
      */
     private function prepareValidationState(Request $request): void
     {
@@ -145,9 +112,7 @@ trait CanBeValidated
 
         $data = $request instanceof FormRequest ? $request->validationData() : $request->all();
 
-        // Read BEFORE the push: pushState() fills the posted values into the
-        // fields' defaults, so a default read afterwards would be the very value
-        // the trust line below exists to replace.
+        // Read before pushState(), which fills the posted values into the defaults.
         $defaults = $this->literalDefaults();
 
         $this->pushState(FormState::make($data));
@@ -164,20 +129,14 @@ trait CanBeValidated
 
         $this->applyReactiveContext(ReactiveContext::make(FormState::make($data), $this->operation, fn (string $path): ?Field => $this->fieldAt($path)));
 
-        // The row clones built for the scan above carry the UNSANITISED context
-        // (a clone copies its template's context at clone time and is not in the
-        // tree the push above walks), so they are rebuilt from the re-contexted
-        // template when the compile asks for them.
+        // Row clones copy their template's context at clone time, so they are rebuilt from the
+        // re-contexted template.
         $this->validationRows = [];
     }
 
     /**
-     * The fields whose values a submit of THIS form carries: every Field reached
-     * through the containers' children and slots, with a Field itself a leaf. A
-     * Field's own slots are detached schemas (a select's `createOptionForm()` and
-     * `editOptionForm()` post to the option route, never with this form), so they
-     * are not walked, which is also why the reactive seed walk, which does descend
-     * into them, is the wrong walk for anything that speaks about this form's body.
+     * The fields a submit of this form carries. A field's own slots (option forms) post elsewhere
+     * and are not walked.
      *
      * @param  list<Component>  $components
      * @return list<Field>
@@ -202,10 +161,8 @@ trait CanBeValidated
     }
 
     /**
-     * Every field's literal default, keyed by name, and every item field's by its
-     * WILDCARD path (`lines.*.kind`), read off the unbound template before any
-     * posted value is filled in. A Closure default contributes null, as it does
-     * to the reactive seed.
+     * Keyed by name, and item fields by wildcard path (`lines.*.kind`), read before any posted
+     * value is filled in. A closure default contributes null.
      *
      * @return array<string, mixed>
      */
@@ -239,9 +196,8 @@ trait CanBeValidated
     }
 
     /**
-     * The posted paths whose values the form does not let the reader write, each
-     * with the literal default that replaces it: a disabled field, a
-     * `dehydrated(false)` field, and the same two inside every submitted row.
+     * Posted paths the reader may not write (disabled or dehydrated(false), in rows too), each
+     * with its replacing default.
      *
      * @param  array<string, mixed>  $data
      * @param  array<string, mixed>  $defaults
@@ -272,8 +228,7 @@ trait CanBeValidated
             $max = $component->propValue('maxItems');
 
             foreach (is_array($rows) ? $rows : [] as $index => $row) {
-                // The same cap the compile honours: a row past maxItems() is never
-                // compiled, so nothing it says can decide anything either.
+                // A row past maxItems() is never compiled, so it decides nothing.
                 if (is_int($max) && (int) $index >= $max) {
                     break;
                 }
@@ -302,21 +257,15 @@ trait CanBeValidated
         return $default instanceof Closure ? null : $default;
     }
 
-    /**
-     * One clone of an owner's item schema bound to one submitted row, built once
-     * per request and shared by the trust scan and the per-row compile.
-     */
+    /** Built once per request, shared by the trust scan and the compile. */
     private function rowSchema(OwnsSubtreeState&Field $owner, string $name, string $index, mixed $row): Component
     {
         return $this->validationRows[$name][$index] ??= $owner->itemSchemaFor($index, $row);
     }
 
     /**
-     * Two fields answering to one name would collapse to the last one's rules
-     * with nothing said, the same way two layout columns sharing a key did before
-     * ADR-0034 refused them. Item template names live in their own namespace
-     * (`kind` inside `lines` never collides with a top-level `kind`), which is
-     * what the seed walk already knows.
+     * Two fields with one name would silently collapse to the last one's rules. Item template
+     * names are their own namespace.
      */
     private function assertUniqueFieldNames(): void
     {
@@ -358,9 +307,7 @@ trait CanBeValidated
                 continue;
             }
 
-            // A hidden field, a field beneath a hidden container, and a field the
-            // author marked dehydrated(false) all derive the same thing: the key is
-            // excluded, so nothing on it runs and nothing of it reaches validated().
+            // Hidden, under a hidden container, or dehydrated(false): the key is excluded.
             if ($hidden || ! $component->isDehydrated()) {
                 $rules[$name] = ['exclude'];
 
@@ -388,13 +335,9 @@ trait CanBeValidated
     }
 
     /**
-     * The rules for ONE submitted row, keyed relative to the row (`hours`, or
-     * `data.text` for a builder block), or a plain list when the row IS the value
-     * (a simple repeater). Laravel calls this once per element of the posted
-     * array at validator construction and prefixes each key with the element's
-     * concrete path. A row past the owner's `maxItems()` compiles to nothing: the
-     * owner's own `max:` rule is what reports it, and not compiling it is what
-     * keeps a flood of forged rows from buying a flood of work.
+     * Rules for one submitted row, keyed relative to it (`hours`, `data.text`), or a plain list
+     * when the row is the value. Laravel calls this per element and prefixes the concrete path. A
+     * row past maxItems() compiles to nothing, so forged rows buy no work.
      *
      * @return array<string, array<int, mixed>>|array<int, mixed>
      */
@@ -431,10 +374,8 @@ trait CanBeValidated
     }
 
     /**
-     * Row independent, so the item TEMPLATE is walked once under its wildcard
-     * names (`lines.*.hours`): Laravel resolves a concrete failing key back to
-     * the wildcard it was exploded from when it looks up attributes and messages.
-     * Built once per request, since the validator asks for both maps.
+     * Row-independent, so the template is walked once under wildcard names; Laravel maps a
+     * concrete failing key back to its wildcard.
      *
      * @return array{attributes: array<string, string>, messages: array<string, string>}
      */

@@ -10,35 +10,14 @@ use LogicException;
 use Oriel\Oriel\Schema\Enums\PaginationMode;
 
 /**
- * The page-size configuration and the request clamp (ADR-0011 D3): a per_page
- * request value is honored only when it is one of the declared options, and
- * clamped to the default otherwise.
- *
- * NAMED FOR v5 SINCE ADR-0055 D3 (BREAKING). `perPageOptions()` and
- * `defaultPerPage()` diverged from `paginationPageOptions()` and
- * `defaultPaginationPageOption()` with no justification recorded anywhere,
- * unlike `prefill()` against `fillForm()`, which ADR-0018 argues for. Standing
- * rule 1 says follow Filament naming where an equivalent exists, so this was a
- * divergence nobody elected, corrected in the one session that also had reason
- * to touch these lines.
- *
- * THE CLAMP IS WHY `'all'` IS SAFE (ADR-0055 D2). An option must be one the
- * author declared before the request can select it, so `?per_page=all` on a
- * table that never offered it resolves to the default like any other unknown
- * value. That is a stronger position than v5's, where the page size is not
- * URL-bound at all but `updatedTableRecordsPerPage()` persists whatever a
- * component payload hands it without re-checking the option list. It is also why
- * `'all'` needs no ceiling of its own: `paginationPageOptions([1000000])` was
- * always expressible and always uncapped, so `'all'` adds a NAME for a
- * capability the declaration already carried rather than a new one.
+ * Page-size declaration under v5's names. A requested per_page counts only when declared, else the
+ * default, which is why `'all'` is safe: it must be declared first (v5 persists whatever a
+ * component payload hands it). `'all'` needs no ceiling: a huge declared option was always
+ * expressible.
  */
 trait CanPaginateRecords
 {
-    /**
-     * The literal v5 uses for "every matching row on one page"
-     * (`Concerns/CanPaginateRecords::paginateTableQuery()`, v5.7.6, where it
-     * becomes `perPage: getCountForPagination()`).
-     */
+    /** v5's literal for every matching row on one page. */
     public const string ALL_PAGES = 'all';
 
     /** @var list<int|'all'> */
@@ -54,20 +33,8 @@ trait CanPaginateRecords
     private PaginationMode|Closure|null $paginationMode = null;
 
     /**
-     * Whether the table paginates at all (v5's `paginated()`, ADR-0071 D2). The
-     * whole bar goes as ONE unit, which is v5's shape too: its view derives
-     * `$hasPagination` from the runtime TYPE of the record set
-     * (`resources/views/index.blade.php:138`, v5.7.6), so the per-page selector
-     * and the page links appear and disappear together and there is no way to
-     * keep one without the other.
-     *
-     * THE ARRAY FORM CAN NEVER DISABLE, and that is a port rather than an
-     * accident: v5 forwards an array to `paginationPageOptions()` and then hard
-     * sets the condition true (`Table/Concerns/CanPaginateRecords.php:62-72`),
-     * so `paginated([10, 25])` is a page-size declaration wearing this method's
-     * name and re-enables a table that had switched pagination off. The whole
-     * signature is ported rather than half of it, and the quirk is documented
-     * with the feature instead of being quietly dropped.
+     * v5's paginated(): the whole bar goes as one unit. As in v5, the array form declares page
+     * sizes and re-enables pagination; it never disables.
      *
      * @param  bool|array<int|string>|Closure  $condition
      */
@@ -89,10 +56,7 @@ trait CanPaginateRecords
     }
 
     /**
-     * The page sizes a reader may choose (v5's `paginationPageOptions()`). The
-     * string `'all'` is a legal member and means every matching row; it is NOT
-     * in the default list, matching v5, so it exists only where an author wrote
-     * it.
+     * `'all'` is a legal member, not in the default list, as in v5.
      *
      * @param  array<int|string>  $options
      */
@@ -106,16 +70,7 @@ trait CanPaginateRecords
         return $this;
     }
 
-    /**
-     * Jump-to-first and jump-to-last controls beside the numbered pager (v5's
-     * `extremePaginationLinks()`, ADR-0071).
-     *
-     * Off by default, which is v5's default (`$hasExtremePaginationLinks =
-     * false`, `Table/Concerns/CanPaginateRecords.php:22`, v5.7.6), and
-     * Closure-evaluatable as v5's is. It is pager chrome and nothing else: it
-     * adds two controls and changes no query, no page bound and no request the
-     * numbered pager was not already able to make.
-     */
+    /** v5's extremePaginationLinks(), off by default: two controls, no query change. */
     public function extremePaginationLinks(bool|Closure $condition = true): static
     {
         $this->hasExtremePaginationLinks = $condition;
@@ -129,11 +84,8 @@ trait CanPaginateRecords
     }
 
     /**
-     * How the table pages its query (ADR-0100 D4, v5's `paginationMode()`).
-     * `Simple` and `Cursor` skip the total count, which is their point on a
-     * large table, and so draw Previous and Next only, as v5's pager does. A
-     * cursor rides the table's own page key as an opaque token, so it is URL
-     * state like a page number and namespaces with the table's identity.
+     * v5's paginationMode(). Simple and Cursor skip the count and draw Previous and Next only. A
+     * cursor rides the table's page key as an opaque token.
      */
     public function paginationMode(PaginationMode|Closure|null $mode): static
     {
@@ -149,9 +101,6 @@ trait CanPaginateRecords
         return $mode instanceof PaginationMode ? $mode : PaginationMode::Default;
     }
 
-    /**
-     * The page size a reader lands on (v5's `defaultPaginationPageOption()`).
-     */
     public function defaultPaginationPageOption(int|string $option): static
     {
         $this->defaultPaginationPageOption = $option === self::ALL_PAGES ? self::ALL_PAGES : (int) $option;
@@ -160,10 +109,7 @@ trait CanPaginateRecords
     }
 
     /**
-     * v5's derivation for an unset default (ADR-0100 D2): ten when the options
-     * offer it, else the first option (`Table/Concerns/CanPaginateRecords.php:107-121`,
-     * v5.8.4). A hard-coded ten painted a blank per-page select on any table
-     * whose options left it out.
+     * v5's derivation: 10 when offered, else the first option.
      *
      * @return int|'all'
      */
@@ -177,9 +123,8 @@ trait CanPaginateRecords
     }
 
     /**
-     * An EXPLICIT default the options do not offer is refused, where v5 falls
-     * back to the first option in silence (ADR-0100 D2, the ADR-0084 guard
-     * precedent). Only where a select is drawn: with pagination off it is inert.
+     * An explicit default the options do not offer is refused (v5 silently takes the first); only
+     * where a select is drawn.
      */
     private function assertDefaultPageOptionIsOffered(): void
     {
@@ -197,11 +142,8 @@ trait CanPaginateRecords
     }
 
     /**
-     * A mode v5 would leave inert is refused, where v5 ignores it in silence
-     * (the ADR-0084 guard precedent). Extreme links need a last page, which only
-     * the counted pager knows, and a records() source is one request-blind page
-     * with nothing to page. Only where a pager is drawn: with pagination off
-     * both are inert and this stands down, as the page-option guard does.
+     * Refused where v5 is silently inert: extreme links need a last page (the counted pager), and
+     * a records() source has nothing to page. Only where a pager is drawn.
      */
     private function assertPaginationModeIsDrawable(): void
     {
@@ -218,8 +160,7 @@ trait CanPaginateRecords
             ));
         }
 
-        // A records() closure pages itself, and what it returns is held to the
-        // mode once it has run (ADR-0100 D3), since only then is it known.
+        // A records() closure's result is checked once it has run.
         if ($this->dataSource !== null) {
             return;
         }
@@ -240,11 +181,8 @@ trait CanPaginateRecords
     }
 
     /**
-     * The first order a cursor could not carry: a sortable column, a declared
-     * default or a group that is a path, or an expression rather than a plain
-     * column reference. Measured, not assumed: a relation-path sort made
-     * `cursorPaginate()` fail with an `array_flip()` error over the subquery's
-     * Expression, so a reader clicking that header got a 500.
+     * A cursor cannot carry a relation-path or expression order: `cursorPaginate()` fails over the
+     * subquery with an `array_flip()` error.
      */
     private function firstOrderACursorCannotCarry(): ?string
     {
@@ -271,25 +209,6 @@ trait CanPaginateRecords
         return null;
     }
 
-    // THE PAGE AND PAGE-SIZE CLAMPS ARE NOT HERE. `resolvePage()`,
-    // `resolvePageOption()` and `pageSizeFor()` live on `Table` beside
-    // `serializeQuery()`, because ADR-0016 keeps the
-    // ADR-0011 D3 security boundary on the serialization spine by name: "the page
-    // and page size are clamped" is one of the three protections it lists. This
-    // concern owns the DECLARATION (`paginationPageOptions()` and
-    // `defaultPaginationPageOption()`); the spine owns what it does with a
-    // reader's claim (moved back 2026-08-18). This list named a third,
-    // `paginated()`, which did not exist anywhere in `src/` until ADR-0071's
-    // amendment shipped it above; the clamps still live on the spine, and
-    // `isPaginated()` is what decides whether the spine reaches them at all
-    // (corrected 2026-08-19, and again 2026-08-27 when the seam was built).
-    //
-    // This comment also said `serializeQuery()` was "their only caller", which
-    // stopped being true when saved views shipped: `HasSavedViews.php` calls
-    // `resolvePageOption()` to capture a view's per-page. Dropped rather than
-    // re-counted, because the boundary is pinned by ADR-0011 D3 BY NAME and
-    // never rested on a caller tally — a tally is what kept going stale. Found
-    // while re-deriving the Table.php decomposition, which this file forecloses
-    // one third of and which measured out to zero lines worth moving
-    // (2026-09-04).
+    // The page and page-size clamps live on Table, beside serializeQuery(): they are part of the
+    // security boundary. This trait owns only the declaration.
 }

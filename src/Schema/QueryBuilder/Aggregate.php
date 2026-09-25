@@ -5,30 +5,19 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\QueryBuilder;
 
 /**
- * How a relationship-qualified number rule reads the related rows (ADR-0054
- * slice 2). Filament v5's four aggregates, plus a NAME for the mode v5 leaves
- * blank.
+ * How a relationship-qualified number rule reads the related rows: v5's four aggregates, plus a
+ * name for the mode v5 leaves blank.
  *
- * v5 puts these four in a `Select('aggregate')` carrying neither `required()`
- * nor `default()` (`NumberConstraint/Operators/Concerns/
- * CanAggregateRelationships.php:111-122`, v5.7.6), so blank is both reachable
- * and the state the control starts in. Blank does not mean "no filter". The
- * same concern overrides `queriesRelationshipsUsingSubSelect()` to
- * `parent::… && blank($this->getSettings()['aggregate'])` (:41-44), which is
- * the switch: blank leaves the base class wrapping the rule in
- * `whereHas($relationship, …)` around a plain `where($qualifiedColumn, …)`,
- * while a chosen aggregate unwraps that and routes to the correlated subquery
- * instead. So blank asks "does at least one related row satisfy this", a
- * different question from "does the sum satisfy this", and the control that
- * switches between them is an unlabelled empty option.
+ * v5's aggregate select has neither `required()` nor `default()`, so blank is reachable and is the
+ * starting state. Blank is not "no filter": it keeps the rule wrapped in `whereHas($relationship,
+ * ...)` around a plain `where`, asking whether at least one related row satisfies it, while a
+ * chosen aggregate routes to a correlated subquery instead. The control switching between those
+ * two questions is an unlabelled empty option.
  *
- * DIVERGENCE, deliberate. Oriel names that mode `Any` and requires the setting,
- * for two reasons that point the same way. The reader's: a rule whose meaning
- * flips between "any task costs at least 500" and "the tasks cost at least 500
- * in total" should say which, and a blank select does not. The boundary's:
- * ADR-0054 D2 accepts exactly the settings an operator declares, no more and no
- * fewer, so an OPTIONAL setting would make "exactly" conditional on a value —
- * the one thing the whole-tree refusal depends on not being.
+ * A deliberate divergence: Oriel names that mode `Any` and requires the setting. A rule whose
+ * meaning flips between "any task costs at least 500" and "the tasks cost at least 500 in total"
+ * should say which. And the boundary accepts exactly the settings an operator declares, so an
+ * optional setting would make "exactly" conditional on a value.
  */
 enum Aggregate: string
 {
@@ -44,8 +33,8 @@ enum Aggregate: string
     case Min = 'min';
 
     /**
-     * The SQL aggregate function, for the four that are one. `Any` has none: it
-     * compiles to a `whereHas` over the plain column instead.
+     * The SQL aggregate function, for the four that are one. `Any` has none: it compiles to a
+     * `whereHas` over the plain column.
      */
     public function sqlFunction(): ?string
     {
@@ -64,8 +53,8 @@ enum Aggregate: string
     }
 
     /**
-     * The picker's vocabulary, in the order v5 registers its four with `Any`
-     * first, since it is the reading v5 makes the default.
+     * The picker's vocabulary in v5's registration order, `Any` first as the reading v5 makes the
+     * default.
      *
      * @return list<self>
      */

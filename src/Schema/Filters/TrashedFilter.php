@@ -11,40 +11,24 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 
 /**
- * The trashed-state filter (ADR-0080): show live records, all records, or only
- * deleted ones. v5's `Filament\Tables\Filters\TrashedFilter`, ported.
+ * The trashed-state filter: live records, all records, or only deleted ones, v5's
+ * `Filament\Tables\Filters\TrashedFilter`.
  *
- * A FACTORY rather than a subclass, and the shape is forced rather than
- * preferred: `TernaryFilter` is `final`, as every concrete filter here is, so
- * v5's `class TrashedFilter extends TernaryFilter` has no expression in Oriel.
- * ADR-0076 settled this pattern for the same collision, where `Country` is a
- * final factory returning a configured `Select`; this is its second instance
- * and its first outside the field hierarchy. What an author sees is that the
- * returned object IS a `TernaryFilter`, so every setter stays available and a
- * `->label()` after `make()` overrides the default rather than being refused.
+ * A factory rather than a subclass, because `TernaryFilter` is final, as every concrete filter is,
+ * so v5's `extends TernaryFilter` has no expression here (the `Country` factory returning a
+ * `Select` is the same pattern). The returned object is a `TernaryFilter`, so every setter stays
+ * available and a `->label()` after `make()` overrides the default.
  *
- * WHY v5's `baseQuery()` HALF IS ABSENT HERE, measured rather than dropped.
- * v5 pairs its three state closures with
- * `baseQuery(fn ($q) => $q->withoutGlobalScopes([SoftDeletingScope::class]))`
- * (`TrashedFilter.php:33-35` at v5.8.1). That call is structural to v5 rather
- * than to soft deletes: v5 applies every filter's clauses inside a nested
- * `$query->where(function (Builder $query) { ... })` group
- * (`tables/src/Concerns/HasFilters.php:188`), and a global-scope removal
- * performed inside a nested group applies to the sub-builder rather than to
- * the query that carries the scope, so v5 has to hoist it onto the outer query
- * through a separate seam. Oriel applies each filter directly to the outer
- * builder with no grouping (`Table/Concerns/HasFilters.php:260-271`), and all
- * three of Laravel's own macros already call `withoutGlobalScope($this)`
- * themselves (`SoftDeletingScope.php:129`, `:144`, `:163`), so the removal
- * lands on the real query and a base-query seam would be redundant. Verified
- * against the installed framework source, not inferred from v5's shape.
+ * v5 pairs its three closures with `baseQuery(fn ($q) =>
+ * $q->withoutGlobalScopes([SoftDeletingScope::class]))` because it applies every filter inside a
+ * nested `where(function ...)` group, where a scope removal would hit the sub-builder. Oriel
+ * applies each filter directly to the outer builder, and Laravel's three macros call
+ * `withoutGlobalScope($this)` themselves, so no base-query seam is needed.
  *
- * The three states follow v5 exactly: true is with-trashed, false is
- * only-trashed, blank is without-trashed. Blank being a REAL branch rather than
- * "no filter" is what makes `appliesWhenAbsent()` true on the returned filter,
- * so the default list is scoped to live records even when the reader has
- * touched nothing — which is the behaviour that makes the filter safe to add to
- * an existing table.
+ * The three states follow v5: true is with-trashed, false only-trashed, blank without-trashed.
+ * Blank is a real branch, so `appliesWhenAbsent()` is true and the default list is scoped to live
+ * records when the reader has touched nothing, which makes the filter safe to add to an existing
+ * table.
  */
 final class TrashedFilter
 {
@@ -68,8 +52,7 @@ final class TrashedFilter
                 false: static fn (Builder $query): Builder => self::unscoped($query)->whereNotNull(self::deletedAtColumn($query)),
                 blank: static fn (Builder $query): Builder => self::unscoped($query)->whereNull(self::deletedAtColumn($query)),
             )
-            // v5's chip is the bare label, with no filter-label prefix
-            // (`TrashedFilter.php:39-49` at v5.8.4), and reads the labels live
+            // v5's chip is the bare label, with no filter-label prefix, and reads the labels live
             // so a relabelled filter's chip follows it.
             ->indicateUsing(static fn (array $state, TernaryFilter $filter): array => match ($state['value'] ?? null) {
                 '1' => [Indicator::make($filter->getTrueLabel())],
@@ -79,17 +62,11 @@ final class TrashedFilter
     }
 
     /**
-     * The three branches are spelled out against typed builder primitives
-     * rather than through Laravel's `withTrashed()` / `onlyTrashed()` /
-     * `withoutTrashed()` macros, and the reason is the analysis posture rather
-     * than taste. Those three are MACROS registered by `SoftDeletingScope`, so
-     * they do not exist on `Builder` as far as static analysis is concerned,
-     * and level 9 runs here at a zero baseline with no suppressions (the same
-     * posture ADR-0045 records for the ordering composer). Calling
-     * `withoutGlobalScope()` and a null comparison is what each macro does
-     * internally, verified line by line against the installed framework
-     * (`SoftDeletingScope.php:129`, `:144`, `:163`), so the emitted SQL is the
-     * same and the type checker can see all of it.
+     * The branches use typed builder primitives rather than Laravel's `withTrashed()`,
+     * `onlyTrashed()` and `withoutTrashed()`, which are macros registered by `SoftDeletingScope`
+     * and invisible to static analysis at level 9. `withoutGlobalScope()` and a null comparison
+     * are what each macro does internally, so the SQL is the same and the type checker sees all of
+     * it.
      *
      * @param  Builder<covariant Model>  $query
      * @return Builder<covariant Model>
@@ -100,18 +77,11 @@ final class TrashedFilter
     }
 
     /**
-     * The model's own deleted-at column, qualified, refusing loudly on a model
-     * that does not soft-delete at all.
-     *
-     * PAST v5 HERE, deliberately (the parity doctrine's floor-not-ceiling
-     * clause). v5's TrashedFilter on a non-soft-deleting model calls macros
-     * that were never registered and dies with PHP's own "undefined method"
-     * from deep inside the query pipeline. Naming the model and the trait at
-     * the point of use is the same failure, said usefully.
-     *
-     * The column is read from the model rather than assumed to be
-     * `deleted_at`, because `DELETED_AT` is overridable and a model that
-     * renamed it would otherwise be filtered on a column it does not have.
+     * The model's own deleted-at column, qualified, refusing loudly on a model that does not
+     * soft-delete. v5 calls unregistered macros there and dies with "undefined method" deep in the
+     * query pipeline; naming the model and the trait at the point of use is the same failure, said
+     * usefully. Read from the model rather than assumed `deleted_at`, since `DELETED_AT` is
+     * overridable.
      *
      * @param  Builder<covariant Model>  $query
      */

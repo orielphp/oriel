@@ -11,24 +11,10 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 
 /**
- * The rules a field DECLARES, under Filament v5's names
- * (`Filament\Forms\Components\Concerns\CanBeValidated`), and what it derives from
- * them (ADR-0073).
- *
- * THIS IS A RULES SOURCE, NOT A VALIDATION AUTHORITY. Nothing here validates and
- * nothing here reaches the wire. The application's FormRequest composes the
- * result through `Form::getValidationRules()` and may override any key; where the
- * two disagree the FormRequest wins (ADR-0005's authority line, unchanged). ADR-0033
- * D2b ported the same three names to a table column, which has no FormRequest and
- * so enforces its own; a field belongs to a form that HAS one, which is why this
- * is composition rather than a second authority.
- *
- * The assembled list follows v5's own order: `required` or `nullable` first, then
- * the length rules a length-constrained field carries, then the `in` rule a field
- * with a declared option list carries, then the author's rules in declaration
- * order. A Closure in a rule slot is a RESOLVER, as in v5: it is evaluated with the
- * ordinary bag (`$get`, `$operation`, `$record`) and its return value is the rule,
- * so a rule can read another field on a reactive form.
+ * The rules a field declares, under v5's names. A rules source, not an authority: the
+ * application's FormRequest composes them through Form::getValidationRules() and wins on any key.
+ * Order follows v5: required or nullable, length rules, the option `in` rule, then the author's
+ * rules. A closure is a resolver evaluated with the ordinary bag ($get, $operation, $record).
  */
 trait CanBeValidated
 {
@@ -46,30 +32,20 @@ trait CanBeValidated
     private bool|Closure $dehydrated = true;
 
     /**
-     * Marks the field required. A display hint since ADR-0005 (the asterisk),
-     * and since ADR-0073 also the source of the field's `required` rule when the
-     * application's FormRequest composes the schema's rules. v5's signature:
-     * a Closure resolves through the ordinary bag, so `required(fn (Get $get) =>
-     * $get('type') === 'company')` is legal on a reactive form.
+     * The asterisk, and the source of the `required` rule under composition. A closure resolves
+     * through the ordinary bag.
      */
     public function required(bool|Closure $condition = true): static
     {
         return $this->propUnlessResolved('required', $condition, false);
     }
 
-    /**
-     * Whether the field is required, with a Closure condition resolved through
-     * the evaluation bag. Mirrors isDisabled().
-     */
     public function isRequired(): bool
     {
         return $this->evaluate($this->propValue('required'), $this->evaluationBag()) === true;
     }
 
-    /**
-     * One rule, with an optional condition (v5's `rule()`). The rule may be a
-     * string, a rule object, or a Closure resolver returning either or a list.
-     */
+    /** v5's rule(): a string, a rule object, or a closure resolving to either or a list. */
     public function rule(mixed $rule, bool|Closure $condition = true): static
     {
         $this->validationRules[] = [$rule, $condition];
@@ -78,8 +54,7 @@ trait CanBeValidated
     }
 
     /**
-     * Several rules sharing one condition (v5's `rules()`). A pipe-delimited
-     * string is exploded; a Closure is appended whole and resolved later.
+     * A pipe-delimited string is exploded; a closure is appended whole and resolved later.
      *
      * @param  string|array<int, mixed>|Closure  $rules
      */
@@ -101,9 +76,8 @@ trait CanBeValidated
     }
 
     /**
-     * One rule for EACH VALUE of an array-valued field (v5's
-     * `nestedRecursiveRule()`), emitted under `{name}.*`: `distinct` on a tags
-     * input, or `email` on each address.
+     * One rule per value of an array field, under `{name}.*` (`distinct` on tags, `email` per
+     * address).
      */
     public function nestedRecursiveRule(mixed $rule, bool|Closure $condition = true): static
     {
@@ -133,9 +107,8 @@ trait CanBeValidated
     }
 
     /**
-     * The name Laravel's messages give this field. Defaults to the label with
-     * its first character lowercased, as v5 does, so "The company name field is
-     * required." reads as a sentence.
+     * Defaults to the label with its first letter lowercased, as in v5, so a message reads as a
+     * sentence.
      */
     public function validationAttribute(string|Closure|null $label): static
     {
@@ -145,8 +118,7 @@ trait CanBeValidated
     }
 
     /**
-     * Custom messages keyed by rule name (`['required' => 'Say who to bill.']`),
-     * v5's shape. Replaces the whole map, as v5's does.
+     * Keyed by rule name; replaces the whole map, as in v5.
      *
      * @param  array<string, string|Closure>  $messages
      */
@@ -164,14 +136,11 @@ trait CanBeValidated
     }
 
     /**
-     * Whether the submitted value is part of what the application receives (v5's
-     * `dehydrated()`). `dehydrated(false)` derives an `exclude` rule, so the key
-     * is dropped from the validated data and its own rules are skipped, and
-     * removes the field from a non-navigating save's writable set (ADR-0068). A
-     * sibling rule such as `confirmed` still reads the posted value. DIVERGENCE,
-     * recorded in ADR-0073: v5 keeps validating a non-dehydrated field unless
-     * `validatedWhenNotDehydrated(false)` is also called; Laravel has no rule for
-     * "validate, then drop", so Oriel has one lever rather than two.
+     * `dehydrated(false)` derives `exclude` (dropped from validated data, its own rules skipped)
+     * and removes the field from a non-navigating save's writable set; a sibling rule such as
+     * `confirmed` still reads it. Divergence: v5 keeps validating unless
+     * validatedWhenNotDehydrated(false) is also called; Laravel has no rule for "validate, then
+     * drop".
      */
     public function dehydrated(bool|Closure $condition = true): static
     {
@@ -186,10 +155,8 @@ trait CanBeValidated
     }
 
     /**
-     * The rules this field derives for its own key, in v5's order. Visibility
-     * and dehydration are NOT decided here: the Form's walk decides them per
-     * component, as v5's schema-level trait does, because a hidden container
-     * hides everything beneath it.
+     * Visibility and dehydration are decided by the Form's walk, because a hidden container hides
+     * everything beneath it.
      *
      * @return list<mixed>
      */
@@ -211,9 +178,8 @@ trait CanBeValidated
     }
 
     /**
-     * The rules each VALUE of an array-valued field derives, emitted under
-     * `{name}.*` (v5's `getNestedRecursiveValidationRules()`): the option
-     * whitelist of a multi-valued choice field, then the author's nested rules.
+     * Under `{name}.*`: a multi-valued choice field's option whitelist, then the author's nested
+     * rules.
      *
      * @return list<mixed>
      */
@@ -262,9 +228,7 @@ trait CanBeValidated
     }
 
     /**
-     * The values a choice field declares, for v5's implicit `in` rule
-     * (`getInValidationRuleValues()`), or null for a field with no closed option
-     * list. Fields with a declared option list override this; the base has none.
+     * For v5's implicit `in` rule; null for a field without a closed option list.
      *
      * @return list<mixed>|null
      */
@@ -280,13 +244,9 @@ trait CanBeValidated
     }
 
     /**
-     * The rules a field's SHAPE derives before any length or option rule. A field
-     * whose whitelist or nested rules apply per VALUE holds a list, so it derives
-     * `array`: without it a forged scalar would satisfy `nullable`, match no
-     * `{name}.*` rule, and reach validated() untouched. v5 derives `array` only
-     * from `minItems()`/`maxItems()`, which its multiple Select and CheckboxList
-     * do not carry, so this is a recorded divergence rather than a port. An item
-     * owner overrides this with `array` and its item bounds.
+     * A field validated per value holds a list, so it derives `array`: otherwise a forged scalar
+     * would pass `nullable`, match no `{name}.*` rule and reach validated() untouched. Past v5,
+     * which derives `array` only from minItems()/maxItems().
      *
      * @return list<mixed>
      */
@@ -329,10 +289,8 @@ trait CanBeValidated
     }
 
     /**
-     * v5's length slot: a field constrained with `maxLength()`/`minLength()`
-     * derives `max:`/`min:`. ADR-0060 documented those tuners as the browser's
-     * own attributes; under composition the same declaration also reaches the
-     * server, which is what v5's `CanBeLengthConstrained` does.
+     * maxLength()/minLength() also derive `max:`/`min:` under composition, as v5's
+     * CanBeLengthConstrained does.
      *
      * @return list<string>
      */

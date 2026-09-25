@@ -12,29 +12,22 @@ use Oriel\Oriel\Schema\Concerns\Configurable;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 
 /**
- * A column summary (ADR-0034 S1-S3): one aggregate over the table's filtered
- * record set, rendered in the footer region under its own column.
+ * A column summary: one aggregate over the table's filtered record set, rendered in the footer
+ * under its own column.
  *
- * This base class is directly instantiable, matching Filament v5, because
- * `Summarizer::make()->using($closure)` is the custom-aggregate escape hatch
- * (S3b). The four named subclasses are the built-ins.
+ * Directly instantiable, as in v5, because `Summarizer::make()->using($closure)` is the
+ * custom-aggregate escape hatch; the four subclasses are the built-ins.
  *
- * A summarizer formats ITSELF (S3a, the verified v5 shape): it carries its own
- * numeric()/money()/prefix()/suffix() rather than borrowing the column's
- * formatStateUsing slot. That is not merely convention. formatStateUsing's
- * injection set is `state`, `record`, `column`, and a summary has no record, so
- * reusing the column's slot would hand null to author closures that legitimately
- * expect a model, and would make it impossible to format a Count differently
- * from the text column it sits beneath.
+ * A summarizer formats itself, as in v5: it carries its own numeric(), money(), prefix() and
+ * suffix() rather than borrowing the column's formatStateUsing slot. That slot injects `state`,
+ * `record` and `column`, and a summary has no record, so reusing it would hand null to closures
+ * that expect a model, and a Count could not be formatted differently from the text column above
+ * it.
  *
- * COMBINABILITY (S2a). A summarizer declares its aggregate expressions through
- * aggregates(); the table merges every declared expression across every column
- * into ONE selectRaw per summary row and hands each summarizer its own slice
- * back through reduce(). A summarizer with a using() closure declares no
- * expressions and runs its own round-trip instead, which is the cost S3b
- * accepted. Unlike Filament, Range does fold into the combined select: a
- * summarizer may declare more than one expression, so min and max ride along
- * rather than forcing a second query.
+ * A summarizer declares its aggregate expressions through aggregates(); the table merges every
+ * expression across every column into one selectRaw per summary row and hands each summarizer its
+ * slice back through reduce(). A using() summarizer declares none and runs its own round-trip.
+ * Unlike in v5, a summarizer may declare several expressions, so Range's min and max ride along.
  */
 class Summarizer
 {
@@ -51,7 +44,6 @@ class Summarizer
 
     protected ?string $currency = null;
 
-    /** The formatting locale, or null for the application's own (ADR-0049 D8). */
     protected ?string $locale = null;
 
     protected int $divideBy = 0;
@@ -72,8 +64,8 @@ class Summarizer
     }
 
     /**
-     * The subclass hook for its own defaults. Sum and Average call numeric()
-     * here, exactly as Filament v5's do; Count and Range deliberately do not.
+     * The subclass hook for its own defaults. Sum and Average call numeric() here, as v5's do;
+     * Count and Range do not.
      */
     protected function setUp(): void {}
 
@@ -85,9 +77,8 @@ class Summarizer
     }
 
     /**
-     * The author's label, or null when they set none. A null label is what makes
-     * a summary cell emit a bare scalar rather than a `{label, value}` object
-     * (ADR-0034 S4a), so "unset" has to stay distinguishable from "empty".
+     * The author's label, or null when unset. A null label makes a summary cell emit a bare scalar
+     * rather than a `{label, value}` object, so unset must stay distinguishable from empty.
      */
     public function getLabel(): ?string
     {
@@ -95,15 +86,13 @@ class Summarizer
     }
 
     /**
-     * A custom aggregate (ADR-0034 S3b). The closure signature DIFFERS by data
-     * source, which is unique in Oriel and deliberate: the two sources share
-     * nothing to hand a closure.
+     * A custom aggregate. The closure signature differs by data source, since the two share
+     * nothing to hand a closure:
      *
-     *   query()   mode: fn (Builder $query): mixed      (the v5 signature)
-     *   records() mode: fn (Collection $records): mixed (the filtered rows)
+     *     query()   mode: fn (Builder $query): mixed      (v5's signature)
+     *     records() mode: fn (Collection $records): mixed (the filtered rows)
      *
-     * A using() summarizer is not combinable, so it leaves the single combined
-     * select and runs its own round-trip.
+     * A using() summarizer is not combinable, so it runs its own round-trip.
      */
     public function using(Closure $using): static
     {
@@ -117,10 +106,7 @@ class Summarizer
         return $this->using !== null;
     }
 
-    /**
-     * Formats the value through Number::format, matching Filament v5's numeric()
-     * on the shared formatting trait.
-     */
+    /** Formats the value through Number::format, as v5's numeric() does. */
     public function numeric(?int $decimalPlaces = null, ?string $locale = null): static
     {
         $this->isNumeric = true;
@@ -132,18 +118,10 @@ class Summarizer
     }
 
     /**
-     * Formats the value as currency through Number::currency. divideBy converts
-     * a minor-unit column (cents) before formatting, as v5's does.
-     *
-     * BREAKING as of ADR-0049 D8, elected deliberately. This shipped without
-     * v5's `locale` parameter, which sits THIRD in v5's own signature
-     * (currency, divideBy, locale, decimalPlaces, identical on the column and
-     * the summarizer, verified at v5.7.5). ADR-0049 added money() to the shared
-     * text-display concern, and shipping two money() methods whose third
-     * argument meant different things is a trap an author hits exactly once, so
-     * locale is inserted in v5's position rather than appended. A positional
-     * `money('USD', 0, 2)` now reads 2 as a locale and must become
-     * `money('USD', 0, decimalPlaces: 2)`.
+     * Formats the value as currency through Number::currency. divideBy converts a minor-unit
+     * column (cents) before formatting, as v5's does. The parameters follow v5's order (currency,
+     * divideBy, locale, decimalPlaces), identical on the column and the summarizer, so a
+     * positional decimal count must be named: `money('USD', 0, decimalPlaces: 2)`.
      */
     public function money(string $currency = 'USD', int $divideBy = 0, ?string $locale = null, ?int $decimalPlaces = null): static
     {
@@ -171,9 +149,9 @@ class Summarizer
     }
 
     /**
-     * The SQL aggregate expressions this summarizer needs, each a sprintf
-     * template taking the grammar-wrapped column name. An empty list means "not
-     * combinable": the table runs summarizeQuery() for this one instead.
+     * The SQL aggregate expressions this summarizer needs, each a sprintf template taking the
+     * grammar-wrapped column name. An empty list means not combinable: the table runs
+     * summarizeQuery() for this one instead.
      *
      * @return list<string>
      */
@@ -217,8 +195,8 @@ class Summarizer
     }
 
     /**
-     * The records() twin (ADR-0034 S2b). A using() summarizer receives the whole
-     * filtered row Collection; a built-in reduces the column's raw values.
+     * The records() twin. A using() summarizer receives the whole filtered row Collection; a
+     * built-in reduces the column's raw values.
      *
      * @param  Collection<int, array<string, mixed>>  $records
      */
@@ -246,10 +224,8 @@ class Summarizer
     }
 
     /**
-     * The display string, or null when the aggregate produced nothing (an
-     * average over an empty set). A null formats to null so the table omits the
-     * key entirely, per ADR-0002 minimisation: absence on the wire is what an
-     * empty summary cell means, and nothing is emitted to say so.
+     * The display string, or null when the aggregate produced nothing (an average over an empty
+     * set). A null omits the key, and absence on the wire is what an empty summary cell means.
      */
     public function format(mixed $value): ?string
     {

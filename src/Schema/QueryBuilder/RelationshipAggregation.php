@@ -13,30 +13,21 @@ use Oriel\Oriel\Schema\Support\AggregateExpression;
 use Oriel\Oriel\Schema\Support\SubqueryExpression;
 
 /**
- * The correlated sub-select a relationship-qualified number rule compares
- * against (ADR-0054 slice 2, the aggregates rider). Filament v5's
- * `CanAggregateRelationships::applyAggregateComparison()` at v5.7.6, with two
- * departures, both narrower rather than wider.
+ * The correlated sub-select a relationship-qualified number rule compares against, v5's
+ * `CanAggregateRelationships::applyAggregateComparison()` with two narrower departures.
  *
- * v5 assembles the comparison by hand:
- * `$query->whereRaw("({$subQuery->toSql()}) {$operator} ?", [...bindings, $value])`.
- * Laravel has a first-class spelling for exactly that — `Query\Builder::where()`
- * routes a queryable column with a non-null operator through `createSub()`
- * (`Query/Builder.php:965-968`, Laravel 13.24) — which carries the bindings for
- * itself and needs no SQL string concatenated in this package. Same query,
- * nothing hand-built.
+ * v5 builds the comparison by hand with `whereRaw("({$subQuery->toSql()}) {$operator} ?",
+ * [...bindings, $value])`. Laravel's `Query\Builder::where()` routes a queryable column with a
+ * non-null operator through `createSub()`, carrying the bindings itself, so no SQL string is
+ * concatenated here.
  *
- * v5 also casts the aggregate per driver (`real` / `numeric` /
- * `decimal(10,2)`). Dropped: the comparison binds a number and every supported
- * driver compares an aggregate to a bound number numerically, so the cast
- * changes no result. It is not reproduced rather than reproduced as cargo.
+ * v5 also casts the aggregate per driver (`real`, `numeric`, `decimal(10,2)`). Dropped: the
+ * comparison binds a number, and every supported driver compares an aggregate to a bound number
+ * numerically.
  *
- * WHAT NO AGGREGATE MEANS. `sum` over zero related rows is NULL, and NULL
- * compares false to everything — so a record with no related rows matches
- * neither `sum >= 5` nor its inverse `sum < 5`. That is v5's behaviour too,
- * because it is the SQL's, and it is documented rather than papered over with a
- * COALESCE that would make the two directions cover the record set while
- * quietly answering a question nobody asked ("the sum of nothing is zero").
+ * `sum` over zero related rows is NULL, which compares false to everything, so a record with no
+ * related rows matches neither `sum >= 5` nor `sum < 5`. That is v5's and SQL's behaviour,
+ * documented rather than hidden behind a COALESCE that would answer "the sum of nothing is zero".
  */
 final readonly class RelationshipAggregation
 {
@@ -57,11 +48,9 @@ final readonly class RelationshipAggregation
     }
 
     /**
-     * Whether an aggregate can be compiled over this relation at all. v5
-     * answers the same question with a `LogicException` thrown from deep inside
-     * `apply()` — at query time, on a reader's click, in a compiler. Oriel asks
-     * it while binding the model, so an unsupported relation is an authoring
-     * error the page reports before it renders.
+     * Whether an aggregate can be compiled over this relation at all. v5 answers with a
+     * `LogicException` from inside `apply()` on a reader's click; Oriel asks while binding the
+     * model, so an unsupported relation is an authoring error reported before the page renders.
      *
      * @param  Relation<covariant Model, covariant Model, mixed>  $relation
      */
@@ -71,10 +60,9 @@ final readonly class RelationshipAggregation
     }
 
     /**
-     * The scalar sub-select, correlated to the outer row, as an Expression the
-     * outer `where` can hold. The aggregate function is composed through
-     * AggregateExpression, so the identifier guard that protects the ADR-0034
-     * summary selects protects this one too.
+     * The scalar sub-select, correlated to the outer row, as an Expression the outer `where` can
+     * hold. The aggregate function is composed through AggregateExpression, so the identifier
+     * guard protecting the summary selects protects this one too.
      */
     public function expression(Aggregate $aggregate): SubqueryExpression
     {
@@ -111,10 +99,9 @@ final readonly class RelationshipAggregation
             return SubqueryExpression::make($query);
         }
 
-        // supports() is the gate an author already passed at bind time; this
-        // restates it for the one call below that only a has-one/has-many can
-        // answer, so a relation type slipping past that gate fails here by name
-        // rather than as an undefined method deep in a query.
+        // supports() already passed at bind time; this restates it for the call below that only a
+        // has-one or has-many can answer, so a type slipping past fails here by name rather than
+        // as an undefined method deep in a query.
         if (! $this->relation instanceof HasOneOrMany) {
             throw new LogicException(sprintf('An aggregate sub-select cannot be correlated for a %s.', class_basename($this->relation)));
         }

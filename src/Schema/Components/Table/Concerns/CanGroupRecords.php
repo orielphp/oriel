@@ -12,40 +12,12 @@ use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Support\SortExpression;
 
 /**
- * Record grouping (ADR-0058), following Filament v5's `groups()` /
- * `defaultGroup()`.
- *
- * THE ORDERING HALF NEEDED NO NEW MACHINERY, and the roadmap's own filing said
- * otherwise. It claimed ADR-0045's vocabulary served the plain-column case but
- * not v5's relationship-subquery branch; testing rather than inheriting that
- * (the standing research-decays rule) found the second half FALSE. ADR-0055 D1
- * already shipped `RelationPath::orderSubquery()`, Oriel's own equivalent of
- * v5's `RelationshipOrderer::buildSubquery()`, and `applyRelationOrder()`
- * already routes any expression whose primary column is a relation path through
- * it. So a group order is `SortExpression::column()` and nothing more, and the
- * ADR-0045 closed seam is never even approached: grouping is a second consumer
- * of an EXISTING member, not a request for a new one.
- *
- * Oriel's version is stronger than v5's on both sides of that branch. A morph
- * constraint's class string travels as a BINDING here, because the subquery
- * reaches `orderBy()` as a builder and Laravel's `createSub()` lifts its
- * bindings; v5 interpolates through `Connection::escape()`. And a dotted path is
- * resolved through `hasAttribute()`/`isRelation()`, where v5's
- * `Group::getRelationshipName()` is pure string `beforeLast('.')` and
- * `RelationshipOrderer::buildRelationshipChain()` then calls the segment as a
- * method unguarded — so `Group::make('meta.title')` over a JSON column throws
- * there while `groupQuery()` on the same class guards the same question
- * correctly (verified at v5.7.6).
- *
- * THE GROUP OUTRANKS THE READER'S SORT, as v5's does: grouping's clause is
- * applied first, so a clicked column sorts WITHIN each group rather than across
- * the table, which is the only reading under which rows stay contiguous.
- *
- * ONE DIVERGENCE ON TOP OF THAT. When the reader's sort names the group's OWN
- * column, v5 emits two clauses over it and the second can never do anything,
- * leaving the header showing a direction the query does not apply. Here that
- * click steers the GROUP's direction instead: one clause, no dead SQL, and a
- * header that tells the truth.
+ * Record grouping, v5's groups()/defaultGroup(). A group order is an ordinary SortExpression;
+ * relation paths order through RelationPath::orderSubquery(). Stronger than v5 in two places: a
+ * morph class travels as a binding (v5 escapes it into SQL), and a dotted path is resolved as
+ * relation or attribute (v5 calls the segment as a method, so a JSON-column group throws). The
+ * group outranks the reader's sort, as in v5, so rows stay contiguous. One divergence: sorting by
+ * the group's own column steers the group's direction instead of adding a dead second clause.
  */
 trait CanGroupRecords
 {
@@ -63,7 +35,7 @@ trait CanGroupRecords
     private bool|Closure $isGroupsOnly = false;
 
     /**
-     * The ways this table may be grouped, offered to the reader in the toolbar.
+     * The groupings offered to the reader in the toolbar.
      *
      *     ->groups([
      *         Group::make('status'),
@@ -94,13 +66,8 @@ trait CanGroupRecords
     }
 
     /**
-     * The group applied when the request names none.
-     *
-     * DIVERGENCE, recorded: v5 accepts an id matching no declared group and
-     * quietly builds an ad-hoc `Group` for it (`getDefaultGroup()`, v5.7.6), so a
-     * typo becomes a silent grouping by a column nobody declared. Here it is
-     * refused by name, because the selector could never offer such a group and a
-     * reader would have no way back to it once they picked another.
+     * An undeclared id is refused, where v5 builds an ad-hoc group for it: the selector could
+     * never offer it back.
      */
     public function defaultGroup(string|Group $group): static
     {
@@ -119,7 +86,6 @@ trait CanGroupRecords
         return $this;
     }
 
-    /** Groups start folded, which is v5's `collapsedGroupsByDefault()`. */
     public function collapsedGroupsByDefault(bool|Closure $condition = true): static
     {
         $this->collapsedGroupsByDefault = $condition;
@@ -127,7 +93,7 @@ trait CanGroupRecords
         return $this;
     }
 
-    /** Hides the toolbar selector, leaving the default group applied and fixed. */
+    /** Leaves the default group applied and fixed. */
     public function groupingSettingsHidden(bool|Closure $condition = true): static
     {
         $this->groupingSettingsHidden = $condition;
@@ -135,7 +101,6 @@ trait CanGroupRecords
         return $this;
     }
 
-    /** Hides the direction control alone, leaving the group itself selectable. */
     public function groupingDirectionSettingHidden(bool|Closure $condition = true): static
     {
         $this->groupingDirectionSettingHidden = $condition;
@@ -144,22 +109,10 @@ trait CanGroupRecords
     }
 
     /**
-     * Show each group's summary row and hide its records, v5's `groupsOnly()`
-     * (ADR-0098): a report of one row per group across the whole filtered set.
-     *
-     * It takes effect only while a group is active, which is where v5's VIEW
-     * gates it (`index.blade.php:105`, `$isGroupsOnly() && $group`) and where its
-     * query does not: v5 also switches pagination, sorting and eager loading off
-     * on the flag alone (`Table/Concerns/CanPaginateRecords.php:134`,
-     * `Concerns/CanSortRecords.php:80`, `Concerns/HasRecords.php:47`, v5.8.4), so
-     * a v5 reader who ungroups gets every record unpaginated and unsorted. Here
-     * an ungrouped table is an ordinary table.
-     *
-     * While it is active no record is fetched at all. The groups come from the
-     * one grouped query the summaries already run (ADR-0097 D3), where v5 loads
-     * every record of the filtered set to find the boundaries. There are no
-     * pages, as in v5, no sort, which v5 ignores, and no selection, which v5
-     * switches off (`index.blade.php:115`).
+     * v5's groupsOnly(): one summary row per group across the filtered set, only while a group is
+     * active (v5 also drops pagination and sorting when ungrouped). No record is fetched: the
+     * groups come from the summaries' grouped query, where v5 loads every record. No pages, sort
+     * or selection, as in v5.
      */
     public function groupsOnly(bool|Closure $condition = true): static
     {
@@ -173,11 +126,7 @@ trait CanGroupRecords
         return (bool) $this->evaluate($this->isGroupsOnly);
     }
 
-    /**
-     * groupsOnly() replaces the records with the summary rows, so it needs both a
-     * group to summarize by and a summarized column: without one of them v5
-     * renders a table body with nothing in it.
-     */
+    /** Needs a group and a summarized column, or v5 renders an empty body. */
     private function assertGroupsOnlyRendersSomething(): void
     {
         if (! $this->isGroupsOnly()) {
@@ -194,11 +143,8 @@ trait CanGroupRecords
     }
 
     /**
-     * groupsOnly()'s descriptors on the query() path (ADR-0098): one per GROUP
-     * across the whole filtered set rather than one per run on a page, read off
-     * the shared grouped query in the group's own order, titled and described
-     * from each group's sample row, each carrying its summary headed by the
-     * title alone, which is v5's heading in this mode (`index.blade.php:2120`).
+     * One per group across the filtered set, from the shared grouped query in group order, each
+     * summary headed by the title alone (v5's heading in this mode).
      *
      * @param  Builder<covariant Model>  $query  filtered, unpaginated
      * @param  array{group: Group, direction: 'asc'|'desc'}  $grouping
@@ -236,8 +182,7 @@ trait CanGroupRecords
     }
 
     /**
-     * groupsOnly() on the records() path: the runs a static source already holds,
-     * merged so each key is one row however the array interleaves them.
+     * The runs a static source holds, merged so each key is one row.
      *
      * @param  list<array<string, mixed>>  $records
      * @param  array{group: Group, direction: 'asc'|'desc'}  $grouping
@@ -263,11 +208,8 @@ trait CanGroupRecords
     }
 
     /**
-     * Every groupsOnly() row, headed by its title and naming each summarized
-     * column, empty where nothing came out. A group whose summaries were all
-     * empty is still a group, and a row that named no column would lose both
-     * its place in the report and its cells' alignment (the ADR-0098 review:
-     * the renderer draws a groupsOnly row from its summary, so it dropped them).
+     * Every row names each summarized column, empty where nothing came out, so a group with empty
+     * summaries keeps its row and its alignment.
      *
      * @param  list<array<string, mixed>>  $descriptors
      * @return list<array<string, mixed>>
@@ -298,13 +240,7 @@ trait CanGroupRecords
     }
 
     /**
-     * The active group and its direction, or null when the table is ungrouped.
-     *
-     * REORDERING WINS, which is v5's own one-directional rule
-     * (`Concerns\CanGroupRecords::getTableGrouping()` returns null outright while
-     * reordering, v5.7.6). Declaring both stays legal, because they take turns
-     * rather than conflict: refusing the pair at construction would forbid a
-     * table v5 supports and a reader uses coherently.
+     * Null while reordering, as v5's getTableGrouping() does; declaring both stays legal.
      *
      * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
      * @return array{group: Group, direction: 'asc'|'desc'}|null
@@ -317,10 +253,8 @@ trait CanGroupRecords
 
         $requested = $this->requestedGrouping($state);
 
-        // Read with an explicit branch rather than `??`, because the reader's
-        // "ungrouped" IS a null group and `??` cannot tell it from an absent
-        // parameter: coalescing here silently restored the default group every
-        // time someone turned grouping off on a table that declared one.
+        // An explicit branch: "ungrouped" is a null group, which `??` cannot tell from an absent
+        // parameter.
         $group = $requested === null
             ? ($this->defaultGroupId === null ? null : $this->groups[$this->defaultGroupId])
             : $requested['group'];
@@ -331,9 +265,7 @@ trait CanGroupRecords
 
         $direction = $requested['direction'] ?? 'asc';
 
-        // A click on the group's own column steers the GROUP rather than adding a
-        // clause behind an identical one. Resolved here so the wire's `group` and
-        // the applied SQL cannot disagree.
+        // Resolved here so the wire's `group` and the SQL agree.
         $sort = $this->requestedSort($state);
 
         if ($sort !== null && $sort['column'] === $group->getColumn()) {
@@ -344,21 +276,9 @@ trait CanGroupRecords
     }
 
     /**
-     * The reader's own grouping, whitelisted against the declared ids exactly as
-     * a sort is whitelisted against sortable() columns (ADR-0011 D3).
-     *
-     * The dialect is Oriel's own, not v5's (ADR-0058 D4): a leading `-` means
-     * descending, which is what `sort` already says. v5 spells the same state
-     * `status:desc`; the semantics are identical and one dialect per query string
-     * beats two.
-     *
-     * An explicit empty value is the reader turning grouping OFF, and it has to
-     * be distinguishable from an absent parameter, or a table with a
-     * defaultGroup() could never be ungrouped. The KEY's presence is the signal,
-     * not its value: Laravel's global ConvertEmptyStringsToNull cleans the query
-     * bag too (`TransformsRequest::clean()`), so under the default middleware the
-     * client's `group=` arrives as a present key holding null, and reading the
-     * value alone restored the default group (found by the ADR-0098 demo).
+     * Whitelisted against the declared ids, as a sort is. A leading `-` means descending (v5
+     * writes `status:desc`), matching `sort`. The key's presence means "ungrouped" even when its
+     * value is null: ConvertEmptyStringsToNull turns `group=` into null.
      *
      * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
      * @return array{group: Group|null, direction: 'asc'|'desc'}|null
@@ -388,11 +308,7 @@ trait CanGroupRecords
     }
 
     /**
-     * The order with the group's clause in front (D3).
-     *
-     * Any resolved expression naming the group's own column is dropped, which is
-     * the same reasoning `assertOrdersEachColumnOnce()` applies at construction,
-     * applied here because the reader supplies one of the two sides.
+     * The group's clause first; any expression on the group's own column is dropped.
      *
      * @param  array{group: Group, direction: 'asc'|'desc'}|null  $grouping
      * @param  list<SortExpression>  $order
@@ -419,9 +335,7 @@ trait CanGroupRecords
     }
 
     /**
-     * Eager-loads the relation a group reads through, so resolving one title per
-     * row does not become one query per row. v5 does the same
-     * (`Group::applyEagerLoading()`).
+     * So resolving a title per row is not a query per row, as v5 does.
      *
      * @param  Builder<covariant Model>  $query
      * @param  array{group: Group, direction: 'asc'|'desc'}|null  $grouping
@@ -439,10 +353,8 @@ trait CanGroupRecords
     }
 
     /**
-     * The page's group runs, in order (ADR-0058 D1). One descriptor per
-     * CONTIGUOUS run of records sharing a key, carrying the finished title and
-     * the run's length, so the client renders a header where it is told to and
-     * derives nothing.
+     * One descriptor per contiguous run sharing a key, with its finished title and length; the
+     * client derives nothing.
      *
      * @param  list<Model|array<string, mixed>>  $records
      * @param  array{group: Group, direction: 'asc'|'desc'}|null  $grouping
@@ -462,8 +374,7 @@ trait CanGroupRecords
             $key = $group->resolveKey($record);
             $last = $descriptors === [] ? null : $descriptors[count($descriptors) - 1];
 
-            // Boundaries ride the KEY, never the rendered title: two neighbours
-            // that happen to read alike are two groups, and v5 merges them.
+            // Boundaries follow the key, not the title: v5 merges neighbours that read alike.
             if ($last !== null && $last['key'] === $key) {
                 $descriptors[count($descriptors) - 1]['count']++;
 
@@ -482,9 +393,8 @@ trait CanGroupRecords
             $descriptors[] = $descriptor;
         }
 
-        // D2: v5 splits a group at a page boundary and re-emits its header with
-        // nothing marking it, so a continued group is indistinguishable from a new
-        // one. The run that carries over says so.
+        // A run that carries over from the previous page says so (v5's is indistinguishable from a
+        // new group).
         if ($continuesPreviousPage && $descriptors !== []) {
             $descriptors[0]['continued'] = true;
         }
@@ -493,7 +403,7 @@ trait CanGroupRecords
     }
 
     /**
-     * The active grouping's wire state, mirroring `sort`'s shape.
+     * Shaped like `sort`.
      *
      * @param  array{group: Group, direction: 'asc'|'desc'}|null  $grouping
      * @return array<string, mixed>|null
@@ -522,8 +432,7 @@ trait CanGroupRecords
     }
 
     /**
-     * The selector's options. Omitted entirely when the settings are hidden, so a
-     * table with a fixed default group ships no control and no option list.
+     * Omitted when the settings are hidden.
      *
      * @return list<array{value: string, label: string}>
      */
@@ -540,14 +449,9 @@ trait CanGroupRecords
     }
 
     /**
-     * A query table refuses a group whose key comes from a closure wherever the
-     * group is keyed in SQL: its per-group summaries group there (ADR-0097 D3),
-     * and its group checkbox finds the group's rows beyond the page there
-     * (ADR-0098). No GROUP BY can reproduce a PHP closure. Checked over every
-     * declared group rather than the active one, so the author meets it on the
-     * first render instead of a reader meeting it on picking the group. v5 groups
-     * by the column and looks the result up by the closure's key, so its rows
-     * silently miss, and it scopes a group checkbox with `where(column, key)`.
+     * A closure-keyed group is refused on a query table: per-group summaries and the group
+     * checkbox key groups in SQL, and no GROUP BY reproduces a closure. Checked over every
+     * declared group so the author meets it first. v5 silently misses rows here.
      */
     private function assertGroupsSummarizable(): void
     {
@@ -572,11 +476,8 @@ trait CanGroupRecords
                 continue;
             }
 
-            // An accessor is a closure too, and one reading a sibling attribute
-            // makes the stored value a COARSER key than the row's: two rows the
-            // row path keys apart share one GROUP BY row (found by the
-            // 2026-09-23 review). A cast is a function of the stored value alone,
-            // so it stays allowed.
+            // An accessor is a closure too: one reading a sibling attribute makes the stored value
+            // a coarser key. A cast depends on the stored value alone, so it stays allowed.
             $path = $this->relationPathFor($group->getColumn(), forOrder: true);
             [$owner, $attribute] = $path?->finalAttribute() ?? [$model, explode('.', $group->getColumn())[0]];
 

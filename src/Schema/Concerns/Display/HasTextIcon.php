@@ -9,19 +9,14 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Enums\IconPosition;
 
 /**
- * An icon BESIDE a displayed value (ADR-0049), shared by TextColumn and
- * TextEntry. This is not IconColumn, whose icon IS the value and whose shared
- * concern is HasIconDisplay; here the text stays the content and the icon
- * annotates it.
+ * An icon beside a displayed value, shared by TextColumn and TextEntry. Unlike IconColumn, whose
+ * icon is the value, here the text is the content and the icon annotates it.
  *
- * The icon is decorative by construction. The value beside it is the accessible
- * content, so the icon carries aria-hidden and contributes no accessible name,
- * which is the opposite of HasIconDisplay's rule (there the icon is the only
- * content, so it MUST be named). Both follow from asking what a screen reader
- * would otherwise miss.
+ * The icon is decorative: the value beside it is the accessible content, so the icon is
+ * aria-hidden and contributes no name, the opposite of HasIconDisplay's rule, where the icon is
+ * the only content and must be named.
  *
- * iconColor() is independent of color(), matching v5: the two resolve separately
- * and neither falls back to the other, so a danger-coloured icon can sit beside
+ * iconColor() is independent of color(), as in v5, so a danger-coloured icon can sit beside
  * ordinary text.
  */
 trait HasTextIcon
@@ -35,8 +30,8 @@ trait HasTextIcon
     protected string|Closure|null $iconColor = null;
 
     /**
-     * An icon beside the value, named from the curated registry (ADR-0024). A
-     * static string is component wide; a closure is per record.
+     * An icon beside the value, named from the curated registry. A static string is
+     * component-wide; a closure is per record.
      */
     public function icon(string|Closure|null $icon): static
     {
@@ -61,10 +56,7 @@ trait HasTextIcon
         return $this;
     }
 
-    /**
-     * Colours the icon from the shared ADR-0008 vocabulary, independently of the
-     * text's own color().
-     */
+    /** Colours the icon independently of the text's own color(). */
     public function iconColor(string|Closure|null $color): static
     {
         $this->iconColor = $color;
@@ -85,8 +77,8 @@ trait HasTextIcon
             $props['icon'] = $this->icon;
         }
 
-        // An icon position with no icon anywhere would be inert config; it is
-        // still emitted when a CLOSURE icon may produce one per record.
+        // A position with no icon anywhere would be inert; it is still emitted when a closure icon
+        // may produce one per record.
         if ($this->iconPosition !== IconPosition::Before && $this->icon !== null) {
             $props['iconPosition'] = $this->iconPosition->value;
         }
@@ -99,9 +91,8 @@ trait HasTextIcon
     }
 
     /**
-     * The per-record icon, evaluated from the RAW state. A closure resolving to
-     * null for this record simply omits the key, so one row carries an icon
-     * while its siblings do not.
+     * The per-record icon, evaluated from the raw state. A closure resolving to null omits the
+     * key, so one row carries an icon while its siblings do not.
      *
      * @return array<string, mixed>
      */

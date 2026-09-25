@@ -9,32 +9,26 @@ use Illuminate\Database\Grammar;
 use InvalidArgumentException;
 
 /**
- * The composed half of an author-supplied order (ADR-0045), and the second place
- * in Oriel that composes SQL rather than binding it. Its sibling is
- * AggregateExpression, whose reasoning applies here unchanged and for a sharper
- * reason: ordering is the one query surface that takes a REQUEST parameter.
+ * The composed half of an author-supplied order, where Oriel composes SQL rather than binding it,
+ * as AggregateExpression does, with a sharper reason: ordering is the one query surface that takes
+ * a request parameter.
  *
- * A `?sort=` value selects among the columns an author marked sortable() and can
- * never become part of a composed string (ADR-0011 D3). What this class composes
- * comes from exactly two places, neither of which a request can reach: column
- * keys the author declared, and the fixed literals below. There is no template
- * parameter, no author-supplied SQL, and no way to add one, which is what makes
- * "the vocabulary refuses raw SQL" a property rather than a convention.
+ * A `?sort=` value selects among the columns an author marked sortable() and never becomes part of
+ * a composed string. What this composes comes only from author-declared column keys and the fixed
+ * literals below: no template parameter, no author SQL, and no way to add one, which makes "the
+ * vocabulary refuses raw SQL" a property rather than a convention.
  *
- * SortExpression is the author-facing declaration; this is what it compiles to,
- * and only when it has to. A plain column reference with no null ordering
- * compiles to no SQL at all: it stays a bare `orderBy('read_at', 'asc')` and
- * never arrives here.
+ * SortExpression is the author-facing declaration and this is what it compiles to, only when
+ * needed: a plain column with no null ordering stays a bare `orderBy('read_at', 'asc')`.
  */
 final readonly class OrderExpression implements Expression
 {
     private function __construct(private string $sql) {}
 
     /**
-     * `coalesce(<wrapped>, <wrapped>, ...)` over a fallback chain: the first
-     * non-null value in the chain is what the row orders by. COALESCE rather
-     * than IFNULL or ISNULL because it is the only one of the three that every
-     * driver Laravel ships a grammar for implements, verified 2026-07-29.
+     * `coalesce(<wrapped>, <wrapped>, ...)` over a fallback chain: the row orders by the first
+     * non-null value. COALESCE rather than IFNULL or ISNULL because it is the only one every
+     * driver Laravel ships a grammar for implements.
      *
      * @param  list<string>  $columns  two or more query-qualified column names
      */
@@ -48,19 +42,14 @@ final readonly class OrderExpression implements Expression
     }
 
     /**
-     * The null-ordering clause: `case when <value> is null then 0 else 1 end`,
-     * always ordered ASCENDING, with the two literals swapped to move the nulls.
+     * The null-ordering clause: `case when <value> is null then 0 else 1 end`, always ascending,
+     * with the two literals swapped to move the nulls.
      *
-     * ONE PORTABLE FORM ON EVERY DRIVER, elected deliberately (ADR-0045 O1a).
-     * `NULLS FIRST` / `NULLS LAST` is native only on SQLite 3.30 and later and
-     * on PostgreSQL 8.3 and later; MySQL, MariaDB and SQL Server have no such
-     * clause at all, and SQL Server additionally refuses a bare `col IS NULL` as
-     * an ORDER BY expression, since T-SQL restricts predicates to WHERE, HAVING,
-     * ON and CHECK. CASE WHEN is therefore the only shape that compiles
-     * everywhere, and emitting it unconditionally buys a single SQL shape, a
-     * single assertion shape, and no runtime version probe, at the cost of an
-     * index PostgreSQL could otherwise have used for a native null order. The
-     * row order is identical either way; only the plan differs.
+     * One portable form on every driver. `NULLS FIRST` and `NULLS LAST` are native only on SQLite
+     * 3.30+ and PostgreSQL 8.3+; MySQL, MariaDB and SQL Server have no such clause, and SQL Server
+     * also refuses a bare `col IS NULL` in ORDER BY. CASE WHEN compiles everywhere, giving one SQL
+     * shape, one assertion shape and no version probe, at the cost of an index PostgreSQL could
+     * have used for a native null order. The row order is identical either way.
      *
      * @param  list<string>  $columns  one or more query-qualified column names
      */
@@ -80,9 +69,8 @@ final readonly class OrderExpression implements Expression
     }
 
     /**
-     * The value being ordered by: one wrapped column, or a COALESCE over the
-     * chain. Shared so the null-ordering clause tests the same value the order
-     * clause ranks, rather than a second composition that could drift from it.
+     * The value being ordered by: one wrapped column, or a COALESCE over the chain. Shared so the
+     * null-ordering clause tests the same value the order clause ranks.
      *
      * @param  list<string>  $columns
      */
@@ -99,16 +87,12 @@ final readonly class OrderExpression implements Expression
     }
 
     /**
-     * Throws loudly rather than sanitizing, exactly as AggregateExpression does.
-     * A column name here is author written, so one that is not an identifier
-     * means the author asked to order by something this vocabulary does not
-     * express, and quietly escaping it would hide that rather than report it.
-     *
-     * The arrow form is admitted because a JSON path is a legitimate sort target
-     * (ADR-0035 amendment DB2): the table has already compiled `data.title` to
-     * `data->title` by the time it reaches here, and the grammar's own
-     * wrapJsonSelector does the escaping. Each segment either side of an arrow
-     * is held to the same plain-identifier shape.
+     * Throws rather than sanitizing, as AggregateExpression does: an author-written column that is
+     * not an identifier asks to order by something this vocabulary cannot express, and escaping it
+     * would hide that. The arrow form is admitted, since a JSON path is a legitimate sort target:
+     * the table has compiled `data.title` to `data->title` by now and the grammar's
+     * wrapJsonSelector escapes it. Each segment either side of an arrow is held to the
+     * plain-identifier shape.
      */
     private static function identifier(string $name): string
     {

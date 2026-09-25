@@ -15,9 +15,8 @@ use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
 
 /**
- * A labelled, bordered group with its own column grid (ADR-0028), mirroring
- * the verified Filament v5 Fieldset. The two column default is applied
- * renderer side and omitted from the wire per canonical form.
+ * v5's Fieldset: a labelled, bordered group with its own grid. The two-column default is the
+ * renderer's.
  */
 final class Fieldset extends Component implements CanEntangleWithSingularRelationships, DefersLoading
 {
@@ -39,12 +38,7 @@ final class Fieldset extends Component implements CanEntangleWithSingularRelatio
         return $fieldset;
     }
 
-    /**
-     * Refused: a fieldset's label IS the visible grouping affordance, unlike
-     * a form field's label which sits beside its own control. Suppressing it
-     * server side while the renderer keeps drawing it regardless would put
-     * the wire and the render out of step with each other.
-     */
+    /** Refused: the label is the grouping itself, and the renderer always draws it. */
     public function hiddenLabel(bool|Closure $condition = true): static
     {
         throw new InvalidArgumentException('hiddenLabel() has no renderer support on a fieldset: its label is the visible grouping affordance, and the renderer keeps drawing it regardless, so suppressing it server side would put the wire and the render out of step.');

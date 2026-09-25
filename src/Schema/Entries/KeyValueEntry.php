@@ -5,14 +5,11 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Entries;
 
 /**
- * A read-only display of an associative array (ADR-0036 E3), the infolist
- * sibling of the KeyValue field.
- *
- * The wire value is an ORDERED list of `{ key, value }` pairs rather than a
- * JSON object, so the renderer needs no assumption about object-key iteration
- * order surviving the trip. A null or non-array state serializes as an empty
- * list rather than throwing: an infolist reads whatever the record holds, and
- * a missing key-value attribute is a data fact, not a wiring error.
+ * A read-only display of an associative array, the infolist sibling of the KeyValue field. The
+ * wire value is an ordered list of `{ key, value }` pairs rather than a JSON object, so the
+ * renderer assumes nothing about object-key iteration order. A null or non-array state serializes
+ * as an empty list: an infolist reads whatever the record holds, and a missing attribute is a data
+ * fact, not a wiring error.
  */
 final class KeyValueEntry extends Entry
 {
@@ -25,7 +22,7 @@ final class KeyValueEntry extends Entry
         return 'key-value-entry';
     }
 
-    /** The column heading for the key side, matching v5's keyLabel(). */
+    /** The column heading for the key side, v5's keyLabel(). */
     public function keyLabel(string $label): static
     {
         $this->keyLabel = $label;
@@ -33,7 +30,7 @@ final class KeyValueEntry extends Entry
         return $this;
     }
 
-    /** The column heading for the value side, matching v5's valueLabel(). */
+    /** The column heading for the value side, v5's valueLabel(). */
     public function valueLabel(string $label): static
     {
         $this->valueLabel = $label;
@@ -60,8 +57,8 @@ final class KeyValueEntry extends Entry
     }
 
     /**
-     * The ordered pair list. A non-array state (null included) has no pairs to
-     * give, so it serializes as an empty list rather than varying the shape.
+     * The ordered pair list. A non-array state, null included, serializes as an empty list rather
+     * than varying the shape.
      */
     public function serializeCell(mixed $value, mixed $record = null): mixed
     {
@@ -81,10 +78,8 @@ final class KeyValueEntry extends Entry
     }
 
     /**
-     * A pair's value, narrowed to string rather than blindly cast: a scalar
-     * stringifies directly, and anything else (array, object) falls back to
-     * its JSON form rather than the useless "Array" PHP would otherwise cast
-     * it to.
+     * A pair's value as a string: a scalar stringifies directly, and anything else falls back to
+     * its JSON form rather than PHP's "Array".
      */
     private function stringifyPairValue(mixed $value): string
     {

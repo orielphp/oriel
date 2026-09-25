@@ -12,8 +12,7 @@ use Oriel\Oriel\Schema\Concerns\WalksSerializedNodes;
 use Oriel\Oriel\Schema\Enums\DeferTrigger;
 
 /**
- * The ADR-0002 page payload: a protocol version and the root node of the
- * component tree.
+ * The page payload: a protocol version and the root node of the component tree.
  *
  * @implements Arrayable<string, mixed>
  */
@@ -61,17 +60,9 @@ final readonly class Envelope implements Arrayable, JsonSerializable
     }
 
     /**
-     * Stamps each deferred region's placeholder with the trigger the page
-     * declared (ADR-0070 D3).
-     *
-     * DERIVED rather than authored, which is the whole reason the marker is
-     * trustworthy: the deferral is declared once, in `Page::regions()`, and this
-     * writes what that declaration says onto the node the renderer reads. There
-     * is no second place for an author to disagree with themselves, so unlike
-     * the region NAME this needs no cross-guard in either direction.
-     *
-     * Pure: it returns a new tree rather than writing through a reference, so a
-     * caller holding the un-stamped nodes still holds them.
+     * Stamps each deferred region's placeholder with the trigger the page declared. Derived rather
+     * than authored: the deferral is declared once, in `Page::regions()`, so there is no second
+     * place to disagree and no cross-guard is needed. Pure: it returns a new tree.
      *
      * @param  array<string, mixed>  $node
      * @param  array<string, DeferTrigger>  $deferred
@@ -102,9 +93,8 @@ final readonly class Envelope implements Arrayable, JsonSerializable
     }
 
     /**
-     * One branch of the stamping walk: `children` is a list of nodes, `slots` is
-     * a map of name to such a list. Split out so the recursion above reads as
-     * one rule rather than two near-identical loops.
+     * One branch of the stamping walk: `children` is a list of nodes, `slots` a map of name to
+     * such a list.
      *
      * @param  array<mixed>  $branch
      * @param  array<string, DeferTrigger>  $deferred
@@ -126,13 +116,10 @@ final readonly class Envelope implements Arrayable, JsonSerializable
     }
 
     /**
-     * Re-keys a serialized child as the string-keyed map ADR-0002 says it is.
-     *
-     * `is_array()` narrows only to `array<mixed, mixed>`, so level 9 cannot see
-     * that a node's keys are strings, and the two things it forbids as remedies
-     * (an inline `@var` override, a cast) would both be assertions rather than
-     * checks. This does the narrowing for real instead, which is the same answer
-     * `WalksSerializedNodes::childNodes()` reached for the same reason.
+     * Re-keys a serialized child as the string-keyed map it is. `is_array()` narrows only to
+     * `array<mixed, mixed>`, and the remedies level 9 forbids (an inline `@var`, a cast) would be
+     * assertions rather than checks, so this narrows for real, as
+     * `WalksSerializedNodes::childNodes()` does.
      *
      * @param  array<mixed>  $value
      * @return array<string, mixed>
@@ -149,14 +136,9 @@ final readonly class Envelope implements Arrayable, JsonSerializable
     }
 
     /**
-     * A skeleton on a region the page does not defer paints nothing, ever,
-     * because the content it would stand in for arrives with the first paint
-     * (ADR-0070 D3).
-     *
-     * Refused rather than ignored. An accepted setting that does nothing is the
-     * inert control this project declines to reproduce from v5 and declines to
-     * introduce on its own, and the two calls arrive in different files, so
-     * serialization is the first point that sees both.
+     * A skeleton on a region the page does not defer paints nothing, ever, because its content
+     * arrives with the first paint. Refused rather than ignored: the two calls sit in different
+     * files, so serialization is the first point that sees both.
      *
      * @param  array<string, mixed>  $schema
      * @param  array<string, DeferTrigger>  $deferred
@@ -180,20 +162,13 @@ final readonly class Envelope implements Arrayable, JsonSerializable
     }
 
     /**
-     * A poll refreshes an ADR-0039 REGION, because a region is the only part of
-     * a page a reload can address (ADR-0059 D2). Region content travels in the
-     * page's `regions` prop and is serialized by `Page::regionNodes()`, never
-     * through here, so anything carrying a polling interval that this walk can
-     * see is by construction outside every region and has nothing narrow to
-     * reload.
+     * A poll refreshes a region, the only part of a page a reload can address. Region content is
+     * serialized by `Page::regionNodes()`, never through here, so anything this walk sees carrying
+     * a polling interval sits outside every region with nothing narrow to reload.
      *
-     * Refused rather than degraded to a full-page reload: a widget that
-     * silently re-fetched the entire page on a timer would be a performance
-     * regression an author never opted into, and the ADR-0039 measurement
-     * exists precisely because the whole-envelope rebuild is the expensive
-     * path. Refused rather than silently ignored for the ADR-0053 reason: an
-     * accepted setting that does nothing is the inert control this project
-     * declines to ship, in its own code as much as in v5's.
+     * Refused rather than degraded to a full-page reload, which would re-fetch the whole page on a
+     * timer, the expensive path, without the author opting in; and rather than ignored, since a
+     * setting that does nothing is an inert control.
      *
      * @param  array<string, mixed>  $schema
      */
@@ -208,27 +183,19 @@ final readonly class Envelope implements Arrayable, JsonSerializable
     }
 
     /**
-     * Two tables with no query string identity on one page share every state
-     * key (`sort`, `search`, `page`, `per_page`, `filter[...]`), so sorting one
-     * sorts the other and paging one pages the other (ADR-0037 T1, guarded in
-     * the 2026-07-26 amendment). ADR-0037 recorded the collision as unguardable
-     * on the reasoning that the server never sees a page as a unit. That is
-     * wrong for every table that reaches a browser: a Page assembles content()
-     * into ONE Envelope, and this method is the point where the whole tree
-     * exists as data.
+     * Two tables with no query string identity on one page share every state key (`sort`,
+     * `search`, `page`, `per_page`, `filter[...]`), so sorting one sorts the other. A Page
+     * assembles content() into one Envelope, so this is where the whole tree exists as data and
+     * the collision can be caught.
      *
-     * The walk runs over the PRODUCED nodes rather than the builders, which
-     * gets visibility for free: a hidden table was already dropped by
-     * Component's own serialization, so it cannot collide with a rendered one.
+     * The walk runs over the produced nodes, so a hidden table was already dropped and cannot
+     * collide.
      *
-     * The honest limit is that the check is envelope-level. Two tables split
-     * across two envelopes in one Inertia response, or a bare `$table->toNode()`
-     * a host wires up itself (still supported, ADR-0021), are outside it.
-     *
-     * One cross-scope case IS inside it, because the envelope already holds the
-     * declared region names: a region's table must carry the region's name as
-     * its identity (ADR-0039 R2), so a content() table using that name shares
-     * every state key with it (ADR-0099, found by probe).
+     * The check is envelope-level: two tables split across two envelopes in one Inertia response,
+     * or a bare `$table->toNode()` a host wires itself, are outside it. One cross-scope case is
+     * inside it, because the envelope holds the declared region names: a region's table carries
+     * the region's name as its identity, so a content() table using that name would share its
+     * state keys.
      *
      * @param  array<string, mixed>  $schema
      * @param  list<string>  $regions
@@ -258,12 +225,8 @@ final readonly class Envelope implements Arrayable, JsonSerializable
             $bare[] = sprintf('"%s"', is_string($id) ? $id : 'unnamed');
         }
 
-        // The second half of the collision, found while ADR-0039's region guard
-        // needed the identity to be unique rather than merely present: two
-        // tables SHARING an identifier collide exactly as two bare ones do,
-        // because they nest under the same prefix. The original guard counted
-        // only the absent case, so `queryStringIdentifier('tasks')` twice on one
-        // page passed and then moved together (ADR-0037 amendment, 2026-07-26).
+        // Two tables sharing an identifier collide as two bare ones do, because they nest under
+        // the same prefix.
         foreach ($named as $identifier => $count) {
             if ($count > 1) {
                 throw new LogicException(sprintf(
@@ -289,21 +252,16 @@ final readonly class Envelope implements Arrayable, JsonSerializable
     }
 
     /**
-     * A region placeholder and a region declaration must agree (ADR-0039 R2).
-     * Both directions are errors, and both are silent without this check: a
-     * placeholder with no declaration renders nothing forever, and a declaration
-     * with no placeholder resolves a subtree on every full visit that nothing
-     * ever draws.
+     * A region placeholder and a region declaration must agree. Both directions are errors and
+     * both are silent without this check: a placeholder with no declaration renders nothing
+     * forever, and a declaration with no placeholder resolves a subtree on every full visit that
+     * nothing draws.
      *
-     * This is also the guard for a region rendered OUTSIDE a Page. Hand wiring
-     * an envelope stays supported (ADR-0021), but a hand wired envelope has no
-     * `regions` prop for a placeholder to resolve against, so placing one there
-     * is refused rather than left to render as a permanent blank.
+     * This also guards a region rendered outside a Page: a hand-wired envelope has no `regions`
+     * prop, so a placeholder there is refused rather than left as a permanent blank.
      *
-     * The honest limit matches the sibling guard's: it is envelope-level, and it
-     * runs only when the envelope is serialized. A region-scoped partial reload
-     * does not serialize the envelope by design, so the cross check runs on the
-     * full visit that reached the page, not on every subsequent region reload.
+     * The check is envelope-level and runs only when the envelope serializes, so it runs on the
+     * full visit, not on each region-scoped partial reload.
      *
      * @param  array<string, mixed>  $schema
      * @param  list<string>  $declared

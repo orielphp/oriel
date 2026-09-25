@@ -16,33 +16,20 @@ use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * The filter vocabulary (ADR-0012 D3, broadened by ADR-0030): the filter
- * collection, the registration guards, and the request resolution and query
- * application. Only a declared filter key carrying a per-type whitelisted
- * value is ever applied.
- *
- * CORRECTED 2026-08-21 (ADR-0069): this said "everything else is ignored rather
- * than thrown", and that is true of every filter type except ONE. A QueryBuilder
- * filter's `parseTypedState()` throws `InvalidRuleTree`, a 422, on a rule naming a
- * constraint, operator or option it does not recognise (ADR-0054 D2, deliberately
- * stricter than v5), and `resolveFilters()` below has no catch. The distinction
- * matters to anything that resolves state it did not receive from a live client:
- * ADR-0069's view expansion has to contain that throw, because a stored rule tree
- * for a since-removed constraint would otherwise 422 a page load.
+ * Only a declared filter key carrying a per-type whitelisted value is applied; anything else is
+ * dropped. The exception is a QueryBuilder filter, whose parser throws InvalidRuleTree (a 422) on
+ * an unknown constraint, operator or option, so anything resolving stored state (saved views) must
+ * contain that throw.
  */
 trait HasFilters
 {
     /** @var list<BaseFilter> */
     private array $filters = [];
 
-    /**
-     * Filters apply deferred behind an Apply button by default (ADR-0030 D5,
-     * matching Filament v5); deferFilters(false) opts a table back into live
-     * application.
-     */
+    /** Deferred behind Apply by default, as in v5. */
     private bool $deferFilters = true;
 
-    /** The renderer's own default glyph, which the icon is minimized against. */
+    /** The renderer's default glyph; the icon is minimised against it. */
     private const string FILTERS_TRIGGER_ICON = 'list-filter';
 
     private ?Closure $modifyFiltersTriggerUsing = null;
@@ -54,23 +41,16 @@ trait HasFilters
     private bool|Closure $hiddenFilterIndicators = false;
 
     /**
-     * Unset means v5's Header, which the column manager's reset shares
-     * (ADR-0097). Null rather than Header so a modal table can refuse the
-     * setter: v5's modal draws the reset in its footer whatever this says.
+     * Unset means Header, shared with the column manager's reset. Null so a modal table can refuse
+     * the setter.
      */
     private FiltersResetPosition|Closure|null $filtersResetPosition = null;
 
-    /**
-     * v5's default, and Oriel's only mode until the ADR-0040 amendment: a
-     * search or filter change drops the selection.
-     */
+    /** v5's default: a search or filter change drops the selection. */
     private bool|Closure $deselectAllRecordsWhenFiltered = true;
 
     /**
-     * The filter vocabulary. Each filter's application is its own (ADR-0030):
-     * select equality or whereIn, ternary column mappings, a base filter's
-     * request-time query closure. Registration validates each filter's
-     * construction invariants (ADR-0016).
+     * Each filter applies itself; registration checks each one's invariants.
      *
      * @param  array<BaseFilter>  $filters
      */
@@ -93,13 +73,8 @@ trait HasFilters
     }
 
     /**
-     * Customises the filters trigger's label and icon (ADR-0094), following v5's
-     * name and v5's single-argument closure shape.
-     *
-     * The third instance of a pattern with two shipped precedents, and the
-     * carrier says why an `Action` is not available here. v5's own member also
-     * carries a colour and two footer actions; both are refused on the ground
-     * `ColumnManagerTrigger` already records.
+     * v5's name and closure shape; its colour and footer actions are refused, as on
+     * ColumnManagerTrigger.
      */
     public function filtersTriggerAction(?Closure $callback): static
     {
@@ -109,13 +84,8 @@ trait HasFilters
     }
 
     /**
-     * Replaces the Apply button's word (v5's `filtersApplyAction()`). LABEL
-     * ONLY, and the narrowing is structural rather than a shortcut: v5's member
-     * is an Action whose other levers are `->link()`/`->button()` variants, the
-     * surfaceless-Action problem ADR-0071 D1 settled, and the button only exists
-     * under deferred filters in both frameworks — v5 gates its own on
-     * `visible($this->hasDeferredFilters())`, which Oriel already honours by
-     * emitting the string only then.
+     * Label only: v5's other levers are Action variants, and the button exists only under deferred
+     * filters in both.
      */
     public function filtersApplyAction(?Closure $callback): static
     {
@@ -125,13 +95,8 @@ trait HasFilters
     }
 
     /**
-     * Replaces the clear-all control's word (v5's `filtersRemoveAllAction()`).
-     *
-     * RECORDED, NOT PORTED: v5's executor also resets the search term and every
-     * column search (`tables/src/Concerns/HasFilters.php:136-137` at v5.8.4),
-     * and ADR-0012 A2 deliberately refused that — "the clear all control on the
-     * chip row clears filters only and leaves the search term in place". This
-     * renames the control; it does not widen what it does.
+     * Renames the control only: v5's also clears the search terms, which Oriel's clear-all
+     * deliberately does not.
      */
     public function filtersRemoveAllAction(?Closure $callback): static
     {
@@ -141,11 +106,8 @@ trait HasFilters
     }
 
     /**
-     * Where the filter form's reset sits, v5's `filtersResetActionPosition()`:
-     * beside the form's heading by default, or beneath the controls next to
-     * Apply under `Footer` (ADR-0097). Refused with `FiltersLayout::Modal`,
-     * where v5 puts the reset in the modal footer after Apply regardless, so
-     * the setting would do nothing.
+     * Beside the heading by default, or next to Apply under Footer. Refused with the modal layout,
+     * where v5 always puts it in the footer.
      */
     public function filtersResetActionPosition(FiltersResetPosition|Closure|null $position): static
     {
@@ -155,14 +117,8 @@ trait HasFilters
     }
 
     /**
-     * Suppresses the active-filter chip row (v5's `hiddenFilterIndicators()`).
-     *
-     * NARROWER THAN v5's, and the row says so. v5's flag hides three sources at
-     * once — the search indicator, the column-search indicators and the
-     * per-filter ones — and Oriel has only the third, because ADR-0012 A2
-     * deliberately made the search term not a chip. It also leaves the trigger's
-     * active count alone, which is client-derived here and is a separate member
-     * of v5's own.
+     * Narrower than v5's, which also hides search and column-search indicators (not chips here).
+     * The trigger's count is unaffected.
      */
     public function hiddenFilterIndicators(bool|Closure $condition = true): static
     {
@@ -172,10 +128,8 @@ trait HasFilters
     }
 
     /**
-     * The three chrome overrides plus the indicator flag and the reset
-     * position, in canonical form: a replaced label overwrites its translation
-     * key in place, the icon rides the layout block only when it moved off the
-     * default, the flag rides only when true, and the position only as Footer.
+     * A replaced label overwrites its key in place; the icon travels only when changed, the flag
+     * only when true, the position only as Footer.
      *
      * @return array{labels: array<string, string>, props: array<string, mixed>}
      */
@@ -240,9 +194,7 @@ trait HasFilters
     }
 
     /**
-     * The two label-only controls share one resolver, because a control that can
-     * honour exactly one thing has nothing to carry it in: the closure is handed
-     * the resolved default string and returns the replacement.
+     * The closure receives the resolved default and returns the replacement.
      *
      * @param  Closure(string): mixed  $callback
      */
@@ -268,19 +220,8 @@ trait HasFilters
     }
 
     /**
-     * Keep the selection when the search or a filter changes (ADR-0040 T2,
-     * shipped in its 2026-07-27 amendment). v5 spells this the same way and
-     * defaults it the same way, on the same concern; Oriel had only the default.
-     *
-     * The reader is the renderer, which drops the selection on a query-state
-     * change. Only the non-default rides the wire, and it rides POSITIVELY as
-     * `keepSelectionWhenFiltered: true` rather than as a false-valued mirror of
-     * the setter's name. That is forced by the substrate, not a taste call: the
-     * table's renderer declares its wire props through `defineProps`, and Vue
-     * coerces an ABSENT boolean prop to `false`, so a `deselectAllWhenFiltered`
-     * prop would read as an opt-out on every table that never asked for one. The
-     * `closeByClickingAway: false` precedent does not transfer, because that
-     * flag rides inside a nested modal object rather than through defineProps.
+     * v5's name and default. Travels positively as `keepSelectionWhenFiltered: true`, because Vue
+     * coerces an absent boolean prop to false.
      */
     public function deselectAllRecordsWhenFiltered(bool|Closure $condition = true): static
     {
@@ -295,10 +236,8 @@ trait HasFilters
     }
 
     /**
-     * The flag preserves a selection, so a table with no checkbox column has
-     * nothing for it to preserve and the call is author misuse rather than a
-     * harmless no-op. Checked at serialization, because selectable() and this
-     * may be declared in either order.
+     * Refused without a checkbox column; checked at serialization, since the setters come in
+     * either order.
      *
      * @return array<string, mixed>
      */
@@ -315,10 +254,7 @@ trait HasFilters
         return ['keepSelectionWhenFiltered' => true];
     }
 
-    /**
-     * Whether any filter renders the combobox control (ADR-0031 D7), which is
-     * what gates the filter combobox chrome in the translations bag.
-     */
+    /** Gates the filter combobox chrome. */
     private function hasSearchableFilter(): bool
     {
         foreach ($this->filters as $filter) {
@@ -331,17 +267,13 @@ trait HasFilters
     }
 
     /**
-     * The registration-time guards (ADR-0030): a base filter requires its query
-     * closure, a multiple() select rejects option values containing the comma
-     * the URL convention reserves, and relationship() excludes declared
-     * options.
+     * A base filter needs its query closure, a multiple() select refuses option values containing
+     * the comma the URL reserves, and relationship() excludes declared options.
      */
     private function assertValidFilter(BaseFilter $filter): void
     {
-        // Only once the source is known to apply filters itself. A records()
-        // closure applies them (ADR-0100 D3), so there a base filter declares no
-        // query, as v5's custom-data filters do; a filters() call made before any
-        // source is checked again at serialization.
+        // Only once the source is known: a records() closure applies base filters itself, as v5's
+        // custom-data filters do. An earlier call is rechecked at serialization.
         if ($filter instanceof Filter && ! $filter->hasQueryCallback() && ($this->query !== null || $this->records !== null)) {
             throw new InvalidArgumentException(sprintf('The filter "%s" requires a query() closure.', $filter->name()));
         }
@@ -355,11 +287,7 @@ trait HasFilters
         }
     }
 
-    /**
-     * The registration guard above, run again where the source is certain: a
-     * filters() call can precede query() or records(), and only a records()
-     * closure applies a base filter without a query closure of its own.
-     */
+    /** The guard above, rerun once the source is certain. */
     private function assertBaseFiltersHaveQueries(): void
     {
         if ($this->dataSource !== null) {
@@ -374,10 +302,8 @@ trait HasFilters
     }
 
     /**
-     * Resolves relationship-backed options from the table's model, once, before
-     * any filter serializes or resolves a request value (ADR-0030 D4). A
-     * relationship filter on a records() table is an authoring bug and fails
-     * loudly, since there is no model to resolve against.
+     * Once, before anything serializes. On a records() table a relationship filter has no model
+     * and fails loudly.
      */
     private function prepareFilters(): void
     {
@@ -390,12 +316,8 @@ trait HasFilters
                 $filter->resolveRelationshipOptions($this->query->getModel());
             }
 
-            // ADR-0054 slice 2. A query builder whose constraints reach a
-            // RELATION needs the same model for the same reason, and needs it
-            // at the same moment: its picker options are resolved from the
-            // related table at serialization, and its boundary resolves a
-            // submitted related key against that model's relation on the way
-            // in. Both authoring doors arrive through ruleBuilders().
+            // A query builder reaching relations needs the model too: for its picker options and
+            // for resolving submitted related keys.
             foreach ($filter->ruleBuilders() as $ruleBuilder) {
                 if (! $ruleBuilder->needsModel()) {
                     continue;
@@ -411,22 +333,10 @@ trait HasFilters
     }
 
     /**
-     * The applied filter values, keyed by filter name. A `filter[key]` parameter
-     * is honored only when the key names a declared filter and its FIELD-KEYED
-     * state passes that filter's own vocabulary (ADR-0012 D3, ADR-0030 D2,
-     * reshaped by ADR-0051 D1): both whitelists live here, and anything else is
-     * dropped rather than passed to the query.
-     *
-     * Absence falls back to the filter's default; a present-but-empty parameter
-     * (`filter[key]=`, a string rather than an array) reads as explicitly cleared
-     * and overrides it. Explicit-clear stays at the FILTER level rather than
-     * moving onto a field, because an empty array has no URL form (ADR-0051 D4a).
-     *
-     * A pre-ADR-0051 scalar parameter (`filter[status]=active`) is not an array,
-     * so it is dropped and the filter falls back to its default. That is the
-     * BREAKING cost the maintainer elected: an old bookmark stops applying its
-     * filter rather than applying a wrong one, and the ADR-0011 D3 boundary
-     * dropping what it cannot whitelist is the same reading as always.
+     * A `filter[key]` counts only when the key is declared and its field-keyed state passes the
+     * filter's vocabulary; anything else is dropped. Absence takes the default; `filter[key]=` (a
+     * string) means explicitly cleared. A scalar `filter[status]=active` is not field-keyed and is
+     * dropped.
      *
      * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
      * @return array<string, mixed>
@@ -462,9 +372,8 @@ trait HasFilters
     }
 
     /**
-     * The (mutated) builder is returned so rendering and the ADR-0022 resolution
-     * API share one applier without a by-reference parameter. A ternary with a
-     * custom blank branch participates even when unset (ADR-0030 D3).
+     * Returns the builder so rendering and resolution share one applier. A ternary with a custom
+     * blank branch applies even when unset.
      *
      * @param  Builder<covariant Model>  $query
      * @param  array<string, mixed>  $applied
@@ -484,10 +393,8 @@ trait HasFilters
     }
 
     /**
-     * The in-memory twin of applyFilters for a records() array source (ADR-0022
-     * D2, per-type per ADR-0030 D7). A closure-backed or relationship-backed
-     * filter is Builder-bound, so an array table that declares one fails loudly
-     * at resolution rather than silently over-matching.
+     * The in-memory twin for a records() source; a closure or relationship filter needs a Builder,
+     * so it fails loudly here.
      *
      * @param  array<string, mixed>  $record
      * @param  array<string, mixed>  $applied

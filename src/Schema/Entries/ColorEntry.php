@@ -7,14 +7,9 @@ namespace Oriel\Oriel\Schema\Entries;
 use Oriel\Oriel\Schema\Concerns\Display\HasColorSwatchDisplay;
 
 /**
- * An entry that renders a colour value as a swatch (ADR-0036 E3), the
- * infolist sibling of ColorColumn. See HasColorSwatchDisplay for the shared
- * accessible-name and copy rules both types follow.
- *
- * The cell is always structured: `{ value, label }` (ADR-0024 D2). An entry has
- * no row anchor, so the anchor half of the copyable rule is inert here; the
- * construction refusal still applies, and both halves come from
- * HasDisplayInteraction rather than being restated on this type.
+ * An entry that renders a colour value as a swatch, the infolist sibling of ColorColumn; see
+ * HasColorSwatchDisplay for the shared rules. The cell is always `{ value, label }`. An entry has
+ * no row anchor, so only the construction half of the copyable rule applies.
  */
 final class ColorEntry extends Entry
 {

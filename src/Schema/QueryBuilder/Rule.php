@@ -8,15 +8,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * One VALIDATED leaf of a rule tree (ADR-0054 D2).
- *
- * Existing is the guarantee. A Rule can only be constructed by RuleTree's
- * parser, which has already checked that the constraint is authored, that the
- * operator is one the constraint offers, and that every setting is a key that
- * operator declares carrying a value its kind accepts. Nothing downstream
- * re-checks, because nothing downstream can be reached without passing through
- * that parser first: the settings here are coerced PHP values, not request
- * strings.
+ * One validated leaf of a rule tree. Only RuleTree's parser constructs one, after checking that
+ * the constraint is authored, the operator is one it offers, and every setting is a declared key
+ * carrying a value its kind accepts. Nothing downstream re-checks, because nothing downstream is
+ * reachable without that parser: the settings here are coerced PHP values, not request strings.
  */
 final readonly class Rule
 {

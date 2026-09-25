@@ -17,35 +17,23 @@ use Oriel\Oriel\Schema\Concerns\HasExtraContent;
 use RuntimeException;
 
 /**
- * An infolist entry: a column outside a table (ADR-0036 E1).
+ * An infolist entry: a column outside a table.
  *
- * An Entry extends Component, exactly as Filament v5's Entry extends the same
- * base a form Field does. That inheritance is load bearing rather than
- * cosmetic. Oriel's Column is deliberately NOT a Component (ADR-0017 rejected
- * D1 on that ground), and columnSpan(), columnStart(), columnOrder(),
- * visible(), hidden(), key(), and node serialization all live on Component.
- * Extending it means an entry drops into a Grid, Section, Fieldset, or Tab with
- * no special-casing at all: the renderer's grid context wraps any child by
- * reading its columnSpan prop, with no awareness of the child's type.
+ * An Entry extends Component, as v5's Entry extends the base a form Field does. Oriel's Column is
+ * not a Component, and columnSpan(), columnStart(), columnOrder(), visible(), hidden(), key() and
+ * node serialization all live on Component, so an entry drops into a Grid, Section, Fieldset or
+ * Tab with no special-casing.
  *
- * The DISPLAY surface is SHARED with Column through the traits below rather
- * than duplicated. Filament v5 duplicates it (HasColor, HasIcon,
- * CanFormatState, HasTooltip, CanOpenUrl each exist twice, once under
- * Infolists and once under Tables), and this record deliberately does not,
- * because a duplicated display surface means every later fix either lands
- * twice or lands once and silently diverges.
+ * The display surface is shared with Column through the traits below. v5 duplicates it (HasColor,
+ * HasIcon, CanFormatState, HasTooltip and CanOpenUrl each exist under Infolists and Tables), which
+ * means every fix lands twice or diverges.
  *
- * An entry inherits NONE of the table-only surface: no sortable(), no
- * searchable(), no toggleable(), no fixed(), no grow(), no summarizers, no
- * inline editing, and no row-anchor eligibility. There is no table to sort and
- * no row to anchor.
+ * An entry inherits none of the table-only surface: no sorting, searching, toggling, pinning,
+ * growth, summarizers, inline editing or row-anchor eligibility.
  *
- * THE NO-LEAK PROPERTY (E5). An entry serializes a RESOLVED value. The record
- * never crosses the wire, and neither does the attribute name, since the value
- * is already resolved and no renderer needs it. An infolist therefore ships
- * exactly what its entries display and nothing else: an attribute no entry
- * names cannot appear in the envelope. This is the ADR-0011 D3 row whitelist
- * arrived at from the other direction.
+ * An entry serializes a resolved value. Neither the record nor the attribute name crosses the
+ * wire, so an infolist ships exactly what its entries display: an attribute no entry names cannot
+ * appear in the envelope.
  */
 abstract class Entry extends Component
 {
@@ -58,9 +46,8 @@ abstract class Entry extends Component
     use SerializesDisplayValue;
 
     /**
-     * The attribute this entry reads. Held as plain state, NOT as a prop:
-     * a Field puts its name on the wire because the form binds state to it,
-     * and an entry has nothing to bind, so the name stays server side.
+     * The attribute this entry reads, held as plain state rather than a prop: a Field puts its
+     * name on the wire because the form binds state to it, and an entry has nothing to bind.
      */
     protected string $name = '';
 
@@ -73,8 +60,8 @@ abstract class Entry extends Component
     protected bool|Closure $hiddenLabel = false;
 
     /**
-     * The name is the essential argument and comes first, Filament-style
-     * (TextEntry::make('email')), naming the attribute to read off the record.
+     * The name comes first, as in v5 (TextEntry::make('email')), naming the attribute to read off
+     * the record.
      */
     public static function make(?string $name = null): static
     {
@@ -90,9 +77,9 @@ abstract class Entry extends Component
     }
 
     /**
-     * Provides the record this entry resolves against. Called by the enclosing
-     * Infolist at serialization, which walks its own subtree so an entry nested
-     * inside a Grid inside a Section still receives it (ADR-0036 E2).
+     * Provides the record this entry resolves against. Called by the enclosing Infolist at
+     * serialization, which walks its subtree so an entry nested inside a Grid inside a Section
+     * receives it too.
      */
     public function record(mixed $record): static
     {
@@ -103,8 +90,8 @@ abstract class Entry extends Component
     }
 
     /**
-     * The value shown when the resolved state is blank. v5-exact: optional, and
-     * when it was never set nothing is rendered rather than a stand-in dash.
+     * The value shown when the resolved state is blank. As in v5: optional, and when unset nothing
+     * renders rather than a stand-in dash.
      */
     public function placeholder(string|Closure|null $placeholder): static
     {
@@ -114,12 +101,9 @@ abstract class Entry extends Component
     }
 
     /**
-     * Author-supplied attributes on the entry's WRAPPER (ADR-0085), v5's
-     * `extraEntryWrapperAttributes()`. RAW, per ADR-0083 D1.
-     *
-     * The entry-side twin of `Field::extraFieldWrapperAttributes()`, and it
-     * lands for the same reason: `entries/OrielEntryFrame.vue` is the one
-     * element every entry type draws through, so one bag reaches seven of them.
+     * Author-supplied attributes on the entry's wrapper, v5's `extraEntryWrapperAttributes()`.
+     * Raw. The twin of `Field::extraFieldWrapperAttributes()`: `entries/OrielEntryFrame.vue` is
+     * the element every entry type draws through, so one bag reaches all of them.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */
@@ -129,18 +113,10 @@ abstract class Entry extends Component
     }
 
     /**
-     * Hides the label VISUALLY, keeping it on the wire as the accessible name.
-     * v5-exact in both name and semantics, re-verified against current v5
-     * source rather than inherited: `hiddenLabel(bool|Closure $condition =
-     * true)` lives on the shared Schemas `HasLabel` concern, and its wrapper
-     * emits the label element with `fi-sr-only` rather than omitting it, so a
-     * suppressed label still names its value for assistive technology.
-     *
-     * Its reason for existing is the repeatable: a RepeatableEntry renders its
-     * item schema once per item, labels and all, so without suppression a
-     * two-field repeatable prints both labels on every row. Deliberately
-     * scoped to the entry family for now; v5 also carries it on form fields,
-     * which stays filed rather than half-built.
+     * Hides the label visually, keeping it on the wire as the accessible name, v5's name and
+     * semantics: its wrapper emits the label with `fi-sr-only` rather than omitting it. It exists
+     * for the repeatable, which renders its item schema per item, labels and all, so without it a
+     * two-field repeatable prints both labels on every row.
      */
     public function hiddenLabel(bool|Closure $condition = true): static
     {
@@ -155,19 +131,15 @@ abstract class Entry extends Component
         return $this->name;
     }
 
-    /** The noun a display closure injects this component under (ADR-0017 D4). */
     protected function selfInjectionName(): string
     {
         return 'entry';
     }
 
     /**
-     * The raw value off the record, before formatting or decoration.
-     *
-     * A missing record is a LOUD failure naming the entry (ADR-0036 E2).
-     * Resolving null instead would render a detail page of blanks, which reads
-     * as a data problem and is a wiring problem, and the two are expensive to
-     * tell apart at a glance.
+     * The raw value off the record, before formatting or decoration. A missing record is a loud
+     * failure naming the entry: resolving null would render a page of blanks that reads as a data
+     * problem when it is a wiring problem.
      */
     protected function resolveState(): mixed
     {
@@ -182,12 +154,10 @@ abstract class Entry extends Component
     }
 
     /**
-     * An entry node's props are the display definition plus the RESOLVED value
-     * (ADR-0036 E5), which is the same key set a Column emits minus the
-     * table-only keys. That is what lets the renderer hand these props straight
-     * to the cell component a table row already uses, with no adapter and no
-     * fork: `value` carries a scalar by default and the ADR-0024 D2 structured
-     * payload when the entry resolves a decoration, exactly as a row cell does.
+     * An entry's props are the display definition plus the resolved value, the key set a Column
+     * emits minus the table-only keys. So the renderer hands them straight to the cell component a
+     * table row uses: `value` carries a scalar by default and the structured payload when the
+     * entry resolves a decoration, as a row cell does.
      *
      * @return array<string, mixed>
      */
@@ -197,15 +167,13 @@ abstract class Entry extends Component
 
         $props['label'] = $this->getLabel();
 
-        // ADR-0085. Emitted only when set, per ADR-0002 canonical form.
         $wrapper = $this->resolvedExtraAttributes('entryWrapper');
 
         if ($wrapper !== []) {
             $props['extraEntryWrapperAttributes'] = (object) $wrapper;
         }
 
-        // Omitted until set, per ADR-0002 canonical form: the label itself is
-        // always present, and this flag only says how to draw it.
+        // Omitted until set: the label is always present, and this flag only says how to draw it.
         if ((bool) $this->evaluate($this->hiddenLabel)) {
             $props['hiddenLabel'] = true;
         }
@@ -228,9 +196,8 @@ abstract class Entry extends Component
     }
 
     /**
-     * Static display configuration a subclass contributes (badge, colour,
-     * limit, and so on). Separate from decoration, which is per record and
-     * rides the resolved value.
+     * Static display configuration a subclass contributes (badge, colour, limit and so on).
+     * Separate from decoration, which is per record and rides the resolved value.
      *
      * @return array<string, mixed>
      */

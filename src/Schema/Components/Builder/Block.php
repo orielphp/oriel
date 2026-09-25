@@ -12,37 +12,18 @@ use Oriel\Oriel\Schema\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 
 /**
- * One type of block a Builder can hold, and the boundary each stored block of
- * that type is drawn inside (ADR-0043 B1).
+ * One block type a Builder holds, and the `builder-item` node each stored block of that type
+ * renders as (v5's Builder\Block also extends the schema Component). The templates carry every
+ * type's label and icon, so the picker needs no `blocks` prop.
  *
- * It is deliberately ONE class doing both jobs, which is what let the Builder
- * ship without a `blocks` prop at all. A Block is the authoring surface
- * (`Block::make('heading')->schema([...])->icon('heading')`), and a clone of it
- * is also the `builder-item` node the wire carries: the expanded items are
- * clones with real indices in their field names, and the `template` slot holds
- * one clone per declared type with the wildcard still in place. So the picker's
- * whole menu -- every type, its label and its icon -- is already on the wire as
- * the templates the client has to have anyway, and nothing had to be sent twice.
- *
- * This mirrors v5, where `Builder\Block` extends the schema Component rather
- * than Field and its `getLabel()` serves both the picker entry and the item
- * heading.
- *
- * The name is the DISCRIMINATOR. It is what the stored `type` key holds, what a
- * FormRequest matches on, and what the client resolves back to a template, so it
- * is required and must be unique within one Builder (the Builder guards that).
+ * The name is the stored `type` discriminator: required, and unique within a Builder.
  */
 final class Block extends Component
 {
     use HasColumns;
     use HasLabel;
 
-    /**
-     * The block's name is its essential argument and comes first, Filament-style
-     * (`Block::make('heading')`). A nameless block has no discriminator to store
-     * and nothing for the client to resolve, so it is author misuse and fails
-     * fast, exactly as a nameless Field does.
-     */
+    /** A nameless block has no discriminator, so it fails fast. */
     public static function make(?string $name = null): static
     {
         if ($name === null || $name === '') {
@@ -61,20 +42,15 @@ final class Block extends Component
     }
 
     /**
-     * An icon for this type, resolved through the ADR-0024 registry because it
-     * is an author-supplied string reaching the renderer, unlike the Builder's
-     * own chrome glyphs, which are imported directly.
+     * Resolved through the icon registry: an author string, unlike the Builder's own imported
+     * glyphs.
      */
     public function icon(string|Closure $icon): static
     {
         return $this->prop('icon', $icon);
     }
 
-    /**
-     * The most blocks of THIS type the reader may add, v5's per-block
-     * `maxItems()`. A client affordance that greys the type out in the picker
-     * once it is reached; the FormRequest enforces (ADR-0005).
-     */
+    /** v5's per-block maxItems(): greys the type out in the picker; the FormRequest enforces it. */
     public function maxItems(int|Closure $count): static
     {
         return $this->prop('maxItems', $count);
@@ -89,15 +65,9 @@ final class Block extends Component
     }
 
     /**
-     * A stored block whose type this schema no longer declares (BD5).
-     *
-     * Not part of the authoring surface: the Builder constructs one when it
-     * meets a `type` it has no Block for. It carries no schema, so there is
-     * nothing to edit, and it carries the stored data verbatim so submitting the
-     * form gives it back unchanged. v5 filters such an item out of rendering
-     * entirely while still saving it, which loses the reader's content with no
-     * sign that it is there; naming it is the ADR-0002 tolerant-runtime reading
-     * of the same situation.
+     * A stored block whose type this schema no longer declares: no schema, and its data carried
+     * verbatim so a submit returns it unchanged. v5 hides such a block while still saving it; this
+     * names it.
      *
      * @param  array<string, mixed>  $data
      */
@@ -112,11 +82,7 @@ final class Block extends Component
         return $block;
     }
 
-    /**
-     * A block with no explicit label is titled from its own name, so a picker
-     * entry is never blank. v5 does the same kebab-to-title-case fallback in
-     * `Block::getLabel()`.
-     */
+    /** An unlabelled block is titled from its name, v5's kebab-to-title fallback. */
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();
@@ -128,10 +94,7 @@ final class Block extends Component
         return $props;
     }
 
-    /**
-     * A block lays its fields out in one column unless the author asked for a
-     * grid, matching how a repeater item stacks its own.
-     */
+    /** One column by default, like a repeater item. */
     protected function columnsWireDefault(): int
     {
         return 1;

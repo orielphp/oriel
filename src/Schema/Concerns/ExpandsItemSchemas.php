@@ -10,35 +10,23 @@ use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 
 /**
- * The machinery shared by every field that expands one declared subtree once
- * per item (ADR-0043 B1).
+ * The machinery shared by every field that expands one declared subtree once per item. A Builder
+ * is a Repeater whose items are typed: the same clone of a declared schema, the same rename of
+ * every field to its item's path, the same routing of each field's slice of the row through its
+ * own fillDefault(), the same nesting refusal and the same setterless chrome bag.
  *
- * Extracted when the Builder arrived, because a Builder is a Repeater whose
- * items are TYPED and nothing else about the mechanism differs: the same clone
- * of a declared schema, the same rename of every field inside it to that item's
- * path, the same routing of each field's own slice of the row through the
- * field's own fillDefault(), the same refusal to nest, and the same setterless
- * chrome bag. Two copies of that would be two places for the next routing defect
- * to live.
- *
- * The one thing that varies is the PREFIX. A repeater item's fields sit at
- * `items.0.title`; a builder block's sit one segment deeper at
- * `content.0.data.text`, because v5 nests a block's fields under `data` beside
- * the `type` discriminator. Passing the prefix in is the whole of the
- * difference, which is why this generalised rather than forked.
+ * Only the prefix varies: a repeater item's fields sit at `items.0.title`, a builder block's one
+ * segment deeper at `content.0.data.text`, because v5 nests a block's fields under `data` beside
+ * the `type` discriminator.
  */
 trait ExpandsItemSchemas
 {
     /**
-     * Refuses a descendant that owns state below itself, at the moment the
-     * schema is declared rather than at serialization, so the stack trace names
-     * the offending call.
-     *
-     * Asks the CAPABILITY rather than the class, so a Repeater inside a Builder
-     * and a Builder inside a Repeater are refused by the same line that refuses
-     * either inside itself. Every one of those four is the same untested thing:
-     * a reorder inside a reorder, a two-level Precognition pattern, and a
-     * routing snapshot that only knows about one level.
+     * Refuses a descendant that owns state below itself, when the schema is declared, so the stack
+     * trace names the offending call. Asks the capability rather than the class, so a Repeater
+     * inside a Builder and the reverse are refused by the same line as either inside itself: a
+     * reorder inside a reorder, a two-level Precognition pattern, and a routing snapshot that
+     * knows one level are all untested.
      *
      * @param  array<Component>  $components
      */
@@ -58,14 +46,10 @@ trait ExpandsItemSchemas
     }
 
     /**
-     * Renames every field in one cloned item subtree to sit under $prefix, and
-     * hands each field its own slice of $row.
-     *
-     * The fill goes through the field's OWN fillDefault() rather than being
-     * written onto a node here, which is the whole reason items are cloned
-     * components and not copied nodes: only a FileUpload knows a stored path has
-     * to become a retained token, and only a Checkbox knows a bool becomes an
-     * int.
+     * Renames every field in one cloned item subtree under $prefix and hands each its own slice of
+     * $row. The fill goes through the field's own fillDefault(), which is why items are cloned
+     * components rather than copied nodes: only a FileUpload knows a stored path becomes a
+     * retained token, and only a Checkbox knows a bool becomes an int.
      *
      * @param  array<Component>  $components
      * @param  array<string, mixed>  $row
@@ -98,19 +82,12 @@ trait ExpandsItemSchemas
     }
 
     /**
-     * Seeds one row's fields at $prefix, ONE LEVEL DEEP and no deeper (ADR-0065 D4).
+     * Seeds one row's fields at $prefix, one level deep and no deeper. A row's keys are field
+     * names, and a field's value may itself be an array (a KeyValue map, a TagsInput list);
+     * descending would seed `tags.0.0` and hand `$get('tags')` a fragment instead of the list.
      *
-     * The depth is the point. A row's keys are field names, and a field's value may
-     * itself be an array: a KeyValue holds a map, a TagsInput and a CheckboxList
-     * hold lists. Descending into those would seed `tags.0.0` and hand
-     * `$get('tags')` a fragment instead of the list the field actually holds, so
-     * the walk stops where the fields are.
-     *
-     * The two owners still differ in what sits above this, which is why they call
-     * it rather than inherit one seed: a repeater's fields are the row, while a
-     * builder's are one segment further down, under `data` beside the `type`
-     * discriminator. That is the same prefix difference this trait was extracted
-     * for.
+     * The two owners call this rather than inherit one seed because what sits above differs: a
+     * repeater's fields are the row, a builder's sit under `data` beside the `type` discriminator.
      *
      * @param  array<string, mixed>  $seed
      * @param  array<array-key, mixed>  $row
@@ -123,8 +100,7 @@ trait ExpandsItemSchemas
     }
 
     /**
-     * Deep-clones a declared subtree so each item can be renamed without
-     * touching the template every other item is derived from.
+     * Deep-clones a declared subtree so each item can be renamed without touching the template.
      *
      * @param  array<Component>  $components
      * @return list<Component>
@@ -138,15 +114,11 @@ trait ExpandsItemSchemas
     }
 
     /**
-     * The setterless item chrome (ADR-0014 D3), keyed off this field's own
-     * translation prefix. Only the controls that exist are described: a bag
-     * naming a reorder handle on a field that cannot reorder would be a
-     * translation nobody can reach.
-     *
-     * The first four are unconditional because all four are reachable on every
-     * such field whatever chrome the author turned on: any item can end up
-     * without a resolved heading, and any item can be removed after failing
-     * validation (ADR-0043 amendment).
+     * The setterless item chrome, keyed off this field's translation prefix. Only controls that
+     * exist are described, since a bag naming a reorder handle on a field that cannot reorder
+     * would be a translation nobody reaches. The first four are unconditional because every such
+     * field can have an item without a resolved heading, and any item can be removed after failing
+     * validation.
      *
      * @param  array<string, mixed>  $props
      * @return array<string, string>
@@ -177,15 +149,13 @@ trait ExpandsItemSchemas
     }
 
     /**
-     * Bounds that contradict each other are author misuse, so they fail at
-     * serialization rather than rendering a control the reader cannot satisfy.
-     * Checked against the RESOLVED props, since either bound may be a closure.
+     * Contradictory bounds are author misuse and fail at serialization rather than render a
+     * control the reader cannot satisfy, checked against the resolved props since either bound may
+     * be a closure.
      *
-     * Only the min-versus-max contradiction is shared. The Repeater's other two
-     * checks are about `defaultItems()`, which is a Repeater setter and not a
-     * Builder one: a Builder legitimately starts with no blocks, because there
-     * is no answer to which type a default block would be, so "renders under its
-     * own minimum" is the reader's job to fix there rather than the author's.
+     * Only min against max is shared. The Repeater's other two checks concern `defaultItems()`,
+     * which a Builder lacks: a Builder starts with no blocks, since no answer says which type a
+     * default block would be.
      *
      * @param  array<string, mixed>  $props
      */

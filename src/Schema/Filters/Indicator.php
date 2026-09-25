@@ -7,22 +7,14 @@ namespace Oriel\Oriel\Schema\Filters;
 use InvalidArgumentException;
 
 /**
- * One active-filter chip (ADR-0097 D2), mirroring Filament v5's
- * `Tables\Filters\Indicator`: a label, an optional colour, whether it can be
- * removed, and which one field of its filter removing it clears.
+ * One active-filter chip, v5's `Tables\Filters\Indicator`: a label, an optional colour, whether it
+ * can be removed, and which field of its filter removing it clears. The server writes every chip,
+ * where the filter's options, relationship titles and closures live.
  *
- * THE SERVER WRITES EVERY CHIP. Before ADR-0097 the renderer derived chips from
- * each filter's applied value; the 2026-09-23 checkpoint elected to replace that
- * derivation with v5's server-authored indicators, so what a chip says is decided
- * where the filter's options, relationship titles and closures already live.
- *
- * WHAT IS NOT PORTED. `removeLivewireClickHandler()` puts a Livewire JavaScript
- * expression on the chip, which would be author script on the wire, and there is
- * no component for it to call: a chip here is removed by rewriting the URL.
- * It is inert in v5 as well, where `HasFilterIndicators` overwrites every
- * filter indicator's handler unconditionally (`Table/Concerns/HasFilterIndicators.php:30-34`
- * at v5.8.4). And the label is a plain string rather than v5's `Htmlable`,
- * because a chip label passes no markup belt.
+ * Not ported: `removeLivewireClickHandler()` puts a Livewire JavaScript expression on the chip,
+ * author script on the wire with no component to call, since a chip here is removed by rewriting
+ * the URL; it is inert in v5 too, where `HasFilterIndicators` overwrites every handler. The label
+ * is a plain string rather than v5's `Htmlable`, because a chip label passes no markup belt.
  */
 final class Indicator
 {
@@ -46,7 +38,7 @@ final class Indicator
         return $this;
     }
 
-    /** Over the shared Filament colour vocabulary; unset draws the neutral chip. */
+    /** Over the shared colour vocabulary; unset draws the neutral chip. */
     public function color(?string $color): self
     {
         $this->color = $color;
@@ -63,8 +55,8 @@ final class Indicator
     }
 
     /**
-     * The one field of the filter's state removing this chip clears. Unset
-     * clears the whole filter. For a query builder it names the top-level rule.
+     * The one field of the filter's state removing this chip clears; unset clears the whole
+     * filter. For a query builder it names the top-level rule.
      */
     public function removeField(?string $field): self
     {

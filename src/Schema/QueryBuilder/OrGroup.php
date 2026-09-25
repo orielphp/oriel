@@ -8,20 +8,14 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * One VALIDATED `or` node (ADR-0054 D1): two or more groups, each an AND-list
- * of its own, joined by OR.
+ * One validated `or` node: two or more groups, each an AND-list of its own, joined by OR.
  *
- * A group IS a tree, which is the whole recursion: `RuleTree` holds a list of
- * Rule and OrGroup, and an OrGroup holds a list of RuleTree. Nothing else in
- * the shape is recursive, and depth is measured by how many OrGroups deep a
- * node sits.
+ * A group is a tree, which is the whole recursion: `RuleTree` holds a list of Rule and OrGroup,
+ * and an OrGroup holds a list of RuleTree. Depth is how many OrGroups deep a node sits.
  *
- * Filament v5 spells this with three levels instead of two, because its
- * RuleBuilder rides its Builder field: an `or` BLOCK whose data holds a
- * `groups` REPEATER whose each item holds a nested `rules` RULE BUILDER
- * (`Forms/Components/RuleBuilder.php:50-72`, v5.7.6). Oriel's rule tree is its
- * own node type rather than a Builder, so the repeater level has nothing to
- * carry and is dropped.
+ * v5 spells this with three levels because its RuleBuilder rides its Builder field: an `or` block
+ * holding a `groups` repeater whose items each hold a nested `rules` rule builder. Oriel's rule
+ * tree is its own node type, so the repeater level has nothing to carry and is dropped.
  */
 final readonly class OrGroup
 {
@@ -31,12 +25,10 @@ final readonly class OrGroup
     public function __construct(public array $groups) {}
 
     /**
-     * Wraps the whole disjunction in one nested WHERE so its precedence cannot
-     * leak into the surrounding AND-list, then joins the groups with orWhere,
-     * each group nested again so ITS conjunction is grouped too. Both levels of
-     * parentheses are load bearing: without the outer one an OR beside two ANDs
-     * changes the meaning of the whole tree, and without the inner one a group
-     * of two rules loses its own binding.
+     * Wraps the whole disjunction in one nested WHERE so its precedence cannot leak into the
+     * surrounding AND-list, then joins the groups with orWhere, each nested again so its
+     * conjunction is grouped. Both levels are load-bearing: without the outer, an OR beside two
+     * ANDs changes the tree's meaning; without the inner, a two-rule group loses its binding.
      *
      * @param  Builder<covariant Model>  $query
      * @return Builder<covariant Model>

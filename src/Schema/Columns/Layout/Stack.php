@@ -9,21 +9,16 @@ use Oriel\Oriel\Schema\Enums\Alignment;
 use Oriel\Oriel\Schema\Support\FlexVocabulary;
 
 /**
- * A column of children stacked vertically (ADR-0034 L1), mirroring the verified
- * Filament v5 `Columns\Layout\Stack::make($schema)->alignment()->space()`.
+ * A column of children stacked vertically, v5's
+ * `Columns\Layout\Stack::make($schema)->alignment()->space()`.
  *
- * A Stack is a `flex-col` box, so its alignment is the CROSS axis and resolves
- * to the same `items-*` family FlexVocabulary already bounds for the ADR-0032
- * Flex node's verticalAlignment(). The author-facing method is v5's
- * `alignment()` with the alignStart/Center/End sugar Column already carries, and
- * the wire key is `align`, which is the key a Column's own alignment uses. Both
- * choices are deliberately borrowed rather than invented.
+ * A Stack is a `flex-col` box, so its alignment is the cross axis and resolves to the `items-*`
+ * family FlexVocabulary bounds. The method is v5's `alignment()` with the alignStart, alignCenter
+ * and alignEnd sugar Column carries, and the wire key is `align`, as on a Column.
  *
- * space() is bounded to v5's three tiers. v5 maps 1/2/3 onto fi-gap-sm/md/lg
- * and passes anything else through as a raw class name; Oriel refuses the
- * fourth value instead, for the reason every bounded vocabulary here exists:
- * the renderer resolves the tier through a literal class table, so a value with
- * no row would emit nothing and read as the feature being broken.
+ * space() is bounded to v5's three tiers. v5 maps 1, 2, 3 onto fi-gap-sm, md, lg and passes
+ * anything else through as a raw class name; Oriel refuses a fourth value, because the renderer
+ * resolves the tier through a literal class table and a value with no row would emit nothing.
  */
 final class Stack extends Component
 {
@@ -43,10 +38,7 @@ final class Stack extends Component
         return $stack;
     }
 
-    /**
-     * Cross-axis alignment of the stacked children. "start" is the wire default
-     * and is omitted per canonical form.
-     */
+    /** Cross-axis alignment of the stacked children. "start" is the default and is omitted. */
     public function alignment(Alignment|string $alignment): self
     {
         $value = $alignment instanceof Alignment ? $alignment->value : $alignment;
@@ -73,9 +65,8 @@ final class Stack extends Component
     }
 
     /**
-     * The vertical rhythm between stacked children, in v5's three tiers:
-     * 1 small, 2 medium, 3 large. Unset means no gap at all, which is what an
-     * unset space() renders in v5 too.
+     * The vertical rhythm between stacked children, in v5's three tiers: 1 small, 2 medium, 3
+     * large. Unset means no gap, as in v5.
      */
     public function space(int $space): self
     {

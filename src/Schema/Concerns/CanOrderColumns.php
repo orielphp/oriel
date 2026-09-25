@@ -9,20 +9,15 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
- * The grid item order concern (ADR-0032 F2), carried by the Component base so
- * any component may declare where it sits in its container's visual order,
- * Filament's shape (which keeps columnOrder() in its own CanOrderColumns trait
- * rather than beside columnSpan()).
+ * Grid item order, carried by the Component base so any component may declare where it sits in its
+ * container's visual order. v5 keeps columnOrder() in its own CanOrderColumns trait rather than
+ * beside columnSpan().
  *
- * Unlike a span or a start, an order is meaningful in a flex container as well
- * as a grid one, because the CSS `order` property applies to any flex or grid
- * item. The renderer therefore emits order classes in both contexts, and only
- * columnSpan and columnStart stay grid-only.
- *
- * A bare value applies from lg upward with no implicit base, since CSS `order`
- * already defaults to 0. A Closure resolves at serialization (ADR-0017), with
- * the guard and the canonical minimisation re-running against the resolved
- * value; a null resolution omits the prop.
+ * Unlike a span or a start, an order means something in a flex container too, because CSS `order`
+ * applies to any flex or grid item, so the renderer emits order classes in both. A bare value
+ * applies from lg upward with no implicit base, since `order` defaults to 0. A Closure resolves at
+ * serialization, the guard and minimisation re-running on the result; a null resolution omits the
+ * prop.
  */
 trait CanOrderColumns
 {

@@ -35,43 +35,22 @@ use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
- * A relation manager: the child records of one parent record, as a Table with
- * its own state and its own mutation endpoints (ADR-0037 R1).
+ * A relation manager: the child records of one parent record, as a Table with its own state and
+ * its own mutation endpoints.
  *
- * Filament v5's RelationManager is a Livewire component, which is the one thing
- * this substrate cannot reproduce: there is no warm component to hold state
- * across requests. What survives the translation is the anatomy, verified live
- * against v5.x — the static $relationship, table(), an optional form(), and the
- * relationship types it will manage — and what replaces the component is a set
- * of parent-scoped routes plus the ADR-0037 T1 table identity.
+ * v5's RelationManager is a Livewire component, which this substrate cannot reproduce: there is no
+ * warm component to hold state across requests. The anatomy survives (the static $relationship,
+ * table(), an optional form(), the supported relationship types), and a set of parent-scoped
+ * routes plus the table's own query string identity replace the component.
  *
- * ADR-0029 found a Resource to be protocol-invisible composition and asked
- * whether the collapse earned a class. A relation manager clears that bar for a
- * reason a Resource did not have: it owns a SECURITY BOUNDARY. Every child is
- * resolved through its parent's own relation, so a child id belonging to a
- * different parent is a 404 by construction rather than by an app remembering
- * to scope its query. That check is the thing a hand-rolled pattern forgets,
- * and forgetting it leaks another parent's rows.
+ * It earns a class because it owns a security boundary: every child is resolved through its
+ * parent's own relation, so a child id belonging to a different parent is a 404 by construction
+ * rather than by an app remembering to scope its query.
  *
- * PLACEMENT IS THE AUTHOR'S (ADR-0037 R3). There is no auto-placement and no
- * nested-table node: getTable() returns an ordinary Table the author puts
- * wherever they want in content(), including inside a Section or a Tab. This
- * corrects the parity report's long-standing claim that relation managers need
- * a new node type; a Table has always nested.
+ * Placement is the author's: getTable() returns an ordinary Table the author puts anywhere in
+ * content(), a Section or a Tab included. There is no auto-placement and no nested-table node.
  *
- * THIS CLASS USES ResolvesChrome SINCE 2026-09-08, and the paragraph it
- * replaces is worth stating because the decision it deferred is the one that
- * was taken. It read: the class carries 63 static methods against one instance
- * method, because a relation manager is addressed as a type and never held as
- * an object, so `chrome()` being an INSTANCE method meant the seam could not
- * reach one of these 29 calls, and adding the trait would have been an
- * abstraction with no consumer. The seam went onto BaseFilter, Constraint and
- * Page instead (ADR-0016 amendment, 2026-09-04), and the open question was
- * filed verbatim: "Whether `chrome()` should become static so this cluster
- * becomes reachable at all". The ninth election answered it yes on a spent
- * falsifier, `chrome()` is now `protected static`, and all 29 sites route
- * through the loud-miss guard. Nothing about the class changed to allow this;
- * the helper moved.
+ * The class is addressed as a type and never held as an object, which is why `chrome()` is static.
  */
 /**
  * @phpstan-consistent-constructor
@@ -81,41 +60,38 @@ abstract class RelationManager
     use ResolvesChrome;
 
     /**
-     * The parent's relationship method name (v5's property, same name). A
-     * relation manager without one cannot resolve anything.
+     * The parent's relationship method name, v5's property. A relation manager without one cannot
+     * resolve anything.
      */
     protected static string $relationship;
 
     /**
-     * The FormRequest classes guarding the mutation routes, following the
-     * ADR-0029 R3 convention rather than inventing a second validation story.
-     * Named for the routes they guard, and required at registration.
+     * The FormRequest classes guarding the mutation routes, the Resource's convention. Required at
+     * registration.
      */
     protected static ?string $storeRequest = null;
 
     protected static ?string $updateRequest = null;
 
     /**
-     * The FormRequest guarding the pivot fields an attach modal submits. Unlike
-     * $storeRequest/$updateRequest it is OPTIONAL, because `recordId` is core's
-     * own envelope field (validated inline beside the bulk envelope's `mode`,
-     * the ADR-0019 precedent) and an attach with no pivot data has no author
-     * fields to validate. Declaring pivot fields without it is refused at
-     * construction, so the pivot data cannot silently vanish (ADR-0047 D1).
+     * The FormRequest guarding the pivot fields an attach modal submits. Optional, unlike
+     * $storeRequest and $updateRequest: `recordId` is core's own envelope field, validated inline
+     * beside the bulk envelope's `mode`, and an attach with no pivot data has no author fields to
+     * validate. Declaring pivot fields without it is refused at construction, so pivot data cannot
+     * silently vanish.
      */
     protected static ?string $attachRequest = null;
 
     /**
-     * Whether the same related record may be attached more than once (v5's
-     * `allowDuplicates()`, ADR-0047 D4). Turning it on changes ROW IDENTITY: a
-     * row is then a pivot row, keyed by the pivot's own key.
+     * Whether the same related record may be attached more than once, v5's `allowDuplicates()`.
+     * Turning it on changes row identity: a row is then a pivot row, keyed by the pivot's own key.
      */
     protected static bool $allowsDuplicates = false;
 
     /**
-     * The attribute whose value labels a record in the attach or associate
-     * picker (v5's `recordTitleAttribute`). Required before either picker can
-     * render, since Oriel has no record-title concept to fall back on.
+     * The attribute whose value labels a record in the attach or associate picker, v5's
+     * `recordTitleAttribute`. Required before either picker can render, since Oriel has no
+     * record-title concept to fall back on.
      */
     protected static ?string $recordTitleAttribute = null;
 
@@ -123,23 +99,17 @@ abstract class RelationManager
     protected static ?string $recordLabel = null;
 
     /**
-     * Whether the picker's options ride the attach or associate modal rather than
-     * arriving from the options route (v5's `preloadRecordSelect()`, ADR-0061 V4).
-     *
-     * A PORT RE-SHAPED ONTO THE MANAGER, and re-verified at v5.7.6: v5 puts this
-     * on the ACTION (`AttachAction.php:169-174`, and identically on
-     * `AssociateAction.php:155-160`) and does NOT delegate to the field's own
-     * `preload()` — it runs its own options closure eagerly. Oriel's picker is
-     * built by the manager, which is what knows the relationship, the route and
-     * the scope, so the lever lives with them.
+     * Whether the picker's options ride the attach or associate modal rather than arriving from
+     * the options route, v5's `preloadRecordSelect()`. v5 puts this on the action (`AttachAction`,
+     * `AssociateAction`) and runs its own options closure eagerly rather than delegating to the
+     * field's `preload()`. Oriel's picker is built by the manager, which knows the relationship,
+     * the route and the scope, so the lever lives here.
      */
     protected static bool $preloadRecordSelect = false;
 
     /**
-     * The columns the picker's search ORs across (v5's
-     * `recordSelectSearchColumns()`, `AttachAction.php:201-206`). Null takes the
-     * declared `$recordTitleAttribute`, which is v5's own `??=` fallback and the
-     * one column this search has always used.
+     * The columns the picker's search ORs across, v5's `recordSelectSearchColumns()`. Null takes
+     * `$recordTitleAttribute`, v5's own `??=` fallback.
      *
      * @var list<string>|null
      */
@@ -149,9 +119,8 @@ abstract class RelationManager
     abstract public function table(Table $table): Table;
 
     /**
-     * The child form, used by the create and edit modal actions. Optional
-     * exactly as v5's is: a relation manager whose rows are edited some other
-     * way (or not at all) returns the builder untouched.
+     * The child form, used by the create and edit modal actions. Optional as v5's is: a manager
+     * whose rows are edited some other way returns the builder untouched.
      */
     public function form(Form $form): Form
     {
@@ -159,11 +128,10 @@ abstract class RelationManager
     }
 
     /**
-     * The manager's form(), built only to save through (and read) its relation
-     * containers (ADR-0104 D7), so its url is never rendered. Built for the
-     * operation the route performs, as v5's CreateAction and EditAction build
-     * theirs: without one, a container shown only on create or on edit was
-     * hidden when its route saved, and written nowhere (the ADR-0105 review's F3).
+     * The manager's form(), built only to save through its relation containers, so its url is
+     * never rendered. Built for the operation the route performs, as v5's CreateAction and
+     * EditAction build theirs; otherwise a container shown only on create or on edit would be
+     * hidden when its route saved, and written nowhere.
      */
     public static function relationshipForm(?Operation $operation = null): Form
     {
@@ -171,12 +139,11 @@ abstract class RelationManager
     }
 
     /**
-     * A modal posting to a manager's store or update route has its relation
-     * fields saved through form() alone, and to any other of its routes not at
-     * all, so such a field would be validated and then written nowhere while
-     * the reader is told it saved. Refused while the modal builds, the records() precedent (ADR-0102).
-     * A url no manager's route answers is the application's
-     * own, which saves through the app-called seam.
+     * A modal posting to a manager's store or update route has its relation fields saved through
+     * form() alone, and to any other of its routes not at all, so such a field would be validated
+     * and then written nowhere while the reader is told it saved. Refused while the modal builds.
+     * A url no manager's route answers is the application's own, which saves through the
+     * app-called seam.
      *
      * @param  list<string>  $drawn  the relation fields the modal draws, by full name
      */
@@ -232,14 +199,10 @@ abstract class RelationManager
     }
 
     /**
-     * The query string identity this manager's table takes (ADR-0037 T1),
-     * mirroring v5, which auto-assigns Str::lcfirst(class_basename(static::class))
-     * to every relation manager so two managers on one page never collide.
-     *
-     * Ours is the relationship name rather than the class basename, because it
-     * is what an author reads in the URL and it is already unique per parent:
-     * two managers of the same relationship on one page would be the same
-     * table twice. Override for a URL that reads better.
+     * The query string identity of this manager's table, as v5 auto-assigns one to every relation
+     * manager so two managers on one page never collide. Ours is the relationship name rather than
+     * the class basename: it is what an author reads in the URL, and it is already unique per
+     * parent. Override for a URL that reads better.
      */
     public static function getQueryStringIdentifier(): string
     {
@@ -253,26 +216,18 @@ abstract class RelationManager
     }
 
     /**
-     * The parent's relation instance, with the type refusal.
+     * The parent's relation instance, with the type refusal. HasMany, MorphMany and BelongsToMany
+     * are accepted; MorphToMany extends BelongsToMany, and Eloquent's own attach() and detach()
+     * set the morph type, so nothing branches on it.
      *
-     * ADR-0047 widened the accepted set from {HasMany, MorphMany} to include the
-     * two pivot types. MorphToMany extends BelongsToMany in Eloquent, so the
-     * union covers it without naming it; the write path branches nowhere on the
-     * morph case, because Eloquent's own attach()/detach() set the morph type.
+     * HasManyThrough and HasOneThrough are refused: they cannot be created through, so accepting
+     * one would add a class of manager with no create action. v5 lists it as compatible but
+     * special-cases it with a bare `select("{related_table}.*")` and offers it neither attach nor
+     * associate, so its own action set for a through relation is read-only in practice.
      *
-     * WHAT REMAINS REFUSED, and why it is not an oversight: HasManyThrough (and
-     * HasOneThrough) cannot be created through, so accepting one would introduce
-     * a second class of relation manager that legitimately has no create action.
-     * Re-verified against v5.7.4, which lists it as compatible and then has
-     * `getRelationshipQuery()` special-case it with a bare
-     * `select("{related_table}.*")` (tables/src/Table/Concerns/HasQuery.php:92)
-     * and offers it neither attach nor associate: its own action set for a
-     * through relation is read-only in practice.
-     *
-     * v5 accepts any relationship name and lets an unsupported one die deep
-     * inside an action as a TypeError at click time (its AttachAction merely
-     * assert()s). Refusing at construction with the supported list named is the
-     * doctrine's "parity is the floor" applied: same capability, better failure.
+     * v5 accepts any relationship name and lets an unsupported one die as a TypeError at click
+     * time. Refusing at construction with the supported list named is the same capability with a
+     * better failure.
      *
      * @return HasMany<Model, Model>|MorphMany<Model, Model>|BelongsToMany<Model, Model>
      */
@@ -304,9 +259,8 @@ abstract class RelationManager
     }
 
     /**
-     * The pivot relation, for the paths that only exist for one (ADR-0047 D1).
-     * Refusing here rather than type-erroring later is what makes an attach
-     * action on a HasMany manager a construction-time message.
+     * The pivot relation, for the paths that exist only for one. Refusing here rather than
+     * type-erroring later makes an attach action on a HasMany manager a construction-time message.
      *
      * @return BelongsToMany<Model, Model>
      */
@@ -329,9 +283,9 @@ abstract class RelationManager
     }
 
     /**
-     * The inverse (HasMany/MorphMany) twin of the guard above, for the associate
-     * family. v5 reaches the same refusal through a docblock type hint and an
-     * `$inverseRelationship` that resolves to nothing useful on a pivot type.
+     * The inverse (HasMany, MorphMany) twin of the guard above, for the associate family. v5
+     * reaches the same refusal through a docblock type hint and an `$inverseRelationship` that
+     * resolves to nothing useful on a pivot type.
      *
      * @return HasMany<Model, Model>|MorphMany<Model, Model>
      */
@@ -354,16 +308,11 @@ abstract class RelationManager
     }
 
     /**
-     * Whether the same related record may appear more than once (ADR-0047 D4),
-     * v5's `allowsDuplicates()`.
-     *
-     * The FLAG sits here rather than on the Table, which is where v5's live
-     * property is, and rule 10 is why: v5's Table owns the relationship
-     * (`Table::getRelationship()`), so it can answer this; Oriel's Table owns a
-     * Builder and cannot. The relation manager is the seam that knows, and it
-     * configures the Table's row identity from here. (v5 also carries a
-     * deprecated `$allowsDuplicates` on the RelationManager itself, which is the
-     * same location for the same reason.)
+     * Whether the same related record may appear more than once, v5's `allowsDuplicates()`. The
+     * flag sits here rather than on the Table, where v5's is: v5's Table owns the relationship and
+     * can answer this, while Oriel's Table owns a Builder and cannot. The manager knows, and
+     * configures the Table's row identity from here (v5 also carries a deprecated
+     * `$allowsDuplicates` on its RelationManager).
      */
     public static function allowsDuplicates(): bool
     {
@@ -371,13 +320,10 @@ abstract class RelationManager
     }
 
     /**
-     * THE accessor, following the ADR-0029 M3 getTable() precedent: the one
-     * place the child table is built, so a page render and a bulk route
-     * resolving select-all-matching cannot drift.
-     *
-     * The Table arrives already scoped to the parent's own relation, already
-     * carrying its query string identity, and — this is the part that matters —
-     * unable to see a sibling parent's rows, because the query IS the relation.
+     * The one place the child table is built, so a page render and a bulk route resolving
+     * select-all-matching cannot drift. The Table arrives scoped to the parent's own relation,
+     * carrying its query string identity, and unable to see a sibling parent's rows, because the
+     * query is the relation.
      */
     public static function getTable(Model $parent): Table
     {
@@ -392,9 +338,9 @@ abstract class RelationManager
             );
 
         if ($relation instanceof BelongsToMany && static::allowsDuplicates()) {
-            // A row is a PIVOT row now, so its identity is the pivot's own key
-            // (ADR-0047 D4). The display path reads the hydrated pivot; the
-            // query column and its alias are what the select below produced.
+            // A row is a pivot row here, so its identity is the pivot's own key. The display path
+            // reads the hydrated pivot; the query column and its alias are what the select below
+            // produced.
             $pivotKey = static::pivotKeyName($relation);
 
             $table->recordKey(
@@ -405,12 +351,10 @@ abstract class RelationManager
         }
 
         if ($relation instanceof BelongsToMany) {
-            // Unconditional, because whether the sequence is a pivot column is
-            // decided by the column name the subclass's table() picks, which is
-            // named after this runs (ADR-0094). The key column forks exactly as
-            // v5's does: the pivot's own key identifies a row under duplicates,
-            // the related key otherwise, which is the same fork recordKey()
-            // makes above.
+            // Unconditional, because whether the sequence is a pivot column depends on the column
+            // name the subclass's table() picks after this runs. The key column forks as v5's
+            // does: the pivot's own key under duplicates, the related key otherwise, the same fork
+            // recordKey() makes above.
             $table->reorderPivot(
                 fn (): QueryBuilder => $relation->newPivotQuery(),
                 $relation->getPivotAccessor(),
@@ -423,9 +367,8 @@ abstract class RelationManager
     }
 
     /**
-     * `qualifyPivotColumn()` is typed to return an Expression as well as a
-     * string; a plain column name always comes back as a string, and this keeps
-     * the concatenations that build the aliases honest about it.
+     * `qualifyPivotColumn()` is typed to return an Expression as well as a string; a plain column
+     * name always comes back as a string, which keeps the alias concatenations honest.
      *
      * @param  BelongsToMany<Model, Model>  $relation
      */
@@ -437,10 +380,9 @@ abstract class RelationManager
     }
 
     /**
-     * The pivot table's own key name, which the duplicates regime keys rows by.
-     * v5 reads it off the pivot CLASS (`app($relationship->getPivotClass())
-     * ->getKeyName()`), and so does this, so a custom pivot model with a
-     * non-`id` key is honoured the same way.
+     * The pivot table's own key name, which the duplicates regime keys rows by. Read off the pivot
+     * class as v5 does (`app($relationship->getPivotClass())->getKeyName()`), so a custom pivot
+     * model with a non-`id` key is honoured.
      *
      * @param  BelongsToMany<Model, Model>  $relation
      */
@@ -453,10 +395,10 @@ abstract class RelationManager
     }
 
     /**
-     * Every pivot column the table selects: the two pivot foreign keys, whatever
-     * `withPivot()` declared, and, under the duplicates regime, the pivot's own
-     * key. Laravel's protected `aliasedPivotColumns()` is the same list minus
-     * that last entry; this is built from public API instead of invading it.
+     * Every pivot column the table selects: the two pivot foreign keys, whatever `withPivot()`
+     * declared, and under duplicates the pivot's own key. Laravel's protected
+     * `aliasedPivotColumns()` is the same list minus that last entry; this is built from public
+     * API instead.
      *
      * @param  BelongsToMany<Model, Model>  $relation
      * @return list<string>
@@ -480,35 +422,24 @@ abstract class RelationManager
     }
 
     /**
-     * The pivot table's query, with the pivot data selected and hydrated
-     * (ADR-0047 D3).
+     * The pivot table's query, with the pivot data selected and hydrated.
      *
-     * THE PROBLEM THIS SOLVES. Eloquent puts pivot handling on the RELATION's
-     * `get()`/`paginate()` (`BelongsToMany::get()` adds `shouldSelect()` then
-     * calls the protected `hydratePivotRelation()`), and Oriel's Table takes a
-     * Builder. So `$relation->getQuery()` alone reaches neither: a `pivot.role`
-     * column would resolve to null and say nothing about why.
+     * Eloquent handles pivots on the relation's `get()` and `paginate()` (`BelongsToMany::get()`
+     * adds `shouldSelect()` and calls the protected `hydratePivotRelation()`), and Oriel's Table
+     * takes a Builder, so `$relation->getQuery()` alone reaches neither and a `pivot.role` column
+     * would silently read null. The fix rides `afterQuery()`, which Eloquent applies inside
+     * `get()` and so inside `paginate()`, and builds the pivot from public API
+     * (`newExistingPivot`, `getPivotAccessor`, `setRelation`) where Filament `invade()`s two
+     * protected methods.
      *
-     * The fix rides `afterQuery()`, which Eloquent applies inside `get()` and
-     * therefore inside `paginate()` too, and builds the pivot from PUBLIC API
-     * (`newExistingPivot`, `getPivotAccessor`, `setRelation`). Filament reaches
-     * the same end by `invade()`-ing two protected Laravel methods; that is not
-     * needed here.
+     * Two deliberate divergences from v5. v5 skips the aliasing when duplicates are allowed,
+     * leaving pivot columns bare so the pivot's `id` collides with the related model's while
+     * `getTableRecordKey()` reads that attribute; Oriel aliases in both modes. So v5 has two pivot
+     * naming conventions (`pivot.role` deduplicated, bare `role` otherwise) its summarizer
+     * branches on, and Oriel has one: `pivot.role`.
      *
-     * TWO DIVERGENCES FROM v5, both deliberate. First, v5 SKIPS the aliasing
-     * when duplicates are allowed (tables/src/Table/Concerns/HasQuery.php:100),
-     * which leaves pivot columns bare and collides the pivot's `id` with the
-     * related model's inside `select "pivot".*, "related".*` while
-     * `getTableRecordKey()` reads that very attribute. Oriel aliases in BOTH
-     * modes, so nothing collides. Second, and because of the first, v5 has two
-     * pivot naming conventions (`pivot.role` when deduplicated, bare `role` when
-     * not) that its own summarizer has to branch on
-     * (tables/src/Concerns/CanSummarizeRecords.php:123-127). Oriel has one:
-     * `pivot.role`, always.
-     *
-     * Pivot casts come out right for free rather than through v5's alias-level
-     * `withCasts()`: the values land on a real Pivot instance, so the pivot
-     * class's own casts apply when the column reads them.
+     * Pivot casts apply for free: the values land on a real Pivot instance, so the pivot class's
+     * own casts read them.
      *
      * @param  BelongsToMany<Model, Model>  $relation
      * @return Builder<Model>
@@ -528,10 +459,8 @@ abstract class RelationManager
             $query->addSelect(static::qualifiedPivotColumn($relation, $column).' as pivot_'.$column);
         }
 
-        // The guard is load bearing, not defensive noise: Eloquent applies
-        // afterQuery callbacks to pluck() results too, where the collection
-        // holds scalars rather than models (Eloquent\Builder::pluck), and
-        // matchingKeys() plucks.
+        // The guard is load-bearing: Eloquent applies afterQuery callbacks to pluck() results too,
+        // where the collection holds scalars rather than models, and matchingKeys() plucks.
         return $query->afterQuery(static function (Collection $results) use ($relation, $columns, $accessor): void {
             foreach ($results as $model) {
                 if (! $model instanceof Model) {
@@ -558,22 +487,19 @@ abstract class RelationManager
     }
 
     /**
-     * THE SECURITY BOUNDARY (ADR-0037 R1). A child is resolved through its
-     * parent's relation, never through the child model's own query, so a key
-     * belonging to a different parent raises ModelNotFoundException and Laravel
-     * renders the same 404 as a key that does not exist at all. The two cases
-     * are deliberately indistinguishable to the caller: telling them apart
-     * would confirm the existence of another parent's record.
+     * The security boundary. A child is resolved through its parent's relation, never the child
+     * model's own query, so a key belonging to a different parent raises ModelNotFoundException
+     * and renders the same 404 as a key that does not exist. The two cases are indistinguishable
+     * on purpose: telling them apart would confirm another parent's record exists.
      */
     public static function resolveRecord(Model $parent, int|string $key): Model
     {
         $relation = static::getRelationship($parent);
 
         if ($relation instanceof BelongsToMany && static::allowsDuplicates()) {
-            // The key the row action sent is a PIVOT key under this regime, so
-            // resolving it as a related-model key would find the wrong row (or,
-            // worse, the right model on the wrong pivot row). v5 branches the
-            // same way in resolveTableRecord() via wherePivot().
+            // The key the row action sent is a pivot key under this regime, so resolving it as a
+            // related-model key would find the wrong row, or the right model on the wrong pivot
+            // row. v5 branches the same way in resolveTableRecord() via wherePivot().
             return static::pivotQuery($relation)
                 ->where(
                     static::qualifiedPivotColumn($relation, static::pivotKeyName($relation)),
@@ -589,30 +515,21 @@ abstract class RelationManager
     }
 
     /**
-     * Global scopes to drop when resolving one child {record} (ADR-0080 D2),
-     * the RelationManager's half of the seam `Resource` gained at the same
-     * time. Empty by default; a manager whose related model soft-deletes
-     * returns `[SoftDeletingScope::class]` so a trashed child can be opened,
-     * restored and force deleted rather than 404ing.
+     * Global scopes to drop when resolving one child {record}, the manager's half of the seam
+     * `Resource` has. Empty by default; a manager whose related model soft-deletes returns
+     * `[SoftDeletingScope::class]` so a trashed child can be opened, restored and force deleted
+     * rather than 404ing.
      *
-     * WHY A SCOPE LIST HERE AND NOT A QUERY, which is what `Resource` takes and
-     * what v5's `getRecordRouteBindingEloquentQuery()` is. It was a query first
-     * and the tests caught it: `resolveRecord()` has TWO query paths, a
-     * pivot-keyed `firstOrFail()` under the allowDuplicates regime and a
-     * relation `findOrFail()` otherwise, and the second one is a `Relation`
-     * rather than a `Builder`. Reaching through it with `getQuery()` to satisfy
-     * a Builder-typed seam silently drops the pivot-column selection
-     * `BelongsToMany::find()` adds, which reddened two relation-manager tests
-     * on pivot attributes that had simply stopped arriving. A scope list has no
-     * such hazard: both a `Builder` and a `Relation` forward
-     * `withoutGlobalScopes()` and neither loses anything by it.
+     * A scope list rather than a query (which `Resource` and v5's
+     * `getRecordRouteBindingEloquentQuery()` take): `resolveRecord()` has two query paths, a
+     * pivot-keyed `firstOrFail()` under allowDuplicates and a relation `findOrFail()` otherwise,
+     * and the second is a `Relation`, not a `Builder`. Reaching through it with `getQuery()` would
+     * drop the pivot-column selection `BelongsToMany::find()` adds. Both forward
+     * `withoutGlobalScopes()` without loss.
      *
-     * The narrowing costs nothing real. v5's own generated override is exactly
-     * `->withoutGlobalScopes([SoftDeletingScope::class])`, so a scope list
-     * expresses the whole of what this seam is for, and it cannot be used to
-     * widen resolution past the parent — which the security boundary documented
-     * on `resolveRecord()` above depends on and a query-returning override
-     * could quietly break.
+     * This costs nothing real: v5's own generated override is exactly
+     * `->withoutGlobalScopes([SoftDeletingScope::class])`, and a scope list cannot widen
+     * resolution past the parent, which the boundary on `resolveRecord()` depends on.
      *
      * @return list<class-string<Scope<covariant Model>>>
      */
@@ -622,17 +539,12 @@ abstract class RelationManager
     }
 
     /**
-     * The picker's options (ADR-0047 D2), riding the ADR-0031 pairs encoding
-     * that `Resource::searchOptions()` already answers with, so the client is
-     * the shipped async Select and no new wire contract appears.
+     * The picker's options, in the pairs encoding `Resource::searchOptions()` answers with, so the
+     * client is the shipped async Select.
      *
-     * ALREADY-RELATED RECORDS ARE EXCLUDED, unless duplicates are allowed.
-     * The exclusion is a subquery over the relation ITSELF, which buys two
-     * properties v5 pays for separately: it is morph-safe, because a
-     * MorphToMany relation already constrains the morph type (v5 has to add
-     * that constraint by hand in TableSelect's Livewire component), and it
-     * needs no `$inverseRelationship`, because it never leaves the parent's own
-     * relation to ask the child about it.
+     * Already-related records are excluded unless duplicates are allowed. The exclusion is a
+     * subquery over the relation itself, which is morph-safe (a MorphToMany relation already
+     * constrains the morph type, which v5 adds by hand) and needs no `$inverseRelationship`.
      *
      * @return list<array{value: mixed, label: mixed}>
      */
@@ -645,20 +557,17 @@ abstract class RelationManager
         $query = $related->newQuery();
 
         if (! ($relation instanceof BelongsToMany && static::allowsDuplicates())) {
-            // A subquery over the relation, scoped to the columns that identify
-            // the related record. Legal even for a self-referencing relation
-            // (v5's issue 8067), because the inner FROM shadows the outer one.
+            // A subquery over the relation, scoped to the columns that identify the related
+            // record. Legal even for a self-referencing relation (v5's issue 8067), because the
+            // inner FROM shadows the outer one.
             $query->whereNotIn(
                 $related->getQualifiedKeyName(),
                 $relation->getQuery()->select(static::relatedKeyColumn($relation))->getQuery(),
             );
         }
 
-        // ADR-0061 V4. This used to be one unescaped, unqualified
-        // `where($title, 'like', '%'.$search.'%')`: a reader searching for `%`
-        // matched every record, and the bare column was ambiguous beside the
-        // subquery above. Both are gone with the shared compiler, which the form
-        // select already used, and the declared columns now OR across it.
+        // The shared compiler escapes LIKE and qualifies the columns, which matter beside the
+        // subquery above; the declared columns OR across it.
         $query = OptionSearch::apply(
             $query,
             static::getRecordSelectSearchColumns(),
@@ -684,9 +593,8 @@ abstract class RelationManager
     }
 
     /**
-     * The column that identifies the related record inside the relation's own
-     * query: the pivot's related key for a pivot type, and the child's own key
-     * for a foreign-key type (the associate family).
+     * The column that identifies the related record inside the relation's own query: the pivot's
+     * related key for a pivot type, the child's own key for a foreign-key type.
      *
      * @param  HasMany<Model, Model>|MorphMany<Model, Model>|BelongsToMany<Model, Model>  $relation
      */
@@ -698,27 +606,14 @@ abstract class RelationManager
     }
 
     /**
-     * v5's `recordSelectOptionsQuery()`, at the seam that does the work.
+     * v5's `recordSelectOptionsQuery()`. v5's closure runs inside an action on a warm Livewire
+     * component; Oriel's picker search runs on the options route, which the manager owns, so this
+     * is where an author can reach the query.
      *
-     * The AUTHORING SITE differs from v5 and the reason is rule 10: v5's closure
-     * runs inside an action on a warm Livewire component, so the action is where
-     * it can live; Oriel's picker search runs on the options ROUTE, which the
-     * relation manager owns, so this is where an author can reach the query at
-     * all. Same capability, one seam over.
-     *
-     * IT SHAPES THE ACCEPTED SET AS WELL AS THE PICKER (ADR-0061 B1). Until
-     * 2026-08-12 this ran on the options route alone, so a manager that narrowed
-     * its picker still attached whatever key the client posted: the picker was a
-     * suggestion and the boundary was elsewhere. That is the ADR-0054 rule
-     * ("a scoped options source is also the accepted set") broken on a shipped
-     * surface, and v5 was not behind it either, since AttachAction re-applies its
-     * own closure in the action handler before resolving the record
-     * (`AttachAction.php:94-105`, v5.7.6).
-     *
-     * The write path calls it with an EMPTY search, which is the same call the
-     * unsearched picker makes, so a closure sees one shape rather than a special
-     * write-time case. v5 passes `null` there instead; Oriel's signature has no
-     * null to pass and the unsearched read already means "".
+     * It shapes the accepted set as well as the picker: a scoped options source is also the
+     * accepted set, as v5's AttachAction re-applies its closure before resolving the record. The
+     * write path calls it with an empty search, the same call the unsearched picker makes, so a
+     * closure sees one shape (v5 passes `null` there).
      *
      * @param  Builder<covariant Model>  $query
      * @return Builder<covariant Model>
@@ -729,15 +624,13 @@ abstract class RelationManager
     }
 
     /**
-     * The accepted set for a write into the relation: the related model's own
-     * query, narrowed by the same closure the picker is narrowed by.
+     * The accepted set for a write into the relation: the related model's own query, narrowed by
+     * the closure the picker is narrowed by.
      *
-     * Attach and associate resolve their submitted keys through this rather than
-     * through a bare `newQuery()`, so an out-of-scope key resolves to nothing and
-     * is dropped exactly as a forged key already was. Detach and dissociate do
-     * NOT: the scope governs what may ENTER the relation, never what may leave
-     * it, or a record attached before the scope existed would be stuck in the
-     * relation permanently.
+     * Attach and associate resolve submitted keys through this, so an out-of-scope key resolves to
+     * nothing and is dropped as a forged key is. Detach and dissociate do not: the scope governs
+     * what may enter the relation, never what may leave it, or a record attached before the scope
+     * existed would be stuck.
      *
      * @return Builder<covariant Model>
      */
@@ -759,9 +652,8 @@ abstract class RelationManager
     }
 
     /**
-     * The picker's search columns, falling back to the record title attribute
-     * exactly as v5's `$searchColumns ??= [$titleAttribute]` does
-     * (`AttachAction.php:251`). A dot traverses, per the one OptionSearch dialect.
+     * The picker's search columns, falling back to the record title attribute as v5's
+     * `$searchColumns ??= [$titleAttribute]` does. A dot traverses, per OptionSearch.
      *
      * @return list<string>
      */
@@ -792,33 +684,24 @@ abstract class RelationManager
     }
 
     /**
-     * Registers the parent-scoped mutation endpoints beneath a resource, called
-     * from the application's own routes file so the surrounding group owns the
-     * middleware, exactly as Resource::routes() is.
+     * Registers the parent-scoped mutation endpoints beneath a resource, from the application's
+     * own routes file so the surrounding group owns the middleware, as Resource::routes() is.
      *
-     * The shape is /{resource-slug}/{record}/{relationship-slug}/{child}. The
-     * parameter names `record` (the parent) and `child` are reserved on these
-     * routes, extending ADR-0029's reservation of `record` and `resource`
-     * rather than inventing a per-resource parameter name. Route names are
-     * {resource-slug}.{relationship-slug}.{action}.
+     * The shape is /{resource-slug}/{record}/{relationship-slug}/{child}; `record` (the parent)
+     * and `child` are reserved on these routes, and route names are
+     * {resource-slug}.{relationship-slug}.{action}. Every route carries the manager class as a
+     * `relationManager` default, as resource routes carry `resource`.
      *
-     * Every route carries the manager class as a `relationManager` default, the
-     * same mechanism that lets ADR-0029's generic page classes serve any
-     * resource.
-     *
-     * The prefix defaults to the resource's slug and is overridable for the
-     * same reason Resource::routes()'s is: an application may path a resource
-     * somewhere other than its slug, and the child routes have to follow the
-     * parent's actual path. Route NAMES stay keyed on the slug either way, so
-     * getUrl() resolves identically however the paths are prefixed.
+     * The prefix defaults to the resource's slug and is overridable, since an application may path
+     * a resource elsewhere and the child routes must follow. Route names stay keyed on the slug,
+     * so getUrl() resolves the same however paths are prefixed.
      *
      * @param  class-string<resource>  $resource
      */
     public static function routes(string $resource, ?string $prefix = null): void
     {
-        // Fail fast at registration rather than at first submit, the ADR-0029
-        // R3 rule. Both mutation routes always bind, so both requests are
-        // always required.
+        // Fail fast at registration rather than at first submit. Both mutation routes always bind,
+        // so both requests are always required.
         static::getStoreRequest();
         static::getUpdateRequest();
 
@@ -827,13 +710,9 @@ abstract class RelationManager
         $manager = static::class;
         $name = "{$slug}.{$relation}";
 
-        // BEFORE the CRUD group, which is the whole point: that group ends with a
-        // bare `GET /{child}`, and Laravel resolves an ambiguous match in
-        // REGISTRATION order, so a literal `GET /attachable` registered after it
-        // is swallowed and 404s. This is the ADR-0036 E4 ordering lesson, which
-        // ADR-0037 applied to `bulk-destroy` and ADR-0047 first got wrong for the
-        // picker: the route existed, was named, and resolved to `show` with a
-        // child keyed "attachable".
+        // Before the CRUD group, which ends with a bare `GET /{child}`: Laravel resolves an
+        // ambiguous match in registration order, so a literal `GET /attachable` registered after
+        // it would resolve to `show` with a child keyed "attachable".
         static::relationshipRoutes($resource, $prefix);
 
         Route::prefix(($prefix ?? $slug)."/{record}/{$relation}")
@@ -841,17 +720,15 @@ abstract class RelationManager
                 Route::post('/', [RelationManagerController::class, 'store'])
                     ->name("{$name}.store")->defaults('relationManager', $manager)->defaults('resource', $resource);
 
-                // Before {child}, so the literal segment is not swallowed by a
-                // child keyed "bulk-destroy" (the ADR-0036 E4 ordering lesson).
+                // Before {child}, so the literal segment is not swallowed by a child keyed
+                // "bulk-destroy".
                 Route::post('/bulk-destroy', [RelationManagerController::class, 'bulkDestroy'])
                     ->name("{$name}.bulkDestroy")->defaults('relationManager', $manager)->defaults('resource', $resource);
 
-                // The ADR-0018 A2 prefill target: an edit modal whose
-                // prefill() reuses its action url content-negotiates that url
-                // to JSON, which means the PUT path needs a GET twin. It
-                // resolves the child through the parent exactly as the
-                // mutations do, so prefill cannot read across the boundary
-                // either.
+                // The prefill target: an edit modal whose prefill() reuses its action url
+                // content-negotiates it to JSON, so the PUT path needs a GET twin. It resolves the
+                // child through the parent as the mutations do, so prefill cannot read across the
+                // boundary either.
                 Route::get('/{child}', [RelationManagerController::class, 'show'])
                     ->name("{$name}.show")->defaults('relationManager', $manager)->defaults('resource', $resource);
 
@@ -864,18 +741,13 @@ abstract class RelationManager
     }
 
     /**
-     * The routes that exist only for one FAMILY of relationship (ADR-0047 D1):
-     * attach/detach for the pivot types, associate/dissociate for the
-     * foreign-key types. Registered per type rather than universally, so a
-     * HasMany manager never binds an attach endpoint that could only fail, and
-     * the picker route is named for what it actually lists.
+     * The routes that exist only for one family of relationship: attach and detach for the pivot
+     * types, associate and dissociate for the foreign-key types. Registered per type, so a HasMany
+     * manager never binds an attach endpoint that could only fail.
      *
-     * The type is resolved at REGISTRATION from the resource's own model,
-     * instantiated but never persisted or queried: a relationship method builds
-     * its Relation from the parent instance without touching the database. That
-     * makes an unsupported relationship a boot-time error rather than a click-
-     * time one, which is the same fail-fast posture ADR-0029 R3 took for the
-     * FormRequests.
+     * The type is resolved at registration from the resource's own model, instantiated but never
+     * persisted or queried (a relationship method builds its Relation without the database), so an
+     * unsupported relationship is a boot-time error rather than a click-time one.
      *
      * @param  class-string<resource>  $resource
      */
@@ -938,8 +810,8 @@ abstract class RelationManager
         $parameters = ['record' => $parent->getKey()];
 
         if (in_array($action, ['show', 'update', 'destroy', 'detach', 'dissociate'], true)) {
-            // The literal placeholder the row action substitutes per row, kept
-            // unencoded so it survives route() (ADR-0033's {key} convention).
+            // The literal placeholder the row action substitutes per row, unencoded so it survives
+            // route().
             $parameters['child'] = '__KEY__';
         }
 
@@ -976,17 +848,13 @@ abstract class RelationManager
     }
 
     /**
-     * The pivot half of an edit (ADR-0047 D3). v5 does this inside EditAction,
-     * hardcoded and gated on `$relationship instanceof BelongsToMany`: fill
-     * merges the pivot's attributes flat into the form data, and save splits
-     * them back out with `Arr::only`/`Arr::except` and updates the pivot model
-     * separately. Both halves live here instead, because the fill is a route
-     * (`show`) and the save is a route (`update`) rather than two closures on a
-     * warm component.
+     * The pivot half of an edit. v5 does this inside EditAction, gated on `BelongsToMany`: fill
+     * merges the pivot's attributes flat into the form data, and save splits them back out with
+     * `Arr::only` and `Arr::except`. Both halves live here because the fill is a route (`show`)
+     * and the save is a route (`update`), not two closures on a warm component.
      *
-     * The field names are FLAT and equal to the pivot column names, exactly as
-     * v5's are; the `pivot.` prefix is the table-column convention and does not
-     * appear in a form.
+     * The field names are flat and equal to the pivot column names, as v5's are; the `pivot.`
+     * prefix is the table-column convention and does not appear in a form.
      *
      * @param  BelongsToMany<Model, Model>  $relation
      * @param  array<string, mixed>  $data
@@ -1028,8 +896,7 @@ abstract class RelationManager
     }
 
     /**
-     * The v5-named mutation hooks, matching ADR-0029 R3 so a relation
-     * manager's mutation story reads identically to a resource's.
+     * The v5-named mutation hooks, as a resource has them.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
@@ -1082,9 +949,8 @@ abstract class RelationManager
     }
 
     /**
-     * The related model's label, derived exactly as `Resource::getModelLabel()`
-     * derives its own (the v5 derivation): the lowercased headline of the class
-     * basename. Overridable for the same reason a resource's is.
+     * The related model's label, derived as `Resource::getModelLabel()` derives its own: the
+     * lowercased headline of the class basename.
      */
     public static function getRecordLabel(): string
     {
@@ -1100,14 +966,12 @@ abstract class RelationManager
     }
 
     /**
-     * The picker field (ADR-0047 D2). `recordId` is v5's field name, and the
-     * value it carries is the related record's key in both families.
+     * The picker field. `recordId` is v5's field name, and it carries the related record's key in
+     * both families.
      *
-     * It is public because an author who wants a preloaded or multiple picker
-     * composes their own schema from it, exactly as a v5 author re-includes
-     * `$action->getRecordSelect()`. Unlike v5's, dropping it is not possible by
-     * accident: attachAction() always includes it, and the pivot fields go
-     * BESIDE it rather than replacing the schema.
+     * Public so an author wanting a preloaded or multiple picker composes their own schema from
+     * it, as a v5 author re-includes `$action->getRecordSelect()`. Unlike in v5 it cannot be
+     * dropped by accident: attachAction() always includes it, and pivot fields go beside it.
      *
      * @param  class-string<resource>  $resource
      */
@@ -1121,17 +985,13 @@ abstract class RelationManager
             ->multiple($multiple)
             ->optionsUrl(static::getUrl($resource, $isPivot ? 'attachable' : 'associatable', $parent));
 
-        // ADR-0061 V4: `options` and `optionsUrl` COEXIST, which is exactly the
-        // shape D3 predicted and needs no protocol change — the list rides the
-        // modal and the url still serves search. The picker declares no
-        // relationship() on the field, so the field's own lazy gate never fires
-        // and there is no lazyOptions flag to reconcile.
+        // `options` and `optionsUrl` coexist: the list rides the modal and the url still serves
+        // search. The picker declares no relationship() on the field, so the field's own lazy gate
+        // never fires.
         //
-        // Capped at the picker's optionsLimit, as v5 caps its own eager list
-        // (`AttachAction.php:349` passes `optionsLimit`, applied at `:237-239`).
-        // Unlike the filter's preload this list is NOT a whitelist — the write
-        // path re-derives the accepted set through pickableQuery() (ADR-0061 B1) —
-        // so truncating it costs nothing but a scroll.
+        // Capped at the picker's optionsLimit, as v5 caps its eager list. Unlike the filter's
+        // preload this list is not a whitelist (the write path re-derives the accepted set through
+        // pickableQuery()), so truncating it costs only a scroll.
         if (! static::preloadsRecordSelect()) {
             return $select;
         }
@@ -1144,16 +1004,12 @@ abstract class RelationManager
     }
 
     /**
-     * v5's AttachAction, as an ordinary Action node (ADR-0047 D1). There is no
-     * new node TYPE: an attach action is the shipped modal-form action whose
-     * schema is a record select plus the author's pivot fields, pointed at the
-     * attach route.
+     * v5's AttachAction, as an ordinary Action node: the shipped modal-form action whose schema is
+     * a record select plus the author's pivot fields, pointed at the attach route.
      *
-     * The FACTORY sits on the manager rather than in a named AttachAction class
-     * because the manager is what knows the relationship, the route, and the
-     * picker URL; v5's action learns all three from a warm Livewire component
-     * that has no counterpart here. The v5 NAME is kept as the method name, the
-     * same trade ADR-0037 made for queryStringIdentifier.
+     * The factory sits on the manager rather than in an AttachAction class because the manager
+     * knows the relationship, the route and the picker URL, which v5's action learns from a warm
+     * Livewire component. The v5 name is kept as the method name.
      *
      * @param  class-string<resource>  $resource
      * @param  list<Component>  $pivotFields
@@ -1177,13 +1033,9 @@ abstract class RelationManager
     }
 
     /**
-     * v5's DetachAction: a confirm, never a form. `{key}` is the row's own key,
-     * which under the duplicates regime is the PIVOT key, so the same URL shape
-     * serves both modes.
-     *
-     * v5 additionally gives it an icon and a modal icon; Oriel's Action has no
-     * icon surface at all (hiddenLabel() refuses for the same reason), so the
-     * chrome is label and colour only. Recorded rather than silently dropped.
+     * v5's DetachAction: a confirm, never a form. `{key}` is the row's own key, a pivot key under
+     * duplicates, so one URL shape serves both modes. v5 also gives it an icon and a modal icon;
+     * Oriel's Action has no icon surface, so the chrome is label and colour only.
      *
      * @param  class-string<resource>  $resource
      */
@@ -1216,9 +1068,8 @@ abstract class RelationManager
     }
 
     /**
-     * v5's AssociateAction (ADR-0047 D5): the foreign-key family's picker. The
-     * write sets the child's own foreign key, so there is no pivot row and no
-     * pivot data; the modal is the record select alone.
+     * v5's AssociateAction, the foreign-key family's picker. The write sets the child's own
+     * foreign key, so there is no pivot data and the modal is the record select alone.
      *
      * @param  class-string<resource>  $resource
      */
@@ -1265,22 +1116,17 @@ abstract class RelationManager
     }
 
     /**
-     * The attach write (ADR-0047 D1), v5's `$relationship->attach($record,
-     * Arr::only($data, $relationship->getPivotColumns()))` with two holes
-     * closed.
+     * The attach write, v5's `$relationship->attach($record, Arr::only($data,
+     * $relationship->getPivotColumns()))` with two holes closed.
      *
-     * FIRST, unknown keys are dropped rather than written. v5 resolves the
-     * submitted id with `->first()` and passes the result straight to
-     * `attach()`, so a fabricated id reaches Eloquent as null.
+     * Unknown keys are dropped rather than written: v5 resolves the submitted id with `->first()`
+     * and passes a fabricated id's null straight to `attach()`.
      *
-     * SECOND, an already-attached key is skipped when duplicates are disallowed.
-     * v5 would insert the duplicate pivot row, because its own exclusion lives
-     * only in the picker QUERY and a request can be crafted past it. In Oriel
-     * that row would break an invariant rather than merely look wrong: two rows
-     * would share a `_key`, which is both the renderer's Vue key and its
-     * selection identity, so ticking one would tick the other. The picker's
-     * exclusion and the write's guard are therefore the same rule enforced
-     * twice, which is the ADR-0011 D3 posture (never trust the client's set).
+     * An already-attached key is skipped when duplicates are disallowed. v5 would insert the
+     * duplicate row, since its exclusion lives only in the picker query. In Oriel two rows would
+     * then share a `_key`, the renderer's Vue key and selection identity, so ticking one would
+     * tick the other. The picker's exclusion and this guard are the same rule enforced twice,
+     * because the client's set is never trusted.
      *
      * @param  BelongsToMany<Model, Model>  $relation
      * @param  list<int|string>  $keys
@@ -1314,19 +1160,16 @@ abstract class RelationManager
     }
 
     /**
-     * The detach write. Two shapes, because the keys mean two different things.
+     * The detach write, in two shapes because the keys mean two things.
      *
-     * Without duplicates the keys are related-model keys and Eloquent's own
-     * `detach()` is parent-scoped and morph-aware, so it is the whole write.
+     * Without duplicates they are related-model keys, and Eloquent's `detach()` is parent-scoped
+     * and morph-aware, so it is the whole write.
      *
-     * With duplicates the keys are PIVOT keys, and the rows are resolved through
-     * the parent's own relation FIRST, then deleted by the pivot keys that
-     * survived that resolution. That ordering is the R1 security boundary
-     * applied to a pivot row: `newPivotStatement()` is not parent-scoped, so
-     * deleting straight off it would let a crafted pivot key reach another
-     * parent's row. v5 instead deletes through the hydrated pivot MODEL, which
-     * only removes one row when the author registered a pivot class with an
-     * incrementing key, and removes every duplicate when they did not.
+     * With duplicates they are pivot keys, and the rows are resolved through the parent's relation
+     * first, then deleted by the keys that survived. `newPivotStatement()` is not parent-scoped,
+     * so deleting straight off it would let a crafted pivot key reach another parent's row. v5
+     * deletes through the hydrated pivot model instead, which removes one row only when the pivot
+     * class has an incrementing key, and every duplicate otherwise.
      *
      * @param  BelongsToMany<Model, Model>  $relation
      * @param  list<int|string>  $keys
@@ -1364,10 +1207,9 @@ abstract class RelationManager
     }
 
     /**
-     * The associate write (ADR-0047 D5). `saveMany()` rather than v5's
-     * `$inverseRelationship->associate()` plus `save()`: it sets the foreign key
-     * AND the morph type from the relation itself, so the MorphMany case needs
-     * no branch and no inverse-relationship declaration.
+     * The associate write. `saveMany()` rather than v5's `$inverseRelationship->associate()` plus
+     * `save()`: it sets the foreign key and the morph type from the relation itself, so MorphMany
+     * needs no branch and no inverse-relationship declaration.
      *
      * @param  HasMany<Model, Model>|MorphMany<Model, Model>  $relation
      * @param  list<int|string>  $keys
@@ -1392,11 +1234,10 @@ abstract class RelationManager
     }
 
     /**
-     * The dissociate write: the foreign key back to null, over records resolved
-     * THROUGH the parent's relation, so a key belonging to another parent
-     * dissociates nothing. v5's singular action saves the model and its bulk
-     * action runs one UPDATE; this keeps that split, because the model save is
-     * what fires the events an application may be listening for.
+     * The dissociate write: the foreign key back to null, over records resolved through the
+     * parent's relation, so a key belonging to another parent dissociates nothing. v5's singular
+     * action saves the model and its bulk action runs one UPDATE; the split is kept because the
+     * model save fires the events an application may listen for.
      *
      * @param  HasMany<Model, Model>|MorphMany<Model, Model>  $relation
      * @param  list<int|string>  $keys
@@ -1447,10 +1288,8 @@ abstract class RelationManager
     }
 
     /**
-     * The count is the SERVER's, resolved fresh from its own filtered query,
-     * never the effective count the client showed in the confirm dialog
-     * (ADR-0022 D4). The two can diverge under a concurrent writer, and the
-     * server's number is the one that is true.
+     * The count is the server's, from its own filtered query, never the count the client showed in
+     * the confirm dialog: the two can diverge under a concurrent writer.
      */
     public static function sendBulkDeletedNotification(int $count): void
     {
@@ -1470,7 +1309,6 @@ abstract class RelationManager
         Notification::make()->title(static::chrome('resources.detached'))->success()->send();
     }
 
-    /** The server's own count, for the ADR-0022 D4 reason the bulk delete's is. */
     public static function sendBulkDetachedNotification(int $count): void
     {
         Notification::make()
@@ -1506,9 +1344,9 @@ abstract class RelationManager
     }
 
     /**
-     * Resolves the parent from the reserved {record} parameter through the
-     * RESOURCE's own resolveRecord, so a parent-level scope or custom key
-     * column the app already declared applies here too.
+     * Resolves the parent from the reserved {record} parameter through the resource's own
+     * resolveRecord, so a parent-level scope or custom key column the app declared applies here
+     * too.
      *
      * @param  class-string<resource>  $resource
      */

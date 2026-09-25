@@ -9,13 +9,9 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Enums\Alignment;
 
 /**
- * Presentation that applies to a rendered value wherever it appears: how it
- * aligns, whether it wraps, and its hover tooltip (ADR-0024 D4, extracted by
- * ADR-0036 E1).
- *
- * The static/closure split is the same one ADR-0024 D2 established: a static
- * value rides the component definition and leaves the value a scalar; a
- * closure is per record and rides the resolved cell instead.
+ * Presentation that applies to a rendered value wherever it appears: alignment, wrapping and the
+ * hover tooltip. A static value rides the component definition and leaves the value a scalar; a
+ * closure is per record and rides the resolved cell.
  */
 trait HasDisplayPresentation
 {
@@ -26,9 +22,8 @@ trait HasDisplayPresentation
     protected string|Closure|null $tooltip = null;
 
     /**
-     * Aligns the rendered value. Resolved once at serialization with no record,
-     * so a closure here is component level rather than per record. `start` is
-     * the default and is omitted from the wire.
+     * Aligns the rendered value. Resolved once at serialization with no record, so a closure here
+     * is component-level. `start` is the default and is omitted.
      */
     public function alignment(Alignment|string|Closure|null $alignment): static
     {
@@ -69,9 +64,8 @@ trait HasDisplayPresentation
     }
 
     /**
-     * A hover tooltip. A static string rides the component definition; a
-     * closure is per record and rides the resolved value. Rendered through the
-     * native title attribute in v1.
+     * A hover tooltip. A static string rides the component definition; a closure is per record and
+     * rides the resolved value. Rendered through the native title attribute.
      */
     public function tooltip(string|Closure|null $tooltip): static
     {
@@ -81,9 +75,8 @@ trait HasDisplayPresentation
     }
 
     /**
-     * The align/wrap/tooltip wire keys in canonical form, each omitted at its
-     * default. Shared so a Column and an Entry cannot disagree about when a
-     * presentation key appears.
+     * The align, wrap and tooltip wire keys in canonical form, each omitted at its default, shared
+     * so a Column and an Entry agree on when each appears.
      *
      * @return array<string, mixed>
      */

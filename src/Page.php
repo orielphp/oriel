@@ -28,12 +28,10 @@ use Oriel\Oriel\Schema\Support\FormState;
 use RuntimeException;
 
 /**
- * ADR-0021: an invokable, single-action controller that owns the ceremony a
- * screen otherwise repeats: instantiate the schema, wrap it in
- * `Envelope::make`, and hand it to Inertia. An application extends this
- * class, authors its content as a flat sibling list, and binds it to a route
- * as a plain invokable controller (`Route::get('/users', UsersPage::class)`);
- * standard Laravel owns middleware and authorization on that route.
+ * An invokable, single-action controller owning the ceremony a screen otherwise repeats: build the
+ * schema, wrap it in `Envelope::make`, hand it to Inertia. An application authors its content as a
+ * flat sibling list and binds the class to a route (`Route::get('/users', UsersPage::class)`);
+ * Laravel owns middleware and authorization on that route.
  */
 abstract class Page
 {
@@ -41,8 +39,8 @@ abstract class Page
     use WalksSerializedNodes;
 
     /**
-     * Filament v5 parity (`BasePage`): left unset, `getTitle()` falls back to
-     * a headline of the class basename.
+     * Left unset, `getTitle()` falls back to a headline of the class basename, as v5's `BasePage`
+     * does.
      */
     protected static ?string $title = null;
 
@@ -52,103 +50,74 @@ abstract class Page
     private ?string $pageComponent = null;
 
     /**
-     * The reserved prop name regions travel under (ADR-0039 R1). Reserved
-     * rather than merely conventional: `extraProps()` may not use it, because
-     * a region's whole addressing scheme is the dotted path `regions.<name>`.
+     * Reserved: `extraProps()` may not use it, because a region is addressed by the dotted path
+     * `regions.<name>`.
      */
     public const string REGIONS_PROP = 'regions';
 
     /**
-     * The payload key a reactive re-evaluation travels under (ADR-0048 D1).
-     *
-     * Reserved, like REGIONS_PROP, and underscore-prefixed for the same reason the
-     * row-level `_key` / `_url` pair is: it names a framework channel rather than
-     * an application field, so it cannot collide with a form field of the same
-     * name. A request carrying it is a re-evaluation; one that does not is an
-     * ordinary visit, and the page behaves exactly as it did before this record.
+     * The payload key a reactive re-evaluation travels under. Reserved like REGIONS_PROP and
+     * underscore-prefixed like the row `_key` and `_url` pair, so it cannot collide with a form
+     * field of the same name. A request carrying it is a re-evaluation; one without is an ordinary
+     * visit.
      */
     public const string REACTIVE_KEY = '_oriel_reactive';
 
     /**
-     * The path segment a page's re-evaluation endpoint hangs off (ADR-0048 D1).
-     *
-     * A SEPARATE URI rather than the page's own URI under POST, which was the
-     * first design and does not survive contact with a real application: the
-     * playground registers `GET oriel-form` for the page and `POST oriel-form`
-     * for the submit, so a re-evaluation posted to the page URL would have been
-     * handled by the form's own controller, which stores a record. Sharing a URI
-     * across verbs is ordinary Laravel and Oriel does not get to forbid it.
-     *
-     * Underscore-prefixed for the same reason REACTIVE_KEY is: it marks a
-     * framework path rather than an application one.
+     * The path segment a page's re-evaluation endpoint hangs off. A separate URI rather than the
+     * page's own URI under POST, because an application may register a POST on the page's URI for
+     * its own submit (the playground's `oriel-form` does), and a re-evaluation posted there would
+     * store a record. Underscore-prefixed as a framework path.
      */
     public const string REACTIVE_SEGMENT = '_oriel/reactive';
 
     /**
-     * The reserved prop a modal's re-evaluation is answered under (ADR-0102):
-     * the one action the payload names, re-serialized against the modal's posted
-     * state. An OPTIONAL prop, so it is absent from every ordinary response and
-     * resolved only when a partial reload names it, and a sibling of the envelope,
-     * so the envelope and every page form in it stay unbuilt while a modal
-     * re-evaluates. Reserved like REGIONS_PROP: `extraProps()` may not use it.
+     * The reserved prop a modal's re-evaluation is answered under: the one action the payload
+     * names, re-serialized against the modal's posted state. Optional, so it is absent from
+     * ordinary responses, and a sibling of the envelope, so no page form is built while a modal
+     * re-evaluates. Reserved like REGIONS_PROP.
      */
     public const string ACTION_SCOPE_PROP = 'actionScope';
 
     /**
-     * The payload member naming the action a re-evaluation answers (ADR-0102),
-     * beside ADR-0048's `state` and `updated`. Absent on a page form's own
-     * re-evaluation, which is how the page tells the two apart.
+     * The payload member naming the action a re-evaluation answers, beside `state` and `updated`.
+     * Absent on a page form's own re-evaluation, which is how the two are told apart.
      */
     public const string REACTIVE_ACTION_KEY = 'action';
 
     /**
-     * The payload member naming the region a modal's action sits in (ADR-0102),
-     * absent for an action in the page's own content. The request names its
-     * scope, so only that scope is built and a key need only be unique within
-     * one, as a deferred node's is.
+     * The payload member naming the region a modal's action sits in, absent for an action in the
+     * page's content. Only the named scope is built, so a key need only be unique within one.
      */
     public const string REACTIVE_REGION_KEY = 'region';
 
     /**
-     * The payload member naming the page form a re-evaluation answers (the
-     * ADR-0048 amendment of 2026-09-24): its key, or its action when it has
-     * none. The posted state belongs to that form alone, so a payload naming no
-     * form hands it to none, and two reactive forms one name would address are
-     * refused.
+     * The payload member naming the page form a re-evaluation answers: its key, or its action when
+     * it has none. The posted state belongs to that form alone, so a payload naming no form
+     * reaches none, and two reactive forms one name would address are refused.
      */
     public const string REACTIVE_FORM_KEY = 'form';
 
     /**
-     * The reserved prop a page form's re-evaluation is answered under: the one
-     * form the payload names, re-serialized against its posted state, beside an
-     * envelope that stays unbuilt. The page form's counterpart of
-     * ACTION_SCOPE_PROP, and reserved the same way.
+     * The reserved prop a page form's re-evaluation is answered under, beside an envelope that
+     * stays unbuilt: the page form's counterpart of ACTION_SCOPE_PROP.
      */
     public const string FORM_SCOPE_PROP = 'formScope';
 
     /**
-     * The header the renderer names its loaded deferred nodes in (ADR-0099 D6):
-     * the keys of every node it has loaded or is asking for, each URI-encoded,
-     * joined by commas. Read on partial reloads only, and only here.
+     * The header naming the deferred nodes the renderer has loaded or is asking for, keys
+     * URI-encoded and comma-joined. Read on partial reloads only.
      */
     public const string LOADED_HEADER = 'X-Oriel-Loaded';
 
     /**
-     * Registers a page: its own GET, plus the POST a reactive form's state goes to
-     * for re-evaluation (ADR-0048 D1).
+     * Registers a page: its GET, plus the POST a reactive form's state goes to for re-evaluation.
+     * Both point at the same Page class, so the endpoint re-derives no auth, middleware or request
+     * reading: the page is the handler.
      *
-     * BOTH routes point at the SAME Page class, which is what keeps ADR-0039's
-     * objection to a dedicated route answered. What that record refused was an
-     * endpoint that "re-derives auth, middleware, and request-reading concerns the
-     * page already owns"; this re-derives none of them, because the page IS the
-     * handler and reads the request through its own `request()`.
-     *
-     * It returns a REGISTRAR rather than the GET route, and that is a security
-     * decision rather than an ergonomic one. Returning one route would let
-     * `Page::route(...)->middleware('auth')` protect the page while leaving the
-     * re-evaluation endpoint open, and that endpoint rebuilds the page's content,
-     * so it would be a way to read a page you cannot visit. The registrar applies
-     * every call to both, so the two stacks cannot diverge by omission.
+     * It returns a registrar rather than the GET route for security:
+     * `Page::route(...)->middleware('auth')` on one route would leave the re-evaluation endpoint,
+     * which rebuilds the page's content, open. The registrar applies every call to both.
      *
      * @param  class-string<Page>  $page
      */
@@ -201,19 +170,16 @@ abstract class Page
         }
 
         return Inertia::render($component, [
-            // A CLOSURE, not a built envelope (ADR-0039 R1). Inertia filters
-            // before it resolves, so on an `only: ['regions.tasks']` visit this
-            // closure never runs and content() is never built: no parent form,
-            // no fill, none of its queries. That is the entire cost saving, and
-            // it only holds because `envelope` is a SIBLING of `regions` rather
-            // than its parent. An intermediate closure would be invoked to
-            // reach a leaf beneath it and would then ship its whole subtree
-            // (verified against inertia-laravel PropsResolver::resolveProps).
+            // A closure, not a built envelope: Inertia filters before it resolves, so an `only:
+            // ['regions.tasks']` visit never builds content(), with no form, fill or query. This
+            // holds only because `envelope` is a sibling of `regions`: an intermediate closure
+            // would be invoked to reach a leaf and ship its whole subtree (inertia-laravel
+            // PropsResolver::resolveProps).
             'envelope' => fn (): Envelope => $this->envelope(),
             'title' => $this->getTitle(),
             ...$this->regionProps(),
-            // ADR-0102. Optional, so an ordinary response never carries the key
-            // and never runs the closure; only a modal's partial reload names it.
+            // Optional, so an ordinary response never carries the key or runs the closure; only a
+            // modal's partial reload names it.
             self::ACTION_SCOPE_PROP => Inertia::optional(fn (): ?array => $this->actionScope()),
             // The page form's counterpart, optional for the same reason.
             self::FORM_SCOPE_PROP => Inertia::optional(fn (): ?array => $this->formScope()),
@@ -222,17 +188,9 @@ abstract class Page
     }
 
     /**
-     * The ADR-0021 envelope: `content()` wrapped in an implicit root
-     * `Stack::make()->gap(6)`, the framework default that removes the outer
-     * `Stack::make()->schema([...])` ceremony every page previously
-     * repeated. Public so a parity test can assert the built tree without an
-     * HTTP round trip. ADR-0021 also expected select-all-matching to rebuild a
-     * page's table through here, but ADR-0022 gave the page and its bulk route
-     * a shared table factory instead, so no caller outside __invoke() is
-     * application code (ADR-0099, filed from a search).
-     *
-     * The declared region names travel with it so serialization can check the
-     * placeholders against them in both directions (ADR-0039 R2).
+     * `content()` wrapped in an implicit root `Stack::make()->gap(6)`. Public so a parity test can
+     * assert the built tree without an HTTP round trip. The declared region names travel with it
+     * so serialization can check the placeholders against them both ways.
      */
     public function envelope(): Envelope
     {
@@ -249,43 +207,30 @@ abstract class Page
     }
 
     /**
-     * Wires every form in the page's content for reactivity (ADR-0048 D1): the
-     * re-evaluation endpoint is this page's own URL, and on a re-evaluation
-     * request the posted state and the path that changed are handed to the form
-     * so its conditions and hooks see them.
+     * Wires every form in the content for reactivity: the re-evaluation endpoint is this page's
+     * URL, and on a re-evaluation the posted state and changed path are handed to the form.
+     * Automatic, because both are facts about the page rather than choices about the form.
      *
-     * Automatic rather than opt-in per form, because the two things a form needs
-     * here are facts about the page rather than choices about the form: which URL
-     * rebuilds this schema, and what state this request carries.
-     *
-     * But only for a form that has something to re-evaluate. Marking every form was
-     * the first design and the full browser suite caught it: a `live(onBlur: true)`
-     * field on a form with no conditions began doing a round trip on every blur,
-     * which buys nothing and changed the timing two shipped demos assert. So the
-     * form is asked first, and one with no closure condition and no hook serializes
-     * exactly as it did before this record.
+     * Only a form with something to re-evaluate is wired: a `live(onBlur: true)` field on a form
+     * with no conditions would otherwise round-trip on every blur for nothing. A form with no
+     * closure condition and no hook serializes as if unwired.
      *
      * @param  array<Component>  $content
      */
     private function prepareReactiveForms(array $content): void
     {
-        // Reads the request instance directly rather than through request(),
-        // which throws when the page was not invoked as a controller. envelope()
-        // is documented as callable without an HTTP round trip (a parity test
-        // asserts the built tree, and ADR-0021 D7 rebuilds a table server side),
-        // and with no request there is neither a URL to re-evaluate against nor
-        // state to re-evaluate with, so the honest answer is to wire nothing.
-        // That also keeps this record additive for both of those callers.
+        // Reads the instance directly: request() throws when the page was not invoked as a
+        // controller, and envelope() is callable without an HTTP round trip. With no request there
+        // is no URL or state to re-evaluate with, so nothing is wired.
         $request = $this->requestInstance;
 
         if ($request === null) {
             return;
         }
 
-        // The endpoint is the page's URL plus the reactive segment. On a
-        // re-evaluation the request is already AT that endpoint, so the segment is
-        // stripped back off before it is re-emitted: otherwise each round trip
-        // would append another copy and the second interaction would 404.
+        // On a re-evaluation the request is already at the endpoint, so the segment is stripped
+        // before it is re-emitted; otherwise each round trip would append another copy and the
+        // second would 404.
         $base = preg_replace('#/'.preg_quote(self::REACTIVE_SEGMENT, '#').'$#', '', $request->url()) ?? $request->url();
         $url = $base.'/'.self::REACTIVE_SEGMENT;
 
@@ -305,16 +250,13 @@ abstract class Page
                 is_string($updated) ? $updated : null,
             );
 
-            // A modal's re-evaluation names its action (ADR-0102), and its state
-            // belongs to that modal alone: handed to a page form it would answer
+            // A modal's state belongs to that modal alone: handed to a page form, it would answer
             // that form's `$get` with fields the form does not have.
             $scope = is_string($action) && $action !== '' ? $action : null;
 
-            // The same holds between page forms (the ADR-0048 amendment of
-            // 2026-09-24). Handing one form's state to every form on the page
-            // rebuilt a second form against the first one's entries, so it lost
-            // the fields its own reader had revealed. A payload naming no form
-            // is nobody's, so it reaches none.
+            // The same holds between page forms: one form's state handed to another rebuilds it
+            // against the wrong entries, losing the fields its reader revealed. A payload naming
+            // no form reaches none.
             $formScope = $scope === null && is_string($form) && $form !== '' ? $form : null;
         }
 
@@ -344,10 +286,8 @@ abstract class Page
                 $verified = true;
             }
 
-            // Refused loudly, on the maintainer's verdict ("Refuse them loudly
-            // (Recommended)", 2026-09-24, BREAKING for such a page): a form the
-            // page cannot name, or two it cannot tell apart, would share one
-            // form's state, which is the defect this amendment closes.
+            // Refused loudly: a form the page cannot name, or two it cannot tell apart, would
+            // share one form's state.
             $key = $descendant->reactiveScopeKey() ?? throw new LogicException(
                 'A form whose fields read state (a live() field, a hook, or a closure asking for $get or $set) has no key(), no action and no saveUsing() url. A re-evaluation names the form it answers, so give it a key().',
             );
@@ -397,10 +337,9 @@ abstract class Page
     }
 
     /**
-     * Every action in this scope whose modal re-evaluates, each beside the
-     * components it sits inside, in document order. Visibility is not asked
-     * here, for the reason prepareDeferredNodes() records; the ancestors travel
-     * so that a re-evaluation can ask it of the one action it answers.
+     * Every action in this scope whose modal re-evaluates, each beside the components it sits
+     * inside, in document order. Visibility is not asked here (see prepareDeferredNodes()); the
+     * ancestors travel so a re-evaluation can ask it of the one action it answers.
      *
      * @param  array<Component>  $components
      * @param  list<Component>  $ancestors
@@ -439,22 +378,18 @@ abstract class Page
     }
 
     /**
-     * The answer to a modal's re-evaluation (ADR-0102): the one action the
-     * payload names, in the scope it names (the page's content, or one declared
-     * region), re-serialized against the modal's posted state.
+     * The answer to a modal's re-evaluation: the one action the payload names, in the scope it
+     * names (the page's content or one declared region), re-serialized against the modal's posted
+     * state.
      *
-     * ONLY THAT SCOPE IS BUILT. The first shape searched every scope so it could
-     * refuse a key two of them shared, which ran every region factory, deferred
-     * ones included, on every keystroke in any modal, and let such a page render
-     * and then fail as the reader typed (both found by the refuter). The renderer
-     * knows which region the action was opened from and says so, which makes the
-     * address the scope plus the key and leaves nothing to arbitrate.
+     * Only that scope is built: searching every scope would run every region factory, deferred
+     * ones included, on every keystroke in any modal. The renderer names the region the action was
+     * opened from, so the scope plus the key is the address.
      *
-     * Only an action the reader can SEE answers, the action and every component
-     * it sits inside asked in turn, exactly as a render would ask them. Naming a
-     * hidden action's key is otherwise a way to read a schema the page would never
-     * have drawn. A key no visible action carries, or a region the page does not
-     * declare, answers null, and the renderer keeps the modal as it was.
+     * Only an action the reader can see answers, it and every component around it asked in turn as
+     * a render would ask; otherwise a hidden action's key would read a schema the page never drew.
+     * An unknown key or undeclared region answers null, and the renderer keeps the modal as it
+     * was.
      *
      * @return array<string, mixed>|null
      */
@@ -494,18 +429,14 @@ abstract class Page
     }
 
     /**
-     * The answer to a page form's re-evaluation (the ADR-0048 amendment of
-     * 2026-09-24): the one form the payload names, in the scope it names, built
-     * against its posted state. The envelope is not built, so no other form on
-     * the page is rebuilt from its defaults, and no table beside the form runs
-     * its query on the reader's keystroke. ADR-0102's actionScope() is the shape.
+     * The answer to a page form's re-evaluation: the one form the payload names, in the scope it
+     * names, built against its posted state. The envelope is not built, so no other form is
+     * rebuilt from its defaults and no table beside it runs its query on a keystroke.
      *
-     * The deferred pass runs, unlike an action's: a section withheld inside the
-     * form is filled here when the loaded set names it, which is how the form's
-     * own follow-up (ADR-0103 D2) fetches it. Only a form the reader can SEE
-     * answers, the form and every component around it asked in turn; a name no
-     * visible form carries, or a region the page does not declare, answers null
-     * and the renderer keeps the form as it was.
+     * Unlike an action's, the deferred pass runs: a section withheld inside the form is filled
+     * here when the loaded set names it, which is how the form's follow-up fetches it. Only a
+     * visible form answers, as in actionScope(); an unknown name or undeclared region answers
+     * null.
      *
      * @return array<string, mixed>|null
      */
@@ -542,9 +473,8 @@ abstract class Page
                     return null;
                 }
 
-                // A form inside a container this request leaves withheld is not
-                // on the reader's page either (review finding 6): it is drawn by
-                // the follow-up that names the container, and answered then.
+                // A form inside a container this request leaves withheld is not on the reader's
+                // page either: the follow-up that names the container draws it and answers then.
                 if ($component instanceof DefersLoading && $component->isLoadingDeferred() && ! in_array($component->deferredLoadingKey(), $loaded, true)) {
                     return null;
                 }
@@ -586,24 +516,18 @@ abstract class Page
     }
 
     /**
-     * Decides, for every deferred node in this scope, whether this request
-     * withholds it (ADR-0099). A full response withholds every one, which is
-     * ADR-0070's own rule for a deferred region (D3). A partial reload fills a
-     * node only when the renderer named its key in the loaded set, so a section
-     * scrolling into view, or a sort, fills what was asked for and nothing else
-     * (D6).
+     * Decides, for every deferred node in this scope, whether this request withholds it. A full
+     * response withholds every one; a partial reload fills a node only when the renderer named its
+     * key in the loaded set, so a section scrolling into view, or a sort, fills what was asked for
+     * and nothing else.
      *
-     * The keys are checked on every call, request or not, so a parity test
-     * building the envelope directly still meets v5's `LogicException` rule.
-     * Only the withholding needs a request: with none, which is `envelope()`
-     * called directly, everything serializes as it did before this record.
+     * Keys are checked on every call, request or not, so a parity test building the envelope
+     * directly still meets v5's `LogicException` rule. Only the withholding needs a request:
+     * `envelope()` called directly serializes everything.
      *
-     * Visibility is NOT evaluated here, which is a measured limit rather than
-     * an oversight: a field's visibility closure may read form state, and that
-     * state exists only once its form serializes, so asking this early threw.
-     * Two deferred nodes sharing a key are therefore refused even when a
-     * condition would hide one of them. A layout inside a page form is
-     * registered like any other (ADR-0103).
+     * Visibility is not evaluated here: a visibility closure may read form state, which exists
+     * only once its form serializes, so asking this early throws. Two deferred nodes sharing a key
+     * are refused even when a condition would hide one.
      *
      * @param  array<Component>  $components
      */
@@ -614,12 +538,10 @@ abstract class Page
 
         foreach ($components as $component) {
             foreach ($component->subtreeComponents() as $descendant) {
-                // Document order puts a form or an action before everything
-                // inside it. Their own refusals run here too, rather than only
-                // when they serialize, because one inside a WITHHELD container
-                // first serializes on the follow-up, as a 500; and a container
-                // an action refuses is never registered, so its refusal, not a
-                // key check, is what an author reads (ADR-0103).
+                // Document order puts a form or an action before everything inside it. Their
+                // refusals run here too, not only at serialization: one inside a withheld
+                // container first serializes on the follow-up, as a 500, and a container an action
+                // refuses is never registered, so its refusal is what the author reads.
                 if ($descendant instanceof Form) {
                     $descendant->refuseDeferredItemAndStepContainers();
                 }
@@ -735,20 +657,12 @@ abstract class Page
     }
 
     /**
-     * Refuses a reactive form whose re-evaluation endpoint nothing will answer.
+     * Refuses a reactive form whose re-evaluation endpoint nothing answers. The URL is derived
+     * from the request by string arithmetic, so it is a claim about the route table; checking it
+     * here fails at render rather than with a 404 on the reader's first interaction.
      *
-     * The URL is derived from the request by string arithmetic, so it is a
-     * CLAIM about the route table rather than a reading of it, and until
-     * 2026-08-07 nothing checked the claim: Resource::routes() registered its
-     * page GETs bare while this method advertised the endpoint anyway, so every
-     * resource create and edit form carrying a reactive trigger 404'd on the
-     * reader's first interaction. Registering the twin fixes the case that
-     * existed; this makes the next one impossible to ship silently, which is
-     * the ADR-0039 guardRegionIdentity shape (a derived name is enforced where
-     * it is derived, not documented and hoped for).
-     *
-     * Matching is done without binding: RouteCollection::match() would call
-     * bind() on the matched route and mutate shared state during serialization.
+     * Matching is done without binding: RouteCollection::match() would call bind() on the matched
+     * route and mutate shared state during serialization.
      */
     private static function assertReactiveEndpointIsRouted(string $url): void
     {
@@ -768,27 +682,18 @@ abstract class Page
     }
 
     /**
-     * The page's regions: a map of region name to a factory returning that
-     * region's content, as the same flat sibling list `content()` returns
-     * (ADR-0039 R1b).
+     * The page's regions: region name to a factory returning that region's content, as the same
+     * flat sibling list `content()` returns. Empty by default, and a page declaring none emits no
+     * `regions` prop.
      *
-     * Declaring one is opt-in and empty by default, which is the additivity
-     * proof: a page that declares none serializes byte-identically to before
-     * this record, and emits no `regions` prop at all.
+     * The factory is separate from `content()`, where a `Region::make($name)` placeholder marks
+     * the render position: resolving a region declared inside `content()` would rebuild the whole
+     * page on every region reload.
      *
-     * The factory is deliberately separate from `content()`, where a matching
-     * `Region::make($name)` placeholder marks the render position. One
-     * declaration inside `content()` would read better and save nothing:
-     * resolving any region would mean running `content()`, so the rest of the
-     * page would be rebuilt on every region reload, which is the cost this
-     * exists to avoid.
-     *
-     * A value is either a plain factory, which resolves with the page's first
-     * paint exactly as it did before ADR-0070, or a `DeferredRegion` wrapping
-     * one, which does not. The deferral is declared HERE rather than on the
-     * placeholder for the reason `DeferredRegion` records: `regionProps()` runs
-     * on every request before Inertia filters anything, so reading the answer
-     * off `content()` would rebuild the page on every region partial.
+     * A value is a plain factory, resolved with the first paint, or a `DeferredRegion` wrapping
+     * one, which is not. The deferral is declared here rather than on the placeholder because
+     * `regionProps()` runs on every request before Inertia filters, so reading it off `content()`
+     * would rebuild the page on every region partial.
      *
      * @return array<string, (callable(): array<Component>)|DeferredRegion>
      */
@@ -800,10 +705,9 @@ abstract class Page
     /**
      * The `regions` prop, or nothing when the page declares no region.
      *
-     * The outer value is a PLAIN ARRAY whose leaves are closures, and it has to
-     * stay that way: Inertia recurses through plain arrays applying the partial
-     * filter per key, so a sibling region's closure is skipped, but the moment a
-     * level is itself a closure the filter stops applying beneath it.
+     * The outer value must stay a plain array with closure leaves: Inertia applies the partial
+     * filter per key through plain arrays, but stops filtering beneath a level that is itself a
+     * closure.
      *
      * @return array<string, array<string, callable(): list<array<string, mixed>>>>
      */
@@ -823,37 +727,27 @@ abstract class Page
             $resolve = fn (): array => $this->regionNodes($name);
 
             $props[$name] = match (true) {
-                // Not deferred, and byte-identical to what this emitted before
-                // ADR-0070: an ordinary closure leaf that Inertia's partial
-                // filter skips per key.
+                // Not deferred: an ordinary closure leaf Inertia's partial filter skips per key.
                 ! $declaration instanceof DeferredRegion => $resolve,
 
-                // Load triggered. `Inertia::defer()` keeps the key out of the
-                // first response and never invokes the closure for it
-                // (`PropsResolver::resolveProps()` continues before
-                // `resolveValue()`), which IS the feature: none of this
-                // region's queries run on the page's first paint. The client
-                // then replays the group's paths through an ordinary partial.
+                // Load triggered. `Inertia::defer()` keeps the key out of the first response and
+                // never invokes the closure for it, so none of this region's queries run on first
+                // paint; the client then replays the group's paths as a partial.
                 //
-                // `rescue: true` per D2/D4a: a region that throws is reported
-                // and dropped, and its path is named in the page payload's
-                // `rescuedProps`, which `<Deferred>`'s rescue slot reads. Left
-                // false, one expensive region failing would cover a page that
-                // had already painted with Inertia's error dialog.
+                // `rescue: true`, so a region that throws is reported and dropped and its path
+                // named in `rescuedProps` for `<Deferred>`'s rescue slot, rather than covering an
+                // already painted page with Inertia's error dialog.
                 $declaration->trigger() === DeferTrigger::Load => Inertia::defer(
                     $resolve,
                     $declaration->groupFor($name),
                     rescue: true,
                 ),
 
-                // Visible triggered. `Inertia::optional()` is the only prop type
-                // that stays out of the first response WITHOUT advertising
-                // itself, which is what this mode needs: Inertia's own client
-                // must not fetch it, because the renderer's observer decides
-                // when. It is not `Rescuable` (verified: `OptionalProp
-                // implements IgnoreFirstLoad, Onceable`), so this mode's failure
-                // posture differs from the one above and the docs say so
-                // (D4a, elected against recommendation).
+                // Visible triggered. `Inertia::optional()` is the only prop type that stays out of
+                // the first response without advertising itself, so Inertia's client does not
+                // fetch it and the renderer's observer decides when. It is not `Rescuable`
+                // (`OptionalProp implements IgnoreFirstLoad, Onceable`), so this mode fails
+                // differently, as the docs say.
                 default => Inertia::optional($resolve),
             };
         }
@@ -862,11 +756,8 @@ abstract class Page
     }
 
     /**
-     * The trigger each declared region defers under, keyed by name, for the
-     * placeholders to be stamped with (ADR-0070 D3).
-     *
-     * Empty for every page written before this record, which is what keeps the
-     * marker off every existing fixture.
+     * The trigger each declared region defers under, keyed by name, stamped onto the placeholders.
+     * Empty for a page with no deferred region, which keeps the marker off it.
      *
      * @return array<string, DeferTrigger>
      */
@@ -884,9 +775,8 @@ abstract class Page
     }
 
     /**
-     * One region's serialized content. Visibility is applied here exactly as a
-     * container applies it to its children (ADR-0017 D3): an invisible
-     * component's subtree is never evaluated.
+     * One region's serialized content. Visibility applies as a container applies it to its
+     * children: an invisible component's subtree is never evaluated.
      *
      * @return list<array<string, mixed>>
      */
@@ -895,20 +785,9 @@ abstract class Page
         $declaration = $this->regionDeclaration($name);
         $checked = $this->regionComponents($name);
 
-        // A region's forms are wired for reactivity exactly as content()'s are.
-        //
-        // FOUND BY EXECUTION (ADR-0070 D5), and PRE-EXISTING rather than
-        // introduced by deferral: this call was only ever made from envelope(),
-        // over content(), so a reactive form placed inside ANY region — eager or
-        // deferred — reached its first `$get()` unwired and threw "This closure
-        // reads or writes form state, which needs a reactive form". Confirmed
-        // against an eager region before it was attributed here. It survived
-        // since ADR-0048 because no demo had ever put a reactive form in a
-        // region, which is the coverage-asymmetry pattern rather than a subtle
-        // bug.
-        //
-        // Placed after the element check so it is handed real components, and
-        // before serialization because wiring is what serialization reads.
+        // A region's forms are wired for reactivity as content()'s are; unwired, a reactive form
+        // in any region threw on its first `$get()`. After the element check so it gets real
+        // components, and before serialization because serialization reads the wiring.
         $this->prepareReactiveForms($checked);
         $this->prepareDeferredNodes($checked, inDeferredRegion: $declaration instanceof DeferredRegion);
 
@@ -938,9 +817,8 @@ abstract class Page
     }
 
     /**
-     * One region's components, built and checked but not wired or serialized:
-     * what regionNodes() serializes, and what a modal's re-evaluation searches
-     * (ADR-0102) without serializing any of it.
+     * One region's components, built and checked but not wired or serialized: what regionNodes()
+     * serializes and a modal's re-evaluation searches.
      *
      * @return list<Component>
      */
@@ -948,15 +826,12 @@ abstract class Page
     {
         $declaration = $this->regionDeclaration($name);
 
-        // One resolution path whichever way the region was declared: a deferred
-        // region is the same content behind the same visibility rules, arriving
-        // on a second request rather than the first (ADR-0070 D2).
+        // One resolution path either way: a deferred region is the same content behind the same
+        // visibility rules, arriving on a second request.
         $factory = $declaration instanceof DeferredRegion ? $declaration->factory() : $declaration;
 
-        // Deliberately widened from the declared array<Component>: the value
-        // comes from author code, so the element check below is a real runtime
-        // guard rather than a tautology, and it earns a legible error instead of
-        // a "call to isVisible() on string" further down.
+        // Widened from the declared array<Component>: the value comes from author code, so the
+        // element check below is a real guard and earns a legible error.
         /** @var array<mixed> $components */
         $components = $factory();
 
@@ -978,9 +853,8 @@ abstract class Page
     }
 
     /**
-     * A region's name IS its table's query string identity (ADR-0039 R2), so
-     * the two can never drift into a table whose state nests under one name
-     * while its reloads address another.
+     * A region's name is its table's query string identity, so a table's state and its reloads can
+     * never address different names.
      *
      * @param  list<array<string, mixed>>  $nodes
      */
@@ -1040,9 +914,8 @@ abstract class Page
     }
 
     /**
-     * The request `__invoke` stashed. `content()` and other page code read
-     * request state through this accessor rather than a method parameter,
-     * matching Filament's `content(Schema $schema)` signature.
+     * The request `__invoke` stashed. Page code reads it here rather than through a parameter, so
+     * `content()` keeps Filament's signature.
      */
     protected function request(): Request
     {

@@ -11,50 +11,28 @@ use JsonSerializable;
 use stdClass;
 
 /**
- * The two refusals an application-owned node carries, on whichever branch of
- * the hierarchy it sits (ADR-0079 D1).
- *
- * ADR-0077 wrote both of these on `CustomComponent`, which was the only place
- * they were needed while an app-owned node was a DISPLAY node. A field cannot
- * extend that class: every walk in this package gates on `instanceof Field`
- * (seventeen sites against two for `Component`), so an application's field has
- * to sit in the Field branch or be invisible to validation, seeding and the
- * savable set alike. PHP gives a class one parent, so the guards move to a
- * trait and both bases consume it rather than one of them re-declaring them.
- *
- * This is an extraction, not a redesign: the rules, the messages and the
- * reasoning below are `CustomComponent`'s own, and the nineteen tests in
- * `tests/ComponentHatchTest.php` are the regression net that says so.
+ * The two refusals an application-owned node carries, on whichever branch of the hierarchy it
+ * sits. An application's field must sit in the Field branch, since every walk in this package
+ * gates on `instanceof Field`, and PHP gives a class one parent, so the guards live in a trait
+ * both CustomComponent and the field base consume.
  */
 trait GuardsApplicationNode
 {
     /**
-     * A namespaced wire type: the protocol's own typeName pattern with the
-     * vendor prefix made MANDATORY rather than optional.
+     * A namespaced wire type: the protocol's typeName pattern with the vendor prefix mandatory.
      *
-     * The mandatory colon IS the collision guard, and it is a structural rule
-     * rather than a list. ADR-0077's failure mode 3 is that registering `text`
-     * replaces the core component, and until this guard existed a component
-     * returning 'text' serialised with no validation whatsoever
-     * (Component::toNodeGuarded() does `['type' => $this->type()]`). Refusing
-     * against an enumerated list of core type names would catch only the names
-     * core has today and would rot as core grows. Requiring the namespace
-     * refuses all 55 of them at once and every future one, because no core
-     * type carries a colon and none ever will: docs/09-extending.md reserves
-     * the colon for exactly this.
+     * The mandatory colon is the collision guard, a structural rule rather than a list: a
+     * component returning `text` would otherwise replace the core component. A list of core type
+     * names would rot as core grows; requiring the namespace refuses every current and future core
+     * name, since no core type carries a colon and docs/09-extending.md reserves it for this.
      *
-     * The renderer keeps allowing a host to register a CORE key and override
-     * that component, which docs/09-extending.md documents as intended. The
-     * asymmetry is deliberate. Swapping the component behind a core type is
-     * the host restyling something Oriel already writes; authoring a new node
-     * TYPE that collides with one is an application claiming a name core owns.
+     * The renderer still lets a host register a core key to override that component, as
+     * documented. The asymmetry is deliberate: restyling something Oriel already writes is the
+     * host's call, while authoring a new node type under a name core owns is a collision.
      */
     private const string NAMESPACED_TYPE_PATTERN = '/^[a-z][a-z0-9]*(-[a-z0-9]+)*:[a-z][a-z0-9]*(-[a-z0-9]+)*$/';
 
-    /**
-     * Refuses a type that is missing, malformed, or unnamespaced, and names
-     * the fix in the message rather than the rule.
-     */
+    /** Refuses a type that is missing, malformed or unnamespaced, naming the fix in the message. */
     final protected static function guardType(?string $type): string
     {
         if ($type === null || $type === '') {
@@ -72,23 +50,16 @@ trait GuardsApplicationNode
     }
 
     /**
-     * Every prop an application sets passes through here, on every authoring
-     * surface: a subclass writes typed setters that call it, and Custom widens
-     * it to public so a one-off can set a prop without subclassing.
+     * Every prop an application sets passes through here: a subclass's typed setters call it, and
+     * Custom widens it to public so a one-off can set a prop without subclassing. It also covers
+     * `propUnless()` and `propUnlessResolved()`, which route through `prop()`.
      *
-     * It also covers `propUnless()` and `propUnlessResolved()`, because both
-     * route through `prop()` (`Component::653-673`), so a field inheriting the
-     * Closure-aware setters gets the same guarantee without declaring anything.
-     *
-     * The value guard exists because a prop that cannot survive json_encode
-     * fails in two ways and neither is useful. A resource throws
-     * "Type is not supported" from Envelope::jsonSerialize(), which is loud
-     * but points at the envelope rather than at the call that set it. An
-     * ordinary object is worse: it is SILENT, and json_encode serialises its
-     * public properties, so a DateTimeImmutable ships
-     * `{"date":"...","timezone_type":1,"timezone":"+00:00"}` to a component
-     * expecting a formatted string. Measured, not assumed: DateTimeImmutable
-     * does not implement JsonSerializable.
+     * A prop that cannot survive json_encode fails badly either way. A resource throws "Type is
+     * not supported" from Envelope::jsonSerialize(), pointing at the envelope rather than the call
+     * that set it. An ordinary object fails silently: json_encode serialises its public
+     * properties, so a DateTimeImmutable ships
+     * `{"date":"...","timezone_type":1,"timezone":"+00:00"}` to a component expecting a formatted
+     * string.
      */
     protected function prop(string $name, mixed $value): static
     {
@@ -102,15 +73,11 @@ trait GuardsApplicationNode
     }
 
     /**
-     * A value reaches the wire intact when json_encode has a defined,
-     * non-surprising answer for it. Closures are resolved before encoding
-     * (ADR-0017 D2) and so are always acceptable; a backed enum encodes to its
-     * value; JsonSerializable states its own shape; stdClass is the only way
-     * to express an empty JSON object, since an empty PHP array encodes to
-     * `[]`. Every other object, and every resource, is refused.
-     *
-     * Recursive through arrays, because an unwireable value one level down
-     * fails in exactly the same way.
+     * A value reaches the wire intact when json_encode has a defined, unsurprising answer for it.
+     * Closures resolve before encoding and are always acceptable; a backed enum encodes to its
+     * value; JsonSerializable states its own shape; stdClass is the only way to express an empty
+     * JSON object, since an empty array encodes to `[]`. Every other object, and every resource,
+     * is refused. Recursive through arrays.
      *
      * @param  string  $path  The dotted path to the offending value, for the message.
      */

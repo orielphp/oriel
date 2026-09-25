@@ -15,53 +15,16 @@ use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 use Oriel\Oriel\Schema\Support\DateDisplayFormat;
 
 /**
- * One way a table may be grouped (ADR-0058), following Filament v5's
- * `Tables\Grouping\Group`.
+ * One way a table may be grouped, v5's Tables\Grouping\Group. Titles can come from closures,
+ * which cannot travel, so the server derives titles and boundaries and sends finished descriptors.
+ * The key is identity and the title only display: boundaries and collapse follow the key, where v5
+ * follows the rendered title (two adjacent same-titled groups merge there).
  *
- * WHERE THE TITLE IS DERIVED, which is the decision the whole feature hangs off
- * (D1). A title can come from a closure, and a closure cannot travel on a wire,
- * so title derivation is SERVER work by construction rather than by preference.
- * That settles the rest: if the server must resolve the title anyway, it may as
- * well resolve the boundaries too, and the client is handed finished descriptors
- * instead of the machinery to compute them. Standing rule 10 asks where the work
- * happens rather than whether a method could be named, and here it can only
- * happen in one place.
- *
- * THE KEY AND THE TITLE ARE DIFFERENT THINGS, and Oriel keeps them apart where
- * v5 does not. v5's row loop opens a new group whenever the rendered TITLE
- * changes (`index.blade.php:2019`, v5.7.6) and its collapse state is keyed on the
- * title string too (`toggleCollapseGroup(@js($recordGroupTitle))`), so two
- * adjacent groups that happen to render the same text merge under one header and
- * collapse together. A `getTitleFromRecordUsing()` closure is under no obligation
- * to be injective, so that is reachable rather than theoretical. Here the KEY is
- * identity and the title is only display: boundaries and collapse both ride the
- * key, and two same-titled neighbours render two headers, which is honest even
- * when it looks redundant.
- *
- * WHAT IS NOT PORTED, each for a stated reason rather than by omission:
- *
- *  - `orderQueryUsing()`, v5's author-closure escape into the ordering builder.
- *    Refused on the ADR-0045 standing rule that already refused the same shape
- *    twice (`defaultSort()`'s closure form and `sortable(query:)`): the escape
- *    hatch is your base query. Nothing is lost, because the group order composes
- *    through the ordinary `SortExpression` seam (ADR-0058 D3) which reaches both
- *    of v5's own branches.
- *  - `groupQueryUsing()`, `scopeQueryUsing()`, `scopeQueryByKeyUsing()`. All
- *    three exist in v5 to serve per-group SUMMARY aggregation and across-all-page
- *    group selection, neither of which ships here. Filed with the features that
- *    would read them rather than declared inert, which is the trap the doctrine's
- *    inert-control rule names.
- *  - HALF of `date()`. SHIPPED 2026-09-22 (ADR-0094), and the filing it
- *    replaces was wrong about the blocker: it said the title half "needs a
- *    display-format decision no other Oriel surface has made", and ADR-0066 D2
- *    had already made and shipped one. What ships is v5's two LIVE branches —
- *    the key folds to a day (`Grouping/Group.php:233` at v5.8.4) and the title
- *    formats (`:317`). Its other two, `groupByRaw("date(col)")` at `:343` and
- *    `whereDate()` at `:422`, serve per-group aggregates and a group scope
- *    respectively, so they are filed WITH those two members of this row rather
- *    than written inert here.
- *  - `getDescriptionUsing()`, which v5 marks `@deprecated` in favour of
- *    `getDescriptionFromRecordUsing()`. A deprecated alias is not parity.
+ * Not ported: `orderQueryUsing()` (the base query is the escape hatch; group order is an ordinary
+ * SortExpression), `groupQueryUsing()`, `scopeQueryUsing()` and `scopeQueryByKeyUsing()` (the
+ * per-group summaries and group selection are built without author closures), and
+ * - `getDescriptionUsing()`, which v5 marks `@deprecated` in favour of
+ * getDescriptionFromRecordUsing().
  */
 final class Group
 {
@@ -74,7 +37,6 @@ final class Group
 
     private bool $titlePrefixedWithLabel = true;
 
-    /** Null when this is an ordinary group; a display format string when date(). */
     private ?string $dateFormat = null;
 
     private bool $isDate = false;
@@ -96,10 +58,7 @@ final class Group
         return new self($id);
     }
 
-    /**
-     * The column this group reads, when it differs from the id. The id stays the
-     * stable wire and query-string identity, exactly as v5 separates the two.
-     */
+    /** The id stays the wire and query-string identity, as v5 separates them. */
     public function column(string $column): static
     {
         if (trim($column) === '') {
@@ -111,7 +70,7 @@ final class Group
         return $this;
     }
 
-    /** Lets the reader fold this group's rows away. Collapse is client state (D5). */
+    /** Collapse is client state. */
     public function collapsible(bool $condition = true): static
     {
         $this->collapsible = $condition;
@@ -120,20 +79,8 @@ final class Group
     }
 
     /**
-     * Groups a date or datetime column BY ITS DAY (ADR-0094), following v5's
-     * name and v5's semantics: two rows an hour apart on the same date are one
-     * group where a plain column group would be two.
-     *
-     * WIDER THAN v5's SIGNATURE BY ONE ARGUMENT, and the argument is what v5
-     * reaches for elsewhere. v5's `date(bool)` formats the header through the
-     * TABLE's `getDefaultDateDisplayFormat()` (`Grouping/Group.php:323`), a
-     * table-level setting Oriel does not have; rather than invent one to serve
-     * one member, the format rides the group that uses it. Its vocabulary is
-     * the package's only date display vocabulary, not a second one.
-     *
-     * The default is the ISO day the key already is, so `date()` with no
-     * argument reads exactly as the key does and an author who wants words asks
-     * for them.
+     * v5's date(): groups by day. Takes a display format, where v5 uses a table-level default
+     * Oriel does not have; with none the title reads as the ISO day key.
      */
     public function date(string|bool $format = true): static
     {
@@ -154,7 +101,7 @@ final class Group
         return $this;
     }
 
-    /** v5's default is TRUE, so a header reads "Status: Active" until told otherwise. */
+    /** v5's default is true: "Status: Active". */
     public function titlePrefixedWithLabel(bool $condition = true): static
     {
         $this->titlePrefixedWithLabel = $condition;
@@ -162,10 +109,7 @@ final class Group
         return $this;
     }
 
-    /**
-     * Derives the header's title from the record rather than from the column's
-     * raw value. Receives `record` and the resolved `key`.
-     */
+    /** Receives `record` and the resolved `key`. */
     public function getTitleFromRecordUsing(Closure $callback): static
     {
         $this->getTitleFromRecordUsing = $callback;
@@ -173,7 +117,7 @@ final class Group
         return $this;
     }
 
-    /** A second line under the title. Receives `record` and the resolved `title`. */
+    /** Receives `record` and the resolved `title`. */
     public function getDescriptionFromRecordUsing(Closure $callback): static
     {
         $this->getDescriptionFromRecordUsing = $callback;
@@ -181,7 +125,7 @@ final class Group
         return $this;
     }
 
-    /** Derives the group's IDENTITY, which is what boundaries and collapse ride. */
+    /** The identity boundaries and collapse follow. */
     public function getKeyFromRecordUsing(Closure $callback): static
     {
         $this->getKeyFromRecordUsing = $callback;
@@ -194,7 +138,7 @@ final class Group
         return $this->id;
     }
 
-    /** The column read from a record and ordered by, defaulting to the id (v5's rule). */
+    /** Defaults to the id, as in v5. */
     public function getColumn(): string
     {
         return $this->column ?? $this->id;
@@ -211,9 +155,7 @@ final class Group
     }
 
     /**
-     * This record's group IDENTITY, as a string. A blank value is its own group
-     * rather than an error: "no owner" is a real answer, and it gets the empty
-     * key, which is stable and distinct from every populated one.
+     * A blank value is its own group with the empty key.
      *
      * @param  Model|array<string, mixed>  $record
      */
@@ -224,27 +166,20 @@ final class Group
             : Arr::get($record, $this->getColumn()));
     }
 
-    /** v5's `isDate()`: whether the key folds to a day. */
     public function isDate(): bool
     {
         return $this->isDate;
     }
 
-    /** Whether the key comes from an author closure, which no SQL can reproduce. */
+    /** No SQL can reproduce it. */
     public function hasKeyClosure(): bool
     {
         return $this->getKeyFromRecordUsing !== null;
     }
 
     /**
-     * A value's group identity, the half of resolveKey() the grouped summary
-     * query shares (ADR-0097 D3), so a key read off a record and one read off a
-     * GROUP BY row normalise through one rule.
-     *
-     * A date value (a cast attribute is one) keys by its day under date() and by
-     * its full timestamp otherwise. This used to fall through the non-scalar
-     * refusal before the day fold ran, so every row of a model casting its
-     * column landed in the blank group (found 2026-09-23).
+     * Shared with the grouped summary query, so a record's key and a GROUP BY row's key normalise
+     * alike. A date value keys by its day under date(), else by its full timestamp.
      */
     public function keyFromValue(mixed $value): string
     {
@@ -264,9 +199,7 @@ final class Group
             return '';
         }
 
-        // The DAY is the identity under date(), which is what makes two rows an
-        // hour apart one group. A value the date parser cannot read keeps its
-        // own string rather than becoming a silent empty group.
+        // The day is the identity under date(); an unparseable value keeps its own string.
         return $this->isDate ? (self::asDay((string) $value) ?? (string) $value) : (string) $value;
     }
 
@@ -279,8 +212,7 @@ final class Group
     }
 
     /**
-     * The header's finished display title, prefix included. The client renders
-     * this verbatim, which is what D1 means by the server owning derivation.
+     * Rendered verbatim by the client.
      *
      * @param  Model|array<string, mixed>  $record
      */
@@ -301,11 +233,7 @@ final class Group
             : $title;
     }
 
-    /**
-     * The title a group carries when no closure named one: the key itself,
-     * formatted when `date()` asked for a format. An author's own closure wins
-     * outright, as it does for every other group.
-     */
+    /** The key, formatted under date(); an author closure wins. */
     private function defaultTitle(string $key): string
     {
         if (! $this->isDate || $this->dateFormat === null || $key === '') {

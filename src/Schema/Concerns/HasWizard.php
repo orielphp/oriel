@@ -9,29 +9,22 @@ use Oriel\Oriel\Schema\Components\Wizard;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
 
 /**
- * A multi-step action modal (ADR-0041 S1), mirroring the verified Filament v5
- * `Actions\Concerns\HasWizard`, whose `steps()` sets a wizard flag and then
- * calls `schema($steps)`. Oriel does the same thing one layer further: the steps
- * become a single `Wizard` node and THAT becomes the schema, so `steps()`
- * inherits every guard a form modal already has (it needs `action()`, it refuses
- * `url()`, it refuses `requiresConfirmation()`, it accepts `prefill()` and
- * `keepOpen()`) with no second copy of any of them.
+ * A multi-step action modal, v5's `Actions\Concerns\HasWizard`, whose `steps()` sets a wizard flag
+ * and calls `schema($steps)`. Here the steps become a single `Wizard` node and that becomes the
+ * schema, so `steps()` inherits every form-modal guard (it needs `action()`, refuses `url()` and
+ * `requiresConfirmation()`, accepts `prefill()` and `keepOpen()`).
  *
- * v5's companion `startOnStep()` and `skippableSteps()` are not duplicated onto
- * the action. They belong to the wizard, and the wizard is reachable: configure
- * a `Wizard::make($steps)` and pass it to `schema()` instead. One spelling per
- * capability.
+ * v5's `startOnStep()` and `skippableSteps()` are not duplicated onto the action: configure a
+ * `Wizard::make($steps)` and pass it to `schema()` instead.
  */
 trait HasWizard
 {
     private bool $isWizard = false;
 
     /**
-     * The modal body as an ordered, gated wizard. Exactly one wizard node is
-     * serialized as the whole body, and that is a guarantee rather than an
-     * accident: the renderer infers "the body owns the footer" from a lone
-     * wizard root, which only holds because schema() and steps() refuse each
-     * other in both directions.
+     * The modal body as an ordered, gated wizard. Exactly one wizard node is the whole body: the
+     * renderer infers that the body owns the footer from a lone wizard root, which holds because
+     * schema() and steps() refuse each other both ways.
      *
      * @param  array<Step>  $steps
      */
@@ -45,15 +38,11 @@ trait HasWizard
             throw new InvalidArgumentException('An action declares either steps() or schema(), not both, because the steps ARE the modal body.');
         }
 
-        // The wizard validates its own children first, so a bad step is reported
-        // as a step problem rather than as a mystery inside the action's schema.
+        // The wizard validates its own children first, so a bad step reports as a step problem.
         $wizard = Wizard::make($steps);
 
-        // Through schema() rather than around it: that is what applies the
-        // existing url()/confirmation guards and sets the form marker, so a
-        // stepped action is a form modal in every respect the rest of the class
-        // already understands. The flag is set afterwards, because schema()
-        // refuses to run on an action that is already a wizard.
+        // Through schema() so the url() and confirmation guards apply and the form marker is set.
+        // The flag is set afterwards, because schema() refuses an action that is already a wizard.
         $this->schema([$wizard]);
 
         $this->isWizard = true;
@@ -67,12 +56,9 @@ trait HasWizard
     }
 
     /**
-     * v5 does not refuse a wizard beside extra footer actions, it SILENTLY DROPS
-     * them: `CanOpenModal::getModalFooterActions()` returns `[]` whenever
-     * `isWizard()`, because the wizard renders its own footer. Reproducing that
-     * would ship a call which compiles, serializes, and does nothing, the
-     * inert-control defect the project doctrine refuses to mirror, so Oriel
-     * refuses instead. Checked at serialization so declaration order is free.
+     * v5 silently drops extra footer actions beside a wizard (`getModalFooterActions()` returns
+     * `[]` when `isWizard()`), a call that does nothing; Oriel refuses instead. Checked at
+     * serialization so declaration order is free.
      */
     private function assertWizardOwnsItsFooter(): void
     {

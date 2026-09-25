@@ -15,16 +15,13 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Form;
 
 /**
- * ADR-0029 R3: the resource create page and its store handler. The form the
- * author receives is pre-configured (store action, "Create" submit-label
- * default; a submitLabel() call in form() overrides it). store() validates
- * by resolving the app's $storeRequest through the container, which runs
- * authorization and validation exactly as controller-method injection does,
- * so a failure takes Laravel's ordinary redirect-back-with-the-error-bag
- * path. Around the validated data run the v5-named hooks on the Resource;
- * success flashes the v5 "Created" notification and redirects to the new
- * record's edit page (Filament's create chain with View removed), the
- * override point being getRedirectUrl() on a subclassed page.
+ * The resource create page and its store handler. The form arrives pre-configured (store action,
+ * "Create" submit label, which a submitLabel() call in form() overrides). store() resolves the
+ * app's $storeRequest through the container, which runs authorization and validation as
+ * controller-method injection does, so a failure takes Laravel's ordinary redirect back with the
+ * error bag. The v5-named hooks on the Resource run around the validated data; success flashes
+ * v5's "Created" notification and redirects to the new record's edit page. Override
+ * getRedirectUrl() on a subclassed page to change that.
  */
 class CreateRecord extends Page
 {
@@ -43,7 +40,6 @@ class CreateRecord extends Page
                 ->submitLabel($this->chrome('resources.create_submit')),
         );
 
-        // Model context and async option URLs (ADR-0031 D6, D2).
         $resource::prepareForm($form);
 
         return $this->withHeader([$form]);
@@ -59,9 +55,9 @@ class CreateRecord extends Page
         /** @var array<string, mixed> $data */
         $data = $formRequest->validated();
 
-        // A container bound to a relation (ADR-0104) is saved after the record,
-        // through the relation, and its state is not the record's own, as v5's
-        // create page does it. The same declaration the page rendered decides.
+        // A container bound to a relation is saved after the record, through the relation, and its
+        // state is not the record's own, as v5's create page does it. The declaration the page
+        // rendered decides.
         $form = $resource::form(Form::make(route($resource::getSlug().'.store', absolute: false)));
 
         $record = $resource::handleRecordCreation($resource::mutateFormDataBeforeCreate($form->withoutRelationships($data)));

@@ -9,35 +9,19 @@ use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
 /**
- * The OR group behind a declared list of option-search columns (ADR-0061 V2),
- * shared by every surface that answers a `?search=` against an Eloquent query
- * it resolved itself: the form Select's relationship search, and the relation
- * manager's picker.
+ * The OR group behind a declared list of option-search columns, shared by every surface answering
+ * a `?search=` against an Eloquent query it resolved itself: the form Select's relationship search
+ * and the relation manager's picker.
  *
- * ONE DIALECT, which is the decision this class exists to hold. v5 keeps two:
- * its form Select passes a declared column straight into a SQL expression that
- * reads a dot as table qualification and never joins (`Select.php:1443-1469` at
- * v5.7.6), while its picker qualifies the same string first
- * (`AttachAction.php:260`), so `author.name` is broken SQL on one and doubly
- * broken on the other. Oriel resolves a dot the way its own table search
- * already does (ADR-0051 D3, corrected by ADR-0055 D1): a leading segment that
- * names a real relation traverses through `whereRelation`, one that names a
- * JSON-cast attribute compiles to the arrow form, and anything else is refused
- * naming both possibilities. That is a superset of v5 rather than a departure
- * from it, since it accepts what v5 would emit as SQL no engine can run.
+ * One dialect. v5 keeps two: its form Select passes a declared column into SQL that reads a dot as
+ * table qualification and never joins, while its picker qualifies the string first, so
+ * `author.name` is broken SQL on one and doubly broken on the other. Oriel resolves a dot as its
+ * table search does: a leading segment naming a real relation traverses through `whereRelation`,
+ * one naming a JSON-cast attribute compiles to the arrow form, and anything else is refused naming
+ * both.
  *
- * The group is a single nested `where(...)`, so an OR across columns cannot
- * leak past the sibling constraints the caller already applied (the scoping
- * ADR-0038 verified for the table's own search). The term is escaped for LIKE
- * metacharacters, which v5 does not do on either surface: an unescaped `%`
- * makes a search for it match every row.
- *
- * The escaping is `LikeTerm`'s as of ADR-0063, and until then it was wrong here
- * rather than merely absent: this class escaped with `addcslashes` and emitted no
- * `ESCAPE` clause, so on SQLite a term containing `%` or `_` matched NOTHING —
- * a different wrong answer from the unescaped one, and one that made a shipped
- * select search silently return no options for those terms. The escape and the
- * clause that can read it now travel together, in one place, for every surface.
+ * The group is one nested `where(...)`, so an OR across columns cannot leak past the caller's
+ * sibling constraints. The term is escaped through `LikeTerm`, which v5 does on neither surface.
  */
 final class OptionSearch
 {
@@ -75,10 +59,9 @@ final class OptionSearch
 
             $clause = $isFirst ? 'whereRelation' : 'orWhereRelation';
 
-            // The closure form, because the comparison now carries an ESCAPE
-            // clause and the four-argument form can only pass an operator. The
-            // relation and the boolean stay whereRelation's own, so the OR still
-            // composes exactly as it did.
+            // The closure form, because the comparison carries an ESCAPE clause and the
+            // four-argument form can only pass an operator. The relation and the boolean stay
+            // whereRelation's, so the OR composes as before.
             $attribute = $path->relativeAttribute();
 
             $group->{$clause}(
@@ -100,12 +83,10 @@ final class OptionSearch
     }
 
     /**
-     * Compiles one declared column to SQL: qualified against the query's own
-     * table when it is a flat attribute, and the arrow form when it is a dot
-     * path whose head is a JSON-cast attribute. The caller already ruled out a
-     * relation head, so only the JSON-or-refuse branch is left, mirroring
-     * CanSearchRecords::qualifySearchTarget() rather than inventing a second
-     * answer for the same question.
+     * Compiles one declared column: qualified against the query's table when flat, the arrow form
+     * when it is a dot path whose head is a JSON-cast attribute. The caller has ruled out a
+     * relation head, so only the JSON-or-refuse branch remains, mirroring
+     * CanSearchRecords::qualifySearchTarget().
      *
      * @param  Builder<covariant Model>  $query
      */

@@ -7,11 +7,9 @@ namespace Oriel\Oriel\Schema;
 use Closure;
 
 /**
- * The process wide store of global configuration closures (ADR-0013). One shared
- * registry keyed by class backs both the schema component hierarchy and the
- * notification builder, so a single flush clears every registered default. The
- * closures run in PHP at build time and are never serialized: the wire stays
- * closure free.
+ * The process-wide store of global configuration closures. One registry keyed by class backs both
+ * the component hierarchy and the notification builder, so a single flush clears every default.
+ * The closures run at build time and are never serialized.
  */
 final class ComponentConfiguration
 {

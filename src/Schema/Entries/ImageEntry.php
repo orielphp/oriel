@@ -7,11 +7,8 @@ namespace Oriel\Oriel\Schema\Entries;
 use Oriel\Oriel\Schema\Concerns\Display\HasImageDisplay;
 
 /**
- * An entry that renders an image (ADR-0036 E3), the infolist sibling of
- * ImageColumn. Alternative text is required by design; see HasImageDisplay for
- * the shared rules both types follow.
- *
- * The cell is always structured: `{ value, alt }` (ADR-0024 D2).
+ * An entry that renders an image, the infolist sibling of ImageColumn. Alt text is required; see
+ * HasImageDisplay for the shared rules. The cell is always `{ value, alt }`.
  */
 final class ImageEntry extends Entry
 {

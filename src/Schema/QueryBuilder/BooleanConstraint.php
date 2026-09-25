@@ -7,11 +7,8 @@ namespace Oriel\Oriel\Schema\QueryBuilder;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * A boolean column. One operator, carrying no settings, whose inverse is the
- * whole vocabulary: "is true" / "is false"
- * (`Constraints/BooleanConstraint.php:15-26` and
- * `BooleanConstraint/Operators/IsTrueOperator.php:41-44`, v5.7.6, which
- * compiles to `where($column, ! $isInverse)`).
+ * A boolean column. One operator with no settings, whose inverse is the whole vocabulary, "is
+ * true" and "is false", compiling to `where($column, ! $isInverse)` as in v5.
  */
 final class BooleanConstraint extends Constraint
 {

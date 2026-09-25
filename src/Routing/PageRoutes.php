@@ -7,22 +7,14 @@ namespace Oriel\Oriel\Routing;
 use Illuminate\Routing\Route;
 
 /**
- * The pair of routes a page needs since ADR-0048: its own GET, and the POST a
- * reactive form's state goes to for re-evaluation.
+ * A page's two routes: its GET and the POST a reactive form's state goes to for re-evaluation. It
+ * exists so the two cannot be configured apart: returning the GET route would let
+ * `->middleware('auth')` protect the page and leave the endpoint, which rebuilds the page's
+ * content, open. Every method forwards to both.
  *
- * It exists so that the two cannot be configured apart. `Page::route()` could have
- * returned the GET route and let Laravel's own fluent API take over, but then
- * `Page::route(...)->middleware('auth')` would have protected the page and left
- * the re-evaluation endpoint open, and that endpoint rebuilds the page's content:
- * it would have been a way to read a page you are not allowed to visit. Every
- * method here forwards to BOTH routes, so a middleware stack is a property of the
- * page rather than of whichever route the author happened to be holding.
- *
- * The name is the one asymmetry, and deliberately so: the GET route takes the
- * author's name, because that is the URL an application generates and links to,
- * and the POST takes it suffixed, because a name it can be referred to by is
- * occasionally useful and a collision with the page's own name would break every
- * existing `route()` call.
+ * The name is the one asymmetry: the GET takes the author's name, the URL an application links to,
+ * and the POST takes it suffixed, so it stays addressable without colliding with the page's own
+ * `route()` calls.
  */
 final readonly class PageRoutes
 {

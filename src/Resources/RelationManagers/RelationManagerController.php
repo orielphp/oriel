@@ -17,15 +17,11 @@ use Oriel\Oriel\Schema\Enums\Operation;
 use RuntimeException;
 
 /**
- * The generic handler behind every relation manager's mutation routes
- * (ADR-0037 R1). One class serves them all, resolving which manager it acts
- * for from the `relationManager` route default, exactly as ADR-0029's shipped
- * page classes resolve their resource from the `resource` default.
+ * The generic handler behind every relation manager's mutation routes, resolving its manager from
+ * the `relationManager` route default as the generic page classes resolve their resource.
  *
- * Every handler resolves the parent first and the child THROUGH it, so the
- * security boundary is structural: there is no code path here that reaches a
- * child model's own query, and therefore none that can touch a record
- * belonging to a different parent.
+ * Every handler resolves the parent first and the child through it, so the security boundary is
+ * structural: no code path here reaches a child model's own query.
  */
 final class RelationManagerController
 {
@@ -41,8 +37,8 @@ final class RelationManagerController
         /** @var array<string, mixed> $data */
         $data = $formRequest->validated();
 
-        // A container bound to a relation (ADR-0104) is saved after the child,
-        // through the child's relation, as v5's CreateAction saves its form's.
+        // A container bound to a relation is saved after the child, through the child's relation,
+        // as v5's CreateAction saves its form's.
         $form = $manager::relationshipForm(Operation::Create);
 
         $child = $manager::handleRecordCreation($parent, $manager::mutateFormDataBeforeCreate($form->withoutRelationships($data)));
@@ -53,9 +49,8 @@ final class RelationManagerController
     }
 
     /**
-     * The prefill read (ADR-0018 A2). Returns the child's attributes as JSON so
-     * an edit modal can seed itself from the row, resolved through the parent
-     * like every other handler here.
+     * The prefill read: the child's attributes as JSON so an edit modal can seed itself from the
+     * row, resolved through the parent like every other handler here.
      *
      * @return array<string, mixed>
      */
@@ -68,9 +63,8 @@ final class RelationManagerController
         $record = $manager::resolveRecord($parent, $this->childKey($request));
         $data = [...$record->attributesToArray(), ...$manager::relationshipForm(Operation::Edit)->relationshipState($record)];
 
-        // The pivot's own attributes, merged FLAT (ADR-0047 D3), which is both
-        // v5's shape and what an edit form's field names have to be for the
-        // update route to split them back out again.
+        // The pivot's own attributes merged flat, v5's shape and what an edit form's field names
+        // must be for the update route to split them back out.
         $relation = $manager::getRelationship($parent);
 
         if ($relation instanceof BelongsToMany) {
@@ -102,9 +96,7 @@ final class RelationManagerController
         $form = $manager::relationshipForm(Operation::Edit);
         $data = $manager::mutateFormDataBeforeSave($form->withoutRelationships($validated));
 
-        // The pivot half first, then the record's own (ADR-0047 D3). v5 splits
-        // the same way inside EditAction; the split has to happen before the
-        // record update either way, since a pivot column name reaching
+        // The pivot half first, as v5's EditAction splits it: a pivot column name reaching
         // Model::update() would be an unknown attribute on the related model.
         $relation = $manager::getRelationship($parent);
 
@@ -124,11 +116,10 @@ final class RelationManagerController
     }
 
     /**
-     * The attach write (ADR-0047 D1). `recordId` is core's own envelope field
-     * and is validated here beside the bulk envelope's `mode`, the ADR-0019
-     * precedent; the author's pivot fields are validated by the optional
-     * $attachRequest, and only the declared pivot columns survive into the
-     * write, exactly as v5's `Arr::only($data, getPivotColumns())` does.
+     * The attach write. `recordId` is core's own envelope field, validated here beside the bulk
+     * envelope's `mode`; the author's pivot fields are validated by the optional $attachRequest,
+     * and only declared pivot columns reach the write, as v5's `Arr::only($data,
+     * getPivotColumns())`.
      */
     public function attach(Request $request): RedirectResponse
     {
@@ -158,9 +149,8 @@ final class RelationManagerController
     }
 
     /**
-     * The detach write. The `{child}` key is a related-model key normally and a
-     * PIVOT key under the duplicates regime, which is the same thing the row's
-     * own `_key` is, so the row action needs no second URL shape.
+     * The `{child}` key is a related-model key normally and a pivot key under duplicates, the same
+     * thing the row's own `_key` is, so the row action needs no second URL shape.
      */
     public function detach(Request $request): RedirectResponse
     {
@@ -187,7 +177,6 @@ final class RelationManagerController
 
         $detached = $manager::handleDetach($relation, $keys);
 
-        // AFTER the write, for the ADR-0026 D4 reason the bulk delete states.
         $table->reconcileSelection($request);
 
         $manager::sendBulkDetachedNotification($detached);
@@ -243,9 +232,8 @@ final class RelationManagerController
     }
 
     /**
-     * The picker's options route (ADR-0047 D2), answering the ADR-0031 pairs
-     * encoding so the client is the shipped async Select. A read-only GET under
-     * the app's own route-group middleware, like every other relation route.
+     * The picker's options route, in the pairs encoding so the client is the shipped async Select.
+     * A read-only GET under the app's own route-group middleware.
      */
     public function pickable(Request $request): JsonResponse
     {
@@ -273,11 +261,10 @@ final class RelationManagerController
     }
 
     /**
-     * Bulk delete over the ADR-0019/0022 envelope. The keys are resolved
-     * against the manager's OWN table, whose query is the parent's relation and
-     * whose filters read the manager's OWN query string namespace (ADR-0037
-     * T1), so neither a foreign key nor the parent table's filter state can
-     * widen what this deletes.
+     * Bulk delete over the selection envelope. The keys are resolved against the manager's own
+     * table, whose query is the parent's relation and whose filters read the manager's own query
+     * string namespace, so neither a foreign key nor the parent table's filter state can widen
+     * what this deletes.
      */
     public function bulkDestroy(Request $request): RedirectResponse
     {
@@ -289,11 +276,9 @@ final class RelationManagerController
         $relation = $manager::getRelationship($parent);
 
         if ($relation instanceof BelongsToMany && $manager::allowsDuplicates()) {
-            // Under the duplicates regime a row key is a PIVOT key, so deleting
-            // related models by it would delete the wrong records (ADR-0047 D4).
-            // Refused loudly rather than resolved silently: a bulk DELETE that
-            // guesses at what the reader selected is the wrong thing to be
-            // clever about.
+            // Under duplicates a row key is a pivot key, so deleting related models by it would
+            // delete the wrong records. Refused loudly: a bulk DELETE should not guess at what the
+            // reader selected.
             throw new RuntimeException(sprintf(
                 '%s allows duplicates, so its row keys are pivot keys rather than %s keys: a bulk delete cannot resolve them. Use the bulk detach route instead.',
                 $manager,
@@ -305,13 +290,10 @@ final class RelationManagerController
 
         $deleted = $keys === [] ? 0 : $relation->whereKey($keys)->delete();
 
-        // AFTER the delete, never before: reconciliation resolves against the
-        // state the action left behind, so running it first would hand back the
-        // rows this just removed (ADR-0026 D4). This is the one bulk handler
-        // Oriel owns, and it is a bulk DELETE, which is the case the whole
-        // record exists for: without it every deleted key stays selected, the
-        // banner keeps counting them, and the next bulk action posts keys the
-        // server has to throw away.
+        // After the delete, never before: reconciliation resolves against the state the action
+        // left, so running it first would hand back the rows just removed. Without it every
+        // deleted key stays selected, the banner keeps counting them, and the next bulk action
+        // posts keys the server throws away.
         $table->reconcileSelection($request);
 
         $manager::sendBulkDeletedNotification(is_numeric($deleted) ? (int) $deleted : 0);
@@ -342,11 +324,9 @@ final class RelationManagerController
     }
 
     /**
-     * The ADR-0019/0022 selection envelope, resolved against the manager's OWN
-     * table. Lifted out of bulkDestroy unchanged so the three bulk routes cannot
-     * drift: the `mode=all` path resolves fresh from the server's own filtered
-     * query (ADR-0022 D4) and then subtracts the client's exclude list, which
-     * can only shrink the set.
+     * The selection envelope, resolved against the manager's own table and shared by the bulk
+     * routes so they cannot drift: `mode=all` resolves fresh from the server's filtered query and
+     * then subtracts the client's exclude list, which can only shrink the set.
      *
      * @return list<string>
      */
@@ -374,10 +354,9 @@ final class RelationManagerController
     }
 
     /**
-     * The picker's submitted key(s). One field name serves both the single and
-     * the multiple picker, which is v5's shape too (`$data['recordId']`, with
-     * the write branching on `is_array`). Non-scalars are dropped here and
-     * unknown keys are dropped by the write, so neither reaches Eloquent.
+     * The picker's submitted keys. One field name serves the single and the multiple picker, as in
+     * v5 (`$data['recordId']`, the write branching on `is_array`). Non-scalars are dropped here
+     * and unknown keys by the write, so neither reaches Eloquent.
      *
      * @return list<int|string>
      */

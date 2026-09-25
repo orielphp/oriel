@@ -8,16 +8,11 @@ use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Route as RouteFacade;
 
 /**
- * Registers the global search endpoint (ADR-0052 D1/D3).
- *
- * The application calls this from a routes file, inside whatever middleware
- * group should own it, which is the ADR-0037 precedent: the app owns the route,
- * Oriel owns the machinery. That split is also what keeps the registry a
- * manifest rather than a Panel, since nothing here claims a URL namespace and
- * the caller chooses both the path and the guard.
- *
- * Registration must run when `route:cache` does, which a routes file satisfies
- * and a provider boot does not.
+ * Registers the global search endpoint. The application calls this from a routes file inside
+ * whatever middleware group should own it: the app owns the route and Oriel the machinery, so the
+ * registry stays a manifest rather than a Panel, and the caller chooses both path and guard.
+ * Registration must run when `route:cache` does, which a routes file satisfies and a provider boot
+ * does not.
  */
 final class OrielSearch
 {

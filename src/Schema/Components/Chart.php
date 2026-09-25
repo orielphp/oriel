@@ -11,29 +11,10 @@ use Oriel\Oriel\Schema\Concerns\CanBeCollapsed;
 use Oriel\Oriel\Schema\Concerns\CanPoll;
 
 /**
- * A chart (ADR-0059): a heading, an optional description, and a data blob the
- * renderer hands to Chart.js.
- *
- * v5 models this as a class to extend (`ChartWidget` with an abstract
- * `getType()` and a `getData()` returning Chart.js's own `{datasets, labels}`
- * shape). Oriel models it as an ordinary declarative builder, because there is
- * no component lifecycle here to hang a template method off; the data is
- * assembled by whoever builds the page.
- *
- * THE EIGHT TYPE SUBCLASSES ARE NOT REPRODUCED, and that is v5's own direction
- * rather than a divergence: at v5.7.6 every one of `BarChartWidget`,
- * `LineChartWidget`, `PieChartWidget`, `DoughnutChartWidget`,
- * `PolarAreaChartWidget`, `RadarChartWidget`, `ScatterChartWidget` and
- * `BubbleChartWidget` carries `@deprecated Extend ChartWidget instead and
- * define the getType() method`, and each overrides nothing but `getType()`.
- * So `type()` is the whole vocabulary.
- *
- * Where Oriel goes past v5: v5 validates the data shape nowhere at all. It
- * memoizes `getData()`, JSON-encodes it into an Alpine attribute, and hands it
- * to Chart.js untouched, so a dataset shorter than its labels renders silently
- * wrong. Here the shape is checked at construction, because a chart that is
- * quietly missing its last three months is worse than one that refuses to
- * build.
+ * A heading, an optional description and a data blob for Chart.js. A declarative builder rather
+ * than v5's class to extend (there is no component lifecycle here), with `chartType()` in place of
+ * v5's per-type subclasses, each of which carries `@deprecated Extend ChartWidget instead` and
+ * overrides only `getType()`. Unlike v5, the data shape is validated at construction.
  */
 final class Chart extends Component
 {
@@ -60,7 +41,6 @@ final class Chart extends Component
 
     protected ?string $maxHeight = null;
 
-    /** ADR-0082's empty state, for the case v5 gives four members and Oriel gave one string. */
     private string|Closure|null $emptyStateHeading = null;
 
     private string|Closure|null $emptyStateDescription = null;
@@ -89,15 +69,7 @@ final class Chart extends Component
         return $chart;
     }
 
-    /**
-     * One of Chart.js's own type names, restricted to the eight v5 exposes.
-     *
-     * Named `chartType()` rather than `type()` because `type()` is the
-     * protocol's own node-type hook on every Component (ADR-0002), so the two
-     * cannot share a name. v5 has no fluent equivalent to collide with: it
-     * declares an abstract `getType()` a subclass overrides, and its eight
-     * type subclasses are all deprecated at v5.7.6.
-     */
+    /** Not `type()`: that is every Component's protocol node-type hook. */
     public function chartType(string $type): static
     {
         if (! in_array($type, self::TYPES, true)) {
@@ -114,11 +86,7 @@ final class Chart extends Component
     }
 
     /**
-     * The category axis, one entry per value in every label-based dataset.
-     *
-     * Deliberately widened from `list<string>`: the value comes from author
-     * code, so the element check below is a real runtime guard rather than a
-     * tautology, the same reasoning `Page::regionNodes()` records.
+     * Typed wide so the element check below is a real runtime guard.
      *
      * @param  array<array-key, mixed>  $labels
      */
@@ -140,12 +108,7 @@ final class Chart extends Component
     }
 
     /**
-     * A named series. Repeat the call for a multi-series chart; the order of
-     * the calls is the order of the legend.
-     *
-     * Widened from `list` for the same reason `labels()` is: the value is
-     * author-supplied, so `array_values()` here is a real renumbering of a
-     * possibly-sparse array rather than a no-op on an already-packed list.
+     * Repeat for a multi-series chart; call order is legend order.
      *
      * @param  array<array-key, mixed>  $data
      */
@@ -169,18 +132,7 @@ final class Chart extends Component
         return $this;
     }
 
-    /**
-     * The words a chart with nothing to plot shows (ADR-0082). v5 gives its
-     * chart widget a four-part empty state; Oriel shipped one fixed string,
-     * which said "No data" over every empty chart in every application.
-     *
-     * The ACTIONS half is deliberately not here. v5 exposes it as a protected
-     * `getEmptyStateActions()` a subclass overrides, and Oriel's chart is a
-     * declarative builder rather than a class to extend, so the member would
-     * have to be invented rather than ported, and nothing has asked for it. The
-     * table's twin DOES ship it in this same record, because there the case is
-     * v5's own documented one: an empty table offering what would fill it.
-     */
+    /** v5's empty-state actions are not built: nothing has asked for them. */
     public function emptyStateHeading(string|Closure $heading): static
     {
         $this->emptyStateHeading = $heading;
@@ -196,11 +148,7 @@ final class Chart extends Component
         return $this;
     }
 
-    /**
-     * An icon above the empty state's heading, named from the ADR-0024 D3
-     * curated registry. No server default, exactly as the table's twin has
-     * none: v5 falls back to an outlined X nobody chose.
-     */
+    /** No server default (v5 falls back to an outlined X). */
     public function emptyStateIcon(string|Closure $icon): static
     {
         $this->emptyStateIcon = $icon;
@@ -208,7 +156,6 @@ final class Chart extends Component
         return $this;
     }
 
-    /** A CSS length capping the canvas box, Filament's maxHeight(). */
     public function maxHeight(?string $maxHeight): static
     {
         $this->maxHeight = $maxHeight;
@@ -217,24 +164,9 @@ final class Chart extends Component
     }
 
     /**
-     * How the ADR-0059 D6 long description is presented. Three states, and the
-     * DEFAULT is neither of the two this setter reaches: with no call the table
-     * renders screen-reader-only, so the numbers stay in the DOM (and stay the
-     * surface assertions read) while the canvas is not followed by a disclosure
-     * control most readers never open.
-     *
-     * `dataTable()` promotes it to the visible `<details>` ADR-0059 shipped as
-     * the default. `dataTable(false)` removes it from the document altogether,
-     * and the author then OWES the canvas an equivalent of its own; nothing here
-     * can check that, which is why it is stated in the docs rather than guarded.
-     *
-     * Amends ADR-0059 D6 (2026-08-11). v5 has no equivalent at any version, so
-     * there is no name to follow: the whole feature is an Oriel extension.
-     *
-     * The wire carries a STRING rather than a boolean because the state is
-     * three-valued and Vue coerces an absent boolean prop to `false` rather than
-     * `undefined` — the trap ADR-0027 and ADR-0032 both recorded — which would
-     * silently collapse the default into the "removed" case.
+     * Three states. Unset: a screen-reader-only table. `dataTable()`: a visible `<details>`.
+     * `dataTable(false)`: removed, and the author owes the canvas an equivalent. A string on the
+     * wire, because Vue coerces an absent boolean prop to `false`.
      */
     public function dataTable(bool $visible = true): static
     {
@@ -244,12 +176,8 @@ final class Chart extends Component
     }
 
     /**
-     * Chart.js options, merged over the renderer's own defaults client side.
-     *
-     * v5's equivalent accepts `RawJs`, an escape hatch that emits an
-     * unescaped JavaScript expression into the page. That does not port and is
-     * not wanted: this wire is JSON, and a prop that could carry executable
-     * source would be a script-injection channel opened for configuration.
+     * Merged over the renderer's defaults. JSON only, unlike v5's RawJs, so the prop cannot carry
+     * executable source.
      *
      * @param  array<string, mixed>  $options
      */
@@ -294,16 +222,8 @@ final class Chart extends Component
             $props['options'] = $this->options;
         }
 
-        // ADR-0082: the empty state's own words, for the case v5 gives four
-        // members and Oriel gave one fixed string.
-        //
-        // The heading is the AUTHOR'S OVERRIDE and nothing else, which is why
-        // it is minimised away when unset rather than emitted with the
-        // localized default the way a table's is. The default already travels:
-        // `translations.no_data` has carried it since ADR-0061, unconditionally
-        // and in the request's own language, so emitting it a second time under
-        // a second key would put one string on the wire twice and change every
-        // shipped chart fixture to say what it already said.
+        // The heading is the author's override only; the localized default already
+        // travels unconditionally in translations.no_data, so it is minimised away when unset
         $emptyStateHeading = $this->evaluate($this->emptyStateHeading);
 
         if (is_string($emptyStateHeading) && $emptyStateHeading !== '') {
@@ -328,11 +248,8 @@ final class Chart extends Component
     }
 
     /**
-     * The data table's chrome (ADR-0061 Part 0b), server-resolved like every
-     * other node's. Emitted UNCONDITIONALLY, which is ADR-0014's rule rather
-     * than an oversight: a bag that appears only in some locales would make the
-     * wire's SHAPE depend on the request's language. It rides even under
-     * `dataTable(false)`, where nothing renders it, for the same reason.
+     * Emitted even under dataTable(false), so the wire's shape never depends on the request's
+     * language.
      *
      * @return array<string, string>
      */
@@ -349,9 +266,8 @@ final class Chart extends Component
     }
 
     /**
-     * The guard v5 does not have. A chart with nothing to plot, and a series
-     * that does not line up with its own axis, are both authoring mistakes that
-     * render as a plausible-looking picture of the wrong thing.
+     * Past v5: a series that does not line up with its axis draws a plausible picture of the wrong
+     * thing.
      */
     private function assertData(): void
     {
@@ -372,14 +288,8 @@ final class Chart extends Component
             ));
         }
 
-        // A chart with NOTHING to plot is a legal state since ADR-0082, and it
-        // was not before: the guard below refused an empty dataset outright, so
-        // a query that returned no rows threw rather than drawing the empty
-        // state the author wrote. What the guard still refuses is the case it
-        // was really written for, a MIX: one series with points beside one
-        // without is a misalignment that renders as a plausible-looking picture
-        // of the wrong thing, which no empty state covers because the chart is
-        // not empty.
+        // A chart with nothing to plot at all is legal (draws the empty state); what
+        // is still refused is a MIX, one series with points beside one without
         $empty = array_filter($this->datasets, static fn (array $dataset): bool => ! is_array($dataset['data']) || $dataset['data'] === []);
 
         if (count($empty) === count($this->datasets)) {

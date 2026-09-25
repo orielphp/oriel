@@ -16,17 +16,13 @@ use Oriel\Oriel\Schema\Components\Form;
 use RuntimeException;
 
 /**
- * ADR-0029 R2 to R4: the resource edit page and its update and destroy
- * handlers. The record resolves from the raw {record} route parameter
- * through the resource's resolveRecord() (findOrFail, so a missing record
- * 404s exactly like implicit binding). The same authored form() serves this
- * page: it arrives pre-configured with the update action, the put method,
- * and the "Save changes" submit-label default, then fill() maps the
- * record's attributesToArray() (through mutateFormDataBeforeFill) onto the
- * field defaults by name, compound-aware per ADR-0027. update() mirrors
- * store() with the save-side hooks; success flashes "Saved" and redirects
- * to the index (Filament's edit chain with View removed). destroy() deletes,
- * flashes "Deleted", and redirects to the index.
+ * The resource edit page and its update and destroy handlers. The record resolves from the raw
+ * {record} route parameter through the resource's resolveRecord() (findOrFail, so a missing record
+ * 404s like implicit binding). The authored form() arrives pre-configured with the update action,
+ * the put method and a "Save changes" submit label, then fill() maps the record's
+ * attributesToArray() (through mutateFormDataBeforeFill) onto the fields by name. update() mirrors
+ * store() with the save-side hooks and redirects to the index with "Saved"; destroy() deletes and
+ * redirects with "Deleted".
  */
 class EditRecord extends Page
 {
@@ -51,8 +47,8 @@ class EditRecord extends Page
         $form->fill($resource::mutateFormDataBeforeFill($record->attributesToArray()));
         $form->fillRelationships($record);
 
-        // Model context and async option URLs (ADR-0031 D6, D2), after fill so
-        // the filled value participates in the edit-value resolution.
+        // Model context and async option URLs, after fill so the filled value takes part in
+        // resolving the edit value.
         $resource::prepareForm($form);
 
         return $this->withHeader([$form]);
@@ -69,9 +65,9 @@ class EditRecord extends Page
         /** @var array<string, mixed> $data */
         $data = $formRequest->validated();
 
-        // A container bound to a relation (ADR-0104) is saved after the record,
-        // through the relation, and its state is not the record's own, as v5's
-        // edit page does it. The same declaration the page rendered decides.
+        // A container bound to a relation is saved after the record, through the relation, and its
+        // state is not the record's own, as v5's edit page does it. The declaration the page
+        // rendered decides.
         $form = $resource::form(Form::make(route($resource::getSlug().'.update', ['record' => $record], absolute: false)));
 
         $record = $resource::handleRecordUpdate($record, $resource::mutateFormDataBeforeSave($form->withoutRelationships($data)));
@@ -101,20 +97,16 @@ class EditRecord extends Page
     }
 
     /**
-     * Un-delete one trashed record (ADR-0080), the endpoint `RestoreAction`
-     * points at.
+     * Restores one trashed record, the endpoint `RestoreAction` points at.
      *
-     * Both this and `forceDestroy()` below reach their record through the same
-     * `record()` helper `destroy()` uses, so both inherit the resource's
-     * `recordRouteBindingQuery()` — which means a resource that has NOT opted
-     * into resolving trashed records 404s here rather than half-working. That
-     * is the correct failure: restoring a record you cannot open is not a
-     * capability worth having, and the 404 points at the one override that
-     * turns the whole family on.
+     * This and `forceDestroy()` resolve their record through the same `record()` helper as
+     * `destroy()`, so both honour the resource's `recordRouteBindingQuery()`: a resource that has
+     * not opted into resolving trashed records 404s here, and the 404 points at the one override
+     * that turns the family on.
      *
-     * The refusal is loud rather than a silent no-op, because `restore()` on a
-     * model without the trait is a fatal deep in Eloquent and on a live record
-     * is a no-op that would still flash success.
+     * The refusal is loud rather than a silent no-op, because `restore()` on a model without the
+     * trait is a fatal deep in Eloquent, and on a live record a no-op that would still flash
+     * success.
      */
     public function restore(Request $request): RedirectResponse
     {
@@ -136,9 +128,8 @@ class EditRecord extends Page
     }
 
     /**
-     * Permanently remove one record (ADR-0080), the endpoint
-     * `ForceDeleteAction` points at. See `restore()` above for why it resolves
-     * through the same seam and why the guard is loud.
+     * Permanently removes one record, the endpoint `ForceDeleteAction` points at. See `restore()`
+     * for why it resolves through the same seam and why the guard is loud.
      */
     public function forceDestroy(Request $request): RedirectResponse
     {

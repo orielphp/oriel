@@ -7,11 +7,9 @@ namespace Oriel\Oriel\Schema\Entries;
 use Oriel\Oriel\Schema\Concerns\Display\HasIconDisplay;
 
 /**
- * An entry that renders an icon (ADR-0036 E3), the infolist sibling of
- * IconColumn. Boolean mode is the default intent, by-state mode following
- * icon(); see HasIconDisplay for the shared rules both types follow.
- *
- * The cell is always structured: `{ icon, color?, label }` (ADR-0024 D2).
+ * An entry that renders an icon, the infolist sibling of IconColumn: boolean mode by default,
+ * by-state mode after icon(). See HasIconDisplay for the shared rules. The cell is always `{ icon,
+ * color?, label }`.
  */
 final class IconEntry extends Entry
 {

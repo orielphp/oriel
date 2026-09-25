@@ -8,26 +8,20 @@ use Closure;
 use InvalidArgumentException;
 
 /**
- * The author-supplied attribute bag (ADR-0085), and the machinery only: a
- * surface exposes it by declaring its own public setter over these two methods,
- * so the capability exists exactly where an adapter draws it and nowhere else.
+ * The author-supplied attribute bag, machinery only: a surface exposes it by declaring its own
+ * public setter over these methods, so the capability exists exactly where an adapter draws it.
  *
- * RAW by election (ADR-0083 D1). Names and values reach the DOM verbatim and
- * nothing here filters either, because the sink is the attribute NAME and no
- * escaping touches names. This is the fifth outbound sink in
- * `docs/security-audit.md`, which carries the trust statement the channel
- * needs: a bag whose VALUES are computed from state is ordinary, and a bag
- * whose KEYS are is an XSS the framework cannot see.
+ * Raw by design: names and values reach the DOM verbatim and nothing filters either, since the
+ * sink is the attribute name and no escaping touches names. `docs/security-audit.md` carries the
+ * trust statement: a bag whose values are computed from state is ordinary, and one whose keys are
+ * is an XSS the framework cannot see.
  *
- * The one check below is a SHAPE guard rather than a belt, and the distinction
- * is the whole point of the election. It refuses a key that cannot become an
- * attribute name under any reading — `extraAttributes(['data-flag'])`, the list
- * an author writes when they meant a map — and refuses nothing for being
- * dangerous. A dangerous name is the channel working as elected.
+ * The one check is a shape guard, not a safety belt: it refuses a key that cannot become an
+ * attribute name at all (`extraAttributes(['data-flag'])`, a list where a map was meant), and
+ * nothing for being dangerous.
  *
- * Bags are kept per SLOT because one component can own more than one element an
- * author reaches: a modal has a window and an overlay, and merging them would
- * put a window's attributes on the overlay.
+ * Bags are kept per slot because one component can own several elements an author reaches: a
+ * modal's window and overlay must not share attributes.
  */
 trait HasExtraAttributes
 {
@@ -35,8 +29,7 @@ trait HasExtraAttributes
     private array $extraAttributeBags = [];
 
     /**
-     * v5's merge semantics exactly (`support/src/Concerns/HasExtraAttributes.php:19`
-     * at v5.8.2): the default REPLACES everything set before it, and `merge: true`
+     * v5's merge semantics: the default replaces everything set before it, and `merge: true`
      * appends a layer whose keys win over the layers beneath.
      *
      * @param  array<string, mixed>|Closure  $attributes
@@ -59,9 +52,8 @@ trait HasExtraAttributes
     }
 
     /**
-     * The slot's bag, layers folded in declaration order. Empty when the author
-     * set none, which is what keeps the prop off the wire entirely under
-     * ADR-0002 canonical form.
+     * The slot's bag, layers folded in declaration order. Empty when the author set none, which
+     * keeps the prop off the wire.
      *
      * @return array<string, mixed>
      */
@@ -88,10 +80,9 @@ trait HasExtraAttributes
     }
 
     /**
-     * Whether a slot was DECLARED, which is not the same as resolving non-empty:
-     * a bag set on a surface that cannot draw one is author error even when the
-     * closure it holds would resolve to nothing. The guards that refuse an inert
-     * capability ask this rather than asking the resolved bag.
+     * Whether a slot was declared, which is not the same as resolving non-empty: a bag on a
+     * surface that cannot draw one is author error even when its closure resolves to nothing. The
+     * guards refusing an inert capability ask this.
      */
     protected function hasExtraAttributeSlot(string $slot): bool
     {

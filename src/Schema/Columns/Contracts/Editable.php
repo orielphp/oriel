@@ -5,27 +5,21 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Columns\Contracts;
 
 /**
- * A column whose cell can be edited in place (ADR-0033), mirroring Filament
- * v5's own `Editable` marker on ToggleColumn, SelectColumn, TextInputColumn,
- * and CheckboxColumn.
- *
- * The contract exists so the server side of the edit (Table::validateEdit)
- * can ask a resolved column whether it is writable and what rules govern it,
- * without type-switching over the concrete column classes or reaching for
- * method_exists. The IsEditable trait supplies every method.
+ * A column whose cell can be edited in place, v5's `Editable` marker on ToggleColumn,
+ * SelectColumn, TextInputColumn and CheckboxColumn. It lets Table::validateEdit ask a resolved
+ * column whether it is writable and what rules govern it, without type-switching over column
+ * classes. IsEditable supplies every method.
  */
 interface Editable
 {
     /**
-     * Whether the author declared an endpoint for this column. A column of an
-     * editable TYPE that was never given one is read-only: the type alone
-     * never grants write access (ADR-0033 D2).
+     * Whether the author declared an endpoint for this column: an editable type alone never grants
+     * write access.
      */
     public function isEditable(): bool;
 
     /**
-     * The validation rules for a committed edit (ADR-0033 D2b). Never
-     * serialized: they are resolved and enforced server side.
+     * The validation rules for a committed edit, never serialized.
      *
      * @return array<int|string, mixed>
      */
@@ -39,17 +33,14 @@ interface Editable
     public function getValidationAttribute(): string;
 
     /**
-     * Fires the author's before-hook, at the tail of Table::validateEdit() and
-     * so before the application writes (ADR-0071 completion, D1). A
-     * ValidationException from the hook refuses the whole write.
+     * Fires the author's before-hook at the tail of Table::validateEdit(), before the application
+     * writes. A ValidationException from the hook refuses the write.
      */
     public function callBeforeStateUpdated(mixed $state, mixed $record): void;
 
     /**
-     * Fires the author's after-hook, from Table::completeEdit() and so after the
-     * application has written (ADR-0071 completion, D2). Nothing catches a throw
-     * from here: the write has already happened and pretending otherwise would
-     * be the rollback this package cannot perform.
+     * Fires the author's after-hook from Table::completeEdit(), after the application has written.
+     * Nothing catches a throw here: the write has happened, and this package cannot roll it back.
      */
     public function callAfterStateUpdated(mixed $state, mixed $record): void;
 }

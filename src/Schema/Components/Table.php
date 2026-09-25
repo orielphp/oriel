@@ -59,25 +59,12 @@ use UnexpectedValueException;
 use WeakMap;
 
 /**
- * A table node (ADR-0011). It is a v1 leaf: it carries no children, slots, or
- * key, and it computes its props (columns, rows, sort, pagination, empty state)
- * at serialization time through resolveProps(), so a table serializes the same
- * whether it is the tree root or nested inside a container.
- *
- * Two data sources are supported. query() is dynamic: at serialization the
- * table reads the current request, applies the whitelisted sort and the
- * pagination bounds, and serializes a page of records. records() is static: it
- * serializes the given rows on a single page, which is what powers the fixtures
- * and any table whose data is already in hand.
- *
- * The serializer owns the security boundary (ADR-0011 D3): a row carries only
- * the declared column keys plus the reserved `_key`, sorting is confined to
- * columns marked sortable(), and the page and page size are bounded.
- *
- * The fluent configuration is composed from Filament-style capability concerns
- * (columns, filters, record actions, sorting, search, pagination, empty state,
- * and the data source). This class keeps the serialization spine that weaves
- * their output into the canonical node and owns the ADR-0011 D3 boundary.
+ * A leaf node that computes its props (columns, rows, sort, pagination, empty state) at
+ * serialization, so it serializes the same at any depth. query() reads the request, applies the
+ * whitelisted sort and bounded pagination, and serializes one page; records() serializes given
+ * rows on one page. The security boundary lives here: a row carries only declared column keys plus
+ * `_key`, sorting only on sortable() columns, bounded page and size. Configuration comes from the
+ * capability concerns.
  *
  * @phpstan-type ResolvedDataSource array{result: LengthAwarePaginator<array-key, mixed>|Paginator<array-key, mixed>|CursorPaginator<array-key, mixed>|Collection<array-key, mixed>, sort: array{column: string, direction: 'asc'|'desc'}|null, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, pageOption: int|string|null}
  */
@@ -115,16 +102,13 @@ final class Table extends Component implements DefersLoading
     use ResolvesSelection;
 
     /**
-     * The state families that describe a WINDOW over the set rather than the set
-     * itself, and so never ride a record url (ADR-0075 D2). `page` is already
-     * outside the saved-view capture; `per_page` is listed because it is inside
-     * it and belongs to the same category.
+     * A window over the set rather than the set, so never carried onto a record url.
      *
      * @var list<string>
      */
     private const array WINDOW_PARAMETERS = ['page', 'per_page'];
 
-    /** The page-number cap resolvePage() applies; see its docblock. */
+    /** See resolvePage(). */
     private const int MAX_PAGE = 1_000_000_000;
 
     /** @var WeakMap<Request, ResolvedDataSource>|null */
@@ -132,10 +116,7 @@ final class Table extends Component implements DefersLoading
 
     private string $id = '';
 
-    /**
-     * The id is required. It is an optional parameter only to stay signature
-     * compatible with the base make(), and a missing id fails fast.
-     */
+    /** Required; optional only for the base make() signature. */
     public static function make(?string $id = null): static
     {
         if ($id === null || $id === '') {
@@ -154,18 +135,12 @@ final class Table extends Component implements DefersLoading
         return 'table';
     }
 
-    /**
-     * A table is addressed by its id, which make() already requires.
-     */
     public function deferredLoadingKey(): string
     {
         return $this->id;
     }
 
-    /**
-     * v5's `wire:init`: the follow-up fires on load, never on the viewport
-     * (ADR-0099 D5).
-     */
+    /** v5's `wire:init`: fires on load, never on the viewport. */
     protected function deferredLoadingTrigger(): DeferTrigger
     {
         return DeferTrigger::Load;
@@ -180,10 +155,8 @@ final class Table extends Component implements DefersLoading
             throw new InvalidArgumentException('A table requires at least one column.');
         }
 
-        // Re-run at serialization as well as in columns(), because a column is
-        // an object the author may still be holding: chaining ->toggleable() on
-        // it after handing it to columns() would otherwise slip past the
-        // construction guard. Idempotent, and cheap enough to be worth closing.
+        // Re-run here: the author may chain ->toggleable() on a column after handing it to
+        // columns().
         $this->guardLayoutColumns();
         $this->guardStriping();
         $this->guardRecordActionsPosition();
@@ -194,39 +167,24 @@ final class Table extends Component implements DefersLoading
         $this->assertSelectionResolverHasASource();
         $this->assertBaseFiltersHaveQueries();
 
-        // Refused rather than silently answered no. hasReorderableColumns()
-        // already reports false in columns-layout mode, but an author who wrote
-        // reorderableColumns() asked for something this mode cannot give, and
-        // ADR-0034 L1 is explicit that the mode switches features OFF: saying so
-        // is the difference between a documented consequence and a mystery.
+        // Refused rather than silently ignored: columns-layout mode cannot reorder columns.
         if ($this->hasColumnsLayout() && (bool) $this->evaluate($this->reorderableColumns)) {
             throw new InvalidArgumentException(
                 'This table calls reorderableColumns() and declares layout columns: columns-layout mode initialises no column manager, so there is no header grip to drag. Drop one or the other.',
             );
         }
 
-        // Refused for the same reason and in the same style as the line above.
-        // v5 DOES group in its content-grid branch, and its group header there is
-        // a bare <div> emitted as a direct child of the `role="list"` container,
-        // a sibling of the `role="listitem"` records (index.blade.php:1128 inside
-        // the list opened at :1063, v5.7.6) — which is an aria-required-children
-        // violation, so reproducing it literally is not open to us. Doing it
-        // CORRECTLY means a heading plus a nested list per group, which is a
-        // second rendering of the whole feature rather than a flag, so it is
-        // filed with its size and refused here rather than silently ignored.
+        // Refused: v5 groups in its content-grid branch by emitting a bare div inside the
+        // `role="list"`, an ARIA violation, and doing it correctly is a second rendering of the
+        // feature. Not built.
         if ($this->hasColumnsLayout() && $this->hasGroups()) {
             throw new InvalidArgumentException(
                 'This table declares groups() and layout columns: columns-layout mode renders a list of records rather than a table body, so there is no row to put a group header between. Drop one or the other.',
             );
         }
 
-        // jsonPath() is consumed only on the query branch (ResolvesRecordPaths):
-        // it declares that a dot path's head is a JSON-cast attribute so the
-        // path can compile to SQL. A records() array source has no model and no
-        // SQL to compile against, so the flag would otherwise be a silent no-op.
-        // Checked here rather than in jsonPath() itself, because records() may
-        // be called on the table before or after jsonPath() on the column, and
-        // only serialization sees both setters regardless of order.
+        // jsonPath() compiles a path to SQL on the query branch; a records() source has none, so
+        // the flag would be a no-op. Checked here because either setter may come first.
         if ($this->records !== null) {
             foreach ($this->flatColumns as $column) {
                 if ($column->jsonPath) {
@@ -238,19 +196,16 @@ final class Table extends Component implements DefersLoading
             }
         }
 
-        // Relationship selects inside action schemas resolve against the
-        // table's query model (ADR-0031 D6), exactly as prepareFilters() hands
-        // the model to relationship filters. A records() table offers no
-        // model, so such a field fails loudly inside its own resolution.
+        // Action-schema relationship selects resolve against the table's query model; a records()
+        // table has none, so such a field fails in its own resolution.
         if ($this->query !== null) {
             foreach ($this->actionSchemaSelects() as $select) {
                 $select->resolveUsingModel($this->query->getModel()::class);
             }
         }
 
-        // Every declared pair, not only the primary: a tiebreaker naming a column
-        // the table does not declare would order by something the reader cannot
-        // see, and would reach the database as a plain identifier.
+        // Every declared pair: a tiebreaker on an undeclared column would order by something
+        // unseen and reach SQL as a plain identifier.
         foreach ($this->declaredSortColumns() as $column) {
             if (! $this->hasColumn($column)) {
                 throw new InvalidArgumentException(sprintf('The default sort column "%s" is not a declared column.', $column));
@@ -261,9 +216,7 @@ final class Table extends Component implements DefersLoading
         $this->assertReorderIsComplete();
         $this->assertSavedViewsAreComplete();
 
-        // A records() table's data is the author's own code, already run by the
-        // time content() returned (ADR-0099), so deferring it would withhold no
-        // work: an inert control, refused.
+        // A records() table's data is already computed, so deferring withholds no work.
         if ($this->records !== null && $this->isLoadingDeferred()) {
             throw new InvalidArgumentException(sprintf(
                 'The table "%s" calls deferLoading() and is fed by records(): its records were built before the page serialized, so deferring them saves nothing. Feed it with query() or drop deferLoading().',
@@ -280,16 +233,9 @@ final class Table extends Component implements DefersLoading
 
         $props = [
             'id' => $this->id,
-            // The DECLARED tree, containers and all: this is the one consumer
-            // that renders the shape the author wrote rather than the flattened
-            // child list every lookup uses (ADR-0034 L2).
-            // ADR-0082: the author's own hidden()/visible() condition takes a
-            // column out of the TREE as well as out of the flattened list every
-            // other capability reads, so the reader is never offered a header,
-            // a manager entry or a search input for a column this request does
-            // not have. A container keeps its place and drops its own hidden
-            // children, which is why the filter recurses rather than running
-            // over the top level alone.
+            // The declared tree, containers included, as the author wrote it. A hidden()/visible()
+            // column leaves the tree too, so no header, manager entry or search input is offered
+            // for it; a container keeps its place and drops its hidden children.
             'columns' => array_values(array_map(
                 static fn (Column|LayoutComponent $column): array => $column->toArray(),
                 array_filter(
@@ -299,25 +245,16 @@ final class Table extends Component implements DefersLoading
             )),
         ];
 
-        // The query string identity (ADR-0037 T1), omitted when unset so an
-        // unnamespaced table's node stays byte-identical. Its presence is what
-        // tells the client to namespace its writes; its absence is what keeps
-        // every table shipped before this reading and writing bare keys.
+        // Its presence tells the client to namespace its query-string writes.
         if ($this->queryStringIdentifier !== null) {
             $props['queryStringIdentifier'] = $this->queryStringIdentifier;
         }
 
-        // The header region (ADR-0044 H1): heading, description, and the action
-        // row that reads as the heading's own controls, drawn above the toolbar
-        // and outside the row model. Emitted here so the wire reads in v5's own
-        // DOM order, and omitted key by key so a table declaring no header
-        // stays byte identical.
+        // Emitted here so the wire follows v5's DOM order.
         $props = [...$props, ...$this->headerProps()];
 
-        // Columns-layout mode (ADR-0034 L1). A second rendering mode rather than
-        // an additive shape, so the renderer is told once at table level and
-        // switches its whole body render, exactly as v5's hasColumnsLayout
-        // switches which branch of index.blade.php runs.
+        // A second rendering mode, told once at table level, as v5's hasColumnsLayout switches
+        // branches.
         if ($this->hasColumnsLayout()) {
             $props['columnsLayout'] = true;
         }
@@ -326,9 +263,7 @@ final class Table extends Component implements DefersLoading
             $props['reorderableColumns'] = true;
         }
 
-        // ADR-0082: the manager's own chrome, on a table that draws one. A
-        // table with no toggleable column has no manager for any of it to
-        // reach, so the block is gated on the same condition its strings are.
+        // Only a table with a toggleable column has a manager.
         if ($this->hasToggleableColumn()) {
             $columnManager = $this->columnManagerProps();
 
@@ -344,26 +279,21 @@ final class Table extends Component implements DefersLoading
                 $search['value'] = $state['search'];
             }
 
-            // ADR-0082: the two timing levers ride the search object rather than
-            // the top level, because they are meaningless without it and this
-            // keeps one gate for the whole family.
+            // On the search object: meaningless without it.
             $search += $this->searchTimingProps();
 
             $props['search'] = $search;
         }
 
-        // Per-column search terms (ADR-0051 D6) seed the renderer's own input
-        // rows independently of the GLOBAL gate above: a column that is
-        // individually searchable but not globally so still needs its applied
-        // term to reach the wire even when no `search` prop exists at all.
+        // Independent of the global search: a column searchable only individually still needs its
+        // applied term on the wire.
         if ($state['columnSearches'] !== []) {
             $props['columnSearches'] = $state['columnSearches'];
         }
 
         if ($this->filters !== []) {
-            // Relationship-backed options resolve before serialization
-            // (ADR-0030 D4); the query path already did so inside
-            // resolveFilters, and a records() table fails loudly here.
+            // The query path already did this in resolveFilters(); a records() table fails loudly
+            // here.
             $this->prepareFilters();
 
             $props['filters'] = array_map(
@@ -371,11 +301,8 @@ final class Table extends Component implements DefersLoading
                     $wire = $filter->toArray();
                     $indicators = [];
 
-                    // The applied value rides FIELD-KEYED for every filter type
-                    // (ADR-0051 D1), so the client's URL writer needs no per-type
-                    // knowledge to write `filter[name][field]=value` back. An
-                    // applied value that reduces to no fields carries nothing,
-                    // which keeps canonical minimisation.
+                    // Field-keyed for every filter type, so the client writes
+                    // `filter[name][field]=value` without per-type knowledge.
                     if (array_key_exists($filter->name(), $state['filters'])) {
                         $applied = $state['filters'][$filter->name()];
                         $value = $filter->wireValue($applied);
@@ -384,27 +311,20 @@ final class Table extends Component implements DefersLoading
                             $wire['value'] = $value;
                         }
 
-                        // The edit-value guarantee on a LAZY filter (ADR-0061 V5):
-                        // its options did not ride the node, so the applied value's
-                        // own pair travels or nothing can name it. Resolved here
-                        // rather than in toArray(), which runs before the applied
-                        // value is known.
+                        // A lazy filter's options did not ride the node, so the applied value's
+                        // pair travels. Resolved here: toArray() runs before the applied value is
+                        // known.
                         if ($filter instanceof SelectFilter && ($pairs = $filter->selectedOptions($applied)) !== []) {
                             $wire['selectedOptions'] = $pairs;
                         }
 
-                        // The server writes every chip (ADR-0097 D2), from the
-                        // same applied value, so a chip can never describe a
-                        // state the rows are not in. Emitted even under
-                        // hiddenFilterIndicators(), because the trigger's badge
-                        // counts them and that flag hides only the row.
+                        // The server writes every chip from the applied value, so a chip never
+                        // describes a state the rows are not in. Emitted even under
+                        // hiddenFilterIndicators(): the trigger's badge counts them.
                         $indicators = $filter->indicators($applied);
                     } elseif ($filter->appliesWhenAbsent()) {
-                        // A filter that applies while absent (a schema filter's
-                        // closure can impose a default range) is asked for its
-                        // chips too, as v5 asks every filter; one that does
-                        // nothing while absent is not, because its chip would
-                        // describe nothing the rows are in.
+                        // A filter that applies while absent (a closure default range) is asked
+                        // for chips too, as v5 asks every filter.
                         $indicators = $filter->indicators(null);
                     }
 
@@ -417,8 +337,7 @@ final class Table extends Component implements DefersLoading
                 $this->filters,
             );
 
-            // Deferred application is the default (ADR-0030 D5); the wire
-            // carries the opt-out so the omitted state reads deferred.
+            // Deferred application is the default, so the opt-out travels.
             if (! $this->isDeferredFilters()) {
                 $props['liveFilters'] = true;
             }
@@ -436,23 +355,14 @@ final class Table extends Component implements DefersLoading
                     $visibleRecordActions,
                 );
 
-                // ADR-0071's `RecordActionsPosition`, minimised against THE
-                // MODE'S OWN DEFAULT rather than against one constant, because
-                // v5's default is mode-derived too: a classic table trails its
-                // actions and a columns-layout row puts them after the content.
-                // So the prop appears only when an author moved them, and no
-                // existing table fixture gains a key.
+                // Minimised against the mode's own default, as v5's default is mode-derived.
                 $position = $this->getRecordActionsPosition();
 
                 if ($position !== $this->defaultRecordActionsPosition()) {
                     $props['recordActionsPosition'] = $position->value;
                 }
 
-                // The alignment rides the same minimisation, against a default
-                // that is derived from the POSITION rather than from the mode.
-                // So a table that never calls the setter gains no key, and one
-                // that only moves its actions still gains no alignment key,
-                // because moving them already changes what the default is.
+                // Minimised against a default derived from the position.
                 $alignment = $this->getRecordActionsAlignment();
 
                 if ($alignment !== $this->defaultRecordActionsAlignment()) {
@@ -461,10 +371,8 @@ final class Table extends Component implements DefersLoading
             }
         }
 
-        // The toolbar actions (ADR-0019): a mix of plain actions, bulk actions,
-        // and groups, serialized in document order like recordActions. The
-        // renderer tells a bulk-action node from an action node by its type and
-        // injects the selection column when it finds a bulk one.
+        // Plain actions, bulk actions and groups in document order; the renderer adds the
+        // selection column when it finds a bulk action.
         if ($this->toolbarActions !== []) {
             $visibleToolbarActions = array_values(array_filter(
                 $this->toolbarActions,
@@ -479,51 +387,34 @@ final class Table extends Component implements DefersLoading
             }
         }
 
-        // Selection (ADR-0040 S1, T2). `selectable` only rides the wire when no
-        // bulk action already makes the checkbox column inferable client side,
-        // which is what keeps every table fixture shipped before this byte
-        // identical.
+        // `selectable` travels only when no bulk action already implies the checkbox column.
         $props = [...$props, ...$this->selectionProps(), ...$this->filterSelectionProps(), ...$this->filterLayoutProps()];
 
-        // ADR-0094, beside the layout block because that is where the filters'
-        // other non-string chrome already rides. Both keys are omitted at their
-        // defaults, so a table that never called a setter stays byte identical.
         if ($this->filters !== []) {
             $props = [...$props, ...$this->filterChromeOverrides()['props']];
         }
 
-        // The reorder endpoint and mode (ADR-0055 D4, D5). Emitted only when the
-        // author declared BOTH a sequence column and a URL, so a table that never
-        // asked for reordering stays byte identical and the client draws no
-        // toggle. assertReorderIsComplete() above has already refused half a
-        // declaration, so reaching here with one is impossible.
+        // Only when both a sequence column and a url are declared (assertReorderIsComplete()
+        // refuses half).
         $props = [...$props, ...$this->reorderProps($this->tableState(request()))];
 
-        // Saved views (ADR-0069). The RAW request slice is passed beside the
-        // expanded one, because "which families did the reader override" and
-        // "which of the view's families drifted" are both questions about the
-        // difference between the two, and only tableState() knows the expanded
-        // side.
+        // The raw request slice travels beside the expanded state: overridden and drifted families
+        // are both differences between the two.
         $props = [...$props, ...$this->savedViewProps(
             $this->tableState(request()),
             $this->rawTableState(request()),
         )];
 
-        // The survivors of the selection a bulk action just submitted (ADR-0026
-        // D4, executed). Present only on the render that follows a handler
-        // which called reconcileSelection(), and present even when empty,
-        // because presence is the instruction to replace.
+        // Present only after a handler called reconcileSelection(), even when empty: presence is
+        // the instruction to replace.
         $props = [...$props, ...$this->reconciledSelectionProps()];
 
-        // Evaluated once, table level, with no record: an ordinary additive
-        // prop, not part of the reserved row-level _key/_url pair (ADR-0017 D5).
+        // Table level, evaluated once, not part of the row's `_key`/`_url`.
         if ((bool) $this->evaluate($this->openRecordUrlInNewTab)) {
             $props['recordUrlOpensInNewTab'] = true;
         }
 
-        // Striping (ADR-0071). The same shape as the flag above and for the same
-        // reason: it is a table-level decision resolved once, and the per-record
-        // question is recordClasses().
+        // Table level; the per-record question is recordClasses().
         if ($this->isStriped()) {
             $props['striped'] = true;
         }
@@ -532,12 +423,7 @@ final class Table extends Component implements DefersLoading
             $props['rows'] = $state['rows'];
         }
 
-        // The footer summary region (ADR-0034 S4a): a table-level block of rows
-        // keyed by column, so hiding or reordering a column moves its summary
-        // client side with no server involvement, exactly as the ADR-0025
-        // manager already does for cells. Omitted entirely when no column
-        // declares a summarizer, so every pre-ADR-0034 table stays byte
-        // identical.
+        // Keyed by column, so hiding or reordering a column moves its summary client side.
         if ($state['summaries'] !== []) {
             $props['summaries'] = $state['summaries'];
         }
@@ -546,15 +432,9 @@ final class Table extends Component implements DefersLoading
             $props['sort'] = $state['sort'];
         }
 
-        // Grouping (ADR-0058). Three keys, each omitted when it says nothing, so
-        // every pre-ADR-0058 table stays byte identical:
-        //
-        //  - `groupOptions`, the selector's choices, present whenever the table
-        //    declares groups and the settings are not hidden;
-        //  - `group`, the ACTIVE grouping, shaped like `sort` because it answers
-        //    the same question, and carrying the collapse flags because only one
-        //    group is ever active so they cannot vary per descriptor;
-        //  - `groups`, this page's runs (D1), one descriptor per contiguous run.
+        // `groupOptions` (the selector's choices), `group` (the active grouping, shaped like
+        // `sort`, with the collapse flags) and `groups` (this page's runs), each omitted when
+        // empty.
         $groupOptions = $this->groupOptions();
 
         if ($groupOptions !== []) {
@@ -568,10 +448,7 @@ final class Table extends Component implements DefersLoading
         if ($state['group'] !== null) {
             $props['group'] = $state['group'];
 
-            // groupsOnly() (ADR-0098), emitted only while a group is ACTIVE,
-            // because that is the only state in which it changes anything: the
-            // client draws each descriptor's summary row and no record, header,
-            // pager, sort control or checkbox.
+            // Only while a group is active: the client then draws summary rows and nothing else.
             if ($this->isGroupsOnly()) {
                 $props['groupsOnly'] = true;
             }
@@ -581,18 +458,12 @@ final class Table extends Component implements DefersLoading
             $props['groups'] = $state['groups'];
         }
 
-        // ADR-0071 D2's elected wire answer for `paginated(false)`: OMIT the
-        // block, which is canonical minimisation rather than a new flag. This
-        // was the one table-body prop emitted unconditionally.
+        // `paginated(false)` omits the block.
         if ($state['pagination'] !== null) {
             $props['pagination'] = $state['pagination'];
         }
 
-        // The empty state heading is a node owned translatable default
-        // (ADR-0014): always present, the author's value when set and the
-        // localized default otherwise. The optional description stays minimized.
-        // Both resolve any closure at serialization (ADR-0017 D2) before either
-        // check runs.
+        // The heading is always present, the author's or the localized default.
         $emptyStateHeading = $this->evaluate($this->emptyStateHeading);
         $props['emptyStateHeading'] = $emptyStateHeading ?? $this->chrome('tables.empty_heading');
 
@@ -602,9 +473,7 @@ final class Table extends Component implements DefersLoading
             $props['emptyStateDescription'] = $emptyStateDescription;
         }
 
-        // ADR-0082. The icon is a curated registry NAME, and the actions are
-        // ordinary Action nodes serialized exactly as the header's are, so an
-        // empty state offering "New project" is the same node the toolbar draws.
+        // A registry icon name, and ordinary Action nodes as the header serializes them.
         $emptyStateIcon = $this->evaluate($this->emptyStateIcon);
 
         if (is_string($emptyStateIcon) && $emptyStateIcon !== '') {
@@ -620,20 +489,9 @@ final class Table extends Component implements DefersLoading
 
         $props['translations'] = $this->translations();
 
-        // Live loading (ADR-0094), on the same shared concern Chart and Stat
-        // carry and with no new wire vocabulary: the table reloads its REGION,
-        // which is why `Envelope::guardPollPlacement()` — which keys on the prop
-        // rather than on the node type — already refuses a polling table that
-        // sits outside one, with no code added here.
-        //
-        // SUPPRESSED WHILE REORDERING, which is v5's own rule at
-        // `tables/resources/views/index.blade.php:899` (`(! $isReordering) &&
-        // ($pollingInterval = ...)`). A poll landing mid-drag would replace the
-        // rows under the reader's hand; the suppression lives here rather than
-        // in the concern, which has to stay node-agnostic for its two widgets.
-        //
-        // And withheld while the records are, so a deferred table's poll starts
-        // after its records arrive rather than racing its own first fetch.
+        // Reloads the table's region, so Envelope's poll placement guard already refuses a polling
+        // table outside one. Suppressed while reordering, as in v5, so a poll cannot replace rows
+        // mid-drag; and withheld until the deferred records arrive.
         if (! $this->isWithheld() && ! $this->isReordering($this->tableState(request()))) {
             $props = [...$props, ...$this->pollProps()];
         }
@@ -642,16 +500,8 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The node owned chrome strings, resolved through trans() at serialization
-     * and always present per active feature (ADR-0014, ADR-0020). Only the
-     * strings a feature actually renders are emitted: the per page label and the
-     * pagination controls (previous, next, the more pages announcement, and the
-     * record summary) are the chrome a plain table always shows, search rides a
-     * searchable column, the filter and chip strings ride declared filters, the
-     * filtered empty copy rides either, the actions header rides record actions,
-     * and the selection chrome including the bulk actions label rides a bulk
-     * action. The renderer keeps English literals only as tolerance fallbacks for
-     * a missing key.
+     * Only the strings an active feature renders, resolved at serialization; the renderer keeps
+     * English only as a fallback for a missing key.
      *
      * @return array<string, string>
      */
@@ -659,12 +509,7 @@ final class Table extends Component implements DefersLoading
     {
         $translations = [];
 
-        // The six pagination strings are unconditional on a table that has a
-        // pagination bar and absent on one that does not (ADR-0071 amendment).
-        // They were unconditional outright until `paginated(false)` shipped, and
-        // making them ride the bar costs no existing fixture a key: every table
-        // in the repository paginates, so the only table that loses them is one
-        // that asked for no bar to put them on.
+        // Only on a table with a pagination bar.
         if ($this->isPaginated()) {
             $translations = [
                 'perPage' => $this->chrome('tables.per_page'),
@@ -675,10 +520,7 @@ final class Table extends Component implements DefersLoading
                 'paginationSummary' => $this->chrome('tables.pagination_summary'),
             ];
 
-            // Emitted only with the controls they name (ADR-0071). Unconditional
-            // would have been consistent with the six above and would have added
-            // a key to every table fixture in the repository, which is a
-            // frozen-file change for chrome almost no table asks for.
+            // Only with the controls they name.
             if ($this->hasExtremePaginationLinks()) {
                 $translations['paginationFirst'] = $this->chrome('tables.pagination_first');
                 $translations['paginationLast'] = $this->chrome('tables.pagination_last');
@@ -686,18 +528,12 @@ final class Table extends Component implements DefersLoading
         }
 
         if ($this->hasSearchableColumn()) {
-            // ADR-0082: an author's searchPlaceholder() REPLACES the localized
-            // string rather than sitting beside it, which is the ADR-0014
-            // node-owned-default shape the reorder trigger already uses. One
-            // string serves the placeholder and the input's accessible name, so
-            // the two cannot be set to disagree.
+            // An author's placeholder replaces the localized string; one string serves the
+            // placeholder and the accessible name.
             $translations['search'] = $this->resolvedSearchPlaceholder() ?? $this->chrome('tables.search');
         }
 
-        // Grouping chrome rides a table that declares groups (ADR-0058), so an
-        // ungrouped table stays byte identical. The direction strings are the
-        // columns-layout sort ones reused rather than duplicated: a direction
-        // means the same thing whichever control states it.
+        // The direction strings reuse the columns-layout sort ones.
         if ($this->hasGroups()) {
             $translations['group'] = $this->chrome('tables.group');
             $translations['groupBy'] = $this->chrome('tables.group_by');
@@ -723,15 +559,12 @@ final class Table extends Component implements DefersLoading
             $translations['clearFilters'] = $this->chrome('tables.clear_filters');
             $translations['removeFilter'] = $this->chrome('tables.remove_filter');
 
-            // The Apply button rides deferred application only (ADR-0030 D5);
-            // a deferFilters(false) table renders no Apply and omits the key.
+            // Only under deferred application.
             if ($this->isDeferredFilters()) {
                 $translations['filtersApply'] = $this->chrome('tables.filters_apply');
             }
 
-            // The combobox chrome rides a searchable or async filter only
-            // (ADR-0031 D7/D8), reusing the form-side keys, so a table without
-            // one stays byte-identical.
+            // Only with a searchable or async filter; reuses the form-side keys.
             if ($this->hasSearchableFilter()) {
                 $translations['filterSearchPrompt'] = $this->chrome('forms.select_search_prompt');
                 $translations['filterLoading'] = $this->chrome('forms.select_loading');
@@ -739,11 +572,8 @@ final class Table extends Component implements DefersLoading
                 $translations['filterNoOptions'] = $this->chrome('forms.select_no_options');
             }
 
-            // ADR-0094. A replaced label OVERWRITES its translation key in place
-            // rather than riding beside it, which is the ADR-0014 rule the two
-            // trigger carriers before this already follow: a custom word is
-            // still the node's word, so it needs no second key and the renderer
-            // needs no precedence rule.
+            // A replaced label overwrites its key in place, so the renderer needs no precedence
+            // rule.
             $translations = [...$translations, ...$this->filterChromeOverrides()['labels']];
         }
 
@@ -757,12 +587,8 @@ final class Table extends Component implements DefersLoading
             $translations['actions'] = $this->chrome('tables.actions');
         }
 
-        // Saved views chrome (ADR-0069), gated on the feature so every table
-        // shipped before it stays byte identical. The family labels are a MAP
-        // rather than server-resolved display text, because the `unresolved` key
-        // beside them carries family KEYS: a machine-readable list is what a test
-        // can assert and what survives a translation, where a pre-rendered
-        // English sentence is neither.
+        // Family labels travel as a map because `unresolved` carries family keys, which tests
+        // assert and translations survive.
         if ($this->hasSavedViews()) {
             $translations['savedViews'] = $this->chrome('tables.saved_views');
             $translations['savedViewsClear'] = $this->chrome('tables.saved_views_clear');
@@ -790,30 +616,21 @@ final class Table extends Component implements DefersLoading
             }
         }
 
-        // v5's `filament-tables::table.loading`, announced while the records are
-        // withheld (ADR-0099 member 9) and absent on every other response.
+        // v5's `filament-tables::table.loading`, only while the records are withheld.
         if ($this->isWithheld()) {
             $translations['loading'] = $this->chrome('tables.loading');
         }
 
-        // The footer summary chrome (ADR-0034 S4). The two headings are resolved
-        // server side and ride the rows themselves, so these keys exist only for
-        // the renderer's own accessible name for the region; a table with no
-        // summarizer emits neither and stays byte identical.
+        // The row headings ride the rows; these name the region.
         if ($this->hasSummarizedColumn()) {
             $translations['summary'] = $this->chrome('tables.summary');
         }
 
-        // Columns-layout chrome (ADR-0034 L1). The sort control ships only when
-        // the mode has something to sort, exactly as v5 gates its own on
-        // count($sortableColumns): a layout table with no sortable column emits
-        // no sort strings at all. ADR-0034 originally recorded that v5 offers no
-        // sort affordance here; it does, and the as-built amendment corrects it.
+        // Only when the layout has something to sort, as v5 gates on its sortable columns.
         if ($this->hasColumnsLayout()) {
             if ($this->hasSortableColumn()) {
                 $translations['sortBy'] = $this->chrome('tables.sort_by');
-                // ADR-0082, on the same node-owned-default shape as the search
-                // placeholder above.
+                // Replaces the localized string, like the search placeholder.
                 $translations['sortNone'] = $this->resolvedDefaultSortOptionLabel() ?? $this->chrome('tables.sort_none');
                 $translations['sortDirection'] = $this->chrome('tables.sort_direction');
                 $translations['sortAscending'] = $this->chrome('tables.sort_ascending');
@@ -825,64 +642,40 @@ final class Table extends Component implements DefersLoading
             }
         }
 
-        // The clipboard chrome (ADR-0034 C1b) rides a copyable() column: the copy
-        // trigger's accessible name and the honest failure report for an
-        // unavailable clipboard. Absent otherwise, so every other table stays
-        // byte identical.
+        // The copy trigger's name and the clipboard-failure report, only with a copyable() column.
         if ($this->hasCopyableColumn()) {
             $translations['copy'] = $this->chrome('tables.copy');
             $translations['copyFailed'] = $this->chrome('tables.copy_failed');
         }
 
-        // The editable-cell chrome (ADR-0033 C1) rides a declared-editable
-        // column: the composed accessible name for a control in a table of
-        // identical controls, the pending announcement, and the failure toast
-        // title. A table with no editable column emits none of it and stays
-        // byte-identical.
+        // The composed control name, the pending announcement and the failure toast title, only
+        // with an editable column.
         if ($this->hasEditableColumn()) {
             $translations['editCell'] = $this->chrome('tables.edit_cell');
             $translations['editSaving'] = $this->chrome('tables.edit_saving');
             $translations['editFailed'] = $this->chrome('tables.edit_failed');
-            // editExpired stays table-scoped, and ADR-0035 Part B records why.
-            // The expired message is one contract across all three non-visit
-            // calls, and the shared bag now carries it for the prefill fetch and
-            // the options fetch; moving the cell edit's copy would mutate a
-            // frozen fixture and break a shipped translation key for a purely
-            // cosmetic gain, so the surface keeps its own string, with the same
-            // wording, and the shared pair is the contract from here on.
+            // Kept table-scoped: moving it into the shared bag would break a shipped translation
+            // key.
             $translations['editExpired'] = $this->chrome('tables.edit_expired');
         }
 
-        // The per-row option chrome (ADR-0061 V1), gated on a select that
-        // resolves its options per row: a fetched list is briefly absent while it
-        // is in flight, and a per-row list can legitimately be empty for one row
-        // and full for the next. Both states need a word; a table-wide list
-        // reaches neither, so it emits neither and stays byte-identical.
+        // Only with a per-row options select: a fetched list is briefly absent, and a per-row list
+        // may be empty for one row only. Both need a word.
         if ($this->hasPerRecordOptionsColumn()) {
             $translations['editOptionsLoading'] = $this->chrome('tables.edit_options_loading');
             $translations['editOptionsEmpty'] = $this->chrome('tables.edit_options_empty');
         }
 
-        // The searchable cell's own state, and the reason it is a THIRD string
-        // rather than a reuse of the empty one above: "this row offers nothing"
-        // and "nothing here matches what you typed" are different facts, and a
-        // reader who has just typed needs to be told which one they are looking
-        // at. The key is the form side's, so one sentence is translated once.
+        // A third string: "this row offers nothing" and "nothing matches what you typed" are
+        // different facts. The key is the form side's.
         if ($this->hasSearchableOptionsColumn()) {
             $translations['editOptionsNoResults'] = $this->chrome('forms.select_no_results');
         }
 
-        // The record-reordering chrome (ADR-0055 D6) rides a declared reorder
-        // endpoint, so a table that never asked for it emits none of these and
-        // stays byte identical. Record-scoped keys of their own, never the
-        // ADR-0025 column pair: a row moves on a different axis and :label means
-        // a row identity rather than a column heading.
+        // Only with a reorder endpoint. Record-scoped keys: `:label` names a row, not a column.
         if ($this->isReorderable()) {
-            // The TOGGLE's two labels resolve through the trigger customiser
-            // (ADR-0071 D2's amendment) rather than through chrome() directly.
-            // They are node-owned translatable defaults (ADR-0014), so an
-            // author's label replaces the localized string in place and every
-            // other reorder string below stays chrome.
+            // The toggle's labels go through the trigger customiser, so an author's label replaces
+            // the localized string in place.
             $translations['reorderRecords'] = $this->reorderTriggerLabel(isReordering: false);
             $translations['reorderRecordsDone'] = $this->reorderTriggerLabel(isReordering: true);
             $translations['reorderRecord'] = $this->chrome('tables.reorder_record');
@@ -896,36 +689,23 @@ final class Table extends Component implements DefersLoading
             $translations['reorderRecordFailed'] = $this->chrome('tables.reorder_record_failed');
         }
 
-        // The column manager chrome (ADR-0025) rides a toggleable column: the
-        // dropdown label, its reset action, and the per column toggle aria
-        // (interpolated client side with :label, the column's own label).
+        // Only with a toggleable column: the dropdown label, its reset action and the per-column
+        // toggle aria.
         if ($this->hasToggleableColumn()) {
-            // ADR-0082: an author's columnManagerTriggerAction() label REPLACES
-            // the localized string in place, the ADR-0014 node-owned-default
-            // shape the reorder trigger already uses, so a custom label needs
-            // no wire key of its own.
+            // An author's trigger label replaces the localized string in place.
             $translations['columnManager'] = $this->columnManagerTrigger()['label'];
             $translations['columnManagerReset'] = $this->chrome('tables.column_manager_reset');
             $translations['toggleColumn'] = $this->chrome('tables.toggle_column');
 
-            // ADR-0082's Apply control reuses the DEFERRED FILTERS string
-            // rather than minting a second one, which is the same reuse the
-            // columns-layout sort control makes of the direction strings:
-            // "Apply" means the same thing on both surfaces, and a second key
-            // would be a second thing to translate and to keep in step. It
-            // rides only the deferred mode, so a table that opted out carries
-            // nothing new at all and every shipped fixture stays byte
-            // identical.
+            // Reuses the deferred filters' "Apply": it means the same on both surfaces. Only in
+            // deferred mode.
             if ((bool) $this->evaluate($this->deferColumnManager)) {
                 $translations['filtersApply'] ??= $this->chrome('tables.filters_apply');
             }
         }
 
-        // The reorder chrome (ADR-0025 table-level amendment) rides the
-        // table-level reorderableColumns() flag, independent of toggling: the
-        // header grip aria and the keyboard grab-and-move announcements, spoken
-        // through an aria-live region, interpolated client side with the column
-        // :label and its :position of :total.
+        // Only with reorderableColumns(): the header grip aria and the grab-and-move
+        // announcements, interpolated client side.
         if ($this->hasReorderableColumns()) {
             $translations['reorderColumn'] = $this->chrome('tables.reorder_column');
             $translations['reorderGrabbed'] = $this->chrome('tables.reorder_grabbed');
@@ -934,13 +714,8 @@ final class Table extends Component implements DefersLoading
             $translations['reorderCancelled'] = $this->chrome('tables.reorder_cancelled');
         }
 
-        // The selection chrome rides the SELECTION, not the bulk action
-        // (ADR-0040 S1 widens the ADR-0019 D6 gate): a selectable() table with
-        // no bulk action still draws checkboxes, a banner, and a count. Every
-        // table shipped before this enables selection through a bulk action, so
-        // the widened gate emits exactly the same bag it always did. The count
-        // template is interpolated client side, since the server cannot see a
-        // count that exists only after a client selection.
+        // Gated on the selection, not the bulk action: a selectable() table without one still
+        // draws checkboxes, a banner and a count. The count interpolates client side.
         if ($this->isSelectionEnabled()) {
             $translations['selectedCount'] = $this->chrome('tables.selected_count');
             $translations['clearSelection'] = $this->chrome('tables.clear_selection');
@@ -948,30 +723,21 @@ final class Table extends Component implements DefersLoading
             $translations['selectPage'] = $this->chrome('tables.select_page');
         }
 
-        // The menu label is the one string that genuinely belongs to the bulk
-        // actions rather than to the selection, so it keeps the narrower gate.
+        // The one string that belongs to the bulk actions.
         if ($this->hasBulkAction()) {
             $translations['bulkActions'] = $this->chrome('tables.bulk_actions');
         }
 
-        // The select-all-matching cluster (ADR-0022 D6, amended by ADR-0024):
-        // the offer and the all-selected banner text. Interpolated client side
-        // with :total, the grand total, per the :count precedent. The exit
-        // control reuses the single clear-selection label, so the deselect_all
-        // string is retired (ADR-0022 amendment 2026-07-18). Selection gated
-        // (ADR-0040 S1), and emitted after bulkActions rather than beside its
-        // own cluster so the bag a bulk-action table produces stays byte
-        // identical, key order included. selectCurrentPageOnly suppresses the
-        // OFFER in the renderer rather than the strings, since the banner still
-        // reports a count.
+        // The select-all-matching offer and banner, interpolated with `:total`; the exit control
+        // reuses the clear-selection label. Emitted after bulkActions to keep key order.
+        // selectCurrentPageOnly() suppresses the offer in the renderer; the banner still reports a
+        // count.
         if ($this->isSelectionEnabled()) {
             $translations['selectAllMatching'] = $this->chrome('tables.select_all_matching');
             $translations['allSelected'] = $this->chrome('tables.all_selected');
         }
 
-        // Rides the CAP rather than the selection (ADR-0071), so a table that
-        // declared no cap stays byte identical: the string only ever names a
-        // limit, and there is nothing to name without one.
+        // Only with a cap: the string names the limit.
         if ($this->isSelectionEnabled() && $this->getMaxSelectableRecords() !== null) {
             $translations['selectionCapReached'] = $this->chrome('tables.selection_cap_reached');
         }
@@ -980,24 +746,11 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The table's own query with the current search and filters applied, and the
-     * sort and pagination deliberately excluded (ADR-0022 D2). This is the query
-     * a "select all matching" bulk action re-resolves at submit time: the app's
-     * route rebuilds the same table (through its shared factory) and calls this
-     * with the request, whose ride-along query string carries the search and
-     * filter state (D1). Returns a chunk-friendly builder so a large result can
-     * chunkById rather than materialize, and null for a records() source, which
-     * has no query to re-run (mirroring Filament's getFilteredTableQuery). The
-     * builder is a clone, so calling this never mutates the stored query.
-     *
-     * REFUSES on a table that declares checkIfRecordIsSelectableUsing() (the
-     * ADR-0041 guard, amending ADR-0040 S2). A PHP predicate cannot ride a
-     * Builder, so this query sees rows the reader had no checkbox to tick; S2
-     * recorded that as a documented caveat and left the call answering, which
-     * put a silently wider set on a write path behind nothing but a doc note.
-     * Resolution on such a table goes through matchingKeys(), which applies the
-     * predicate; both it and serializeQuery() reach the query through the
-     * internal path below, so the guard costs the render nothing.
+     * The table's query with search and filters applied and sort and pagination excluded: what a
+     * select-all-matching bulk action re-resolves at submit time (the app's route rebuilds the
+     * table and calls this). A clone, safe to chunkById; null for a records() source, as v5's
+     * getFilteredTableQuery. Refuses on a table with checkIfRecordIsSelectableUsing(), whose PHP
+     * predicate cannot ride a Builder; use matchingKeys() there.
      *
      * @return Builder<covariant Model>|null
      */
@@ -1013,29 +766,10 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The SECOND of the cap's two server-side enforcement sites (ADR-0071's
-     * `maxSelectableRecords()`, built by that record's amendment), and the reason
-     * the member needed two: `selectedKeys()` is not the only place a selection
-     * resolves. `docs/10-tables/05-bulk-actions.md` teaches `filteredQuery()`
-     * plus `chunkById()` as THE pattern for a large all-mode action, in
-     * preference to `selectedKeys()`, so a cap enforced only there would not
-     * bound the very case the cap exists for.
-     *
-     * IT REFUSES AS WELL AS LIMITING, and the second half is a deliberate
-     * divergence from v5 that was MEASURED rather than reasoned. v5 applies a
-     * bare `$query->limit($max)` (`Concerns/HasBulkActions.php:308-310`, v5.7.6)
-     * and then streams that query with `lazyById($chunkSize)` (`:279`, `:282`).
-     * Laravel's `orderedLazyById()` never reads `getLimit()`: it clones and calls
-     * `forPageAfterId($chunkSize, ...)`, which OVERWRITES the limit
-     * (`Concerns/BuildsQueries.php:320-355` into `Query/Builder.php:3242-3254`).
-     * `orderedChunkById()` does honour it (`$remaining = $this->getLimit()`,
-     * `:168-181`). So v5's own server cap is silently discarded on its own
-     * documented chunk path, and Oriel's docs offer both iterators as
-     * equivalents. A count-and-refuse holds whichever one the application
-     * reaches for, and a cap a documented iterator throws away is exactly the
-     * quietly-missing control this project refuses to ship.
-     *
-     * The count is one extra query and only on a table that declared a cap.
+     * The cap's second enforcement site, since the docs teach filteredQuery() plus chunkById() for
+     * large selections. It counts and refuses as well as limiting: v5 applies a bare limit(),
+     * which Laravel's lazyById() overwrites (chunkById() honours it), so a limit alone is
+     * discarded on one documented iterator. One extra count, only on a capped table.
      *
      * @param  Builder<covariant Model>  $query
      * @return Builder<covariant Model>
@@ -1062,9 +796,8 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The query filteredQuery() guards. Everything inside the table reaches the
-     * filtered builder here, so the guard is a boundary on the public call
-     * rather than a condition the render has to route around.
+     * Everything inside the table reaches the filtered builder here, so filteredQuery()'s guard
+     * bounds only the public call.
      *
      * @return Builder<covariant Model>|null
      */
@@ -1083,25 +816,10 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The columns' relationship aggregates, folded into the one builder
-     * everything downstream reads (ADR-0084).
-     *
-     * ONE CALL SITE, and that is the finding the row rests on rather than a
-     * tidiness preference. v5 applies its aggregates at five separate sites
-     * (`tables/src/Concerns/HasRecords.php:45,201,224` and
-     * `HasBulkActions.php:319,353`, v5.8.2) because each builds its own query;
-     * Oriel's rows, summaries, matching keys and record neighbours all descend
-     * from `searchedAndFilteredQuery()`, so folding it in here reaches every one
-     * of them — including the ADR-0034 footer, which aggregates over
-     * `fromSub($query->toBase(), …)` and therefore sees the alias with no second
-     * applier.
-     *
-     * IT ITERATES `flatColumns`, so a column the author's own `hidden()`
-     * condition took away this request costs no sub-select, which is v5's
-     * `getVisibleColumns()` gate reached through the ADR-0082 mechanism. A
-     * column the READER toggled off still costs one: that state lives in the
-     * client by ADR-0025 D4 and the server cannot see it, which is the recorded
-     * divergence rather than an oversight.
+     * Applied once, where v5 applies them at five sites: rows, summaries, matching keys and record
+     * neighbours all descend from searchedAndFilteredQuery(). Iterates flatColumns, so an
+     * author-hidden column costs no sub-select; a reader-toggled column still does (that state is
+     * client-only).
      *
      * @param  Builder<covariant Model>  $query
      * @return Builder<covariant Model>
@@ -1118,13 +836,8 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The filtered query with the table's resolved ORDER applied and pagination
-     * not yet applied: the set a neighbour is drawn from (ADR-0075).
-     *
-     * The public half of the resolution family stops short of this on purpose
-     * (ADR-0022 D2), so this stays internal and the two ordered consumers —
-     * `serializeQuery()` for the page the reader sees and `orderedKeys()` for
-     * the neighbour they click to — reach it through one applier.
+     * Filtered and ordered, not paginated: the set a neighbour is drawn from, shared by
+     * serializeQuery() and orderedKeys().
      *
      * @return Builder<covariant Model>|null
      */
@@ -1138,12 +851,8 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The ordering composition itself (ADR-0038 O1, ADR-0055 D5, ADR-0058 D3),
-     * lifted out of `serializeQuery()` at its second consumer.
-     *
-     * THE REORDER MODE OVERRIDES THE ORDER while it is on, and grouping's clause
-     * leads whatever remains, so a reader navigating under either moves through
-     * the order actually on screen rather than a second one computed beside it.
+     * The reorder mode overrides the order while on, and grouping's clause leads, so navigation
+     * follows the order on screen.
      *
      * @param  Builder<covariant Model>  $query
      * @param  array<string, mixed>  $state
@@ -1162,37 +871,12 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The reserved _key values of every record matching the current search and
-     * filters, across every page, with sort and pagination ignored (ADR-0022
-     * D2). The query path plucks the key column from filteredQuery(); the array
-     * path applies the same search and filter logic in memory. This is the keys
-     * convenience beside filteredQuery(): use it for a count or a modest set,
-     * and chunkById over filteredQuery() for a large one.
-     *
-     * This answers "everything that matches", which is the SELECT-ALL half of a
-     * selection. To resolve a request's selection in either mode, call
-     * `selectedKeys()` (ADR-0050 D1), which reaches this for the all-mode
-     * branch and holds an explicit list to the same three gates.
-     *
-     * THE SELECTABILITY GUARANTEE (ADR-0040 S2). When the table declares
-     * checkIfRecordIsSelectableUsing(), this applies the same predicate the row
-     * serializer applied, so a mode=all bulk action can never reach a record
-     * the reader had no checkbox to tick. Render equals resolution, which is
-     * the property ADR-0022 established for search and filters, extended to
-     * selectability. The predicate is PHP rather than SQL, so the query path
-     * loads models instead of plucking keys; lazyById keeps that memory bounded
-     * rather than materializing the whole matching set.
-     *
-     * filteredQuery() cannot know about this. It returns a raw Builder so a large
-     * set can stream, and a PHP predicate cannot ride a Builder; a route
-     * resolving a selection on a table with a predicate has to come through
-     * here, which is now enforced rather than documented (the ADR-0041 guard).
-     *
-     * Divergence from v5, recorded: v5 does not filter its select-all query at
-     * all. It DISABLES deselect tracking whenever a predicate exists
-     * (`canTrackDeselectedRecords()` returns false, verified at v5.6.7) and
-     * eagerly materializes the selectable keys instead, so the two features
-     * never meet. Oriel keeps both.
+     * Every matching record's `_key` across all pages, ignoring sort and pagination: the
+     * select-all half of a selection (resolve either mode through selectedKeys()). Use it for a
+     * count or a modest set, and chunkById over filteredQuery() for a large one. With
+     * checkIfRecordIsSelectableUsing() it applies the same predicate the rows did, loading models
+     * lazily, so select-all never reaches a row without a checkbox. v5 instead disables deselect
+     * tracking whenever a predicate exists.
      *
      * @return list<string>
      */
@@ -1230,9 +914,8 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The array-source twin of the query path in matchingKeys() (ADR-0022 D2):
-     * the same in-memory search and filter matchers the concerns own, returning
-     * the reserved _key of each matching row in document order.
+     * The array-source twin, with the same in-memory search and filter matchers, in document
+     * order.
      *
      * @return list<string>
      */
@@ -1255,9 +938,7 @@ final class Table extends Component implements DefersLoading
                 continue;
             }
 
-            // The same selectability guarantee the query path gives (ADR-0040
-            // S2), kept symmetric with it exactly as ADR-0022 D2 kept the two
-            // matchers symmetric.
+            // The same selectability guarantee as the query path.
             if (! $this->isRecordSelectable($record)) {
                 continue;
             }
@@ -1270,15 +951,8 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The static source does not consult the request (ADR-0011 D2), so it never
-     * carries a search value or an applied filter, which keeps a records based
-     * table deterministic.
-     *
-     * GROUPING IS DECLARED, NOT SELECTED, on this source, for the same reason:
-     * with no request to read, the active group can only be `defaultGroup()` and
-     * the direction can only be ascending. The rows are also emitted in the order
-     * the author handed them over, so the runs a static table groups into are the
-     * ones already present in the array rather than ones an ORDER BY produced.
+     * Never consults the request, so no search or applied filter; the active group is
+     * defaultGroup() ascending, and rows stay in the order given.
      *
      * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, group: array<string, mixed>|null, groups: list<array<string, mixed>>, pagination: array<string, mixed>|null, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
      */
@@ -1307,18 +981,12 @@ final class Table extends Component implements DefersLoading
                 'pageOptions' => $this->paginationPageOptions,
             ];
 
-            // Emitted here too, so the two sources' pagination block keeps ONE
-            // shape. A static source is always a single page, so the renderer's
-            // own multi-page gate means these controls never actually draw; the
-            // flag still says what the author asked for rather than the source's
-            // accident of size.
+            // Keeps one pagination shape across sources; a single page never draws these controls.
             if ($this->hasExtremePaginationLinks()) {
                 $pagination['extremeLinks'] = true;
             }
         }
 
-        // groupsOnly() (ADR-0098) on a static source: the same report, from the
-        // records already in hand.
         if ($grouping !== null && $this->isGroupsOnly()) {
             return [
                 'rows' => [],
@@ -1337,8 +1005,7 @@ final class Table extends Component implements DefersLoading
             'rows' => $rows,
             'sort' => $this->defaultSortState(),
             'group' => $this->groupState($grouping),
-            // A static source is always a single page, so no run can carry over
-            // from one and `continued` never applies here.
+            // A single page, so no run continues.
             'groups' => $grouping !== null && $this->hasSummarizedColumn()
                 ? $this->recordGroupSummaries($this->groupDescriptors($records, $grouping, continuesPreviousPage: false), $records, $grouping)
                 : $this->groupDescriptors($records, $grouping, continuesPreviousPage: false),
@@ -1346,10 +1013,8 @@ final class Table extends Component implements DefersLoading
             'search' => null,
             'columnSearches' => [],
             'filters' => [],
-            // The static source is request blind (ADR-0011 D2), so the rows are
-            // unfiltered and the summaries must be too: the ADR-0034 S1
-            // invariant is that the footer never disagrees with the rows above
-            // it. A single page also means a page row would duplicate the total.
+            // Request-blind rows, so unfiltered summaries: the footer never disagrees with the
+            // rows. A page row would duplicate the total.
             'summaries' => $this->hasSummarizedColumn() ? $this->recordSummaryRows($records) : [],
         ];
     }
@@ -1373,12 +1038,8 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * Reserves `_class` beside the other three (ADR-0071), carrying the
-     * RESOLVED class string rather than the author's union: the closure runs
-     * here, `Arr::toCssClasses()` flattens v5's conditional array form, and the
-     * renderer receives one string or nothing at all. Omitted when the table
-     * declares no classes, when the closure answers null, and when the resolved
-     * set is empty, so a table that does not use this stays byte identical.
+     * `_class` carries the resolved string: the closure runs here and Arr::toCssClasses() flattens
+     * v5's conditional array. Omitted when empty.
      *
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
@@ -1395,23 +1056,10 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * Reserves `_selectable` beside `_key` and `_url` (ADR-0040 S2), and only
-     * ever as `false`: selectable is the default, so a row the predicate
-     * refuses is the non-default worth spending a wire key on, and canonical
-     * minimisation keeps every other row silent. A row carrying it renders no
-     * checkbox at all, matching v5, whose blade has no `@else` branch for a
-     * non-selectable record rather than a disabled input.
-     *
-     * The reserved set is now exactly {_key, _url, _selectable, _class,
-     * _hiddenActions}, which is the ADR-0011 D3 whitelist widened three times
-     * more, and the security pin widens with it each time. `_hiddenActions`
-     * (ADR-0080) is the only one whose value is a LIST rather than a scalar,
-     * and its members are author-set action keys already proved unique at
-     * declaration. `_class` (ADR-0071) is the only one of the five
-     * whose value is author-authored text rather than a key, a url or a
-     * boolean; it lands in the row element's `class` attribute through Vue's
-     * own binding, which escapes it, so it can carry record-derived content
-     * without becoming a markup sink.
+     * `_selectable` travels only as `false`; such a row renders no checkbox, as in v5. The
+     * reserved row keys are exactly `_key`, `_url`, `_selectable`, `_class` and `_hiddenActions`.
+     * `_class` is author text, bound through Vue's escaping `class` binding, so it is not a markup
+     * sink.
      *
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
@@ -1430,30 +1078,10 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * Reserves `_hiddenActions` beside the other four (ADR-0080 D1), carrying
-     * the keys of the row actions THIS row hides. The reserved set is now
-     * exactly {_key, _url, _selectable, _class, _hiddenActions}, and the
-     * ADR-0011 D3 whitelist and its security pin widen with it, which is the
-     * fifth time and the same deliberate step each of the previous four took.
-     *
-     * WHY A ROW KEY RATHER THAN A CHANGED NODE. Row actions serialize ONCE for
-     * the whole table, so a per-record condition has nowhere to live on the
-     * action itself. v5 has no such split because it re-evaluates the action
-     * inside a warm Livewire component per row. The row is where the variation
-     * belongs, and `_selectable` is the shipped precedent for exactly this
-     * shape: a per-record predicate whose answer rides the row.
-     *
-     * MINIMISED the way `_selectable` is. Visible is the default, so only a row
-     * that actually hides something spends a wire key, and a table whose
-     * actions ask no per-record question emits none at all. Unlike
-     * `_selectable`'s bare `false`, the value is a LIST, because a row hides
-     * some actions and not others and the renderer has to know which.
-     *
-     * The values are author-set keys (ADR-0080 D1a), which `pushRecordActions()`
-     * has already proved present and unique for every action that varies, so a
-     * key here always names exactly one action. They are keys rather than
-     * labels or positions: a label is translatable and non-unique, and a
-     * position breaks the moment an ActionGroup nests children.
+     * The keys of the row actions this row hides. A row key, because row actions serialize once
+     * per table (v5 re-evaluates per row in Livewire), like `_selectable`. Only a row that hides
+     * something carries it. Keys, not labels or positions: a label is translatable and non-unique,
+     * and a position breaks inside a group; pushRecordActions() proved them unique.
      *
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
@@ -1482,10 +1110,7 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * Reserves `_url` beside `_key` (ADR-0017 D5) when recordUrl() is set and
-     * resolves to a non-null string for this row; omitted otherwise, keeping
-     * the reserved pair exactly {_key, _url} and nothing else underscore
-     * prefixed.
+     * Only when recordUrl() resolves to a string for this row.
      *
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
@@ -1499,9 +1124,7 @@ final class Table extends Component implements DefersLoading
         $url = $this->evaluate($this->recordUrl, ['record' => $record]);
 
         if (is_string($url)) {
-            // The scope guard runs again on the resolved value (ADR-0017
-            // amendment 2026-07-25): registration only saw a literal, and a
-            // Closure's string exists for the first time here.
+            // Checked again on the resolved value: registration saw only a literal.
             PlaceholderScope::Row->assert($url);
 
             $row['_url'] = $this->withTableStateOnUrl(
@@ -1513,26 +1136,11 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * Appends the table's own logical query string to a record url when the
-     * author opted in (ADR-0075 D2), so the record page's request carries the
-     * definition of the set the reader came from and can re-derive a neighbour
-     * at click time.
-     *
-     * THE WHITELIST IS THE SAVED-VIEW CAPTURE, reused rather than rewritten.
-     * That is what makes the ride-along whitelisted by construction: a parameter
-     * the dialect would refuse to store in a view cannot ride a record url
-     * either, and the two can never drift apart into two different ideas of what
-     * this table's state IS (ADR-0069 D1).
-     *
-     * The captured parameters are the RESOLVED ones, so a reader who arrived
-     * through `?view=<key>` carries the families that view expanded into rather
-     * than the view's name. A neighbour is then immune to the view being edited
-     * or deleted mid-visit, and it echoes only what actually applied, which is
-     * the dialect's own rule everywhere else.
-     *
-     * `page` is deliberately not among them: the set a neighbour comes from
-     * spans every page, so carrying one would describe a window rather than a
-     * set. The capture excludes it already.
+     * Carries the table's resolved query string onto a record url when opted in, so the record
+     * page can re-derive a neighbour. The whitelist is the saved-view capture, so the two never
+     * disagree about what the table's state is. Resolved parameters, so a `?view=` visitor carries
+     * the expanded families and survives the view changing. `page` is excluded: a neighbour's set
+     * spans every page.
      */
     private function withTableStateOnUrl(string $url): string
     {
@@ -1540,15 +1148,8 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The same append, UNGATED, for a record-navigation node's neighbour urls
-     * (ADR-0075 D2).
-     *
-     * The lever above is about whether the LIST hands the set to a record page
-     * at all. Once a reader is navigating inside that set, the state has to ride
-     * every step or the feature breaks after one: a neighbour url without it
-     * lands on a page whose set is the whole table, so the second Next moves
-     * through a different order and the position readout jumps. Found by the
-     * browser test asserting the SECOND position rather than only the first.
+     * The same append, ungated, for navigation urls: the state must ride every step, or the second
+     * Next walks a different order.
      *
      * @internal
      */
@@ -1559,24 +1160,13 @@ final class Table extends Component implements DefersLoading
 
     private function appendTableStateToUrl(string $url): string
     {
-        // A records() source never consults the request (ADR-0011 D2): no search,
-        // no filter, no sort, one page. It therefore HAS no request state, and
-        // carrying any would claim a state its own rows do not reflect. Found by
-        // the two ADR-0075 fixtures, whose crew table grew a `?per_page=` that
-        // described nothing.
+        // A records() source has no request state to carry.
         if ($this->records !== null) {
             return $url;
         }
 
-        // The saved-view capture MINUS the window parameters. The capture is the
-        // right whitelist — a parameter the dialect would refuse to store in a
-        // view cannot ride a record url either, and reusing it means the two
-        // can never drift into different ideas of what this table's state IS —
-        // but a set is not a window, and two of the families it stores describe
-        // one. `page` is already outside the capture for exactly this reason;
-        // `per_page` is the same category and comes out here, which the existing
-        // record-url tests are what surfaced: with nothing else set, every row
-        // url was growing a `?per_page=10` that changed nothing about the set.
+        // The saved-view capture minus the window parameters: `per_page` describes a window, not
+        // the set.
         $captured = array_diff_key(
             $this->captureSavedViewParameters($this->tableState(request())),
             array_flip(self::WINDOW_PARAMETERS),
@@ -1596,13 +1186,8 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The row key as the RENDERER would encode it. A cell url, an edit endpoint,
-     * and a row action all substitute {key} client side through
-     * encodeURIComponent; a row url substitutes here instead, because it is
-     * already resolved per row. The point of the 2026-07-26 amendment is that
-     * two APIs spelled the same way behave the same way, so the encoding has to
-     * agree too: rawurlencode differs from encodeURIComponent on exactly the
-     * five sub-delimiters below, which are unreserved to the JS function.
+     * Encoded as the renderer's encodeURIComponent would, since cell urls, edit endpoints and row
+     * actions substitute {key} client side; rawurlencode differs on five sub-delimiters.
      */
     private static function encodeRowKey(string $key): string
     {
@@ -1618,10 +1203,8 @@ final class Table extends Component implements DefersLoading
      */
     private function serializeQuery(Request $request): array
     {
-        // The filtered builder is the ADR-0022 D2 resolution path, shared with
-        // filteredQuery() so rendering and a select-all resolution apply search
-        // and filters through the one applier. serializeQuery adds the sort and
-        // pagination that resolution deliberately omits.
+        // The filtered builder is shared with filteredQuery(), so rendering and select-all apply
+        // search and filters through one applier.
         $this->assertPathColumnsAreQueryable();
 
         $query = $this->searchedAndFilteredQuery($request);
@@ -1636,39 +1219,22 @@ final class Table extends Component implements DefersLoading
         $columnSearches = $this->resolveColumnSearches($state);
         $filters = $this->resolveFilters($state);
 
-        // The ordering composition (ADR-0038 O1): the applier reorders away
-        // whatever the base query carried before stating the table's own, and a
-        // table that resolves no order leaves the base query's alone. The wire
-        // state is resolved SEPARATELY from the clauses (ADR-0045): an order can
-        // be an expression, and the reader's header affordance is still one
-        // column and one direction, so the two are asked for independently
-        // rather than derived from each other.
-        // THE REORDER MODE OVERRIDES THE ORDER (ADR-0055 D5). While it is on, the
-        // table is ordered by its sequence column and the reader's sort is not
-        // applied, which is v5's behaviour: `applySortingToTableQuery()`
-        // early-returns an `orderBy(reorderColumn)` before the user sort and the
-        // default sort alike. The wire's `sort` goes null with it, so the header
-        // draws no active column and the renderer suppresses the control.
-        //
-        // Where Oriel diverges is what happens NEXT: applyOrder() still appends
-        // the defaultKeySort tiebreaker behind the sequence column, where v5
-        // returns before its own, leaving rows that tie on a duplicate or null
-        // sequence in an unstable order.
+        // The applier drops whatever order the base query carried before stating the table's own;
+        // a table with no order leaves it alone. The wire's sort state is resolved separately,
+        // since an order may be an expression. While reordering, the sequence column orders the
+        // rows and the reader's sort is not applied, as in v5, and the wire's `sort` is null;
+        // unlike v5, the key tiebreaker still follows, so tied rows stay stable.
         $reordering = $this->isReordering($state);
 
         $sort = $reordering ? null : $this->resolveSort($state);
 
-        // Grouping's clause leads the order (ADR-0058 D3), so a reader's sort
-        // orders WITHIN each group rather than across the table, which is the only
-        // reading that keeps a group's rows contiguous. resolveGrouping() returns
-        // null while reordering, which is v5's own one-directional rule.
+        // Grouping leads, so the reader's sort orders within groups. No grouping while reordering,
+        // as in v5.
         $grouping = $this->resolveGrouping($state);
         $this->assertGroupsSummarizable();
 
-        // groupsOnly() (ADR-0098): one summary row per group across the whole
-        // filtered set, so there are no records to fetch, no page to cut and no
-        // sort to apply, which v5 ignores in this mode too. The footer keeps its
-        // total; a page row would have no page.
+        // One summary row per group across the filtered set: no records, page or sort, as v5
+        // ignores them too.
         if ($grouping !== null && $this->isGroupsOnly()) {
             return [
                 'rows' => [],
@@ -1683,25 +1249,14 @@ final class Table extends Component implements DefersLoading
             ];
         }
 
-        // The ordering step is SHARED with record-to-record navigation
-        // (ADR-0075), which resolves a neighbour out of the same ordered set the
-        // reader is looking at. Extracted rather than repeated so the two cannot
-        // disagree about what "next" means: render equals resolution, exactly as
-        // ADR-0022 D2 established it for search and filters.
+        // Shared with record navigation, so "next" means the order on screen.
         $query = $this->orderQuery($query, $state);
 
-        // Snapshot the sorted, unpaginated builder BEFORE paginating. Eloquent's
-        // paginate() calls forPage() on the same instance rather than a clone, so
-        // $query carries this page's limit and offset afterwards; summarizing it
-        // then would report the page window everywhere the total was asked for.
+        // Cloned before paginating: paginate() mutates the instance, which would summarize only
+        // this page.
         $summaryQuery = clone $query;
 
-        // ADR-0071 D2, `paginated(false)`. With pagination off there is no page
-        // to clamp and no paginator to read a total off, so the clamps are not
-        // reached at all rather than being reached and ignored. v5 branches in
-        // the same place and to the same shape: `$query->get()` instead of a
-        // paginator (`Concerns/HasRecords.php:171-176`, v5.7.6), which is why its
-        // view can derive `$hasPagination` from the record set's runtime TYPE.
+        // No pagination, no clamps: v5 likewise uses get() instead of a paginator.
         $pageName = $this->pageParameterName();
         $previousCursor = null;
         $nextCursor = null;
@@ -1710,10 +1265,8 @@ final class Table extends Component implements DefersLoading
             $pageOption = $this->resolvePageOption($state);
             $page = $this->resolvePage($state);
 
-            // `'all'` cannot become a row count until the FILTERED total is
-            // known, so the count runs first and is handed back to the paginator
-            // as `total:` rather than being computed twice (v5 does the same, for
-            // the same reason). Every other option skips the extra query.
+            // `'all'` needs the filtered total first, handed to the paginator as `total:` (as v5
+            // does).
             $total = $pageOption === self::ALL_PAGES
                 ? (clone $query)->toBase()->getCountForPagination()
                 : null;
@@ -1722,16 +1275,11 @@ final class Table extends Component implements DefersLoading
 
             $mode = $this->getPaginationMode();
 
-            // ADR-0100 D4. Neither mode counts, so the wire carries what v5's
-            // pager reads off each paginator (`onFirstPage()`, `hasMorePages()`,
-            // the two cursors) and no total or last page.
+            // Neither mode counts: the wire carries what v5's pager reads (first page, more pages,
+            // the cursors).
             if ($mode === PaginationMode::Cursor) {
-                // THE CLAMP (ADR-0100 D4). A Laravel cursor is unsigned base64
-                // JSON, so a reader can edit one by hand: an undecodable token
-                // already reads as no cursor, but one that decodes and names no
-                // order column throws from Cursor::parameter() as the query is
-                // built. It starts at the first page, as the page clamp floors a
-                // bad page number at 1, rather than answering with a 500.
+                // A hand-edited cursor that decodes but names no order column throws from
+                // Cursor::parameter(); it falls back to the first page rather than a 500.
                 try {
                     $paginator = (clone $query)->cursorPaginate($perPage, ['*'], $pageName, $this->resolveCursor($state));
                 } catch (UnexpectedValueException) {
@@ -1755,9 +1303,8 @@ final class Table extends Component implements DefersLoading
             } elseif ($mode === PaginationMode::Simple) {
                 $paginator = (clone $query)->simplePaginate($perPage, ['*'], $pageName, $page);
 
-                // Past the end there is no count to clamp to, and v5 leaves an
-                // empty page with no pager to leave it by; the first page is
-                // the one page known to exist, as the cursor clamp decides.
+                // Past the end there is no count to clamp to; the first page is the one known to
+                // exist.
                 if ($page > 1 && $paginator->isEmpty()) {
                     $paginator = (clone $query)->simplePaginate($perPage, ['*'], $pageName, 1);
                 }
@@ -1786,9 +1333,7 @@ final class Table extends Component implements DefersLoading
                 $hasPages = $paginator->hasPages();
                 $hasMorePages = $paginator->hasMorePages();
 
-                // The wire carries the selected OPTION, so `'all'` survives the round
-                // trip and the reader's control still shows what they chose. The
-                // renderer reads the row range off page/total when it is `'all'`.
+                // The selected option travels, so `'all'` survives the round trip.
                 $pagination = [
                     'page' => $currentPage,
                     'perPage' => $pageOption,
@@ -1797,9 +1342,7 @@ final class Table extends Component implements DefersLoading
                     'pageOptions' => $this->paginationPageOptions,
                 ];
 
-                // ADR-0071. Pager chrome, so it rides the pagination block rather
-                // than becoming a table-level prop of its own: everything the bar
-                // draws is described in one place.
+                // Pager chrome, so it rides the pagination block.
                 if ($this->hasExtremePaginationLinks()) {
                     $pagination['extremeLinks'] = true;
                 }
@@ -1815,18 +1358,12 @@ final class Table extends Component implements DefersLoading
 
         $rows = array_map($this->serializeModelRow(...), $items);
 
-        // D2, the across-pages verdict. v5 splits a group at the page boundary and
-        // re-emits its header with nothing marking it, because
-        // $previousRecordGroupTitle is re-initialized per page render
-        // (index.blade.php:2001, v5.7.6), so a continued group reads exactly like a
-        // new one. Oriel splits the same way and says so, which costs ONE extra
-        // single-row read of the row immediately before this page: the same shape
-        // v5 already pays for its own next-page summary peek.
+        // v5 splits a group at the page boundary with nothing marking the continuation; Oriel
+        // marks it, for one single-row read of the row before this page.
         $continues = false;
 
         if ($grouping !== null && ($currentPage > 1 || $previousCursor !== null)) {
-            // A cursor page has no offset, so it reads the row before it the way
-            // v5 reads the row after one: one row, off the page's own cursor.
+            // A cursor page reads the row before it off its own cursor.
             $previous = $previousCursor !== null
                 ? ((clone $summaryQuery)->cursorPaginate(1, ['*'], $pageName, $previousCursor)->items()[0] ?? null)
                 : (clone $summaryQuery)->skip(($currentPage - 1) * $perPage - 1)->first();
@@ -1838,21 +1375,18 @@ final class Table extends Component implements DefersLoading
 
         $groups = $this->groupDescriptors($items, $grouping, $continues);
 
-        // The one grouped read both per-group consumers share (ADR-0097 D3,
-        // ADR-0098), run once when either needs it.
+        // One grouped read, shared by both per-group consumers.
         $keyedGroups = $grouping !== null && $groups !== [] && ($this->hasSummarizedColumn() || $this->selectsGroupsAcrossPages())
             ? $this->keyedGroups($summaryQuery, $grouping)
             : null;
 
-        // ADR-0097 D3. The trailing run keeps its summary only if its group ends
-        // on this page, v5's rule, which costs one single-row read of the row
-        // after it, and only when there is a next page to read.
+        // The trailing run keeps its summary only if its group ends on this page (v5's rule), for
+        // one read of the next row.
         if ($grouping !== null && $keyedGroups !== null && $this->hasSummarizedColumn()) {
             $lastEndsHere = true;
 
             if ($hasMorePages) {
-                // v5's own peek at the next page's first row, by cursor where
-                // there is one (`Concerns/CanSummarizeRecords.php:46-58`, v5.8.4).
+                // v5's peek at the next page's first row, by cursor where there is one.
                 $next = $nextCursor !== null
                     ? ((clone $summaryQuery)->cursorPaginate(1, ['*'], $pageName, $nextCursor)->items()[0] ?? null)
                     : (clone $summaryQuery)->skip($currentPage * $perPage)->first();
@@ -1863,8 +1397,8 @@ final class Table extends Component implements DefersLoading
             $groups = $this->queryGroupSummaries($groups, $summaryQuery, $grouping, $lastEndsHere, $keyedGroups);
         }
 
-        // ADR-0098 D1/D3: the group checkbox covers its whole group across every
-        // page, as v5's does unless selectCurrentPageOnly().
+        // The group checkbox covers the whole group across pages, as in v5 unless
+        // selectCurrentPageOnly().
         if ($grouping !== null && $keyedGroups !== null && $this->selectsGroupsAcrossPages()) {
             $groups = $this->withGroupSelectionKeys($groups, $summaryQuery, $grouping, $keyedGroups);
         }
@@ -1878,9 +1412,8 @@ final class Table extends Component implements DefersLoading
             'search' => $search,
             'columnSearches' => $columnSearches,
             'filters' => $filters,
-            // $query already carries the search, the filters, and the sort, so
-            // both summary rows inherit the ADR-0034 S1 invariant structurally:
-            // they aggregate the very builder these rows were paginated out of.
+            // $query carries the search, filters and sort, so the summaries aggregate exactly
+            // these rows.
             'summaries' => $this->hasSummarizedColumn()
                 ? $this->querySummaryRows($summaryQuery, $currentPage, $perPage, $hasPages)
                 : [],
@@ -1888,20 +1421,16 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * What a withheld table still reports (ADR-0099 member 5): the reader's
-     * sort, search, filters, column searches and grouping, so the chrome paints
-     * the state the records will arrive in, and none of the records, pages,
-     * group runs or summaries. The state resolvers are the ones serializeQuery()
-     * uses; the builder is never touched, so none of the author's search or
-     * filter closures run.
+     * A withheld table reports the reader's sort, search, filters, column searches and grouping
+     * (so the chrome paints the arriving state) and no records. The builder is never touched, so
+     * no author closure runs.
      *
      * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, group: array<string, mixed>|null, groups: list<array<string, mixed>>, pagination: array<string, mixed>|null, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
      */
     private function serializeWithheldQuery(Request $request): array
     {
-        // A records() closure is withheld the same way (ADR-0100 D3): its state
-        // resolves here and the closure itself runs on the follow-up. Its paths
-        // are the closure's to resolve, so there is no model to check them on.
+        // A records() closure is withheld the same way; its paths are its own, so there is no
+        // model to check.
         if ($this->dataSource === null) {
             $this->assertPathColumnsAreQueryable();
         }
@@ -1934,17 +1463,10 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * A records() closure's page (ADR-0100 D3). The state is the query path's,
-     * resolved by the same resolvers and clamped by the same bounds, and the
-     * closure applies it, so ADR-0038 O1 holds in its amended form: the table
-     * owns the state, and a source the table cannot hold applies it.
-     *
-     * WHAT THE CLOSURE RETURNS DECIDES THE PAGER, as it does in v5 (whose view
-     * reads the record set's runtime type): a LengthAwarePaginator draws the
-     * numbered pager, a simple Paginator draws Previous and Next, a
-     * CursorPaginator draws the cursor pager, and plain rows are one page, as a
-     * records() array is. Summaries and groups never reach here: the build
-     * refused them before the closure ran.
+     * A records() closure's page: the state is resolved and bounded as on the query path, and the
+     * closure applies it. What it returns picks the pager, as in v5: LengthAwarePaginator
+     * numbered, Paginator previous/next, CursorPaginator cursor, plain rows one page. Summaries
+     * and groups were refused at build.
      *
      * @return array{rows: list<array<string, mixed>>, sort: array{column: string, direction: string}|null, group: array<string, mixed>|null, groups: list<array<string, mixed>>, pagination: array<string, mixed>|null, search: string|null, columnSearches: array<string, string>, filters: array<string, mixed>, summaries: list<array{heading: string, values: array<string, mixed>}>}
      */
@@ -1975,31 +1497,17 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * Resolves the reader's state and runs the closure with it, under v5's
-     * eight names (`tables/src/Concerns/HasRecords.php:102-111`, v5.8.4). Shared
-     * by the render and by selection, so the page a selection resolves against
-     * is the page the reader saw.
-     *
-     * Three things differ from v5, each recorded in ADR-0100's build record.
-     * `sortColumn` and `sortDirection` carry the RESOLVED sort, a declared
-     * default included, because the header draws the declared primary as the
-     * active column (ADR-0038 O2) and the rows must agree with it; v5 hands its
-     * closure null until the reader clicks. `filters` carries the applied
-     * filters only, each in the field-keyed shape its URL carries (`isActive`,
-     * `value`, `values`, or a schema filter's own field names), where v5 hands
-     * over every declared filter's form state. And `page` is the opaque cursor
-     * on a table declaring paginationMode(Cursor), which is how the table knows
-     * to read its page key as a token rather than floor it as a number.
+     * Runs the closure with the resolved state under v5's eight names, shared by the render and by
+     * selection. Divergences: the sort is the resolved one (a declared default included), since
+     * the header shows it active; `filters` holds only applied filters in their field-keyed URL
+     * shape; `page` is the opaque cursor under paginationMode(Cursor).
      *
      * @return ResolvedDataSource
      */
     private function resolveDataSource(Request $request): array
     {
-        // Once per request, however many resolvers a handler calls: a bulk handler
-        // that resolves its selection and then reconciles it would otherwise ask
-        // a remote source for the same page twice, where v5 caches the page it
-        // fetched. Keyed by the REQUEST rather than held on the table, because a
-        // table built once can outlive the request it answered (ADR-0101 F1).
+        // Once per request, keyed by the request (a table can outlive it), so a handler resolving
+        // and then reconciling asks a remote source once.
         $this->resolvedDataSources ??= new WeakMap;
 
         return $this->resolvedDataSources[$request] ??= $this->runDataSource($request);
@@ -2043,13 +1551,8 @@ final class Table extends Component implements DefersLoading
         if ($mode === PaginationMode::Cursor) {
             $cursor = $this->resolveCursor($state);
 
-            // The cursor clamp the query path applies (ADR-0100 D4): a hand-edited
-            // token that decodes and names no order column throws from Laravel's
-            // Cursor::parameter(), and the first page is the answer to it.
-            // Only Laravel's own cursor failure is caught: an UnexpectedValueException
-            // the closure raises for a reason of its own (an API answering with a
-            // payload it did not expect) reaches the reader as the error it is,
-            // rather than as a silent first page (found by the refuter).
+            // Only Laravel's own cursor failure falls back to the first page; an
+            // UnexpectedValueException the closure raises reaches the reader as the error it is.
             try {
                 $result = $this->dataSourceResult($run($cursor), $mode);
             } catch (UnexpectedValueException $exception) {
@@ -2063,9 +1566,7 @@ final class Table extends Component implements DefersLoading
             $page = $this->resolvePage($state);
             $result = $this->dataSourceResult($run($page), $mode);
 
-            // The upper page clamp (ADR-0011 D3), one extra call and only for an
-            // address past the end: the last page for a counted pager, the first
-            // for a simple one, which has no count to clamp to.
+            // Past the end: the last page for a counted pager, the first for a simple one.
             if ($result instanceof LengthAwarePaginator && $page > $result->lastPage()) {
                 $result = $this->dataSourceResult($run($result->lastPage()), $mode);
             } elseif ($result instanceof Paginator && ! $result instanceof LengthAwarePaginator && $page > 1 && $result->isEmpty()) {
@@ -2084,10 +1585,9 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * Holds what the closure returned to what the table can draw, and refuses a
-     * pager the reader could not use: a page on a table that draws no pager, a
-     * cursor page the table read as a number, a mode the closure did not answer
-     * in, and extreme links beside a pager with no last page.
+     * Refuses a pager the reader could not use: a page on a table without a pager, a cursor page
+     * read as a number, a mode the closure did not answer in, or extreme links without a last
+     * page.
      *
      * @return LengthAwarePaginator<array-key, mixed>|Paginator<array-key, mixed>|CursorPaginator<array-key, mixed>|Collection<array-key, mixed>
      */
@@ -2123,11 +1623,8 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The rows of a closure's result, keyed as v5 keys them: a row's own `_key`
-     * where it carries one, otherwise its key in what the closure returned, so a
-     * `forPage()` slice keeps its place across pages (v5's `mapWithKeys` over
-     * `ArrayRecord::getKeyName()`, `tables/src/Concerns/HasRecords.php:124-135`;
-     * v5's reserved name is `__key`, Oriel's has always been `_key`).
+     * Keyed as v5 keys them: a row's own `_key`, else its key in the result, so a forPage() slice
+     * keeps its place (v5's reserved name is `__key`).
      *
      * @param  LengthAwarePaginator<array-key, mixed>|Paginator<array-key, mixed>|CursorPaginator<array-key, mixed>|Collection<array-key, mixed>  $result
      * @return array<array-key, array<string, mixed>|Model>
@@ -2151,13 +1648,8 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * Rows keyed by their row key, the way v5 re-keys them (`mapWithKeys`,
-     * `tables/src/Concerns/HasRecords.php:124-135`): a row's own scalar `_key`,
-     * otherwise its key in what the closure returned, and a later row sharing a
-     * key replaces the earlier one. ONE rule for the render and for selection,
-     * so a key a reader ticked is the key a handler resolves (the refuter found
-     * the two disagreeing over a non-scalar `_key`, and duplicates drawn twice
-     * under one key).
+     * A row's own scalar `_key`, else its key in the result; a later duplicate replaces an earlier
+     * one. One rule for the render and for selection.
      *
      * @param  array<array-key, array<string, mixed>|Model>  $items
      * @return array<string, array<string, mixed>|Model>
@@ -2195,19 +1687,15 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The pagination block for what the closure returned, in the three shapes
-     * the query path already emits, so the renderer draws a closure's pager
-     * with no new vocabulary.
+     * In the three shapes the query path emits.
      *
      * @param  LengthAwarePaginator<array-key, mixed>|Paginator<array-key, mixed>|CursorPaginator<array-key, mixed>|Collection<array-key, mixed>  $result
      * @return array<string, mixed>|null
      */
     private function dataSourcePagination(LengthAwarePaginator|Paginator|CursorPaginator|Collection $result, int|string|null $pageOption): ?array
     {
-        // Plain rows are every row there is, and v5 draws a pager only for a
-        // paginator (`tables/resources/views/index.blade.php:153`). A block here
-        // would paint "Showing 1 to 5 of 12" above twelve rows, beside a
-        // page-size select that changes nothing (found by the refuter).
+        // Plain rows are every row, and v5 draws a pager only for a paginator; a block here would
+        // paint "Showing 1 to 5 of 12" above twelve rows.
         if ($pageOption === null || $result instanceof Collection) {
             return null;
         }
@@ -2256,9 +1744,8 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * A table draws its actions in its props rather than as children, so the
-     * page's search for a reactive modal action (ADR-0102) is handed them here:
-     * the row, toolbar, header and empty-state actions.
+     * Actions live in props rather than children, so the page's reactive-action search is handed
+     * them here.
      *
      * @return list<Component>
      */
@@ -2268,8 +1755,7 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * Every Select inside the table's action schemas (record and toolbar
-     * alike, groups included), the surface the ADR-0031 async plumbing walks.
+     * Record and toolbar alike, groups included.
      *
      * @return list<Select>
      */
@@ -2279,10 +1765,7 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * Injects the resource options route URL (ADR-0031 D2) into every
-     * async-search select in an action schema that carries no explicit
-     * optionsUrl. Resource::getTable() calls this; an app wiring its own
-     * route uses optionsUrl() directly.
+     * For async-search selects without an explicit optionsUrl. Resource::getTable() calls this.
      *
      * @param  callable(string): string  $urlFor
      */
@@ -2290,11 +1773,7 @@ final class Table extends Component implements DefersLoading
     {
         $this->injectAsyncOptionUrls($this->actionSchemaSelects(), $urlFor);
 
-        // The filters too, since ADR-0061 V5. A lazy relationship filter needs an
-        // endpoint the way a lazy select does, and a filter's optionsUrl used to
-        // be author-supplied only — so without this the breaking lazy default
-        // would refuse every relationship()->searchable() filter on a resource
-        // with no fix the author could reach for.
+        // A lazy relationship filter needs an endpoint as a lazy select does.
         foreach ($this->filters as $filter) {
             if ($filter instanceof SelectFilter && $filter->hasAsyncSearch()) {
                 $filter->injectOptionsUrl($urlFor($filter->name()));
@@ -2305,10 +1784,8 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The async-search FILTER the resource options route was asked for
-     * (ADR-0061 V5), or null so the route falls through to the selects and then
-     * 404s. A filter resolves its own relationship against the table's query
-     * model, exactly as the field does.
+     * Null falls through to the selects, then 404s. The filter resolves its relationship against
+     * the table's model.
      */
     public function findAsyncFilter(string $name): ?SelectFilter
     {
@@ -2321,11 +1798,7 @@ final class Table extends Component implements DefersLoading
         return null;
     }
 
-    /**
-     * The async-search select the resource options route was asked for
-     * (ADR-0031 D2), or null so the route 404s. Hands the table's query model
-     * to the field first, since the built-in relationship search needs it.
-     */
+    /** Null makes the route 404. The field receives the table's model first. */
     public function findAsyncSelect(string $name): ?Select
     {
         if ($this->query !== null) {
@@ -2337,24 +1810,11 @@ final class Table extends Component implements DefersLoading
         return $this->asyncSelectNamed($this->actionSchemaSelects(), $name);
     }
 
-    // ---------------------------------------------------------------------
-    // The ADR-0011 D3 page and page-size clamps. ADR-0016 keeps the security
-    // boundary on the spine, naming these among the three protections that must
-    // not move into a trait; they had drifted into CanPaginateRecords, whose own
-    // request-to-query step never calls them. `serializeQuery()` does, and it is
-    // here (moved back 2026-08-18).
-    // ---------------------------------------------------------------------
+    // The page and page-size clamps: part of the security boundary, so they stay on the spine.
 
     /**
-     * The requested page number, floored at 1 and capped at a billion (ADR-0011
-     * D3 bounds the real upper end against the paginator's own last page).
-     *
-     * THE CAP IS A GUARD, not a bound. A page past `PHP_INT_MAX` saturates the
-     * cast, and the offset a paginator computes from it overflows into a float,
-     * which answered an address-bar edit with a 500 on every paginated table
-     * (found by the ADR-0102 refuter, and older than that record). A billion
-     * pages times the largest page size anyone offers stays an integer, and the
-     * last-page clamp then brings it down to a page that exists.
+     * Floored at 1 and capped at a billion. The cap is a guard: a page past PHP_INT_MAX overflows
+     * the paginator's offset into a float and 500s; the last-page clamp then brings it down.
      *
      * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
      */
@@ -2366,11 +1826,8 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The matching count a mode that skips the count still owes a selectable
-     * table, because "select all matching" is sized by it. v5 runs the same
-     * count in the same case (`Concerns/HasBulkActions.php:226-230`, v5.8.4),
-     * and nowhere else, so a table with no selection still skips it. There is
-     * no last page beside it, which is how the pager knows it is not counted.
+     * A count-skipping mode still counts for a selectable table, since select-all-matching is
+     * sized by it, as v5 does.
      *
      * @param  Builder<covariant Model>  $query
      */
@@ -2384,13 +1841,9 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The requested cursor, the opaque string on this table's page key
-     * (ADR-0100 D4). Always a string, for two measured reasons. A null hands
-     * resolution to Laravel's request resolver, which looks the cursor name up
-     * as a literal key, so a namespaced table's `tasks[page]` is never found and
-     * that table could not leave its first page. And the clamp's fallback must
-     * not let the resolver read the same bad token back and throw again. An
-     * empty string decodes to no cursor, which is the first page.
+     * Always a string: a null lets Laravel's resolver look up the cursor as a literal key (never
+     * finding `tasks[page]`), and the clamp must not re-read the bad token. An empty string is the
+     * first page.
      *
      * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
      */
@@ -2402,11 +1855,8 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The selected page OPTION, taken from the request only when it is one of
-     * the declared options, and clamped to the default otherwise (ADR-0011 D3).
-     *
-     * Returns the option rather than a row count, because `'all'` cannot become
-     * a count until the filtered total is known, which is one query later.
+     * A declared option, else the default. The option rather than a row count, since `'all'` needs
+     * the filtered total.
      *
      * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
      * @return int|'all'
@@ -2427,13 +1877,8 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * The row count one page holds, which is what the paginator needs.
-     *
-     * FLOORED AT 1, and that is not defensive tidiness. `'all'` resolves to the
-     * filtered total, an empty table's total is zero, and Laravel's
-     * `LengthAwarePaginator::lastPage()` divides by the page size — so a zero
-     * would throw `DivisionByZeroError` on an empty table the moment a reader
-     * chose "All". v5 has the same shape and no floor.
+     * Floored at 1: `'all'` on an empty table is zero, and lastPage() would divide by it (v5 has
+     * no floor).
      */
     private function pageSizeFor(int|string $option, int $total): int
     {

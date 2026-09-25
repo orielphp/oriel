@@ -8,17 +8,11 @@ use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
- * A row of children side by side (ADR-0034 L1), mirroring the verified Filament
- * v5 `Columns\Layout\Split::make($schema)->from($breakpoint)`.
- *
- * The row stacks below the named breakpoint and sits side by side from it,
- * which is v5's semantics for the same method and exactly the semantics the
- * ADR-0032 Flex node already carries. That is not a coincidence and it is not a
- * second mechanism: `from()` rides the SAME bounded ADR-0028 breakpoint
- * vocabulary and resolves through the SAME literal Tailwind class table in the
- * renderer's dist. v5 accepts any unvalidated string here and interpolates it
- * straight into a class name; Oriel bounds it, because a value with no table
- * row has no class to become and would silently render nothing.
+ * A row of children side by side, v5's `Columns\Layout\Split::make($schema)->from($breakpoint)`.
+ * The row stacks below the named breakpoint and sits side by side from it, the semantics the Flex
+ * node carries, through the same bounded breakpoint vocabulary and the same literal Tailwind class
+ * table. v5 interpolates any string into a class name; Oriel bounds it, because a value with no
+ * table row has no class to become and would silently render nothing.
  */
 final class Split extends Component
 {
@@ -37,9 +31,8 @@ final class Split extends Component
     }
 
     /**
-     * The breakpoint the row becomes horizontal at, stacking below it. Omitted
-     * from the wire when it means "horizontal everywhere", which is both the
-     * unset default and what the "default" breakpoint spells.
+     * The breakpoint the row becomes horizontal at, stacking below it. Omitted when it means
+     * horizontal everywhere, both the unset default and what "default" spells.
      */
     public function from(string $breakpoint): self
     {

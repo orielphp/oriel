@@ -9,11 +9,10 @@ use Oriel\Oriel\Resources\Resource;
 use RuntimeException;
 
 /**
- * ADR-0029: the generic shipped page classes resolve which resource they act
- * for from the "resource" route default Resource::routes() stamps on every
- * route. The request is a parameter rather than the Page::request() accessor
- * because the mutation handlers (store/update/destroy) are invoked as plain
- * controller methods, not through Page::__invoke.
+ * The generic page classes resolve their resource from the "resource" route default
+ * Resource::routes() stamps on every route. The request is a parameter rather than Page::request()
+ * because the mutation handlers (store, update, destroy) are invoked as plain controller methods,
+ * not through Page::__invoke.
  */
 trait InteractsWithResource
 {

@@ -3,14 +3,10 @@
 declare(strict_types=1);
 
 /*
- * Refuse to run the toolchain under a PHP older than the package's own floor.
- *
- * A tool that cannot parse a file is not checking it. Pint reports a per-file
- * parse error and moves on, so running it under PHP 8.3 leaves every file that
- * uses an 8.4 construct (property hooks, asymmetric visibility, new without
- * parentheses) unformatted and unchecked while the run still looks like a
- * routine failure rather than a coverage hole. This guard turns that silent
- * hole into a refusal with the fix in it.
+ * Refuse to run the toolchain under a PHP older than the package's floor. A tool that cannot parse
+ * a file is not checking it: Pint reports a per-file parse error and moves on, so under PHP 8.3
+ * every file using an 8.4 construct (property hooks, asymmetric visibility, new without
+ * parentheses) goes unchecked while the run looks like a routine failure.
  */
 
 const REQUIRED_PHP_VERSION_ID = 80500;

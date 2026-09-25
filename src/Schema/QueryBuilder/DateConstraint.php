@@ -12,53 +12,33 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
 /**
- * A date column and the comparisons v5 offers (ADR-0054 D1), in v5's
- * registration order: is after, is before, is date, is month, is year
- * (`Constraints/DateConstraint.php:34-49`, v5.7.6), with v5's relative-date
- * mode and `time()` now shipped alongside the absolute form this family
- * started with.
+ * A date column and v5's comparisons in v5's registration order (is after, is before, is date, is
+ * month, is year), with v5's relative-date mode and `time()`.
  *
- * v5 spells the relative mode as ONE Select('mode') inside `IsAfterOperator` /
- * `IsBeforeOperator` — absolute or relative — whose value HIDES its sibling
- * settings: `date` while relative, `preset` unless relative, and the fused
- * tense/value/unit group unless the preset is `custom`
- * (`DateConstraint/Operators/IsAfterOperator.php:75-134`, v5.7.6). That does
- * not fit here. ADR-0054 D2's boundary accepts EXACTLY an operator's declared
- * settings, no more and no fewer (`RuleTree::parseSettings()`'s docblock), so
- * a settings list that changes with another setting's value would make
- * "exactly" conditional on a value — the one thing the whole-tree refusal
- * depends on not being (the same reason Aggregate's blank mode was refused
- * rather than ported, see Aggregate's own docblock).
+ * v5 spells the relative mode as one Select('mode') inside `IsAfterOperator` and
+ * `IsBeforeOperator` whose value hides sibling settings: `date` while relative, `preset` unless
+ * relative, and the fused tense, value and unit group unless the preset is `custom`. That cannot
+ * fit here: the boundary accepts exactly an operator's declared settings, so a settings list that
+ * changes with another setting's value would make "exactly" conditional.
  *
- * So the mode is split into OPERATORS instead, three per direction, each with
- * a FIXED settings list:
+ * So the mode is split into operators, three per direction, each with a fixed settings list.
+ * `isAfter` and `isBefore` are the absolute mode, one `date` setting. `isAfterRelative` and
+ * `isBeforeRelative` are the relative mode with a named preset, one `preset` setting.
+ * `isAfterOffset` and `isBeforeOffset` are the relative mode with `custom`, the tense, value and
+ * unit group always visible; `value` reuses SettingKind::Count (see offset()).
  *
- *  - `isAfter` / `isBefore` — v5's absolute mode, one `date` setting.
- *  - `isAfterRelative` / `isBeforeRelative` — v5's relative mode with a NAMED
- *    preset, one `preset` setting over `DatePreset`'s vocabulary.
- *  - `isAfterOffset` / `isBeforeOffset` — v5's relative mode with `custom`
- *    selected, i.e. the fused tense/value/unit group, ALWAYS all three
- *    visible rather than fused-and-hidden. `value` reuses SettingKind::Count
- *    rather than growing a fourth numeric kind (see offset()'s docblock).
- *
- * `isDate`, `isMonth` and `isYear` are UNCHANGED. Verified by reading
- * `IsDateOperator.php`, `IsMonthOperator.php` and `IsYearOperator.php`
- * (v5.7.6) whole: none references `mode`, `preset`, or `hasTime()` anywhere,
- * so v5 gives this trio no relative reading and `time()` has no effect on
- * them either. `isDate`'s equality compiles to `whereDate` unconditionally in
- * both v5 and here, whether or not the constraint carries time.
+ * `isDate`, `isMonth` and `isYear` have no relative reading in v5 and ignore `time()`; `isDate`
+ * compiles to `whereDate` either way.
  */
 final class DateConstraint extends Constraint
 {
     private bool $hasTime = false;
 
     /**
-     * v5's `time()` (`Constraints/DateConstraint.php:22-27`, v5.7.6): the
-     * absolute setting's control becomes a datetime picker, `isAfter` /
-     * `isBefore` compile to `where` instead of `whereDate`, and the relative
-     * family's preset/unit vocabularies gain their time-only members. Plain
-     * bool rather than v5's `bool|Closure`, matching how `nullable()` and
-     * `NumberConstraint::integer()` already declare this package's flags.
+     * v5's `time()`: the absolute setting's control becomes a datetime picker, `isAfter` and
+     * `isBefore` compile to `where` instead of `whereDate`, and the relative presets and units
+     * gain their time-only members. A plain bool rather than v5's `bool|Closure`, as `nullable()`
+     * and `NumberConstraint::integer()` are.
      */
     public function time(bool $condition = true): static
     {
@@ -88,13 +68,10 @@ final class DateConstraint extends Constraint
     }
 
     /**
-     * v5's absolute mode (`IsAfterOperator.php:90-94`, v5.7.6): one `date`
-     * setting, a datetime picker instead of a date picker once `time()` is
-     * on, compiling to `where` instead of `whereDate` (`apply()` lines
-     * 213-217). An instance method, not a static one, because both the
-     * setting's KIND and the compiled comparison depend on hasTime(), which
-     * an author may call after construction — the same reason
-     * `NumberConstraint::compare()` is an instance method.
+     * v5's absolute mode: one `date` setting, a datetime picker once `time()` is on, compiling to
+     * `where` instead of `whereDate`. An instance method because the setting's kind and the
+     * comparison depend on hasTime(), which may be called after construction, as for
+     * `NumberConstraint::compare()`.
      */
     private function absolute(string $name, string $labelKey, string $inverseLabelKey, string $direct, string $inverted): Operator
     {
@@ -125,13 +102,10 @@ final class DateConstraint extends Constraint
     }
 
     /**
-     * v5's relative mode with a NAMED preset selected (`getFormSchema()` lines
-     * 95-102, v5.7.6): one `preset` setting over `DatePreset::vocabulary()`.
-     * Whether the compiled comparison is `where` or `whereDate` reproduces
-     * `apply()`'s own condition (lines 196-204) exactly: hasTime() AND the
-     * preset's OWN isTimeBased(), not hasTime() alone — `past_month` on a
-     * datetime column still compares by calendar day, because "the past
-     * month" names a day, not a moment.
+     * v5's relative mode with a named preset: one `preset` setting over
+     * `DatePreset::vocabulary()`. The comparison is `where` only when hasTime() and the preset's
+     * own isTimeBased() both hold, as in v5: `past_month` on a datetime column still compares by
+     * calendar day, because the past month names a day, not a moment.
      */
     private function relative(string $name, string $labelKey, string $inverseLabelKey, string $direct, string $inverted): Operator
     {
@@ -161,20 +135,15 @@ final class DateConstraint extends Constraint
     }
 
     /**
-     * v5's relative mode with `custom` selected, the fused tense/value/unit
-     * group (`getFormSchema()` lines 103-132, v5.7.6), shipped as its own
-     * operator with all three settings ALWAYS visible rather than fused and
-     * conditionally hidden — see the class docblock for why.
+     * v5's relative mode with `custom`, the tense, value and unit group, as its own operator with
+     * all three settings always visible (see the class docblock).
      *
-     * `value` reuses SettingKind::Count instead of a fourth numeric kind: v5
-     * declares the identical bound on it, `numeric()->minValue(1)`
-     * (`IsAfterOperator.php:114-118`, v5.7.6), and never enforces it at
-     * compile time either, which is the exact shape Count already exists to
-     * close (see SettingKind::Count's own docblock).
+     * `value` reuses SettingKind::Count rather than a fourth numeric kind: v5 declares the same
+     * bound, `numeric()->minValue(1)`, and never enforces it at compile time, which Count exists
+     * to close.
      *
-     * Whether the comparison is `where` or `whereDate` reproduces `apply()`'s
-     * condition for the `custom` branch: hasTime() AND the chosen UNIT's own
-     * isTimeUnit(), the unit-based twin of relative()'s preset-based check.
+     * The comparison is `where` only when hasTime() and the chosen unit's isTimeUnit() both hold,
+     * the unit-based twin of relative()'s preset check.
      */
     private function offset(string $name, string $labelKey, string $inverseLabelKey, string $direct, string $inverted): Operator
     {
@@ -208,10 +177,8 @@ final class DateConstraint extends Constraint
     }
 
     /**
-     * v5's equality comparison (`IsDateOperator.php`, v5.7.6): unaffected by
-     * `time()`, unlike its `isAfter` / `isBefore` siblings — see the class
-     * docblock. Static, unlike absolute()/relative()/offset(), because
-     * nothing here depends on hasTime().
+     * v5's equality comparison, unaffected by `time()` unlike `isAfter` and `isBefore`. Static
+     * because nothing here depends on hasTime().
      */
     private static function onIsDate(): Operator
     {
@@ -266,7 +233,7 @@ final class DateConstraint extends Constraint
     }
 
     /**
-     * The month names in the active locale, which is what v5 does with
+     * The month names in the active locale, as v5 does with
      * `now()->setMonth($month)->getTranslatedMonthName()`.
      *
      * @return array<int, string>
@@ -291,8 +258,7 @@ final class DateConstraint extends Constraint
     }
 
     /**
-     * v5's own inline filter (`IsAfterOperator.php:121-126`, v5.7.6): every
-     * unit unless it is a time unit and the constraint carries no time.
+     * v5's inline filter: every unit unless it is a time unit and the constraint carries no time.
      *
      * @return array<string, string>
      */
@@ -309,10 +275,6 @@ final class DateConstraint extends Constraint
      */
     private static function tenseOptions(): array
     {
-        // Routed through chrome() since 2026-09-08. The note this replaces
-        // recorded the static context as the third root cause of a direct
-        // call, beside the missing seam and the missing replacement parameter;
-        // chrome() is now static, so the cause is gone rather than tolerated.
         return [
             'past' => self::chrome('query-builder.date.tenses.past'),
             'future' => self::chrome('query-builder.date.tenses.future'),

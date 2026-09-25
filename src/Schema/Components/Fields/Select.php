@@ -18,17 +18,10 @@ use Oriel\Oriel\Schema\Support\OptionList;
 use Oriel\Oriel\Schema\Support\OptionSearch;
 
 /**
- * A choice field (ADR-0006, broadened by ADR-0031). Options serialize as an
- * ordered array of {value, label} objects so option order and value types
- * survive the wire, and the initial selection reuses the shared `default`
- * prop. multiple() switches to array state (ADR-0027 compound contract),
- * searchable() to a combobox presentation, optionsUrl() adds the async
- * options contract (a read-only GET returning pairs, ADR-0018 D3
- * containment), and relationship() preloads options from an Eloquent
- * relation resolved through the schema's model context (Form::model() or
- * the owning table's query model). The current value's pair is guaranteed
- * present at serialization through the selectedOptions prop (ADR-0031 D5),
- * so a prefilled form renders its label with zero fetches.
+ * Options travel as an ordered list of {value, label} so order and value types survive. multiple()
+ * switches to array state, searchable() to a combobox, optionsUrl() adds async options, and
+ * relationship() loads options from an Eloquent relation through the schema's model context. The
+ * current value's pair always rides selectedOptions, so a prefilled form labels it with no fetch.
  */
 final class Select extends Field
 {
@@ -38,21 +31,12 @@ final class Select extends Field
         optionValuesForValidation as protected closedOptionValuesForValidation;
     }
 
-    /**
-     * The two option-form slots (ADR-0053 D2b). Kebab-case because the protocol
-     * requires it of every slot name, and symmetric because the alternative was one
-     * form in `children` and the other in a slot.
-     */
+    /** Kebab-case, as the protocol requires of slot names. */
     public const string CREATE_OPTION_SLOT = 'create-option';
 
     public const string EDIT_OPTION_SLOT = 'edit-option';
 
-    /**
-     * The placeholder an editOptionUrl() carries, substituted client side with the
-     * selected value. Deliberately the SAME token a row action's url uses
-     * (ADR-0012 D4), because it means the same thing: the key of the one record
-     * this url addresses.
-     */
+    /** The same token a row action's url uses: the key of the one record the url addresses. */
     public const string OPTION_KEY_PLACEHOLDER = '{key}';
 
     private ?string $relationshipName = null;
@@ -70,20 +54,15 @@ final class Select extends Field
     private int|Closure $optionsLimit = 50;
 
     /**
-     * The declared server-side search columns (ADR-0061 V2). Null is "the
-     * author never said", which the accessor answers with the relationship's
-     * title attribute; an empty array cannot arise, because the setter only
-     * writes this from a non-empty array literal it also validates.
+     * Null means undeclared (the accessor falls back to the title attribute); never empty.
      *
      * @var list<string>|null
      */
     private ?array $searchColumns = null;
 
     /**
-     * Tri-state on purpose (ADR-0061 D1). Null is "the author never said", which
-     * is not the same fact as `preload(false)`: the first takes v5's default and
-     * the second is an explicit request the guards can refuse where v5 would
-     * accept it and do nothing.
+     * Null means undeclared (v5's default), which differs from an explicit `preload(false)` the
+     * guards can refuse.
      */
     private bool|Closure|null $preloaded = null;
 
@@ -104,31 +83,16 @@ final class Select extends Field
     private string|Closure|null $editOptionModalHeading = null;
 
     /**
-     * The option modal's submit label and width (ADR-0061 V3).
-     *
-     * ORIEL-ONLY EXTENSIONS RATHER THAN PORTS, on the maintainer's election, and
-     * the reason is worth keeping beside them: v5 has NO
-     * `createOptionModalSubmitActionLabel()` and NO `createOptionModalWidth()` —
-     * verified three times now, most recently at v5.7.6, against
-     * `createOptionModalHeading` as a working positive control. Both are generic
-     * `Action` chrome in v5 (`CanOpenModal.php:266` and `:336`), reachable only
-     * through `createOptionAction(fn (Action))`, the closure-over-a-live-Action
-     * seam ADR-0046 refused and ADR-0053 refused again.
-     *
-     * ONE PAIR SERVES BOTH MODALS, which is the ADR-0053 amendment this carries:
-     * the create and edit modals render through one path, so a lever on one and
-     * not its twin would be a fork inside a shared seam. v5's own symmetry agrees
-     * on the part it has — `createOptionModalHeading()` and
-     * `editOptionModalHeading()` both exist (`Select.php:309` and `:316`).
+     * Oriel-only: v5 reaches these only through createOptionAction(fn (Action)), a closure over a
+     * live Action that does not port. One pair serves both option modals, which share one render
+     * path.
      */
     private string|Closure|null $optionModalSubmitActionLabel = null;
 
     private ?Width $optionModalWidth = null;
 
     /**
-     * The two option-form slots, held here as well as on the node so each guard can
-     * ask whether ITS form was declared: the base class flattens every slot
-     * together, which cannot tell a create form from an edit one.
+     * Kept separately so each guard can tell which form was declared.
      *
      * @var list<Component>
      */
@@ -141,10 +105,7 @@ final class Select extends Field
     private ?string $modelClass = null;
 
     /**
-     * The initial selection. For a single select it matches one option's
-     * value; under multiple() it is a list of option values (ADR-0027 array
-     * state, an empty list omitted per canonical form). An unset default
-     * means no initial selection, so the placeholder shows.
+     * One option value, or a list under multiple() (an empty list is omitted).
      *
      * @param  string|int|float|array<array-key, mixed>|Closure  $default
      */
@@ -158,10 +119,8 @@ final class Select extends Field
     }
 
     /**
-     * ADR-0029 fill: a scalar fills a single select as-is; a list fills a
-     * multiple() select. A shape that does not fit the field's mode is caught
-     * loudly at serialization, not here, because multiple() may still be a
-     * closure at fill time.
+     * A scalar fills a single select, a list a multiple(); a mismatch is caught at serialization,
+     * since multiple() may still be a closure here.
      */
     protected function fillDefault(mixed $value): void
     {
@@ -175,10 +134,8 @@ final class Select extends Field
     }
 
     /**
-     * Switches the field to array state (ADR-0031 D4): the wire value becomes
-     * a list of option values, the renderer seeds [] and renders chips through
-     * the combobox composition. A multi-select is searchable by construction,
-     * mirroring Filament v5's isSearchable() ?? isMultiple().
+     * Array state rendered as chips. Searchable by construction, as v5's isSearchable() ??
+     * isMultiple().
      */
     public function multiple(bool|Closure $condition = true): static
     {
@@ -186,16 +143,9 @@ final class Select extends Field
     }
 
     /**
-     * Swaps the presentation from the listbox to a combobox with a filter
-     * input (ADR-0031 D5). Static options filter client-side; an optionsUrl
-     * adds the async path.
-     *
-     * An ARRAY declares the columns the server-side search ORs across
-     * (ADR-0061 V2), v5's own overload (`Select.php:504-515` at v5.7.6) and the
-     * dialect `Column::searchable(['a', 'b'])` already speaks. The columns are
-     * SQL and nothing else: they shape the query the options route runs and
-     * never reach the wire, because a client that knew them could not use them.
-     * A dot traverses, per OptionSearch's one dialect.
+     * A combobox with a filter input; static options filter client side. An array names the
+     * columns the server-side search ORs across (v5's overload); they shape the options route's
+     * query and never reach the wire. A dot traverses a relation.
      *
      * @param  bool|array<array-key, string>|Closure  $condition
      */
@@ -217,10 +167,7 @@ final class Select extends Field
     }
 
     /**
-     * The columns the server-side search ORs across: those the author declared,
-     * else the relationship's own title attribute, which is the one column the
-     * built-in search has always used. v5's fallback is the same `??=`
-     * (`Select.php:696-705`).
+     * Declared columns, else the relationship's title attribute, as in v5.
      *
      * @return list<string>|null
      */
@@ -236,13 +183,10 @@ final class Select extends Field
     }
 
     /**
-     * The async options contract (ADR-0031 D1): an app-owned GET endpoint the
-     * renderer queries with ?search= through useHttp, expecting the ADR-0006
-     * pairs encoding [{value, label}]. Read-only per ADR-0018 D3; the app
-     * authorizes the route, and submitted values are validated by the
-     * FormRequest — an async select never creates trust. An Oriel extension;
-     * on a resource-owned schema, getSearchResultsUsing() and
-     * relationship()->searchable() produce this URL automatically.
+     * An app-owned GET the renderer queries with `?search=`, answering with {value, label} pairs.
+     * Read-only; the app authorizes the route and the FormRequest validates submitted values. On a
+     * resource schema, getSearchResultsUsing() and a searchable relationship produce this URL
+     * automatically.
      */
     public function optionsUrl(string|Closure $url): static
     {
@@ -250,29 +194,11 @@ final class Select extends Field
     }
 
     /**
-     * Whether a relationship's options are embedded at serialization, following
-     * Filament's name and, from 2026-08-12, Filament's default (ADR-0061 D1).
-     *
-     * BREAKING against ADR-0031, which preloaded by CONSTRUCTION: a
-     * `relationship()` select always plucked its options into the node, so the
-     * parity row read "preload() as a lazy/eager switch not shipped". There are
-     * now two modes and v5's default is the lazy one, so **a searchable
-     * relationship select no longer ships its options** and needs `preload()` to
-     * get them back. Nothing else changes: a select that is not searchable still
-     * embeds, because that is v5's behaviour too and there is nothing to be lazy
-     * about when the whole list renders anyway.
-     *
-     * WHAT v5 DOES, verified at v5.7.6: the flag is read only on the
-     * relationship options path (`Select.php:1065`, `1592-1599`, `1613-1619`),
-     * gating a `return null` that leaves the list empty until a search. Two
-     * things it does there are NOT reproduced, per the inert-controls doctrine.
-     * On a non-searchable select every one of those three sites short-circuits
-     * on `! isSearchable()`, so v5 accepts `preload()` and changes nothing; here
-     * an explicit `preload(false)` on such a field is refused instead. And on a
-     * STATIC-options select v5's non-relationship branch flips
-     * `hasDynamicOptions()` true, costing a round trip per dropdown open that
-     * re-fetches the identical array it already rendered; here `preload()`
-     * without `relationship()` is refused rather than reproduced.
+     * Whether a relationship's options are embedded at serialization, v5's name and default: a
+     * searchable relationship select is lazy unless preload() is called; a non-searchable one
+     * always embeds. Refused where v5 accepts and does nothing: `preload(false)` on a
+     * non-searchable select, and preload() without relationship() (which in v5 re-fetches the
+     * rendered list on every open).
      */
     public function preload(bool|Closure $condition = true): static
     {
@@ -282,19 +208,9 @@ final class Select extends Field
     }
 
     /**
-     * A form for creating a new option without leaving this one (ADR-0046),
-     * following Filament's name. The renderer opens the fields in a modal over
-     * whatever the field already sits in.
-     *
-     * The submit is an ordinary Inertia visit to the route createOptionUrl()
-     * names, so the form's validation, its error path, and the modal that stays
-     * open on failure are the shipped machinery, unchanged.
-     *
-     * BREAKING, ADR-0053 D2b. These fields used to serialize as the node's own
-     * CHILDREN. They now ride the named `create-option` slot, because the edit
-     * form needed a home of its own and one of the two forms sitting in `children`
-     * while the other sat in a slot would have been a shape a reader has to learn
-     * rather than read. The AUTHORING surface is unchanged; what moved is the wire.
+     * A modal form creating a new option without leaving this one. It submits as an ordinary
+     * Inertia visit to createOptionUrl(), with the shipped validation and error path. The fields
+     * ride the `create-option` slot.
      *
      * @param  list<Component>  $components
      */
@@ -310,20 +226,9 @@ final class Select extends Field
     }
 
     /**
-     * A form for editing the option currently selected, without leaving this field
-     * (ADR-0053 D2), following Filament's name. It rides the named `edit-option`
-     * slot beside the create form, and the affordance appears only while something
-     * is selected, which is v5's own `visible(fn () => filled($this->getState()))`.
-     *
-     * HOW THE MODAL COMES UP FILLED, which is the half v5 does differently. v5
-     * reads the selected record server side at open time
-     * (`fillEditOptionActionFormUsing`, defaulting to
-     * `getSelectedRecord()?->attributesToArray()`) inside the live component that
-     * owns the field. Oriel has no live component, so the fill is the shipped
-     * prefill seam (ADR-0018 A2): the renderer GETs editOptionUrl() when the modal
-     * opens and fills the form from the JSON it returns. That keeps v5's actual
-     * property, which is that the values are read FRESH rather than replayed from
-     * whatever the client happened to be holding.
+     * A modal form editing the selected option, in the `edit-option` slot; shown only while
+     * something is selected, as in v5. The renderer GETs editOptionUrl() when it opens and fills
+     * the form from the JSON, so values are read fresh, as v5 reads the record server side.
      *
      * @param  list<Component>  $components
      */
@@ -339,38 +244,24 @@ final class Select extends Field
     }
 
     /**
-     * Both forms at once, following Filament's name and its body: v5's
-     * `manageOptionForm()` is sugar that calls `createOptionForm()` and
-     * `editOptionForm()` with the same schema, and so is this. The two urls are
-     * still named separately, because a create posts to a collection and an edit
-     * addresses one record.
+     * v5's sugar for both forms with one schema. The two urls stay separate: a create posts to a
+     * collection, an edit addresses one record.
      *
      * @param  list<Component>  $components
      */
     public function manageOptionForm(array $components): static
     {
-        // Cloned for the second slot rather than aliased: the same instance in two
-        // slots would be one object the tree reaches twice, and every traversal
-        // that writes to a component (fill(), the reactive walk) would then write
-        // to it twice. A Component's clone is deep through children and slots.
+        // Cloned: one instance in two slots would be written twice by fill() and the reactive
+        // walk.
         return $this->createOptionForm($components)->editOptionForm(
             array_map(static fn (Component $component): Component => clone $component, $components),
         );
     }
 
     /**
-     * The route the create form submits to, which validates, creates, flashes
-     * the pair with CreatedOption, and redirects back.
-     *
-     * RULE 10, STATED. Filament v5 does this work in a closure
-     * (`createOptionUsing()`) executed inside the Livewire component that owns
-     * the field, and reaches the built modal through a second closure
-     * (`createOptionAction()`). Neither seam exists here: Oriel has no live
-     * server component and no server-side action resolution (the ADR-0018 D3
-     * deferral), so the work moves to a route the app owns, and the field names
-     * that route. The name follows the shipped `optionsUrl()` rather than v5's
-     * `createOptionAction()`, because that method takes a closure that mutates
-     * an Action object and reusing the name for a URL would be a false friend.
+     * The app route the create form submits to: it validates, creates, flashes the pair with
+     * CreatedOption and redirects back. v5 does this in a createOptionUsing() closure inside its
+     * Livewire component, which does not port.
      */
     public function createOptionUrl(string|Closure $url): static
     {
@@ -379,11 +270,7 @@ final class Select extends Field
         return $this;
     }
 
-    /**
-     * The create modal's heading, following Filament's name exactly. It is the only
-     * chrome setter v5 has for this modal (re-verified at v5.7.6), which is why the
-     * two beside it carry Oriel's own names rather than v5's absent ones.
-     */
+    /** v5's only chrome setter for this modal; the two beside it are Oriel's own. */
     public function createOptionModalHeading(string|Closure $heading): static
     {
         $this->createOptionModalHeading = $heading;
@@ -392,14 +279,8 @@ final class Select extends Field
     }
 
     /**
-     * The label on the option modal's submit button, replacing the localized
-     * default ("Create" on the create modal, "Save" on the edit one).
-     *
-     * ONE SETTER FOR BOTH MODALS, not `createOptionModalSubmitActionLabel()` and a
-     * twin: v5 has neither name to follow (ADR-0061 V3), both modals render through
-     * one path, and a select that declares only one of the two forms is the common
-     * case, so the shared name says what it does without an author having to write
-     * the same string twice. The ADR-0053 amendment records this.
+     * Replaces the localized default ("Create", or "Save" on the edit modal). One setter for both
+     * modals, which render through one path; v5 has neither.
      */
     public function optionModalSubmitActionLabel(string|Closure $label): static
     {
@@ -408,12 +289,7 @@ final class Select extends Field
         return $this;
     }
 
-    /**
-     * The option modal's width, over the same `Width` enum and the same wire key an
-     * Action's `modalWidth()` uses (ADR-0061 V3), so one vocabulary describes every
-     * modal Oriel opens. An enum rather than a string because the renderer maps a
-     * fixed set of tokens to classes and a free string would silently paint nothing.
-     */
+    /** The Width enum an Action's modalWidth() uses; a free string would paint nothing. */
     public function optionModalWidth(Width $width): static
     {
         $this->optionModalWidth = $width;
@@ -422,19 +298,9 @@ final class Select extends Field
     }
 
     /**
-     * The route the edit form reads from and submits to, carrying `{key}` where the
-     * selected value goes. The renderer substitutes it, GETs the url when the modal
-     * opens to fill the form, and submits to the same url, so ONE route states both
-     * halves of an edit and there is nothing to keep in step.
-     *
-     * RULE 10, STATED. v5's setter is `updateOptionUsing()`, not `editOptionUsing()`
-     * (which does not exist at v5.7.5, checked because an earlier annotation
-     * assumed it), and it is a closure run inside the Livewire component that owns
-     * the field, which then mutates its own options array in place. Oriel owns
-     * neither half, so the work moves to a route the app owns and the field names
-     * it, exactly as createOptionUrl() re-shaped createOptionUsing(). The name
-     * follows the shipped url setters rather than v5's `editOptionAction()`, which
-     * takes a closure over an Action object no field here builds.
+     * One route with `{key}` for the selected value: the renderer GETs it to fill the edit form
+     * and submits to it. v5's updateOptionUsing() is a closure inside its Livewire component,
+     * which does not port.
      */
     public function editOptionUrl(string|Closure $url): static
     {
@@ -444,12 +310,8 @@ final class Select extends Field
     }
 
     /**
-     * The edit modal's heading, following Filament's name. As with the create
-     * modal, it is the only chrome setter v5 has for this one: there is no
-     * editOptionModalSubmitActionLabel() and no width setter (verified at v5.7.5),
-     * v5 reaching both only through the editOptionAction() closure that does not
-     * port. The submit label defaults to the localized `Save`, which is the label
-     * v5 hardcodes on this modal.
+     * v5's only chrome setter for this modal. The submit label defaults to `Save`, as v5 hardcodes
+     * it.
      */
     public function editOptionModalHeading(string|Closure $heading): static
     {
@@ -458,19 +320,15 @@ final class Select extends Field
         return $this;
     }
 
-    /**
-     * The debounce in milliseconds before a search fires, following Filament
-     * (v5 default 1000). Omitted from the wire at the default.
-     */
+    /** v5's default of 1000; omitted at the default. */
     public function searchDebounce(int|Closure $debounce): static
     {
         return $this->propUnlessResolved('searchDebounce', $debounce, 1000);
     }
 
     /**
-     * Caps the relationship preload and the resource options route's query,
-     * following Filament (v5 default 50). Server-side only, never serialized;
-     * an app-owned optionsUrl endpoint enforces its own limit.
+     * v5's default of 50. Server side only; an app-owned optionsUrl endpoint enforces its own
+     * limit.
      */
     public function optionsLimit(int|Closure $limit): static
     {
@@ -480,11 +338,8 @@ final class Select extends Field
     }
 
     /**
-     * The Filament-named request-time closure (ADR-0030's category) behind
-     * the async search. It never serializes: on a resource-owned schema it is
-     * served by the resource options route (ADR-0031 D2), which injects the
-     * `search` term; anywhere else serialization throws, naming optionsUrl()
-     * as the alternative.
+     * Never serializes: on a resource schema the resource options route serves it with `search`
+     * injected; elsewhere serialization throws, naming optionsUrl().
      */
     public function getSearchResultsUsing(Closure $callback): static
     {
@@ -494,9 +349,8 @@ final class Select extends Field
     }
 
     /**
-     * Resolves the current value's label when it is absent from the options
-     * (ADR-0031 D5, the edit-value guarantee). Evaluated at serialization with
-     * `value` injected; the pair rides the selectedOptions prop.
+     * The current value's label when it is absent from the options; evaluated at serialization
+     * with `value` injected, riding selectedOptions.
      */
     public function getOptionLabelUsing(Closure $callback): static
     {
@@ -505,11 +359,7 @@ final class Select extends Field
         return $this;
     }
 
-    /**
-     * The multiple() twin of getOptionLabelUsing(), following Filament's
-     * plural naming: evaluated with `values` injected, returning a
-     * value-to-label map for the current values absent from the options.
-     */
+    /** The multiple() twin, with `values` injected, returning a value-to-label map. */
     public function getOptionLabelsUsing(Closure $callback): static
     {
         $this->getOptionLabelsUsing = $callback;
@@ -518,15 +368,11 @@ final class Select extends Field
     }
 
     /**
-     * Resolves the options from an Eloquent relationship (ADR-0031 D6): the
-     * related titleAttribute plucked keyed by the related primary key at
-     * serialization, modifyQueryUsing applied, capped at optionsLimit —
-     * preload by construction. Resolution needs model context: Form::model()
-     * supplies it on a page form (the Resource pages call it automatically),
-     * and a table supplies its query model to action-schema fields. With
-     * searchable() on a resource-owned schema, the resource options route
-     * serves the built-in title-attribute search and the field serializes
-     * its optionsUrl automatically.
+     * Options from an Eloquent relationship: the title attribute keyed by primary key,
+     * modifyQueryUsing applied, capped at optionsLimit. Needs model context: Form::model() on a
+     * page (Resource pages call it), or the owning table's model for action-schema fields.
+     * Searchable on a resource schema, the resource options route serves the search and the field
+     * serializes its optionsUrl.
      */
     public function relationship(string $name, string $titleAttribute, ?Closure $modifyQueryUsing = null): static
     {
@@ -545,11 +391,7 @@ final class Select extends Field
         return $this;
     }
 
-    /**
-     * Author overrides for the combobox chrome, following the v5 names. Each
-     * resolves at serialization into the node's translations bag over the
-     * localized default (the ADR-0030 D3 pattern).
-     */
+    /** v5's names; each resolves into the translations bag over the localized default. */
     public function searchPrompt(string|Closure $message): static
     {
         $this->searchPrompt = $message;
@@ -579,9 +421,7 @@ final class Select extends Field
     }
 
     /**
-     * Supplies the model the relationship() resolves against (ADR-0031 D6).
-     * Called by Form::model() and by the owning table for action-schema
-     * fields; idempotent, first context wins.
+     * Called by Form::model() and by the owning table; the first context wins.
      *
      * @param  class-string<Model>  $model
      */
@@ -591,10 +431,8 @@ final class Select extends Field
     }
 
     /**
-     * Whether this field has a server-side search the resource options route
-     * can serve (ADR-0031 D2): an explicit getSearchResultsUsing closure, or
-     * the built-in relationship search when the field is searchable (a
-     * multiple select is searchable by construction).
+     * An explicit getSearchResultsUsing() closure, or the built-in relationship search on a
+     * searchable field.
      */
     public function hasAsyncSearch(): bool
     {
@@ -607,11 +445,8 @@ final class Select extends Field
     }
 
     /**
-     * Executes the server-side search for the resource options route
-     * (ADR-0031 D2), returning the ADR-0006 pairs encoding. The explicit
-     * closure wins; otherwise the built-in relationship search runs the
-     * title-attribute LIKE with modifyQueryUsing applied, capped at
-     * optionsLimit.
+     * For the resource options route: the explicit closure wins, else a title-attribute LIKE with
+     * modifyQueryUsing, capped at optionsLimit.
      *
      * @return list<array{value: mixed, label: mixed}>
      */
@@ -662,8 +497,7 @@ final class Select extends Field
                     throw new InvalidArgumentException(sprintf('The select "%s" is a searchable relationship select that does not preload, so its options come from the async endpoint, and it has none. Give it optionsUrl(), put it on a resource-owned schema (which injects the resource options route), or call preload() to embed the options as before.', $this->fieldName()));
                 }
 
-                // A POSITIVE flag: Vue coerces an absent boolean prop to false,
-                // so "lazy" is what travels and "preloaded" is the absence.
+                // Positive, because Vue coerces an absent boolean prop to false.
                 $props['lazyOptions'] = true;
             }
         }
@@ -704,11 +538,7 @@ final class Select extends Field
         return $props + $this->affixProps();
     }
 
-    /**
-     * The base's helper, narrowed to a non-null string: every call site here
-     * interpolates the name into an exception message, so '' is the useful
-     * answer for an unnamed select rather than null.
-     */
+    /** Non-null: every caller interpolates it into a message. */
     protected function fieldName(): string
     {
         $name = $this->propValue('name');
@@ -717,9 +547,8 @@ final class Select extends Field
     }
 
     /**
-     * The default's shape must match the field's mode (ADR-0031 D4): a list
-     * requires multiple(), and multiple() rejects a scalar. Checked at
-     * serialization because multiple() may be a closure until then.
+     * A list needs multiple(), and multiple() refuses a scalar; checked here since multiple() may
+     * be a closure.
      *
      * @param  array<string, mixed>  $props
      */
@@ -738,11 +567,7 @@ final class Select extends Field
         }
     }
 
-    /**
-     * Whether the options ride the node (ADR-0061 D1). v5's own gate, read the
-     * other way up: it returns null from the options query when searchable and
-     * not preloaded, which is the one case that does not embed.
-     */
+    /** v5's gate read the other way up: only searchable-and-not-preloaded fails to embed. */
     private function preloadsOptions(bool $searchable): bool
     {
         if (! $searchable) {
@@ -752,11 +577,7 @@ final class Select extends Field
         return $this->preloaded !== null && (bool) $this->evaluate($this->preloaded);
     }
 
-    /**
-     * The two shapes where v5 accepts preload() and nothing happens. Both are
-     * refused rather than reproduced, per the inert-controls doctrine, and both
-     * name the state the author is actually in.
-     */
+    /** The two shapes where v5 accepts preload() and nothing happens. */
     private function guardPreload(bool $searchable): void
     {
         if ($this->preloaded === null) {
@@ -773,11 +594,8 @@ final class Select extends Field
     }
 
     /**
-     * The two shapes where declared search columns would compile to no SQL
-     * (ADR-0061 V2). Both are about a COMPANION declaration, so neither is
-     * decidable in the setter, which is the placement ADR-0061 D1 and V1 both
-     * used. v5 accepts the first and searches nothing; the second it resolves
-     * silently in the closure's favour.
+     * The two shapes where declared search columns compile to no SQL: without a relationship (v5
+     * searches nothing) and beside getSearchResultsUsing() (v5 silently prefers the closure).
      */
     private function guardSearchColumns(): void
     {
@@ -795,15 +613,10 @@ final class Select extends Field
     }
 
     /**
-     * The edit-value guarantee (ADR-0031 D5): every current value's pair is
-     * present at serialization. Values already among the options need
-     * nothing; the rest resolve through a targeted relationship whereIn or
-     * the author's getOptionLabel(s)Using closure. With neither surface the
-     * prop is honestly omitted and the renderer falls back to the raw value.
-     *
-     * Under ADR-0061 D1's lazy mode there ARE no options, so every current
-     * value takes the resolution path and the pair is the only thing that can
-     * render the label. The guarantee gets stronger there, not weaker.
+     * Every current value's pair present at serialization: values already in the options need
+     * nothing; the rest resolve through a targeted whereIn or the label closure. With neither, the
+     * prop is omitted and the renderer shows the raw value. In lazy mode every value takes this
+     * path.
      *
      * @param  array<string, mixed>  $props
      * @return list<array{value: mixed, label: mixed}>
@@ -854,9 +667,7 @@ final class Select extends Field
     }
 
     /**
-     * The combobox chrome (ADR-0031 D8), emitted only when a combobox mode
-     * renders so a plain select's wire stays byte-identical. The per-chip
-     * remove template reuses the tags key under multiple().
+     * Only when a combobox renders; the chip remove template reuses the tags key.
      *
      * @return array<string, string>
      */
@@ -877,16 +688,8 @@ final class Select extends Field
     }
 
     /**
-     * The create-option chrome (ADR-0046), emitted as one object beside the form
-     * that rides the `create-option` slot, or null when the field declares no
-     * create form at all.
-     *
-     * The three guards are stated here rather than at the setters because the
-     * order an author chains them in is their business: what has to hold is
-     * that the serialized node is coherent. A form with no url has nowhere to
-     * submit; a url or a heading with no form describes a modal that never
-     * opens, which is the silently-inert setter the ADR-0018 D8 unification
-     * existed to delete.
+     * Null without a create form. Guarded here so chaining order is free: a form needs a url, and
+     * a url or heading needs a form.
      *
      * @return array<string, mixed>|null
      */
@@ -916,20 +719,13 @@ final class Select extends Field
             'heading' => $this->overriddenChrome($this->createOptionModalHeading, 'forms.create_option_heading'),
         ];
 
-        // ONLY WHEN DECLARED, unlike the edit modal's. The create modal's three
-        // words are all "Create", so the renderer reuses `label` as the submit
-        // label and a serialized default would be the same string twice — the
-        // canonical-minimisation rule, and the reason no frozen fixture moves.
+        // Only when declared: the renderer reuses `label` ("Create") as the submit label.
         if ($this->optionModalSubmitActionLabel !== null) {
             $chrome['submitLabel'] = $this->overriddenChrome($this->optionModalSubmitActionLabel, 'forms.create_option_label');
         }
 
-        // "Create & create another" (ADR-0093), and the multiple() gate is v5's
-        // own (`forms/src/Components/Select.php:289` at v5.8.4). It is not a
-        // shortcut: this field appends a created option under multiple() and
-        // REPLACES otherwise, so on a single select the second create would
-        // silently discard the first. There is no author setter, because v5 has
-        // none either — the word is chrome and the affordance is the feature.
+        // "Create & create another", gated on multiple() as in v5: a single select replaces its
+        // value, so a second create would discard the first.
         if ($multiple) {
             $chrome['createAnotherLabel'] = $this->chrome('forms.create_another_option_label');
         }
@@ -938,10 +734,7 @@ final class Select extends Field
     }
 
     /**
-     * The chrome both option modals share (ADR-0061 V3). Width is the only member
-     * that can be genuinely absent, so it is the only one this adds conditionally,
-     * keeping canonical minimisation: a modal with no declared width takes the
-     * renderer's default exactly as an Action's does.
+     * Width is added only when declared.
      *
      * @param  array<string, mixed>  $chrome
      * @return array<string, mixed>
@@ -956,21 +749,9 @@ final class Select extends Field
     }
 
     /**
-     * The edit-option chrome (ADR-0053 D2), shaped exactly like its create sibling
-     * so the renderer opens both modals through one path, plus the two guards this
-     * one needs of its own.
-     *
-     * THE PLACEHOLDER IS REQUIRED, not optional. An edit url without `{key}`
-     * addresses the same record whatever is selected, which is not an edit of the
-     * selected option; it is a bug that would look like one only for the first row
-     * an author tried. Refused with the token named.
-     *
-     * MULTIPLE IS REFUSED, and it is refused rather than accepted-and-ignored (D5).
-     * v5 has no edit affordance under `multiple()` at all: `getEditOptionAction()`
-     * returns null when `isMultiple()` and even the label-refresh listener is gated
-     * off (verified at v5.7.5). So the CAPABILITY here matches v5 exactly; what
-     * differs is that v5 accepts the setter and silently renders nothing, and this
-     * says so. There is no per-chip edit in either.
+     * Shaped like the create chrome so both modals open through one path. The url must carry
+     * `{key}`, or it edits the same record whatever is selected. multiple() is refused: v5 has no
+     * edit affordance there either, but accepts the setter and renders nothing.
      *
      * @return array<string, mixed>|null
      */
@@ -1006,11 +787,8 @@ final class Select extends Field
             'url' => $url,
             'label' => $this->chrome('forms.edit_option_label'),
             'heading' => $this->overriddenChrome($this->editOptionModalHeading, 'forms.edit_option_heading'),
-            // The two modals' submit defaults still differ — the create modal's
-            // three words are all "Create", while this one is labelled "Edit" and
-            // submits with "Save", which is what v5 hardcodes on it. What changed
-            // in ADR-0061 V3 is that both are now OVERRIDABLE, through one setter,
-            // rather than the edit modal alone carrying a hardcoded default.
+            // The edit modal submits with "Save", as v5 hardcodes it; overridable through the
+            // shared setter.
             'submitLabel' => $this->overriddenChrome($this->optionModalSubmitActionLabel, 'forms.edit_option_submit'),
         ]);
     }
@@ -1029,9 +807,7 @@ final class Select extends Field
     }
 
     /**
-     * The related query the relationship options, search, and edit-value
-     * resolution all share, with modifyQueryUsing applied (a request-time
-     * closure injected with `query`, ADR-0030 D1 semantics).
+     * Shared by the options, the search and the label resolution, with modifyQueryUsing applied.
      *
      * @return Builder<covariant Model>
      */
@@ -1073,9 +849,7 @@ final class Select extends Field
     }
 
     /**
-     * Plucks the related titleAttribute keyed by primary key into pairs, the
-     * key's native type preserved (ADR-0006 value typing: an integer key
-     * reaches the wire as an integer).
+     * The key's native type is preserved: an integer key travels as an integer.
      *
      * @param  Builder<covariant Model>  $query
      * @return list<array{value: mixed, label: mixed}>
@@ -1099,11 +873,8 @@ final class Select extends Field
     }
 
     /**
-     * An OPEN option set derives no whitelist: a select that also searches an
-     * endpoint, a relationship, or a search closure offers values its static
-     * list never names (ADR-0031 E2, the static list shows when the search is
-     * empty), so an `in` over that list would refuse honest input. The
-     * application's FormRequest carries the `exists`/`in` for those.
+     * An open option set (an endpoint, relationship or search closure) offers values the static
+     * list never names, so no `in` is derived; the FormRequest carries `exists`/`in`.
      *
      * @return list<mixed>|null
      */
@@ -1116,7 +887,7 @@ final class Select extends Field
         return $this->closedOptionValuesForValidation();
     }
 
-    /** The whitelist applies to each chosen value (`{name}.*`), since the state is a list. */
+    /** Applied per chosen value (`{name}.*`), since the state is a list. */
     protected function validatesOptionsPerItem(): bool
     {
         return $this->evaluate($this->propValue('multiple'), $this->evaluationBag()) === true;

@@ -12,21 +12,11 @@ use Oriel\Oriel\Schema\Components\Fields\Slider\Enums\PipsMode;
 use Oriel\Oriel\Schema\Components\Fields\Slider\Rules\OnTheTrack;
 
 /**
- * A slider (ADR-0105): one or more handles dragged along a track to pick
- * numbers, v5's `Filament\Forms\Components\Slider` with its 21 author setters
- * (v5.8.4 `168ecae`, `packages/forms/src/Components/Slider.php`).
- *
- * v5 hands every option to noUiSlider, and so does Oriel: the renderer wraps
- * noUiSlider behind one adapter (the fifth standing-rule-2 exception, after
- * EasyMDE, Tiptap, chart.js and vue-currency-input). The wire carries the options as data, never as code:
- * v5's three `RawJs` formatters (`tooltips(RawJs)`, `pipsFormatter()` and
- * `pipsFilter()`) are refused on the ground ADR-0059 refused `Chart::options()`
- * as `RawJs`, because a prop that can carry executable source is a script
- * injection channel.
- *
- * The state is a number, or a list of numbers for a slider with several
- * handles, which v5 decides from the state's shape (`isMultiple()`) and Oriel
- * decides from the default the author declares, whose shape no fill changes.
+ * v5's Slider: handles dragged along a track, with its author setters. The renderer wraps
+ * noUiSlider behind one adapter (a rule-2 exception). Options travel as data: v5's RawJs
+ * formatters (`tooltips(RawJs)`, `pipsFormatter()`, `pipsFilter()`) are refused, since a prop
+ * carrying executable source is a script-injection channel. The state is a number, or a list with
+ * one per handle, decided by the declared default's shape.
  */
 final class Slider extends Field
 {
@@ -38,10 +28,7 @@ final class Slider extends Field
 
     private PipsMode|Closure|null $pipsMode = null;
 
-    /**
-     * v5's `setUp()` marks a slider required: it can never be empty, because an
-     * empty slider has no handle to drag. An author may still say otherwise.
-     */
+    /** Required, as v5's setUp() makes it: a slider can never be empty. */
     protected function configure(): void
     {
         $this->required();
@@ -50,9 +37,8 @@ final class Slider extends Field
     }
 
     /**
-     * The initial value: a number, or a list of numbers for one handle each.
-     * Unset, the renderer seeds the smallest value the reader can select, which
-     * is the minimum moved in by the range padding (ADR-0105 D4).
+     * A number, or one per handle. Unset, the renderer seeds the lowest selectable value (the
+     * minimum moved in by the padding).
      *
      * @param  int|float|list<int|float>|Closure  $default
      */
@@ -66,16 +52,11 @@ final class Slider extends Field
     }
 
     /**
-     * ADR-0029 fill. A decimal column reads back as a numeric string and an
-     * array cast as a list of them, so both are taken as numbers. Only a value
-     * of the declared shape is taken, one number or one per declared handle;
-     * anything else is left to the default, per the fill tolerance contract,
-     * and a posted one is left to the rules that shape derives.
-     *
-     * This is the one guard on the slider's shape. A composed request pushes
-     * the posted body through here before it reads the rules, so a fill that
-     * took any shape would let a posted scalar earn a range slider scalar rules
-     * and a posted third value earn `size:3` (ADR-0105 D5).
+     * Fill: numeric strings (a decimal column, an array cast) are taken as numbers. Only the
+     * declared shape is taken; anything else is left to the default, or, when posted, to the
+     * rules. This is the one guard on the shape: a composed request passes the posted body through
+     * here before reading the rules, so accepting any shape would let a posted scalar earn scalar
+     * rules on a range slider.
      */
     protected function fillDefault(mixed $value): void
     {
@@ -139,10 +120,9 @@ final class Slider extends Field
     }
 
     /**
-     * Unset, the track follows the page's own direction, and a vertical one runs
-     * bottom to top, which noUiSlider calls right-to-left: v5's default, with
-     * the page's `dir` where v5 reads its panel's layout direction. So `false`
-     * is a real value here, and is what makes a vertical track run top to bottom.
+     * Unset, the track follows the page's `dir`, and a vertical one runs bottom to top
+     * (noUiSlider's right-to-left), as in v5. So `false` is real: it runs a vertical track top to
+     * bottom.
      */
     public function rtl(bool|Closure|null $condition = true): static
     {
@@ -160,10 +140,8 @@ final class Slider extends Field
     }
 
     /**
-     * One tooltip on every handle, or a list with one entry per handle. v5 also
-     * takes a `RawJs` formatter here, which is refused (see the class docblock):
-     * a tooltip shows the value rounded to `decimalPlaces()`, as v5's does
-     * without one.
+     * One tooltip per handle or a list; v5's RawJs formatter is refused. A tooltip shows the value
+     * rounded to decimalPlaces(), as v5's does.
      *
      * @param  bool|list<bool>|Closure  $tooltips
      */
@@ -208,21 +186,21 @@ final class Slider extends Field
         return $this->propUnlessResolved('steppedPips', $condition, false);
     }
 
-    /** Refused: v5's formatter is a `RawJs` expression, and the wire carries no code (ADR-0105 D2). */
+    /** Refused: v5's formatter is a RawJs expression, and the wire carries no code. */
     public function pipsFormatter(mixed $formatter): never
     {
         throw new LogicException('Slider::pipsFormatter() is refused: v5 takes a RawJs expression there, and a prop that can carry executable source is a script injection channel (ADR-0059, ADR-0105). Pip labels show the value rounded to a whole number, as v5\'s do without a formatter.');
     }
 
-    /** Refused: v5's filter is a `RawJs` expression, and the wire carries no code (ADR-0105 D2). */
+    /** Refused: v5's filter is a RawJs expression, and the wire carries no code. */
     public function pipsFilter(mixed $filter): never
     {
         throw new LogicException('Slider::pipsFilter() is refused: v5 takes a RawJs expression there, and a prop that can carry executable source is a script injection channel (ADR-0059, ADR-0105). Choose where pips fall with pips(), pipsDensity() and pipsValues().');
     }
 
     /**
-     * Points along the track, as a percentage of its length, mapped to the value
-     * there, or to that value and the step until the next point.
+     * Percent of the track mapped to the value there, or to that value and the step until the next
+     * point.
      *
      * @param  array<string, int|float|array{0: int|float, 1: int|float}>|Closure|null  $points
      */
@@ -255,34 +233,26 @@ final class Slider extends Field
         return is_int($value) || is_float($value) ? $value : 100;
     }
 
-    /** The smallest value the reader can select: v5's `getMinValueWithPadding()`. */
     public function getMinValueWithPadding(): int|float
     {
         return $this->getMinValue() + $this->padding()[0];
     }
 
-    /** The largest value the reader can select: v5's `getMaxValueWithPadding()`. */
     public function getMaxValueWithPadding(): int|float
     {
         return $this->getMaxValue() - $this->padding()[1];
     }
 
-    /**
-     * Whether the slider has one handle per value of a list: v5's `isMultiple()`,
-     * read off the seeded default, whose shape only the author sets (a fill
-     * keeps it; see fillDefault()).
-     */
+    /** v5's isMultiple(), read off the declared default, whose shape a fill keeps. */
     public function isMultiple(): bool
     {
         return is_array($this->resolve('default'));
     }
 
     /**
-     * v5's `setUp()` rules for one value, in its order: `numeric`, the padded
-     * `min:` and `max:`, then `integer` for a step of exactly 1 and
-     * `multiple_of:` for any other. A slider of several handles derives the
-     * list's shape here and moves these to `{name}.*`, as v5 does with
-     * `nestedRecursiveRule()`.
+     * v5's rules for one value, in its order: `numeric`, padded `min:`/`max:`, then `integer` for
+     * a step of 1 or `multiple_of:` otherwise. With several handles these move to `{name}.*`, as
+     * in v5.
      *
      * @return list<mixed>
      */
@@ -292,9 +262,7 @@ final class Slider extends Field
             return $this->valueRules();
         }
 
-        // DIVERGENCE (ADR-0105 D5): v5 validates each value and not the count, so
-        // a forged list of any length reached the record. A slider draws exactly
-        // one handle per seeded value.
+        // Past v5, which validates each value but not the count: exactly one value per handle.
         return ['array', 'list', 'size:'.$this->handleCount()];
     }
 
@@ -351,8 +319,7 @@ final class Slider extends Field
             self::assertNonLinearPoints($props['nonLinearPoints']);
         }
 
-        // ADR-0105 D3: an accessible name per handle, which v5 does not give. The
-        // renderer fills the position in, since it draws the handles.
+        // A name per handle, which v5 lacks; the renderer fills in the position.
         if ($handles > 1) {
             $props['translations'] = ['handle' => $this->chrome('forms.slider_handle')];
         }
@@ -366,13 +333,10 @@ final class Slider extends Field
     }
 
     /**
-     * v5's rules for one value, bounded and stepped where noUiSlider actually
-     * lands (ADR-0105 D5, measured against 15.8.1). It clamps a value to the
-     * padding, then rounds it to the NEAREST step counted from the minimum,
-     * ties up, and reaches the maximum exactly only with no end padding
-     * (`nouislider.ts` `checkHandlePosition()` and `getStep()`). v5 counts its
-     * `multiple_of` from zero and bounds at the padding itself, so it refused
-     * values its own slider produced; its rules are kept wherever they agree.
+     * Bounds and steps where noUiSlider lands: it clamps to the padding, then rounds to the
+     * nearest step counted from the minimum (ties up), and reaches the maximum exactly only
+     * without end padding. v5 counts `multiple_of` from zero and bounds at the padding, so it
+     * refuses values its own slider produces; its rules are kept where they agree.
      *
      * @return list<mixed>
      */
@@ -384,14 +348,12 @@ final class Slider extends Field
         $min = $this->getMinValue();
         $max = $this->getMaxValue();
 
-        // A non-linear track steps per section, which the server cannot know
-        // (v5 says as much), so it derives no step rule at all.
+        // A non-linear track steps per section, which the server cannot know, so no step rule.
         if ((is_int($step) || is_float($step)) && $this->resolve('nonLinearPoints') === null) {
             [$start, $end] = $this->padding();
 
-            // v5's own rule where it says the same thing exactly, which takes a
-            // track of whole numbers whose steps count from zero; noUiSlider's
-            // percentages carry float noise on any other.
+            // v5's own rule where it is exact: whole numbers stepping from zero. Other tracks
+            // carry float noise in noUiSlider's percentages.
             $whole = is_int($min) && is_int($max) && is_int($step) && is_int($start) && is_int($end);
             $fromZero = $whole && $min % $step === 0 && (! $endpoint || ($max - $min) % $step === 0);
 
@@ -402,10 +364,8 @@ final class Slider extends Field
             };
         }
 
-        // DIVERGENCE (ADR-0105 D5): v5 rounds a submitted value in its state cast.
-        // Oriel has no step between validation and the application's save, so a
-        // value carrying more places than the field rounds to is refused rather
-        // than stored unrounded.
+        // v5 rounds a submitted value in its state cast; here there is no step before the save, so
+        // a value with more places than decimalPlaces() is refused.
         $places = $this->resolve('decimalPlaces');
 
         if (is_int($places)) {
@@ -416,18 +376,11 @@ final class Slider extends Field
     }
 
     /**
-     * The lowest and highest values noUiSlider can land on, and whether the
-     * maximum itself is one, computed in PERCENT of the track as 15.8.1 computes
-     * them: a padding becomes `getAbsoluteDistance()` of `getDistance()`, the
-     * step `handleStepPoint()`'s percentage, and a value `getStep()` then
-     * `limit()` then `fromStepping()`. Mirrored operation for operation because a
-     * tie at a padded end rounds by the float noise of exactly that arithmetic,
-     * which value units round differently (the review's second pass, F1).
-     *
-     * An unconstrained range pads its first handle at the start and its last at
-     * the end only, so any handle may reach either end; a non-linear track
-     * rounds a padding to its section's step, which is not mirrored, so both are
-     * bounded at the track's own ends.
+     * The lowest and highest values noUiSlider can land on, and whether the maximum is one,
+     * computed in percent of the track exactly as noUiSlider 15.8.1 does (padding, step, then snap
+     * and limit), because a tie at a padded end rounds by that arithmetic's float noise. An
+     * unconstrained range pads its first handle at the start and its last at the end only; a
+     * non-linear track is bounded at its own ends.
      *
      * @return array{0: int|float, 1: int|float, 2: bool}
      */
@@ -484,11 +437,7 @@ final class Slider extends Field
         return in_array(Behavior::Unconstrained, $behavior instanceof Behavior ? [$behavior] : (is_array($behavior) ? $behavior : []), true);
     }
 
-    /**
-     * A bound as a rule reads it, without float noise (`0.30000000000000004`),
-     * to fifteen significant digits, which is every digit a double holds
-     * exactly: twelve cut a 13-digit maximum short (the review's second pass, F7).
-     */
+    /** Fifteen significant digits, every digit a double holds, without float noise. */
     private static function number(int|float $value): string
     {
         return (string) (float) sprintf('%.15g', $value);
@@ -570,8 +519,7 @@ final class Slider extends Field
     }
 
     /**
-     * v5 sends noUiSlider its pips only when a mode is set, so the density,
-     * values and stepping of a slider with no mode are inert and do not travel.
+     * v5 sends pips only when a mode is set, so without one they do not travel.
      *
      * @param  array<string, mixed>  $props
      * @return array<string, mixed>

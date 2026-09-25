@@ -7,12 +7,9 @@ namespace Oriel\Oriel\Schema\Concerns\Display;
 use Closure;
 
 /**
- * The single value-formatting slot and the record-aware injection set every
- * display closure resolves through (ADR-0017 D4, extracted by ADR-0036 E1).
- *
- * One slot with last call wins, matching the verified Filament v5 semantics:
- * date(), dateTime(), and numeric() are sugar over this, not competitors to
- * it. Decoration never folds in here (ADR-0024 D1).
+ * The single value-formatting slot and the record-aware injection set every display closure
+ * resolves through. One slot, last call wins, as in v5: date(), dateTime() and numeric() are sugar
+ * over it. Decoration never folds in here.
  */
 trait CanFormatState
 {
@@ -21,10 +18,9 @@ trait CanFormatState
     protected ?Closure $formatStateUsing = null;
 
     /**
-     * Installs the closure that turns a raw value into its display value,
-     * evaluated with `state`, `record`, and the component itself. Calling this,
-     * or any formatter built on it, overwrites whichever was installed before:
-     * there is one slot, and the most recently called formatter wins.
+     * Installs the closure that turns a raw value into its display value, evaluated with `state`,
+     * `record` and the component. It overwrites whichever formatter was installed before: there is
+     * one slot.
      */
     public function formatStateUsing(Closure $callback): static
     {
@@ -33,10 +29,7 @@ trait CanFormatState
         return $this;
     }
 
-    /**
-     * Turns a raw value into its display value. With no formatter installed
-     * the value passes through unchanged.
-     */
+    /** Turns a raw value into its display value; with no formatter it passes through unchanged. */
     public function format(mixed $value, mixed $record = null): mixed
     {
         if ($this->formatStateUsing === null) {

@@ -9,20 +9,15 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
 
 /**
- * A multi-choice checkbox list (ADR-0027 D6). The wire value is an array of the
- * selected option values. Options serialize through the shared normaliser, and
- * columns() lays them out in a responsive grid. It renders on the existing
- * checkbox primitive, so it vendors nothing new. searchable() and
- * bulkToggleable() are deferred (ADR-0027 D6).
+ * A multi-choice list; the wire value is the selected values, and columns() lays the options out
+ * in a grid.
  */
 final class CheckboxList extends Field
 {
     use NormalizesOptions;
 
     /**
-     * The initially selected values, an array of option values. An empty
-     * selection is the natural initial value, so an empty array is omitted per
-     * ADR-0002 canonical form (the renderer seeds the empty array).
+     * An empty selection is omitted; the renderer seeds [].
      *
      * @param  array<array-key, mixed>|Closure  $default
      */
@@ -31,10 +26,7 @@ final class CheckboxList extends Field
         return $this->propUnlessResolved('default', $default, []);
     }
 
-    /**
-     * ADR-0029 fill: only a list fits a multi-select value; an associative
-     * array or scalar is ignored.
-     */
+    /** Fill: only a list fits; anything else is ignored. */
     protected function fillDefault(mixed $value): void
     {
         if (is_array($value) && array_is_list($value)) {
@@ -42,44 +34,20 @@ final class CheckboxList extends Field
         }
     }
 
-    /**
-     * The number of grid columns the options lay out in (Filament's columns()).
-     * Omitted at its single-column default per ADR-0002 canonical form.
-     */
     public function columns(int|Closure $columns): static
     {
         return $this->propUnlessResolved('columns', $columns, 1);
     }
 
-    /**
-     * A filter box above the options (Filament's `searchable()`).
-     *
-     * PURELY CLIENT SIDE, in both frameworks, and that is what makes it portable
-     * at all: v5's `checkbox-list.js` filters pre-rendered option elements by
-     * their own `innerText` in `updateVisibleCheckboxListOptions()` and never
-     * asks the server anything. The options are already on the wire here, so the
-     * renderer filters the same set with no round trip and no `optionsUrl`.
-     *
-     * Omitted at its false default per ADR-0002 canonical form.
-     */
+    /** Client side, as in v5: the options are already on the wire, so there is no round trip. */
     public function searchable(bool|Closure $condition = true): static
     {
         return $this->propUnlessResolved('searchable', $condition, false);
     }
 
     /**
-     * A select-all / deselect-all pair above the options (Filament's
-     * `bulkToggleable()`).
-     *
-     * ITS SCOPE IS THE FILTERED SUBSET, WHICH IS THE WHOLE BEHAVIOUR. v5's
-     * `toggleAllCheckboxes()` iterates `visibleCheckboxListOptions`, not every
-     * option, so select-all under an active search selects exactly what the
-     * reader can see, and it skips a disabled box rather than flipping it. An
-     * implementation that took every option instead would look identical until
-     * someone searched first, and would then submit values the reader never saw
-     * — which is why the submitted array is what the tests assert.
-     *
-     * Omitted at its false default per ADR-0002 canonical form.
+     * Scoped to the filtered, enabled options, as in v5, so select-all under a search selects only
+     * what the reader sees.
      */
     public function bulkToggleable(bool|Closure $condition = true): static
     {
@@ -92,10 +60,7 @@ final class CheckboxList extends Field
     }
 
     /**
-     * The search box and the bulk toggles have no author setter for their own
-     * chrome, so their arias and labels ride the translations bag (ADR-0014 D3),
-     * each gated on the affordance that needs it: without `searchable()` there
-     * is no box to name, and without `bulkToggleable()` no buttons to label.
+     * Their arias and labels ride the translations bag, each gated on the affordance that needs it.
      *
      * @return array<string, mixed>
      */
@@ -103,10 +68,8 @@ final class CheckboxList extends Field
     {
         $props = $this->withNormalizedOptions(parent::resolveProps());
 
-        // A construction guard for the one illegal combination here: both
-        // affordances operate over the options, so either of them on a list with
-        // none is an authoring mistake that renders as a search box filtering
-        // nothing and a select-all selecting nothing. v5 draws both regardless.
+        // Either affordance on a list with no options is an authoring mistake (v5 draws both
+        // regardless).
         foreach (['searchable', 'bulkToggleable'] as $affordance) {
             if (($props[$affordance] ?? false) === true && ($props['options'] ?? []) === []) {
                 throw new InvalidArgumentException(sprintf(
@@ -120,10 +83,7 @@ final class CheckboxList extends Field
 
         $translations = [];
 
-        // The search chrome reuses the SELECT's two keys, which is what v5 does:
-        // its own checkbox_list translation block declares only the two action
-        // labels, and CanBeSearchable falls back to components.select.* for the
-        // prompt and the empty message.
+        // The search chrome reuses the select's two keys, as v5's CanBeSearchable does.
         if (($props['searchable'] ?? false) === true) {
             $translations['search'] = $this->chrome('forms.select_search_prompt');
             $translations['no_search_results'] = $this->chrome('forms.select_no_results');

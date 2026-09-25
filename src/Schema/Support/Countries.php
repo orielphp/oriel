@@ -9,54 +9,35 @@ use InvalidArgumentException;
 use Locale;
 
 /**
- * The ISO 3166-1 alpha-2 country vocabulary (ADR-0076): the option source
- * behind `Country::make()`, and the dial-code table behind `Phone::make()`.
+ * The ISO 3166-1 alpha-2 country vocabulary: the option source behind `Country::make()` and the
+ * dial-code table behind `Phone::make()`.
  *
- * THE LIST IS DATA, NOT A DERIVATION, and that is a finding rather than a
- * convenience. Neither platform can enumerate ISO 3166-1. The browser cannot
- * enumerate territories at all — ECMA-402 defines six keys for
- * `Intl.supportedValuesOf` and `Intl.supportedValuesOf('region')` throws
- * `RangeError`, while `currency`, `timeZone`, `unit`, `calendar`, `collation`
- * and `numberingSystem` all return arrays in the same call. PHP's
- * `ResourceBundle::create('en', 'ICUDATA-region')['Countries']` does enumerate,
- * but it yields CLDR's TERRITORY set: 295 entries, 31 of them UN M49 numeric
- * macro-regions, and the alpha-2 remainder still carrying `AC`, `CP`, `CQ`,
- * `DG`, `EA`, `EU`, `EZ`, `IC`, `QO`, `TA`, `UN`, `XA`, `XB`, `XK` and `ZZ`,
- * which are exceptionally reserved, user-assigned or macro codes rather than
- * countries. Filtering those leaves exactly the 249 officially assigned codes
- * below, which is the set a `Rule::in()` can be written against.
+ * The list is data because neither platform can enumerate ISO 3166-1.
+ * `Intl.supportedValuesOf('region')` throws `RangeError` in the browser. PHP's
+ * `ResourceBundle::create('en', 'ICUDATA-region')['Countries']` yields CLDR's territory set: 295
+ * entries including UN M49 macro-regions and reserved or user-assigned codes (`AC`, `EU`, `XK`,
+ * `ZZ` and others). Filtering those leaves the 249 officially assigned codes below, the set a
+ * `Rule::in()` can be written against.
  *
- * THE NAMES ARE DERIVED, which is the other half. The English name beside each
- * code is a FALLBACK, never the label: `options()` resolves every label through
- * `Locale::getDisplayRegion()`, so a French page reads "Nouvelle-Zélande"
- * without Oriel shipping a translation table. That mirrors
- * `DateConstraint::monthOptions()`, which reads its labels off Carbon's
- * `getTranslatedMonthName()` rather than carrying twelve strings per locale.
+ * The names are derived: the English name beside each code is a fallback, and `options()` resolves
+ * every label through `Locale::getDisplayRegion()`, so a French page reads "Nouvelle-Zélande"
+ * with no translation table, as `DateConstraint::monthOptions()` reads Carbon's month names.
  *
- * ext-intl IS NOT REQUIRED, deliberately. Oriel already leans on it through
- * `money()` — `Number::currency()` calls `ensureIntlExtensionIsInstalled()` and
- * throws outright without it — but that dependency is undeclared and reaches
- * only authors who format money. Making a country picker the thing that
- * hard-fails an install would widen an existing implicit requirement into an
- * explicit one for everybody, so the labels degrade to English instead. The
- * CODES, which is what the value contract rests on, never touch the extension.
+ * ext-intl is not required: making a country picker hard-fail an install would widen an implicit
+ * requirement for everybody, so labels degrade to English instead. The codes, which the value
+ * contract rests on, never touch the extension.
  *
- * DIAL CODES ARE A SECOND FACET OF THE SAME VOCABULARY, keyed by the same
- * codes, so the two tables cannot drift apart into two country lists. Seven ISO
- * codes have no entry because they have no country calling code of their own —
- * `AQ`, `BV`, `GS`, `HM`, `PN`, `TF` and `UM`, every one of them uninhabited or
- * near-uninhabited — so a phone picker offers 242 countries where a country
- * picker offers 249. THE CODES ARE NOT UNIQUE: eleven are shared, `+1` alone
- * spanning twenty-five countries, which is why `countryForDialCode()` is
- * documented as a longest-prefix best effort that decides a FLAG and never a
- * value.
+ * Dial codes are a second facet keyed by the same codes, so the tables cannot drift into two
+ * country lists. Seven codes have no calling code of their own (`AQ`, `BV`, `GS`, `HM`, `PN`,
+ * `TF`, `UM`), so a phone picker offers 242 countries to a country picker's 249. Dial codes are
+ * not unique (eleven are shared, `+1` across twenty-five countries), so `countryForDialCode()` is
+ * a longest-prefix best effort that decides a flag, never a value.
  */
 final class Countries
 {
     /**
-     * The 249 officially assigned ISO 3166-1 alpha-2 codes with their English
-     * names, which are the no-intl fallback. Sorted by code; `options()` sorts
-     * the RESOLVED labels, which is the order a reader scans.
+     * The 249 officially assigned codes with their English names, the no-intl fallback. Sorted by
+     * code; `options()` sorts the resolved labels, the order a reader scans.
      *
      * @var array<string, string>
      */
@@ -579,8 +560,8 @@ final class Countries
     }
 
     /**
-     * The localized country name, or null for an unknown code. Falls back to
-     * the bundled English name when ext-intl is absent.
+     * The localized country name, or null for an unknown code; the bundled English name without
+     * ext-intl.
      */
     public static function name(string $code, ?string $locale = null): ?string
     {
@@ -594,9 +575,8 @@ final class Countries
             return self::NAMES[$code];
         }
 
-        // A region subtag alone is not a locale, so it is prefixed to be read
-        // as one; an ICU miss returns the input back, which is the fallback cue.
-        // getDisplayRegion() is string|false, and false is one more miss.
+        // A region subtag alone is not a locale, so it is prefixed to read as one; an ICU miss
+        // returns the input, the fallback cue, and false is one more miss.
         $display = Locale::getDisplayRegion('-'.$code, $locale ?? Locale::getDefault());
 
         if ($display === false || $display === '' || $display === $code) {
@@ -607,9 +587,8 @@ final class Countries
     }
 
     /**
-     * Every country as a code => localized-name map, ordered by label so the
-     * list reads alphabetically in the reader's own language rather than in
-     * English code order.
+     * Every country as a code-to-localized-name map, ordered by label so the list reads
+     * alphabetically in the reader's language.
      *
      * @return array<string, string>
      */
@@ -625,9 +604,8 @@ final class Countries
     }
 
     /**
-     * The named countries only, in the order the labels sort. An unknown code
-     * is refused rather than silently dropped, because a curated list that
-     * quietly loses a member is a list the author cannot check.
+     * The named countries only, in label order. An unknown code is refused rather than dropped,
+     * because a curated list that quietly loses a member cannot be checked.
      *
      * @param  list<string>  $codes
      * @return array<string, string>
@@ -685,15 +663,11 @@ final class Countries
     }
 
     /**
-     * The country a `+`-prefixed dial code most likely names.
-     *
-     * THIS DECIDES A FLAG, NEVER A VALUE. Eleven calling codes are shared and
-     * `+1` alone covers twenty-five countries, so an E.164 string does not
-     * determine its country without the per-country prefix rules only a
-     * libphonenumber-class dataset carries. The resolution is therefore
-     * deterministic rather than correct: the longest dial code that matches,
-     * and among the countries sharing it, `$prefer` when it is one of them,
-     * else the lowest code. The submitted value is unaffected either way.
+     * The country a `+`-prefixed dial code most likely names. This decides a flag, never a value:
+     * eleven calling codes are shared and `+1` alone covers twenty-five countries, so an E.164
+     * string does not determine its country without libphonenumber-class prefix rules. The
+     * resolution is deterministic rather than correct: the longest matching dial code, and among
+     * its countries `$prefer` when it is one, else the lowest code.
      */
     public static function countryForDialCode(string $dialCode, ?string $prefer = null): ?string
     {
@@ -715,8 +689,8 @@ final class Countries
     }
 
     /**
-     * The longest dial code that prefixes an E.164 string, which is how a
-     * stored value is split back into a picker country and a national number.
+     * The longest dial code prefixing an E.164 string, which splits a stored value back into a
+     * picker country and a national number.
      */
     public static function longestDialCodeFor(string $e164): ?string
     {
@@ -742,10 +716,9 @@ final class Countries
      */
     private static function sortedByLabel(array $options, ?string $locale = null): array
     {
-        // Collation follows the labels: with ext-intl the labels are localized
-        // and `Collator` sorts them the way that locale does, so "Aland" files
-        // under A rather than after Z; without it the labels are the bundled
-        // English names, which `strcmp` already orders correctly.
+        // With ext-intl the labels are localized and `Collator` sorts them as that locale does, so
+        // "Aland" files under A; without it they are the bundled English names, which `strcmp`
+        // orders.
         if (extension_loaded('intl')) {
             $collator = new Collator($locale ?? Locale::getDefault());
 

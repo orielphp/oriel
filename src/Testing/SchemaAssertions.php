@@ -8,44 +8,29 @@ use Closure;
 use PHPUnit\Framework\Assert;
 
 /**
- * Test-facing assertions over a SERIALIZED envelope or node (the depth-coverage
- * sweep, 2026-08-17). Oriel shipped none of these until now and every test
- * hand-walked the array by positional index, which is why a node three levels
- * down inside a repeater's `template` slot was addressed as
- * `['children'][0]['slots']['template'][0]['children'][2]` and why nothing
- * reached into a slot unless the author remembered slots existed.
+ * Test-facing assertions over a serialized envelope or node, so a test addresses a component by
+ * name rather than hand-walking positional indexes into children and slots.
  *
- * THE SET IS DERIVED FROM v5's `Testing/` NAMESPACE, and the names are v5's, but
- * the mechanism cannot be. Every v5 schema assertion is a Livewire test macro
- * that walks a LIVE `Schema`'s `getFlatComponents()` on a component instance the
- * harness keeps in memory. Oriel has no such instance by design, so the schema
- * is a PARAMETER here rather than implied by the call chain — the one unavoidable
- * signature divergence, and it is why these are a trait rather than a macro.
+ * The set and names come from v5's `Testing/` namespace, but not the mechanism: every v5 schema
+ * assertion is a Livewire macro walking a live `Schema` the harness keeps. Oriel has no such
+ * instance, so the schema is a parameter, which is why these are static methods rather than a
+ * macro.
  *
- * TWO v5 MEMBERS ARE REFUSED, not ported, and the reason is a property of this
- * wire rather than a preference. `assertSchemaComponentVisible()` and
- * `assertSchemaComponentHidden()` exist in v5 because its live tree RETAINS a
- * hidden component and its two queries differ (`getFlatComponents(withHidden:
- * true)` against `false`). ADR-0017 omits an invisible component's entire
- * subtree from serialization, so on this wire "visible" is exactly "exists" and
- * "hidden" is exactly "does not exist". Shipping both pairs would be four names
- * for two assertions — the inert control the project doctrine refuses, and worse
- * than absent, because `assertSchemaComponentHidden()` would read as proof that
- * a node was rendered-but-concealed when it proves only that nothing was sent.
+ * `assertSchemaComponentVisible()` and `assertSchemaComponentHidden()` are refused. v5's live tree
+ * retains hidden components, so its two queries differ; Oriel omits an invisible component's
+ * subtree from serialization, so "visible" is exactly "exists" and "hidden" exactly "does not
+ * exist". `assertSchemaComponentHidden()` would read as proof a node was rendered but concealed
+ * when it proves only that nothing was sent.
  *
- * Note that a `hidden` FIELD is a different thing and is found normally: it is
- * on the wire and carries a value, it simply draws nothing.
+ * A `hidden` field is different and is found normally: it is on the wire and carries a value, it
+ * simply draws nothing.
  */
 final class SchemaAssertions
 {
     /**
-     * The component addressed by `$name`, anywhere beneath `$schema`.
-     *
-     * A component's addressable identity is its `name` prop, which is also its
-     * rule key (the ADR-0064 doctrine that a node's name stays the rule key).
-     * v5 addresses by `key()` instead, because a v5 component has one whether or
-     * not it holds state; here the name is what a test, a validation message and
-     * an error bag all already agree on.
+     * The component addressed by `$name`, anywhere beneath `$schema`. A component's addressable
+     * identity is its `name` prop, also its rule key. v5 addresses by `key()`; here the name is
+     * what a test, a validation message and an error bag all agree on.
      *
      * @param  array<string, mixed>  $schema
      * @return array<string, mixed>|null
@@ -56,10 +41,8 @@ final class SchemaAssertions
             return $schema;
         }
 
-        // Children AND slots. A repeater's wildcard template lives in a slot,
-        // and so does every modal body and section footer, so a walk that
-        // followed only `children` would report a template field absent while
-        // it sat one key away.
+        // Children and slots: a repeater's wildcard template, every modal body and every section
+        // footer live in a slot, so a walk following only `children` would miss them.
         foreach (self::schemaSubtrees($schema) as $child) {
             $found = self::schemaComponent($child, $name);
 
@@ -72,12 +55,9 @@ final class SchemaAssertions
     }
 
     /**
-     * Every component of `$type` beneath `$schema`, in document order.
-     *
-     * v5 has no single equivalent; its nearest is the `$checkComponentUsing`
-     * closure on an existence assertion, which answers about ONE component. A
-     * depth test asks the other question — which types reached this far — so
-     * this exists for the sweep's own use rather than as a port.
+     * Every component of `$type` beneath `$schema`, in document order. v5 has no single equivalent
+     * (its `$checkComponentUsing` closure answers about one component); a depth test asks which
+     * types reached this far.
      *
      * @param  array<string, mixed>  $schema
      * @return list<array<string, mixed>>
@@ -94,12 +74,10 @@ final class SchemaAssertions
     }
 
     /**
-     * v5's `assertSchemaComponentExists($key, $schema, $checkComponentUsing)`,
-     * with the schema moved to the front because it cannot be implied.
-     *
-     * The optional closure IS ported: v5 hands it the live Component, this hands
-     * it the serialized node, and in both cases it is the seam that keeps an
-     * existence assertion from being satisfied by the wrong component.
+     * v5's `assertSchemaComponentExists($key, $schema, $checkComponentUsing)`, the schema first
+     * because it cannot be implied. The closure receives the serialized node where v5's receives
+     * the live Component; in both it keeps an existence assertion from being satisfied by the
+     * wrong component.
      *
      * @param  array<string, mixed>  $schema
      * @param  (Closure(array<string, mixed>): bool)|null  $checkComponentUsing
@@ -128,10 +106,8 @@ final class SchemaAssertions
     }
 
     /**
-     * v5's `assertSchemaComponentDoesNotExist()`.
-     *
-     * On this wire it is also the honest spelling of v5's
-     * `assertSchemaComponentHidden()`, per the class note above.
+     * v5's `assertSchemaComponentDoesNotExist()`, which is also this wire's spelling of v5's
+     * `assertSchemaComponentHidden()` (see the class docblock).
      *
      * @param  array<string, mixed>  $schema
      */
@@ -144,13 +120,10 @@ final class SchemaAssertions
     }
 
     /**
-     * v5's `assertSchemaStateSet()` / `assertFormSet()`, over the state the wire
-     * actually carries: each field's serialized `default`.
-     *
-     * This is the group v5's own mechanism ports most cleanly, because a resolved
-     * default is what `getState()` returns server-side anyway. An expected value
-     * of `null` asserts the key is present and null, not that it is absent —
-     * absence is `assertSchemaComponentDoesNotExist()`.
+     * v5's `assertSchemaStateSet()` and `assertFormSet()`, over the state the wire carries: each
+     * field's serialized `default`, which is what `getState()` returns server side. An expected
+     * `null` asserts the key is present and null; absence is
+     * `assertSchemaComponentDoesNotExist()`.
      *
      * @param  array<string, mixed>  $schema
      * @param  array<string, mixed>  $state
@@ -176,8 +149,8 @@ final class SchemaAssertions
     }
 
     /**
-     * Every addressable name beneath `$schema`, which is what makes a failed
-     * existence assertion diagnosable rather than a bare false.
+     * Every addressable name beneath `$schema`, which makes a failed existence assertion
+     * diagnosable.
      *
      * @param  array<string, mixed>  $schema
      * @return list<string>
@@ -200,9 +173,8 @@ final class SchemaAssertions
     }
 
     /**
-     * A node's own addressable name, or null when it has none. Narrowing lives
-     * here rather than at four call sites: `props` is `mixed` on an untyped
-     * decoded envelope, and level 9 is right to say so.
+     * A node's own addressable name, or null. Narrowed here once, since `props` is `mixed` on an
+     * untyped decoded envelope.
      *
      * @param  array<string, mixed>  $schema
      */
@@ -220,9 +192,8 @@ final class SchemaAssertions
     }
 
     /**
-     * The one traversal every method here shares: children first, then every
-     * named slot. Kept private because it is the shape of the wire (ADR-0002)
-     * rather than something a test should reach for.
+     * The one traversal every method shares: children first, then every named slot. Private
+     * because it is the shape of the wire, not something a test should reach for.
      *
      * @param  array<string, mixed>  $schema
      * @return list<array<string, mixed>>
@@ -253,17 +224,11 @@ final class SchemaAssertions
     }
 
     /**
-     * A wire node is a JSON object, so its keys are strings, and `is_array()`
-     * alone proves only `array<mixed, mixed>`. Rebuilding the node from its
-     * string keys is the real guard ADR-0016 asks for where a mixed
-     * serialization boundary meets level 9, rather than an inline `@var`. It is
-     * also behaviour identical: an int keyed array reaching here carries no
-     * `type`, no `props` and no `children`, so it contributed nothing to a walk
-     * before and contributes nothing now.
-     *
-     * The imprecision was invisible locally and failed CI, because CI resolves
-     * PHPStan fresh (2.2.8 reports it, 2.2.5 does not) while the core package
-     * gitignores its lock by design.
+     * A wire node is a JSON object with string keys, but `is_array()` proves only `array<mixed,
+     * mixed>`, so the node is rebuilt from its string keys: a real guard rather than an inline
+     * `@var`. An int-keyed array carries no `type`, `props` or `children`, so it contributes
+     * nothing to a walk either way. Newer PHPStan releases report the imprecision where older ones
+     * did not, and the core package does not lock its tooling.
      *
      * @return array<string, mixed>|null
      */

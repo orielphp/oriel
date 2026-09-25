@@ -14,35 +14,22 @@ use Oriel\Oriel\Schema\Enums\IconSize;
 use Oriel\Oriel\Schema\Enums\TextSize;
 
 /**
- * The type tuners on a STATELESS text node (ADR-0086), completing v5's `Text`
- * on Oriel's own.
+ * The type tuners on a stateless text node, completing v5's `Text`.
  *
- * WHY THIS IS NOT `Display\StylesDisplayText` PLUS `Display\HasTextIcon`, which
- * is what the parity row's "already written, just not mixed in" implies. Those
- * two are RECORD-SHAPED: every setter accepts a per-record closure, they expose
- * `textStyleCellDecoration()`/`textIconCellDecoration()` so a table cell can
- * resolve a different weight or icon per row, and they are consumed by columns
- * and entries. A stateless Text has no record and no cell, so every one of
- * those seams would be inert on it. What transfers is the VOCABULARY — the same
- * enums, the same wire keys, the same renderer classes — which is what makes
- * this small.
+ * Not `Display\StylesDisplayText` plus `Display\HasTextIcon`: those are record-shaped, with
+ * per-record closures and table cell decorations, and a stateless Text has no record or cell. What
+ * transfers is the vocabulary: the same enums, wire keys and renderer classes.
  *
- * ONE MEMBER IS NOT PORTED, AND v5 IS WHY. `Display\HasTextIcon` carries
- * `iconColor()`, and v5's `Text` does NOT: it uses `HasIcon`,
- * `HasIconPosition` and `HasIconSize` and no `HasIconColor` (counted at
- * v5.8.2, `7f52d19`). The parity row's residue list named `iconColor()` as
- * missing from Oriel's standalone node, which overstated v5 rather than
- * understating Oriel. Adding it would put a member on Oriel's Text that
- * upstream has not got.
+ * `iconColor()` is not here because v5's `Text` has none: it uses `HasIcon`, `HasIconPosition` and
+ * `HasIconSize`, not `HasIconColor`.
  */
 trait StylesStatelessText
 {
     /**
-     * A Filament color name from the shared vocabulary (ADR-0008, ADR-0010).
-     * In text context it maps to a foreground utility (gray to muted, danger
-     * to destructive, and so on). "primary" is the default, which leaves the
-     * colour inherited, so it is omitted, the same canonical rule Badge and
-     * Action use. Filament precedent: TextEntry->color().
+     * A color name from the shared vocabulary, mapped in text context to a foreground utility
+     * (gray to muted, danger to destructive, and so on). "primary" is the default and leaves the
+     * colour inherited, so it is omitted, as on Badge and Action. v5 precedent:
+     * TextEntry->color().
      */
     public function color(string $color): static
     {
@@ -98,9 +85,8 @@ trait StylesStatelessText
     }
 
     /**
-     * What the reader is told after a copy. Implies copyable() for the same
-     * reason collapsed() implies collapsible(): a message about a copy nobody
-     * can make is inert config.
+     * What the reader is told after a copy. Implies copyable(), as collapsed() implies
+     * collapsible(): a message about a copy nobody can make is inert.
      */
     public function copyMessage(string|Closure $message): static
     {
@@ -108,10 +94,9 @@ trait StylesStatelessText
     }
 
     /**
-     * Resolves an enum case or its wire string to the string the wire carries.
-     * Every vocabulary here is string-backed, so the casts are documentation
-     * of that rather than coercion: `BackedEnum::$value` is `int|string` to
-     * the type system and a string in every one of these.
+     * Resolves an enum case or its wire string to the string the wire carries. Every vocabulary
+     * here is string-backed, so the casts only narrow `BackedEnum::$value`'s `int|string` for the
+     * type system.
      *
      * @param  class-string<BackedEnum>  $enum
      */

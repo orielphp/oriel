@@ -12,43 +12,23 @@ use Oriel\Oriel\Schema\Enums\ColumnManagerResetPosition;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
- * The column manager's own chrome (ADR-0082), beside the manager ADR-0025 built.
- *
- * ONE MEMBER OF v5's SIX IS REFUSED RATHER THAN BUILT, and it is refused on a
- * decision this project has already taken twice. `persistColumnsInSession()`
- * needs a server session write on every toggle, and that mechanism is what
- * ADR-0069 D5 refused BY NAME as "the automatic write on every state change",
- * with `SavedView::default()` shipped in its place and ADR-0025 D4 having
- * already chosen localStorage over a session copy for this exact preference.
- * There is no session store here to toggle, so the setter would be a flag over
- * nothing.
+ * The column manager's chrome. `persistColumnsInSession()` is refused: it needs a session write on
+ * every toggle, and visibility is kept in localStorage (a SavedView::default() covers a server
+ * default).
  */
 trait HasColumnManager
 {
     /**
-     * Whether the manager STAGES its changes behind an Apply control.
-     *
-     * TRUE BY DEFAULT, WHICH IS A BREAKING CHANGE, taken deliberately at the
-     * 2026-09-17 checkpoint with v5's shape as the tiebreaker. v5's own
-     * `$hasDeferredColumnManager` defaults to true
-     * (`Table/Concerns/HasColumnManager.php:35`, v5.8.2) and its manager draws
-     * an Apply button; Oriel's applied every toggle on the click. Every table
-     * that draws a column manager therefore changes behaviour, and
-     * `deferColumnManager(false)` is the one-call migration back.
-     *
-     * The staged shape is not new machinery: it is the deferred-filters shape
-     * ADR-0030 already ships, one surface over.
+     * True by default, as v5's `$hasDeferredColumnManager`: changes are staged behind Apply, the
+     * deferred-filters shape. `deferColumnManager(false)` applies each toggle on click.
      */
     private bool|Closure $deferColumnManager = true;
 
     private ColumnManagerLayout|Closure $columnManagerLayout = ColumnManagerLayout::Dropdown;
 
     /**
-     * Where the reset control sits. Unset means HEADER, v5's, since the ADR-0082
-     * amendment of 2026-09-23 (BREAKING): one position for both reset controls
-     * a table can carry. `columnManagerResetActionPosition(Footer)` moves it
-     * back beneath the toggles. The modal layout refuses it, because v5's modal
-     * puts the reset in its footer after Apply whatever this says.
+     * Unset means Header, as in v5; Footer puts it beneath the toggles. Refused in the modal
+     * layout, where v5 always puts it in the footer after Apply.
      */
     private ColumnManagerResetPosition|Closure|null $columnManagerResetPosition = null;
 
@@ -64,12 +44,7 @@ trait HasColumnManager
         return $this;
     }
 
-    /**
-     * Draw the manager as a modal rather than the dropdown it has always been
-     * (ADR-0082), v5's `columnManagerLayout()`. The body is the same list of
-     * toggles either way; only the surface it sits on changes, which is why
-     * this is presentation rather than a second manager.
-     */
+    /** v5's columnManagerLayout(): the same toggles on a modal instead of the dropdown. */
     public function columnManagerLayout(ColumnManagerLayout|Closure $layout): static
     {
         $this->columnManagerLayout = $layout;
@@ -77,7 +52,6 @@ trait HasColumnManager
         return $this;
     }
 
-    /** Where the reset control sits, v5's `columnManagerResetActionPosition()`. */
     public function columnManagerResetActionPosition(ColumnManagerResetPosition|Closure|null $position): static
     {
         $this->columnManagerResetPosition = $position;
@@ -86,22 +60,14 @@ trait HasColumnManager
     }
 
     /**
-     * How many columns the manager's own list is laid out in, over the shared
-     * ADR-0028 grid vocabulary so one integer or a breakpoint map both work.
-     *
-     * Meaningful in the MODAL layout alone, and refused in the dropdown, which
-     * is not a narrowing of v5 but a reading of it: v5's dropdown panel is a
-     * fixed narrow popover and its own docs introduce this beside the modal. A
-     * multi-column grid inside a popover the width of a trigger is the picker
-     * ADR-0063 had to shed once already.
+     * The shared grid vocabulary. Modal layout only: refused in the dropdown, a narrow popover (as
+     * v5's docs imply).
      *
      * @param  int|array<string, int>|Closure  $columns
      */
     public function columnManagerColumns(int|array|Closure $columns): static
     {
-        // The shared ADR-0028 normaliser, which admits one integer or a
-        // breakpoint map and refuses anything outside 1 to 12 with the author's
-        // own value in the message.
+        // The shared normaliser: one integer or a breakpoint map, 1 to 12.
         $this->columnManagerColumns = $columns instanceof Closure
             ? $columns
             : GridVocabulary::normalizeColumns($columns);
@@ -110,9 +76,8 @@ trait HasColumnManager
     }
 
     /**
-     * Replace the manager trigger's label or icon (ADR-0082), the ADR-0041
-     * footer-customiser pattern as `reorderRecordsTriggerAction()` ports it.
-     * The closure is handed the resolved defaults and returns them modified.
+     * The closure receives the resolved defaults and returns them modified, as
+     * reorderRecordsTriggerAction() does.
      */
     public function columnManagerTriggerAction(?Closure $callback): static
     {
@@ -122,8 +87,7 @@ trait HasColumnManager
     }
 
     /**
-     * The resolved trigger chrome: the localized label and the default icon
-     * name with the author's closure applied on top.
+     * The localized label and default icon with the author's closure applied.
      *
      * @return array{label: string, icon: string, iconChanged: bool}
      */
@@ -155,10 +119,8 @@ trait HasColumnManager
     }
 
     /**
-     * The manager's wire block, emitted only on a table that draws one. Every
-     * key but `deferred` is omitted at its default; `deferred` is emitted at
-     * its OPT-OUT instead, because true is the default here and canonical form
-     * carries the departure rather than the norm.
+     * Only on a table with a manager. Every key is omitted at its default except `deferred`, which
+     * travels at its opt-out.
      *
      * @return array<string, mixed>
      */

@@ -10,27 +10,11 @@ use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\StatePath;
 
 /**
- * Writes another field's value from inside an `afterStateUpdated` closure
- * (ADR-0048 D4).
- *
- * Named and shaped after Filament v5's `Filament\Schemas\Components\Utilities\Set`
- * (verified at v5.7.4). The write lands in the {@see FormState} this pass is
- * evaluating against, so the props serialized after the hook runs carry what the
- * hook wrote; that is the whole channel by which server-side logic reaches the
- * client under mechanism A.
- *
- * THE LOOP GUARD IS v5's, ported exactly: `$shouldCallUpdatedHooks` defaults to
- * FALSE, so `$set('other', ...)` does not fire the other field's own
- * `afterStateUpdated`. That default IS the guard rather than a separate
- * mechanism, and it is why the common case cannot loop at all. An author who
- * opts a cascade in is bounded by {@see FormState::shouldRun()}, which refuses
- * to run one callback twice against state it has already seen, so two hooks
- * setting each other converge instead of exhausting the stack.
- *
- * `$isAbsolute` IS ported, and {@see Get} records why the first reading of this
- * record was wrong to dismiss it: a path is relative to the calling component's
- * container by default, which is what lets a hook inside a repeater row write to
- * its own row.
+ * v5's Set: writes into the {@see FormState} this pass evaluates, so the props serialized after
+ * the hook carry it. As in v5, `$shouldCallUpdatedHooks` defaults to false, so `$set()` does not
+ * fire the other field's hooks and cannot loop; an opted-in cascade is bounded by
+ * {@see FormState::shouldRun()}. Paths are relative by default, as {@see Get} explains, so a hook
+ * in a repeater row writes to its own row.
  */
 final readonly class Set
 {

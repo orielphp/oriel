@@ -8,12 +8,11 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 
 /**
- * The shared select-field walker behind the ADR-0031 async options plumbing.
- * A Form walks its schema and a Table walks its action schemas to hand
- * relationship selects their model context, inject the resource options URL
- * into async-searchable fields, and find the field the options route was
- * asked for. The traversal rides the ADR-0029 internal accessors
- * (componentChildren/slotComponents), so nothing public widens on Component.
+ * The shared select-field walker behind the async options plumbing. A Form walks its schema and a
+ * Table its action schemas, to hand relationship selects their model context, inject the resource
+ * options URL into async-searchable fields, and find the field the options route was asked for. It
+ * walks through the internal accessors (componentChildren, slotComponents), so nothing public
+ * widens on Component.
  */
 trait FindsSelectFields
 {
@@ -45,9 +44,8 @@ trait FindsSelectFields
     }
 
     /**
-     * Injects the resource options URL (ADR-0031 D2) into every async-search
-     * select that has no explicit optionsUrl of its own. The resolver maps a
-     * field name to its route URL.
+     * Injects the resource options URL into every async-search select without an explicit
+     * optionsUrl. The resolver maps a field name to its route URL.
      *
      * @param  list<Select>  $selects
      * @param  callable(string): string  $urlFor
@@ -66,9 +64,8 @@ trait FindsSelectFields
     }
 
     /**
-     * The async-search select the options route was asked for, or null: an
-     * unknown name, a non-select field, and a select with no async surface
-     * all miss, so the route 404s (ADR-0031 D2).
+     * The async-search select the options route was asked for, or null: an unknown name, a
+     * non-select field and a select with no async surface all miss, so the route 404s.
      *
      * @param  list<Select>  $selects
      */

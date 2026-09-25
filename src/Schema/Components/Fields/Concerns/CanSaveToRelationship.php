@@ -14,43 +14,18 @@ use InvalidArgumentException;
 use LogicException;
 
 /**
- * A Repeater whose items ARE rows of a relation (ADR-0067).
- *
- * v5 does this work inside its component lifecycle: `relationship()` registers
- * five things on the component (`Repeater.php:962-991`, v5.7.6), and
- * `saveToRelationship()` runs after a Livewire form saves, on a live component
- * that still holds the state. Oriel owns no submit at all, so the capability is
- * RE-SHAPED rather than ported: the wire carries item identity, this trait owns
- * the validation and the diff, and the APPLICATION'S CONTROLLER calls it. That
- * is the ADR-0055 `validateReorder()` / `applyReorder()` shape, for the same
- * reason — a core-owned boundary the app invokes around its own write.
- *
- * `dehydrated(false)` is deliberately NOT reproduced. Oriel's wire is stateless,
- * so the rows must submit; what is new is the step that consumes them.
- *
- * THE TRUST POSTURE. v5 trusts the relationship query and nothing else: a
- * submitted key that is not in the parent's scoped query falls through to the
- * CREATE branch (`Repeater.php:1040`, then `:1056-1074`), so a forged key is an
- * inert extra insert rather than a cross-parent write — but it is also never
- * refused, and the reader is told nothing. Oriel refuses instead, whole and at
- * the boundary, which is ADR-0054's posture applied to items.
+ * A Repeater whose items are rows of a relation. v5 saves them inside its Livewire lifecycle;
+ * Oriel owns no submit, so the wire carries item identity, this trait validates and diffs, and the
+ * application's controller calls it. `dehydrated(false)` is not reproduced: the stateless wire
+ * must submit the rows. v5 lets a forged key fall through to an insert without telling anyone;
+ * Oriel refuses the whole submission.
  */
 trait CanSaveToRelationship
 {
     /**
-     * The reserved name a submitted row carries its record key under (D1).
-     *
-     * It rides INSIDE the row rather than as a parallel index-aligned array,
-     * because the create marker is ABSENCE and a parallel array cannot tell
-     * "no key" from "key not sent" without inventing a second sentinel. It is
-     * a fixed reserved name rather than the relation's own key name so that an
-     * author's field called `id` can never be mistaken for the identity, and so
-     * that stripping it before the write is one unconditional unset.
-     *
-     * ADR-0043 N2 refused a map KEYED by identity as the submitted shape, and
-     * that refusal stands: order is semantic in a repeater and JSON object key
-     * order is not guaranteed. The list stays a list; identity rides beside the
-     * index, never replacing it, and the index remains the error-routing key.
+     * Rides inside each row: a parallel array cannot tell "no key" (the create marker) from "key
+     * not sent". A reserved name so an author field called `id` is never taken for identity. The
+     * list stays a list (order is semantic) and the index remains the error-routing key.
      */
     public const string RECORD_KEY = '__key';
 
@@ -59,15 +34,8 @@ trait CanSaveToRelationship
     private string|Closure|null $orderColumn = null;
 
     /**
-     * Binds the items to a relation of the record the form was filled from
-     * (Filament's name).
-     *
-     * The name is validated as a plain identifier here; that the relation
-     * EXISTS, and that it is a HasOneOrMany, cannot be known until a parent
-     * arrives, so those two guards fire at the first call that has one. v5 can
-     * check at `getRelationship()` because its component owns a record; Oriel's
-     * builder never does, and pretending otherwise would mean asking the author
-     * for a model class the schema has no other use for.
+     * Only the name is checked here: that the relation exists and is HasOneOrMany is checked on
+     * the first call with a parent, since the builder never owns a record.
      */
     public function relationship(string|Closure $name): static
     {
@@ -81,17 +49,9 @@ trait CanSaveToRelationship
     }
 
     /**
-     * The column each item's POSITION is written to (Filament's name and its
-     * default).
-     *
-     * v5's `orderColumn()` also calls `reorderable($column)`, passing a string
-     * into a parameter typed `bool|Closure`, which only resolves because
-     * Filament declares no strict types; `relationship()` calls
-     * `reorderable(false)`. Both overwrite one property, so v5's reorder
-     * affordance depends on which the author called LAST. Oriel does not
-     * reproduce that: reordering stays the author's own explicit call, and a
-     * relationship-backed `reorderable()` without an order column is refused at
-     * construction rather than silently failing to persist.
+     * Unlike v5, orderColumn() does not toggle reorderable() (v5's affordance depends on which of
+     * the two was called last); a relationship-backed reorderable() without an order column is
+     * refused.
      */
     public function orderColumn(string|Closure $column = 'sort'): static
     {
@@ -124,20 +84,9 @@ trait CanSaveToRelationship
     }
 
     /**
-     * The submitted rows, refused WHOLE if any of them claims a record the
-     * relation does not hold (D3).
-     *
-     * Returns the rows in submitted order, each still carrying its RECORD_KEY
-     * where it had one, so the caller may inspect the claim before writing it.
-     * Nothing is written here: validation and the write are two calls for the
-     * ADR-0055 reason, so an app can refuse in its own FormRequest lifecycle
-     * and answer 422 before any row is touched.
-     *
-     * MEMBERSHIP IS ONE QUERY against the relation's OWN scoped builder. A key
-     * belonging to another parent's child is simply not in it, so the
-     * cross-parent claim and the deleted-since claim refuse by the same line —
-     * the ADR-0037 404-by-construction posture, applied to an item rather than
-     * to a page.
+     * Refused whole if any row claims a record the relation does not hold. Writes nothing, so an
+     * app can answer 422 before any row is touched. Membership is one query on the relation's own
+     * scoped builder, so a cross-parent key and a deleted one refuse alike.
      *
      * @return list<array<string, mixed>>
      *
@@ -168,10 +117,8 @@ trait CanSaveToRelationship
 
             $key = $row[self::RECORD_KEY] ?? null;
 
-            // Absence is the create marker, and so is an explicit null: a client
-            // that adds a row cannot know a key, and a client that sends the
-            // field as null has said the same thing. Anything else must be a
-            // scalar, because it is about to be compared against a primary key.
+            // Absence or null means create; anything else must be a scalar, since it is compared
+            // against a primary key.
             if ($key !== null) {
                 if (! is_scalar($key)) {
                     throw ValidationException::withMessages([
@@ -201,18 +148,9 @@ trait CanSaveToRelationship
     }
 
     /**
-     * Reconciles the relation against the validated rows: update the keyed,
-     * create the keyless, delete the absent (D2a).
-     *
-     * DELETE-AND-RECREATE IS REFUSED, and that refusal is the reason this
-     * machinery exists at all. It needs no identity and destroys real data:
-     * related primary keys, timestamps, soft-delete state, and every foreign key
-     * referencing them would change on each save of an unchanged form.
-     *
-     * Deletion is per-model through the relation, as v5 does it
-     * (`Repeater.php:1016-1024`), so model events fire and a SoftDeletes child
-     * soft-deletes. It is NOT a mass `whereNotIn` delete, which would bypass
-     * both.
+     * Updates the keyed rows, creates the keyless and deletes the absent. Never
+     * delete-and-recreate: it would change primary keys, timestamps and every foreign key on each
+     * save. Deletes per model, as v5 does, so model events fire and soft deletes apply.
      *
      * @param  list<array<string, mixed>>  $rows
      */
@@ -269,10 +207,8 @@ trait CanSaveToRelationship
                 if ($key !== null && is_scalar($key) && isset($existing[(string) $key])) {
                     $record = $existing[(string) $key];
 
-                    // Only rows that actually differ are written, which is what
-                    // makes "an unchanged set writes nothing" assertable rather
-                    // than merely likely. Eloquent's own dirty check does the
-                    // work; fill() then save() on a clean model issues no query.
+                    // Only changed rows are written: fill() then save() on a clean model issues no
+                    // query.
                     $record->fill($row)->save();
 
                     continue;
@@ -284,20 +220,9 @@ trait CanSaveToRelationship
     }
 
     /**
-     * The order values the surviving rows already hold, permuted into the
-     * submitted order (D2b, ADR-0055's posture seven).
-     *
-     * The alternative was v5's own `$itemOrder = 1` stamped per position
-     * (`Repeater.php:1026-1038`), which is simpler and which this deliberately
-     * does not do. The same physical column is already written by ADR-0055's
-     * table reorder, which permutes; a repeater renumbering it 1..N would
-     * rewrite a sequence seeded in tens on the first save and silently change
-     * data another feature's assertions read. One column, one convention.
-     *
-     * A row with no held value — a newly added one, or a column nobody has
-     * populated — is normalised from the relation's CURRENT MAXIMUM, exactly as
-     * `heldSequenceValues()` does, so it takes a fresh value above every row
-     * that already had one.
+     * Permutes the order values the surviving rows already hold, rather than v5's 1..N
+     * renumbering, because the table reorder writes the same column by permutation. A row without
+     * a value takes one above the relation's current maximum.
      *
      * @param  HasOneOrMany<Model, Model, Model>  $relation
      * @param  array<string, Model>  $existing
@@ -314,9 +239,7 @@ trait CanSaveToRelationship
             $record = ($key !== null && is_scalar($key)) ? ($existing[(string) $key] ?? null) : null;
             $held = $record?->getAttribute($orderColumn);
 
-            // A non-numeric value in a sequence column is not something to guess
-            // at: it is normalised alongside the nulls rather than cast into a
-            // number the author never wrote (ADR-0055's own reading).
+            // A non-numeric value is normalised with the nulls rather than cast.
             if ($held === null || ! is_numeric($held)) {
                 $unheld[] = $position;
 
@@ -327,9 +250,8 @@ trait CanSaveToRelationship
         }
 
         if ($unheld !== []) {
-            // The maximum across the whole relation rather than the claim, so a
-            // normalised value cannot collide with a row that was deleted in
-            // this same transaction and might yet be restored.
+            // The maximum across the whole relation, so a normalised value cannot collide with a
+            // row deleted in this transaction.
             $max = (clone $relation->getQuery())->max($orderColumn);
             $next = is_numeric($max) ? (int) $max : 0;
 
@@ -338,21 +260,16 @@ trait CanSaveToRelationship
             }
         }
 
-        // The multiset, not the assignment: it is handed out by POSITION below,
-        // which is what makes this a permutation of values the rows already hold
-        // rather than a renumbering.
+        // Sorted values handed out by position, so this permutes held values rather than
+        // renumbering.
         sort($values);
 
         return $values;
     }
 
     /**
-     * Whether every claimed key is a member of the relation's own scoped query.
-     *
-     * ONE round trip, and a COUNT rather than a materialised set: the claim is
-     * bounded by the submitted rows, so counting the matches is enough to know
-     * the whole list resolved. The query is the relation's, so parent scoping is
-     * structural rather than a condition anybody had to remember to write.
+     * One COUNT against the relation's own scoped query; the claim is bounded by the submitted
+     * rows, so the count is enough.
      *
      * @param  HasOneOrMany<Model, Model, Model>  $relation
      * @param  list<string>  $claimed
@@ -361,15 +278,13 @@ trait CanSaveToRelationship
     {
         $unique = array_values(array_unique($claimed));
 
-        // CLONED, because getQuery() hands back the relation's OWN builder
-        // rather than a copy, so constraining it here would silently narrow
-        // every later read through the same relation instance. That is the
-        // mutate-by-reference family ADR-0038 killed in the sort appliers.
+        // Cloned: getQuery() returns the relation's own builder, so constraining it would narrow
+        // every later read.
         return (clone $relation->getQuery())->whereKey($unique)->count() === count($unique);
     }
 
     /**
-     * The relation itself, with the two guards that need a parent (D4b).
+     * With the two guards that need a parent.
      *
      * @return HasOneOrMany<Model, Model, Model>
      */
@@ -387,13 +302,8 @@ trait CanSaveToRelationship
 
         $relation = $parent->{$name}();
 
-        // v5 accepts BelongsToMany here and then DELETES the related model
-        // rather than detaching it (there is no detach() anywhere in its
-        // Repeater), so an unwanted pivot row takes the record with it. Refused
-        // rather than reproduced, and refused rather than half-built: ADR-0055
-        // recorded its own BelongsToMany reorder branch as not built for the
-        // adjacent reason, that a pivot sequence is a different column on a
-        // different table.
+        // v5 accepts BelongsToMany here and then deletes the related model instead of detaching
+        // it. Refused.
         if (! $relation instanceof HasOneOrMany) {
             throw new LogicException('Repeater::relationship(\''.$name.'\') needs a HasMany or HasOne relation; ['.$parent::class.'::'.$name.'()] returned ['.$relation::class.'].');
         }

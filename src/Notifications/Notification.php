@@ -13,13 +13,10 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Concerns\Configurable;
 
 /**
- * A transient status notification raised while handling a request and shown as
- * a toast on the client (ADR-0007, extended by ADR-0035). It is not a schema
- * node: send() appends it to a flashed session channel that the package
- * auto-shares to Inertia, and the client renders each one once.
- *
- * It shares the schema components' global configuration mechanism (ADR-0013),
- * so an application can register a default status or duration once at boot.
+ * A transient status notification raised while handling a request and shown as a toast. It is not
+ * a schema node: send() appends it to a flashed session channel shared to Inertia, and the client
+ * renders each one once. It shares the components' global configuration, so an application can
+ * register a default status or duration at boot.
  */
 final class Notification
 {
@@ -28,28 +25,22 @@ final class Notification
     public const string FLASH_KEY = 'oriel::notifications';
 
     /**
-     * The duration sentinel a persistent notification carries, matching the
-     * verified Filament v5 encoding (`persistent()` is `duration('persistent')`,
-     * and its client checks `duration !== 'persistent'`). One field decides how
-     * long a toast lives, so `duration()` and `persistent()` cannot disagree
-     * (ADR-0035 N1a).
+     * The duration sentinel of a persistent notification, v5's own encoding (`persistent()` is
+     * `duration('persistent')`). One field decides how long a toast lives, so `duration()` and
+     * `persistent()` cannot disagree.
      */
     public const string PERSISTENT = 'persistent';
 
     /**
-     * The most actions one toast may carry (ADR-0035 N3c). Two is what the
-     * reference toast library structurally supports (one action, one cancel) and
-     * what Filament's own examples show; a third has nowhere to render.
+     * Two is what the toast library supports (one action, one cancel) and what Filament's examples
+     * show; a third has nowhere to render.
      */
     public const int MAX_ACTIONS = 2;
 
     /**
-     * Stamped on every stored payload as `data->format` (ADR-0035 amendment,
-     * DB1). Filament writes `'filament'` here and its reader scopes on it, which
-     * is the whole reason the key exists: Laravel's `notifications` table is
-     * shared by every notification an application sends, so a reader that does
-     * not scope will happily render a queued mail receipt as a toast. Oriel
-     * writes its own value and documents the same scoping.
+     * Stamped on every stored payload as `data->format`, as Filament stamps `'filament'`:
+     * Laravel's `notifications` table holds every notification an application sends, so a reader
+     * must scope on it or render a mail receipt as a toast.
      */
     public const string FORMAT = 'oriel';
 
@@ -73,11 +64,8 @@ final class Notification
     private function __construct() {}
 
     /**
-     * The optional id follows Filament v5, whose `make(?string $id = null)` takes
-     * the id as its make() argument and defaults it to a random value. A
-     * predictable id makes a repeat send UPDATE the toast already on screen
-     * rather than stack a second one (ADR-0035 N1b), so it is worth reaching for
-     * deliberately and worth leaving alone otherwise.
+     * The optional id follows v5's `make(?string $id = null)`. A predictable id makes a repeat
+     * send update the toast already on screen rather than stack a second one.
      */
     public static function make(?string $id = null): self
     {
@@ -114,8 +102,8 @@ final class Notification
     }
 
     /**
-     * How long the toast stays, in milliseconds. Null leaves it unset, so the
-     * client's own default applies and the key is omitted from the payload.
+     * How long the toast stays, in milliseconds. Null leaves it to the client's default and omits
+     * the key.
      */
     public function duration(?int $duration): self
     {
@@ -132,11 +120,6 @@ final class Notification
         return $this->duration((int) ($seconds * 1000));
     }
 
-    /**
-     * The toast stays until it is dismissed. Rides the duration field as the
-     * PERSISTENT sentinel rather than a second flag, so there is one answer to
-     * how long a toast lives (ADR-0035 N1a).
-     */
     public function persistent(bool $condition = true): self
     {
         $this->duration = $condition ? self::PERSISTENT : null;
@@ -145,10 +128,9 @@ final class Notification
     }
 
     /**
-     * An icon name resolved by the renderer's curated registry (ADR-0024 D3):
-     * lucide names on the reference stack, so `registerIcons()` governs which
-     * exist and an unknown name renders nothing with a development warning. The
-     * divergence from Filament's Heroicons is the one ADR-0024 already recorded.
+     * An icon name from the renderer's registry (lucide on the reference stack, where v5 uses
+     * Heroicons): `registerIcons()` governs which exist, and an unknown name renders nothing with
+     * a development warning.
      */
     public function icon(string $icon): self
     {
@@ -158,10 +140,8 @@ final class Notification
     }
 
     /**
-     * A Filament color name for the icon. Left unset the icon takes the
-     * notification's status colour, matching v5's
-     * `getBaseIconColor() ?? getStatus()`, so this is only for an icon that
-     * should not follow its status.
+     * Left unset, the icon takes the notification's status colour, as v5's `getBaseIconColor() ??
+     * getStatus()` does.
      */
     public function iconColor(string $iconColor): self
     {
@@ -171,15 +151,10 @@ final class Notification
     }
 
     /**
-     * Buttons on the toast (ADR-0035 N3a). Each one is a real Action node, the
-     * same vocabulary a row or page action speaks and the same shape Filament v5
-     * embeds through `$action->toArray()`, so a confirmation, a colour, a
-     * disabled state, and both click behaviours (navigate with url(), post with
-     * action()) all arrive with no second dispatch path.
-     *
-     * A modal form is refused: a toast is not a place to host one, and the
-     * effects channel already opens a modal from a handler when that is what an
-     * author wants.
+     * Buttons on the toast. Each is a real Action node, the shape v5 embeds through
+     * `$action->toArray()`, so confirmation, colour, disabled state and both click behaviours
+     * arrive with no second dispatch path. A modal form is refused: the effects channel opens a
+     * modal from a handler instead.
      *
      * @param  array<Action>  $actions
      */
@@ -225,9 +200,8 @@ final class Notification
     }
 
     /**
-     * Raises the notification: appends its payload to the flashed channel so
-     * several notifications sent in one request stack in order. Flash is
-     * one-shot, so it is delivered on exactly the next response.
+     * Appends the payload to the flashed channel, so several notifications sent in one request
+     * stack in order and arrive on the next response.
      */
     public function send(): void
     {
@@ -241,20 +215,13 @@ final class Notification
     }
 
     /**
-     * Stores the notification against one or more notifiables, over Laravel's
-     * own `notifications` table (ADR-0035 N5). Oriel ships no migration for that
-     * table: `php artisan make:notifications-table` is Laravel's, and a second
-     * copy of a schema Oriel does not own would be a second source of truth.
+     * Stores the notification against one or more notifiables in Laravel's own `notifications`
+     * table. Oriel ships no migration for it: `php artisan make:notifications-table` is Laravel's.
      *
-     * Filament's signature carries a second `bool $isEventDispatched` argument
-     * that fires a broadcast event per recipient. Oriel has no broadcast story
-     * (N5 keeps it out for an architectural reason, not a scheduling one), so
-     * the parameter is absent rather than present and inert.
-     *
-     * Filament loops `$user->notify(...)` because it needs a per-user hook for
-     * that event. With no event to fire, this hands the whole set to Laravel's
-     * sender, which formats a model, an array, or a collection identically and
-     * owns the `NotificationSending` / `NotificationSent` events on the way.
+     * Filament's second `bool $isEventDispatched` argument fires a broadcast per recipient; Oriel
+     * has no broadcast channel, so the parameter is absent rather than inert. With no per-user
+     * event to fire, the whole set goes to Laravel's sender, which accepts a model, an array or a
+     * collection and owns the `NotificationSending` and `NotificationSent` events.
      *
      * @param  Model|Authenticatable|Collection<array-key, mixed>|array<array-key, mixed>  $recipients
      */
@@ -275,27 +242,15 @@ final class Notification
     }
 
     /**
-     * The stored payload: the same wire payload a toast carries, with three
-     * differences, all of them Filament's (`getDatabaseMessage()` read from
-     * v5.7.3).
+     * The stored payload: the toast's wire payload with Filament's three differences
+     * (`getDatabaseMessage()`). The `id` is dropped, because Laravel writes the notification's
+     * uuid to the row's primary key and a second id in `data` would give two answers. The duration
+     * is forced persistent, since a stored notification never auto-dismisses. `format` is stamped
+     * so a reader can scope to Oriel's rows.
      *
-     * The `id` is dropped, because the row's own uuid becomes the id; Laravel
-     * generates it on the notification object at send time and
-     * `DatabaseChannel::buildPayload()` writes it to the primary key. Keeping a
-     * second id inside `data` would give a reader two answers to one question.
-     *
-     * The duration is forced to the persistent sentinel, because a stored
-     * notification has no auto-dismissal to speak of.
-     *
-     * And `format` is stamped, so a reader can scope to Oriel's own rows in a
-     * table it shares with every other notification the application sends.
-     *
-     * Actions are refused rather than stored. Filament stores them whole and
-     * rehydrates them, because its reader is bespoke chrome that can; Oriel's
-     * reader is composed from a Table, whose record actions are declared on the
-     * table rather than read per row from a payload. Storing them would write
-     * bytes nothing reads, which is exactly what N3c refused when it declined to
-     * port `markAsRead()` as a no-op.
+     * Actions are refused rather than stored. Filament stores and rehydrates them for its bespoke
+     * reader; Oriel's reader is a Table whose record actions are declared on the table, so stored
+     * actions would be bytes nothing reads.
      *
      * @return array<string, mixed>
      */
@@ -365,10 +320,8 @@ final class Notification
         }
 
         if ($this->actions !== []) {
-            // The toast is where the default rendering is decided, exactly as
-            // v5's HasActions::getActions() stamps defaultView(LINK_VIEW) on the
-            // way out: an action the author did not style explicitly renders as a
-            // link here, whatever it would render as on a page.
+            // An action the author did not style renders as a link on a toast, as v5's
+            // HasActions::getActions() stamps defaultView(LINK_VIEW).
             $payload['actions'] = array_map(
                 static fn (Action $action): array => $action->toNotificationNode(),
                 $this->actions,

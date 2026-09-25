@@ -15,26 +15,13 @@ use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Support\AggregateExpression;
 
 /**
- * The table's footer summaries (ADR-0034 S1-S4).
- *
- * THE INVARIANT (S1), which is the whole point of the feature living here rather
- * than on the column: every summary derives from the SAME query the rows derive
- * from. On the query() path that is literally filteredQuery() (ADR-0022 D2), the
- * one applier shared with rendering and with select-all-matching resolution, so
- * a search or a filter narrows the footer by construction. There is no second
- * code path that could fall out of step, because there is no second path.
- *
- * On the records() path the invariant holds for the same structural reason and
- * lands somewhere different: ADR-0011 D2 keeps a static source request-blind, so
- * the ROWS are unfiltered, and therefore the summaries must be too. Summarizing
- * a records() table through the in-memory matchers would have made the footer
- * disagree with the rows it sits under, which is exactly what the invariant
- * exists to forbid. A records() table is also always a single page, so only the
- * total row is ever emitted there.
+ * Footer summaries. Every summary derives from the same query the rows do: on the query() path
+ * that is filteredQuery(), shared with rendering and select-all, so search and filters narrow the
+ * footer by construction. A records() source is request-blind, so its summaries are unfiltered
+ * too, and single-page, so only the total row appears.
  */
 trait HasSummaries
 {
-    /** The aliases every per-group read keys by (ADR-0097 D3). */
     private const string GROUP_KEY_ALIAS = 'oriel_group_key';
 
     private const string GROUP_RAW_ALIAS = 'oriel_group_raw';
@@ -48,10 +35,8 @@ trait HasSummaries
     private bool|Closure $allSummary = true;
 
     /**
-     * Which summary rows a summarized table emits (ADR-0034 S1), mirroring
-     * Filament v5's Table::summaries(). Both default on; the page row is
-     * additionally suppressed on a single page, where it would duplicate the
-     * total exactly.
+     * v5's summaries(). Both on by default; the page row is dropped on a single page, where it
+     * equals the total.
      */
     public function summaries(bool|Closure $page = true, bool|Closure $all = true): static
     {
@@ -61,7 +46,6 @@ trait HasSummaries
         return $this;
     }
 
-    /** Whether any declared column carries a summarizer. Gates the whole region. */
     private function hasSummarizedColumn(): bool
     {
         foreach ($this->flatColumns as $column) {
@@ -74,12 +58,8 @@ trait HasSummaries
     }
 
     /**
-     * The query() path (ADR-0034 S1/S2a). The total row aggregates the filtered
-     * query; the page row aggregates that same query windowed to the current
-     * page, which is why both are wrapped as a subquery rather than aggregated
-     * directly: an aggregate applied to a builder that already carries a limit
-     * would aggregate the whole set and then return one row, silently reporting
-     * the total where the page was asked for.
+     * Both rows are wrapped as a subquery: an aggregate over a builder with a limit aggregates the
+     * whole set and returns one row, reporting the total as the page.
      *
      * @param  Builder<covariant Model>  $sortedQuery  filtered and sorted, unpaginated
      * @return list<array{heading: string, values: array<string, mixed>}>
@@ -88,8 +68,7 @@ trait HasSummaries
     {
         $rows = [];
 
-        // The page row is emitted first, above the total, so the footer reads
-        // narrow-to-wide the way v5's does.
+        // The page row first, narrow to wide, as in v5.
         if ($hasPages && (bool) $this->evaluate($this->pageSummary)) {
             $rows[] = [
                 'heading' => $this->chrome('tables.summary_page'),
@@ -108,10 +87,8 @@ trait HasSummaries
     }
 
     /**
-     * One combined aggregate select for every combinable summarizer across every
-     * column (ADR-0034 S2a), plus one extra round-trip per non-combinable
-     * using() summarizer. That is the cost S3b accepted in exchange for the
-     * escape hatch.
+     * One combined aggregate select for every combinable summarizer, plus one query per using()
+     * summarizer.
      *
      * @param  Builder<covariant Model>  $query
      * @return array<string, mixed>
@@ -123,13 +100,8 @@ trait HasSummaries
         $aggregated = [];
 
         if ($selects !== []) {
-            // newQuery() off the same base builder keeps the connection, grammar,
-            // and processor without reaching for the DB facade or a connection
-            // name, which is what makes this work on a non-default connection.
-            //
-            // AggregateExpression rather than selectRaw(): see that class for what
-            // is trusted in the composed SQL and why. Every fragment is already a
-            // guarded expression object by this point.
+            // newQuery() keeps the connection, grammar and processor, so a non-default connection
+            // works. AggregateExpression, not selectRaw(): see that class for what is trusted.
             $result = $query->getQuery()
                 ->newQuery()
                 ->fromSub($query->toBase(), 'oriel_summary')
@@ -143,10 +115,8 @@ trait HasSummaries
     }
 
     /**
-     * Every combinable summarizer's aliased expressions, in a stable order, so a
-     * select and the read-back afterwards cannot drift apart. Shared by the
-     * footer rows and the per-group rows (ADR-0097 D3), which is what makes a
-     * group's summary the same aggregates as the footer's, over fewer rows.
+     * A stable order, so the select and the read-back cannot drift; shared by the footer and the
+     * per-group rows, so a group's summary is the footer's aggregates over fewer rows.
      *
      * @param  Builder<covariant Model>  $query
      * @return array{0: array<int, list<array{summarizer: Summarizer, aliases: list<string>}>>, 1: list<AggregateExpression>}
@@ -175,8 +145,7 @@ trait HasSummaries
     }
 
     /**
-     * The plan read back against one row of aggregates. A summarizer with no
-     * aliases is a using() one, answered by $runUsing.
+     * A summarizer with no aliases is a using() one, answered by $runUsing.
      *
      * @param  array<int, list<array{summarizer: Summarizer, aliases: list<string>}>>  $plan
      * @param  array<string, mixed>  $aggregated
@@ -218,25 +187,13 @@ trait HasSummaries
     }
 
     /**
-     * Per-group summary rows (ADR-0097 D3), attached to the page's group
-     * descriptors as `summary`.
-     *
-     * ONE EXTRA QUERY, whatever the number of groups: the footer's own plan run
-     * once more over the filtered, unpaginated query with a GROUP BY on the
-     * group's key, which is v5's `groupQuery()` shape. A group's total covers
-     * the whole group across every page, so it cannot be derived from the rows
-     * this page fetched.
-     *
-     * Two things cost more, and only when they occur. A using() summarizer runs
-     * once per group on the page, scoped to that group, which is v5's cost for
-     * a non-combinable summarizer and what the 2026-09-23 checkpoint elected.
-     * And where several stored values share one key (NULL and '' are both the
-     * blank group; a boolean's false and NULL are too), that group's aggregates
-     * are re-read in one scoped query rather than merged by hand, which would
-     * be wrong for an average.
-     *
-     * The trailing group is left without a row when it continues onto the next
-     * page, v5's rule: its total appears where it ends.
+     * Per-group summary rows, attached to the page's group descriptors. One extra query whatever
+     * the group count: the footer's plan with a GROUP BY on the group key, v5's groupQuery()
+     * shape, since a group's total spans pages. A using() summarizer runs once per group on the
+     * page, as in v5. Where several stored values share a key (NULL and '', a boolean's false and
+     * NULL), that group is re-read in one scoped query rather than merged by hand, which would be
+     * wrong for an average. A trailing group continuing onto the next page gets its row where it
+     * ends, as in v5.
      *
      * ponytail: the grouped query aggregates EVERY group in the filtered set, as
      * v5's does, not only the page's; restrict it with a whereIn over the page's
@@ -282,20 +239,12 @@ trait HasSummaries
     }
 
     /**
-     * The one grouped read over the whole filtered set (ADR-0097 D3), shared by
-     * every per-group consumer: the summary rows, the across-pages group
-     * checkbox (ADR-0098) and groupsOnly(). Each stored value of the group's key
-     * arrives with one sample row and its row count, plus the summary plan's
-     * aggregates when a column is summarized, ordered the way the rows are.
-     *
-     * A stored value is keyed by resolving one of its OWN rows exactly as the
-     * page's rows are resolved: through the table's query, its casts, its
-     * accessors and its relations. Normalising the stored value by hand cannot
-     * match a JSON boolean, a related model's cast or an accessor reading a
-     * sibling attribute, and each of those broke a total once. `byKey` therefore
-     * lists, per resolved key, every stored value that key collects (NULL and ''
-     * are both the blank group; a boolean's false and NULL are too), and
-     * `samples` holds each key's first sample.
+     * The one grouped read over the filtered set, shared by the summaries, the across-pages group
+     * checkbox and groupsOnly(): each stored key value with one sample row, its count and the
+     * plan's aggregates. A stored value is keyed by resolving one of its own rows as the page's
+     * rows are (query, casts, accessors, relations), since hand normalisation missed JSON
+     * booleans, relation casts and accessors. `byKey` lists, per resolved key, every stored value
+     * it collects; `samples` holds each key's first sample.
      *
      * @param  Builder<covariant Model>  $summaryQuery  filtered and sorted, unpaginated
      * @param  array{group: Group, direction: 'asc'|'desc'}  $grouping
@@ -347,10 +296,8 @@ trait HasSummaries
     }
 
     /**
-     * Whether a run is where its group's row belongs: the LAST run of its key on
-     * the page (a key can recur when the order does not keep a group's stored
-     * values together, as NULL and '' can under NULLS LAST), and not the page's
-     * trailing run when its group continues onto the next page.
+     * The last run of its key on the page (a key can recur, as NULL and '' can under NULLS LAST),
+     * and not a trailing run that continues onto the next page.
      *
      * @param  list<array<string, mixed>>  $descriptors
      */
@@ -368,10 +315,8 @@ trait HasSummaries
     }
 
     /**
-     * The records() twin: each group's summary over every record holding its
-     * key. A static source is one page, so no group continues and every
-     * descriptor gets its row. An author key closure works here, because the
-     * keys are read in PHP.
+     * The records() twin: one page, so every descriptor gets its row, and a key closure works
+     * because keys are read in PHP.
      *
      * @param  list<array<string, mixed>>  $descriptors
      * @param  list<array<string, mixed>>  $records
@@ -433,13 +378,9 @@ trait HasSummaries
     }
 
     /**
-     * The summary query's rows with the group's key beside every column, under
-     * one alias, read in a DERIVED table so the key is the value the row itself
-     * carries: a select alias such as a count, a JSON path, or a column on a
-     * prefixed connection all resolve there, where a qualified base-table
-     * reference would not. A relation path selects the correlated scalar its
-     * ordering already uses (ADR-0055 D1), inside the base query it correlates
-     * to; `date()` takes the day of whatever the key reads.
+     * The group key beside every column in a derived table, so the key is the row's own value (a
+     * select alias, a JSON path, a prefixed connection's column all resolve). A relation path
+     * selects the correlated scalar its ordering uses; `date()` takes the day.
      *
      * @param  Builder<covariant Model>  $summaryQuery
      */
@@ -460,7 +401,7 @@ trait HasSummaries
     }
 
     /**
-     * The keyed rows narrowed to the stored values one group key collects.
+     * Narrowed to the stored values one key collects.
      *
      * @param  list<mixed>  $stored
      */
@@ -470,10 +411,8 @@ trait HasSummaries
     }
 
     /**
-     * The same narrowing as an Eloquent builder over the model's own table name,
-     * which is the contract a using() closure is written against. Without the
-     * model's global scopes, which the rows have already applied (or, under a
-     * trashed filter, deliberately removed).
+     * As an Eloquent builder over the model's table, the contract a using() closure expects,
+     * without global scopes (the rows already applied or deliberately removed them).
      *
      * @param  list<mixed>  $stored
      * @return Builder<Model>
@@ -506,8 +445,7 @@ trait HasSummaries
     }
 
     /**
-     * The records() path (ADR-0034 S2b). One row only: a static source is a
-     * single page, so a page summary would duplicate the total.
+     * One row: a single page would duplicate the total.
      *
      * @param  list<array<string, mixed>>  $records
      * @return list<array{heading: string, values: array<string, mixed>}>
@@ -546,9 +484,8 @@ trait HasSummaries
     }
 
     /**
-     * The ADR-0024 scalar-default rule applied to a summary cell (ADR-0034 S4a):
-     * exactly one summarizer carrying no label emits a bare string, and anything
-     * richer emits the list of {label, value} objects the renderer stacks.
+     * One unlabelled summarizer emits a bare string; anything richer emits the {label, value} list
+     * the renderer stacks.
      *
      * @param  list<array{label: string|null, value: string}>  $cells
      * @return string|list<array{label?: string, value: string}>|null
@@ -572,8 +509,7 @@ trait HasSummaries
     }
 
     /**
-     * The summarized columns, keyed by their position in the declared column list
-     * so a select alias is stable and collision-free.
+     * Keyed by declared position, so select aliases are stable and unique.
      *
      * @return array<int, array{0: Column, 1: list<Summarizer>}>
      */

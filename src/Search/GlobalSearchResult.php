@@ -5,25 +5,10 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Search;
 
 /**
- * One global search hit (ADR-0052 D3), mirroring v5's own value object
- * (`packages/panels/src/GlobalSearch/GlobalSearchResult.php`, re-read at
- * v5.8.1) including its `actions` member since ADR-0078.
- *
- * The fourth member was omitted at ADR-0052 on a stated reason that has since
- * been falsified and is worth recording here rather than quietly dropping: the
- * record said v5's callback "receives a live component instance", the seam
- * refused for `createOptionAction()` and `manageOptionActions()`. It does not.
- * `getGlobalSearchResultActions(Model $record)` is an ordinary
- * `public static function` (`Resources/Resource/Concerns/HasGlobalSearch.php`
- * :67-70 at v5.8.1) receiving only the record, and v5's host is declared
- * `class GlobalSearch extends Component` with no `HasActions` at all, so
- * nothing here was ever component-bound. What actually blocked the port was
- * Oriel's OWN structure, measured with axe: results drawn as `role="option"`
- * cannot carry a focusable descendant. ADR-0078 moves the popup to a grid,
- * which is the one popup role that permits them.
- *
- * The actions are descriptors rather than `Action` nodes; see
- * GlobalSearchResultAction for why, and for the prop-by-prop v5 mapping.
+ * One global search hit, v5's value object including its `actions` member. v5's
+ * `getGlobalSearchResultActions(Model $record)` is an ordinary static receiving only the record,
+ * so nothing here is component-bound. The actions are descriptors rather than `Action` nodes; see
+ * GlobalSearchResultAction for why and for the v5 mapping.
  */
 final readonly class GlobalSearchResult
 {
@@ -45,12 +30,9 @@ final readonly class GlobalSearchResult
     {
         $result = ['title' => $this->title, 'url' => $this->url];
 
-        // Canonical minimisation (ADR-0002): a result with no details omits the
-        // key rather than serializing an empty object, so the renderer's
-        // details-absent branch is the one an ordinary resource exercises. The
-        // same holds for actions, and it matters more here than usual: the key
-        // repeats once per result row, so a search over resources that declare
-        // none must not pay for the member at all.
+        // A result with no details or actions omits the keys rather than serializing empties. The
+        // payload repeats per result row, so a search over resources that declare none must not
+        // pay for the members.
         if ($this->details !== []) {
             $result['details'] = $this->details;
         }

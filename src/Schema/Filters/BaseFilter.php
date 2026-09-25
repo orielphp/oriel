@@ -16,11 +16,10 @@ use Oriel\Oriel\Schema\Contracts\ParsesFilterState;
 use Oriel\Oriel\Schema\Filters\Concerns\HasIndicators;
 
 /**
- * The shared filter base (ADR-0030). Like a column, a filter is not a node: it
- * serializes into the table node's `filters` array through toArray(), and the
- * table's HasFilters concern drives its request resolution (parseValue and
- * defaultValue feed the whitelisted applied set) and its query application
- * (apply). The name mirrors Filament's own BaseFilter.
+ * The shared filter base, v5's BaseFilter name. Like a column, a filter is not a node: it
+ * serializes into the table node's `filters` array through toArray(), and the table's HasFilters
+ * concern drives its request resolution (parseValue and defaultValue feed the whitelisted applied
+ * set) and its query application (apply).
  */
 abstract class BaseFilter
 {
@@ -33,8 +32,8 @@ abstract class BaseFilter
     protected mixed $default = null;
 
     /**
-     * The filter's own schema (ADR-0051 D1), when it carries one instead of its
-     * built-in control. Only a query-closure Filter supports this; see schema().
+     * The filter's own schema, when it carries one instead of its built-in control. Only a
+     * query-closure Filter supports this; see schema().
      *
      * @var list<Component>
      */
@@ -55,10 +54,9 @@ abstract class BaseFilter
     }
 
     /**
-     * The filter's default state (Filament's HasDefaultState), applied whenever
-     * the URL carries no verdict for the filter. A present-but-empty parameter
-     * (`filter[name]=`) reads as explicitly cleared and overrides the default
-     * (ADR-0030 D2, the explicit-clear dialect).
+     * The filter's default state, v5's HasDefaultState, applied whenever the URL carries no
+     * verdict for the filter. A present but empty parameter (`filter[name]=`) reads as explicitly
+     * cleared and overrides the default.
      */
     public function default(mixed $default = true): static
     {
@@ -72,21 +70,17 @@ abstract class BaseFilter
     }
 
     /**
-     * The filter's own schema, replacing its built-in control (ADR-0051 D1).
-     * Any schema component may appear, layout components included, so the
-     * ADR-0028/0032 vocabulary composes here rather than a parallel mini one.
+     * The filter's own schema, replacing its built-in control. Any schema component may appear,
+     * layout components included.
      *
-     * Refused on a filter whose application reads its own state keys, which is
-     * every type but the query-closure Filter: v5 accepts the combination and
-     * then silently breaks, because `SelectFilter::apply()` reads `$data['value']`
-     * / `$data['values']` (`packages/tables/src/Filters/SelectFilter.php:165`,
-     * v5.7.5) and a custom schema need not supply either. Oriel refuses at
-     * construction instead.
+     * Refused on a filter whose application reads its own state keys, which is every type but the
+     * query-closure Filter: v5 accepts the combination and silently breaks, because
+     * `SelectFilter::apply()` reads `$data['value']` or `$data['values']`, which a custom schema
+     * need not supply.
      *
-     * Typed as an open array rather than `list<Component>` deliberately: the
-     * runtime guard below is what an author actually meets, and a narrowed
-     * docblock would make the analyser call that guard dead while an app passing
-     * junk still reached it.
+     * Typed as an open array rather than `list<Component>`: the runtime guard below is what an
+     * author meets, and a narrow docblock would make the analyser call that guard dead while junk
+     * still reached it.
      *
      * @param  array<array-key, mixed>  $components
      */
@@ -121,9 +115,8 @@ abstract class BaseFilter
     }
 
     /**
-     * Whether this type's application can survive its control being replaced.
-     * Only the query-closure Filter can, because only its application is the
-     * author's own closure.
+     * Whether this type's application survives its control being replaced. Only the query-closure
+     * Filter's does, since its application is the author's own closure.
      */
     protected function supportsSchema(): bool
     {
@@ -136,16 +129,14 @@ abstract class BaseFilter
     }
 
     /**
-     * The normalized applied value for this filter's slice of the query string,
-     * or null when nothing in it survives the whitelist (ADR-0030 D2, reshaped
-     * by ADR-0051 D1). The slice is the array under `filter[name]`, so every
-     * filter's state is field-keyed on the wire: `filter[verified][value]=1`.
+     * The normalized applied value for this filter's slice of the query string, or null when
+     * nothing survives the whitelist. The slice is the array under `filter[name]`, so every
+     * filter's state is field-keyed: `filter[verified][value]=1`.
      *
-     * A schema filter's fields are whitelisted by NAME here and their values
-     * ride as bound query parameters, exactly as an async select filter's do
-     * (ADR-0031 D7): a date or text field has no option vocabulary to check a
-     * value against, and the value reaches the database only through the
-     * author's own closure, never as a column name.
+     * A schema filter's fields are whitelisted by name and their values ride as bound query
+     * parameters, as an async select filter's do: a date or text field has no option vocabulary to
+     * check against, and the value reaches the database only through the author's closure, never
+     * as a column name.
      *
      * @param  array<array-key, mixed>  $raw
      */
@@ -157,20 +148,18 @@ abstract class BaseFilter
     }
 
     /**
-     * The per-type whitelist over the field-keyed slice. Each type owns the
-     * field NAMES it reads, which are Filament v5's own: `isActive` for the base
-     * filter, `value` for a ternary or single select, `values` for a multiple
-     * one (`Filters/Filter.php`, `SelectFilter.php:165`, v5.7.5).
+     * The per-type whitelist over the field-keyed slice. Each type owns the field names it reads,
+     * v5's own: `isActive` for the base filter, `value` for a ternary or single select, `values`
+     * for a multiple one.
      *
      * @param  array<array-key, mixed>  $raw
      */
     abstract protected function parseTypedState(array $raw): mixed;
 
     /**
-     * The schema whitelist: declared field names only, scalars and lists of
-     * scalars only, blanks dropped. Returns null when nothing survives, and a
-     * schema filter still applies then (see appliesWhenAbsent), which is v5's
-     * reading too.
+     * The schema whitelist: declared field names only, scalars and lists of scalars only, blanks
+     * dropped. Null when nothing survives, and a schema filter still applies then (see
+     * appliesWhenAbsent), as in v5.
      *
      * @param  array<array-key, mixed>  $raw
      * @return array<string, mixed>|null
@@ -183,22 +172,17 @@ abstract class BaseFilter
         foreach ($this->schemaFieldNames() as $field) {
             $value = $raw[$field] ?? null;
 
-            // A STRUCTURED OWNER CLAIMS ITS CHILDREN'S NAMES TOO (ADR-0094). A
-            // compound field serializes its children under dotted names
-            // (`terms.0.word`), and those names are in this list beside the
-            // owner's own. Left alone they would take a second copy of the same
-            // reader input through the scalar branch, under a spelling that is
-            // not the field's wire contract — which is how the dotted form came
-            // to be the only half that survived before the owners parsed at all.
+            // A structured owner claims its children's names too. A compound field serializes its
+            // children under dotted names (`terms.0.word`), which sit in this list beside the
+            // owner's own; left alone they would take a second copy of the reader's input through
+            // the scalar branch, under a spelling that is not the field's wire contract.
             if (self::isClaimedByOwner($field, $structured)) {
                 continue;
             }
 
-            // A component owning a shape the scalar whitelist cannot describe
-            // parses its own slice and refuses what it does not accept
-            // (ADR-0054 D3). The whitelist below is not widened to reach it:
-            // widening it to "any nested array" would remove the check rather
-            // than extend it.
+            // A component owning a shape the scalar whitelist cannot describe parses its own slice
+            // and refuses what it does not accept. The whitelist is not widened to reach it:
+            // widening it to any nested array would remove the check.
             if (array_key_exists($field, $structured)) {
                 $parsed = $structured[$field]->parseFilterState($value);
 
@@ -236,9 +220,8 @@ abstract class BaseFilter
     }
 
     /**
-     * The names a schema filter's STATE is keyed by: every declared field that
-     * a compound owner does not claim, so `terms` and never `terms.0.word`.
-     * What an indicator's removeField() may name (ADR-0097 D2).
+     * The names a schema filter's state is keyed by: every declared field a compound owner does
+     * not claim, so `terms` and never `terms.0.word`. What an indicator's removeField() may name.
      *
      * @return list<string>
      */
@@ -253,9 +236,8 @@ abstract class BaseFilter
     }
 
     /**
-     * Every field name the schema declares, gathered from the serialized nodes
-     * so a field nested inside a Grid or Section is found exactly as a top-level
-     * one is.
+     * Every field name the schema declares, gathered from the serialized nodes so a field nested
+     * in a Grid or Section is found as a top-level one is.
      *
      * @return list<string>
      */
@@ -265,12 +247,10 @@ abstract class BaseFilter
     }
 
     /**
-     * Every rule builder this filter owns (ADR-0054 slice 2), so the table can
-     * bind its model to the constraints that reach a relation before anything
-     * serializes. Found by walking the schema, which covers the hand-composed
-     * door; the QueryBuilder filter composes its rule builder privately and
-     * overrides this to name it, so BOTH authoring surfaces are bound by one
-     * caller rather than by two that could drift.
+     * Every rule builder this filter owns, so the table can bind its model to the constraints that
+     * reach a relation before anything serializes. Found by walking the schema for the
+     * hand-composed filter; the QueryBuilder filter composes its rule builder privately and
+     * overrides this to name it, so both surfaces are bound by one caller.
      *
      * @return list<RuleBuilder>
      */
@@ -283,8 +263,8 @@ abstract class BaseFilter
     }
 
     /**
-     * Whether a field name is a DESCENDANT of a structured owner, and so
-     * already covered by that owner's own parse.
+     * Whether a field name is a descendant of a structured owner, and so covered by that owner's
+     * own parse.
      *
      * @param  array<string, ParsesFilterState>  $structured
      */
@@ -300,10 +280,9 @@ abstract class BaseFilter
     }
 
     /**
-     * The schema components that own a structured state slice (ADR-0054 D3),
-     * keyed by the state name each claims. Walked over the COMPONENTS rather
-     * than the serialized nodes, because the parser is a PHP capability and a
-     * node is only its wire shadow.
+     * The schema components that own a structured state slice, keyed by the state name each
+     * claims. Walked over the components rather than the serialized nodes, because the parser is a
+     * PHP capability and a node is only its wire shadow.
      *
      * @return array<string, ParsesFilterState>
      */
@@ -371,13 +350,12 @@ abstract class BaseFilter
     protected function schemaNodes(): array
     {
         return array_map(static function (Component $component): array {
-            // A filter's schema travels field-keyed through the query string and
-            // is re-read per request; there is no re-evaluation endpoint behind
-            // it, so a live() field here is inert (the fifth election, 0c C2).
+            // A filter's schema travels field-keyed through the query string and is re-read per
+            // request, with no re-evaluation endpoint behind it, so a live() field here is inert.
             $component->markReactivityUnavailable('a filter schema');
 
-            // Nor is a deferred container: the page pass never sees a filter's
-            // schema, so deferLoading() here would do nothing (ADR-0099).
+            // Nor a deferred container: the page pass never sees a filter's schema, so
+            // deferLoading() here would do nothing.
             $component->refuseDeferredContainers('a filter schema', includeSelf: true);
 
             return $component->toNode();
@@ -385,15 +363,15 @@ abstract class BaseFilter
     }
 
     /**
-     * The normalized default applied value, or null when the filter carries no
-     * usable default. The default passes the same per-type whitelist a request
-     * value does, so a misdeclared default is dropped, never applied.
+     * The normalized default applied value, or null when the filter has no usable default. The
+     * default passes the same per-type whitelist a request value does, so a misdeclared default is
+     * dropped, never applied.
      */
     abstract public function defaultValue(): mixed;
 
     /**
-     * Applies the filter's resolved value to the query. The (mutated) builder is
-     * returned so rendering and the ADR-0022 resolution API share one applier.
+     * Applies the filter's resolved value to the query, returning the builder so rendering and the
+     * resolution API share one applier.
      *
      * @param  Builder<covariant Model>  $query
      * @return Builder<covariant Model>
@@ -401,25 +379,23 @@ abstract class BaseFilter
     abstract public function apply(Builder $query, mixed $value): Builder;
 
     /**
-     * Whether the in-memory record matcher (ADR-0022 D2) can express this
-     * filter. A closure-backed or relationship-backed filter is Builder-bound,
-     * so matchingKeys() on a records() table that declares one throws loudly
-     * rather than silently over-matching (ADR-0030 D7).
+     * Whether the in-memory record matcher can express this filter. A closure-backed or
+     * relationship-backed filter is Builder-bound, so matchingKeys() on a records() table
+     * declaring one throws rather than silently over-matching.
      */
     abstract public function supportsInMemory(): bool;
 
     /**
-     * The in-memory twin of apply() for a records() array source. Only called
-     * when supportsInMemory() is true.
+     * The in-memory twin of apply() for a records() array source, called only when
+     * supportsInMemory() is true.
      *
      * @param  array<string, mixed>  $record
      */
     abstract public function matchesRecord(array $record, mixed $value): bool;
 
     /**
-     * Whether apply() participates even when the filter is unset, receiving a
-     * null value. Only a ternary with a custom blank branch opts in (ADR-0030
-     * D3, matching Filament's composed closure).
+     * Whether apply() runs even when the filter is unset, receiving a null value. Only a ternary
+     * with a custom blank branch opts in, matching v5's composed closure.
      */
     public function appliesWhenAbsent(): bool
     {
@@ -427,24 +403,19 @@ abstract class BaseFilter
     }
 
     /**
-     * The filter's wire object (ADR-0030 D7): presentation only, never a
-     * closure. The applied value is added by the table.
+     * The filter's wire object: presentation only, never a closure. The table adds the applied
+     * value.
      *
      * @return array<string, mixed>
      */
     abstract public function toArray(): array;
 
     /**
-     * The applied value as the FIELD-KEYED form the client writes back to the
-     * URL (ADR-0051 D1). Every filter answers in one shape, so the client's URL
-     * writer needs no per-type knowledge: it writes `filter[name][field]=value`
-     * for each pair it is given, and a list value writes one bracketed member
-     * per entry.
-     *
-     * A value that is neither a scalar nor a list of them (the ADR-0054 rule
-     * tree is the first) rides nested, and the client's URL writer recurses
-     * through it. Widening this contract from `string|list<string>` was
-     * additive: no existing filter produces anything else.
+     * The applied value in the field-keyed form the client writes back to the URL. Every filter
+     * answers in one shape, so the client's URL writer needs no per-type knowledge: it writes
+     * `filter[name][field]=value` per pair, and a list value one bracketed member per entry. A
+     * value that is neither a scalar nor a list of them (a rule tree) rides nested, and the writer
+     * recurses through it.
      *
      * @return array<string, mixed>
      */
@@ -481,9 +452,8 @@ abstract class BaseFilter
     }
 
     /**
-     * The shared wire tail: the hasDefault marker rides any defaulted filter so
-     * the client writes the explicit-clear form instead of deleting the
-     * parameter (ADR-0030 D4).
+     * The shared wire tail: the hasDefault marker rides any defaulted filter, so the client writes
+     * the explicit-clear form instead of deleting the parameter.
      *
      * @param  array<string, mixed>  $wire
      * @return array<string, mixed>

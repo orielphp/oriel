@@ -12,27 +12,19 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
- * The upload token, and the only part of an upload Oriel owns (ADR-0042 U2/U3).
+ * The upload token, the only part of an upload Oriel owns. The application owns the route, as it
+ * owns the async options route and the cell-edit endpoint; Oriel owns the format of the string
+ * that route returns. A bare storage path as a field's value is a path-injection bug waiting for
+ * its first forged request, and "the file exists on the disk" is not "this reader uploaded it". A
+ * signed token makes those one claim, testable rather than documented.
  *
- * The application owns the ROUTE, exactly as it owns the async options route
- * (ADR-0031 D1) and the cell-edit endpoint (ADR-0033 D2). What Oriel owns is the
- * FORMAT of the string that route hands back, and it owns it for one reason: a
- * field whose submitted value is a bare storage path is a path-injection bug
- * waiting for its first forged request, and "the file exists on the disk" is not
- * the same claim as "this reader uploaded it". A signed token makes the two the
- * same claim, and makes the security pin something a test can hold rather than
- * something the documentation asks an author to remember.
+ * A token has two kinds. `pending`: bytes that arrived at the app's endpoint and were written to
+ * the temporary store; claiming one moves it to its final home. `retained`: a file the record
+ * already points at, minted while rendering an edit form so an unchanged field submits something
+ * the same rule verifies; claiming one returns the path it had.
  *
- * A token has two kinds and one lifecycle:
- *
- * - `pending` — bytes that arrived at the app's endpoint and were written to the
- *   temporary store. Claiming one MOVES it to its final home.
- * - `retained` — a file the record already points at, minted while rendering an
- *   edit form so an unchanged field submits something the same rule can verify.
- *   Claiming one is a no-op that returns the path it already had.
- *
- * Both are bound to the field they were minted for, so a token issued for an
- * avatar cannot be replayed into an attachments field on another form.
+ * Both are bound to the field they were minted for, so an avatar's token cannot be replayed into
+ * an attachments field on another form.
  */
 final class Upload
 {
@@ -41,16 +33,15 @@ final class Upload
 
     private const KIND_RETAINED = 'r';
 
-    /** The two visibilities a descriptor's URL can be built for. Filament's own vocabulary. */
+    /** The two visibilities a descriptor's URL can be built for, v5's vocabulary. */
     public const VISIBILITY_PUBLIC = 'public';
 
     public const VISIBILITY_PRIVATE = 'private';
 
     /**
-     * Receives a file at the application's own endpoint and parks it in the
-     * temporary store. The caller validates the file FIRST: this method stores
-     * what it is given and says nothing about whether it should have been given
-     * it, which is the boundary ADR-0033 D2 draws in the same place.
+     * Receives a file at the application's endpoint and parks it in the temporary store. The
+     * caller validates the file first: this stores what it is given and says nothing about whether
+     * it should have been.
      */
     public static function receive(UploadedFile $file, string $field): UploadDescriptor
     {
@@ -81,9 +72,8 @@ final class Upload
     }
 
     /**
-     * Mints the token an edit form carries for a file the record already holds.
-     * No expiry: the file is not garbage waiting to be claimed, it is the record's
-     * current value, and a form left open over lunch must still submit.
+     * Mints the token an edit form carries for a file the record already holds. No expiry: the
+     * file is the record's current value, and a form left open over lunch must still submit.
      */
     public static function retain(string $disk, string $path, string $field, string $visibility = self::VISIBILITY_PUBLIC): UploadDescriptor
     {
@@ -105,14 +95,13 @@ final class Upload
     }
 
     /**
-     * Turns a submitted token into the path the record should store. A pending
-     * token's file moves out of the temporary store and stops being sweepable; a
-     * retained token's file is already where it belongs and is returned as is, so
-     * a form submitted with an unchanged file writes no bytes and costs nothing.
+     * Turns a submitted token into the path the record should store. A pending token's file moves
+     * out of the temporary store and stops being sweepable; a retained token's file is returned as
+     * is, so an unchanged file writes no bytes.
      *
-     * Throws when the token is forged, expired, bound to another field, or names
-     * a file that has gone. A caller that validated with the SignedUpload rule
-     * has already been told; this is the second gate rather than the first.
+     * Throws when the token is forged, expired, bound to another field, or names a file that has
+     * gone. A caller that validated with SignedUpload has already been told; this is the second
+     * gate.
      */
     public static function claim(string $token, string $field, string $disk, string $directory = ''): string
     {
@@ -134,8 +123,8 @@ final class Upload
 
         $target = trim(trim($directory, '/').'/'.self::storageName($payload['n']), '/');
 
-        // Same disk is the common case and a rename beats a read-and-write, which
-        // is the same reasoning behind Filament's own moveFiles().
+        // Same disk is the common case, and a rename beats a read and write, as in v5's
+        // moveFiles().
         if ($payload['d'] === $disk) {
             $source->move($payload['p'], $target);
 
@@ -155,10 +144,9 @@ final class Upload
     }
 
     /**
-     * The decoded payload when the token is authentic, unexpired, and bound to
-     * this field; null otherwise. A `multiple()` field validates under a dotted
-     * attribute (`attachments.0`), so the index is stripped before the binding is
-     * compared: the binding is to the FIELD, never to a position in it.
+     * The decoded payload when the token is authentic, unexpired and bound to this field; null
+     * otherwise. A `multiple()` field validates under a dotted attribute (`attachments.0`), so the
+     * index is stripped first: the binding is to the field, never a position in it.
      *
      * @return array{k: string, d: string, p: string, n: string, f: string, e?: int}|null
      */
@@ -188,17 +176,10 @@ final class Upload
     }
 
     /**
-     * Deletes every pending upload older than the configured TTL, returning how
-     * many went. It sweeps by modified time rather than by reading tokens,
-     * because the token lives in the reader's form state and the store holds only
-     * files: a file older than the TTL is one whose token can no longer be
-     * claimed, so the two agree by construction rather than by lookup.
-     *
-     * This is the one place Oriel goes past Filament v5 rather than beside it.
-     * Livewire's local-disk cleanup runs opportunistically inside the NEXT
-     * successful upload and ships no command at all, so an application whose
-     * uploads go quiet keeps its garbage indefinitely. A command the host
-     * schedules has no such dependency on traffic.
+     * Deletes every pending upload older than the configured TTL, returning how many. It sweeps by
+     * modified time rather than reading tokens, because the token lives in the reader's form state
+     * and the store holds only files: a file older than the TTL has a token that can no longer be
+     * claimed, so the two agree by construction.
      */
     public static function prune(): int
     {
@@ -226,9 +207,9 @@ final class Upload
     }
 
     /**
-     * A stored file keeps its extension and loses its name. The original name
-     * travels in the descriptor for display; letting it reach the filesystem is
-     * how a path separator or a double extension gets a second chance.
+     * A stored file keeps its extension and loses its name. The original name travels in the
+     * descriptor for display; reaching the filesystem would give a path separator or a double
+     * extension a second chance.
      */
     private static function storageName(string $originalName): string
     {
@@ -244,9 +225,9 @@ final class Upload
     }
 
     /**
-     * Authenticity comes from the encrypter's own MAC, so a tampered token fails
-     * to decrypt rather than decrypting to something attacker-chosen. A malformed
-     * token is a null, never an exception: this runs inside a validation rule.
+     * Authenticity comes from the encrypter's MAC, so a tampered token fails to decrypt rather
+     * than decrypting to something attacker-chosen. A malformed token is a null, never an
+     * exception, since this runs inside a validation rule.
      *
      * @return array{k: string, d: string, p: string, n: string, f: string, e?: int}|null
      */
@@ -273,19 +254,11 @@ final class Upload
     }
 
     /**
-     * The URL a descriptor carries so the renderer can link or preview a stored
-     * file with no fetch of its own.
-     *
-     * A private disk has no permanent URL to give, so it is asked for a signed
-     * temporary one instead. That is the whole reason visibility() exists beside
-     * disk(): without it a private-disk descriptor arrived with no URL at all and
-     * the renderer had nothing to draw a thumbnail from, which made the preview a
-     * public-disk-only feature by accident rather than by decision.
-     *
-     * A temporary URL expires while a retained token does not, deliberately: the
-     * token is the record's value and must still submit after a long lunch, but a
-     * preview link is display only, and a stale one is a broken image rather than
-     * a broken form.
+     * The URL a descriptor carries so the renderer can link or preview a stored file without a
+     * fetch. A private disk has no permanent URL, so it is asked for a signed temporary one, which
+     * is why visibility() exists beside disk(). The temporary URL expires while a retained token
+     * does not: the token is the record's value and must submit after a long lunch, but a stale
+     * preview link is only a broken image.
      */
     private static function urlFor(string $disk, string $path, string $visibility = self::VISIBILITY_PUBLIC): ?string
     {
@@ -295,9 +268,9 @@ final class Upload
             return null;
         }
 
-        // A disk that cannot produce the asked-for URL throws rather than
-        // returning null, and an absent preview is not an error worth failing a
-        // render over. A local disk with no temporary-URL support lands here.
+        // A disk that cannot produce the URL throws rather than returning null, and an absent
+        // preview is not worth failing a render over. A local disk with no temporary-URL support
+        // lands here.
         try {
             return $visibility === self::VISIBILITY_PRIVATE
                 ? $filesystem->temporaryUrl($path, now()->addMinutes(self::previewTtlMinutes()))
@@ -308,10 +281,9 @@ final class Upload
     }
 
     /**
-     * How long a private-disk preview URL stays valid. Defaults to the upload
-     * TTL rather than inventing a second number, and is separately configurable
-     * because the two answer different questions: one bounds unclaimed garbage,
-     * the other bounds a link already in a reader's page.
+     * How long a private-disk preview URL stays valid. Defaults to the upload TTL, and is
+     * separately configurable because the two answer different questions: one bounds unclaimed
+     * garbage, the other a link already in a reader's page.
      */
     private static function previewTtlMinutes(): int
     {

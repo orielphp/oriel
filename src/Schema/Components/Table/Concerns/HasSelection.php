@@ -14,29 +14,15 @@ use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Support\AggregateExpression;
 
 /**
- * Row selection as a capability in its own right (ADR-0040).
- *
- * Filament v5 keeps `selectable()`, `checkIfRecordIsSelectableUsing()`, and
- * `selectCurrentPageOnly()` in its `HasBulkActions` table concern. Oriel's
- * equivalent concern is named for the slot it fills (`HasToolbarActions`), so
- * selection lands here instead of swelling it: it is now three setters, a
- * per-record predicate, and its own contribution to the wire and to the
- * ADR-0022 resolution, none of which is about the toolbar.
- *
- * Until ADR-0040 selection existed only as a consequence of declaring a bulk
- * action, and the renderer inferred the checkbox column from the presence of a
- * `bulk-action` node. That inference stays: `selectable` only reaches the wire
- * when selection is enabled and NO bulk action makes it inferable, which is
- * exactly the new case, and which is what keeps every shipped table fixture
- * byte identical.
+ * Row selection: v5 keeps these setters in HasBulkActions; here they have their own concern. The
+ * renderer still infers the checkbox column from a bulk-action node, so `selectable` travels only
+ * when selection is enabled and no bulk action implies it.
  */
 trait HasSelection
 {
     /**
-     * Null means "infer from the bulk actions", the ADR-0019 D2 behaviour. An
-     * explicit bool overrides the inference in either direction, mirroring
-     * v5's `isSelectionEnabled()`, which returns an explicitly set bool before
-     * it ever scans the actions.
+     * Null infers from the bulk actions; a bool overrides either way, as v5's isSelectionEnabled()
+     * does.
      */
     private bool|Closure|null $isSelectable = null;
 
@@ -49,18 +35,8 @@ trait HasSelection
     private int|Closure|null $maxSelectableRecords = null;
 
     /**
-     * The most records a reader may have selected at once (v5's
-     * `maxSelectableRecords()`, ADR-0071's elected member built by that record's
-     * amendment). It bounds ADR-0022's `mode: 'all'`, which was unbounded by
-     * design until now.
-     *
-     * v5 ENFORCES IT ON THE SERVER AS WELL AS THE CLIENT, which is the
-     * load-bearing finding rather than a detail: its client disables the
-     * checkbox (`resources/js/components/table.js:269-289`) and its server
-     * throws on the resolved-collection path and applies a `limit()` on the
-     * builder path (`Concerns/HasBulkActions.php:263-265` and `:308-310`, plus a
-     * third mirror at `:345-347` for the pivot branch, v5.7.6). A cap enforced
-     * only in the browser is not a cap.
+     * v5's maxSelectableRecords(), which bounds select-all-matching too. Enforced on the server as
+     * well as the client, as v5 does: a browser-only cap is not a cap.
      */
     public function maxSelectableRecords(int|Closure|null $count): static
     {
@@ -77,9 +53,8 @@ trait HasSelection
     }
 
     /**
-     * Enable the checkbox column without a bulk action, so a plain toolbar
-     * Action carrying accessSelectedRecords() has a selection to dispatch
-     * (ADR-0040 S1). v5 spells the same override the same way.
+     * Checkboxes without a bulk action, so a toolbar Action with accessSelectedRecords() has a
+     * selection; v5 spells it the same.
      */
     public function selectable(bool|Closure|null $condition = true): static
     {
@@ -89,10 +64,8 @@ trait HasSelection
     }
 
     /**
-     * A record-aware predicate deciding whether a row may be selected at all
-     * (ADR-0040 S2, ADR-0017 closures). A row it refuses renders no checkbox,
-     * and it is ALSO applied server side when a mode=all bulk action resolves
-     * its set, so the two answers cannot disagree.
+     * A row it refuses has no checkbox, and the same predicate gates a select-all resolution on
+     * the server.
      */
     public function checkIfRecordIsSelectableUsing(?Closure $callback): static
     {
@@ -102,14 +75,8 @@ trait HasSelection
     }
 
     /**
-     * Suppress the cross-page "Select all :total" offer, so a selection can
-     * only ever be the rows the reader can see (ADR-0040 T2).
-     *
-     * Divergence from v5, recorded: v5's getter reads
-     * `evaluate($this->selectsCurrentPageOnly) || (! $this->hasQuery())`, so an
-     * array-backed table opts in implicitly. Oriel does not, because ADR-0022
-     * D2 deliberately gave the records() path full matchingKeys() support and a
-     * hidden rule would contradict it.
+     * Removes the "Select all :total" offer. v5 implies it for any array-backed table; here
+     * records() supports select-all, so it is never implicit.
      */
     public function selectCurrentPageOnly(bool|Closure $condition = true): static
     {
@@ -119,18 +86,9 @@ trait HasSelection
     }
 
     /**
-     * Keep a selection inside groups, v5's `selectGroupsOnly()` (ADR-0098): the
-     * two controls that select across groups in one click, the page checkbox and
-     * the "Select all :total" offer, are removed, and the row and group
-     * checkboxes stay.
-     *
-     * It is a VIEW flag and nothing more, which is v5's own reading measured at
-     * v5.8.4: seven readers, every one in `index.blade.php` and every one a page
-     * checkbox or the select-all link, none in `table.js` and none on the server.
-     * v5's row checkbox does not read it (`index.blade.php:2351`). v5's docs say
-     * it prevents selecting across several groups at once; nothing in v5 enforces
-     * that beyond removing those two controls, and the checkpoint elected the
-     * code over the sentence.
+     * v5's selectGroupsOnly(): removes the page checkbox and the "Select all :total" offer; row
+     * and group checkboxes stay. A view flag only, as in v5, whose docs promise more than its code
+     * enforces.
      */
     public function selectGroupsOnly(bool|Closure $condition = true): static
     {
@@ -139,11 +97,7 @@ trait HasSelection
         return $this;
     }
 
-    /**
-     * Whether the table carries a checkbox column at all. An explicit
-     * selectable() wins; otherwise a visible bulk action enables it, which is
-     * the ADR-0019 D2 rule unchanged.
-     */
+    /** An explicit selectable() wins; otherwise a visible bulk action enables it. */
     public function isSelectionEnabled(): bool
     {
         $explicit = $this->evaluate($this->isSelectable);
@@ -161,12 +115,8 @@ trait HasSelection
     }
 
     /**
-     * Evaluates the predicate for one record, defaulting to selectable when no
-     * predicate is declared. The record injects under `record`, and
-     * EvaluatesClosures' own type scan resolves a differently named model
-     * parameter from the same value, so `fn (User $user)` works too (ADR-0017
-     * D4). A records() row arrives as a plain array, exactly as it does for
-     * formatStateUsing.
+     * Selectable without a predicate. The record injects as `record`, and a typed parameter (`fn
+     * (User $user)`) resolves too; a records() row arrives as an array.
      */
     public function isRecordSelectable(mixed $record): bool
     {
@@ -188,10 +138,8 @@ trait HasSelection
     }
 
     /**
-     * Whether a group checkbox reaches past the page (ADR-0098), v5's default:
-     * its `getGroupedSelectableTableRecordKeys()` scopes the filtered query by
-     * the group unless `selectsCurrentPageOnly()` (`Concerns/HasBulkActions.php:173-206`,
-     * v5.8.4). A records() source is one page, so its group is already whole.
+     * v5's default: a group checkbox covers the whole group unless selectCurrentPageOnly(). A
+     * records() source is one page.
      */
     private function selectsGroupsAcrossPages(): bool
     {
@@ -202,17 +150,11 @@ trait HasSelection
     }
 
     /**
-     * Each descriptor's group, whole: every selectable row key the group holds
-     * across every page of the filtered set, so the checkbox writes them into
-     * the ADR-0022 selection it already has (the explicit list, or out of the
-     * except-list in all mode). That is v5's own mechanism, and it is why the
-     * envelope needed no third mode (ADR-0098 D1).
-     *
-     * The rows are found through the shared grouped read, which knows every
-     * stored value each key collects, and then keyed in PHP exactly as the page's
-     * rows are, so a key the SQL scope and the row path would disagree on cannot
-     * slip between them. v5 scopes with `where(column, key)` instead
-     * (`Grouping/Group.php:395-423`), which reads the blank group as NULL alone.
+     * Every selectable key each group holds across the filtered set, which the checkbox writes
+     * into the existing selection (explicit list or except-list), as v5 does, so the envelope
+     * needs no third mode. Keys come from the shared grouped read and are resolved in PHP as the
+     * page's rows are, so SQL and rows cannot disagree (v5's `where(column, key)` misses a blank
+     * group stored as ''.)
      *
      * ponytail: every render ships the keys of the groups on its page and hydrates
      * their rows, v5's cost; a third envelope mode naming groups rather than keys
@@ -263,10 +205,8 @@ trait HasSelection
     }
 
     /**
-     * A bulk action that can never be fired is author misuse, so an explicit
-     * selectable(false) beside one fails fast rather than rendering a menu
-     * behind a selection the reader cannot make. Checked at serialization
-     * rather than in the setter, because either call may come first.
+     * `selectable(false)` beside a bulk action is refused: the action could never fire. Checked at
+     * serialization, since either call may come first.
      */
     private function assertSelectionSupportsBulkActions(): void
     {
@@ -278,9 +218,7 @@ trait HasSelection
     }
 
     /**
-     * The selection props, added to the node only when they are not already
-     * implied. `selectable` rides the wire exactly when selection is enabled
-     * and no bulk action makes it inferable client side.
+     * Only what the client cannot infer.
      *
      * @return array<string, mixed>
      */
@@ -300,10 +238,8 @@ trait HasSelection
             $props['selectGroupsOnly'] = true;
         }
 
-        // The cap (ADR-0071). Gated on selection being enabled, because a cap on
-        // a table with no checkboxes bounds nothing, and emitted as the integer
-        // rather than as a flag: the client needs the NUMBER to decide which
-        // click to refuse and what to say about it.
+        // Only with selection enabled, as the number: the client needs it to refuse a click and
+        // say why.
         $cap = $this->isSelectionEnabled() ? $this->getMaxSelectableRecords() : null;
 
         if ($cap !== null) {

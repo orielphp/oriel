@@ -9,30 +9,19 @@ use Illuminate\Database\Grammar;
 use InvalidArgumentException;
 
 /**
- * An author-supplied order, stated as a bounded vocabulary rather than as SQL
- * (ADR-0045). Four members, and deliberately no fifth:
+ * An author-supplied order as a bounded vocabulary rather than SQL. Four members, deliberately no
+ * fifth: `column()`, a column with a direction, composing no SQL; `nullness()`, ordering by
+ * whether a column is null and by nothing else ("unread first"); `nullsFirst()` and `nullsLast()`,
+ * null placement within a value order, a different question from the one above; and `coalesce()`,
+ * a fallback chain ("by due date, or by arrival if it has none").
  *
- *  - `column()`, a column reference with a direction, which is what
- *    defaultSort() already said and which composes no SQL at all;
- *  - `nullness()`, ordering by whether a column is null AND BY NOTHING ELSE,
- *    which is the `read_at IS NULL` ADR-0038 filed as unsayable and the one
- *    member that makes "unread first, newest throughout" a sentence;
- *  - `nullsFirst()` / `nullsLast()`, null PLACEMENT within a value order, which
- *    is a different question from the one above and is why both exist;
- *  - `coalesce()`, a fallback chain, for "by due date, or by when it arrived if
- *    it has none".
+ * No raw SQL, no arbitrary function call, no CASE expression, and no closure handing you a
+ * builder. v5 offers that escape hatch twice (`defaultSort()`'s closure form and
+ * `sortable(query:)`); Oriel's escape hatch is your base query: order your own builder, declare no
+ * sort, and the table leaves your ordering as written.
  *
- * WHAT IT REFUSES, and where to go instead. There is no raw SQL string, no
- * arbitrary function call, and no CASE expression in this vocabulary, and there
- * is no closure that hands you a builder to put one in. Filament v5 offers
- * exactly that escape hatch, twice (`defaultSort()`'s closure form and
- * `sortable(query:)`, both verified at v5.6.7), and Oriel deliberately offers
- * neither: THE ESCAPE HATCH IS YOUR BASE QUERY, where ADR-0038's composition
- * rules already govern. Order your own builder and declare no sort, and the
- * table leaves your ordering exactly as you wrote it.
- *
- * Immutable and fluent by copy, so an expression can be shared, stored on a
- * constant, or handed to two tables without either one changing it.
+ * Immutable and fluent by copy, so an expression can be shared, stored on a constant, or handed to
+ * two tables.
  */
 final readonly class SortExpression
 {
@@ -56,26 +45,18 @@ final readonly class SortExpression
     }
 
     /**
-     * Orders by WHETHER the column is null, and by nothing else: the `read_at IS
-     * NULL` the ADR-0039 record named as the founding consumer. Nulls lead
-     * unless `nullsLast()` says otherwise, because the missing rows are what an
-     * author reaches for this to surface (unread, unassigned, unreviewed).
+     * Orders by whether the column is null, and by nothing else. Nulls lead unless `nullsLast()`
+     * says otherwise, since the missing rows (unread, unassigned, unreviewed) are what an author
+     * reaches for this to surface.
      *
-     * THE DIFFERENCE FROM `column()->nullsFirst()`, and why both exist. That one
-     * is a PLACEMENT on a value order: it emits the null rank and then orders by
-     * the value, so `read_at` still totally orders the rows that have one, and a
-     * secondary sort behind it can only ever break a tie. This one emits the null
-     * rank ALONE, so "unread first" is the whole of what the clause says and
-     * whatever follows in the composite order reaches every row:
+     * Unlike `column()->nullsFirst()`, which ranks nulls and then orders by the value, so a
+     * secondary sort can only break ties, this emits the null rank alone, so whatever follows in
+     * the composite order reaches every row:
      *
      *     ->defaultSort([SortExpression::nullness('read_at'), 'created_at' => 'desc'])
      *
-     * is "unread first, newest throughout", which is the sentence ADR-0038 could
-     * not write. Discovered by building that demo rather than by designing the
-     * vocabulary, which is why it is recorded as its own member.
-     *
-     * A direction is refused on one of these, because there are no values here to
-     * run in a direction: use nullsFirst() or nullsLast() to say which rank leads.
+     * is "unread first, newest throughout". A direction is refused here, because there are no
+     * values to run in a direction: use nullsFirst() or nullsLast() to say which rank leads.
      */
     public static function nullness(string $column): self
     {
@@ -83,14 +64,10 @@ final readonly class SortExpression
     }
 
     /**
-     * Orders by the first non-null value across the chain. The primary column
-     * comes first and is the one the table treats this expression as being
-     * ABOUT: it is what reaches the wire as the sort state, and what a reader's
-     * click is compared against for the ADR-0038 drop rule.
-     *
-     * Only the primary has to be a declared column. A fallback is a value the
-     * reader never sees as a column, so requiring one would mean declaring a
-     * column purely to order by it.
+     * Orders by the first non-null value across the chain. The primary column is what the table
+     * treats the expression as being about: the wire's sort state, and what a reader's click is
+     * compared against. Only the primary must be a declared column; a fallback is a value the
+     * reader never sees as a column.
      */
     public static function coalesce(string $column, string ...$fallbacks): self
     {
@@ -124,9 +101,8 @@ final readonly class SortExpression
     }
 
     /**
-     * Refuses a direction on a nullness order rather than accepting one that
-     * could do nothing: there are no values in such an order to run either way,
-     * so the call would be a silent no-op on a query surface.
+     * Refuses a direction on a nullness order: there are no values to run either way, so the call
+     * would be a silent no-op.
      */
     private function assertRanksValues(string $called): bool
     {
@@ -138,8 +114,8 @@ final readonly class SortExpression
     }
 
     /**
-     * The column this expression is ABOUT: the wire's sort column, the drop-rule
-     * identity, and the one member the declared-column guard checks.
+     * The column this expression is about: the wire's sort column, the identity a reader's click
+     * is compared against, and the member the declared-column guard checks.
      */
     public function primaryColumn(): string
     {
@@ -147,12 +123,10 @@ final readonly class SortExpression
     }
 
     /**
-     * Whether this is nothing more than "order by that column". Such an
-     * expression DEFERS to the column's own sortUsing() when it has one, so
-     * ordering by a column means one thing whether a reader clicked it or a
-     * defaultSort() named it, which is v5's behaviour (its default-sort string
-     * path routes through the column's applySort too). An expression carrying
-     * null ordering or a chain states the order literally and is used verbatim.
+     * Whether this is nothing more than "order by that column". Such an expression defers to the
+     * column's own sortUsing() when it has one, so ordering by a column means one thing whether a
+     * reader clicked it or a defaultSort() named it, as in v5. An expression with null ordering or
+     * a chain is used verbatim.
      */
     public function isPlainColumnReference(): bool
     {
@@ -160,14 +134,12 @@ final readonly class SortExpression
     }
 
     /**
-     * The ORDER BY clauses this expression becomes, in the order they apply.
-     * Null ordering is a separate leading clause because the portable form is a
-     * CASE that ranks null-ness before the values are compared at all, so one
-     * expression can be two clauses; everything else is one.
+     * The ORDER BY clauses this expression becomes, in order. Null ordering is a separate leading
+     * clause, since the portable form is a CASE ranking nullness before values compare, so one
+     * expression can be two clauses.
      *
-     * The caller supplies the QUALIFIED column names, because compiling a dot
-     * path to its arrow form needs the table's query model and this value object
-     * has none (the same split ResolvesRecordPaths already draws).
+     * The caller supplies the qualified column names, because compiling a dot path needs the
+     * table's query model, which this value object lacks.
      *
      * @param  list<string>  $qualified  this expression's columns, path-qualified, in the same order
      * @return list<array{column: Expression|string, direction: 'asc'|'desc'}>
@@ -183,25 +155,20 @@ final readonly class SortExpression
         if ($this->nullsFirst !== null) {
             $clauses[] = [
                 'column' => OrderExpression::nullOrder($grammar, $qualified, $this->nullsFirst),
-                // Always ascending: the CASE literals carry the placement, so the
-                // clause direction stays fixed and the value's own direction below
-                // is the only one an author controls.
+                // Always ascending: the CASE literals carry the placement, so the value's own
+                // direction below is the only one an author controls.
                 'direction' => 'asc',
             ];
         }
 
-        // A nullness order stops here: the rank IS the order, and emitting the
-        // value clause behind it is exactly the defect this member exists to
-        // avoid, because a total value order leaves nothing for a secondary sort
-        // to reach.
+        // A nullness order stops here: the rank is the order, and a value clause behind it would
+        // leave nothing for a secondary sort to reach.
         if ($this->ranksNullnessOnly) {
             return $clauses;
         }
 
         $clauses[] = [
-            // A single column stays a bare name, so the overwhelmingly common
-            // order composes no SQL and reaches the grammar exactly as it did
-            // before this vocabulary existed.
+            // A single column stays a bare name, so the common order composes no SQL.
             'column' => count($qualified) === 1
                 ? $qualified[0]
                 : OrderExpression::fallbackChain($grammar, $qualified),

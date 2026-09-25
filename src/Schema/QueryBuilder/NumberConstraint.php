@@ -14,32 +14,19 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
 /**
- * A numeric column and the three comparisons v5 offers (ADR-0054 D1), in v5's
- * registration order: is minimum, is maximum, equals
- * (`Constraints/NumberConstraint.php:25-38`, v5.7.6).
+ * A numeric column and v5's three comparisons in v5's order: is minimum, is maximum, equals. The
+ * names are v5's: `isMin` is `>=` and inverts to `<`, `isMax` is `<=` and inverts to `>`.
  *
- * The names read oddly and are v5's: `isMin` is `>=` and inverts to `<`,
- * `isMax` is `<=` and inverts to `>`. Kept under standing rule 1.
+ * A dotted attribute makes this constraint ask about related rows: `attribute('tasks.estimate')`
+ * reads the `estimate` column of the `tasks` relation, and every comparison grows an `aggregate`
+ * setting saying how to read them. This is the one family whose attribute may carry a dot.
  *
- * RELATIONSHIP AGGREGATES (ADR-0054 slice 2). A DOTTED attribute makes this
- * constraint ask about related rows instead of its own: `attribute('tasks.estimate')`
- * reads the `estimate` column of the `tasks` relation, and every comparison
- * grows an `aggregate` setting saying HOW to read them. This is the one family
- * whose attribute may carry a dot, and the dot means what it means in v5.
+ * Nested paths are refused at bind time by name. v5 accepts one and dies: it calls
+ * `$query->getModel()->{$relationshipName}()`, so `owner.team` becomes a call to a method
+ * literally named `owner.team`.
  *
- * NESTED PATHS ARE REFUSED, at bind time and by name. v5 accepts one here and
- * dies on it: `applyAggregateComparison()` resolves the relation with
- * `$query->getModel()->{$relationshipName}()` (v5.7.6), so a path of
- * `owner.team` becomes a call to a method literally named `owner.team` and
- * raises "Call to undefined method". A one-segment restriction stated up front
- * is the same capability with the failure moved to where an author can read it.
- *
- * Two v5 methods are NOT reproduced because they are INERT there, re-verified
- * at v5.7.6 by grepping the whole monorepo (five hits, all inside
- * `NumberConstraint.php` itself): `reportAggregateAlias()` is the only writer of
- * `$existingAggregateAliases` and nothing calls it, so
- * `isExistingAggregateAlias()` always returns false. The alias bookkeeping is
- * vestigial in a compiler that never names its sub-select at all.
+ * v5's `reportAggregateAlias()` and `isExistingAggregateAlias()` are inert there (nothing calls
+ * the writer, so the reader always returns false), so they are not reproduced.
  */
 final class NumberConstraint extends Constraint
 {
@@ -49,9 +36,8 @@ final class NumberConstraint extends Constraint
     private ?Relation $relation = null;
 
     /**
-     * Constrains the value to whole numbers, Filament v5's `integer()`. It
-     * tightens the BOUNDARY as well as the control: a fractional value in an
-     * integer constraint's rule is refused, not rounded.
+     * Constrains the value to whole numbers, v5's `integer()`. It tightens the boundary as well as
+     * the control: a fractional value is refused, not rounded.
      */
     public function integer(bool $condition = true): static
     {
@@ -66,8 +52,8 @@ final class NumberConstraint extends Constraint
     }
 
     /**
-     * Accepts v5's dotted `relation.column`, which the base class refuses for
-     * every other family. One segment of relation only; see the class note.
+     * Accepts v5's dotted `relation.column`, which the base refuses for every other family. One
+     * relation segment only; see the class docblock.
      */
     public function attribute(string $column): static
     {
@@ -105,11 +91,9 @@ final class NumberConstraint extends Constraint
     }
 
     /**
-     * Refuses an unknown relation AND an unsupported relation TYPE while the
-     * page is being built, naming both (the ADR-0037 refusal style). v5 defers
-     * the second to query time, where it surfaces as a `LogicException` thrown
-     * out of a compiler on a reader's click
-     * (`CanAggregateRelationships.php:108`, v5.7.6).
+     * Refuses an unknown relation and an unsupported relation type while the page is built, naming
+     * both. v5 defers the second to query time, where it surfaces as a `LogicException` on a
+     * reader's click.
      */
     public function bindModel(Model $model): void
     {
@@ -143,10 +127,9 @@ final class NumberConstraint extends Constraint
     }
 
     /**
-     * A relationship-qualified rule hands its operator the bare COLUMN, because
-     * the column belongs to the RELATED table and can only be qualified inside
-     * the sub-query the operator opens. A plain one keeps the base behaviour
-     * and receives the column qualified against the table it filters.
+     * A relationship-qualified rule hands its operator the bare column, because it belongs to the
+     * related table and can only be qualified inside the sub-query the operator opens. A plain one
+     * receives the column qualified against the table it filters.
      */
     public function applyOperator(Builder $query, Operator $operator, array $settings, bool $inverse): Builder
     {
@@ -165,11 +148,9 @@ final class NumberConstraint extends Constraint
     }
 
     /**
-     * An instance method rather than a static helper because the setting's KIND
-     * depends on integer(), which the author may call after construction, and
-     * because the settings LIST depends on whether the attribute is
-     * relationship-qualified. The vocabulary is built late
-     * (Constraint::availableOperators()) precisely so this reads settled values.
+     * An instance method because the setting's kind depends on integer(), which may come after
+     * construction, and the settings list on whether the attribute is relationship-qualified. The
+     * vocabulary is built late (Constraint::availableOperators()) so this reads settled values.
      */
     private function compare(string $name, string $labelKey, string $inverseLabelKey, string $direct, string $inverted): Operator
     {
@@ -212,9 +193,8 @@ final class NumberConstraint extends Constraint
                 $aggregate = $settings['aggregate'];
                 assert($aggregate instanceof Aggregate);
 
-                // v5's blank aggregate, named: at least one related row
-                // satisfies the comparison, which is a `whereHas` over the
-                // related column rather than a sub-select over all of them.
+                // v5's blank aggregate, named: at least one related row satisfies the comparison,
+                // a `whereHas` over the related column rather than a sub-select over all of them.
                 if ($aggregate === Aggregate::Any) {
                     return $query->whereHas(
                         $constraint->relationshipPath(),

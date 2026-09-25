@@ -11,28 +11,11 @@ use Oriel\Oriel\Schema\Components\Wizard\Step;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 
 /**
- * An ordered, gated container (ADR-0041 W1), mirroring the verified Filament v5
- * `Wizard::make(array|Closure $steps)` with `steps()`, `startOnStep()`,
- * `skippable()`, `persistStepInQueryString()`, and the two footer action
- * customisers.
- *
- * A Wizard is Tabs with forced ordering and a validation gate, and it is built
- * that way rather than forked: the renderer reuses the ADR-0032 T2 concealed
- * errors composable verbatim, and the hidden-step error contract is the
- * hidden-tab contract with one extension (revealing means NAVIGATING back, so
- * the reader's position moves with the reveal).
- *
- * The gate itself never reaches the wire. Advancing a step sends a Precognition
- * validate-only request scoped to that step's field names and their `name.*`
- * wildcards, and the FormRequest stays the single authority on validation
- * (ADR-0005, ADR-0041 P1). There is no new endpoint and no new wire contract
- * beyond this node and its steps.
- *
- * A Wizard OUTSIDE a form is legal (W3, elected at the checkpoint over the
- * recommendation to refuse): a read-only stepper is a real want, and a gate-free
- * wizard is also what `skippable(true)` produces, so refusing one while shipping
- * the other would have been incoherent. Where there is no enclosing form there
- * is nothing to validate, so every step advances freely.
+ * v5's Wizard: steps(), startOnStep(), skippable(), persistStepInQueryString() and the two footer
+ * customisers. Built as Tabs with ordering and a gate, reusing the hidden-tab error handling
+ * (revealing an error navigates back). The gate is a Precognition validate-only request scoped to
+ * the step's fields and their `name.*` wildcards; the FormRequest stays the authority. Legal
+ * outside a form, where nothing is validated and every step advances.
  */
 final class Wizard extends Component
 {
@@ -56,14 +39,8 @@ final class Wizard extends Component
     }
 
     /**
-     * The steps, Filament's name for what is the default slot underneath. Each
-     * entry gains a label-derived node key when it has none, so the renderer
-     * always has a stable identity to activate by and to persist.
-     *
-     * Typed as the base component rather than as Step on purpose, the same
-     * reasoning Tabs records: the runtime guard is the real contract, and
-     * narrowing the docblock would make static analysis assume it is dead while
-     * an untyped caller could still reach it.
+     * Each step gains a label-derived node key when it has none. Typed as Component because the
+     * runtime guard is the contract.
      *
      * @param  array<Component>  $steps
      */
@@ -88,11 +65,8 @@ final class Wizard extends Component
     }
 
     /**
-     * The step open on first render, as Filament's 1-indexed position. 1 is the
-     * default and is omitted per canonical form; the renderer applies the same
-     * default from its side. Bounds against the declared steps are deliberately
-     * NOT checked here, because steps() may be called after this; the renderer
-     * falls back to the first step for a position it cannot resolve.
+     * v5's 1-indexed position; 1 is omitted. Not bounds-checked, since steps() may come later; the
+     * renderer falls back to the first step.
      */
     public function startOnStep(int|Closure $startStep): static
     {
@@ -118,44 +92,17 @@ final class Wizard extends Component
         return $this->propUnlessResolved('startOnStep', $resolveStartStep, 1);
     }
 
-    /**
-     * Removes the gate. v5's `skippable(true)` does NOT merely permit jumping
-     * ahead: `Wizard::nextStep()` wraps its entire validation block in
-     * `if (! $this->isSkippable())`, so a skippable wizard validates nothing on
-     * advance and every step's marker is reachable. Ported with that behaviour
-     * intact and stated, because "skippable" reads like a navigation affordance
-     * and is in fact a gate switch.
-     */
+    /** Removes the gate entirely, as v5's does: a skippable wizard validates nothing on advance. */
     public function skippable(bool|Closure $condition = true): static
     {
         return $this->propUnlessResolved('skippable', $condition, false);
     }
 
     /**
-     * Suppresses the step strip, v5's own name and v5's own shape. The strip
-     * really is removed rather than concealed, and the panel's accessible name
-     * moves with it.
-     *
-     * THE PANEL KEEPS A NAME, which is the whole of this member's cost. Every
-     * panel is named by its own step button (`OrielWizard.vue`,
-     * `aria-labelledby="buttonId(step.id)"`) and that button lives inside the
-     * strip, so a bare removal would leave a dangling idref on every panel —
-     * the `aria-valid-attr-value`/`noId` class the ADR-0009 axe-incomplete gate
-     * exists to catch. v5 solves it by swapping the name source rather than by
-     * keeping the strip: `Wizard\Step.php:166` gates the reference on
-     * `! $wizard->isHeaderHidden()` and `:177-178` substitutes an `aria-label`
-     * from the step's own label. The renderer copies that, and needs one fewer
-     * branch than upstream because `Step::make()` already forbids an empty
-     * label, so there is always a word to fall back to.
-     *
-     * CORRECTS ADR-0083 D2, which re-sized this XS to XS-S on the reasoning
-     * that the correct shape "keeps the buttons and hides them visually". That
-     * remedy is wrong in both directions: v5 does not take it, and `sr-only`
-     * (this renderer's only visually-hidden idiom) leaves an element focusable,
-     * so a wizard whose author asked for no header would make a keyboard reader
-     * tab through one invisible button per step before reaching a field. The
-     * trap ADR-0083 named is real; the fix it prescribed is not. Re-sized back
-     * to XS at ADR-0090.
+     * v5's hiddenHeader(): the strip is removed, not hidden. Each panel is labelled by its step
+     * button, which lives in the strip, so the renderer swaps to an aria-label from the step's
+     * label, as v5 does (a label is always present). Visually hiding the buttons instead would
+     * leave one invisible tab stop per step.
      */
     public function hiddenHeader(bool|Closure $condition = true): static
     {
@@ -163,11 +110,8 @@ final class Wizard extends Component
     }
 
     /**
-     * Opt in to reproducing the current step from the URL, the v5 name and the
-     * v5 shape: the argument is the query-string parameter name and the value
-     * written is the step's node key. Which step you are on is navigational
-     * state, so this reuses the ADR-0032 T3 machinery unchanged rather than the
-     * ADR-0025 localStorage carve-out, which is for view preferences.
+     * v5's name and shape: the parameter name, with the step's node key as the value, reusing the
+     * Tabs query-string machinery.
      */
     public function persistStepInQueryString(string|Closure|null $key = 'step'): static
     {
@@ -190,16 +134,9 @@ final class Wizard extends Component
     }
 
     /**
-     * Customise the "Next" control, v5's name and v5's closure shape: the
-     * callback receives the default Action and returns the modified one.
-     *
-     * The DIVERGENCE is what the wizard reads back off it. In v5 the returned
-     * object is a real Action that Livewire dispatches; here the control is a
-     * client gesture that issues a Precognition request and moves a local index,
-     * so it has no url() and no action() to carry. Only `label` and `color`
-     * survive to the wire, and an Action carrying anything else is refused by
-     * name rather than silently trimmed, which is the inert-control line the
-     * project doctrine draws.
+     * v5's name and closure shape. Here the control is a client gesture (a Precognition request,
+     * then a local index), so only `label` and `color` travel; an Action carrying anything else is
+     * refused by name.
      */
     public function nextAction(?Closure $callback): static
     {
@@ -209,9 +146,8 @@ final class Wizard extends Component
     }
 
     /**
-     * Customise the "Back" control. Same shape and same refusals as
-     * nextAction(); v5's default for this one is a gray button, which is the
-     * renderer's default here too, so `color` is emitted only when overridden.
+     * Same shape and refusals as nextAction(). Gray is the default, so `color` travels only when
+     * overridden.
      */
     public function previousAction(?Closure $callback): static
     {
@@ -221,23 +157,9 @@ final class Wizard extends Component
     }
 
     /**
-     * The last step's primary control, labelled by the wizard rather than by
-     * whatever encloses it. The enclosing word still reaches the button when
-     * this one is absent, which is the shape ADR-0041 S1 shipped and which
-     * `tests/wizard.test.ts` pins on both of its paths — a page form's
-     * `Form::submitLabel()` and an action modal's `modalSubmitActionLabel()`.
-     *
-     * PRECEDENCE, and it is the narrower scope that wins: a wizard that sets
-     * its own submit label shadows both of those. The reason is that the two
-     * enclosing spellings name a control the enclosure would have drawn for
-     * itself, while this one names the control the WIZARD draws on its last
-     * step, and a form hosting a wizard has exactly one of those buttons. See
-     * ADR-0087 for the measurement this rests on; v5 cannot settle it, because
-     * v5's wizard inherits nothing to shadow (its `$submitAction` is null and
-     * the enclosing context injects the whole control), and the nearest v5
-     * fact — `modifyWizardUsing` running AFTER the context fills the slot at
-     * `actions/src/Concerns/HasSchema.php:71-75`, v5.8.2 `7f52d19` — puts the
-     * wizard-level word last too.
+     * The last step's primary control. Without it, the enclosing Form::submitLabel() or
+     * modalSubmitActionLabel() labels the button; when set, this wins, since a form hosting a
+     * wizard has exactly that one button.
      */
     public function submitLabel(string|Closure $label): static
     {
@@ -245,32 +167,9 @@ final class Wizard extends Component
     }
 
     /**
-     * The first step's dismiss control, in modal context only, where v5 draws
-     * one too (`schemas/src/Components/Wizard.php:523-526` renders the cancel
-     * slot under `x-show="isFirstStep()"`, and `HasSchema.php:65` fills it from
-     * `getModalCancelAction()`).
-     *
-     * THE CONTROL SHIPS WITH THE WORD, because Oriel had neither. A form modal
-     * here draws an icon-only dismiss in its corner (`OrielModal.vue:469`) and
-     * no worded cancel at all; `modalCancelActionLabel()` looks like the seam
-     * and is not, because it reaches `OrielConfirmDialog` alone
-     * (`OrielAction.vue:183`), which never hosts a wizard. A setter with
-     * nothing to label would be the inert control `resolveFooterAction()`
-     * refuses by name a few lines below.
-     *
-     * THE CONTROL IS NO LONGER OPT IN, and this setter now only renames it.
-     * ADR-0087 shipped the cancel behind the word, a stated divergence from v5,
-     * and filed the flip for an election that wanted it. BREAKING, elected
-     * 2026-09-22 and recorded at ADR-0090: a modal wizard draws a first-step
-     * cancel whether or not anyone named it, and this setter shadows the
-     * default word rather than summoning the button. The default rides the
-     * always-emitted `translations` block below, which is why four frozen
-     * fixtures moved with the verdict.
-     *
-     * Outside a modal the word has no control to sit on and the renderer draws
-     * nothing, which is the one inert case this setter allows: a page form's
-     * dismiss is the page the author routed away to, not a button a wizard can
-     * invent.
+     * The first step's cancel in a modal, as v5 draws one. Always drawn in a modal wizard; this
+     * setter renames it (the default word rides `translations`). Outside a modal nothing is drawn:
+     * a page's dismiss is wherever the author routes.
      */
     public function cancelLabel(string|Closure $label): static
     {
@@ -278,10 +177,8 @@ final class Wizard extends Component
     }
 
     /**
-     * The step controls and the error marker's accessible text are node owned
-     * chrome (ADR-0014), always emitted: whether any step will carry an error is
-     * unknowable at serialization, so the locale's copy has to be on the wire
-     * before it is needed.
+     * Step controls and the error marker's text are always emitted, since whether a step will
+     * carry an error is unknown here.
      *
      * @return array<string, mixed>
      */
@@ -295,12 +192,7 @@ final class Wizard extends Component
             'hasErrors' => $this->chrome('forms.step_has_errors'),
             'stepProgress' => $this->chrome('forms.wizard_step_progress'),
             'unavailable' => $this->chrome('forms.wizard_unavailable'),
-            // The cancel's default word. It rides here rather than beside
-            // `cancelLabel` because the control is drawn whether or not an
-            // author named it (ADR-0090), and a wizard outside a modal cannot
-            // know at serialization that nothing will draw it — the enclosure
-            // decides that, on the client. A page wizard therefore carries one
-            // word it never paints, which is the cost the flip was elected with.
+            // Always carried: only the client knows whether a modal will draw the cancel.
             'cancel' => $this->chrome('forms.wizard_cancel'),
         ];
 
@@ -321,9 +213,8 @@ final class Wizard extends Component
     }
 
     /**
-     * Runs the author's closure against a default Action and extracts the only
-     * two props a client gesture can honour. A null callback clears any earlier
-     * customisation, mirroring v5, whose setter takes `?Closure`.
+     * Runs the closure on a default Action and keeps the two props a client gesture can honour.
+     * Null clears it, as in v5.
      *
      * @return array<string, mixed>
      */
@@ -365,11 +256,7 @@ final class Wizard extends Component
         }
     }
 
-    /**
-     * An empty parameter name would write a nameless query parameter, so it is
-     * rejected rather than silently normalised; null is the documented way to
-     * turn persistence back off.
-     */
+    /** An empty name is refused; null turns persistence off. */
     private function assertQueryStringKey(?string $key): ?string
     {
         if ($key === '') {

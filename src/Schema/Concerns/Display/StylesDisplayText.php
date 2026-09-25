@@ -10,16 +10,10 @@ use Oriel\Oriel\Schema\Enums\FontWeight;
 use Oriel\Oriel\Schema\Enums\TextSize;
 
 /**
- * How a displayed value is EMPHASISED: as a pill, in a colour, at a weight, at a
- * size (ADR-0024 D4 for badge/color, widened by ADR-0049), shared by TextColumn
- * and TextEntry.
- *
- * The static/closure split is ADR-0024 D2's throughout: a static value rides the
- * component definition and leaves the cell a scalar; a closure is per record and
- * rides the resolved cell instead. weight() and size() are static-only, matching
- * how v5 evaluates them per state but with no per-record use Oriel has found and
- * no wish to grow a cell key speculatively; a per-record weight can be reached
- * today through badge()/color(), and widening later stays additive.
+ * How a displayed value is emphasised: as a pill, in a colour, at a weight, at a size, shared by
+ * TextColumn and TextEntry. A static value rides the component definition and leaves the cell a
+ * scalar; a closure is per record and rides the resolved cell. weight() and size() are
+ * static-only, having no per-record use yet; widening later is additive.
  */
 trait StylesDisplayText
 {
@@ -34,8 +28,8 @@ trait StylesDisplayText
     protected ?TextSize $textSize = null;
 
     /**
-     * Renders the value inside a pill (ADR-0024 D4). A static true is component
-     * wide; a closure is per record. Pairs with color() for the pill colour.
+     * Renders the value inside a pill. A static true is component-wide; a closure is per record.
+     * Pairs with color().
      */
     public function badge(bool|Closure $condition = true): static
     {
@@ -45,9 +39,9 @@ trait StylesDisplayText
     }
 
     /**
-     * Colours the value using the shared ADR-0008 vocabulary (primary, danger,
-     * gray, success, warning, info). A static string is component wide; a closure
-     * is per record, evaluated with `state`, `record`, and the component.
+     * Colours the value from the shared vocabulary (primary, danger, gray, success, warning,
+     * info). A static string is component-wide; a closure is per record, evaluated with `state`,
+     * `record` and the component.
      */
     public function color(string|Closure|null $color): static
     {
@@ -56,10 +50,7 @@ trait StylesDisplayText
         return $this;
     }
 
-    /**
-     * Sets the font weight, matching Filament v5's weight(). Accepts the enum or
-     * its string value.
-     */
+    /** Sets the font weight, v5's weight(). Accepts the enum or its string value. */
     public function weight(FontWeight|string|null $weight): static
     {
         if (is_string($weight)) {
@@ -76,9 +67,8 @@ trait StylesDisplayText
     }
 
     /**
-     * Sets the type size, matching Filament v5's size(). Accepts the enum or its
-     * string value; v5's own `base` alias for the medium case is accepted too,
-     * because that is the word an author reaches for.
+     * Sets the type size, v5's size(). Accepts the enum or its string value, and v5's `base` alias
+     * for the medium case.
      */
     public function size(TextSize|string|null $size): static
     {

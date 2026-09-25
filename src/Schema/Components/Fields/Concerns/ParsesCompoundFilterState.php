@@ -5,32 +5,10 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 
 /**
- * The shared half of `ParsesFilterState` for the three compound fields
- * (ADR-0094), executing the fifth election's bundle-6 verdict.
- *
- * WHY THE WHITELIST COULD NOT SIMPLY WIDEN. `BaseFilter::parseSchemaState()`
- * accepts scalars and lists of scalars, which describes every field it was
- * written for. A Repeater's array of row objects, a Builder's array of typed
- * blocks and a KeyValue's keyed map are none of those, and widening the branch
- * to "any nested array" would remove the check rather than extend it — which is
- * the reasoning ADR-0054 D3 already wrote down when a rule tree hit the same
- * wall. So each compound field parses its OWN slice and refuses what it does
- * not accept, and the whitelist is untouched.
- *
- * WHAT WAS ACTUALLY BROKEN, measured rather than inferred, and wider on both
- * sides than the filing said. A Repeater's own wire shape resolved to `null`,
- * so the filter read as ABSENT; its dotted fallback (`terms.0.word`) survived
- * for index 0 alone, so every row the reader added disappeared without a word.
- * `KeyValue` was worse and was not in the filing at all: `{env: prod, tier:
- * gold}` flattened to `['prod', 'gold']`, losing every key while still looking
- * like an applied filter.
- *
- * THE LEAF RULE IS THE OUTER WHITELIST, ONE LEVEL DOWN. A row's values are
- * scalars or lists of scalars, exactly what the generic branch accepts, so a
- * compound field nested inside another compound field is refused rather than
- * walked. That bound is deliberate: it keeps the parse total and finite, and a
- * filter carrying a repeater of repeaters is not a shape any consumer has
- * asked for.
+ * Shared filter-state parsing for the three compound fields. BaseFilter's whitelist accepts
+ * scalars and scalar lists; widening it to any nested array would remove the check, so each
+ * compound field parses its own slice. A row's values follow the outer whitelist, so a compound
+ * field nested in another is refused.
  */
 trait ParsesCompoundFilterState
 {
@@ -48,7 +26,7 @@ trait ParsesCompoundFilterState
     }
 
     /**
-     * One row's values, or null when any of them is a shape this refuses.
+     * Null when any value has a refused shape.
      *
      * @param  array<array-key, mixed>  $row
      * @return array<string, scalar|list<scalar>>|null
