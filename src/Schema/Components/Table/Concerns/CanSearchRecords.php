@@ -191,7 +191,7 @@ trait CanSearchRecords
      * Trimmed, or null when blank. records() stays request-blind when rendering; both sources
      * reach it through matchingKeys().
      *
-     * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
+     * @param  array<string, mixed>  $state  This table's slice of the query string.
      */
     private function resolveSearchTerm(array $state): ?string
     {
@@ -210,7 +210,7 @@ trait CanSearchRecords
      * The whitelist for `column_search[key]=term`: only a declared, individually searchable column
      * with a non-blank string survives; anything else is dropped, since this is client input.
      *
-     * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
+     * @param  array<string, mixed>  $state  This table's slice of the query string.
      * @return array<string, string>
      */
     private function resolveColumnSearches(array $state): array

@@ -338,7 +338,7 @@ trait HasFilters
      * string) means explicitly cleared. A scalar `filter[status]=active` is not field-keyed and is
      * dropped.
      *
-     * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
+     * @param  array<string, mixed>  $state  This table's slice of the query string.
      * @return array<string, mixed>
      */
     private function resolveFilters(array $state): array

@@ -242,7 +242,7 @@ trait CanGroupRecords
     /**
      * Null while reordering, as v5's getTableGrouping() does; declaring both stays legal.
      *
-     * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
+     * @param  array<string, mixed>  $state  This table's slice of the query string.
      * @return array{group: Group, direction: 'asc'|'desc'}|null
      */
     private function resolveGrouping(array $state): ?array
@@ -280,7 +280,7 @@ trait CanGroupRecords
      * writes `status:desc`), matching `sort`. The key's presence means "ungrouped" even when its
      * value is null: ConvertEmptyStringsToNull turns `group=` into null.
      *
-     * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
+     * @param  array<string, mixed>  $state  This table's slice of the query string.
      * @return array{group: Group|null, direction: 'asc'|'desc'}|null
      */
     private function requestedGrouping(array $state): ?array

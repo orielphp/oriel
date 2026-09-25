@@ -13,22 +13,21 @@ return [
     'created' => 'Created',
     'saved' => 'Saved',
     'deleted' => 'Deleted',
-    // ADR-0080. v5 words these on the ACTION rather than the page, in
-    // filament-actions::restore and ::force-delete; the sense is the same and
-    // the placement follows Oriel's existing 'deleted' key rather than v5's.
+    // v5 words these on the action rather than the page, in filament-actions::restore and
+    // ::force-delete; the sense is the same and the placement follows Oriel's existing 'deleted'
+    // key rather than v5's.
     'restored' => 'Restored',
     'force_deleted' => 'Deleted permanently',
     'bulk_deleted' => 'Deleted :count records',
-    // ADR-0080 D3. Three titles rather than two, because v5 distinguishes
-    // 'none of them' from 'some of them' in its own wording and a partial
-    // outcome that does not say how partial is barely better than a bare
-    // success.
+    // Three titles rather than two, because v5 distinguishes 'none of them' from 'some of them' in
+    // its own wording and a partial outcome that does not say how partial is barely better than a
+    // bare success.
     'bulk_processed' => 'Processed :count records',
     'bulk_processed_partial' => 'Processed :count of :total records',
     'bulk_processed_none' => 'None of the :total records could be processed',
 
-    // The relation-manager attach/detach and associate/dissociate families
-    // (ADR-0047). The v5 wording, with :label the related model's label.
+    // The relation-manager attach/detach and associate/dissociate families. The v5 wording, with
+    // :label the related model's label.
     'record' => 'Record',
     'attach' => 'Attach',
     'attach_title' => 'Attach :label',
@@ -49,10 +48,9 @@ return [
     'dissociated' => 'Dissociated',
     'bulk_dissociated' => 'Dissociated :count records',
 
-    // Record-to-record navigation inside the table's filtered, ordered set
-    // (ADR-0075). The position string travels as a template and the renderer
-    // substitutes, which is how every other interpolating chrome string on this
-    // wire works.
+    // Record-to-record navigation inside the table's filtered, ordered set. The position string
+    // travels as a template and the renderer substitutes, which is how every other interpolating
+    // chrome string on this wire works.
     'navigation_label' => 'Record navigation',
     'navigation_previous' => 'Previous record',
     'navigation_next' => 'Next record',

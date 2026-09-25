@@ -1816,7 +1816,7 @@ final class Table extends Component implements DefersLoading
      * Floored at 1 and capped at a billion. The cap is a guard: a page past PHP_INT_MAX overflows
      * the paginator's offset into a float and 500s; the last-page clamp then brings it down.
      *
-     * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
+     * @param  array<string, mixed>  $state  This table's slice of the query string.
      */
     private function resolvePage(array $state): int
     {
@@ -1845,7 +1845,7 @@ final class Table extends Component implements DefersLoading
      * finding `tasks[page]`), and the clamp must not re-read the bad token. An empty string is the
      * first page.
      *
-     * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
+     * @param  array<string, mixed>  $state  This table's slice of the query string.
      */
     private function resolveCursor(array $state): string
     {
@@ -1858,7 +1858,7 @@ final class Table extends Component implements DefersLoading
      * A declared option, else the default. The option rather than a row count, since `'all'` needs
      * the filtered total.
      *
-     * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
+     * @param  array<string, mixed>  $state  This table's slice of the query string.
      * @return int|'all'
      */
     private function resolvePageOption(array $state): int|string
