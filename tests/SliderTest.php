@@ -157,8 +157,7 @@ it('refuses, at build, each option noUiSlider would throw on in the browser', fu
     'a fill that miscounts the segments' => [fn () => Slider::make('a')->default([10, 20])->fillTrack([true, false]), 'one boolean per segment of the track: 3 for 2 handles'],
     'tooltips that miscount the handles' => [fn () => Slider::make('a')->default([10, 20])->tooltips([true]), 'lists 1 tooltips for 2 handles'],
     'a fixed pair of one handle' => [fn () => Slider::make('a')->behavior([Behavior::Drag, Behavior::Fixed]), 'Behavior::Fixed, which noUiSlider allows only with two handles'],
-    'a maximum difference on one handle' => [fn () => Slider::make('a')->maxDifference(10), 'supports only on a linear track with two or more handles'],
-    'a maximum difference on a non-linear track' => [fn () => Slider::make('a')->default([10, 20])->maxDifference(10)->nonLinearPoints(['50%' => 70]), 'supports only on a linear track'],
+    'a maximum difference on one handle' => [fn () => Slider::make('a')->maxDifference(10), 'supports only with two or more handles'],
     'unconstrained handles held apart' => [fn () => Slider::make('a')->default([10, 20])->minDifference(5)->behavior(Behavior::Unconstrained), 'combines Behavior::Unconstrained with a minimum or maximum difference'],
     'a negative padding' => [fn () => Slider::make('a')->rangePadding(-1), 'one or two non-negative numbers'],
     'a padding wider than the range' => [fn () => Slider::make('a')->range(0, 10)->rangePadding([6, 6]), 'together fit inside its range'],
@@ -261,4 +260,47 @@ it('fills only a value that fits the declared shape', function (): void {
     expect($children[0]['props']['default'])->toBe([0, 100])
         ->and($children[1]['props']['default'])->toBe(5)
         ->and($children[2]['props'])->not->toHaveKey('default');
+});
+
+// The review's F5, and measured against noUiSlider 15.8.1 itself (ADR-0105 D5):
+// it counts steps from the minimum, rounds a padded end to its NEAREST step even
+// past the padding, and reaches the maximum exactly only with no end padding.
+// v5's `multiple_of` counts from zero and its padded `max:` refuses such values.
+it('accepts exactly the values noUiSlider can land on', function (Closure $build, array $landable, array $not): void {
+    $rules = sliderRules($build());
+
+    foreach ($landable as $value) {
+        expect(validator(['a' => $value], $rules)->passes())->toBeTrue("{$value} is landable");
+    }
+
+    foreach ($not as $value) {
+        expect(validator(['a' => $value], $rules)->passes())->toBeFalse("{$value} is not landable");
+    }
+})->with([
+    'steps counted from the minimum' => [fn () => Slider::make('a')->range(5, 95)->step(10), [5, 15, 55, 95], [10, 20, 100]],
+    'an off-step maximum reached by End' => [fn () => Slider::make('a')->range(0, 95)->step(10), [0, 90, 95], [93, 100]],
+    'padding rounded to the nearest step' => [fn () => Slider::make('a')->step(10)->rangePadding(15), [20, 50, 90], [10, 85, 100]],
+    'padding rounded down past itself' => [fn () => Slider::make('a')->step(10)->rangePadding(12), [10, 90], [0, 100]],
+    'padding smaller than half a step' => [fn () => Slider::make('a')->step(5)->rangePadding(2), [0, 100], [2, 98]],
+    'end padding forbids the off-step maximum' => [fn () => Slider::make('a')->range(0, 95)->step(10)->rangePadding([0, 3]), [90], [95]],
+    'a fractional minimum' => [fn () => Slider::make('a')->range(5.5, 20)->step(1), [5.5, 6.5, 19.5, 20], [6, 7]],
+]);
+
+it('keeps v5\'s own rule where it agrees with noUiSlider', function (): void {
+    expect(sliderRules(Slider::make('a')->step(10))['a'])->toBe(['required', 'numeric', 'min:0', 'max:100', 'multiple_of:10'])
+        ->and(sliderRules(Slider::make('a')->step(1))['a'])->toBe(['required', 'numeric', 'min:0', 'max:100', 'integer']);
+});
+
+// A non-linear track steps per section, which the server cannot know, as v5
+// says; v5 still derived the whole track's `multiple_of`, refusing a section's
+// own steps.
+it('derives no step rule on a non-linear track', function (): void {
+    expect(sliderRules(Slider::make('a')->step(10)->nonLinearPoints(['50%' => [60, 5]]))['a'])->toBe(['required', 'numeric', 'min:0', 'max:100']);
+});
+
+// The review's F9 and F8.
+it('refuses a step that is not above zero, and allows a maximum difference on a non-linear track', function (): void {
+    expect(fn () => sliderProps(Slider::make('a')->step(0)))->toThrow(InvalidArgumentException::class, 'needs a step above zero')
+        ->and(fn () => sliderProps(Slider::make('a')->step(-5)))->toThrow(InvalidArgumentException::class, 'needs a step above zero')
+        ->and(sliderProps(Slider::make('a')->default([10, 60])->nonLinearPoints(['50%' => 20])->maxDifference(30))['maxDifference'])->toBe(30);
 });

@@ -8,4 +8,8 @@ return [
     // sentence to the reader, and distinguishing them out loud would tell a
     // prober which of the three they had managed.
     'upload_invalid' => 'The :attribute upload is no longer valid. Upload the file again.',
+
+    // A stepped slider's value that noUiSlider cannot land on (ADR-0105 D5):
+    // steps are counted from the minimum, not from zero.
+    'slider_step' => 'The :attribute field must be :min plus a whole number of steps of :step.',
 ];

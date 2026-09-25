@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Components\Fields\Slider\Enums\Behavior;
 use Oriel\Oriel\Schema\Components\Fields\Slider\Enums\PipsMode;
+use Oriel\Oriel\Schema\Components\Fields\Slider\Rules\OnTheTrack;
 
 /**
  * A slider (ADR-0105): one or more handles dragged along a track to pick
@@ -16,8 +17,8 @@ use Oriel\Oriel\Schema\Components\Fields\Slider\Enums\PipsMode;
  * (v5.8.4 `168ecae`, `packages/forms/src/Components/Slider.php`).
  *
  * v5 hands every option to noUiSlider, and so does Oriel: the renderer wraps
- * noUiSlider behind one adapter (the third standing-rule-2 exception, after
- * EasyMDE and Tiptap). The wire carries the options as data, never as code:
+ * noUiSlider behind one adapter (the fifth standing-rule-2 exception, after
+ * EasyMDE, Tiptap, chart.js and vue-currency-input). The wire carries the options as data, never as code:
  * v5's three `RawJs` formatters (`tooltips(RawJs)`, `pipsFormatter()` and
  * `pipsFilter()`) are refused on the ground ADR-0059 refused `Chart::options()`
  * as `RawJs`, because a prop that can carry executable source is a script
@@ -283,7 +284,7 @@ final class Slider extends Field
      * list's shape here and moves these to `{name}.*`, as v5 does with
      * `nestedRecursiveRule()`.
      *
-     * @return list<string>
+     * @return list<mixed>
      */
     protected function derivedShapeRules(): array
     {
@@ -317,6 +318,12 @@ final class Slider extends Field
     {
         $props = parent::resolveProps();
         $handles = $this->handleCount();
+
+        $step = $this->resolve('step');
+
+        if ((is_int($step) || is_float($step)) && $step <= 0) {
+            throw new InvalidArgumentException(sprintf('Slider "%s" needs a step above zero, got %s.', $this->named(), $step));
+        }
 
         if ($this->getMinValue() >= $this->getMaxValue()) {
             throw new InvalidArgumentException(sprintf('Slider "%s" needs a minValue below its maxValue, got %s and %s.', $this->named(), $this->getMinValue(), $this->getMaxValue()));
@@ -358,14 +365,35 @@ final class Slider extends Field
         return $this->evaluate($this->propValue($prop), $this->evaluationBag());
     }
 
-    /** @return list<string> */
+    /**
+     * v5's rules for one value, bounded and stepped where noUiSlider actually
+     * lands (ADR-0105 D5, measured against 15.8.1). It clamps a value to the
+     * padding, then rounds it to the NEAREST step counted from the minimum,
+     * ties up, and reaches the maximum exactly only with no end padding
+     * (`nouislider.ts` `checkHandlePosition()` and `getStep()`). v5 counts its
+     * `multiple_of` from zero and bounds at the padding itself, so it refused
+     * values its own slider produced; its rules are kept wherever they agree.
+     *
+     * @return list<mixed>
+     */
     private function valueRules(): array
     {
-        $rules = ['numeric', 'min:'.$this->getMinValueWithPadding(), 'max:'.$this->getMaxValueWithPadding()];
+        [$low, $high, $endpoint] = $this->landing();
+        $rules = ['numeric', 'min:'.self::number($low), 'max:'.self::number($high)];
         $step = $this->resolve('step');
+        $min = $this->getMinValue();
+        $max = $this->getMaxValue();
 
-        if (is_int($step) || is_float($step)) {
-            $rules[] = $step === 1 ? 'integer' : 'multiple_of:'.$step;
+        // A non-linear track steps per section, which the server cannot know
+        // (v5 says as much), so it derives no step rule at all.
+        if ((is_int($step) || is_float($step)) && $this->resolve('nonLinearPoints') === null) {
+            $fromZero = self::onGrid($min, 0, $step) && (! $endpoint || self::onGrid($max, $min, $step));
+
+            $rules[] = match (true) {
+                $fromZero && $step === 1 => 'integer',
+                $fromZero => 'multiple_of:'.$step,
+                default => new OnTheTrack($min, $step, $endpoint ? $max : null),
+            };
         }
 
         // DIVERGENCE (ADR-0105 D5): v5 rounds a submitted value in its state cast.
@@ -379,6 +407,42 @@ final class Slider extends Field
         }
 
         return $rules;
+    }
+
+    /**
+     * The lowest and highest values noUiSlider can land on, and whether the
+     * maximum itself is one of them.
+     *
+     * @return array{0: int|float, 1: int|float, 2: bool}
+     */
+    private function landing(): array
+    {
+        $min = $this->getMinValue();
+        $max = $this->getMaxValue();
+        [$start, $end] = $this->padding();
+        $step = $this->resolve('step');
+
+        if ((! is_int($step) && ! is_float($step)) || $step <= 0 || $this->resolve('nonLinearPoints') !== null) {
+            return [$min + $start, $max - $end, $end == 0];
+        }
+
+        $low = $min + floor($start / $step + 0.5) * $step;
+        $reach = $min + floor(($max - $min - $end) / $step + 0.5) * $step;
+
+        return [$low, $end == 0 ? $max : min($max, $reach), $end == 0 || $reach >= $max];
+    }
+
+    private static function onGrid(int|float $value, int|float $from, int|float $step): bool
+    {
+        $steps = ($value - $from) / $step;
+
+        return abs($steps - round($steps)) < 1e-9;
+    }
+
+    /** A bound as a rule reads it, without float noise (`0.30000000000000004`). */
+    private static function number(int|float $value): string
+    {
+        return (string) (float) sprintf('%.12g', $value);
     }
 
     private function handleCount(): int
@@ -528,8 +592,8 @@ final class Slider extends Field
         $hasMin = isset($props['minDifference']);
         $hasMax = isset($props['maxDifference']);
 
-        if ($hasMax && ($handles < 2 || isset($props['nonLinearPoints']))) {
-            throw new InvalidArgumentException(sprintf('Slider "%s" sets maxDifference(), which noUiSlider supports only on a linear track with two or more handles.', $this->named()));
+        if ($hasMax && $handles < 2) {
+            throw new InvalidArgumentException(sprintf('Slider "%s" sets maxDifference(), which noUiSlider supports only with two or more handles.', $this->named()));
         }
 
         if (($hasMin || $hasMax) && str_contains($behavior, Behavior::Unconstrained->value)) {
