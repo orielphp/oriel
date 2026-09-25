@@ -176,3 +176,14 @@ it('resolves a field hiddenLabel closure at serialization like every other prop'
 
     expect($node['props']['hiddenLabel'])->toBeTrue();
 });
+
+// The last call wins, so a setter called with its wire default after another
+// value clears it, as a second literal call replaces the first. It used to keep
+// the earlier value, which a slider required by its own setup exposed (ADR-0105).
+it('clears a prop when a later call passes its default', function () {
+    $props = fn (TextInput $field): array => $field->toNode()['props'];
+
+    expect($props(TextInput::make('email')->required()->required(false)))->not->toHaveKey('required')
+        ->and($props(TextInput::make('email')->required(fn (): bool => true)->required(false)))->not->toHaveKey('required')
+        ->and($props(TextInput::make('email')->required(false)->required()))->toHaveKey('required', true);
+});
