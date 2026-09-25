@@ -387,7 +387,13 @@ final class Slider extends Field
         // A non-linear track steps per section, which the server cannot know
         // (v5 says as much), so it derives no step rule at all.
         if ((is_int($step) || is_float($step)) && $this->resolve('nonLinearPoints') === null) {
-            $fromZero = self::onGrid($min, 0, $step) && (! $endpoint || self::onGrid($max, $min, $step));
+            [$start, $end] = $this->padding();
+
+            // v5's own rule where it says the same thing exactly, which takes a
+            // track of whole numbers whose steps count from zero; noUiSlider's
+            // percentages carry float noise on any other.
+            $whole = is_int($min) && is_int($max) && is_int($step) && is_int($start) && is_int($end);
+            $fromZero = $whole && $min % $step === 0 && (! $endpoint || ($max - $min) % $step === 0);
 
             $rules[] = match (true) {
                 $fromZero && $step === 1 => 'integer',
@@ -411,7 +417,17 @@ final class Slider extends Field
 
     /**
      * The lowest and highest values noUiSlider can land on, and whether the
-     * maximum itself is one of them.
+     * maximum itself is one, computed in PERCENT of the track as 15.8.1 computes
+     * them: a padding becomes `getAbsoluteDistance()` of `getDistance()`, the
+     * step `handleStepPoint()`'s percentage, and a value `getStep()` then
+     * `limit()` then `fromStepping()`. Mirrored operation for operation because a
+     * tie at a padded end rounds by the float noise of exactly that arithmetic,
+     * which value units round differently (the review's second pass, F1).
+     *
+     * An unconstrained range pads its first handle at the start and its last at
+     * the end only, so any handle may reach either end; a non-linear track
+     * rounds a padding to its section's step, which is not mirrored, so both are
+     * bounded at the track's own ends.
      *
      * @return array{0: int|float, 1: int|float, 2: bool}
      */
@@ -422,27 +438,60 @@ final class Slider extends Field
         [$start, $end] = $this->padding();
         $step = $this->resolve('step');
 
-        if ((! is_int($step) && ! is_float($step)) || $step <= 0 || $this->resolve('nonLinearPoints') !== null) {
+        if ($this->resolve('nonLinearPoints') !== null || ($this->isMultiple() && $this->isUnconstrained())) {
+            return [$min, $max, true];
+        }
+
+        if ((! is_int($step) && ! is_float($step)) || $step <= 0) {
             return [$min + $start, $max - $end, $end == 0];
         }
 
-        $low = $min + floor($start / $step + 0.5) * $step;
-        $reach = $min + floor(($max - $min - $end) / $step + 0.5) * $step;
+        $range = $max - $min;
+        $stepPct = ($step * 100) / $range;
+        $lowPct = $start == 0 ? 0 : ((($start * 100) / $range) * 100) / 100;
+        $highPct = $end == 0 ? 100 : 100 - ((($end * 100) / $range) * 100) / 100;
+        $high = self::fromStepping(self::snap($highPct, $stepPct), $min, $max);
 
-        return [$low, $end == 0 ? $max : min($max, $reach), $end == 0 || $reach >= $max];
+        return [self::fromStepping(self::snap($lowPct, $stepPct), $min, $max), $high, $high == $max];
     }
 
-    private static function onGrid(int|float $value, int|float $from, int|float $step): bool
+    /** noUiSlider's `getStep()` on a linear track, then `limit()`. */
+    private static function snap(float|int $pct, float|int $stepPct): float|int
     {
-        $steps = ($value - $from) / $step;
+        if ($pct == 100) {
+            return 100;
+        }
 
-        return abs($steps - round($steps)) < 1e-9;
+        $steps = $pct / $stepPct;
+        $floor = floor($steps);
+
+        // JavaScript's Math.round: half up.
+        $rounded = ($steps - $floor >= 0.5 ? $floor + 1 : $floor) * $stepPct;
+
+        return max(0, min(100, $rounded));
     }
 
-    /** A bound as a rule reads it, without float noise (`0.30000000000000004`). */
+    /** noUiSlider's `fromStepping()` on a linear track. */
+    private static function fromStepping(float|int $pct, int|float $min, int|float $max): int|float
+    {
+        return $pct >= 100 ? $max : ($pct * ($max - $min)) / 100 + $min;
+    }
+
+    private function isUnconstrained(): bool
+    {
+        $behavior = $this->evaluate($this->behavior, $this->evaluationBag());
+
+        return in_array(Behavior::Unconstrained, $behavior instanceof Behavior ? [$behavior] : (is_array($behavior) ? $behavior : []), true);
+    }
+
+    /**
+     * A bound as a rule reads it, without float noise (`0.30000000000000004`),
+     * to fifteen significant digits, which is every digit a double holds
+     * exactly: twelve cut a 13-digit maximum short (the review's second pass, F7).
+     */
     private static function number(int|float $value): string
     {
-        return (string) (float) sprintf('%.12g', $value);
+        return (string) (float) sprintf('%.15g', $value);
     }
 
     private function handleCount(): int
