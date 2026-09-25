@@ -25,7 +25,7 @@ use Oriel\Oriel\Schema\Components\Fields\Slider\Enums\PipsMode;
  *
  * The state is a number, or a list of numbers for a slider with several
  * handles, which v5 decides from the state's shape (`isMultiple()`) and Oriel
- * decides from the default the author declares, which no fill can change.
+ * decides from the default the author declares, whose shape no fill changes.
  */
 final class Slider extends Field
 {
@@ -36,15 +36,6 @@ final class Slider extends Field
     private bool|array|Closure $tooltips = false;
 
     private PipsMode|Closure|null $pipsMode = null;
-
-    /**
-     * The default the author declared, which alone decides the slider's shape.
-     * A fill (a record, or the body a composed request pushes before it reads
-     * the rules) replaces the seeded value but never the shape (ADR-0105 D5).
-     *
-     * @var int|float|list<int|float>|Closure|null
-     */
-    private int|float|array|Closure|null $declared = null;
 
     /**
      * v5's `setUp()` marks a slider required: it can never be empty, because an
@@ -70,8 +61,6 @@ final class Slider extends Field
             self::assertValues($default);
         }
 
-        $this->declared = $default;
-
         return $this->prop('default', $default);
     }
 
@@ -81,6 +70,11 @@ final class Slider extends Field
      * of the declared shape is taken, one number or one per declared handle;
      * anything else is left to the default, per the fill tolerance contract,
      * and a posted one is left to the rules that shape derives.
+     *
+     * This is the one guard on the slider's shape. A composed request pushes
+     * the posted body through here before it reads the rules, so a fill that
+     * took any shape would let a posted scalar earn a range slider scalar rules
+     * and a posted third value earn `size:3` (ADR-0105 D5).
      */
     protected function fillDefault(mixed $value): void
     {
@@ -274,12 +268,12 @@ final class Slider extends Field
 
     /**
      * Whether the slider has one handle per value of a list: v5's `isMultiple()`,
-     * which reads the state's shape. This reads the declared default instead, so
-     * a posted scalar cannot earn a range slider scalar rules.
+     * read off the seeded default, whose shape only the author sets (a fill
+     * keeps it; see fillDefault()).
      */
     public function isMultiple(): bool
     {
-        return is_array($this->evaluate($this->declared, $this->evaluationBag()));
+        return is_array($this->resolve('default'));
     }
 
     /**
@@ -389,9 +383,9 @@ final class Slider extends Field
 
     private function handleCount(): int
     {
-        $declared = $this->evaluate($this->declared, $this->evaluationBag());
+        $default = $this->resolve('default');
 
-        return is_array($declared) ? count($declared) : 1;
+        return is_array($default) ? count($default) : 1;
     }
 
     /** @return array{0: int|float, 1: int|float} */
