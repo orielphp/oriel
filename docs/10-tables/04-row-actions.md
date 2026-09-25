@@ -191,7 +191,7 @@ Table::make('members')
     ])
 ```
 
-A row's own `recordUrl()` and its row actions coexist: clicking a row action button, including opening the kebab menu, fires that action rather than navigating the row, so the two never conflict. The same guard covers an [editable cell](02-columns.md#editable-columns): clicking a switch, a select, or an input never navigates the row. A row this is set on gains a reserved `_url` key alongside its `_key` on the wire; a row it resolved to nothing for carries neither more nor less than it always did.
+A row's own `recordUrl()` and its row actions coexist: clicking a row action button, including opening the kebab menu, fires that action rather than navigating the row, so the two never conflict. The same guard covers an [editable cell](02-columns.md#editable-columns): a click anywhere in its cell, the control's icon and padding included, never navigates the row, as in Filament. A row this is set on gains a reserved `_url` key alongside its `_key` on the wire; a row it resolved to nothing for carries neither more nor less than it always did.
 
 Which cell carries the row's actual link is decided by [anchor precedence](02-columns.md#anchor-precedence). A column with its own `url()` or `action()`, and any editable column, is skipped, because a link or a control nested inside the row's own link is invalid markup.
 
