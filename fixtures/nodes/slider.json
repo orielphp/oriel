@@ -1,0 +1,8 @@
+{
+    "type": "slider",
+    "props": {
+        "name": "rating",
+        "required": true,
+        "label": "Rating"
+    }
+}

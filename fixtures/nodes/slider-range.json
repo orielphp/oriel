@@ -1,0 +1,35 @@
+{
+    "type": "slider",
+    "props": {
+        "name": "price",
+        "required": true,
+        "label": "Price",
+        "maxValue": 1000,
+        "step": 10,
+        "default": [
+            200,
+            700
+        ],
+        "fillTrack": [
+            false,
+            true,
+            false
+        ],
+        "pipsDensity": 5,
+        "pipsValues": [
+            0,
+            250,
+            500,
+            750,
+            1000
+        ],
+        "minDifference": 50,
+        "maxDifference": 800,
+        "behavior": "tap-drag",
+        "tooltips": true,
+        "pipsMode": "values",
+        "translations": {
+            "handle": ":position of :count"
+        }
+    }
+}
