@@ -7,14 +7,9 @@ namespace Oriel\Oriel\Schema\Columns;
 use Oriel\Oriel\Schema\Concerns\Display\HasColorSwatchDisplay;
 
 /**
- * A column that renders a colour value as a swatch (ADR-0034 C1).
- *
- * The DISPLAY surface (alt, copyable, copyMessage, the structured cell) is
- * SHARED with ColorEntry through HasColorSwatchDisplay (ADR-0036 E1) rather
- * than duplicated; see that trait for the accessible-name and ring rationale.
- * What stays here is TABLE-ONLY: the row-anchor eligibility rule and the
- * exclusivity guard that widens it, neither of which means anything to an
- * infolist entry, which has no row to anchor.
+ * A column that renders a colour value as a swatch. The display surface is shared with ColorEntry
+ * through HasColorSwatchDisplay (see it for the accessible-name and ring rationale). What stays
+ * here is table-only: the row-anchor eligibility rule and the exclusivity guard that widens it.
  */
 final class ColorColumn extends Column
 {
@@ -32,7 +27,7 @@ final class ColorColumn extends Column
         return $column;
     }
 
-    /** A column's swatch belongs to its cell; the shipped wording, pinned by its suite. */
+    /** A column's swatch belongs to its cell. */
     protected function copyTargetNoun(): string
     {
         return 'cell';

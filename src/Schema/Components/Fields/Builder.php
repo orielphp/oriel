@@ -23,36 +23,11 @@ use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
- * A field holding an ordered list of TYPED blocks, each type a schema of its own
- * (ADR-0043 B1).
- *
- * A Builder is a Repeater whose items are typed, and it is built on exactly that
- * reading: everything the two have in common lives in ExpandsItemSchemas, and
- * what remains here is the typing. Three things follow from it.
- *
- * THE DISCRIMINATOR. Each stored block is `['type' => <block name>, 'data' =>
- * [...]]`, which is v5's own stored shape (`Builder.php:182`), and a block's
- * fields therefore sit one segment deeper than a repeater's: `content.0.data.text`
- * where a repeater has `items.0.title`, matching v5's `"{$itemIndex}.data"` child
- * path (`:953`). That extra segment is the only thing the routing had to absorb,
- * and it absorbed it without changing: the client's path parser was written as
- * index-plus-remainder rather than index-plus-one-segment.
- *
- * N TEMPLATES, ONE SLOT. The client can add a block of any declared type with no
- * round trip, so it needs a blank description of every type rather than of one.
- * They ride the same single `template` slot the repeater uses, as N `builder-item`
- * nodes each naming its own type, because the protocol's slot names are strict
- * kebab-case and `template:heading` is not a legal region. The protocol schema
- * diff for this field is zero lines, exactly as it was for N1.
- *
- * THE PICKER COMES FREE. A Block IS the `builder-item` node (see that class), so
- * every template already carries its type's label, icon and cap. The picker is
- * built from the templates the client must have anyway, and there is no `blocks`
- * prop.
- *
- * No `defaultItems()`, deliberately, where the Repeater has one: there is no
- * answer to which type a default block would be. A Builder starts empty and the
- * reader picks the first type.
+ * Ordered, typed blocks: a Repeater whose items are typed (shared code in ExpandsItemSchemas).
+ * Each stored block is v5's `['type' => ..., 'data' => [...]]`, so block fields sit at
+ * `content.0.data.text`. Every declared type rides the one `template` slot as a `builder-item`,
+ * which the picker is built from, so there is no `blocks` prop. No `defaultItems()`: there is no
+ * answer to which type a default block would be.
  */
 final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
 {
@@ -63,23 +38,15 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     use HasItemChrome;
     use ParsesCompoundFilterState;
 
-    /**
-     * The wildcard segment a template field's name carries in place of an index.
-     * Laravel's own, so the template's names are already the rule keys.
-     */
+    /** Laravel's wildcard, so template field names are already the rule keys. */
     public const string INDEX_WILDCARD = '*';
 
-    /**
-     * The segment a block's fields sit under, beside the `type` discriminator.
-     * v5's, so a rule an author writes against Filament reads the same here.
-     */
+    /** v5's segment, so a rule written against Filament reads the same. */
     public const string DATA_SEGMENT = 'data';
 
     /**
-     * The declared block types, keyed by discriminator. Keyed rather than a list
-     * because resolving a stored `type` back to its schema is the lookup this
-     * field does most, and because the key is what makes a duplicate declaration
-     * detectable at all.
+     * Keyed by discriminator: resolving a stored type is the common lookup, and the key makes a
+     * duplicate detectable.
      *
      * @var array<string, Block>
      */
@@ -103,18 +70,9 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     private ?Width $blockPickerWidth = null;
 
     /**
-     * The block types this field accepts, Filament's own name and position.
-     *
-     * Two things are refused here rather than at serialization, so the stack
-     * trace names the offending call: a duplicate discriminator, because two
-     * blocks answering to one stored `type` makes the stored value ambiguous in
-     * a way nothing downstream can resolve; and a nested subtree-owning field,
-     * for the reasons ExpandsItemSchemas records.
-     *
-     * Typed as the wider Component rather than Block, because PHP does not
-     * enforce an array's element type at runtime and the guard below is what
-     * actually holds the contract. A Block-only docblock would make that guard
-     * unreachable to the analyser while leaving it just as reachable to a caller.
+     * Refuses a duplicate discriminator (an ambiguous stored type) and a nested subtree-owning
+     * field here, so the trace names the call. Typed as Component because PHP does not enforce
+     * element types; the guard does.
      *
      * @param  array<Component>  $blocks
      */
@@ -138,11 +96,9 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
             $keyed[$type] = $block;
         }
 
-        // Attributes and messages for block fields are keyed by their WILDCARD
-        // path (`content.*.data.text`), which no block type can be read off, so two
-        // blocks declaring one field name with two labels would label one block's
-        // failure with the other's name (ADR-0073). Refused here rather than
-        // resolved silently; two blocks may share a name when they share a label.
+        // Block field attributes and messages are keyed by wildcard path, which names no block
+        // type, so one field name with two labels across blocks would mislabel a failure. Allowed
+        // when the labels match.
         $labels = [];
 
         foreach ($keyed as $type => $block) {
@@ -171,32 +127,20 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
         return $this;
     }
 
-    /** Opts into drag-and-keyboard block reordering (Filament's name). */
     public function reorderable(bool|Closure $condition = true): static
     {
         return $this->propUnlessResolved('reorderable', $condition, false);
     }
 
-    /**
-     * Whether each block draws its header row (Filament's name for the Builder's
-     * half of this; a Repeater calls the same behaviour itemHeaders()).
-     */
+    /** A Repeater calls this itemHeaders(). */
     public function blockHeaders(bool|Closure $condition = true): static
     {
         return $this->showItemHeaders($condition);
     }
 
     /**
-     * Whether each block draws its heading at all (Filament's name, and true by
-     * default as v5's is: `Builder.php:59` initialises `$hasBlockLabels` true).
-     * Where `blockHeaders(false)` removes the whole row, this keeps the row and
-     * its controls and removes only the words, which is v5's own split.
-     *
-     * NOT SHARED with the Repeater, and the asymmetry is v5's. A Builder block
-     * always carries a label, so the flag means something on every builder; a
-     * Repeater's item label is opt-in (`Repeater.php:1288`, `hasItemLabels()`
-     * tests `$this->itemLabel !== null`), so v5's own equivalent there is inert
-     * until an unrelated setter is called.
+     * Removes only the heading text, keeping the row and its controls (blockHeaders(false) removes
+     * the row). Not shared with the Repeater, whose item labels are opt-in in v5.
      */
     public function blockLabels(bool|Closure $condition = true): static
     {
@@ -204,20 +148,9 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * Whether a block's heading carries its position (Filament's name, true by
-     * default as v5's is). v5 nests the number INSIDE the label element
-     * (`Builder.php:1598-1607`), so `blockLabels(false)` takes the number with
-     * it; the renderer reproduces that nesting rather than treating the two as
-     * independent.
-     *
-     * This REPLACES a refusal, and the ground it rested on does not survive.
-     * The renderer numbered unconditionally because "several blocks of one type
-     * with identical headings and no way to refer to one of them is not a state
-     * worth offering" — but the position is in the accessible name of every
-     * per-block control already (`OrielBuilder.vue`'s reorder, collapse, clone
-     * and remove labels each take one), so turning the number off leaves a
-     * reader a way to name a block. Where those controls are absent, so is the
-     * need.
+     * The number sits inside the label, as in v5, so blockLabels(false) hides it too. Every
+     * per-block control's accessible name carries the position, so a block stays nameable without
+     * it.
      */
     public function blockNumbers(bool|Closure $condition = true): static
     {
@@ -225,41 +158,22 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * A picker between each pair of blocks, so a block can be inserted where it
-     * belongs rather than appended and dragged (Filament v5's
-     * `addBetweenAction()`, `forms/src/Components/Builder.php:320-336`).
-     *
-     * OPT-IN here where v5 draws it whenever the builder is addable, which is a
-     * deliberate narrowing rather than an oversight: the control adds one trigger
-     * per gap, and a two-block builder that will never be reordered pays for a
-     * row of affordances nobody uses. An author who wants them asks.
-     *
-     * ONE DIVERGENCE, and it goes past v5 on the accessibility line. v5 names
-     * every between-slot with a single shared translation key and leaves DOM
-     * order to disambiguate them, so a reader hears "Add between" N times with
-     * nothing to tell the slots apart. Oriel's trigger names the block it sits
-     * under, which is the same vocabulary the reorder, collapse, clone and remove
-     * controls already use on the row above it.
+     * v5's addBetweenAction(). Opt-in here, where v5 draws it whenever addable: it adds a trigger
+     * per gap. Each trigger names the block above it, where v5 repeats one label for every gap.
      */
     public function addBetweenAction(bool|Closure $condition = true): static
     {
         return $this->propUnlessResolved('addBetween', $condition, false);
     }
 
-    /** Whether a block's heading truncates to one line (Filament's name). */
     public function truncateBlockLabel(bool|Closure $condition = true): static
     {
         return $this->truncateLabel($condition);
     }
 
     /**
-     * The block picker menu's own grid (Filament's name, default and bare-int
-     * semantics: v5 stores a bare integer as its lg entry, which is exactly the
-     * lg-up shorthand the layout vocabulary already speaks). The width the menu
-     * needs to hold those columns derives from the count unless
-     * blockPickerWidth() declares one, which is v5's own coupling — a
-     * multi-column grid inside a menu still sized for one column is broken by
-     * construction, the first thing ADR-0063's shed build demonstrated.
+     * v5 stores a bare integer as its lg entry. The menu width derives from the count unless
+     * blockPickerWidth() sets one, as in v5.
      *
      * @param  int|array<string, int|null>  $columns
      */
@@ -270,10 +184,6 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
         return $this;
     }
 
-    /**
-     * The block picker menu's width, over the same bounded Width vocabulary a
-     * modal's width and a table's filtersFormWidth() speak (Filament's name).
-     */
     public function blockPickerWidth(Width $width): static
     {
         $this->blockPickerWidth = $width;
@@ -282,10 +192,8 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * v5's own derivation, verified at v5.7.6 (Builder.php:1192-1214): an
-     * undeclared width follows the largest declared column count. Counts
-     * outside 2-6 derive nothing there and derive nothing here, so a
-     * one-column picker keeps the menu's own default width.
+     * v5's derivation: an undeclared width follows the largest column count; counts outside 2 to 6
+     * derive nothing.
      */
     private function resolvedBlockPickerWidth(): ?string
     {
@@ -315,13 +223,8 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * ADR-0029 fill. A Builder's record value is a list of `{type, data}` rows.
-     *
-     * Anything that is not a list is ignored under the fill tolerance contract
-     * rather than guessed at, but a row inside a well-formed list is KEPT even
-     * when its type is one this schema no longer declares: that is the whole of
-     * BD5's tolerance, and dropping it here would lose the reader's content
-     * before anything downstream got the chance to name it.
+     * Fill: a list of `{type, data}` rows; anything else is ignored. A row of an undeclared type
+     * is kept, so the reader's content survives to be named.
      */
     protected function fillDefault(mixed $value): void
     {
@@ -336,28 +239,19 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * ADR-0048: the item template is where a repeated field's own conditions live,
-     * and it sits outside children/slots, so the reactive walk is told about it.
+     * The item templates sit outside children and slots, so the reactive walk is told about them.
      *
      * @return list<Component>
      */
     protected function itemTemplateComponents(): array
     {
-        // A Builder's templates are its declared Blocks, one schema per type,
-        // rather than the Repeater's single item schema. A Block IS a component,
-        // so the reactive walk recurses into each one's own fields from here.
+        // A Builder's templates are its declared Blocks, one per type.
         return array_values($this->blocks);
     }
 
     /**
-     * The blocks this builder is holding, at the paths a condition inside one of
-     * them reads (ADR-0065 D4).
-     *
-     * A block's row carries its `type` discriminator beside a `data` bag, and its
-     * fields live inside that bag, so the seed is one segment deeper than a
-     * repeater's: `content.0.type` names the block and `content.0.data.text` names
-     * a field in it. That is the same prefix difference boundClone() applies, read
-     * off the row's own shape rather than restated.
+     * The held blocks at the paths a condition inside one reads: `content.0.type` and
+     * `content.0.data.text`.
      *
      * @return array<string, mixed>
      */
@@ -389,9 +283,8 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * ADR-0048 D4: a $set on an item path lands in this field's own row state.
-     * Rows short of the index are created so a hook may populate a row the reader
-     * has just added, which is the ordinary case for a repeater.
+     * A $set on an item path lands in this row state; missing rows are created so a hook can fill
+     * a row just added.
      */
     protected function writeItemState(int $index, string $path, mixed $value): void
     {
@@ -414,10 +307,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * A filter slice: the field's own wire shape, a list of typed blocks
-     * (ADR-0094). A block is `{type, data}` and both are required, because a
-     * block with no type names no template and a block with no data carries no
-     * value — neither is a state a filter could apply.
+     * A filter slice: a list of `{type, data}`, both required.
      *
      * @return list<array{type: string, data: array<string, mixed>}>|null
      */
@@ -452,12 +342,9 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * The expansion happens here for the reason ADR-0036's RepeatableEntry
-     * records: a nested node is serialized through Component's private
-     * toNodeGuarded(), which calls resolveProps() polymorphically BEFORE it reads
-     * slots and children. It is rebuilt from the declared blocks every call,
-     * never from the last call's items, which is what keeps a second
-     * serialization byte-identical to the first.
+     * Expanded here because toNodeGuarded() calls resolveProps() before it reads slots and
+     * children. Rebuilt from the declared blocks every call, so a second serialization is
+     * byte-identical.
      *
      * @return array<string, mixed>
      */
@@ -504,12 +391,8 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * One stored block: its type resolved to a declared Block, that Block cloned,
-     * and every field inside the clone renamed to this block's path and handed its
-     * own slice of the stored `data`.
-     *
-     * A type this schema does not declare becomes a placeholder rather than an
-     * exception or a silence (BD5).
+     * One stored block: its declared Block cloned, fields renamed to this block's path and given
+     * their slice of `data`. An undeclared type becomes a placeholder.
      *
      * @param  array<string, mixed>  $row
      */
@@ -528,10 +411,8 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * One block bound to a submitted row, for the validation walk (ADR-0073). The
-     * wildcard index yields EVERY declared block's template under wildcard names
-     * in one container, because the row-independent attribute and message maps
-     * need every block's field paths and no single row has them all.
+     * One block bound to a submitted row for validation. The wildcard index yields every declared
+     * block's template, because the attribute and message maps need every block's paths.
      */
     public function itemSchemaFor(string $index, mixed $row): Component
     {
@@ -546,9 +427,8 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * The discriminator's rules (ADR-0073): required, and one of the declared
-     * block names. Stricter than v5's bare `required` on purpose, since a block
-     * of an undeclared type would otherwise pass with its data unvalidated.
+     * Required and one of the declared names; stricter than v5's bare `required`, since an
+     * undeclared type would pass unvalidated.
      *
      * @return array<string, list<mixed>>
      */
@@ -557,30 +437,22 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
         return ['type' => ['required', Rule::in(array_keys($this->blocks))]];
     }
 
-    /**
-     * One type's blank template, named with the wildcard so its field names ARE
-     * the rule keys an author writes and the Precognition patterns a container
-     * has to send.
-     */
+    /** Wildcard-named, so its field names are the rule keys and the Precognition patterns. */
     private function templateFor(Block $block): Component
     {
         return $this->boundClone($block, self::INDEX_WILDCARD, []);
     }
 
     /**
-     * A Block clone whose fields sit under this field's path at $index.
-     *
-     * The prefix is where a Builder differs from a Repeater and the only place it
-     * does: `content.0.data.` rather than `items.0.`, because v5 nests a block's
-     * fields under `data` beside the type.
+     * Fields sit under `content.0.data.` (v5 nests them under `data`), where a Repeater's sit
+     * under `items.0.`.
      *
      * @param  array<string, mixed>  $data
      */
     private function boundClone(Block $block, string $index, array $data): Component
     {
-        // Component::__clone is deep through children and slots (ADR-0043), so
-        // the fields renamed below belong to this clone alone and the declared
-        // Block every other item and every template is derived from is untouched.
+        // __clone is deep through children and slots, so renaming these fields leaves the declared
+        // Block untouched.
         $clone = clone $block;
 
         $prefix = ($this->fieldName() ?? '').'.'.$index.'.'.self::DATA_SEGMENT.'.';
@@ -591,9 +463,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * The block chrome, the shared item bag plus the two keys only a picker
-     * needs. Both are unconditional: a builder always has a picker, and a stored
-     * type can always turn out to be one this schema no longer declares.
+     * The shared item bag plus the picker's two keys, always present.
      *
      * @param  array<string, mixed>  $props
      * @return array<string, string>

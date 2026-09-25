@@ -12,44 +12,15 @@ use LogicException;
 use Oriel\Oriel\Schema\Support\NeighbourWindowExpression;
 
 /**
- * Record-to-record navigation inside the table's own filtered, ordered set
- * (ADR-0075). The table answers "what sits either side of this record, and
- * where in the set is it", so a reader on one record's page can move to the
- * previous or next record AS THE LIST THEY CAME FROM defines them.
- *
- * THIS IS THE ORDERED MEMBER OF THE RESOLUTION FAMILY, and it exists because
- * the other two deliberately are not. `filteredQuery()` and `matchingKeys()`
- * apply search and filters and omit the sort (ADR-0022 D2), which is right for
- * a select-all resolution and useless for a neighbour: a neighbour is only
- * defined by an ORDER. So the family gains a third shape rather than a fourth
- * meaning for an existing one.
- *
- * SELECTABILITY IS NOT APPLIED, and the asymmetry with `matchingKeys()` is
- * deliberate rather than an omission. That method filters by
- * `checkIfRecordIsSelectableUsing()` because it resolves a WRITE set and a
- * reader must never write to a row they had no checkbox for (ADR-0040 S2).
- * Navigation resolves a READ set: a record the reader can see but not tick is
- * still a record they can open, and skipping it would make Next jump over rows
- * that are plainly on screen.
- *
- * THE KEY IS THE ANCHOR, NOT AN OFFSET (D1). Neighbours are derived from where
- * the current record NOW sits, so a record inserted or removed between two
- * navigations shifts the position readout and never skips or repeats a
- * neighbour. A stored offset would be the one drifted value this project's
- * dialect has no way to refuse: every other family sanitizes a value that fails
- * its whitelist and falls back to a declared default (ADR-0011 D3, ADR-0051 D1,
- * ADR-0025), and an integer position fails no whitelist while silently
- * resolving to a DIFFERENT record. ADR-0051 D1 elected that cost in the terms
- * that decide this one: an old bookmark stops applying its filter rather than
- * applying a wrong one.
- *
- * A record that has left the set entirely is therefore DETECTABLE, which an
- * offset cannot be, and it is reported rather than guessed: `recordNeighbours()`
- * answers null and the node draws neither neighbour.
+ * Previous and next record inside the table's own filtered, ordered set, as the list the reader
+ * came from defines them. The ordered member of the resolution family: filteredQuery() and
+ * matchingKeys() omit the sort, which defines a neighbour. Selectability is not applied: a row the
+ * reader cannot tick is still one they can open. The key is the anchor, not an offset, so an
+ * insert or delete shifts the readout without skipping or repeating a neighbour, and a record that
+ * left the set is detected (recordNeighbours() answers null).
  */
 trait HasRecordNavigation
 {
-    /** The five derived column names the neighbour window selects under. */
     private const string NEIGHBOUR_KEY = 'oriel_nav_key';
 
     private const string NEIGHBOUR_POSITION = 'oriel_nav_position';
@@ -61,25 +32,10 @@ trait HasRecordNavigation
     private const string NEIGHBOUR_NEXT = 'oriel_nav_next';
 
     /**
-     * Every matching row's reserved `_key`, in the table's own resolved order,
-     * across every page. The ordered twin of `matchingKeys()`.
-     *
-     * Sort, grouping and the reorder mode are all applied, because all three
-     * decide what "next" means: grouping's clause leads the order (ADR-0058 D3)
-     * and the reorder mode overrides it (ADR-0055 D5), so a reader navigating
-     * while either is active moves through the order they can actually see.
-     * Pagination is not applied, which is the whole point: the set spans pages.
-     *
-     * REFUSES when the resolved order is not TOTAL, because two tying rows have
-     * no defined neighbour and the database is free to return them in either
-     * order on either request. The default satisfies this without an author
-     * doing anything: `defaultKeySort` appends the key behind whatever order
-     * resolves and is on by default (ADR-0053 D3). The refusal is reachable only
-     * by turning that off, which is the one case where the answer would be a
-     * coin flip dressed as a position. The live consumer this capability comes
-     * from runs exactly that risk: its shared order filter offers a title order
-     * with no tiebreaker at all, so two identically titled records have no
-     * stable neighbour there.
+     * Every matching row's `_key` in the resolved order across all pages, the ordered twin of
+     * matchingKeys(). Sort, grouping and the reorder mode all apply, so "next" is the order on
+     * screen. Refuses a non-total order, where two tying rows have no defined neighbour;
+     * defaultKeySort (on by default) makes it total.
      *
      * @return list<string>
      */
@@ -103,17 +59,8 @@ trait HasRecordNavigation
     }
 
     /**
-     * What sits either side of one record, and where in the set it sits.
-     *
-     * Answers null when the key is not in the set at all, which is the drift
-     * case an offset cannot see: the record was filtered out, or deleted, while
-     * the reader was looking at it. Reporting that beats inventing a neighbour
-     * from a stale position, and it is the same posture the drift contract takes
-     * everywhere else (ADR-0069 D2) — say what stopped applying rather than
-     * apply something wrong.
-     *
-     * `position` is 1-based, to match every other position this project shows a
-     * reader (the pagination summary, the reorder announcements).
+     * Null when the key is not in the set (filtered out or deleted while viewed): reported rather
+     * than guessed. `position` is 1-based, like every position the reader sees.
      *
      * @return array{previous: string|null, next: string|null, position: int, total: int}|null
      */
@@ -131,45 +78,13 @@ trait HasRecordNavigation
     }
 
     /**
-     * The neighbour question asked of the DATABASE, in one statement, with the
-     * answer bounded to one row.
-     *
-     * THIS EXISTS BECAUSE THE RECORD IT REPLACES WAS UNTRUE. ADR-0075:67 priced
-     * this feature as "O(N) in the reader's position ... (M) [in] transferred
-     * scalars", and that was false from the day it shipped: `orderedKeys()`
-     * reaches `pluckRowKeys()`, which takes no limit, so a record page
-     * transferred EVERY matching key on every render and was bounded by the SET
-     * rather than by the reader's position. The answer was always right, which
-     * is why the whole suite stayed green on a claim the code did not keep. The
-     * cost sentence is corrected in a dated amendment on that record rather than
-     * left standing beside this fix.
-     *
-     * `ROW_NUMBER()` and `COUNT(*) OVER ()` were proven portable by the
-     * 2026-09-15 probe recorded in `adr/README.md`. `LAG`/`LEAD` are this
-     * member's own new constructs, so they were EXECUTED rather than compiled,
-     * on the same five drivers, 2026-09-16 — which is that probe's own recorded
-     * lesson, since `Grammar::whereRowValues()` has no per-driver override and
-     * compile-time portability would have returned a false green. SQLite 3.45.2,
-     * PostgreSQL 17.11, MySQL 8.4.11, MariaDB 11.8.9 and SQL Server
-     * 16.0.4275.2, each returning position, total, previous and next from one
-     * statement, with the filtered-out key returning no row.
-     *
-     * THE ORDER MOVES INTO THE WINDOW RATHER THAN BEING RECOMPILED. Every clause
-     * `applyOrder()` produced is already a grammar-ready string or an
-     * `Expression` on the base query (Laravel converts an order subquery into an
-     * `Expression` plus bindings in the `order` group), so the window is composed
-     * from the query's own orders through the grammar's public `wrap()` and
-     * `getValue()`. No SQL is parsed, and nothing recompiles a clause the table
-     * already decided.
-     *
-     * FOUR SHAPES FALL BACK to the transfer, and each is a correctness limit
-     * rather than a preference: a declared row key (`recordKey()`, the ADR-0047
-     * pivot-duplicates regime, where the key is plucked from an aliased select
-     * this window does not reproduce), a UNION (whose orders live in
-     * `unionOrders` and apply to the union rather than to either branch), a
-     * DISTINCT (window functions run before `DISTINCT`, so the count would be of
-     * the wrong set), and an order this method cannot render. The fallback is
-     * the old path exactly, so it is slower and never wrong.
+     * The neighbour question in one statement bounded to one row, rather than transferring every
+     * matching key. ROW_NUMBER(), COUNT(*) OVER () and LAG/LEAD were executed on SQLite,
+     * PostgreSQL, MySQL, MariaDB and SQL Server. The window reuses the query's own order clauses
+     * through the grammar's wrap() and getValue(), so no SQL is parsed or recompiled. Four shapes
+     * fall back to the key transfer (slower, never wrong): a declared row key (its aliased select
+     * is not reproduced), a UNION (its orders apply to the union), a DISTINCT (windows run before
+     * it), and an order this cannot render.
      */
     private function neighbourWindow(Request $request): ?QueryBuilder
     {
@@ -215,16 +130,13 @@ trait HasRecordNavigation
         $inner->columns = $window['columns'];
         $inner->bindings['select'] = $window['bindings'];
 
-        // `fromSub()` is the same composition ADR-0034's summary footer uses
-        // (`HasSummaries.php:142-146`), for the same reason: a window cannot be
-        // filtered in the same select that computes it.
+        // A window cannot be filtered in the select that computes it, as the summary footer also
+        // finds.
         return $base->newQuery()->fromSub($inner, 'oriel_neighbours');
     }
 
     /**
-     * One row, or null when the key is not in the set at all — the drift case
-     * the whole design is anchored on, answered here by the row simply not
-     * being there.
+     * Null when the key is not in the set.
      *
      * @return array{previous: string|null, next: string|null, position: int, total: int}|null
      */
@@ -248,9 +160,7 @@ trait HasRecordNavigation
     }
 
     /**
-     * The query's own order clauses, narrowed to the shape the window composer
-     * reads. Laravel types `orders` loosely enough that level 9 will not hand it
-     * over unchecked, and a clause that is not an array cannot be a clause.
+     * Narrowed for level 9: Laravel types `orders` loosely.
      *
      * @return list<array<string, mixed>>
      */
@@ -275,21 +185,20 @@ trait HasRecordNavigation
         return $clauses;
     }
 
-    /** A window's integer answer. Drivers return these as int or as a numeric string. */
+    /** Drivers return an int or a numeric string. */
     private static function neighbourCount(mixed $value): int
     {
         return is_numeric($value) ? (int) $value : 0;
     }
 
-    /** A neighbour key as the reserved `_key` string, or null at either edge. */
+    /** Null at either edge. */
     private function neighbourKey(mixed $value): ?string
     {
         return is_scalar($value) ? (string) $value : null;
     }
 
     /**
-     * The in-memory answer, for a static source and for the four query shapes
-     * the window falls back from.
+     * For a static source and the window's four fallback shapes.
      *
      * @param  list<string>  $keys
      * @return array{previous: string|null, next: string|null, position: int, total: int}|null
@@ -311,19 +220,9 @@ trait HasRecordNavigation
     }
 
     /**
-     * The static source's ordered keys: the order the author handed them over,
-     * with no search and no filter applied.
-     *
-     * This mirrors `serializeRecords()` rather than `matchingKeys()`, and the
-     * two disagree on purpose. `serializeRecords()` never consults the request
-     * (ADR-0011 D2), so the rows a reader SAW on a records() table are the whole
-     * array in document order; navigation has to move through that same set or
-     * Next would skip rows visibly on screen. `matchingKeys()` applies its
-     * in-memory matchers because it resolves a selection, which is a different
-     * question. Render equals resolution, per source.
-     *
-     * A static source has no drift to speak of: the array is authored, not
-     * queried, so the set cannot change under the reader mid-visit.
+     * The static source's keys in authored order, with no search or filter, as serializeRecords()
+     * shows them (matchingKeys() filters, because it resolves a selection). An authored array
+     * cannot drift mid-visit.
      *
      * @return list<string>
      */
@@ -340,13 +239,7 @@ trait HasRecordNavigation
     }
 
     /**
-     * The order must decide every pair of rows, or a neighbour is undefined.
-     *
-     * The check is on the ROW key rather than the model key, because those come
-     * apart on a pivot table that allows duplicates (ADR-0047): two rows there
-     * share a model key, so an order reaching only the model key leaves them
-     * tying even though their pivot keys differ. `recordKey()` declares which
-     * column identifies a row, and that is the column an order has to reach.
+     * Checked on the row key: on a pivot table with duplicates two rows share a model key.
      *
      * @param  Builder<covariant Model>  $query
      */
@@ -369,9 +262,8 @@ trait HasRecordNavigation
     }
 
     /**
-     * A records() closure returns one page (ADR-0100 D3), so no call can see the
-     * whole ordered set a neighbour is drawn from; answering from the page alone
-     * would hand the last row on it no next record while one exists.
+     * A records() closure returns one page, so the last row on it would get no next record while
+     * one exists.
      */
     private function refuseNavigatingDataSource(): void
     {

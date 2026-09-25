@@ -9,15 +9,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * A ternary filter (ADR-0030 D3): true, false, or blank on a real column. The
- * URL vocabulary is `filter[name][value]=1`, `=0`, or absent, matching both
- * Filament's own select state and the field name it reads it under (ADR-0051
- * D1/D4a).
- * The default mapping is the boolean column (where(attribute, true/false));
- * nullable() swaps to whereNotNull/whereNull; queries() replaces the mapping
- * with three request-time closures. Extends the shared base directly rather
- * than SelectFilter (Filament's topology exists for form-field reuse Oriel
- * does not have).
+ * A ternary filter: true, false or blank on a real column. The URL vocabulary is
+ * `filter[name][value]=1`, `=0` or absent, matching v5's select state and field name. The default
+ * mapping is a boolean column (where(attribute, true/false)); nullable() swaps to whereNotNull and
+ * whereNull; queries() replaces the mapping with three request-time closures. It extends the base
+ * directly rather than SelectFilter, whose v5 topology exists for form-field reuse Oriel lacks.
  */
 final class TernaryFilter extends BaseFilter
 {
@@ -37,10 +33,7 @@ final class TernaryFilter extends BaseFilter
 
     private ?Closure $blankQuery = null;
 
-    /**
-     * The real column the mapping applies to. It defaults to the filter name,
-     * following Filament.
-     */
+    /** The real column the mapping applies to, defaulting to the filter name as in v5. */
     public function attribute(?string $attribute): self
     {
         $this->attribute = $attribute;
@@ -49,8 +42,8 @@ final class TernaryFilter extends BaseFilter
     }
 
     /**
-     * Swaps to the nullable-column mapping: true is whereNotNull, false is
-     * whereNull (the documented email_verified_at shape).
+     * Swaps to the nullable-column mapping: true is whereNotNull, false is whereNull (the
+     * email_verified_at shape).
      */
     public function nullable(bool $condition = true): self
     {
@@ -60,10 +53,9 @@ final class TernaryFilter extends BaseFilter
     }
 
     /**
-     * Replaces the column mapping wholesale with three request-time closures,
-     * each evaluated with the D1 injections (`query`, `data`/`state` carrying
-     * ['value' => ?bool]). The blank closure, when given, runs when the filter
-     * is unset, matching Filament's composed closure.
+     * Replaces the column mapping with three request-time closures, each injected with `query` and
+     * `data` or `state` carrying ['value' => ?bool]. The blank closure, when given, runs while the
+     * filter is unset, as v5's composed closure does.
      */
     public function queries(Closure $true, Closure $false, ?Closure $blank = null): self
     {
@@ -110,7 +102,7 @@ final class TernaryFilter extends BaseFilter
         return $this->falseLabel ?? $this->chrome('tables.boolean_false');
     }
 
-    /** v5's "{indicator}: {true or false label}" (`TernaryFilter.php:25-41`). */
+    /** v5's "{indicator}: {true or false label}". */
     protected function defaultIndicators(mixed $applied, array $state): array
     {
         return match ($applied) {
@@ -124,9 +116,8 @@ final class TernaryFilter extends BaseFilter
     {
         $value = $raw['value'] ?? null;
 
-        // '0' is a real value: compared strictly, never through empty() or
-        // truthiness, which would swallow it (the PHP falsy-'0' pitfall,
-        // ADR-0030 D2).
+        // '0' is a real value, compared strictly rather than through empty() or truthiness, which
+        // would swallow it.
         return $value === '1' || $value === '0' ? $value : null;
     }
 
@@ -224,10 +215,9 @@ final class TernaryFilter extends BaseFilter
 
     public function toArray(): array
     {
-        // The labels are node-owned translatable defaults (ADR-0014): the
-        // boolean keys are reused from the icon column, and the placeholder is
-        // the new ternary key. They resolve here, at serialization, so the
-        // renderer keeps English only as tolerance fallbacks.
+        // The labels are node-owned translatable defaults: the boolean keys are the icon column's,
+        // and the placeholder is the ternary key. They resolve here, so the renderer keeps English
+        // only as a fallback.
         $wire = [
             'name' => $this->name,
             'label' => $this->resolvedLabel(),

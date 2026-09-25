@@ -11,71 +11,31 @@ use Oriel\Oriel\Schema\Enums\IconSize;
 use Oriel\Oriel\Schema\Enums\Size;
 
 /**
- * One action on one global search result (ADR-0078).
+ * One action on one global search result. Not a node and not an `Action`: global search has no
+ * protocol footprint, so a result action is a plain descriptor serialized into the endpoint's JSON
+ * beside `title`, `url` and `details`.
  *
- * This is NOT a node and not an `Action`. Global search has no protocol
- * footprint at all (ADR-0052), so a result action is a plain descriptor
- * serialized into the endpoint's own JSON beside `title`, `url` and `details`,
- * exactly as those three already are.
+ * The keys are `Action`'s, so the renderer reads one vocabulary: `url` or `action`, `method`,
+ * `color`, `disabled`, `hiddenLabel`, `urlInNewTab` (the key `openUrlInNewTab()` writes). `method`
+ * and `color` are omitted at their defaults as on `Action`. `Action`'s machinery is not shared: a
+ * search popup has no modal host, form or envelope and closes when a result is chosen, so
+ * `requiresConfirmation()`, `schema()`, `prefill()` and `keepOpen()` would ship inert.
  *
- * The keys are `Action`'s, deliberately, so the renderer reads one vocabulary
- * rather than two: `url` XOR `action`, `method`, `color`, `disabled`,
- * `hiddenLabel`, `urlInNewTab`. Note the last one: `Action`'s authoring method
- * is `openUrlInNewTab()` but the key it writes is `urlInNewTab`, and matching
- * the KEY is what matters, since that is what the renderer reads.
- * `method` and `color` are omitted at their defaults for the same reason
- * `Action` omits them (`propUnless`), so a default lives in exactly one place. What is NOT shared is `Action`'s machinery.
- * A search popup has no modal host, no enclosing form and no envelope, and it
- * closes the moment a result is chosen, so `requiresConfirmation()`,
- * `schema()`, `prefill()` and `keepOpen()` have nowhere to happen. Reusing the
- * class would have shipped those members inert, which is the one thing this
- * project refuses on principle.
+ * v5 renders a result action through its link component, whose props map as follows. Ported:
+ * `href` (as `url`), `icon`, `iconPosition`, `iconSize`, `color`, `badge`, `badgeColor`,
+ * `badgeSize`, `size`, `weight`, `labelSrOnly` (as `hiddenLabel`), `target` (as
+ * `openUrlInNewTab`), `tooltip`, `disabled`. `size` and `badgeSize` are typed on
+ * `Schema\Enums\Size` and `iconSize` on `IconSize`, as in v5.
  *
- * ## What v5 offers, and what happens to each of it
+ * Refused, because the capability does not exist here: `form` and `formId` bind to a Livewire
+ * form, and there is none in a search popup; `type` matters only for a control that submits a
+ * form; `loadingIndicator` is Livewire's `wire:loading`; `iconAlias` resolves through Filament's
+ * alias registry, which Oriel's directly named registry has no layer for; `keyBindings` would put
+ * one global shortcut on an action shown once per visible result.
  *
- * v5 renders a result action through `Action::LINK_VIEW` into
- * `packages/support/resources/views/components/link.blade.php`, whose `@props`
- * array is 22 entries at v5.8.1 (it was 20 before `formId` and `tag` landed).
- * Fourteen port, six are refused and two are structurally absent. Each of the
- * eight is named here rather than left as an unstated omission, because the
- * parity row is graded on the difference.
- *
- * PORTED: `href` (as `url`), `icon`, `iconPosition`, `iconSize`, `color`,
- * `badge`, `badgeColor`, `badgeSize`, `size`, `weight`, `labelSrOnly` (as
- * `hiddenLabel`, Oriel's own name for it), `target` (as `openUrlInNewTab`,
- * likewise), `tooltip`, `disabled`.
- *
- * The three SIZE props were typed on `Schema\Enums\TextSize` when this class
- * shipped, and that was the wrong vocabulary: `TextSize` is v5's DISPLAY enum
- * and these are action props. Corrected 2026-09-10 (the tenth election's
- * verdict 1) onto `Schema\Enums\Size`, which is the five-case enum v5 itself
- * types `size` and `badgeSize` on, so those two now reach exact parity.
- * `iconSize` is v5's `IconSize` and reaches it exactly as of 2026-09-16;
- * see its setter for why the vocabulary was decided there.
- *
- * REFUSED, because the capability does not exist here to point at:
- * - `form` and `formId` bind the control to a Livewire form. There is no form
- *   in a search popup to bind to.
- * - `type` is an HTML button type and only means anything for a control that
- *   submits a form.
- * - `loadingIndicator` toggles Livewire's `wire:loading` treatment, which is a
- *   Livewire runtime affordance rather than a property of the link.
- * - `iconAlias` resolves through Filament's icon-alias registry, an
- *   indirection Oriel has no equivalent of: ADR-0024's registry is named
- *   directly and an alias layer would be a second way to say one thing.
- * - `keyBindings` would put a global shortcut on an action that exists N times
- *   at once, one per visible result, with nothing to disambiguate which. It is
- *   the one member here that is refused for being ambiguous rather than absent.
- *
- * STRUCTURALLY ABSENT, which is not the same as refused, because Oriel already
- * has the behaviour and does not need the switch:
- * - `spaMode` opts a link into Livewire's `wire:navigate`. Every navigation in
- *   an Inertia application is already a client-side visit, so there is no
- *   non-SPA mode to opt out of.
- * - `tag` chooses between `<a>` and `<button>`. Oriel DERIVES that: an action
- *   that navigates is an anchor, an action that mutates is a button, and the
- *   two are already mutually exclusive, so authoring it would let an author
- *   contradict their own `url`/`action` choice.
+ * Structurally absent, because Oriel already has the behaviour: `spaMode` opts into
+ * `wire:navigate`, and every Inertia navigation is already a client-side visit; `tag` chooses
+ * `<a>` or `<button>`, which Oriel derives from `url` or `action`.
  */
 final class GlobalSearchResultAction
 {
@@ -113,19 +73,15 @@ final class GlobalSearchResultAction
 
     private function __construct(private readonly string $label) {}
 
-    /**
-     * The label comes first and is the visible text, following `Action::make()`
-     * and every other display-content constructor in the package.
-     */
+    /** The label comes first and is the visible text, as in `Action::make()`. */
     public static function make(string $label): self
     {
         return new self($label);
     }
 
     /**
-     * Navigation: the action is an anchor performing a GET. Mutually exclusive
-     * with action(), which is the same guard `Action` carries, for the same
-     * reason: a control cannot both go somewhere and change something.
+     * Navigation: the action is an anchor performing a GET. Mutually exclusive with action(), as
+     * on `Action`: a control cannot both go somewhere and change something.
      */
     public function url(string $url): self
     {
@@ -137,9 +93,8 @@ final class GlobalSearchResultAction
     }
 
     /**
-     * Mutation: the action is a button that submits to this endpoint. The
-     * endpoint is the application's own, on a route the application registered,
-     * exactly as the search endpoint itself is (ADR-0052 D3).
+     * Mutation: the action is a button submitting to this endpoint, a route the application
+     * registered, as the search endpoint itself is.
      */
     public function action(string $url): self
     {
@@ -172,19 +127,7 @@ final class GlobalSearchResultAction
         return $this;
     }
 
-    /**
-     * v5 types this on the SIX-case `IconSize` rather than on `Size`, and as of
-     * 2026-09-16 so does Oriel, which closes the last narrowing this surface
-     * carried.
-     *
-     * The tenth election filed the third vocabulary "because it wants its own
-     * decision about which surfaces carry it", and the gap read held that
-     * decision open on the reading that this was the only surface waiting for
-     * it. That reading was incomplete: `IconColumn` and `IconEntry` were typed
-     * on a bare `?string`, v5 types both on `IconSize`, and a member that had to
-     * type those two could not leave the vocabulary undecided. So the decision
-     * was taken at the 2026-09-16 checkpoint and this setter moved with it.
-     */
+    /** Typed on the six-case `IconSize`, as in v5. */
     public function iconSize(IconSize|string $size): self
     {
         $this->iconSize = $size instanceof IconSize ? $size : IconSize::from($size);
@@ -214,10 +157,8 @@ final class GlobalSearchResultAction
     }
 
     /**
-     * v5 resolves an unset badge size to `Size::ExtraSmall` inside
-     * `generateButtonHtml()` rather than typing it on a property, so the
-     * vocabulary matches exactly and the DEFAULT lives on the renderer here,
-     * per the minimisation note on toArray().
+     * v5 resolves an unset badge size to `Size::ExtraSmall` inside `generateButtonHtml()` rather
+     * than on a property, so the default lives on the renderer here (see toArray()).
      */
     public function badgeSize(Size|string $size): self
     {
@@ -255,9 +196,8 @@ final class GlobalSearchResultAction
     }
 
     /**
-     * v5's `labelSrOnly`, under the name Oriel already uses for it everywhere
-     * else (`HasLabel::hiddenLabel()`). An icon-only action still has to say
-     * what it does, so the label is never dropped, only hidden visually.
+     * v5's `labelSrOnly`, under Oriel's name for it (`HasLabel::hiddenLabel()`). An icon-only
+     * action must still say what it does, so the label is hidden visually, never dropped.
      */
     public function hiddenLabel(bool $condition = true): self
     {
@@ -275,11 +215,9 @@ final class GlobalSearchResultAction
     }
 
     /**
-     * Canonical minimisation (ADR-0002) applies here even though this is not a
-     * node: an absent member is an absent key, never a null. The renderer's
-     * defaults are therefore the ONLY place a default lives, so the two cannot
-     * disagree, and a result carrying three plain actions stays small on a wire
-     * that repeats it once per row.
+     * Canonical minimisation, though this is not a node: an absent member is an absent key, never
+     * a null. The renderer's defaults are the only place a default lives, and a result with three
+     * plain actions stays small on a wire that repeats it per row.
      *
      * @return array<string, mixed>
      */

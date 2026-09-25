@@ -9,10 +9,9 @@ use Oriel\Oriel\Schema\Components\Form;
 use ReflectionMethod;
 
 /**
- * The request-side half of validation composition (ADR-0073), for a
- * `FormRequest`: name the form, and the rules, attributes and messages its fields
- * declare are composed UNDER the request's own, so the request stays the single
- * validation authority (ADR-0005) and wins wherever the two disagree.
+ * The request side of validation composition, for a `FormRequest`: name the form, and the rules,
+ * attributes and messages its fields declare are composed under the request's own, so the request
+ * stays the validation authority and wins wherever the two disagree.
  *
  *     class AccountRequest extends FormRequest
  *     {
@@ -29,35 +28,23 @@ use ReflectionMethod;
  *         }
  *     }
  *
- * THE MERGE IS A PLAIN REPLACE, BY KEY (`array_replace`, which keeps a numeric
- * field name where a spread would renumber it). A key the request returns from
- * ownRules() REPLACES the derived entry for that key, including a derived
- * `exclude`, so the request can always say the last word and the last word is
- * visible in its own code. There is no merge logic to learn and nothing to
- * configure. The same holds for ownAttributes() and ownMessages().
+ * The merge is a plain replace by key (`array_replace`, which keeps a numeric field name a spread
+ * would renumber): a key from ownRules() replaces the derived entry, a derived `exclude` included.
+ * The same holds for ownAttributes() and ownMessages().
  *
- * COMPOSITION WIDENS validated(). Before it, a key absent from rules() was absent
- * from validated(); the derived map carries an entry for EVERY named field in the
- * schema, so a request that adopts this trait and mass-assigns validated() starts
- * writing every schema field. The two levers that narrow it back are the field's
- * own dehydrated(false) and an ownRules() entry of ['exclude'].
+ * Composition widens validated(): the derived map has an entry for every named field, so
+ * mass-assigning validated() writes every schema field. Narrow it with the field's
+ * dehydrated(false) or an ownRules() entry of ['exclude'].
  *
- * A request using this trait must not declare rules(), attributes() or
- * messages() itself: a class method overrides a trait's, so doing so would bypass
- * composition silently. Extend the three own*() hooks instead.
- *
- * The form is built once per request and consumed: the posted body is pushed
- * into it as state so every condition and rule resolver reads what the reader
- * submitted. Do not reuse the instance to render.
+ * Do not declare rules(), attributes() or messages() on the request: a class method overrides a
+ * trait's and would bypass composition. The form is built once per request with the posted body as
+ * its state, so do not reuse it to render.
  */
 trait ComposesSchemaValidation
 {
     private ?Form $composedSchema = null;
 
-    /**
-     * The form whose schema supplies the rules. Build it exactly as the page or
-     * resource builds it; the action URL is irrelevant here.
-     */
+    /** Build it as the page or resource builds it; its action URL is irrelevant here. */
     abstract protected function schema(): Form;
 
     /**
@@ -112,12 +99,9 @@ trait ComposesSchemaValidation
 
     private function composedSchema(): Form
     {
-        // A request that declares rules() itself never reaches the composed rules
-        // (PHP resolves a class method over a trait's), while attributes() and
-        // messages() still compose, so the failure would look partial and pass a
-        // casual read. Caught here, on the first composed call, and named. The
-        // test is the method's FILE: a trait method reports the using class as its
-        // declaring class, so only the file tells a class's own rules() apart.
+        // A class's own rules() hides the composed one while attributes() and messages() still
+        // compose, a partial failure that passes a casual read. A trait method reports the using
+        // class as its declaring class, so the file is what tells them apart.
         if (new ReflectionMethod($this, 'rules')->getFileName() !== __FILE__) {
             throw new LogicException(sprintf('%s declares its own rules(), which bypasses the composed schema rules silently. Put the request\'s own rules in ownRules() instead.', static::class));
         }

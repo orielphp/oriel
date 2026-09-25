@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components\Fields\Slider\Enums;
 
-/**
- * How a slider's track and handles respond to the pointer, v5's
- * `Filament\Forms\Components\Slider\Enums\Behavior` case for case (ADR-0105).
- * The values are noUiSlider's own `behaviour` keywords.
- */
+/** v5's Behavior cases; the values are noUiSlider's `behaviour` keywords. */
 enum Behavior: string
 {
     case Tap = 'tap';

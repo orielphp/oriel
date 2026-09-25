@@ -14,45 +14,16 @@ use Oriel\Oriel\Schema\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 
 /**
- * A type selector plus a key selector for a polymorphic relation (ADR-0092),
- * following Filament's name.
+ * A type select plus a key select for a polymorphic relation. Like v5's, it is a fieldset wrapping
+ * two ordinary Selects, so it adds no node type. The key select's `options(fn (Get $get))`
+ * re-resolves on the server whenever the type changes, through the reactive round trip. The
+ * columns follow Laravel's naming convention (`assignable_type`, `assignable_id`) rather than
+ * reading a live relation as v5 does, so the field works outside resource pages; columnNames()
+ * overrides them.
  *
- * IT ADDS NO NODE TYPE, which is the whole of why it is S rather than M. v5's
- * `MorphToSelect` is a FIELDSET wrapping two ordinary Selects — its `$view` is
- * `filament-schemas::components.fieldset` (`forms/src/Components/MorphToSelect.php:32`
- * at v5.8.4) and its schema closure returns `[$typeSelect, $keySelect]`
- * (`:164`). Oriel ships both node types already, so this serializes to a
- * `fieldset` with two `select` children and the renderer is not touched at all.
- * `Country` is the precedent for a builder that emits an existing node type;
- * this is the second, one level up.
- *
- * THE RE-SCOPING IS FREE, and that is measured rather than assumed. When the
- * type changes, the key select's options have to change with it. ADR-0048's
- * round trip already does exactly that: every prop CLOSURE is evaluated against
- * the reactive state bag at serialization, and a form opts itself into
- * reactivity when it sees a closure declaring `$get`. So `options(fn (Get $get))`
- * on the key select re-resolves on the server every time the type select moves,
- * with no client-side sibling dependency to build and none built.
- *
- * THE COLUMNS COME FROM LARAVEL'S OWN CONVENTION, and that is a deliberate
- * divergence from v5 with a stated ground. v5 reads them off a live relation
- * (`$relationship->getMorphType()`, `:76`), which needs a model instance it has
- * and Oriel does not on an ordinary page form; requiring `Form::model()` would
- * have scoped this field to resource pages. `morphTo('assignable')` names its
- * columns `assignable_type` and `assignable_id` by Eloquent's own default, so
- * the convention is the framework's rather than this record's, and the two
- * overrides below cover an application that renamed them.
- *
- * REFUSED for this slice, each on a stated ground: `preload()` (Oriel's Select
- * throws without `relationship()`, and this slice embeds its options rather
- * than fetching them, so the flag would throw from inside a guard about
- * relationships), `native()` (Oriel derives native-versus-combobox on the
- * client from `multiple`/`searchable`/`optionsUrl` rather than from a flag),
- * `allowHtml()` (the standing markup-line refusal), and `searchingMessage()`
- * (no Oriel equivalent; `loadingMessage()` is a different message v5 also has
- * separately). The async-search widening is a FILED follow-on rather than a
- * refusal. `typeSelectToggleButtons()` SHIPPED at ADR-0094, once ADR-0091 had
- * put the field it needs on the board.
+ * Refused: `preload()` (the options are embedded), `native()` (the renderer derives its
+ * presentation), `allowHtml()` (markup is never passed through) and `searchingMessage()` (no Oriel
+ * equivalent). Async search for the key select is not built.
  */
 final class MorphToSelect extends Component
 {
@@ -88,8 +59,7 @@ final class MorphToSelect extends Component
     }
 
     /**
-     * The candidate types, following v5's name. Author-supplied in both
-     * frameworks, because a `MorphTo` has no list Eloquent could be asked for.
+     * Author-supplied, as in v5: a MorphTo has no list Eloquent could provide.
      *
      * @param  list<Type>  $types
      */
@@ -110,10 +80,7 @@ final class MorphToSelect extends Component
         return $this->rebuild();
     }
 
-    /**
-     * Overrides the derived column names, for an application whose `morphTo()`
-     * does not follow Eloquent's default naming.
-     */
+    /** For a morphTo() that does not follow Eloquent's default naming. */
     public function columnNames(string $typeColumn, string $keyColumn): static
     {
         if ($typeColumn === '' || $keyColumn === '') {
@@ -133,7 +100,7 @@ final class MorphToSelect extends Component
         return $this;
     }
 
-    /** Client-side filtering on both selectors, which is what the embedded options support. */
+    /** Client-side filtering on both selects, over the embedded options. */
     public function searchable(bool|Closure $condition = true): static
     {
         $this->searchable = $condition;
@@ -142,11 +109,8 @@ final class MorphToSelect extends Component
     }
 
     /**
-     * Draws the TYPE half as a segmented control instead of a select, following
-     * v5's name and v5's flag (`forms/src/Components/MorphToSelect.php:197-202`
-     * at v5.8.4, read by the ternary at `:85`). The key half is untouched: v5
-     * swaps only the type selector, because the candidate records behind a type
-     * are unbounded where the types themselves are a short author-written list.
+     * v5's flag: draws the type half as a segmented control. The key half stays a select, since a
+     * type's records are unbounded.
      */
     public function typeSelectToggleButtons(bool|Closure $condition = true): static
     {
@@ -178,15 +142,9 @@ final class MorphToSelect extends Component
     }
 
     /**
-     * The two children are materialised as soon as there is enough to build
-     * them, which is EARLIER than it looks like it needs to be and for a reason
-     * worth stating: `Form::reactive()` pushes the reactive context down the
-     * tree by WALKING it (`Component::applyReactiveContext()`), so a child that
-     * does not exist until serialization never receives one, and the first
-     * `$get` inside it throws the reactive-form error while sitting inside a
-     * perfectly reactive form. Everything the author can still change after
-     * this point reaches the children as a Closure over `$this` rather than as
-     * a captured value.
+     * Built as soon as possible: Form::reactive() pushes its context down by walking the tree, so
+     * a child created at serialization would miss it and the first `$get` inside would throw.
+     * Later author changes reach the children through closures over `$this`.
      */
     private function rebuild(): static
     {
@@ -235,11 +193,8 @@ final class MorphToSelect extends Component
                 ->label(fn (): string => $this->ownLabel())
                 ->hiddenLabel()
                 ->options(array_map(static fn (Type $type): string => $type->resolvedLabel(), $byAlias))
-                // v5 inlines this one too (`MorphToSelect.php:94`), which is what
-                // makes a short type list read as a row of choices rather than a
-                // stacked list. searchable() is deliberately NOT forwarded: a
-                // segmented control has no search affordance in either framework,
-                // and the flag still reaches the key select below.
+                // Inlined as in v5. searchable() is not forwarded: a segmented control has no
+                // search.
                 ->inline()
                 ->required(fn (): bool => $this->evaluate($this->required) === true)
                 ->live()
@@ -248,21 +203,15 @@ final class MorphToSelect extends Component
                 })
             : Select::make($typeColumn)
                 ->label(fn (): string => $this->ownLabel())
-                // Both child labels are hidden rather than dropped, which is v5's
-                // own treatment (`MorphToSelect.php:88,102,117`). The fieldset's
-                // legend already names the pair, so a visible child label repeats
-                // it — the first visual pass read "Assigned to" twice, once as the
-                // legend and once under it. Hidden keeps each word on the wire as
-                // its control's accessible name, which is the half that matters to
-                // a reader who cannot see the legend's grouping.
+                // Hidden rather than dropped, as in v5: the legend names the pair visually, and
+                // each hidden label stays its control's accessible name.
                 ->hiddenLabel()
                 ->options(array_map(static fn (Type $type): string => $type->resolvedLabel(), $byAlias))
                 ->required(fn (): bool => $this->evaluate($this->required) === true)
                 ->searchable(fn (): bool => $this->evaluate($this->searchable) === true)
                 ->live()
-            // v5 does the same at MorphToSelect.php:111. Changing the type
-            // leaves the old key pointing at a record of the wrong class, so it
-            // is cleared rather than left to fail validation later.
+            // As in v5: a changed type leaves the old key pointing at the wrong class, so it is
+            // cleared.
                 ->afterStateUpdated(function (Set $set) use ($keyColumn): void {
                     $set($keyColumn, null);
                 });
@@ -273,15 +222,9 @@ final class MorphToSelect extends Component
             ->options(fn (Get $get): array|Closure => ($byAlias[$chosen($get($typeColumn))] ?? null)?->resolvedOptions() ?? [])
             ->required(fn (Get $get): bool => $this->evaluate($this->required) === true && ($byAlias[$chosen($get($typeColumn))] ?? null) !== null)
             ->searchable(fn (): bool => $this->evaluate($this->searchable) === true)
-            // DISABLED RATHER THAN HIDDEN, and the divergence is forced rather
-            // than chosen. v5 hides this select until a type is chosen and then
-            // has to add `dehydratedWhenHidden()` (`:124-125`) to keep the
-            // column in the payload anyway. Oriel has no such pairing: ADR-0048
-            // made a hidden field ABSENT from the tree, and an absent field is
-            // filtered out of the submitted body, so hiding it would let an
-            // edit form clear the type while the stale foreign key survived in
-            // the database. A disabled control posts its key and says plainly
-            // that it is waiting on the one above it.
+            // Disabled rather than hidden (v5 hides it and adds dehydratedWhenHidden()): a hidden
+            // field is absent from the submitted body, so an edit could clear the type while
+            // leaving a stale foreign key.
             ->disabled(fn (Get $get): bool => ($byAlias[$chosen($get($typeColumn))] ?? null) === null);
 
         return [$typeSelect, $keySelect];

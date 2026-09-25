@@ -8,12 +8,9 @@ use Closure;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * The base filter (ADR-0030 D1): a checkbox (or switch, under toggle()) whose
- * application is an arbitrary query closure. The closure is a request-time
- * closure, the third closure category: it runs inside the table's resolution
- * path every time the application reconstructs the table for a request, at
- * render and at bulk resolution alike, and it never serializes. On the URL only
- * the literal `filter[name]=1` activates it.
+ * The base filter: a checkbox (or a switch under toggle()) whose application is an arbitrary query
+ * closure. The closure runs at request time inside the table's resolution path, at render and at
+ * bulk resolution alike, and never serializes. On the URL only `filter[name]=1` activates it.
  */
 final class Filter extends BaseFilter
 {
@@ -22,10 +19,9 @@ final class Filter extends BaseFilter
     private bool $toggle = false;
 
     /**
-     * The query closure, required (Table::filters() rejects a base filter
-     * without one). Evaluated with the Filament v5 injection names: `query`
-     * (the Builder), `data` and `state` (the same array, `['isActive' => true]`),
-     * and only when the filter is active.
+     * The query closure, required (Table::filters() rejects a base filter without one). Evaluated
+     * with v5's injection names, `query` (the Builder), `data` and `state` (the same array,
+     * `['isActive' => true]`), and only while the filter is active.
      */
     public function query(Closure $callback): self
     {
@@ -34,10 +30,7 @@ final class Filter extends BaseFilter
         return $this;
     }
 
-    /**
-     * Renders the control as a switch instead of a checkbox (Filament's
-     * toggle()). Presentation only.
-     */
+    /** Renders the control as a switch instead of a checkbox, v5's toggle(). Presentation only. */
     public function toggle(bool $condition = true): self
     {
         $this->toggle = $condition;
@@ -71,12 +64,9 @@ final class Filter extends BaseFilter
     }
 
     /**
-     * A schema filter's application runs whenever the filter is declared, with
-     * whatever field state survived the whitelist, which is v5's reading:
-     * `apply()` gates on `$data['isActive'] ?? true` and a custom schema supplies
-     * no `isActive`, so the closure runs and guards its own blanks
-     * (`packages/tables/src/Filters/Concerns/InteractsWithTableQuery.php:19-40`,
-     * v5.7.5). That is strictly more expressive than gating it, and it is what
+     * A schema filter's application runs whenever the filter is declared, with whatever field
+     * state survived the whitelist, as in v5: `apply()` gates on `$data['isActive'] ?? true` and a
+     * custom schema supplies no `isActive`, so the closure runs and guards its own blanks. That
      * makes "when from is blank, use a default range" writable.
      */
     public function appliesWhenAbsent(): bool
@@ -126,8 +116,8 @@ final class Filter extends BaseFilter
     }
 
     /**
-     * v5's: the label alone while active, and nothing for a filter carrying its
-     * own schema, which v5 leaves to `indicateUsing()` (`Filter.php:17-29`).
+     * v5's: the label alone while active, and nothing for a filter carrying its own schema, which
+     * v5 leaves to `indicateUsing()`.
      */
     protected function defaultIndicators(mixed $applied, array $state): array
     {
@@ -157,9 +147,8 @@ final class Filter extends BaseFilter
             $wire['toggle'] = true;
         }
 
-        // A schema replaces the built-in control, so the type discriminator stays
-        // `base` and the client branches on the schema's presence: the filter is
-        // still a base filter whose application is a closure (ADR-0051 D1).
+        // A schema replaces the built-in control, so the type stays `base` and the client branches
+        // on the schema's presence.
         if ($this->hasSchema()) {
             $wire['schema'] = $this->schemaNodes();
         }

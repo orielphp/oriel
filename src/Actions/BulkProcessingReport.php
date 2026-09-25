@@ -9,31 +9,11 @@ use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 
 /**
- * The arithmetic behind a bulk action's outcome (ADR-0080 D3): how many of the
- * selected records the handler actually processed, and what to tell the reader
- * when that is fewer than all of them.
- *
- * THIS IS THE PORT OF `reportBulkProcessingFailure()`, AND IT IS ALSO WHY THE
- * `Automatic success/failure notification` ROW REOPENS. ADR-0072 recorded that
- * the two are one v5 mechanism seen from two sides and must be weighed together
- * or not at all, so they are taken together here. v5's version lives inside its
- * own action pipeline: `reportBulkProcessingFailure()` decrements a count
- * (`InteractsWithSelectedRecords.php:139` at v5.8.1, called from eight sites
- * across the delete, force-delete, restore, detach and dissociate bulk
- * actions), and `Action::getStatus()` reads that count back to choose between
- * the success and failure notification.
- *
- * ORIEL CANNOT PUT IT THERE, and that has not changed: the bulk pipeline is the
- * application's route, which is the standing reason the automatic notification
- * was rejected. What HAS changed is the honesty of leaving the arithmetic
- * unshipped. `docs/06-actions.md` already taught it in prose — "the one line you
- * write in its place should count both sides if you want the same honesty" —
- * and prose is not a capability. So the counting and the status derivation ship
- * as a value the handler holds, and the handler still decides when to send.
- * That is the row's honest position: Oriel supplies the arithmetic and the
- * notification, the application invokes them.
- *
- * A handler reads:
+ * The arithmetic behind a bulk action's outcome: how many selected records the handler processed,
+ * and what to tell the reader when that is fewer than all of them. v5 keeps this inside its own
+ * action pipeline (`reportBulkProcessingFailure()` decrements a count `Action::getStatus()` reads
+ * back); here the bulk pipeline is the application's route, so the count ships as a value the
+ * handler holds, and the handler decides when to send.
  *
  *     $report = BulkProcessingReport::for(count($keys));
  *
@@ -45,17 +25,9 @@ use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
  *
  *     $report->notify();
  *
- * `notify()` is the whole point: a partial outcome announces itself as a
- * partial outcome rather than as success, which is the defect v5's own count
- * exists to prevent and which a hand-rolled `->success()` reintroduces every
- * time. An application wanting its own words reads `status()` and builds its
- * own `Notification`.
- *
- * IMMUTABLE IN SPIRIT BUT COUNTED IN PLACE. `reportFailure()` mutates rather
- * than returning a new report, and that is deliberate against the usual
- * preference: it is called from inside a loop, once per failed record, and a
- * returning form would make forgetting to reassign a silent undercount — the
- * exact failure mode the class exists to prevent.
+ * reportFailure() counts in place rather than returning a new report: it runs once per failed
+ * record inside a loop, where a returning form would turn a forgotten reassignment into a silent
+ * undercount.
  */
 final class BulkProcessingReport
 {
@@ -76,10 +48,7 @@ final class BulkProcessingReport
         return new self($total);
     }
 
-    /**
-     * One record the handler could not process (v5's
-     * `reportBulkProcessingFailure()`, same name and same per-record grain).
-     */
+    /** One record the handler could not process, v5's `reportBulkProcessingFailure()`. */
     public function reportFailure(int $records = 1): self
     {
         if ($records < 1) {
@@ -115,13 +84,8 @@ final class BulkProcessingReport
     }
 
     /**
-     * v5's `Action::getStatus()` reading, ported: success only when every
-     * selected record was processed.
-     *
-     * An EMPTY selection is Success rather than Failure, which matches v5's
-     * arithmetic (`successfulSelectedRecordsCount === totalSelectedRecordsCount`
-     * holds at nought equals nought) and is the right reading anyway: nothing
-     * was asked for and nothing failed.
+     * v5's `Action::getStatus()`: success only when every selected record was processed. An empty
+     * selection is Success, as v5's nought-equals-nought arithmetic gives.
      */
     public function status(): BulkProcessingStatus
     {
@@ -133,11 +97,8 @@ final class BulkProcessingReport
     }
 
     /**
-     * Sends the notification the status calls for, with the counts in it.
-     *
-     * The titles are node-owned chrome (ADR-0014) so they arrive in the
-     * reader's locale, and each carries `:count` and `:total` because a partial
-     * outcome that does not say how partial is barely better than a bare
+     * Sends the notification the status calls for. Each title carries `:count` and `:total`,
+     * because a partial outcome that does not say how partial is barely better than a bare
      * success. Pass a title to override any of the three.
      */
     public function notify(?string $success = null, ?string $partial = null, ?string $failure = null): void

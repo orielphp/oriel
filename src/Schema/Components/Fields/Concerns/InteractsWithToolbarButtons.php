@@ -8,26 +8,9 @@ use Closure;
 use InvalidArgumentException;
 
 /**
- * The toolbar surface both editor fields share (ADR-0057), under Filament's own
- * name for it.
- *
- * WHY IT IS A TRAIT NOW. ADR-0056 wrote this machinery into MarkdownEditor because
- * there was one editor. v5 has had it factored out the whole time
- * (`Filament\Forms\Components\Concerns\InteractsWithToolbarButtons`, used by both
- * `MarkdownEditor` and `RichEditor`, verified at v5.7.6), and the parity row for
- * RichEditor named that sharing as the shape to follow. Adding a second editor is
- * what made the duplication real, so the extraction happened here rather than
- * being deferred into a second copy of five methods and three guards.
- *
- * WHAT THE USING CLASS OWNS: its vocabulary, its default groups, and the noun its
- * error messages use. Everything about applying modifications in v5's order, and
- * refusing a name outside the vocabulary, lives here.
- *
- * The refusals are Oriel's rather than v5's. v5 logs a console error and silently
- * drops an unknown button, which leaves the reader with a quietly missing control;
- * the project doctrine says to fix that rather than mirror it. The ordering
- * refusal (a modification against a Closure-valued toolbar) IS v5's, message and
- * all, because that one is a genuine authoring error rather than an inert control.
+ * The toolbar surface both editors share, v5's InteractsWithToolbarButtons. The using class
+ * supplies its vocabulary, default groups and error noun. An unknown button is refused, where v5
+ * logs and drops it; a modification against a closure toolbar is refused as in v5.
  */
 trait InteractsWithToolbarButtons
 {
@@ -43,9 +26,7 @@ trait InteractsWithToolbarButtons
     private array $enabledToolbarButtons = [];
 
     /**
-     * The toolbar, as v5's grouped list of lists: the grouping is what draws the
-     * separators, so it is structure rather than presentation and it travels.
-     * Filament's own name and its `array|Closure|null` signature.
+     * v5's grouped list of lists: the grouping draws the separators, so it travels.
      *
      * @param  list<list<string>>|Closure|null  $buttons
      */
@@ -62,7 +43,6 @@ trait InteractsWithToolbarButtons
         return $this;
     }
 
-    /** Filament's name. Leaves the editing surface with no toolbar at all. */
     public function disableAllToolbarButtons(bool $condition = true): static
     {
         $this->disableAllToolbarButtons = $condition;
@@ -71,7 +51,7 @@ trait InteractsWithToolbarButtons
     }
 
     /**
-     * Filament's name: removes buttons from whatever the current set is.
+     * Removes buttons from the current set.
      *
      * @param  list<string>  $buttons
      */
@@ -86,8 +66,7 @@ trait InteractsWithToolbarButtons
     }
 
     /**
-     * Filament's name: puts buttons back that a `disableToolbarButtons()` or a
-     * `disableAllToolbarButtons()` had removed.
+     * Restores buttons a disable call removed.
      *
      * @param  list<string>  $buttons
      */
@@ -101,7 +80,6 @@ trait InteractsWithToolbarButtons
         return $this;
     }
 
-    /** Whether the resolved toolbar carries a given button. Filament's name. */
     public function hasToolbarButton(string $button): bool
     {
         foreach ($this->resolveToolbarButtons() as $group) {
@@ -114,9 +92,8 @@ trait InteractsWithToolbarButtons
     }
 
     /**
-     * The toolbar after every modification, in v5's order: the declared (or
-     * default) set, then disableAll, then the removals, then the restorations.
-     * Emptied groups collapse so a separator never draws around nothing.
+     * v5's order: the declared or default set, then disableAll, removals, restorations. Emptied
+     * groups collapse so no separator draws around nothing.
      *
      * @return list<list<string>>
      */
@@ -141,8 +118,7 @@ trait InteractsWithToolbarButtons
             }
         }
 
-        // Restorations land in a group of their own, because a button that was
-        // removed has no group left to go back to.
+        // Restorations get their own group: a removed button has no group left.
         $present = array_merge(...($resolved === [] ? [[]] : $resolved));
 
         $restored = array_values(array_filter(
@@ -158,9 +134,7 @@ trait InteractsWithToolbarButtons
     }
 
     /**
-     * One accessible name per button that this field's toolbar actually carries.
-     * Scoped to the resolved set rather than to the whole vocabulary, so an editor
-     * with three buttons ships three names instead of the full list.
+     * Names only for the buttons this toolbar carries, not the whole vocabulary.
      *
      * @return array<string, string>
      */
@@ -178,8 +152,7 @@ trait InteractsWithToolbarButtons
     }
 
     /**
-     * A closure-returned toolbar has not been through the construction guard, so
-     * it is validated here on the way out rather than trusted.
+     * A closure toolbar skipped the construction guard, so it is validated here.
      *
      * @param  array<array-key, mixed>  $groups
      * @return list<list<string>>

@@ -9,39 +9,23 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Concerns\HasAffixes;
 
 /**
- * A colour field (ADR-0049). It renders a text input plus a swatch trigger
- * that opens a picker panel; the wire value is a colour string in whichever
- * format() is selected.
- *
- * v5's `ColorPicker` exposes exactly `format(string)`, `hex()`, `hsl()`,
- * `rgb()`, and `rgba()` (re-verified against v5.7.5 source): there is no
- * `hsla()`, so none is added here.
+ * A text input plus a swatch trigger opening a picker; the value is a colour string in the
+ * declared format(). v5 has no `hsla()`, so none is added.
  */
 final class ColorPicker extends Field
 {
     use HasAffixes;
 
-    /** The colour formats the field understands. */
     private const array FORMATS = ['hex', 'hsl', 'rgb', 'rgba'];
 
-    /**
-     * The colour string format the field reads and writes. Omitted at its
-     * "hex" default per ADR-0002 canonical form.
-     */
-    /**
-     * The initial colour, a string in whichever format() the field declares.
-     * Present for the same reason every other leaf has one (ADR-0027): a form
-     * built by hand rather than filled from a record still needs to seed it.
-     */
+    /** Omitted at its "hex" default. */
+    /** A string in the declared format(). */
     public function default(string|Closure $default): static
     {
         return $this->propUnlessResolved('default', $default, '');
     }
 
-    /**
-     * ADR-0029 fill: a colour is already a string in its own format, so it
-     * passes through untouched.
-     */
+    /** Fill: a colour string passes through. */
     protected function fillDefault(mixed $value): void
     {
         if (is_string($value)) {
@@ -62,25 +46,21 @@ final class ColorPicker extends Field
         return $this->propUnless('format', $format, 'hex');
     }
 
-    /** Sugar for format('hex'). */
     public function hex(): static
     {
         return $this->format('hex');
     }
 
-    /** Sugar for format('hsl'). */
     public function hsl(): static
     {
         return $this->format('hsl');
     }
 
-    /** Sugar for format('rgb'). */
     public function rgb(): static
     {
         return $this->format('rgb');
     }
 
-    /** Sugar for format('rgba'). */
     public function rgba(): static
     {
         return $this->format('rgba');

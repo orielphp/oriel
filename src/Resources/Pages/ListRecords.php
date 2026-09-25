@@ -11,16 +11,13 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 
 /**
- * ADR-0029 R5: the resource list page. The resource's table() is served
- * as-is, with the auto record URL applied around it: rows link to the view or
- * edit page when the author never called recordUrl() (the v5 framework
- * behavior). The auto record URL applies to the Eloquent query() path; a
- * table built on the array records() path sets its own.
+ * The resource list page. The resource's table() is served as-is, with the auto record URL applied
+ * around it: rows link to the view or edit page when the author never called recordUrl(), as v5
+ * does. The auto URL applies to the Eloquent query() path; a table on the array records() path
+ * sets its own.
  *
- * The "New {label}" Create action is the page's default header action beside
- * the heading (ADR-0100 D1, BREAKING against R5's table toolbar), which is
- * where v5's generated list page puts it. Overriding getHeaderActions()
- * replaces it; the table's own toolbarActions() no longer touch it.
+ * The "New {label}" Create action is the page's default header action beside the heading, where
+ * v5's generated list page puts it. Overriding getHeaderActions() replaces it.
  */
 class ListRecords extends Page
 {
@@ -36,23 +33,14 @@ class ListRecords extends Page
 
         $table = $resource::getTable();
 
-        // VIEW BEFORE EDIT (ADR-0036 E4, BREAKING against ADR-0029 R5).
-        // Filament v5's ListRecords iterates the literal list ['view', 'edit']
-        // and returns the first that resolves, so view wins where both exist.
-        // R5 shipped edit-only and said so explicitly: "the v5 framework
-        // behavior with View removed from its precedence". Restoring View
-        // restores the precedence.
+        // View before edit, as v5's ListRecords iterates ['view', 'edit'] and takes the first that
+        // resolves. Only for a page the resource declares: without one there is nothing to link,
+        // and the closure would throw per row at serialization. An explicit recordUrl() always
+        // wins over this default.
         //
-        // Only for a page the resource actually declares (ADR-0029 amendment):
-        // without one there is nothing to auto-link, and the closure would
-        // throw per row at serialization for a table with no explicit
-        // recordUrl. An author who wants the old destination writes
-        // recordUrl() explicitly, which has always won over this default.
-        //
-        // v5 also consults canView()/canEdit() here. Oriel has no policy layer
-        // of its own and reaches authorization through ordinary Laravel
-        // middleware and policies, so this precedence is page-registration
-        // based only. Recorded in ADR-0036 as a known narrowing.
+        // v5 also consults canView() and canEdit() here. Oriel reaches authorization through
+        // ordinary Laravel middleware and policies, so this precedence is by page registration
+        // only.
         foreach (['view', 'edit'] as $page) {
             if (! $resource::hasPage($page)) {
                 continue;
@@ -75,9 +63,8 @@ class ListRecords extends Page
     {
         $resource = $this->resource($this->request());
 
-        // Only when the resource declares a create page (ADR-0029 amendment):
-        // an index-only resource has nothing to link, and getUrl('create')
-        // throws on an undeclared page.
+        // Only when the resource declares a create page: an index-only resource has nothing to
+        // link, and getUrl('create') throws on an undeclared page.
         if (! $resource::hasPage('create')) {
             return [];
         }

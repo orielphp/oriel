@@ -7,29 +7,23 @@ namespace Oriel\Oriel\Schema\Support;
 use InvalidArgumentException;
 
 /**
- * The bounded key-binding vocabulary (ADR-0082), validated where the author
- * writes it rather than where it silently fails to fire.
+ * The bounded key-binding vocabulary, validated where the author writes it rather than where it
+ * silently fails to fire.
  *
- * THE SPELLING IS MOUSETRAP'S, because it is v5's. v5 binds an action's
- * shortcut through Alpine's `x-mousetrap.global.{binding}` directive
- * (`support/src/View/Concerns/CanGenerateButtonHtml.php:195-197` at v5.8.2 and
- * the four sibling generators), so an author porting a screen writes `mod+s`
- * and expects it to work. Inventing a second spelling would make every ported
- * line wrong in a way nothing reports.
+ * The spelling is Mousetrap's because it is v5's: v5 binds a shortcut through Alpine's
+ * `x-mousetrap.global.{binding}`, so an author porting a screen writes `mod+s` and expects it to
+ * work.
  *
- * WHAT IS BOUNDED, AND WHY IT IS NOT MOUSETRAP'S WHOLE GRAMMAR. Mousetrap
- * accepts sequences (`g i`), key names Oriel's matcher does not map, and
- * `keypress`-level distinctions a `keydown` listener cannot make. This admits
- * the single-chord form alone: zero or more modifiers and exactly one key.
- * A sequence has no matcher here, so accepting one would take a binding the
- * author believes in and never fire it, which is the inert control this project
- * refuses.
+ * Only the single-chord form is admitted: zero or more modifiers and exactly one key. Mousetrap
+ * also accepts sequences (`g i`), key names Oriel's matcher does not map, and `keypress`
+ * distinctions a `keydown` listener cannot make; accepting those would take a binding that never
+ * fires.
  */
 final class KeyBinding
 {
     /**
-     * `mod` is Command on a Mac and Control elsewhere, resolved in the browser
-     * because only the browser knows which it is.
+     * `mod` is Command on a Mac and Control elsewhere, resolved in the browser, which alone knows
+     * which it is.
      */
     public const array MODIFIERS = ['mod', 'ctrl', 'control', 'alt', 'option', 'shift', 'meta', 'command'];
 

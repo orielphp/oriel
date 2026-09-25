@@ -10,15 +10,9 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Infolist;
 
 /**
- * ADR-0036 E4: the resource view page, closing the ADR-0029 R6 deferral.
- *
- * The record resolves from the raw {record} route parameter through the
- * resource's resolveRecord() (findOrFail, so a missing record 404s exactly
- * like implicit binding), the same path EditRecord uses.
- *
- * The Edit action is the page's default header action, beside the heading
- * where v5's generated view page puts it (ADR-0100 D1, which superseded the
- * E4 reasoning that kept it in content() under the heading).
+ * The resource view page. The record resolves through the resource's resolveRecord() as
+ * EditRecord's does. The Edit action is the page's default header action, beside the heading where
+ * v5's generated view page puts it.
  */
 class ViewRecord extends Page
 {
@@ -33,12 +27,10 @@ class ViewRecord extends Page
     {
         $resource = $this->resource($this->request());
 
-        // The record is provided to the container BEFORE the author's schema
-        // is composed onto it, so every entry the resource declares, however
-        // deeply nested in layout containers, resolves against it (ADR-0036
-        // E2). A resource that declares no infolist yields an empty container,
-        // which is the no-op default rather than an error: an index-only
-        // resource stays legal.
+        // The record is given to the container before the author's schema is composed onto it, so
+        // every entry the resource declares, however deeply nested, resolves against it. A
+        // resource with no infolist yields an empty container rather than an error, which keeps an
+        // index-only resource legal.
         return $this->withHeader([$resource::infolist(Infolist::make()->record($this->getRecord()))]);
     }
 
@@ -49,9 +41,8 @@ class ViewRecord extends Page
     {
         $resource = $this->resource($this->request());
 
-        // Only when the resource declares an edit page (the ADR-0029 amendment
-        // rule): an index-only or view-only resource has nothing to link, and
-        // getUrl('edit') would throw on an undeclared page.
+        // Only when the resource declares an edit page: an index-only or view-only resource has
+        // nothing to link, and getUrl('edit') would throw on an undeclared page.
         if (! $resource::hasPage('edit')) {
             return [];
         }

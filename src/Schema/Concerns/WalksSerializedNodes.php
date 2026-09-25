@@ -5,13 +5,10 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Concerns;
 
 /**
- * Walks a tree of already-SERIALIZED nodes, rather than of builders.
- *
- * Extracted from Envelope's own identity guard (ADR-0037 amendment) when the
- * ADR-0039 region guards needed the same walk, so there is one traversal rather
- * than two that could disagree. Walking the produced nodes gets visibility for
- * free: an invisible component was already dropped by Component's serialization
- * (ADR-0017 D3), so it cannot participate in a guard about what a reader sees.
+ * Walks a tree of serialized nodes rather than builders, one traversal for Envelope's identity
+ * guard and the region guards. Walking produced nodes gets visibility for free: an invisible
+ * component was already dropped at serialization, so it cannot take part in a guard about what a
+ * reader sees.
  *
  * @internal
  */
@@ -40,10 +37,9 @@ trait WalksSerializedNodes
     }
 
     /**
-     * Every node carrying the given prop, as `[type, props]` pairs in document
-     * order. The type comes back with the props because the guards that use
-     * this name the offending node in their message, and a prop can appear on
-     * more than one type (ADR-0059: both `stat` and `chart` carry a poll).
+     * Every node carrying the given prop, as `[type, props]` pairs in document order. The type
+     * comes back because the guards name the offending node, and a prop can appear on several
+     * types (both `stat` and `chart` carry a poll).
      *
      * @param  array<string, mixed>  $node
      * @return list<array{type: string, props: array<string, mixed>}>
@@ -86,12 +82,10 @@ trait WalksSerializedNodes
 
         foreach ($candidates as $child) {
             if (is_array($child)) {
-                // A serialized node is a string-keyed map by construction
-                // (ADR-0002), which is_array() alone cannot express: it narrows
-                // to array<mixed, mixed>, so the declared return type needs the
-                // annotation above to hold. CI caught this at level 9 while a
-                // local run of the same phpstan and lock reported clean, an
-                // unexplained divergence recorded with the fix.
+                // A serialized node is a string-keyed map by construction, which is_array() cannot
+                // express (it narrows to array<mixed, mixed>), so the return type needs the
+                // annotation above. PHPStan in CI caught this at level 9 while a local run of the
+                // same version and lock reported clean.
                 $children[] = $child;
             }
         }

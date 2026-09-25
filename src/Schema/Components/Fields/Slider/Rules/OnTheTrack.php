@@ -9,10 +9,9 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Translation\PotentiallyTranslatedString;
 
 /**
- * A value a stepped slider can land on (ADR-0105 D5): the minimum plus a whole
- * number of steps, or the maximum itself where noUiSlider reaches it exactly.
- * Derived only where v5's `multiple_of`, which counts steps from zero, would
- * refuse a value the slider produces; elsewhere the field keeps v5's rule.
+ * A value a stepped slider lands on: the minimum plus whole steps, or the maximum where noUiSlider
+ * reaches it. Used only where v5's `multiple_of`, counting from zero, would refuse a value the
+ * slider produces.
  */
 final readonly class OnTheTrack implements ValidationRule
 {
@@ -27,8 +26,7 @@ final readonly class OnTheTrack implements ValidationRule
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        // `numeric` and `required` answer for everything else, as `multiple_of`
-        // leaves them to.
+        // `numeric` and `required` cover everything else.
         if (! is_numeric($value)) {
             return;
         }

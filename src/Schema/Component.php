@@ -27,10 +27,8 @@ use ReflectionFunction;
 use ReflectionNamedType;
 
 /**
- * Base schema builder emitting the ADR-0002 node shape.
- *
- * A prop holding a Closure is resolved once at serialization (ADR-0017); the
- * wire never carries a closure, only the value it resolved to.
+ * Base schema builder emitting the node shape. A prop holding a Closure is resolved once at
+ * serialization; the wire never carries a closure, only the value it resolved to.
  */
 abstract class Component
 {
@@ -40,16 +38,13 @@ abstract class Component
     use Configurable;
     use EvaluatesClosures;
 
-    // The machinery only (ADR-0085). No public setter lands here, because a bag
-    // has to be DRAWN by an adapter and only five surfaces draw one; a setter on
-    // every component would be a capability the other forty-five do not have.
+    // The machinery only. No public setter lands here, because a bag must be drawn by an adapter
+    // and only a few surfaces draw one; a setter on every component would promise a capability the
+    // rest lack.
     use HasExtraAttributes;
     use ResolvesChrome;
 
-    /**
-     * The protocol schema's slotName pattern: kebab-case, same shape as an
-     * unnamespaced type name.
-     */
+    /** The protocol schema's slotName pattern: kebab-case, the shape of an unnamespaced type name. */
     private const string SLOT_NAME_PATTERN = '/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/';
 
     /** @var array<string, mixed> */
@@ -74,44 +69,35 @@ abstract class Component
     private bool|Closure $hiddenCondition = false;
 
     /**
-     * What this component's closures can see beyond themselves (ADR-0048),
-     * pushed down by the owning Form before serialization. Null on every path
-     * that predates that record, which is what keeps ADR-0017's empty-bag
-     * behaviour byte-identical for a form that declares no reactivity.
+     * What this component's closures can see beyond themselves, pushed down by the owning Form
+     * before serialization. Null for a form that declares no reactivity, which keeps its closures'
+     * empty bag unchanged.
      */
     private ?ReactiveContext $reactiveContext = null;
 
     /**
-     * The container that has declared reactivity unavailable to this component's
-     * position, or null when nothing has claimed either way (the fifth election,
-     * 0c C2). Named rather than boolean so the refusal can say WHICH container
-     * refused, which is the difference between a message an author can act on
-     * and one they have to go and read the source for.
+     * The container that declared reactivity unavailable at this component's position, or null
+     * when nothing has claimed either way. Named rather than boolean so the refusal can say which
+     * container refused.
      *
-     * Null is deliberately NOT the same as "reactivity is unavailable". A bare
-     * component serialized on its own is in no container at all, and every
-     * `fixtures/nodes/**` entry is exactly that, so an absent mark means
-     * unclaimed rather than refused.
+     * Null is not "reactivity is unavailable": a bare component serialized on its own is in no
+     * container at all, as every `fixtures/nodes/**` entry is, so an absent mark means unclaimed.
      */
     private ?string $reactivityUnavailableIn = null;
 
     final private function __construct() {}
 
     /**
-     * A clone is DEEP through children and named slots.
+     * A clone is deep through children and named slots.
      *
-     * A component that expands one declared subtree once per item (ADR-0036's
-     * RepeatableEntry, ADR-0043's Repeater) must be able to mutate each copy
-     * without touching the template it came from. PHP's default shallow clone
-     * copies the children ARRAY but shares the component OBJECTS inside it, so
-     * renaming a field nested inside an item's Grid would rename the template's
-     * field too, and every item would end up agreeing on the last name written.
-     * Deep-cloning here rather than at each call site keeps that property from
-     * depending on which class does the expanding.
+     * A component that expands one declared subtree once per item (RepeatableEntry, Repeater) must
+     * mutate each copy without touching the template. PHP's shallow clone copies the children
+     * array but shares the objects inside, so renaming a field inside an item's Grid would rename
+     * the template's field too, and every item would agree on the last name written. Deep-cloning
+     * here keeps that from depending on which class expands.
      *
-     * Props are not deep-copied. A prop is a scalar, an array, or a Closure, and
-     * a Closure is immutable, so there is nothing an item could mutate through
-     * one that another item would see.
+     * Props are not deep-copied: a prop is a scalar, an array or an immutable Closure, so no item
+     * can mutate one another sees.
      */
     public function __clone(): void
     {
@@ -130,12 +116,10 @@ abstract class Component
     }
 
     /**
-     * Constructs an instance without applying global configuration. A type with
-     * construction sugar in its own make() builds through this, applies the
-     * sugar, then calls configure(), so a global default (ADR-0013) sees the
-     * fully constructed instance. Only this base may reach the private
-     * constructor, so a subclass make() constructs through here rather than
-     * `new static`.
+     * Constructs an instance without applying global configuration. A type with construction sugar
+     * in its make() builds through this, applies the sugar, then calls configure(), so a global
+     * default sees the fully constructed instance. Only this base reaches the private constructor,
+     * so a subclass make() constructs through here rather than `new static`.
      */
     protected static function instantiate(): static
     {
@@ -163,8 +147,7 @@ abstract class Component
     }
 
     /**
-     * A named region. "default" is forbidden per ADR-0002: default content
-     * is always expressed via children.
+     * A named region. "default" is forbidden: default content is always children.
      *
      * @param  array<Component>  $components
      */
@@ -194,25 +177,16 @@ abstract class Component
         return $this;
     }
 
-    /**
-     * Whether a key was set. Hierarchy-internal: a Tab derives a default key
-     * from its label (ADR-0032 T1) and must not overwrite an authored one.
-     */
     protected function hasKey(): bool
     {
         return $this->key !== null;
     }
 
     /**
-     * The key itself, for a caller that needs to NAME this component rather
-     * than merely know it was keyed (ADR-0080 D1a: a row's reserved
-     * hidden-actions list carries the keys of the actions that row hides).
-     *
-     * Protected rather than public on the ADR-0033 L2 reasoning read the other
-     * way: Table reaches this on an Action because both extend Component and
-     * PHP allows a protected member on a sibling instance under a shared
-     * ancestor, and no caller outside that hierarchy needs it, so widening
-     * would manufacture a public contract nothing asked for.
+     * The key itself, for a caller that needs to name this component rather than know it was keyed
+     * (a row's hidden-actions list carries the keys of the actions it hides). Protected: Table
+     * reaches it on an Action because both extend Component, which PHP allows on a sibling
+     * instance, and nothing outside the hierarchy needs it.
      */
     protected function keyValue(): ?string
     {
@@ -220,12 +194,10 @@ abstract class Component
     }
 
     /**
-     * Whether this component appears on the wire at all (ADR-0017 D3). A
-     * component must be both visible and not hidden to serialize; a falsy
-     * result omits the component and its entire subtree, evaluated only when
-     * a parent is about to place this component into its children or slots
-     * (a root passed to Envelope::make() is never gated by its own
-     * visibility, since there is no parent to omit it from).
+     * Whether this component appears on the wire at all. A component must be both visible and not
+     * hidden to serialize; a falsy result omits it and its whole subtree, evaluated only when a
+     * parent is about to place it. A root passed to Envelope::make() is never gated by its own
+     * visibility, since there is no parent to omit it from.
      */
     public function visible(bool|Closure $condition = true): static
     {
@@ -235,9 +207,8 @@ abstract class Component
     }
 
     /**
-     * The inverse of visible(): stored as its own condition rather than a
-     * negation of visible()'s, so a hidden() closure keeps its own
-     * reflectable parameter signature for name and type based injection.
+     * The inverse of visible(), stored as its own condition rather than a negation, so a hidden()
+     * closure keeps its own parameter signature for name and type injection.
      */
     public function hidden(bool|Closure $condition = true): static
     {
@@ -247,12 +218,9 @@ abstract class Component
     }
 
     /**
-     * Public rather than protected since ADR-0033 L2. Table could always call
-     * this on an Action because both extend Component, and PHP lets a class
-     * reach a protected member on a sibling instance under a shared ancestor.
-     * A Column is not a Component, so a column holding a cell action cannot,
-     * and widening is the honest fix: toNode() and placeholderCandidates() on
-     * the same class are already public for exactly the same callers.
+     * Public: a Column is not a Component, so a column holding a cell action cannot reach a
+     * protected member the way Table can on a sibling Action. toNode() and placeholderCandidates()
+     * are public for the same callers.
      */
     public function isVisible(): bool
     {
@@ -262,16 +230,13 @@ abstract class Component
     }
 
     /**
-     * Shows this component only for the given operations, and hides it for the
-     * rest (ADR-0048 D5). The v5 signature exactly, including accepting the enum,
-     * its string value, or a list mixing both, because v5 unwraps `Operation` to
-     * its backing value and compares strings.
+     * Shows this component only for the given operations, hiding it for the rest. v5's signature,
+     * accepting the enum, its string value, or a list mixing both, since v5 unwraps `Operation`
+     * and compares strings.
      *
-     * A closure rather than a resolved boolean, so the answer is computed when the
-     * operation is known rather than when the schema is assembled: a resource
-     * builds ONE form() for both its create and its edit page (ADR-0029), so a
-     * value baked in at construction would be whichever page happened to build
-     * first.
+     * A closure rather than a resolved boolean, so the answer is computed when the operation is
+     * known: a resource builds one form() for both its create and edit page, so a value baked in
+     * at construction would be whichever page built first.
      *
      * @param  Operation|string|array<Operation|string>  $operations
      */
@@ -283,9 +248,8 @@ abstract class Component
     }
 
     /**
-     * The inverse of visibleOn(). Kept as its own condition slot rather than a
-     * negated visibleOn(), for the reason hidden() records: the two slots are
-     * independent and a component must be both visible and not hidden.
+     * The inverse of visibleOn(), in its own condition slot for the reason hidden() gives: a
+     * component must be both visible and not hidden.
      *
      * @param  Operation|string|array<Operation|string>  $operations
      */
@@ -326,10 +290,8 @@ abstract class Component
     }
 
     /**
-     * Pushes the reactive context onto this component and its whole subtree
-     * (ADR-0048). Public because the caller is the owning Form, a sibling rather
-     * than an ancestor, exactly as subtreeComponents() records for the Infolist
-     * walk.
+     * Pushes the reactive context onto this component and its whole subtree. Public because the
+     * caller is the owning Form, a sibling rather than an ancestor.
      */
     public function applyReactiveContext(ReactiveContext $context): void
     {
@@ -339,17 +301,14 @@ abstract class Component
     }
 
     /**
-     * Every component a reactive pass has to reach, which is subtreeComponents()
-     * PLUS the item template an OwnsSubtreeState field keeps to one side.
+     * Every component a reactive pass must reach: subtreeComponents() plus the item template an
+     * OwnsSubtreeState field keeps to one side.
      *
-     * The distinction is real rather than pedantic and it cost this session a red
-     * test to find. A Repeater holds its declared item schema in its own
-     * `$itemSchema` rather than in `children` or `slots` (ADR-0043), because that
-     * schema is a template to be cloned per row rather than content to serialize in
-     * place. subtreeComponents() walks children and slots only, and widening IT
-     * would change the guards, the Infolist walk and the nesting refusal that all
-     * depend on its current meaning. So reactivity gets its own walk, and the
-     * template fields inside a repeater item can carry conditions like any other.
+     * A Repeater holds its declared item schema in `$itemSchema` rather than in children or slots,
+     * because it is a template cloned per row. subtreeComponents() walks children and slots only,
+     * and widening it would change the guards, the Infolist walk and the nesting refusal that
+     * depend on it. So reactivity gets its own walk, and fields in a repeater item template can
+     * carry conditions.
      *
      * @return list<Component>
      */
@@ -367,21 +326,14 @@ abstract class Component
     }
 
     /**
-     * Every component the FIRST-RENDER state seed may read (ADR-0065 D4). The same
-     * walk as reactiveComponents(), with one difference: a field that owns state
-     * below itself is a LEAF here rather than a branch.
+     * Every component the first-render state seed may read: reactiveComponents()'s walk, except
+     * that a field owning state below itself is a leaf.
      *
-     * The reason is that the two walks want opposite things from an item template.
-     * Reactivity wants to REACH those fields, because that is where a per-row
-     * condition is declared. The seed must not read them, because their names are
-     * authoring names rather than state paths: a repeater child is declared as
-     * `kind` and only ever becomes `items.0.kind` on the clone the serializer
-     * makes. Seeding `kind` therefore did two wrong things at once, both measured
-     * before this was written. It never produced the path any condition reads, so a
-     * prefilled row's condition resolved against nothing on the first render. And
-     * it wrote a TOP-LEVEL key, so a repeater whose item field happened to share a
-     * name with a real top-level field overwrote that field's seeded value and
-     * broke an entirely unrelated condition.
+     * Reactivity must reach the item template's fields, because per-row conditions are declared
+     * there. The seed must not read them, because their names are authoring names, not state
+     * paths: a repeater child declared as `kind` only becomes `items.0.kind` on the serializer's
+     * clone. Seeding `kind` would resolve a prefilled row's condition against nothing, and write a
+     * top-level key that could overwrite a real field of the same name.
      *
      * The owner is asked for `subtreeSeed()` instead, which knows its own paths.
      *
@@ -405,20 +357,14 @@ abstract class Component
     }
 
     /**
-     * Whether anything on this component needs a reactive pass to be correct
-     * (ADR-0048): a closure that ASKS FOR STATE, by declaring `$get` or `$set` by
-     * name or by type.
+     * Whether anything here needs a reactive pass: a closure that asks for state by declaring
+     * `$get` or `$set`, by name or by type.
      *
-     * Asking the closure's signature rather than merely noticing that a prop holds a
-     * closure is the whole of the precision here, and the full browser suite is what
-     * forced it. ADR-0017 D2's canonical closure is `options(fn () => config(...))`,
-     * which resolves identically on every pass and needs no reactivity at all.
-     * Treating it as a reactive need made the shipped contact form reactive, so its
-     * live validation on blur then raced an envelope patch it had no reason to
-     * trigger, and two demos that had passed for months began timing out.
+     * Asking the signature rather than noticing a closure is what keeps `options(fn () =>
+     * config(...))`, which resolves identically on every pass, from making a form reactive and
+     * adding round trips it has no reason to make.
      *
-     * Field overrides this to add its own hooks, which need a pass whatever their
-     * signature says.
+     * Field overrides this to add its own hooks, which need a pass whatever their signature.
      */
     public function needsReactivity(): bool
     {
@@ -432,9 +378,8 @@ abstract class Component
     }
 
     /**
-     * Whether a closure asks for the state utilities, by the same two routes
-     * ADR-0017 D1's injection resolves them: the parameter NAME, or its declared
-     * TYPE.
+     * Whether a closure asks for the state utilities, by the two routes injection resolves them:
+     * the parameter name or its declared type.
      */
     private static function readsState(Closure $closure): bool
     {
@@ -465,38 +410,26 @@ abstract class Component
     }
 
     /**
-     * Writes one value into one row of a field that owns the state beneath it
-     * (ADR-0048 D4, over ADR-0043's two OwnsSubtreeState fields), so that a
-     * `$set('items.2.detail', 'x')` reaches the client rather than dying in the
-     * state object.
+     * Writes one value into one row of a field that owns the state beneath it, so
+     * `$set('items.2.detail', 'x')` reaches the client rather than dying in the state object.
      *
-     * The remainder after the index is a dotted path into the row, not a bare key,
-     * which is what lets one implementation serve both shapes: a Repeater row is
-     * `['detail' => ...]` and a Builder row is `['type' => ..., 'data' => [...]]`,
-     * so `content.0.data.text` writes as far in as it needs to.
+     * The remainder after the index is a dotted path into the row, so one implementation serves
+     * both shapes: a Repeater row is `['detail' => ...]` and a Builder row `['type' => ..., 'data'
+     * => [...]]`, so `content.0.data.text` writes as far in as it needs.
      *
-     * Declared here rather than on Field for exactly the reason fillDefault() is:
-     * PHP resolves protected visibility against the DECLARING class, and the caller
-     * is Form.
-     *
-     * The base is a no-op, as fillDefault()'s is: a scalar field owns no rows, and
-     * a path addressing one is author error the fill tolerance contract already
-     * says to ignore rather than throw over.
+     * Declared here rather than on Field, as fillDefault() is: PHP resolves protected visibility
+     * against the declaring class, and the caller is Form. The base is a no-op: a scalar field
+     * owns no rows, and a path addressing one is ignored like any fill tolerance case.
      */
     protected function writeItemState(int $index, string $path, mixed $value): void {}
 
     /**
      * The named bag every closure on this component resolves against.
      *
-     * The three keys are always present, even with no context pushed, and that is
-     * a deliberate widening of ADR-0017 D2's empty bag rather than an oversight.
-     * Without them a `fn (Get $get)` on a non-reactive form would fall through D1's
-     * resolution order to `app()->make(Get::class)` and die on an unresolvable
-     * constructor argument, naming the container instead of the mistake. With them
-     * it reaches {@see FormState::unavailable()},
-     * which says what is missing. No prop's serialized VALUE changes either way,
-     * which is why no fixture moves; the only observable difference is the error a
-     * closure gets when it asks for state that does not exist.
+     * The three keys are always present, even with no context pushed. Without them a `fn (Get
+     * $get)` on a non-reactive form would fall through to `app()->make(Get::class)` and die naming
+     * the container instead of the mistake. With them it reaches {@see FormState::unavailable()},
+     * which says what is missing. No serialized value changes either way.
      *
      * @return array<string, mixed>
      */
@@ -508,19 +441,16 @@ abstract class Component
     }
 
     /**
-     * The container path a relative `$get` / `$set` on THIS component resolves
-     * against (ADR-0048), which is this component's own state path minus its last
-     * segment.
+     * The container path a relative `$get` or `$set` on this component resolves against: its own
+     * state path minus the last segment.
      *
-     * It is derived from the name rather than tracked, because by the time a
-     * condition runs, an expanded repeater item's field is already named
-     * `lines.2.hourly_rate` (ADR-0043 renames the clone), so the row index the
-     * author could not know is right there in the name. Dropping the last segment
-     * gives `lines.2`, and a bare `kind` resolves inside the same row.
+     * Derived from the name rather than tracked: by the time a condition runs, an expanded
+     * repeater item's field is named `lines.2.hourly_rate`, so the row index the author could not
+     * know is in the name. Dropping the last segment gives `lines.2`, and a bare `kind` resolves
+     * inside the same row.
      *
-     * A component with no name of its own resolves against the root, so a condition
-     * on a layout container INSIDE a repeater item has to name its path absolutely.
-     * That is a real limit and a narrow one: conditions live on fields, and a field
+     * A component with no name resolves against the root, so a condition on a layout container
+     * inside a repeater item must name its path absolutely. Conditions live on fields, and a field
      * always has a name.
      */
     protected function statePathPrefix(): string
@@ -538,12 +468,10 @@ abstract class Component
     }
 
     /**
-     * The path an UNNAMED component inside a container bound to a relation
-     * resolves a relative `$get()` against (ADR-0104): the relation, as v5's
-     * container `statePath` scopes every child. A field needs none, since its own
-     * name carries the relation; a text or a layout inside the container would
-     * otherwise read the form's root, so a `$get('name')` beside the team's name
-     * field read the member's name. Set by the container's walk, never by an author.
+     * The path an unnamed component inside a container bound to a relation resolves a relative
+     * `$get()` against: the relation, as v5's container `statePath` scopes every child. A field
+     * needs none, since its name carries the relation; a text or layout inside the container would
+     * otherwise read the form's root. Set by the container's walk, never by an author.
      */
     protected function resolveRelativeTo(?string $path): void
     {
@@ -560,16 +488,12 @@ abstract class Component
     }
 
     /**
-     * Declares that nothing in this subtree can be reactive, because the caller
-     * is a container that owns no re-evaluation endpoint (the fifth election,
-     * 0c C2). The walk is reactiveComponents() and not subtreeComponents(), for
-     * the reason that method records: a Repeater keeps its item schema to one
-     * side, and a `live()` field in an item template is exactly as inert as a
-     * top-level one.
+     * Declares that nothing in this subtree can be reactive, because the caller is a container
+     * that owns no re-evaluation endpoint. The walk is reactiveComponents(), so a `live()` field
+     * in a repeater item template is covered too.
      *
-     * Called from the container's own resolveProps(), which runs before its
-     * children serialize, so the mark is in place by the time a field resolves
-     * its `live` prop and can refuse.
+     * Called from the container's resolveProps(), which runs before its children serialize, so the
+     * mark is in place when a field resolves its `live` prop and can refuse.
      */
     public function markReactivityUnavailable(string $container): void
     {
@@ -587,8 +511,8 @@ abstract class Component
     }
 
     /**
-     * The ADR-0002 node shape in canonical form: empty props, children,
-     * and slots are omitted, never serialized empty.
+     * The node shape in canonical form: empty props, children and slots are omitted, never
+     * serialized empty.
      *
      * @return array<string, mixed>
      */
@@ -609,19 +533,15 @@ abstract class Component
         return $this;
     }
 
-    /**
-     * Whether a prop has been set, used by builders that enforce a
-     * mutually exclusive pair of props at build time.
-     */
+    /** Whether a prop has been set, for builders enforcing a mutually exclusive pair of props. */
     protected function hasProp(string $name): bool
     {
         return array_key_exists($name, $this->props);
     }
 
     /**
-     * A prop's current raw value, or null when unset. Hierarchy-internal
-     * (ADR-0029): Form::fill() reads a field's name through this to match
-     * state keys against fields without widening any public surface.
+     * A prop's raw value, or null when unset. Hierarchy-internal: Form::fill() reads a field's
+     * name through this without widening the public surface.
      */
     protected function propValue(string $name): mixed
     {
@@ -629,9 +549,8 @@ abstract class Component
     }
 
     /**
-     * The default-slot children, hierarchy-internal (ADR-0029): Form::fill()
-     * traverses the built tree through this and slotComponents() to reach
-     * fields nested inside layout containers.
+     * The default-slot children, hierarchy-internal: Form::fill() traverses the tree through this
+     * and slotComponents() to reach fields nested in layout containers.
      *
      * @return list<Component>
      */
@@ -651,10 +570,9 @@ abstract class Component
     }
 
     /**
-     * Where a page looks next for an action whose modal re-evaluates (ADR-0102):
-     * the children and the slots. A component that renders actions somewhere
-     * else, as a table does in its props, adds them; a form and an action narrow
-     * it, because neither's fields are a place such an action may sit.
+     * Where a page looks next for an action whose modal re-evaluates: the children and the slots.
+     * A component that renders actions elsewhere, as a table does in its props, adds them; a form
+     * and an action narrow it, since neither's fields are a place such an action may sit.
      *
      * @return list<Component>
      */
@@ -664,15 +582,12 @@ abstract class Component
     }
 
     /**
-     * Every Component in this subtree, this one included, in document order,
-     * children before named slots (ADR-0036 E2).
+     * Every Component in this subtree, this one included, in document order, children before named
+     * slots.
      *
-     * Public because the caller is a SIBLING component rather than an ancestor
-     * class: an Infolist walks its own subtree to hand each Entry the record,
-     * and to refuse a form Field that has no business inside one. PHP's
-     * protected visibility resolves against the declaring class, so the walk
-     * cannot recurse through componentChildren() from outside the object it
-     * belongs to; recursing through a public method on each child can.
+     * Public because the caller is a sibling component: an Infolist walks its subtree to hand each
+     * Entry the record and to refuse a form Field. PHP's protected visibility resolves against the
+     * declaring class, so the walk recurses through this public method on each child.
      *
      * @return list<Component>
      */
@@ -690,21 +605,17 @@ abstract class Component
     }
 
     /**
-     * The internal hook Form::fill() writes record state through (ADR-0029).
-     * The base is a no-op; Field and its subtypes override it to route a
-     * loosely-typed record value into their own default() semantics. Declared
-     * here rather than on Field because PHP protected visibility resolves
-     * against the declaring class, and the caller is Form.
+     * The hook Form::fill() writes record state through. The base is a no-op; Field and its
+     * subtypes route a loosely typed record value into their own default() semantics. Declared
+     * here because PHP protected visibility resolves against the declaring class, and the caller
+     * is Form.
      */
     protected function fillDefault(mixed $value): void {}
 
     /**
-     * Sets a prop unless the value equals its wire default, in which case the
-     * prop is omitted per ADR-0002 canonical form. The omit-when-default half
-     * of the ternary setter idiom, shared by the setters that carry a
-     * non-empty default such as a "post" method or a "primary" color. The last
-     * call wins, so a default passed after another value clears it: a slider
-     * required by its own setup is `required(false)` again (ADR-0105).
+     * Sets a prop unless the value equals its wire default, in which case it is omitted. Shared by
+     * setters with a non-empty default such as a "post" method or a "primary" color. The last call
+     * wins, so a default passed after another value clears it.
      */
     protected function propUnless(string $name, mixed $value, mixed $default): static
     {
@@ -718,10 +629,9 @@ abstract class Component
     }
 
     /**
-     * The Closure aware form of propUnless() (ADR-0017 D2): a literal value is
-     * compared to its wire default immediately, unchanged from propUnless(). A
-     * Closure cannot be compared before it runs, so it is always stored, and
-     * the same omission check re-runs in resolveProps() once it resolves.
+     * The Closure-aware form of propUnless(): a literal is compared to its default immediately. A
+     * Closure cannot be compared before it runs, so it is stored, and resolveProps() re-runs the
+     * check once it resolves.
      */
     protected function propUnlessResolved(string $name, mixed $value, mixed $default): static
     {
@@ -735,16 +645,13 @@ abstract class Component
     }
 
     /**
-     * The props to serialize. Components with static props (the common case)
-     * store them through prop() and inherit this. A component whose props are
-     * computed at serialization time overrides this so the same computation
-     * runs whether the node is a tree root or nested inside a container, since
-     * both paths serialize through here.
+     * The props to serialize. A component with static props stores them through prop() and
+     * inherits this; one whose props are computed at serialization overrides it, so the same
+     * computation runs whether the node is a root or nested.
      *
-     * Every Closure valued prop resolves here (ADR-0017 D2), with an empty
-     * named bag: none of the curated component level props are record aware.
-     * A subclass override that calls parent::resolveProps() first, as
-     * Action, Form, and Table do, sees already resolved values.
+     * Every Closure-valued prop resolves here with an empty named bag: no component-level prop is
+     * record-aware. A subclass override that calls parent::resolveProps() first, as Action, Form
+     * and Table do, sees resolved values.
      *
      * @return array<string, mixed>
      */
@@ -764,17 +671,13 @@ abstract class Component
     }
 
     /**
-     * Refuses a deferred container anywhere beneath this one, for a schema no
-     * follow-up ever fills: a modal action's, whose open modal keeps the node it
-     * opened with, and a filter's, which the page pass never sees (ADR-0099,
-     * narrowed for page forms by ADR-0103). The walk is reactiveComponents(),
-     * which reaches a repeater's item templates too. A table is not form state
-     * and stays allowed.
+     * Refuses a deferred container beneath this one, for a schema no follow-up ever fills: a modal
+     * action's, whose open modal keeps the node it opened with, and a filter's, which the page
+     * pass never sees. The walk is reactiveComponents(), reaching a repeater's item templates too.
+     * A table is not form state and stays allowed.
      *
-     * It asks whether deferLoading() was CALLED rather than evaluating it, so it
-     * can run before any form serializes (a closure there may read form state
-     * that does not exist yet). Public for a filter, whose schema is serialized
-     * by the filter itself and is its own root.
+     * It asks whether deferLoading() was called rather than evaluating it, so it can run before
+     * any form serializes. Public for a filter, whose schema it serializes as its own root.
      */
     public function refuseDeferredContainers(string $container, bool $includeSelf = false): void
     {
@@ -793,8 +696,8 @@ abstract class Component
     }
 
     /**
-     * The trigger this node's withheld content waits for, or null when nothing
-     * is withheld on this request (ADR-0099). Only `CanDeferLoading` answers.
+     * The trigger this node's withheld content waits for, or null when nothing is withheld on this
+     * request. Only `CanDeferLoading` answers.
      */
     protected function withheldTrigger(): ?DeferTrigger
     {
@@ -846,10 +749,9 @@ abstract class Component
             $node['slots'] = $slots;
         }
 
-        // A withheld container keeps its named slots, which on a Section are its
-        // header actions, footer and aside, and sends none of its content: v5
-        // renders "the section and its header" at once and defers the child
-        // schema (ADR-0099 member 6, as built).
+        // A withheld container keeps its named slots (on a Section, its header actions, footer and
+        // aside) and sends none of its content, as v5 renders the section and its header at once
+        // and defers the child schema.
         if ($withheld !== null) {
             return $node;
         }
@@ -864,11 +766,10 @@ abstract class Component
     }
 
     /**
-     * Filters out any component whose isVisible() is false before it is ever
-     * turned into a node (ADR-0017 D3): an invisible component's entire
-     * subtree, including any of its own closures, is never evaluated. This is
-     * the only place visibility is checked; a root component reaches
-     * toNodeGuarded() directly through toNode() and is never gated here.
+     * Filters out any component whose isVisible() is false before it becomes a node, so an
+     * invisible component's subtree, its closures included, is never evaluated. The only place
+     * visibility is checked; a root reaches toNodeGuarded() through toNode() and is never gated
+     * here.
      *
      * @param  array<Component>  $components
      * @param  array<int, true>  $ancestors

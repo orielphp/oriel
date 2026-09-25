@@ -8,27 +8,21 @@ use Closure;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
 
 /**
- * A single-choice radio group (ADR-0027 D5). The wire value is a scalar
- * matching one option's value (ADR-0006 value typing). Options serialize
- * through the shared normaliser, per-option descriptions ride an optional map,
- * and boolean() is the two-option Yes/No sugar.
+ * The wire value is one option's scalar; per-option descriptions ride an optional map; boolean()
+ * is the Yes/No sugar.
  */
 final class Radio extends Field
 {
     use NormalizesOptions;
 
-    /**
-     * The initial selection, matching one option's value. Always emitted once
-     * set, following Select: a scalar has no natural empty to minimise against.
-     */
+    /** Always emitted once set: a scalar has no natural empty. */
     public function default(string|int|float|Closure $default): static
     {
         return $this->prop('default', $default);
     }
 
     /**
-     * Per-option helper text, an associative map keyed by option value
-     * (['pro' => 'For power users']), matching Filament's descriptions().
+     * Keyed by option value.
      *
      * @param  array<array-key, mixed>|Closure  $descriptions
      */
@@ -37,21 +31,15 @@ final class Radio extends Field
         return $this->prop('descriptions', $descriptions);
     }
 
-    /**
-     * Lays the options out horizontally rather than stacked. Omitted at its
-     * false default per ADR-0002 canonical form.
-     */
+    /** Omitted at its false default. */
     public function inline(bool|Closure $inline = true): static
     {
         return $this->propUnlessResolved('inline', $inline, false);
     }
 
     /**
-     * The two-option Yes/No sugar (Filament's boolean()). It populates the
-     * options with the integer pair 1 and 0, matching Filament and keeping the
-     * value within the renderer radio group's accepted scalar types, with
-     * labels defaulting to the localized chrome. Pair with a boolean validation
-     * rule in the FormRequest, which accepts 1 and 0.
+     * Options 1 and 0, as in v5, labelled from the localized chrome; pair it with a `boolean`
+     * rule.
      */
     public function boolean(string|Closure|null $trueLabel = null, string|Closure|null $falseLabel = null): static
     {

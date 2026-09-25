@@ -9,52 +9,31 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Enums\Alignment;
 
 /**
- * The declarative chrome a field draws AROUND its expanded items (ADR-0063,
- * executing ADR-0062 D4).
+ * The declarative chrome a field draws around its expanded items, the companion to
+ * ExpandsItemSchemas, which owns the item mechanism. Here: the add control's label and alignment,
+ * whether an item draws a header, and whether its heading truncates.
  *
- * The companion to ExpandsItemSchemas, which owns the item MECHANISM (the clone,
- * the rename, the fill routing). What lives here is the set of props that describe
- * the furniture: the add control's label and alignment, whether an item draws a
- * header at all, and whether its heading truncates.
+ * Shared, though v5 declares each member twice (on `Repeater` and `Builder`, with no common
+ * trait), because Oriel ships both fields and would otherwise fork them.
  *
- * WHY SHARED, WHEN v5 DOES NOT SHARE IT. Every member below is declared twice in
- * v5, once on `Repeater` and once on `Builder`, with near-identical bodies and no
- * common trait — the same hand-copying its item action factories show. Oriel ships
- * both fields, so declaring them twice here would be the per-surface fork ADR-0049
- * exists to prevent, and ADR-0016's grouping rule follows the capability rather
- * than the upstream file count.
- *
- * WHERE THE NAMES DIVERGE, v5's NAMES WIN. v5 calls the same behaviour
- * `truncateItemLabel()` on a Repeater and `truncateBlockLabel()` on a Builder, and
- * `itemHeaders()` against `blockHeaders()`. Rule 1 puts the author-facing name
- * with Filament, so each class exposes its own v5 name and both delegate to the
- * protected setter here. The WIRE prop is single-named, because the renderer's two
- * adapters read one concept and a prop named for the other field's vocabulary on
- * the node that is not that field would be a puzzle rather than a contract.
+ * Where the names diverge, v5's win: `truncateItemLabel()` on a Repeater and
+ * `truncateBlockLabel()` on a Builder, `itemHeaders()` against `blockHeaders()`. Each class
+ * exposes its own v5 name and delegates to the protected setter here. The wire prop is
+ * single-named, because the renderer's two adapters read one concept.
  */
 trait HasItemChrome
 {
-    /** The label on the add-item button (Filament's name), translated by default. */
+    /** The label on the add-item button, v5's name, translated by default. */
     public function addActionLabel(string|Closure $label): static
     {
         return $this->prop('addActionLabel', $label);
     }
 
     /**
-     * Where the add control sits (Filament's `addActionAlignment()`, declared on
-     * both fields at `Repeater.php:256` and `Builder.php:226`, v5.7.6).
-     *
-     * BOUNDED to the three members that mean something for one button, where v5
-     * accepts its whole seven-case `Alignment` enum: `justify` and `between`
-     * distribute several items along an axis and describe nothing about a single
-     * control, so they are refused at construction rather than emitted as a prop
-     * the renderer must silently ignore. That is the `filtersFormWidth()`
-     * precedent (ADR-0051 D2), which refuses the two ends of the Width scale its
-     * own consumer cannot use.
-     *
-     * `left` and `right` normalise to `start` and `end`, so equal semantics
-     * serialize identically per ADR-0002 canonical form. v5 makes the same pair
-     * equivalent in its own block-picker placement match.
+     * Where the add control sits, v5's `addActionAlignment()`. Bounded to the three members that
+     * mean something for one button, where v5 accepts its whole seven-case `Alignment`: `justify`
+     * and `between` distribute several items and are refused rather than emitted as a prop the
+     * renderer would ignore. `left` and `right` normalise to `start` and `end`, as v5 treats them.
      */
     public function addActionAlignment(Alignment|string|Closure $alignment): static
     {
@@ -86,8 +65,7 @@ trait HasItemChrome
             ));
         }
 
-        // Start is where the control already sits, so it is omitted at that value
-        // per ADR-0002 canonical form.
+        // Start is where the control already sits, so it is omitted at that value.
         return $this->propUnless('addActionAlignment', $normalized->value, Alignment::Start->value);
     }
 
@@ -102,20 +80,14 @@ trait HasItemChrome
     }
 
     /**
-     * Whether each item draws its header row at all (v5's `itemHeaders()` on a
-     * Repeater, `blockHeaders()` on a Builder). True by default, as v5's is.
+     * Whether each item draws its header row (v5's `itemHeaders()` on a Repeater, `blockHeaders()`
+     * on a Builder). True by default, as in v5.
      *
-     * v5 removes the whole header `div` and RELOCATES NOTHING (`Repeater.php:1641`
-     * gates the block at `:1660`), so the reorder handle, the collapse toggle, the
-     * clone control and the delete control all go with it. It ships no guard
-     * against that: `itemHeaders(false)` beside `reorderable()` leaves a repeater
-     * whose reorder state exists in Alpine and whose handle is undrawable.
-     *
-     * Oriel refuses that combination instead — see guardItemHeaders(). Removal is
-     * the one control that goes quietly, because Oriel has no `deletable()` to
-     * turn it off with, and that is stated in the docs beside the coherent use: a
-     * fixed-length list, where minItems equals maxItems, has nothing to remove and
-     * nothing to add.
+     * v5 removes the whole header and relocates nothing, so the reorder handle, collapse toggle,
+     * clone and delete controls go with it, and it ships no guard: `itemHeaders(false)` beside
+     * `reorderable()` leaves an undrawable handle. Oriel refuses that combination
+     * (guardItemHeaders()). Removal is the one control that goes quietly, since Oriel has no
+     * `deletable()`; the coherent use is a fixed-length list, where minItems equals maxItems.
      */
     protected function showItemHeaders(bool|Closure $condition): static
     {
@@ -123,13 +95,8 @@ trait HasItemChrome
     }
 
     /**
-     * Whether an item's heading truncates to one line (v5's
-     * `truncateItemLabel()` / `truncateBlockLabel()`). True by default, as v5's is.
-     *
-     * Purely additive here, and the checkpoint priced it wrongly in the
-     * maintainer's favour: both renderers already carry `truncate`
-     * unconditionally, so Oriel's shipped default ALREADY matches v5's and only
-     * the `false` case is new.
+     * Whether an item's heading truncates to one line (v5's `truncateItemLabel()` and
+     * `truncateBlockLabel()`). True by default, as in v5, so only `false` changes anything.
      */
     protected function truncateLabel(bool|Closure $condition): static
     {
@@ -137,12 +104,9 @@ trait HasItemChrome
     }
 
     /**
-     * Refuses a header-less item that still declares a control the header is the
-     * only place to draw.
-     *
-     * Checked against RESOLVED props, since every one of these may be a closure,
-     * which is why it runs from resolveProps() rather than from the setter: the
-     * two calls can arrive in either order and either may resolve late.
+     * Refuses a header-less item that still declares a control only the header can draw. Checked
+     * against resolved props from resolveProps(), since any of these may be a closure and the
+     * calls may arrive in either order.
      *
      * @param  array<string, mixed>  $props
      */

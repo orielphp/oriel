@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Columns\Summarizers;
 
 /**
- * The mean of a column across the summarized record set (ADR-0034 S3).
- * Numeric-formatted by default, as Filament v5's Average is.
+ * The mean of a column across the summarized record set, numeric-formatted by default as v5's
+ * Average is.
  */
 final class Average extends Summarizer
 {
@@ -24,8 +24,8 @@ final class Average extends Summarizer
     }
 
     /**
-     * An average over no numeric values is null, not zero: there is no mean of
-     * nothing, and the null omits the key so the cell renders empty.
+     * An average over no numeric values is null, not zero: there is no mean of nothing, and the
+     * null omits the key so the cell renders empty.
      *
      * @param  list<mixed>  $values
      */

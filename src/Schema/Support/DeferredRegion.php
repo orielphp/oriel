@@ -10,40 +10,23 @@ use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Enums\DeferTrigger;
 
 /**
- * A region's content factory, plus the declaration that it should not be
- * resolved on the page's first paint (ADR-0070).
+ * A region's content factory, plus the declaration that it should not resolve on the page's first
+ * paint.
  *
- * ## Why this is declared here and not on the placeholder
+ * Declared here rather than on the placeholder: `Page::regionProps()` builds the `regions` prop on
+ * every request before Inertia filters, so reading the deferral off a placeholder would mean
+ * building `content()` (the parent form, its fill and its queries) on every region partial. The
+ * placeholder's wire marker is derived from this declaration at serialization
+ * (`Envelope::withDeferredRegions()`), so the two cannot drift.
  *
- * The obvious spelling is `Region::make('live')->deferred()` in `content()`,
- * beside the other presentation choices. It cannot work, and the reason is the
- * one ADR-0039 R1b already paid for. `Page::regionProps()` builds the `regions`
- * prop on EVERY request, before Inertia has filtered anything, so to learn from
- * a placeholder whether a region is deferred it would first have to build
- * `content()` — which rebuilds the parent form, refills it, and re-runs its
- * queries on every region partial. That is precisely the cost regions exist to
- * avoid, so the deferral rides the declaration, where reading it is free.
- *
- * The author still writes the region's name exactly twice, as they did before
- * this record; nothing new is duplicated. The wire marker on the placeholder is
- * DERIVED from this declaration at serialization rather than authored a third
- * time (`Envelope::withDeferredRegions()`), so the two cannot drift.
- *
- * The SKELETON is the other half and it does live on the placeholder
- * (`Region::skeleton()`), because a height and a line count are presentation,
- * and presentation belongs where the author is looking at the layout. A
- * skeleton declared on a region that is not deferred is refused rather than
- * ignored, since an accepted setting that does nothing is the inert control
- * this project declines to ship.
+ * The skeleton lives on the placeholder (`Region::skeleton()`), because a height and a line count
+ * are presentation. A skeleton on a region that is not deferred is refused rather than ignored.
  */
 final class DeferredRegion
 {
     /**
-     * Raised from BOTH setters rather than from whichever happens to run
-     * second. The two calls may arrive in either order, and a guard on one side
-     * only would accept `group('x')->whenVisible()` while refusing its mirror,
-     * which is the order-dependent acceptance the ADR-0017 amendment rule exists
-     * to stop.
+     * Raised from both setters: the calls may come in either order, and a guard on one side only
+     * would accept `group('x')->whenVisible()` while refusing its mirror.
      */
     private const string GROUP_CONFLICT = 'group() applies to a load-triggered deferred region only. A whenVisible() region is fetched when its own position comes into view, so it has nothing to batch with.';
 
@@ -65,15 +48,10 @@ final class DeferredRegion
     }
 
     /**
-     * Switches this region to Filament v5's own trigger: the content is asked
-     * for when the region scrolls into view rather than immediately after the
-     * page paints.
-     *
-     * The two are not interchangeable and the docs say so. A `Visible` region
-     * rides `Inertia::optional()`, which is not `Rescuable`, so a failure inside
-     * it is Inertia's page-level dialog rather than the contained, retryable
-     * error state a `Load` region gets (D4a, elected against the session's
-     * recommendation and recorded as a divergence between the two modes).
+     * Switches this region to v5's trigger: the content is fetched when the region scrolls into
+     * view rather than right after the page paints. The two are not interchangeable: a `Visible`
+     * region rides `Inertia::optional()`, which is not `Rescuable`, so a failure inside it is
+     * Inertia's page-level dialog rather than the contained, retryable error a `Load` region gets.
      */
     public function whenVisible(bool $condition = true): self
     {
@@ -87,19 +65,14 @@ final class DeferredRegion
     }
 
     /**
-     * Co-groups this region with others into ONE deferred request.
+     * Co-groups this region with others into one deferred request. The default is the region's own
+     * name, so N cards resolve in N parallel requests; Inertia's default, the literal `default`,
+     * would put every deferred region in one request and serialise the slow one in front of the
+     * fast ones.
      *
-     * The default is the region's OWN NAME, which is what makes the elected D1
-     * mapping true: one card is one region, so N cards resolve in N parallel
-     * requests, exactly as the consumer's own N `mounted()` fetches do. Inertia's
-     * own default is the literal string `default`, which would put every deferred
-     * region on a page into a single request and serialise the slow one in front
-     * of the fast ones.
-     *
-     * Grouping applies to `Load` only. A `Visible` region is fetched by its own
-     * observer when its own position says so, so a shared group would have to
-     * mean either "fetch siblings early" or "wait for the last sibling", and
-     * neither is a thing an author asked for; it is refused rather than ignored.
+     * Grouping applies to `Load` only. A `Visible` region is fetched by its own observer, so a
+     * shared group would mean fetching siblings early or waiting for the last, neither of which an
+     * author asked for; it is refused.
      */
     public function group(string $group): self
     {
@@ -122,9 +95,9 @@ final class DeferredRegion
     }
 
     /**
-     * The Inertia defer group, defaulting to the region's own name per the
-     * reasoning on `group()`. Validated against the same pattern the name is,
-     * because it becomes a key in the page payload's `deferredProps` map.
+     * The Inertia defer group, defaulting to the region's own name (see `group()`). Validated
+     * against the name's pattern, because it becomes a key in the page payload's `deferredProps`
+     * map.
      */
     public function groupFor(string $name): string
     {

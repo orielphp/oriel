@@ -14,16 +14,14 @@ use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Text;
 
 /**
- * ADR-0100 D1: the page header and the two widget bands of the four generic
- * resource pages, under v5's names. v5 spreads these members across BasePage
- * (heading, subheading), InteractsWithHeaderActions (actions) and Page
- * (widgets); here they live on the resource pages only, because the base Page
- * takes no header member, and they compose shipped nodes: no node, no prop.
+ * The page header and the two widget bands of the four generic resource pages, under v5's names.
+ * v5 spreads these across BasePage, InteractsWithHeaderActions and Page; here they live on the
+ * resource pages only, because the base Page takes no header member, and they compose shipped
+ * nodes.
  *
- * The header row is v5's (`panels/resources/css/components/header.css:2`): the
- * heading and its subheading as one group with the actions beside them,
- * stacked below `sm` and a row from it. It degrades to what it holds, so a
- * page with no actions and no subheading still emits a bare Heading.
+ * The header row is v5's (`panels/resources/css/components/header.css`): heading and subheading as
+ * one group with the actions beside them, stacked below `sm`. It degrades to what it holds, so a
+ * page with no actions and no subheading emits a bare Heading.
  */
 trait InteractsWithHeader
 {
@@ -109,8 +107,8 @@ trait InteractsWithHeader
 
         $actions = self::visibleOnly($this->getHeaderActions());
 
-        // The actions stay one row below `sm`, and grow(false) keeps them at
-        // their own width beside the title from it.
+        // The actions stay one row below `sm`, and grow(false) keeps them at their own width
+        // beside the title from it.
         return $actions === [] ? $title : Flex::make([$title, Flex::make($actions)->grow(false)])->from('sm');
     }
 
@@ -126,10 +124,8 @@ trait InteractsWithHeader
     }
 
     /**
-     * A band or an action group decides from what it will actually draw, as
-     * v5's does (it hides a widget band whose filtered list is empty,
-     * `panels/src/Pages/Page.php:443-465`), so a hidden member leaves no empty
-     * container and no gap behind it.
+     * A band or an action group decides from what it will draw, as v5 hides a widget band whose
+     * filtered list is empty, so a hidden member leaves no empty container or gap.
      *
      * @template T of Component
      *

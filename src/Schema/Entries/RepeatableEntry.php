@@ -12,68 +12,48 @@ use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Entries\RepeatableEntry\TableColumn;
 
 /**
- * An entry that renders its child schema once per item of a collection-valued
- * attribute (ADR-0036 E3/E5), the infolist sibling of a form Repeater, made
- * cheap by having no errors to route back to an item across a reorder: it is
- * read only.
+ * An entry that renders its child schema once per item of a collection-valued attribute, the
+ * read-only infolist sibling of a Repeater.
  *
- * THE SERVER EXPANDS IT. A resolved node carries NO raw item state; instead
- * `children` becomes one Stack per item, each holding the declared child
- * entries CLONED and resolved against that item. The renderer stays dumb and
- * the ADR-0036 E5 no-leak property holds trivially, because every value on the
- * wire was named by an entry, never shipped as a template plus raw per-item
- * state.
+ * The server expands it. A resolved node carries no raw item state: `children` becomes one Stack
+ * per item, each holding the declared child entries cloned and resolved against that item, so
+ * every value on the wire was named by an entry.
  *
- * The expansion happens inside resolveProps(), not toNode(). A node nested
- * anywhere in a tree (which is every real use: an entry always sits inside an
- * Infolist) is serialized by Component's private toNodeGuarded()/toNodes()
- * pair, which calls a child's toNodeGuarded() directly rather than its public
- * toNode(), so a toNode() override here would simply never run except for a
- * standalone top-level call (verified against Component's own source: the
- * static toNodes() helper invokes `$component->toNodeGuarded($ancestors)`, not
- * `$component->toNode()`). resolveProps() is the one hook toNodeGuarded calls
- * polymorphically before it reads this entry's children, and reads them again
- * only AFTER resolveProps() returns, so swapping the declared per-item schema
- * for the resolved Stacks there, as a deliberate side effect, is what makes the
- * expansion take effect at any depth. It is recomputed fresh from the declared
- * template on every call, never from a previous call's Stacks, which is what
- * keeps a second serialization of the same instance byte identical to the
- * first.
+ * The expansion happens in resolveProps(), not toNode(): a nested node is serialized by
+ * Component's private toNodeGuarded() and toNodes(), which call a child's toNodeGuarded()
+ * directly, so a toNode() override would run only for a standalone top-level call. resolveProps()
+ * is the one hook toNodeGuarded() calls polymorphically before reading this entry's children, so
+ * swapping the declared per-item schema for the resolved Stacks there takes effect at any depth.
+ * It is recomputed from the declared template on every call, so a second serialization is
+ * byte-identical to the first.
  */
 final class RepeatableEntry extends Entry
 {
     /**
-     * The declared per-item schema. Held separately from Component's own
-     * inherited $children (routed here through the schema() override below)
-     * rather than through it directly, because these are a TEMPLATE: each is
-     * resolved fresh against a different item's state for every item, never
-     * against this entry's own record. Keeping them out of
-     * componentChildren()/subtreeComponents() is equally deliberate: an
-     * Infolist hands every descendant Entry its own record before
-     * serializing, and a template entry is not that entry, it is cloned once
-     * per item first.
+     * The declared per-item schema, held apart from the inherited $children because these are a
+     * template, resolved afresh against each item's state and never against this entry's own
+     * record. Keeping them out of componentChildren() and subtreeComponents() matters too: an
+     * Infolist hands every descendant Entry its own record, and a template entry is cloned per
+     * item first.
      *
      * @var list<Component>
      */
     private array $itemSchema = [];
 
     /**
-     * The column headings that turn the per-item stacks into table rows
-     * (ADR-0036 amendment 2026-07-29). Null is the stacked rendering this entry
-     * has always had; a list switches the presentation and nothing else.
+     * The column headings that turn the per-item stacks into table rows. Null is the stacked
+     * rendering; a list switches the presentation and nothing else.
      *
      * @var list<TableColumn>|Closure|null
      */
     private array|Closure|null $tableColumns = null;
 
-    /** The item grid width, or null for the one-per-row default (ADR-0049). */
     private ?int $gridColumns = null;
 
     /**
-     * Whether each item draws as its own card. NULL means the author never said,
-     * which is distinct from an explicit contained(true): the guard against
-     * pairing it with table() must fire only on a deliberate call, while the
-     * wire default stays true (ADR-0049 D8).
+     * Whether each item draws as its own card. Null means the author never said, distinct from
+     * contained(true): the guard against pairing it with table() fires only on a deliberate call,
+     * while the wire default stays true.
      */
     private ?bool $contained = null;
 
@@ -83,7 +63,7 @@ final class RepeatableEntry extends Entry
     }
 
     /**
-     * The child entries to render once per item, Filament-style.
+     * The child entries to render once per item.
      *
      * @param  array<Component>  $components
      */
@@ -95,23 +75,15 @@ final class RepeatableEntry extends Entry
     }
 
     /**
-     * Render the items as table ROWS under column headings rather than as
-     * stacked label/value pairs, mirroring Filament v5's
-     * `RepeatableEntry::table([TableColumn::make(...)])`.
+     * Renders the items as table rows under column headings rather than stacked label and value
+     * pairs, v5's `RepeatableEntry::table([TableColumn::make(...)])`.
      *
-     * IT IS A PRESENTATION PROP, NOT A TABLE. There is no sorting, no
-     * searching, no selection, no pagination, no per-row identity and no state
-     * of any kind, because there is nothing here to sort or select: the rows
-     * are this entry's item schema already expanded server side, and the whole
-     * subtree is read only. v5's own rendering is the same admission, an inline
-     * HTML table with no Livewire or Alpine binding anywhere in it. Nothing on
-     * this class offers those verbs, so there is no confusable to refuse; what
-     * IS refused is the one way v5 lets this go quietly wrong, below.
+     * A presentation prop, not a table: no sorting, searching, selection, pagination, row identity
+     * or state, since the rows are the item schema expanded server side and read-only. v5's
+     * rendering is the same, an inline HTML table with no Livewire or Alpine binding.
      *
-     * Columns pair with the item schema BY POSITION, as in v5: the nth child
-     * entry of every item lands under the nth heading. A cell whose entry has
-     * no state to show draws that entry's own placeholder, which is the same
-     * empty rendering it would have drawn stacked.
+     * Columns pair with the item schema by position, as in v5: the nth child entry of every item
+     * lands under the nth heading. A cell whose entry has no state draws that entry's placeholder.
      *
      * @param  array<TableColumn>|Closure|null  $columns
      */
@@ -125,9 +97,8 @@ final class RepeatableEntry extends Entry
     }
 
     /**
-     * Lays the items out in a grid of N columns rather than one per row,
-     * matching Filament v5's grid(). One column is the default, which is the
-     * stacked rendering, so it is omitted from the wire.
+     * Lays the items out in a grid of N columns, v5's grid(). One column, the stacked rendering,
+     * is the default and is omitted.
      */
     public function grid(int $columns = 2): static
     {
@@ -147,15 +118,9 @@ final class RepeatableEntry extends Entry
     }
 
     /**
-     * Draws each item as its own contained card, matching Filament v5's
-     * contained(), which likewise defaults to TRUE.
-     *
-     * BREAKING, and elected as such at ADR-0049 D8. Oriel's repeatable has
-     * always drawn plain rows separated by a rule, which is neither of v5's two
-     * states; adopting v5's default reshapes every existing repeatable into
-     * cards. `contained(false)` is the opt-out and reaches the plain rows again.
-     * Because TRUE is now the wire default, canonical minimisation omits it and
-     * emits only the explicit `contained: false`.
+     * Draws each item as its own contained card, v5's contained(), which defaults to true.
+     * `contained(false)` draws plain rows separated by a rule. True is the wire default, so only
+     * an explicit `contained: false` is emitted.
      */
     public function contained(bool $condition = true): static
     {
@@ -167,13 +132,9 @@ final class RepeatableEntry extends Entry
     }
 
     /**
-     * grid() and contained() tune the ITEM LAYOUT, and table() replaces it
-     * outright with rows under headings. v5 accepts the pairing and then never
-     * reaches the grid/contained code path at all, because its
-     * toEmbeddedHtml() early-returns into the table branch
-     * (RepeatableEntry.php:104-106, verified at v5.7.5). Oriel refuses rather
-     * than accepting configuration it will discard, which is the same call
-     * ADR-0036's amendment made about v5's silently truncated column pairing.
+     * grid() and contained() tune the item layout, and table() replaces it with rows under
+     * headings. v5 accepts the pairing and never reaches the grid or contained path, because its
+     * render early-returns into the table branch; Oriel refuses configuration it would discard.
      */
     private function guardItemLayout(): void
     {
@@ -206,15 +167,14 @@ final class RepeatableEntry extends Entry
             $this->resolveItems(),
         );
 
-        // Component's own schema(), reached past this class's override above,
-        // so the real (inherited) children toNodeGuarded reads next are the
-        // freshly resolved Stacks, never last call's.
+        // Component's own schema(), past this class's override, so the inherited children
+        // toNodeGuarded() reads next are the freshly resolved Stacks.
         parent::schema($stacks);
 
         $props = parent::resolveProps();
 
-        // The item state lives entirely in the expanded children; a
-        // repeatable entry names no scalar or structured value of its own.
+        // The item state lives entirely in the expanded children; a repeatable entry has no value
+        // of its own.
         unset($props['value']);
 
         $tableColumns = $this->resolveTableColumns();
@@ -229,8 +189,7 @@ final class RepeatableEntry extends Entry
             $props['grid'] = $this->gridColumns;
         }
 
-        // TRUE is the wire default (ADR-0049 D8), so canonical minimisation
-        // omits it and only the explicit opt-out crosses.
+        // True is the wire default, so only the explicit opt-out crosses.
         if ($this->contained === false) {
             $props['contained'] = false;
         }
@@ -239,17 +198,11 @@ final class RepeatableEntry extends Entry
     }
 
     /**
-     * The headings, resolved and guarded.
-     *
-     * THE ONE REFUSAL, and it is a parity-as-floor departure. v5 pairs cells to
-     * columns positionally and then SILENTLY DISCARDS every child entry past
-     * `count($tableColumns)`: adding a third entry to the item schema of a
-     * two-column table makes that entry vanish from the page with no error
-     * anywhere. That is precisely the kind of thing an author discovers by
-     * debugging, so a mismatch throws here and names both counts. An empty
-     * array is refused for the same reason rather than treated as "no table":
-     * `table([])` reads as a request that produced nothing, and the way to ask
-     * for the stacked rendering is to not call this at all.
+     * The headings, resolved and guarded. v5 pairs cells to columns positionally and silently
+     * discards every child entry past `count($tableColumns)`, so a third entry in a two-column
+     * table vanishes with no error. A mismatch throws here and names both counts. An empty array
+     * is refused too: `table([])` reads as a request that produced nothing, and the stacked
+     * rendering is asked for by not calling this.
      *
      * @return list<array<string, mixed>>
      */
@@ -299,11 +252,9 @@ final class RepeatableEntry extends Entry
     }
 
     /**
-     * The collection-valued attribute normalised to a plain list. Anything
-     * that is not list-shaped (null, a scalar, an associative array meant for
-     * KeyValueEntry instead) has no items to repeat, so it becomes an empty
-     * list rather than throwing, and an empty list swaps in no Stacks at all,
-     * so no `children` key is emitted (canonical minimisation).
+     * The collection-valued attribute as a plain list. Anything not list-shaped (null, a scalar,
+     * an associative array meant for KeyValueEntry) has no items, so it becomes an empty list, and
+     * an empty list emits no `children` key.
      *
      * @return list<mixed>
      */
@@ -321,9 +272,8 @@ final class RepeatableEntry extends Entry
     }
 
     /**
-     * CLONES the declared per-item entries so the template itself is never
-     * mutated: the same clones never survive into the next item or the next
-     * serialization.
+     * Clones the declared per-item entries so the template is never mutated and no clone survives
+     * into the next item or serialization.
      *
      * @return list<Component>
      */

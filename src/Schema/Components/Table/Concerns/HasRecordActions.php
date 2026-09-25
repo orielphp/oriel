@@ -13,9 +13,8 @@ use Oriel\Oriel\Schema\Enums\RecordActionsPosition;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
- * The per row actions (ADR-0012 D4), following Filament's v5 recordActions
- * name, and the construction-time guard that a row action's url or action
- * carries only the {key} placeholder, recursing through a group's children.
+ * v5's recordActions, and the guard that a row action's url or action carries only `{key}`,
+ * through groups too.
  */
 trait HasRecordActions
 {
@@ -30,17 +29,9 @@ trait HasRecordActions
     private Alignment|Closure|null $recordActionsAlignment = null;
 
     /**
-     * Where the row's actions sit (v5's `recordActionsPosition()`, ADR-0071's
-     * elected four cases built by that record's amendment). A string is accepted
-     * because v5's own `recordActions(..., $position)` accepts one, so ported
-     * code keeps working.
-     *
-     * `after-cells` is REFUSED BY NAME rather than left out of the enum, because
-     * an author who wrote it asked for something specific and "unrecognised
-     * value" would not tell them why they cannot have it. The enum's docblock
-     * carries the measurement: it is byte-identical to `after-columns` unless the
-     * unelected `RecordCheckboxPosition` moves the checkbox, and Oriel's
-     * selection cell is always leading.
+     * v5's recordActionsPosition(); a string is accepted as v5's recordActions(..., $position)
+     * does. `after-cells` is refused by name: it equals `after-columns` while the selection cell
+     * is always leading.
      */
     public function recordActionsPosition(RecordActionsPosition|string|Closure|null $position): static
     {
@@ -72,11 +63,8 @@ trait HasRecordActions
     }
 
     /**
-     * The resolved position, defaulting the way v5's getter does: by RENDER MODE
-     * rather than to a constant (`Table/Concerns/HasRecordActions.php:112-125`,
-     * v5.7.6). A classic table trails its actions; a columns-layout row puts them
-     * after the content, which is what Oriel's layout row already did before this
-     * setter existed.
+     * Defaults by render mode, as v5's getter does: trailing on a classic table, after the content
+     * in columns-layout.
      */
     public function getRecordActionsPosition(): RecordActionsPosition
     {
@@ -89,7 +77,6 @@ trait HasRecordActions
         return $this->defaultRecordActionsPosition();
     }
 
-    /** The position this table would resolve to with nothing declared. */
     private function defaultRecordActionsPosition(): RecordActionsPosition
     {
         return $this->hasColumnsLayout()
@@ -98,24 +85,9 @@ trait HasRecordActions
     }
 
     /**
-     * How the row's actions are justified WITHIN their cell (v5's
-     * `recordActionsAlignment()`, `Table/Concerns/HasRecordActions.php:83` at
-     * v5.8.0). It is a separate setter from the position, and that separation
-     * is v5's own: v5 does not derive one from the other, it exposes both, so
-     * an author who wants a leading cell aligned some other way has a control.
-     *
-     * It takes the same `Alignment` vocabulary a column's `alignment()` takes,
-     * rather than a second one, and inherits that enum's recorded contract: the
-     * reference renderer maps `start`, `center` and `end`, and the remaining
-     * members ride the wire and degrade under the ADR-0002 tolerant runtime
-     * until a renderer maps them. v5's own blade collapses `left` into `start`
-     * and `right` into `end` in exactly the same way.
-     *
-     * WHY THIS SHIPS BEFORE THE TRAILING-CELL SHRINK it is paired with. The
-     * shrink would repaint every consumer's table that has row actions, and
-     * ADR-0071 declined to take that decision on their behalf. Electing the
-     * setter first is what makes the shrink safe to generalise later, because a
-     * consumer the change repaints then has a named way to say otherwise.
+     * v5's recordActionsAlignment(), separate from the position as in v5. The shared Alignment
+     * vocabulary: the renderer maps start, center and end, and folds left and right as v5's blade
+     * does.
      */
     public function recordActionsAlignment(Alignment|string|Closure|null $alignment): static
     {
@@ -133,16 +105,8 @@ trait HasRecordActions
     }
 
     /**
-     * The resolved alignment, defaulting BY POSITION the way the rendered table
-     * already behaved before this setter existed.
-     *
-     * This is the one place Oriel and v5 differ here, and the divergence is
-     * ADR-0071's rather than new: v5 right-aligns every position by default and
-     * leaves a leading cell to take its share of the leftover track, which
-     * measured as a 355px cell with a 220px hole in it. Oriel hugs a leading
-     * cell to the start edge. So the DEFAULT is derived and the SETTER is
-     * absolute, which is exactly the shape `recordActionsPosition()` already
-     * has.
+     * Defaults by position. Divergence: v5 right-aligns every position, leaving a leading cell
+     * with a hole; Oriel hugs a leading cell to the start edge.
      */
     public function getRecordActionsAlignment(): Alignment
     {
@@ -151,7 +115,6 @@ trait HasRecordActions
         return $alignment instanceof Alignment ? $alignment : $this->defaultRecordActionsAlignment();
     }
 
-    /** The alignment this table would resolve to with nothing declared. */
     private function defaultRecordActionsAlignment(): Alignment
     {
         return in_array($this->getRecordActionsPosition(), [
@@ -161,14 +124,8 @@ trait HasRecordActions
     }
 
     /**
-     * Refused rather than silently coerced, which is the treatment this mode
-     * already gives `striped()`, `toggleable()` and `fixed()`. v5 accepts any
-     * case in any mode and renders the nearest thing, so a call that cannot be
-     * honoured there says nothing at all.
-     *
-     * Run at serialization as well as being reachable from the setter, because
-     * `columns()` may be called after `recordActionsPosition()` and the mode is
-     * not known until both have been.
+     * Refused rather than coerced, as striped(), toggleable() and fixed() are in this mode (v5
+     * renders the nearest thing). Rerun at serialization, since columns() may come later.
      */
     private function guardRecordActionsPosition(): void
     {
@@ -197,13 +154,8 @@ trait HasRecordActions
     }
 
     /**
-     * The per row actions (ADR-0012 D4), following Filament's v5 recordActions
-     * name. Each entry is an ordinary ADR-0008 Action or an ADR-0015 ActionGroup
-     * defined once for the table; a url() or action() may carry the {key}
-     * placeholder, which the renderer substitutes for each row's key. Only {key}
-     * is allowed, so any other placeholder is rejected here at construction
-     * rather than left to produce a broken link at render, and the check recurses
-     * through a group's children so a grouped action is validated identically.
+     * Defined once for the table; a url() or action() may carry `{key}`, substituted per row by
+     * the renderer. Any other placeholder is refused here, through groups too.
      *
      * @param  array<Action|ActionGroup>  $actions
      */
@@ -215,12 +167,7 @@ trait HasRecordActions
     }
 
     /**
-     * Append to the declared row actions rather than replacing them (v5's
-     * `pushRecordActions()`, ADR-0071).
-     *
-     * The decomposition is v5's own: there, `recordActions()` resets and
-     * delegates, so the append path is the only insertion path and the
-     * modifier below has exactly one place to run.
+     * v5's pushRecordActions(); recordActions() resets and delegates here, as in v5.
      *
      * @param  array<Action|ActionGroup>  $actions
      */
@@ -234,10 +181,8 @@ trait HasRecordActions
             if ($this->modifyUngroupedRecordActionsUsing !== null && ! $action instanceof ActionGroup) {
                 ($this->modifyUngroupedRecordActionsUsing)($action);
 
-                // The modifier may have set a url, an action, or a prefill, and
-                // a row action's placeholders are checked at construction
-                // rather than at render (ADR-0012 D4). Re-checking here is what
-                // keeps that guarantee true for a value this seam introduced.
+                // The modifier may have set a url, action or prefill, so placeholders are
+                // rechecked.
                 $this->assertOnlyKeyPlaceholder($action);
             }
 
@@ -248,19 +193,8 @@ trait HasRecordActions
     }
 
     /**
-     * A row action that varies BY RECORD has to be nameable, because the way it
-     * varies is a key on the row rather than a change to the node (ADR-0080
-     * D1/D1a). An unkeyed one would be unaddressable, so this refuses at
-     * declaration rather than emitting a hidden list nothing can match.
-     *
-     * The uniqueness half is the same guarantee from the other side: two row
-     * actions sharing a key would make the list ambiguous, and the renderer
-     * would hide both when the author meant one. Checked against the actions
-     * already pushed, so it holds across recordActions() and every later
-     * pushRecordActions() alike.
-     *
-     * Only actions that ask a per-record question are constrained. A key stays
-     * optional everywhere else, exactly as it was.
+     * An action that varies by record needs a unique key, since its variation is a key on the row;
+     * an unkeyed or duplicate one is refused at declaration, across every push.
      */
     private function assertRecordVisibilityIsAddressable(Action|ActionGroup $action): void
     {
@@ -288,30 +222,10 @@ trait HasRecordActions
     }
 
     /**
-     * Run a closure over every UNGROUPED row action as it is declared (v5's
-     * `modifyUngroupedRecordActionsUsing()`, ADR-0071).
-     *
-     * Rule 10 says to ask where v5 does the work and whether Oriel owns that
-     * seam. v5 does it at BUILD time on a live `Action` object it holds
-     * (`Table/Concerns/HasRecordActions.php:61-63`: it evaluates the closure
-     * with the action injected, discards the return value, and relies on the
-     * closure having mutated the object in place). Oriel holds live `Action`
-     * builders at exactly the same moment, so the seam is one Oriel owns; the
-     * closure receives the action and mutates it through the same fluent
-     * setters an author would have called by hand.
-     *
-     * v5 skips `ActionGroup`s, which is what "ungrouped" names, and so does
-     * this. It also does NOT recurse into a group's children, and neither does
-     * this: a grouped action is configured where it is declared.
-     *
-     * The value is what makes this more than sugar: `Table::configureUsing()`
-     * (ADR-0013) runs before any per-instance setter, so an application can
-     * give every table's row actions a house style in one place and still have
-     * a single table override it.
-     *
-     * The return value is DISCARDED, which is v5's own contract and is why the
-     * type is `mixed` rather than `void`: every fluent setter returns `static`,
-     * so the natural one-line arrow function returns the action it configured.
+     * v5's modifyUngroupedRecordActionsUsing(): the closure receives each ungrouped action as
+     * declared and mutates it through its setters. Groups and their children are skipped, as in
+     * v5. With Table::configureUsing() it gives every table's row actions a house style. The
+     * return value is discarded, as in v5.
      *
      * @param  (Closure(Action): mixed)|null  $callback
      */
@@ -323,14 +237,8 @@ trait HasRecordActions
     }
 
     /**
-     * Rejects a row action whose url, action, or string prefill carries any
-     * placeholder other than {key} (ADR-0012 D4), recursing through a group's
-     * actions (ADR-0015 D5). The candidates are read from the builders rather
-     * than a serialized node, so registering an action never forces its modal
-     * schema to serialize (ADR-0031 D6: a relationship select has no model
-     * context at registration). A Closure valued url, action, or prefill has no
-     * candidate to read here; the same rules re-run on its resolved string at
-     * serialization, under the scope stamped alongside this call.
+     * Read from the builders, so registration never serializes a modal schema (a relationship
+     * select has no model yet). A closure is checked on its resolved string at serialization.
      */
     private function assertOnlyKeyPlaceholder(Action|ActionGroup $action): void
     {

@@ -8,19 +8,14 @@ use Closure;
 use InvalidArgumentException;
 
 /**
- * Truncating a displayed value by characters or by words (ADR-0024 D4 for
- * limit(), widened by ADR-0049), shared by TextColumn and TextEntry.
+ * Truncates a displayed value by characters or by words, shared by TextColumn and TextEntry.
  *
- * BOTH truncate in the RENDERER, not at serialization. That is the ADR-0024 D4
- * decision extended rather than revisited: keeping the full value on the wire
- * preserves it for the tooltip and keeps sorting on the underlying value honest.
- * Filament v5 truncates server side with Str::limit()/Str::words() and therefore
- * cannot do either; the divergence is recorded, and words() inherits it so the
- * two truncations cannot disagree about where they happen.
+ * Both truncate in the renderer, not at serialization, so the full value stays on the wire for the
+ * tooltip and sorting stays on the underlying value. v5 truncates server side with Str::limit()
+ * and Str::words() and can do neither.
  *
- * v5 applies the character limit first and then the word limit to the already
- * truncated string, which makes the pair order-dependent and the second one
- * mostly meaningless. Oriel refuses the pair at construction instead.
+ * v5 applies the character limit and then the word limit to the truncated string, which makes the
+ * pair order-dependent; Oriel refuses the pair at construction.
  */
 trait TruncatesDisplayText
 {
@@ -38,10 +33,7 @@ trait TruncatesDisplayText
         return $this;
     }
 
-    /**
-     * Truncates the displayed value to a word count with an ellipsis, matching
-     * Filament v5's words().
-     */
+    /** Truncates the displayed value to a word count with an ellipsis, v5's words(). */
     public function words(int|Closure $count): static
     {
         $this->words = $count;
@@ -77,9 +69,8 @@ trait TruncatesDisplayText
     }
 
     /**
-     * One truncation per value. v5 accepts both and silently composes them in a
-     * fixed order; Oriel refuses rather than picking an order the author did not
-     * write (ADR-0049 D7).
+     * One truncation per value: v5 silently composes both in a fixed order, and Oriel refuses
+     * rather than pick an order the author did not write.
      */
     private function guardSingleTruncation(): void
     {

@@ -9,23 +9,18 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * One comparison a constraint offers (ADR-0054 D3): its wire name, its two
- * labels, the settings it reads, and the query it compiles to.
+ * One comparison a constraint offers: its wire name, two labels, the settings it reads, and the
+ * query it compiles to.
  *
- * DIVERGENCE from Filament v5, recorded rather than accidental. v5 makes every
- * operator a class (`ContainsOperator`, `IsMinOperator`, sixteen of them in the
- * scalar families alone) because `HasOperators::operators()` accepts instances
- * and class-strings, so an author restricting a constraint's operator list
- * names the classes. In Oriel's slice-1 surface no author ever names an
- * operator class: restriction is by NAME through `Constraint::operators([...])`,
- * which serializes as-is and reads the same in PHP and in the URL. The one v5
- * operator an author DOES name, `IsRelatedToOperator::make()` inside
- * `RelationshipConstraint::selectable()`, belongs to the filed relationship
- * slice, and its authoring shape is that slice's decision to take.
+ * A divergence from v5, which makes every operator a class (`ContainsOperator`, `IsMinOperator`,
+ * and so on) because `HasOperators::operators()` accepts instances and class-strings. Here an
+ * author restricts operators by name through `Constraint::operators([...])`, which serializes
+ * as-is and reads the same in PHP and the URL. The one v5 operator an author names directly,
+ * `IsRelatedToOperator` inside `selectable()`, is `RelationshipConstraint::selectable(string
+ * $titleAttribute)` here.
  *
- * The apply closure receives the QUALIFIED column, never a name from the rule:
- * the column comes from the authored `Constraint::attribute()` and the tree has
- * no say in it (ADR-0054 D2, extending the ADR-0011 D3 boundary).
+ * The apply closure receives the qualified column, never a name from the rule: the column comes
+ * from the authored `Constraint::attribute()`.
  */
 final readonly class Operator
 {
@@ -56,8 +51,8 @@ final readonly class Operator
     }
 
     /**
-     * Every settings key this operator accepts. The boundary's whitelist: a
-     * rule carrying any other key is refused, not trimmed.
+     * Every settings key this operator accepts, the boundary's whitelist: a rule carrying any
+     * other key is refused, not trimmed.
      *
      * @return list<string>
      */
@@ -78,12 +73,10 @@ final readonly class Operator
     }
 
     /**
-     * The `$target` is whatever the owning constraint points its operators at,
-     * and the constraint is the only thing that decides it. A scalar family
-     * passes the QUALIFIED COLUMN; the relationship family passes the
-     * RELATIONSHIP PATH, which must not be qualified because it names a
-     * relation rather than a column. Either way it comes from the authored
-     * constraint and never from the tree (ADR-0054 D2).
+     * The `$target` is whatever the owning constraint points its operators at. A scalar family
+     * passes the qualified column; the relationship family passes the relationship path,
+     * unqualified because it names a relation. Either way it comes from the authored constraint
+     * and never from the tree.
      *
      * @param  Builder<covariant Model>  $query
      * @param  array<string, mixed>  $settings

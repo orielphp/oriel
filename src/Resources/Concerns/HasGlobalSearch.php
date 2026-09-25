@@ -13,15 +13,11 @@ use Oriel\Oriel\Search\GlobalSearchResult;
 use Oriel\Oriel\Search\GlobalSearchResultAction;
 
 /**
- * The per-Resource global search surface (ADR-0052 D4), ported under Filament
- * v5.7.5's own names from `packages/panels/src/Resources/Resource/Concerns/
- * HasGlobalSearch.php`, which is where v5 keeps this too.
- *
- * The opt-in is v5's own and needs no invention: a resource participates when
- * `getGloballySearchableAttributes()` returns something. v5 derives that default
- * from `$recordTitleAttribute`; Oriel has no such property, so the default here
- * is the empty list and declaring the attributes IS the opt-in. `$isGloballySearchable`
- * is the explicit off switch beside it, exactly as in v5.
+ * The per-Resource global search surface, under Filament v5's names from
+ * `Resources/Resource/Concerns/HasGlobalSearch.php`. A resource participates when
+ * `getGloballySearchableAttributes()` returns something. v5 derives that default from
+ * `$recordTitleAttribute`; Oriel has no such property, so the default is empty and declaring the
+ * attributes is the opt-in. `$isGloballySearchable` is the explicit off switch, as in v5.
  *
  * @phpstan-require-extends \Oriel\Oriel\Resources\Resource
  */
@@ -46,14 +42,10 @@ trait HasGlobalSearch
     }
 
     /**
-     * v5's gate, ported under its own name (ADR-0052 D3). v5's third clause is
-     * `canAccess()`, which resolves to the `viewAny` policy; Oriel Resources
-     * carry no authorization surface at all, so there is nothing to inherit and
-     * the clause is left as an override point defaulting to true. That default
-     * is safe only because it sits behind two deliberate acts: the resource must
-     * declare searchable attributes, and it must be discovered or listed. It is
-     * still the coarse control an application overrides to fail closed, and the
-     * docs say so.
+     * v5's gate under its own name. v5's third clause is `canAccess()` (the `viewAny` policy);
+     * Oriel Resources have no authorization surface, so it is an override point defaulting to
+     * true. That is safe only because a resource must also declare searchable attributes and be
+     * discovered or listed; override it to fail closed.
      */
     public static function canGloballySearch(): bool
     {
@@ -105,11 +97,9 @@ trait HasGlobalSearch
     }
 
     /**
-     * v5 walks view then edit and gates each on a policy; Oriel has no policy
-     * layer, so it walks the pages the resource actually DECLARES, honouring
-     * ADR-0036's view-over-edit precedence, and returns null when it declares
-     * neither. A null URL drops the result (see getGlobalSearchResults), which
-     * is v5's behaviour for an unroutable record as well.
+     * v5 walks view then edit, gating each on a policy; Oriel has no policy layer, so it walks the
+     * pages the resource declares, view over edit, and returns null when it declares neither. A
+     * null URL drops the result, as v5 drops an unroutable record.
      */
     public static function getGlobalSearchResultUrl(Model $record): ?string
     {
@@ -123,12 +113,9 @@ trait HasGlobalSearch
     }
 
     /**
-     * The actions drawn beside one result (ADR-0078), under v5's own name and
-     * signature: an ordinary static receiving only the record.
-     *
-     * Declaring any is what turns the popup's result rows into a grid whose
-     * cells a reader can walk; a resource that declares none is serialized
-     * without the key and renders exactly as it did before.
+     * The actions drawn beside one result, under v5's name and signature. Declaring any turns the
+     * popup's result rows into a grid a reader can walk; a resource declaring none serializes
+     * without the key.
      *
      * @return list<GlobalSearchResultAction>
      */
@@ -150,12 +137,9 @@ trait HasGlobalSearch
     /**
      * This resource's contribution to one search.
      *
-     * The limit is applied server side and is not readable from the request:
-     * a client cannot ask for the table. It is also applied BEFORE the
-     * unroutable-record filter, which is v5's order and is worth naming rather
-     * than silently copying: a resource whose records mostly have no URL
-     * returns fewer than its limit, because the budget is spent on rows that
-     * are then discarded.
+     * The limit is applied server side, where a client cannot raise it, and before the
+     * unroutable-record filter, as v5 orders it: a resource whose records mostly have no URL
+     * returns fewer than its limit.
      *
      * @return list<GlobalSearchResult>
      */
@@ -191,9 +175,8 @@ trait HasGlobalSearch
     }
 
     /**
-     * One AND-ed group per word, every searchable attribute OR-ed within it.
-     * That is v5's shape and also ADR-0051's, which is why the splitting reuses
-     * the table's rule rather than forking a second one.
+     * One AND-ed group per word, every searchable attribute OR-ed within it: v5's shape and the
+     * table search's, so the splitting reuses the table's rule.
      *
      * @param  Builder<covariant Model>  $query
      */
@@ -215,11 +198,8 @@ trait HasGlobalSearch
      * @param  Builder<covariant Model>  $query
      */
     /**
-     * ADR-0063: the comparison is LikeTerm's, so a reader's `%` matches a literal
-     * percent sign here as it does in a table's own search. This was the fourth
-     * LIKE surface and the second unescaped one, and nothing in the ADR-0062
-     * filing named it — the filing was written from the three surfaces the select
-     * and the table between them own.
+     * The comparison is LikeTerm's, so a reader's `%` matches a literal percent sign, as in a
+     * table's own search.
      *
      * @param  Builder<covariant Model>  $query
      */
@@ -243,12 +223,9 @@ trait HasGlobalSearch
     }
 
     /**
-     * ADR-0051 shipped term splitting for the table's search and made
-     * whitespace the rule; v5 splits global search terms too
-     * (`shouldSplitGlobalSearchTerms()`, default true). Reused rather than
-     * forked, so a table and the palette cannot disagree about what two words
-     * mean. The CSV-tokenizer divergence ADR-0051 recorded is inherited with
-     * it: v5 supports a quoted phrase here and Oriel does not.
+     * v5 splits global search terms too (`shouldSplitGlobalSearchTerms()`, default true). Reused
+     * from the table's search so a table and the palette cannot disagree about what two words
+     * mean. v5 also supports a quoted phrase here; Oriel does not.
      *
      * @return list<string>
      */

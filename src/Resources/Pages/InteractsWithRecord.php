@@ -11,20 +11,18 @@ use RuntimeException;
 use WeakMap;
 
 /**
- * The record a view or edit page acts on, resolved from the raw {record}
- * route parameter through the resource's resolveRecord() (findOrFail, so a
- * missing record 404s exactly like implicit binding). getRecord() is v5's
- * `InteractsWithRecord::getRecord()`, which is how a header widget reaches
- * the record (ADR-0100 D1).
+ * The record a view or edit page acts on, resolved from the raw {record} route parameter through
+ * the resource's resolveRecord() (findOrFail, so a missing record 404s like implicit binding).
+ * getRecord() is v5's `InteractsWithRecord::getRecord()`, which is how a header widget reaches the
+ * record.
  */
 trait InteractsWithRecord
 {
     /**
-     * Keyed by the REQUEST, never held on the page alone: Laravel keeps one
-     * controller instance per route (`Route::getController()`), so a record
-     * cached on the page would be served to every later request on that route
-     * in the same application, which is every feature test and Pest's
-     * in-process browser server (found by the ADR-0100 D1 adversarial review).
+     * Keyed by the request, never held on the page alone: Laravel keeps one controller instance
+     * per route (`Route::getController()`), so a record cached on the page would be served to
+     * every later request on that route in the same application, which is every feature test and
+     * Pest's in-process browser server.
      *
      * @var WeakMap<Request, Model>|null
      */

@@ -10,25 +10,19 @@ use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationRuleParser;
 
 /**
- * The per-row rule compiler an item owner registers under its wildcard key
- * (`lines.*`), ADR-0073 D3.
+ * The per-row rule compiler an item owner registers under its wildcard key (`lines.*`).
  *
- * It is Laravel's own seam: `ValidationRuleParser::explodeWildcardRules()`
- * expands the wildcard against the submitted rows and calls `compile()` once per
- * row with the row and its concrete path, exactly as it does for `Rule::forEach`.
- * The difference from `Rule::forEach` is what the compile step re-parses.
- * `NestedRules::compile()` hands the WHOLE flattened payload to a fresh parser
- * for every row (`Rule::compile()`, `Arr::undot` over all of it), which makes a
- * repeater's validation quadratic in its row count: measured at 4.0 s for 2000
- * forged rows on a repeater capped at three, against 65 ms for the same rules
- * written by hand. This compiler parses only the row's own slice, so a nested
- * wildcard inside the row (`meta.*` on a key-value field) still expands and the
- * whole pass stays linear.
+ * It uses Laravel's own seam: `ValidationRuleParser::explodeWildcardRules()` expands the wildcard
+ * against the submitted rows and calls `compile()` per row with the row and its path, as for
+ * `Rule::forEach`. Unlike `Rule::forEach`, whose `NestedRules::compile()` re-parses the whole
+ * flattened payload for every row (quadratic in row count: 4.0 s for 2000 forged rows on a
+ * repeater capped at three, against 65 ms for hand-written rules), this parses only the row's own
+ * slice, so a nested wildcard inside a row still expands and the pass stays linear.
  *
- * A keyed row (a repeater item, a builder block) also gets `array` on the row
- * itself, so a forged scalar where an object was expected is a 422 rather than
- * a row that silently compiles to nothing and vanishes from `validated()`. A
- * simple repeater's row IS the value, so its rules apply to the element as a list.
+ * A keyed row (a repeater item, a builder block) also gets `array` on the row itself, so a forged
+ * scalar where an object was expected is a 422 rather than a row that compiles to nothing and
+ * vanishes from `validated()`. A simple repeater's row is the value, so its rules apply to the
+ * element.
  */
 final readonly class ItemRules implements CompilableRules
 {

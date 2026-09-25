@@ -7,14 +7,10 @@ namespace Oriel\Oriel\Schema\Concerns;
 use Closure;
 
 /**
- * The flex item growth concern (ADR-0032 F1), carried by the Component base
- * exactly where Filament carries its own CanGrow, so any component placed
- * inside a Flex may opt out of filling the free space.
- *
- * Growing is the default, matching Filament's canGrow(bool $default = true),
- * so only grow(false) reaches the wire per canonical form. Outside a flex
- * context the renderer emits no growth classes at all, so the flag is ignored
- * there rather than producing an inert class.
+ * Flex item growth, carried by the Component base where v5 carries its own CanGrow, so any
+ * component inside a Flex may opt out of filling the free space. Growing is the default, as v5's
+ * canGrow(bool $default = true), so only grow(false) reaches the wire. Outside a flex context the
+ * renderer emits no growth class.
  */
 trait CanGrow
 {

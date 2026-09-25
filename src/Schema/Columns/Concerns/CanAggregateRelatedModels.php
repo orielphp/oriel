@@ -12,36 +12,24 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
- * Relationship aggregate columns (ADR-0084), the Filament v5 concern name and
- * the v5 signatures: counts(), exists(), avg(), max(), min() and sum() on a
- * column (`support/src/Concerns/CanAggregateRelatedModels.php:51-110`, v5.8.2
- * `7f52d19`).
+ * Relationship aggregate columns, under v5's concern name and signatures: counts(), exists(),
+ * avg(), max(), min() and sum().
  *
- * THE AGGREGATE IS PLAIN ELOQUENT AND SO IS THE PORT. v5's applier is six
- * `->when()` branches over `withAvg`/`withCount`/`withExists`/`withMax`/
- * `withMin`/`withSum` (`tables/src/Columns/Concerns/InteractsWithTableQuery.php:
- * 18-39`), and the RESULT reaches the cell by Laravel's own attribute naming
- * convention rather than by anything the framework adds: v5's own documentation
- * states the contract as "the name of the column must be `users_count`"
- * (`tables/docs/02-columns/01-overview.md:120`). Oriel's display resolver
- * already reads a flat key straight off the model, so nothing downstream of the
- * builder needs to know an aggregate happened — measured rather than assumed,
- * including the ADR-0034 footer, which aggregates over `fromSub($query
- * ->toBase(), 'oriel_summary')` and therefore sees the alias for free.
+ * The aggregate is plain Eloquent, as in v5 (`withAvg`, `withCount`, `withExists`, `withMax`,
+ * `withMin`, `withSum`), and the result reaches the cell by Laravel's attribute naming convention:
+ * v5's docs state that the column must be named `users_count`. The display resolver reads that
+ * flat key off the model, and the footer aggregates over `fromSub($query->toBase(),
+ * 'oriel_summary')`, so it sees the alias too.
  *
- * ONE GUARD v5 DOES NOT HAVE, on the parity-is-the-floor doctrine. Because the
- * convention IS the contract, `TextColumn::make('mission_count')->counts(
- * 'missions')` renders an empty cell forever in v5, silently, and the author's
- * only clue is the absence. The setter therefore refuses a key that cannot
- * receive the aggregate and names the key Laravel will actually write. The
- * guard stands down where the answer is genuinely unknowable before the query
- * runs: a Closure specification, or an Expression aggregate column.
+ * One guard v5 lacks: because the convention is the contract,
+ * `TextColumn::make('mission_count')->counts('missions')` renders an empty cell forever in v5,
+ * silently. The setter refuses a key that cannot receive the aggregate and names the key Laravel
+ * will write. It stands down where the answer is unknowable before the query runs: a Closure
+ * specification or an Expression aggregate column.
  *
- * TWO v5 HOLES ARE INHERITED RATHER THAN GUARDED, both because they already
- * fail loudly. A relationship that does not exist reaches Eloquent and throws;
- * `searchable()` over an aggregate emits `where <alias> like ?`, which no
- * supported driver accepts. Neither is the silent failure the guard above
- * exists for, so neither earns a second guard.
+ * Two v5 holes are inherited because they already fail loudly: an unknown relationship throws in
+ * Eloquent, and `searchable()` over an aggregate emits `where <alias> like ?`, which no supported
+ * driver accepts.
  */
 trait CanAggregateRelatedModels
 {
@@ -106,8 +94,8 @@ trait CanAggregateRelatedModels
     }
 
     /**
-     * Fold this column's aggregates into the table's one builder. v5's shape,
-     * without its `->when()` chain: an unset aggregate is simply not recorded.
+     * Folds this column's aggregates into the table's one builder, v5's shape without its
+     * `->when()` chain.
      *
      * @param  Builder<covariant Model>  $query
      * @return Builder<covariant Model>
@@ -213,11 +201,9 @@ trait CanAggregateRelatedModels
     }
 
     /**
-     * Laravel's own alias rule, reproduced rather than approximated
-     * (`Eloquent\Concerns\QueriesRelationships::withAggregate()`), including its
-     * `relation as alias` form. The three lines are a duplication on purpose:
-     * the convention is this feature's entire contract, so a guard that guessed
-     * at it would be worse than none.
+     * Laravel's own alias rule (`QueriesRelationships::withAggregate()`), its `relation as alias`
+     * form included, reproduced exactly: the convention is this feature's whole contract, so a
+     * guard that guessed at it would be worse than none.
      */
     private function aliasFor(string $name, string $function, string $column): string
     {

@@ -13,13 +13,10 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Support\OptionSearch;
 
 /**
- * A select filter (ADR-0012 D3, broadened by ADR-0030 D4). Like a column it is
- * not a node: it serializes into the table node's `filters` array. A single
- * select expresses strict equality on a real column; multiple() widens the
- * application to whereIn over a bracketed `values` array; relationship()
- * resolves its options from a related model at serialization (preload by
- * construction) and applies as whereHas on the related key. The value must be
- * among the declared options or it is ignored.
+ * A select filter. Like a column, not a node: it serializes into the table node's `filters` array.
+ * A single select is strict equality on a real column; multiple() widens it to whereIn over a
+ * bracketed `values` array; relationship() resolves its options from a related model and applies
+ * as whereHas on the related key. A value must be among the declared options or it is ignored.
  */
 final class SelectFilter extends BaseFilter
 {
@@ -43,24 +40,23 @@ final class SelectFilter extends BaseFilter
     private bool $relationshipOptionsResolved = false;
 
     /**
-     * Tri-state, exactly as the field's is (ADR-0061 D1). Null is "the author
-     * never said", which takes v5's default; an explicit `preload(false)` is a
-     * request the guards can refuse where v5 would accept it and do nothing.
+     * Tri-state, as the field's is: null means the author never said and takes v5's default; an
+     * explicit `preload(false)` is a request the guards can refuse where v5 accepts and ignores
+     * it.
      */
     private bool|Closure|null $preloaded = null;
 
     private int|Closure $optionsLimit = 50;
 
     /**
-     * The related model, kept from option resolution so a lazy filter can answer
-     * the edit-value guarantee below without being handed the table's model twice.
+     * The related model, kept from option resolution so a lazy filter can resolve its applied
+     * value's label without being handed the table's model again.
      */
     private ?Model $relatedModel = null;
 
     /**
-     * The selectable options as a map of the stored value to its human label,
-     * following Filament where the array keys are the values matched against the
-     * column and the array values are the labels.
+     * The options as a map of stored value to label, as in v5: keys are matched against the
+     * column, values are the labels.
      *
      * @param  array<array-key, string>  $options
      */
@@ -71,10 +67,7 @@ final class SelectFilter extends BaseFilter
         return $this;
     }
 
-    /**
-     * The real column the equality applies to. It defaults to the filter name,
-     * following Filament, so it is only needed when the column differs.
-     */
+    /** The real column the equality applies to, defaulting to the filter name as in v5. */
     public function attribute(?string $attribute): self
     {
         $this->attribute = $attribute;
@@ -83,10 +76,8 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * Widens the application from where to whereIn (ADR-0030 D4). The URL
-     * carries a real bracketed array under the `values` field since ADR-0051
-     * D4a, so an option value containing a comma is no longer a problem and the
-     * construction guard that rejected one is gone with the convention.
+     * Widens the application from where to whereIn. The URL carries a real bracketed array under
+     * the `values` field, so an option value may contain a comma.
      */
     public function multiple(bool $condition = true): self
     {
@@ -96,12 +87,10 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * Resolves the options from an Eloquent relationship on the table's model
-     * (ADR-0030 D4): the related titleAttribute plucked keyed by the related
-     * primary key, at serialization (preload by construction; searchable and
-     * async loading are deferred to bundle 2). Application is whereHas on the
-     * related key. modifyQueryUsing is a request-time closure injected with
-     * `query`, applied to the options query and the application query alike.
+     * Resolves the options from an Eloquent relationship on the table's model: the related
+     * titleAttribute plucked keyed by the related primary key. Applies as whereHas on the related
+     * key. modifyQueryUsing is a request-time closure injected with `query`, applied to the
+     * options query and the application query alike.
      */
     public function relationship(string $name, string $titleAttribute, ?Closure $modifyQueryUsing = null): self
     {
@@ -117,9 +106,8 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * Renders the popover control as a combobox with a filter input
-     * (ADR-0031 D7, cashing the ADR-0030 deferral): the declared or
-     * relationship-preloaded options filter client-side.
+     * Renders the control as a combobox with a filter input; declared or preloaded options filter
+     * client side.
      */
     public function searchable(bool $condition = true): self
     {
@@ -129,12 +117,10 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * The async options contract on the filter (ADR-0031 D7): the same
-     * read-only GET returning pairs the form-side select uses. A filter with
-     * an endpoint has no complete declared-options whitelist, so its values
-     * apply as bound query parameters without the membership check — SQL-safe
-     * by binding, and semantically safe for a relationship filter, where an
-     * unknown key matches nothing through whereHas.
+     * The async options endpoint, the same read-only GET returning pairs the form select uses. A
+     * filter with an endpoint has no complete declared whitelist, so its values apply as bound
+     * query parameters without the membership check: SQL-safe by binding, and semantically safe
+     * for a relationship filter, where an unknown key matches nothing through whereHas.
      */
     public function optionsUrl(string|Closure $url): self
     {
@@ -144,16 +130,10 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * Whether a relationship filter's options ride the table node (ADR-0061 V5).
-     * v5's own lever and v5's own default: `preload()` lives on
-     * `Filters/Concerns/HasRelationship.php:39-44` at v5.7.6, defaults FALSE, and
-     * `getFormField()` hands it to the underlying field (`SelectFilter.php:326`),
-     * whose gate returns no options at all when searchable and not preloaded
-     * (`Select.php:1063-1067`). So a searchable relationship filter is LAZY in v5
-     * and opts in.
-     *
-     * BREAKING against ADR-0030 D4, which preloaded by construction. The two
-     * shapes v5 accepts and ignores are refused instead, matching the field.
+     * Whether a relationship filter's options ride the table node, v5's `preload()` with its
+     * default of false. v5 hands it to the underlying field, whose gate returns no options when
+     * searchable and not preloaded, so a searchable relationship filter is lazy and opts in. The
+     * two shapes v5 accepts and ignores are refused, as on the field.
      */
     public function preload(bool|Closure $condition = true): self
     {
@@ -163,11 +143,9 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * Read the way the field's is: a filter that is not searchable renders its
-     * whole list and has no lazy mode, and a searchable one embeds only on an
-     * explicit preload(). Consulted only for a relationship filter, because
-     * declared options are a declaration rather than a query and there is
-     * nothing to defer.
+     * Read as the field's is: a filter that is not searchable renders its whole list and has no
+     * lazy mode, and a searchable one embeds only on an explicit preload(). Consulted only for a
+     * relationship filter, since declared options are a declaration with nothing to defer.
      */
     public function preloadsOptions(): bool
     {
@@ -179,8 +157,8 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * Whether this filter's options are resolved lazily, so the endpoint owns
-     * the list and nothing rides the node.
+     * Whether this filter's options resolve lazily, so the endpoint owns the list and nothing
+     * rides the node.
      */
     public function hasLazyOptions(): bool
     {
@@ -188,9 +166,8 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * The cap on one page of SEARCH results, v5's name and v5's place on the
-     * filter (`SelectFilter.php:328`). Server-side only, so it never serializes.
-     * It deliberately does not cap the preload — see resolveRelationshipOptions().
+     * The cap on one page of search results, v5's name and place. Server-side only, never
+     * serialized, and deliberately not a cap on the preload (see resolveRelationshipOptions()).
      */
     public function optionsLimit(int|Closure $limit): self
     {
@@ -200,11 +177,9 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * Whether the resource options route can serve this filter's search
-     * (ADR-0061 V5). A relationship filter knows its own query, so the route
-     * answers it from the same declaration the options come from — the field's
-     * arrangement, now reaching the filter that previously had no server-side
-     * search at all.
+     * Whether the resource options route can serve this filter's search. A relationship filter
+     * knows its own query, so the route answers from the declaration the options come from, as for
+     * the field.
      */
     public function hasAsyncSearch(): bool
     {
@@ -212,10 +187,8 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * Executes this filter's server-side search, in the ADR-0006 pairs encoding
-     * the options route returns. The same relationship query the preload runs,
-     * narrowed through the shared OptionSearch compiler, so the list a reader is
-     * offered comes from the one declaration.
+     * This filter's server-side search, in the pairs encoding the options route returns: the
+     * relationship query the preload runs, narrowed through the shared OptionSearch compiler.
      *
      * @return list<array{value: mixed, label: mixed}>
      */
@@ -252,14 +225,10 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * The edit-value guarantee, on the filter (ADR-0061 V5). The field has had
-     * this since ADR-0031 D5 and for the same reason: with no option list on the
-     * wire, the APPLIED value's pair is the only thing that can name it, and
-     * without it the active-filter chip reads "Team: 4" — the raw key — where it
-     * used to read "Team: Platform". Resolved through a targeted whereIn rather
-     * than by fetching the list.
-     *
-     * Empty for an eager filter, whose own options already carry every label.
+     * The applied value's label pair, as the field has. With no option list on the wire it is the
+     * only thing that can name the value, so the active-filter chip reads "Team: Platform" rather
+     * than "Team: 4". Resolved through a targeted whereIn rather than by fetching the list. Empty
+     * for an eager filter, whose options carry every label.
      *
      * @return list<array{value: string, label: string}>
      */
@@ -292,10 +261,9 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * v5's chip (`SelectFilter.php:54-146` at v5.8.4): "{indicator}: {label}",
-     * a multiple filter's labels joined into ONE chip with ", " and a final
-     * " & ", in the options' own order, and NO chip when no label names the
-     * applied value (an async value this server cannot name, for instance).
+     * v5's chip: "{indicator}: {label}", a multiple filter's labels joined into one chip with ", "
+     * and a final " & " in the options' order, and no chip when no label names the applied value
+     * (an async value this server cannot name).
      */
     protected function defaultIndicators(mixed $applied, array $state): array
     {
@@ -334,11 +302,9 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * Fills in the options endpoint a lazy filter needs, when the author left it
-     * unset and the surface can supply one (ADR-0061 V5). The field has had this
-     * affordance since ADR-0031 D2; without it the breaking default would refuse
-     * every `relationship()->searchable()` filter with no author-side fix, since
-     * a filter's optionsUrl was author-supplied only.
+     * Fills in the options endpoint a lazy filter needs when the author left it unset and the
+     * surface can supply one, as the field does; otherwise every `relationship()->searchable()`
+     * filter would be refused with no author-side fix.
      */
     public function injectOptionsUrl(string $url): void
     {
@@ -375,9 +341,8 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * Whether the value is one of the declared options. This is the option value
-     * whitelist: a value that was not offered is ignored rather than applied
-     * (ADR-0012 D3).
+     * Whether the value is one of the declared options: the option whitelist. A value that was not
+     * offered is ignored rather than applied.
      */
     public function hasOption(string $value): bool
     {
@@ -391,9 +356,9 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * Resolves relationship options from the table's model, once, before the
-     * filter serializes or resolves a request value (ADR-0030 D4). Idempotent;
-     * a misdeclared relation fails loudly because it is an authoring bug.
+     * Resolves relationship options from the table's model, once, before the filter serializes or
+     * resolves a request value. Idempotent; a misdeclared relation fails loudly, since it is an
+     * authoring bug.
      */
     public function resolveRelationshipOptions(Model $model): void
     {
@@ -401,10 +366,9 @@ final class SelectFilter extends BaseFilter
             return;
         }
 
-        // The lazy mode (ADR-0061 V5): the endpoint owns the list, so nothing is
-        // resolved here and nothing rides the node. The relation is still walked
-        // once, so a misdeclared relationship stays a loud authoring bug rather
-        // than becoming a runtime 500 on the first search.
+        // The lazy mode: the endpoint owns the list, so nothing resolves here and nothing rides
+        // the node. The relation is still walked once, so a misdeclared relationship stays a loud
+        // authoring bug rather than a 500 on the first search.
         if (! $this->preloadsOptions()) {
             $this->relatedModel = $this->relation($model)->getRelated();
             $this->relationshipOptionsResolved = true;
@@ -428,12 +392,10 @@ final class SelectFilter extends BaseFilter
 
         $options = [];
 
-        // DELIBERATELY UNLIMITED, where v5 caps a searchable eager list
-        // (`Select.php:1145` applies optionsLimit once search columns exist). This
-        // resolved list doubles as the membership whitelist (ADR-0012 D3), which
-        // v5 has no equivalent of, so truncating it would start refusing values
-        // the filter really offers. optionsLimit() caps one SEARCH page, where
-        // there is no whitelist to damage.
+        // Deliberately unlimited, where v5 caps a searchable eager list: this list doubles as the
+        // membership whitelist, which v5 has no equivalent of, so truncating it would refuse
+        // values the filter really offers. optionsLimit() caps one search page, where there is no
+        // whitelist to damage.
         foreach ($query->pluck($this->relationshipTitleAttribute ?? '', $related->getKeyName()) as $key => $title) {
             $options[(string) $key] = is_scalar($title) ? (string) $title : '';
         }
@@ -443,9 +405,8 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * The two shapes where v5 accepts preload() and nothing happens, refused here
-     * exactly as the field refuses them (ADR-0061 D1), each naming the state the
-     * author is actually in.
+     * The two shapes where v5 accepts preload() and nothing happens, refused as the field refuses
+     * them, each naming the author's actual state.
      */
     private function guardPreload(): void
     {
@@ -483,38 +444,31 @@ final class SelectFilter extends BaseFilter
     }
 
     /**
-     * Whether the options that rode the node are the WHOLE offered set, and so
-     * usable as the ADR-0012 D3 membership whitelist.
-     *
-     * The predicate this replaced was "has no optionsUrl", which stopped being
-     * the same question the moment ADR-0061 V5 injected a route into every
-     * searchable relationship filter: a PRELOADED filter would have lost its
-     * whitelist purely because a url had appeared beside its complete list. What
-     * decides it is whether anything was actually withheld.
+     * Whether the options that rode the node are the whole offered set, and so usable as the
+     * membership whitelist. It asks whether anything was withheld rather than whether an
+     * optionsUrl exists, since every searchable relationship filter gets an injected route while a
+     * preloaded one still has its complete list.
      */
     private function hasCompleteOptions(): bool
     {
-        // Lazy: nothing rode the node, so there is no list to check against.
+        // Lazy: nothing rode the node, so there is no list to check.
         if ($this->hasLazyOptions()) {
             return false;
         }
 
-        // A relationship filter that preloaded resolved its whole scoped set,
-        // deliberately uncapped for exactly this reason.
+        // A preloaded relationship filter resolved its whole scoped set, uncapped for this reason.
         if ($this->hasRelationship()) {
             return true;
         }
 
-        // Declared options are complete unless an author-supplied endpoint widens
-        // them past what was declared, which is the original ADR-0031 D7 case.
+        // Declared options are complete unless an author-supplied endpoint widens them.
         return $this->optionsUrl === null;
     }
 
     protected function parseTypedState(array $raw): mixed
     {
-        // An async filter opted out of the membership whitelist (ADR-0031
-        // D7): its declared options are incomplete by design, so values apply
-        // as bound parameters.
+        // An async filter opts out of the membership whitelist: its declared options are
+        // incomplete by design, so values apply as bound parameters.
         $accepts = $this->hasCompleteOptions()
             ? fn (string $value): bool => $this->hasOption($value)
             : fn (string $value): bool => true;
@@ -525,10 +479,9 @@ final class SelectFilter extends BaseFilter
             return is_string($value) && $value !== '' && $accepts($value) ? $value : null;
         }
 
-        // A multiple() select travels as a real bracketed array under `values`,
-        // which is v5's field name and v5's shape (ADR-0051 D4a, retiring the
-        // ADR-0030 D4 comma convention). Unknown members drop, the valid
-        // remainder applies, an empty remainder reads as absent.
+        // A multiple() select travels as a bracketed array under `values`, v5's field name and
+        // shape. Unknown members drop, the valid remainder applies, and an empty remainder reads
+        // as absent.
         $values = $raw['values'] ?? null;
 
         if (! is_array($values)) {
@@ -562,9 +515,8 @@ final class SelectFilter extends BaseFilter
 
     public function defaultValue(): mixed
     {
-        // The async whitelist opt-out (ADR-0031 D7) applies to a declared
-        // default exactly as it does to a request value, and asks the same
-        // completeness question since ADR-0061 V5.
+        // The async whitelist opt-out applies to a declared default as to a request value, asking
+        // the same completeness question.
         $accepts = $this->hasCompleteOptions()
             ? fn (string $value): bool => $this->hasOption($value)
             : static fn (string $value): bool => true;
@@ -644,11 +596,10 @@ final class SelectFilter extends BaseFilter
 
     public function toArray(): array
     {
-        // Here rather than in resolveRelationshipOptions(), which is only reached
-        // for a filter that HAS a relationship — so the guard that refuses
-        // preload() without one could never have fired from inside it. Serialization
-        // is the one point every filter passes through, and it is where the field's
-        // twin guard lives too (Select::resolveProps()).
+        // Here rather than in resolveRelationshipOptions(), which only a filter with a
+        // relationship reaches, so the guard refusing preload() without one could never fire
+        // there. Serialization is the one point every filter passes, where the field's twin guard
+        // lives too (Select::resolveProps()).
         $this->guardPreload();
 
         $options = [];
@@ -681,9 +632,8 @@ final class SelectFilter extends BaseFilter
                 throw new InvalidArgumentException(sprintf('The filter "%s" is a searchable relationship filter that does not preload, so its options come from the async endpoint, and it has none. Give it optionsUrl(), put the table on a resource (which injects the resource options route), or call preload() to embed the options as before.', $this->name));
             }
 
-            // A POSITIVE flag, the same reason the field's is: Vue coerces an
-            // absent boolean prop to false, so "lazy" travels and "preloaded"
-            // is its absence (ADR-0061 D1).
+            // A positive flag, as on the field: Vue coerces an absent boolean prop to false, so
+            // "lazy" travels and "preloaded" is its absence.
             $wire['lazyOptions'] = true;
         }
 

@@ -14,30 +14,10 @@ use Oriel\Oriel\Schema\QueryBuilder\RuleTree;
 use Oriel\Oriel\Schema\Support\GridVocabulary;
 
 /**
- * The recursive rule-tree editor (ADR-0054), mirroring Filament v5's
- * `Filament\QueryBuilder\Forms\Components\RuleBuilder`.
- *
- * v5's `RuleBuilder extends Builder`, so its tree is a Builder whose blocks are
- * the constraints plus one special `or` block, and the nesting runs Builder →
- * Block → Repeater → Builder. ORIEL'S RULE BUILDER IS ITS OWN NODE TYPE, and
- * that is a correction to the depth election's own sizing premise rather than a
- * preference. The election read v5's `extends Builder` and concluded Oriel had
- * already shipped the recursion in ADR-0043. It had not: ADR-0043 shipped a
- * FLAT Builder and refuses nesting outright, through
- * `ExpandsItemSchemas::guardNoNestedSubtreeState()` and four tests
- * (`tests/BuilderFieldTest.php:285-314`), because index-stable error routing
- * across two levels was unverified. The shape v5 nests with is precisely the
- * shape that guard exists to reject, so riding the Builder here would mean
- * punching a hole in a deliberate refusal to reuse machinery that does not fit.
- *
- * Owning the node type instead costs one adapter and buys a shape with no
- * Builder vestiges: no `data` wrapper around each rule (v5 carries one because
- * a Builder row IS `{type, data}`), and no repeater level inside an `or` node.
- *
- * A rule tree is NOT form state. It is filter state: it travels in the query
- * string, it is never submitted through a form POST, and it carries no
- * validation error bag. That is why it is not an `OwnsSubtreeState` field and
- * why the guard above does not apply to it.
+ * The recursive rule-tree editor, v5's RuleBuilder. Its own node type rather than a nested Builder
+ * as in v5: Builder refuses nesting, and owning the node drops v5's `data` wrapper and the
+ * repeater level inside an `or`. A rule tree is filter state (query string, no error bag), not
+ * form state, so it is not an OwnsSubtreeState field.
  */
 final class RuleBuilder extends Field implements ParsesFilterState
 {
@@ -49,8 +29,7 @@ final class RuleBuilder extends Field implements ParsesFilterState
     private int $maxNestingDepth = RuleTree::DEFAULT_MAX_NESTING_DEPTH;
 
     /**
-     * The constraint menu's own column count, normalized, or null when
-     * undeclared. Never an empty array; see GridVocabulary::normalizeColumns().
+     * Null when undeclared; never an empty array.
      *
      * @var int|non-empty-array<string, int>|null
      */
@@ -59,8 +38,7 @@ final class RuleBuilder extends Field implements ParsesFilterState
     private ?Width $constraintPickerWidth = null;
 
     /**
-     * The authored vocabulary. Every column this tree can ever ask about comes
-     * from here and from nowhere else (ADR-0054 D2).
+     * Every column the tree can ask about comes from here.
      *
      * @param  array<array-key, mixed>  $constraints
      */
@@ -89,11 +67,7 @@ final class RuleBuilder extends Field implements ParsesFilterState
         return $this;
     }
 
-    /**
-     * The most leaf rules a submitted tree may carry, Filament v5's
-     * `maxRules()`. Bounded by DEFAULT here, where v5 leaves it null; see the
-     * trust statement on RuleTree.
-     */
+    /** v5's maxRules(), bounded by default here where v5 leaves it null (see RuleTree). */
     public function maxRules(int $count): static
     {
         if ($count < 1) {
@@ -105,11 +79,7 @@ final class RuleBuilder extends Field implements ParsesFilterState
         return $this;
     }
 
-    /**
-     * How many levels of OR nesting a submitted tree may carry, v5's
-     * `maxNestingDepth()`. The root AND-list is level 1, so 1 forbids OR
-     * groups entirely and the client stops offering them.
-     */
+    /** v5's maxNestingDepth(). The root AND list is level 1, so 1 forbids OR groups. */
     public function maxNestingDepth(int $depth): static
     {
         if ($depth < 1) {
@@ -122,17 +92,8 @@ final class RuleBuilder extends Field implements ParsesFilterState
     }
 
     /**
-     * Lay the constraint menu out in tracks, v5's `constraintPickerColumns()`.
-     *
-     * v5 keeps this vocabulary on TWO doors and they are not the same: the form
-     * component has columns only and delegates to the Builder it extends
-     * (`query-builder/src/Forms/Components/RuleBuilder.php:188`), while the
-     * table filter owns both and forwards them into that Builder
-     * (`tables/src/Filters/QueryBuilder.php:287,324,52-53`), all at v5.8.2
-     * (`7f52d19`). Oriel's rule builder does not extend its Builder — it is its
-     * own node type, for the reason this class's own docblock states — so the
-     * width lands here as well as on the filter. That is a deliberate
-     * divergence: the width has to sit on the node that serializes it.
+     * v5's constraintPickerColumns(). The width lives here too, because this node serializes it
+     * (v5 keeps it on its Builder).
      *
      * @param  int|array<string, int|null>  $columns
      */
@@ -143,13 +104,7 @@ final class RuleBuilder extends Field implements ParsesFilterState
         return $this;
     }
 
-    /**
-     * The constraint menu's width, over the same bounded Width vocabulary the
-     * Builder's block picker speaks. v5 types its filter-side setter on a bare
-     * string (`tables/src/Filters/QueryBuilder.php:324`); Oriel keeps the enum,
-     * as it already does for `blockPickerWidth()`, so an unknown token is an
-     * error where it is written rather than a class the renderer cannot map.
-     */
+    /** The Width enum, where v5 takes a bare string, so an unknown token fails where it is written. */
     public function constraintPickerWidth(Width $width): static
     {
         $this->constraintPickerWidth = $width;
@@ -158,9 +113,8 @@ final class RuleBuilder extends Field implements ParsesFilterState
     }
 
     /**
-     * The Builder's derivation, shared rather than re-invented: an undeclared
-     * width follows the largest declared column count, and a count outside 2-6
-     * derives nothing, so a one-column menu keeps its own default width.
+     * The Builder's derivation: an undeclared width follows the largest column count; counts
+     * outside 2 to 6 derive nothing.
      */
     private function resolvedConstraintPickerWidth(): ?string
     {
@@ -195,11 +149,8 @@ final class RuleBuilder extends Field implements ParsesFilterState
     }
 
     /**
-     * Whether any declared constraint reaches a RELATION and so cannot
-     * serialize or parse until it has been told the table's model (ADR-0054
-     * slice 2). False for a tree of scalar constraints, which is why an
-     * existing query builder needs no model and keeps working on a records()
-     * table.
+     * Whether a constraint reaches a relation and needs the table's model; false for scalar
+     * constraints, which is why a records() table works.
      */
     public function needsModel(): bool
     {
@@ -213,11 +164,8 @@ final class RuleBuilder extends Field implements ParsesFilterState
     }
 
     /**
-     * Binds the table's model to every constraint that asked for one, BEFORE
-     * anything serializes or resolves a request value. A relationship path the
-     * model does not have is refused here, by name, which is the earliest point
-     * at which it can be: the constraint is authored against a model it is not
-     * handed until the table owns it.
+     * Runs before anything serializes or parses; a relationship path the model lacks is refused by
+     * name.
      */
     public function bindModel(Model $model): void
     {
@@ -238,8 +186,7 @@ final class RuleBuilder extends Field implements ParsesFilterState
     }
 
     /**
-     * The boundary, reached from the filter's state parser. Both authoring
-     * surfaces arrive here (ADR-0054 D3).
+     * The boundary reached from the filter's state parser.
      *
      * @throws InvalidRuleTree
      */
@@ -274,10 +221,7 @@ final class RuleBuilder extends Field implements ParsesFilterState
             $this->constraints,
         ));
 
-        // Both bounds ride the wire unconditionally, defaults included: the
-        // client disables its add-rule and add-group affordances at the limit,
-        // and a client that had to guess the default would drift from the
-        // server the moment the default moved.
+        // Both bounds always travel: the client disables its add affordances at the limit.
         $props['maxRules'] = $this->maxRules;
         $props['maxNestingDepth'] = $this->maxNestingDepth;
 
@@ -304,8 +248,7 @@ final class RuleBuilder extends Field implements ParsesFilterState
             'group' => $this->chrome('query-builder.group'),
             'rule' => $this->chrome('query-builder.rule'),
             'maxRulesReached' => $this->chrome('query-builder.max_rules_reached', ['count' => $this->maxRules]),
-            // ADR-0054 D2 (2026-08-08). The count is the client's to know, so
-            // these ride as a template and a word rather than as resolved text.
+            // The count is the client's, so these travel as a template and a word.
             'incompleteRules' => $this->chrome('query-builder.incomplete_rules'),
             'incompleteRule' => $this->chrome('query-builder.incomplete_rule'),
         ];

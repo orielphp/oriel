@@ -9,9 +9,8 @@ use Oriel\Oriel\Schema\Component;
 final class Badge extends Component
 {
     /**
-     * The label is shorthand for a text node in the default slot: there is
-     * no content prop on the wire (ADR-0002 forbids bare strings in
-     * children, so a badge label is always a child text node).
+     * The label is shorthand for a text node in the default slot; there is no content prop on the
+     * wire.
      */
     public static function make(?string $label = null): static
     {
@@ -26,11 +25,7 @@ final class Badge extends Component
         return $badge;
     }
 
-    /**
-     * A Filament color name from the shared vocabulary (ADR-0008). "primary"
-     * is the default and renders the default badge variant, so it is omitted,
-     * the same canonical rule Action uses.
-     */
+    /** A Filament color name from the shared vocabulary; "primary" is the default and is omitted. */
     public function color(string $color): static
     {
         return $this->propUnless('color', $color, 'primary');

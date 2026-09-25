@@ -12,49 +12,17 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Support\SortExpression;
 
 /**
- * The declared order plus the request resolution and the sortable whitelist
- * (ADR-0011 D3): a request sort naming a sortable() column wins, any other is
- * ignored and the declared order applies.
- *
- * ORDERING COMPOSITION (ADR-0038 O1, BREAKING). The table OWNS the ordering
- * whenever it has one to state: an active sort, whether clicked or declared,
- * REPLACES whatever ORDER BY the base query carried, so the clicked column is
- * the sort rather than a tiebreaker behind a relation's own `->latest()`. A
- * table that states no order at all leaves the base query's ordering untouched,
- * which is what keeps a pre-ordered relation a usable data source. This is a
- * deliberate divergence from Filament v5: v5's `applySortingToTableQuery()`
- * appends its `orderBy`, so a pre-ordered v5 table has the same dead header
- * Oriel used to have. Re-verified at v5.6.7 on 2026-07-29, and the record
- * corrected while re-verifying: v5 does not purely append. A clicked sort and a
- * DIFFERING `defaultSort()` compose there too, clicked first and the default
- * behind it, which is the same shape as O2's rule rather than the flat append
- * ADR-0038 described.
- *
- * THE KEY TIEBREAKER (ADR-0053 D3). Behind whatever order the above resolves, the
- * model's qualified primary key is appended unless something already orders it, so
- * a paginated order is total and a page boundary cannot reshuffle tying rows. It is
- * on by default and turned off with `defaultKeySort(false)`, both of which are v5's.
- * It appends even when the table states no order, which does not weaken O1: nothing
- * is reordered, so a pre-ordered relation still decides its own order and the key
- * only settles the rows that order leaves tying.
- *
- * EXPRESSION ORDERS (ADR-0045). Every order this trait resolves is a
- * SortExpression, including the plain column/direction pair, so null ordering
- * and fallback chains ride the ONE applier beside search and filters rather than
- * a parallel path. A plain pair compiles to exactly the SQL it always did.
+ * A requested sort on a sortable() column wins; any other is ignored and the declared order
+ * applies. The table owns the ordering whenever it states one: the active sort replaces the base
+ * query's ORDER BY, so a clicked column is the sort rather than a tiebreaker behind a relation's
+ * `->latest()`; a table with no order leaves it alone. v5 appends instead (a clicked sort then a
+ * differing defaultSort()). Behind every order the qualified primary key is appended unless
+ * already ordered, so pagination is stable; `defaultKeySort(false)` turns it off, as in v5. Every
+ * order is a SortExpression, so null ordering and fallback chains share one applier.
  */
 trait CanSortRecords
 {
-    /**
-     * The columns-layout sort control's "no sort" option, ADR-0082. A
-     * node-owned translatable default (ADR-0014), so an author's value replaces
-     * the localized string in place and needs no wire key of its own.
-     *
-     * v5 spells it `defaultSortOptionLabel()` and falls back to a bare '-'
-     * (`CanSortRecords::getDefaultSortOptionLabel()` at v5.8.2); Oriel's
-     * fallback is the localized "Default order" it already shipped, which names
-     * the option instead of drawing a dash a reader has to guess at.
-     */
+    /** Replaces the localized "Default order" in place (v5 falls back to a bare '-'). */
     private string|Closure|null $defaultSortOptionLabel = null;
 
     public function defaultSortOptionLabel(string|Closure|null $label): static
@@ -72,40 +40,28 @@ trait CanSortRecords
     }
 
     /**
-     * The declared order, as one or more expressions in priority order. The
-     * first is the primary (the one that reaches the wire and the header
-     * affordance); the rest are tiebreakers.
+     * In priority order: the first is the primary (the wire's and the header's), the rest are
+     * tiebreakers.
      *
      * @var list<SortExpression>
      */
     private array $defaultSortExpressions = [];
 
-    /**
-     * Whether the model's primary key is appended behind the declared order, so a
-     * paginated order is always total (ADR-0053 D3). Default TRUE, which is v5's.
-     */
+    /** Appends the primary key so a paginated order is total; true by default, as in v5. */
     private bool|Closure $hasDefaultKeySort = true;
 
     /**
-     * The initial order used when the request carries no sort, and the
-     * tiebreakers that hold under one (ADR-0038 O2). Four forms, one mechanism:
+     * The order when the request carries none, and the tiebreakers under one:
      *
      *     ->defaultSort('name')                                        // a column, ascending
      *     ->defaultSort('read_at', 'asc')                              // Filament's own shape
      *     ->defaultSort(['read_at' => 'asc', 'created_at' => 'desc'])   // a composite order
      *     ->defaultSort(SortExpression::column('read_at')->nullsFirst())
      *
-     * A map rather than a list of pairs because a column cannot be ordered
-     * twice, which the key enforces for free. A SortExpression carries its own
-     * column, so it stands as a bare member of that array and mixes with pairs
-     * (ADR-0045 O2), which is what lets the founding case read as one line:
-     *
-     *     ->defaultSort([SortExpression::column('read_at')->nullsFirst(), 'created_at' => 'desc'])
-     *
-     * Passing a direction beside an array or an expression is refused, an empty
-     * array is refused, a bare string in the array is refused with a message
-     * naming the map form, and two members ordering the same column are refused.
-     * Every direction is validated at build time.
+     * A map, since a column cannot be ordered twice; an expression carries its own column and
+     * mixes with pairs: `->defaultSort([SortExpression::column('read_at')->nullsFirst(),
+     * 'created_at' => 'desc'])`. Refused: a direction beside an array or expression, an empty
+     * array, a bare string in the array, two members on one column.
      *
      * @param  string|array<array-key, string|SortExpression>|SortExpression  $column  A column name, an expression, or an array of pairs and expressions. Typed by array-key rather than string because PHP casts a numeric-string key to an int, which is the list form the guard below refuses.
      */
@@ -163,23 +119,10 @@ trait CanSortRecords
     }
 
     /**
-     * The primary-key tiebreaker behind every order (ADR-0053 D3), following
-     * Filament v5's name, its default, and its semantics (verified at v5.7.5,
-     * `packages/tables/src/Table/Concerns/CanSortRecords.php` for the setter and
-     * `packages/tables/src/Concerns/CanSortRecords.php::applySortingToTableQuery()`
-     * for the application).
-     *
-     * Left alone, a table appends the model's qualified key to whatever order it
-     * ends up with, so a page boundary cannot reshuffle rows that tie on the sort
-     * column. Turn it off for a model with no primary key, which is v5's own
-     * documented reason:
-     *
-     *     ->defaultKeySort(false)
-     *
-     * The hazard that comes with turning it off is worth stating where an author
-     * reads it: an order that is not TOTAL can list a tying row on two pages or on
-     * neither, because the database is free to return tying rows in any order and
-     * a page is a window over that order.
+     * v5's name, default and semantics: the qualified key follows every order so a page boundary
+     * cannot reshuffle tying rows. Turn it off only for a model with no primary key
+     * (`->defaultKeySort(false)`); a non-total order can then show a tying row on two pages or
+     * none.
      */
     public function defaultKeySort(bool|Closure $condition = true): static
     {
@@ -188,19 +131,15 @@ trait CanSortRecords
         return $this;
     }
 
-    /**
-     * Whether the tiebreaker applies, following v5's reader name. A Closure is
-     * evaluated per serialization, exactly as v5 evaluates its own.
-     */
+    /** A closure is evaluated per serialization, as in v5. */
     private function hasDefaultKeySort(): bool
     {
         return (bool) $this->evaluate($this->hasDefaultKeySort);
     }
 
     /**
-     * A plain column reference at a stated direction: the shape every pre-ADR-0045
-     * default sort had, expressed in the vocabulary so there is one thing to
-     * resolve, apply, and test.
+     * A plain column at a direction, as a SortExpression, so there is one thing to resolve and
+     * apply.
      */
     private static function columnExpression(string $column, string $direction): SortExpression
     {
@@ -210,9 +149,7 @@ trait CanSortRecords
     }
 
     /**
-     * The property the map form got for free, kept once an expression can stand
-     * beside a pair: two members ordering the same column would emit two ORDER BY
-     * clauses over it, the second of which can never do anything.
+     * Two members on one column would emit a dead second ORDER BY clause.
      *
      * @param  list<SortExpression>  $expressions
      */
@@ -244,9 +181,7 @@ trait CanSortRecords
     }
 
     /**
-     * The reader's own sort, whitelisted: a request sort naming a sortable()
-     * column, or null. A request sort naming any other column is ignored, per
-     * ADR-0011 D3.
+     * A requested sort on a sortable() column, or null.
      *
      * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
      * @return array{column: string, direction: 'asc'|'desc'}|null
@@ -269,11 +204,8 @@ trait CanSortRecords
     }
 
     /**
-     * THE WIRE'S sort state, and only ever a column and a direction. A reader's
-     * click reports the column they clicked, and a declared order reports its
-     * primary; an expression's shape never reaches the wire, because the client
-     * draws a header affordance and has no use for how the SQL was composed
-     * (ADR-0038 O2, unchanged by ADR-0045).
+     * Only a column and a direction: the clicked column or the declared primary. An expression's
+     * shape never reaches the wire.
      *
      * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
      * @return array{column: string, direction: 'asc'|'desc'}|null
@@ -284,9 +216,7 @@ trait CanSortRecords
     }
 
     /**
-     * The declared primary's wire state, with no request consulted. Its second
-     * caller is the request-blind records() source (ADR-0011 D2), which resolves
-     * no request sort at all and still reports the declared order.
+     * No request consulted; also used by the request-blind records() source.
      *
      * @return array{column: string, direction: 'asc'|'desc'}|null
      */
@@ -300,10 +230,7 @@ trait CanSortRecords
     }
 
     /**
-     * Every column the declared order names, for the construction guard that each
-     * is a declared column. Primaries only: a fallback in a chain is a value the
-     * reader never sees as a column, so requiring it declared would mean
-     * declaring a column purely to order by it (ADR-0045).
+     * Primaries only: a chain's fallback is never shown as a column, so it need not be declared.
      *
      * @return list<string>
      */
@@ -316,12 +243,9 @@ trait CanSortRecords
     }
 
     /**
-     * The effective order, primary first: the resolved sort, then every declared
-     * expression the sort did not already name (ADR-0038 O2). A clicked column
-     * takes the primary slot and the declared expressions stay as tiebreakers
-     * behind it, which is why "unread first, newest throughout" survives a reader
-     * clicking a header. An empty list means the table states no order and the
-     * base query keeps its own.
+     * The resolved sort, then every declared expression it did not name, so a clicked header keeps
+     * the declared tiebreakers ("unread first, newest throughout"). Empty means no order: the base
+     * query keeps its own.
      *
      * @param  array<string, mixed>  $state  This table's slice of the query string (ADR-0037 T1).
      * @return list<SortExpression>
@@ -354,10 +278,8 @@ trait CanSortRecords
     }
 
     /**
-     * A plain column reference defers to that column's own sortUsing(), so
-     * ordering by a column means the same thing whether a reader clicked it or a
-     * defaultSort() named it. An expression carrying null ordering or a chain
-     * states the order literally and passes through untouched.
+     * A plain column defers to its own sortUsing(), whether clicked or declared; an expression
+     * with null ordering or a chain passes through.
      */
     private function resolveThroughColumn(SortExpression $expression): SortExpression
     {
@@ -367,9 +289,7 @@ trait CanSortRecords
     }
 
     /**
-     * What ordering by this column means, at this direction: the column's own
-     * sortUsing() when it declares one (ADR-0045), and a plain reference
-     * otherwise.
+     * The column's own sortUsing() when declared, else a plain reference.
      *
      * @param  'asc'|'desc'  $direction
      */
@@ -385,17 +305,9 @@ trait CanSortRecords
     }
 
     /**
-     * Applies the resolved order (ADR-0038 O1). `reorder()` drops whatever the
-     * base query carried, including a relation's `->latest()` and a scope's own
-     * `orderBy`, before the table states its own; a table with nothing to state
-     * does not touch the builder at all, so an author who wants the base ordering
-     * keeps it by declaring no sort. The (mutated) builder is returned so this
-     * stays one applier beside search and filters, per ADR-0022 D2.
-     *
-     * ONE SEAM, PARAMETERIZED (ADR-0045). An expression order composes here
-     * exactly as a plain one does: the same reorder, the same loop, and clauses
-     * from the same compile() call, so there is no second path for a null order
-     * or a chain to drift down.
+     * `reorder()` drops the base query's ordering (a relation's `->latest()`, a scope's orderBy)
+     * before the table states its own; a table with no order leaves the builder alone. One applier
+     * beside search and filters, for plain and expression orders alike.
      *
      * @param  Builder<covariant Model>  $query
      * @param  list<SortExpression>  $order
@@ -403,9 +315,7 @@ trait CanSortRecords
      */
     private function applyOrder(Builder $query, array $order): Builder
     {
-        // The tiebreaker follows the active primary's direction, and a table that
-        // states no order has no primary, so it falls back to ascending exactly as
-        // v5's does when nothing is sorted.
+        // The tiebreaker follows the primary's direction, ascending when there is none, as in v5.
         $direction = 'asc';
 
         if ($order !== []) {
@@ -435,26 +345,11 @@ trait CanSortRecords
     }
 
     /**
-     * Orders by a RELATION path, or reports that this expression names none
-     * (ADR-0055 D1).
-     *
-     * The subquery goes to `orderBy()` as a BUILDER, not through
-     * `SortExpression::compile()`, and the reason is the seam's own guard rather
-     * than convenience. `OrderExpression` composes a portable CASE by running
-     * every column through `identifier()`, which refuses anything that is not a
-     * plain identifier or a JSON path — that guard is what makes ADR-0045's "no
-     * raw SQL on a surface reachable from `?sort=`" a property instead of a
-     * convention, and a subquery cannot pass it without weakening it. Worse, a
-     * subquery carries BINDINGS (a morph constraint's class string) and an
-     * `Expression` has nowhere to put them, so composing one into a CASE string
-     * would lose them silently.
-     *
-     * So a relation path rides the PLAIN member and the null-ordering members
-     * refuse it, loudly and by name. That limit is bounded and honest, and it is
-     * still strictly more than v5 offers, which has no null-ordering vocabulary
-     * at all. Lifting it means teaching the subquery to select the CASE rather
-     * than teaching the CASE to hold a subquery, and that is a second consumer's
-     * job under the ADR-0045 rule that keeps these seams closed.
+     * Orders by a relation path, or reports none. The subquery goes to orderBy() as a builder
+     * rather than through compile(): OrderExpression runs every column through identifier(), the
+     * guard that keeps raw SQL off `?sort=`, and an Expression would drop the subquery's bindings
+     * (a morph class). So a relation path takes the plain member and null ordering refuses it by
+     * name (v5 has no null ordering at all).
      *
      * @param  Builder<covariant Model>  $query
      */
@@ -476,19 +371,8 @@ trait CanSortRecords
     }
 
     /**
-     * The primary-key tiebreaker (ADR-0053 D3), appended LAST so it breaks ties and
-     * decides nothing else.
-     *
-     * IT RUNS EVEN WHEN THE TABLE STATES NO ORDER, which is v5's semantics and
-     * leaves ADR-0038 O1 intact rather than contradicting it: O1 promises that a
-     * table with nothing to state does not REORDER the base query, and this does
-     * not reorder anything. A relation's own `->latest()` still decides the order;
-     * the key only settles the rows it leaves tying. The `reorder()` above is the
-     * only thing that discards a base ordering, and it is still reached only by a
-     * table that has an order of its own.
-     *
-     * The DIRECTION follows the active primary, as v5's does, so a descending sort
-     * gets a descending tiebreaker and the two page boundaries agree.
+     * Appended last. It runs even when the table states no order, as in v5: it reorders nothing,
+     * only settles ties the base order leaves. Its direction follows the primary.
      *
      * @param  Builder<covariant Model>  $query
      * @param  'asc'|'desc'  $direction
@@ -510,17 +394,9 @@ trait CanSortRecords
     }
 
     /**
-     * Whether the order already reaches the key column, in which case appending it
-     * again would emit a clause that can never do anything. Both of v5's checks are
-     * ported: the qualified name, and the bare column name behind the last dot, so
-     * a `defaultSort('id')` on a table whose model qualifies to `users.id` is
-     * recognised as the same order rather than duplicated.
-     *
-     * An order clause carrying an Expression rather than a string (which is what
-     * ADR-0045's null ordering and fallback chains compile to) is skipped rather
-     * than stringified: it is not a plain column reference, so it cannot BE the key
-     * order, and a raw clause that happens to mention the key is the author's own
-     * total order to state.
+     * Both of v5's checks: the qualified name and the bare column, so `defaultSort('id')` on
+     * `users.id` is not duplicated. An Expression clause is skipped: it is not a plain key
+     * reference.
      *
      * @param  Builder<covariant Model>  $query
      */

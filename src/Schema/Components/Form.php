@@ -34,10 +34,6 @@ final class Form extends Component
 
     private ?FormState $submittedState = null;
 
-    /**
-     * The action is the submit URL; passing it to make() mirrors the
-     * Filament-style entrypoint where the essential argument comes first.
-     */
     public static function make(?string $action = null): static
     {
         $form = self::instantiate();
@@ -56,10 +52,6 @@ final class Form extends Component
         return $this->prop('action', $action);
     }
 
-    /**
-     * "post" is the wire default (ADR-0005 canonical form), so it is never
-     * serialized; only a non-default verb is emitted.
-     */
     public function method(string $method): static
     {
         return $this->propUnless('method', $method, 'post');
@@ -76,12 +68,8 @@ final class Form extends Component
     }
 
     /**
-     * Opt-in: on a successful submit the renderer resets the form to its
-     * creation-time defaults. Omitted from the wire when false, because the
-     * default is to preserve values. That default is correct for edit-style
-     * forms whose props refresh after save, where a reset would wrongly
-     * restore creation-time defaults instead. See ADR-0005 (resetOnSuccess
-     * amendment).
+     * Opt-in reset to the creation defaults after success. Off by default, since an edit form's
+     * props refresh after save.
      */
     public function resetOnSuccess(bool $condition = true): static
     {
@@ -89,18 +77,9 @@ final class Form extends Component
     }
 
     /**
-     * Maps record state onto field defaults by name (ADR-0029 R4), eagerly:
-     * the built tree is walked immediately, so fill() must be called after
-     * the form's schema is complete. Each matching field routes the value
-     * through its own fillDefault(), so canonical minimisation still applies
-     * and the mapping stays compound-aware per the ADR-0027 shapes. A null
-     * value is skipped (the renderer seeds the field's empty shape), a state
-     * key matching no field is ignored, and a value whose shape does not fit
-     * its field is ignored by that field, because record state legitimately
-     * carries ids, timestamps, and columns the form does not show. fill()
-     * overrides an existing default, including a closure default: on an edit
-     * screen the record's state wins; a closure default on an unfilled field
-     * still evaluates at serialization, unchanged.
+     * Maps record state onto field defaults by name, walking the built tree now, so call it after
+     * the schema is complete. Each field converts through its own fillDefault(); nulls, unknown
+     * keys and ill-fitting shapes are ignored. Overrides an existing default: the record wins.
      *
      * @param  array<string, mixed>  $state
      */
@@ -138,10 +117,8 @@ final class Form extends Component
     }
 
     /**
-     * Fills every container bound to a relation (ADR-0104) from the record the
-     * parent reaches through it. v5 does this as the form loads; Oriel's form owns
-     * no record, so the page that filled the form from its record calls this beside
-     * `fill()`. A resource page calls it for you.
+     * The form owns no record, so the page that filled it calls this too; a resource page does it
+     * for you.
      */
     public function fillRelationships(Model $parent): static
     {
@@ -153,8 +130,7 @@ final class Form extends Component
     }
 
     /**
-     * The relation containers' values for a record, by each field's full name,
-     * for a prefill read to merge beside the record's own attributes.
+     * By each field's full name, for a prefill read to merge with the record's attributes.
      *
      * @return array<string, mixed>
      */
@@ -170,23 +146,16 @@ final class Form extends Component
     }
 
     /**
-     * Writes each relation's validated state to its record (ADR-0104), once per
-     * relation: the first VISIBLE container naming it decides, as v5's
-     * first-sibling rule does after skipping hidden ones
-     * (`schemas/src/Components/Concerns/EntanglesStateWithSingularRelationship.php:83-85`
-     * and `:108-110`, v5.8.4), and a later one naming it shares the state
-     * because its fields share the path. Only the fields those containers draw
-     * are written (`:123-127`). Call it after saving the parent, with the parent
-     * and what the request validated; a BelongsTo saves the parent again once it
-     * points at its record (v5's inverted write).
+     * Once per relation: the first visible container naming it decides, as in v5, and only the
+     * fields containers draw are written. Call after saving the parent; a BelongsTo saves the
+     * parent again once it points at its record.
      *
      * @param  array<string, mixed>  $validated
      */
     public function saveRelationships(Model $parent, array $validated): void
     {
-        // What was shown is judged against what was validated, as a validation
-        // call judges it against what was posted. The form now holds the
-        // reader's values as its defaults, so it may not be rendered.
+        // What was shown is judged against what was validated. The form now holds the reader's
+        // values as defaults, so it may not be rendered.
         $this->consumedByValidation = true;
         $this->pushState(FormState::make($validated));
 
@@ -225,9 +194,7 @@ final class Form extends Component
     }
 
     /**
-     * The validated state without the relations' paths, which is what the parent
-     * itself is saved with: v5 marks a relation container `dehydrated(false)`
-     * (`:174`) for the same reason.
+     * For saving the parent, as v5 marks a relation container dehydrated(false).
      *
      * @param  array<string, mixed>  $validated
      * @return array<string, mixed>
@@ -240,9 +207,8 @@ final class Form extends Component
     }
 
     /**
-     * Refused by name (ADR-0104). v5's Form component takes a relationship
-     * because it is a schema nested inside another; an Oriel Form is the page's
-     * submit root, which HTML does not let nest, and it owns no record.
+     * Refused: v5's nested Form takes a relationship, but an Oriel Form is the page's submit root,
+     * which HTML cannot nest, and owns no record.
      */
     public function relationship(string $name): never
     {
@@ -254,9 +220,7 @@ final class Form extends Component
     }
 
     /**
-     * Every container in this form bound to a relation, in document order. A form
-     * inside this one (a select's option form, ADR-0046) is its own and is not
-     * searched.
+     * A form inside this one (an option form) is its own and is not searched.
      *
      * @return list<CanEntangleWithSingularRelationships>
      */
@@ -276,11 +240,8 @@ final class Form extends Component
     }
 
     /**
-     * The relation fields this form saves under its operation, judged while a
-     * modal builds and so before any state exists (ADR-0104's amendment, found
-     * by the slider review's second pass): a container its operation hides is
-     * left out, and one whose visibility reads state is counted, since that
-     * cannot be known yet.
+     * Judged while a modal builds, before any state: a container its operation hides is left out,
+     * and one whose visibility reads state is counted.
      *
      * @return list<string>
      */
@@ -292,7 +253,6 @@ final class Form extends Component
             try {
                 return $component->isVisible();
             } catch (LogicException) {
-                // Its visibility reads state, and a modal building has none.
                 return true;
             }
         };
@@ -320,8 +280,7 @@ final class Form extends Component
     }
 
     /**
-     * Every field the relation containers among these components can draw, by
-     * full name, for a check that must know what a modal posts (ADR-0104).
+     * For a check that must know what a modal posts.
      *
      * @param  list<Component>  $components
      * @return list<string>
@@ -363,11 +322,8 @@ final class Form extends Component
     }
 
     /**
-     * The model context the form's relationship selects resolve against
-     * (ADR-0031 D6), following Filament's model() naming. Eager like fill():
-     * the built tree is walked immediately, so call it after the schema is
-     * complete. The Resource pages call it automatically with the resource's
-     * model.
+     * The model the form's relationship selects resolve against. Walks the built tree now, so call
+     * it after the schema is complete; Resource pages call it.
      *
      * @param  class-string<Model>  $model
      */
@@ -379,8 +335,7 @@ final class Form extends Component
     }
 
     /**
-     * A relation container hands its own selects the related model, as v5 gives
-     * its child schema that model (ADR-0104).
+     * A relation container gives its selects the related model, as in v5.
      *
      * @param  list<Component>  $components
      * @param  class-string<Model>  $model
@@ -403,9 +358,7 @@ final class Form extends Component
     }
 
     /**
-     * Injects the resource options route URL (ADR-0031 D2) into every
-     * async-search select that carries no explicit optionsUrl. Called by the
-     * Resource pages; an app wiring its own route uses optionsUrl() directly.
+     * For async-search selects without an explicit optionsUrl. Called by the Resource pages.
      *
      * @param  callable(string): string  $urlFor
      */
@@ -416,32 +369,16 @@ final class Form extends Component
         return $this;
     }
 
-    /**
-     * The async-search select the resource options route was asked for
-     * (ADR-0031 D2), or null so the route 404s.
-     */
+    /** Null makes the route 404. */
     public function findAsyncSelect(string $name): ?Select
     {
         return $this->asyncSelectNamed($this->selectFieldsIn($this->componentChildren()), $name);
     }
 
     /**
-     * Opts the form into reactive re-evaluation (ADR-0048 D1, mechanism A). The
-     * url is where the renderer POSTs the form's current state to have the schema
-     * rebuilt; the response is an ordinary Inertia partial of the page's own
-     * envelope, so the client's verified no-remount and deep-merge guarantees
-     * (ADR-0039 R3) apply unchanged and no new client-server channel is minted.
-     *
-     * It is a URL rather than a bare boolean because not every form has somewhere
-     * to re-evaluate against. A Page or Resource page owns a URL that rebuilds its
-     * own schema; a form assembled inside a modal arrived through a prefill fetch,
-     * and a hand-wired envelope has no page at all. Making the endpoint the
-     * argument turns "this form cannot be reactive" into something the author
-     * cannot accidentally express, the same shape as ADR-0039 R2 refusing a Region
-     * outside a Page.
-     *
-     * The Page and Resource pages call this for you. It is only reached by hand on
-     * a form wired outside both.
+     * The url is where the renderer POSTs the form state to rebuild the schema; the answer is an
+     * ordinary Inertia partial. A url rather than a boolean because not every form has somewhere
+     * to re-evaluate (a prefetched modal form, a hand-wired envelope). Pages call this for you.
      */
     public function reactive(string $url): static
     {
@@ -453,17 +390,8 @@ final class Form extends Component
     }
 
     /**
-     * Whether this form has anything a re-evaluation would answer: a closure
-     * condition, a closure-valued prop, or an afterStateUpdated hook, anywhere in
-     * its subtree.
-     *
-     * A Page marks its forms reactive automatically, and this is what keeps that
-     * from being a behaviour change for every form that predates ADR-0048. Marking
-     * unconditionally was the first design and the full browser suite caught it:
-     * a `live(onBlur: true)` field on a form with no conditions began doing a
-     * re-evaluation round trip on every blur, which is pure cost and which changed
-     * the timing that the existing form and profile demos assert. A form with
-     * nothing to re-evaluate now serializes exactly as it did before.
+     * Whether a re-evaluation would answer anything (a closure condition or prop, or a hook).
+     * Otherwise the form serializes as non-reactive, so it costs no round trip.
      */
     public function needsReactiveEvaluation(): bool
     {
@@ -481,31 +409,23 @@ final class Form extends Component
     }
 
     /**
-     * The name a re-evaluation addresses this form by (the ADR-0048 amendment of
-     * 2026-09-24): its key, else its action, else the URL of its save that does
-     * not navigate (ADR-0068), which is what names a save-only form. All three
-     * already ride the node, so the renderer names the form it posts from without
-     * a prop of its own. Never a position: a position shifts when the page's
-     * content changes shape between two requests, and a name that shifted sent a
-     * reader's draft to another record (the review's second pass). Public for the
-     * Page, which matches it against the posted payload.
+     * Its key, else its action, else its save url, all already on the node. Never a position,
+     * which shifts between requests and could send a draft to another record. Public for the Page.
      */
     public function reactiveScopeKey(): ?string
     {
         $action = $this->propValue('action');
         $save = $this->propValue('save');
 
-        // An empty action names nothing (review finding 5): the payload refuses
-        // an empty name, so a form answering to one would never react.
+        // An empty action names nothing.
         return $this->keyValue()
             ?? (is_string($action) && $action !== '' ? $action : null)
             ?? (is_array($save) && is_string($save['url'] ?? null) ? $save['url'] : null);
     }
 
     /**
-     * What this form is being rendered for (ADR-0048 D5), which `$operation`
-     * resolves to and which `visibleOn()` / `hiddenOn()` / `disabledOn()` gate on.
-     * The Resource pages set it; a standalone Page form may set it by hand.
+     * What `$operation` resolves to and visibleOn()/hiddenOn()/disabledOn() gate on. Resource
+     * pages set it.
      */
     public function operation(Operation|string|null $operation): static
     {
@@ -517,9 +437,8 @@ final class Form extends Component
     }
 
     /**
-     * The state a reactive re-evaluation is answering (ADR-0048). Set by the Page
-     * from the posted payload; absent on an ordinary first render, where the seed
-     * is the form's own literal defaults instead.
+     * Set by the Page from the posted payload; absent on a first render, where the seed is the
+     * literal defaults.
      */
     public function state(FormState $state): static
     {
@@ -529,9 +448,8 @@ final class Form extends Component
     }
 
     /**
-     * A form's own descendants are out of the page's search for a reactive modal
-     * action (ADR-0102): the page refuses one inside a form, because it rebuilds
-     * a modal's action with no form state to evaluate its surroundings against.
+     * The page refuses a reactive modal action inside a form: it rebuilds a modal's action with no
+     * form state for its surroundings.
      *
      * @return list<Component>
      */
@@ -541,10 +459,8 @@ final class Form extends Component
     }
 
     /**
-     * Runs this form's reactive pass over its schema without serializing it, for
-     * a container that draws the same fields itself: an action's modal, whose
-     * schema the page re-evaluates through this one engine rather than a second
-     * one (ADR-0102). Returns the paths a `$set` wrote.
+     * Runs the reactive pass without serializing, for a modal that draws the same fields, so one
+     * engine serves both. Returns the paths a `$set` wrote.
      *
      * @return list<string>
      */
@@ -557,22 +473,9 @@ final class Form extends Component
     }
 
     /**
-     * SERIALIZATION IS WHERE THE CONTEXT LANDS, and this is why.
-     *
-     * Two things have to be true at once: a child's `visible()` closure must see
-     * `$get` by the time its parent decides whether to place it, and a form that
-     * declares no reactivity must serialize byte-identically to how it did before
-     * this record. toNodeGuarded() resolves the form's own props BEFORE it walks
-     * its children or slots, so preparing the context here is the last moment at
-     * which it is still early enough, and preparing it only when there is
-     * something to prepare is what keeps the second promise. The alternative, an
-     * eager walk in reactive() like fill()'s, cannot work: the state a
-     * re-evaluation answers arrives after the schema is assembled.
-     *
-     * The submit label is a node owned translatable default (ADR-0014): it is
-     * always present on the wire, resolved to the author's value when set and to
-     * the localized default otherwise, so the renderer never has to supply an
-     * English literal of its own.
+     * The reactive context lands here: a child's visible() must see `$get` before its parent
+     * places it, and toNodeGuarded() resolves these props before walking the children. The state
+     * only arrives after assembly, so an eager walk like fill()'s cannot work.
      *
      * @return array<string, mixed>
      */
@@ -591,35 +494,14 @@ final class Form extends Component
         $props = parent::resolveProps();
         $props['submitLabel'] ??= $this->chrome('forms.submit');
 
-        // THE NOTICE FOR AN ERROR NOTHING ON THE PAGE CAN DRAW (ADR-0074).
-        //
-        // Emitted unconditionally, as every chrome string is, because the form
-        // cannot know when it serializes whether the response it is about to
-        // receive will carry a key no field answers for. The renderer holds the
-        // English copy only as a tolerance fallback (ADR-0014).
-        //
-        // It is a form level string rather than a field level one for the reason
-        // the notice exists: there is no field to hang it on. A key that HAS a
-        // field is drawn beside that field, and a key whose field is a removed
-        // repeater row is drawn by the collection's own removed-row notice
-        // (ADR-0043 amendment 2); this covers only what neither of those reaches.
+        // Always emitted: the form cannot know whether the response will carry an error no field
+        // answers for.
         $props['translations'] = [
             'orphanErrors' => $this->chrome('forms.orphan_errors'),
         ];
 
-        // WHICH VALUES THE CLIENT MUST OVERWRITE, and why it needs telling.
-        //
-        // A $set changes a field's serialized `default`, and the client correctly
-        // does NOT follow a changed default: the reader may have typed into that
-        // field while the request was in flight, and re-asserting every default on
-        // every patch would discard those keystrokes. So the written paths travel
-        // as their own list, and the client overwrites exactly those and nothing
-        // else. Without this the hook ran, the value serialized, and the input
-        // stayed empty, which is what the first live check of this record found.
-        //
-        // Omitted when nothing was written, per ADR-0002 canonical form, so it
-        // appears only on a re-evaluation response that actually ran a hook and
-        // never on a first render. That is also why no fixture can hold it.
+        // The client does not follow a changed default (it would clobber a keystroke that raced
+        // the request), so the paths a `$set` wrote travel as their own list.
         $written = $this->submittedState?->writtenPaths() ?? [];
 
         if ($written !== []) {
@@ -630,13 +512,8 @@ final class Form extends Component
     }
 
     /**
-     * A layout inside a form may defer its content (ADR-0103); a container
-     * deferring inside a repeater item, a builder block or a wizard step may not
-     * yet. Each of those needs an addressing and a pre-arrival answer of its own
-     * that the layout build does not give it: an item's key has to survive the
-     * reader adding and moving items, and a step's Next validates only the fields
-     * the reader holds. Public for the page, which runs it before a form inside a
-     * withheld container first serializes on the follow-up.
+     * A container may defer inside a form, but not inside a repeater item, a builder block or a
+     * wizard step. Public for the page.
      */
     public function refuseDeferredItemAndStepContainers(): void
     {
@@ -645,9 +522,6 @@ final class Form extends Component
                 $component instanceof Repeater => 'a repeater item',
                 $component instanceof Builder => 'a builder block',
                 $component instanceof Wizard => 'a wizard step',
-                // An option form rides its select's slots and opens in a modal
-                // mounted outside the page, which no follow-up reaches (the
-                // review's F5).
                 $component instanceof Select => 'an option form',
                 default => null,
             };
@@ -674,10 +548,8 @@ final class Form extends Component
     }
 
     /**
-     * A `$set` that wrote into a withheld section's field sends that section on
-     * this response (the review's F4). The page decided to withhold it before
-     * any hook ran; left withheld, the written value would reach no field, and
-     * the section would later arrive at its default.
+     * The page chose what to withhold before any hook ran; a section a `$set` wrote into is sent
+     * now, or the written value would reach no field.
      */
     private function sendWrittenContainers(): void
     {
@@ -707,20 +579,10 @@ final class Form extends Component
     }
 
     /**
-     * Seeds the state, pushes the context onto the subtree, and fires the hooks
-     * belonging to the field that changed.
-     *
-     * The seed on a first render is the fields' LITERAL defaults, which on an edit
-     * screen is the record itself, because fill() has already written each value
-     * through fillDefault() by then. A Closure default contributes nothing to the
-     * seed, since evaluating it is what needs the seed; that is a real and
-     * documented limit rather than a silent one, and it costs an author nothing
-     * unless they both write a closure default AND read that same field from
-     * another closure on the same first render.
-     *
-     * A HIDDEN field's value stays in the state, which is v5's behaviour too: its
-     * `Get` resolves paths `withHidden: true`. So one condition may read a field
-     * another condition has already hidden.
+     * Seeds the state, pushes the context onto the subtree, and fires the changed field's hooks.
+     * On a first render the seed is the literal defaults (the record, after fill()); a closure
+     * default contributes nothing, since evaluating it needs the seed. A hidden field's value
+     * stays in the state, as v5's Get does with `withHidden: true`.
      */
     private function prepareReactiveContext(): void
     {
@@ -732,44 +594,20 @@ final class Form extends Component
     }
 
     /**
-     * The body prepareReactiveContext() gates: seed, fill, push, and fire the
-     * changed field's hooks. Validation composition (ADR-0073) calls it ungated
-     * with the request's posted body, because a form is validated against its
-     * own state whether or not it owns a re-evaluation endpoint.
+     * The ungated body: validation calls it with the posted body even on a form with no
+     * re-evaluation endpoint.
      */
     private function pushState(?FormState $state): void
     {
-
-        // Captured BEFORE the fill below, because the fill is what makes the new
-        // value current, so afterwards there is no "old" left to read. v5 captures
-        // the same thing at the same moment, in Livewire's `updating` hook rather
-        // than its `updated` one.
+        // Captured before the fill, which makes the new value current.
         $old = $this->seedState();
 
         if ($state !== null) {
-            // THE POSTED STATE IS THE TRUTH ON A RE-EVALUATION, and the fields have
-            // to be told before any condition runs.
-            //
-            // Scalar fields survived without this by accident: the client ignores a
-            // changed `default` (it would clobber a keystroke that raced the
-            // request), so a stale one was invisible. A field that owns the state
-            // beneath it does not get that luck. A Repeater builds its ROWS from its
-            // own item state, so with nothing filled it expanded blank default rows,
-            // which meant the reader's second line vanished and a condition inside a
-            // row read null for a value plainly on screen. The first live check of
-            // the nested case found exactly that.
-            //
-            // fill() is the right route rather than a new one: it already walks the
-            // assembled tree, already matches by name, and already hands each field
-            // its own slice through fillDefault(), which is where a Repeater turns a
-            // list of rows into items and a FileUpload keeps a token a token.
+            // The posted state is the truth, and subtree-owning fields need it before any
+            // condition runs.
             $this->fill($state->all());
 
-            // A field inside a deferred container is absent from a re-evaluation
-            // until the reader has been sent it (ADR-0103), and read as null a
-            // condition beside it would flip on the reader's first keystroke
-            // anywhere in the form. Its seed stands in wherever neither it nor
-            // its owner was posted, in a validation call as in a re-evaluation.
+            // A field in a deferred container is absent until sent; its seed stands in.
             $state->fillAbsent($this->deferredSeed($old));
         }
 
@@ -798,17 +636,8 @@ final class Form extends Component
     }
 
     /**
-     * Writes what `$set` wrote back onto the fields that own those paths, which is
-     * the half that makes a hook VISIBLE. Without it a `$set` would mutate a state
-     * object nobody serializes and the client would never learn the new value.
-     *
-     * Only the WRITTEN paths are applied, never the whole state, and that is a
-     * correctness point rather than an optimisation. The client already holds every
-     * other value, and the reader may have typed into another field while this
-     * request was in flight; re-asserting the state the request was born with would
-     * silently discard those keystrokes. The route is `fillDefault()`, the same
-     * ADR-0029 R4 hook `fill()` uses, so a value whose shape does not fit its field
-     * is ignored by that field exactly as record state already is.
+     * Writes what `$set` wrote back onto the owning fields, so a hook is visible. Only the written
+     * paths: the reader may have typed elsewhere while the request was in flight.
      */
     private function applyWrittenState(FormState $state): void
     {
@@ -826,11 +655,8 @@ final class Form extends Component
     }
 
     /**
-     * Splits `items.2.data.text` into its owner, index and remainder, or null when
-     * the path is an ordinary flat field name. The index must be the SECOND
-     * segment, because that is the only position an OwnsSubtreeState field puts one
-     * in (ADR-0043 refuses nesting two of them, so there is never a second index to
-     * find).
+     * `items.2.data.text` into owner, index and remainder, or null for a flat name. The index is
+     * always the second segment, since nesting is refused.
      *
      * @return array{owner: string, index: int, rest: string}|null
      */
@@ -844,9 +670,8 @@ final class Form extends Component
     }
 
     /**
-     * The seed entries belonging to fields inside a container that defers its
-     * loading, each owner's subtree paths included. Named slots are sent at
-     * once, so their fields are never absent and never here.
+     * Seed entries for fields inside a deferring container. Named slots are sent at once, so their
+     * fields never appear here.
      *
      * @param  array<string, mixed>  $seed
      * @return array<string, mixed>
@@ -869,26 +694,14 @@ final class Form extends Component
             }
         }
 
-        // A field's own name, dotted or not, or the owner a subtree path sits under.
         return array_filter($seed, static fn (string|int $path): bool => isset($names[(string) $path]) || isset($names[explode('.', (string) $path)[0]]), ARRAY_FILTER_USE_KEY);
     }
 
     /**
-     * The state a FIRST render evaluates its conditions against (ADR-0065 D4).
-     *
-     * Two kinds of field answer differently, which is the whole of this method.
-     * An ordinary field's value on a first render is its literal `default` prop,
-     * because fill() has already written the record through fillDefault() by the
-     * time this runs. A field that OWNS state below itself never carries one: its
-     * values live in item state, so it is asked for `subtreeSeed()`, which returns
-     * them at the dotted paths a condition inside a row actually reads.
-     *
-     * The walk is seedComponents() rather than reactiveComponents(), and the
-     * difference is not a detail. Reactivity descends into an item template so a
-     * per-row condition can be found; seeding must not, because those fields are
-     * named for authoring (`kind`) rather than for state (`items.0.kind`). Reading
-     * them here seeded the wrong key AND clobbered any top-level field of the same
-     * name, which broke a condition that had nothing to do with the repeater.
+     * An ordinary field seeds its literal default (the record, after fill()); a subtree-owning
+     * field seeds subtreeSeed() at the dotted paths a row condition reads. seedComponents() rather
+     * than reactiveComponents(): item templates are named for authoring (`kind`), and descending
+     * would clobber a top-level field of that name.
      *
      * @return array<string, mixed>
      */
@@ -924,16 +737,8 @@ final class Form extends Component
     }
 
     /**
-     * The field a state path addresses, for `$set`'s opt-in cascade and for the
-     * hook the changed path belongs to.
-     *
-     * An exact name match first. Failing that, an item path resolves to the field
-     * DECLARED INSIDE its owner: a Repeater child is authored with a plain name
-     * (`detail`) and the Repeater supplies the path, so `items.2.detail` is found
-     * by locating the field named `items` and then the descendant named `detail`
-     * beneath it. Looking for a literal `items.*.detail` would find nothing, since
-     * that name only ever exists on the expanded CLONES the serializer makes and
-     * throws away.
+     * The field a state path addresses: an exact name first, else an item path resolved to the
+     * field inside its owner (`items.2.detail` finds `detail` under `items`).
      */
     private function fieldAt(string $path): ?Field
     {

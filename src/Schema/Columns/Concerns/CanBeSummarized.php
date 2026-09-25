@@ -8,13 +8,10 @@ use Illuminate\Support\Arr;
 use Oriel\Oriel\Schema\Columns\Summarizers\Summarizer;
 
 /**
- * A column's footer summaries (ADR-0034 S3a). The Filament v5 concern name and
- * signature: summarize() takes one summarizer or an array of them, and several
- * on one column stack inside that column's single footer cell.
- *
- * The summarizers live on the column but are COMPUTED by the table, because
- * only the table holds the filtered query the ADR-0034 S1 invariant requires
- * them to derive from. A column never queries anything itself.
+ * A column's footer summaries, under v5's concern name and signature: summarize() takes one
+ * summarizer or an array, and several stack in the column's footer cell. They live on the column
+ * but the table computes them, because only the table holds the filtered query they must derive
+ * from.
  */
 trait CanBeSummarized
 {

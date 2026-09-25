@@ -5,15 +5,10 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Columns\Summarizers;
 
 /**
- * The lowest and highest value in a column (ADR-0034 S3), rendered as one
- * "low - high" string.
- *
- * Range declares TWO aggregate expressions, which is why Oriel folds it into the
- * single combined select (ADR-0034 S2a) where Filament v5 cannot: v5's
- * getSelectStatements() contract returns one statement per summarizer, so its
- * Range always runs a second query. Declaring a list instead costs nothing and
- * keeps the "two aggregate queries per render" figure true even for a table
- * summarized by Range.
+ * The lowest and highest value in a column, rendered as one "low - high" string. Range declares
+ * two aggregate expressions, so it folds into the single combined select where v5 cannot: v5's
+ * getSelectStatements() returns one statement per summarizer, so its Range always runs a second
+ * query.
  */
 final class Range extends Summarizer
 {
@@ -48,9 +43,8 @@ final class Range extends Summarizer
     }
 
     /**
-     * Both bounds go through the summarizer's own formatting before joining, so
-     * money() or numeric() applies to each end rather than to the joined string.
-     * A range whose bounds are equal collapses to the single value.
+     * Both bounds go through the summarizer's own formatting before joining, so money() or
+     * numeric() applies to each end. Equal bounds collapse to the single value.
      */
     private function join(mixed $low, mixed $high): ?string
     {
@@ -65,9 +59,8 @@ final class Range extends Summarizer
     }
 
     /**
-     * Range formats its own bounds inside join(), so the outer format() must not
-     * format again (it would try to read a number out of "10 - 20") nor re-apply
-     * the prefix and suffix.
+     * join() formats the bounds, so this must not format again (it would read a number out of "10
+     * - 20") nor re-apply the prefix and suffix.
      */
     public function format(mixed $value): ?string
     {

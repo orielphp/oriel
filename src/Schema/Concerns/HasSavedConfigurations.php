@@ -11,37 +11,19 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Configurations\BaseSavedConfiguration;
 
 /**
- * The plumbing every named-configuration surface shares (ADR-0069 D4): the
- * collection and its registration guards, the two endpoint declarations, and the
- * authorization boundary.
+ * The plumbing every named-configuration surface shares: the collection and its registration
+ * guards, the two endpoint declarations and the authorization boundary. Everything here is
+ * independent of what is configured; the capture, the drift contract and the expansion of an
+ * applied view sit in the host's own concern.
  *
- * THIS IS WHERE THE D4 GENERALISATION ACTUALLY LIVES, and the division from the
- * host is the load-bearing part. Everything here is independent of WHAT is being
- * configured. Everything about a table's own state, meaning the capture, the
- * drift contract and the expansion of an applied view, sits in the host's own
- * concern instead, because none of it would mean anything to an export layout.
+ * Storage and per-record authorization are the application's. What is shared here is the identity
+ * and label vocabulary, the two scope flags, the `{url, method}` endpoint pair and the fail-closed
+ * authorization discipline, so a second consumer supplies a payload and a host concern.
  *
- * The generalisation is honest about its reach. Storage and per-record
- * authorization are the application's, so the layer the consumer actually shares
- * between its two consumers (one `searches` table, one model, one repository,
- * a `type` column as the only discriminator) is the layer Oriel does not own at
- * all. What is shared HERE is smaller and real: the identity and label
- * vocabulary, the two scope flags, the `{url, method}` endpoint pair, and the
- * fail-closed authorization discipline. A second consumer supplies a payload and
- * a host concern, and reuses all of that unchanged.
- *
- * The authorization discipline is ADR-0068 D3's, deliberately unchanged, because
- * it was built against exactly the failure the consumer here demonstrates.
- * the consumer's saved-view update and delete authorize as `owner || shared`
- * (`UpdateSettings.php:10-13`, `DeleteSettings.php:10-13`, verbatim identical),
- * so any reader may rename or delete another reader's shared view, while the
- * export-layout twin
- * (`UpdateExportLayoutRequest.php:10-13`) additionally calls `parent::authorize()`
- * for the role check the saved-view twin skips. Two write sites, two strengths,
- * and the weaker one is almost certainly not what anyone intended. Nothing Oriel
- * does can stop an application writing that, but refusing to serialize a save
- * endpoint whose authorization was never stated means the question is at least
- * always asked.
+ * Authorization fails closed because applications get it wrong: a common pattern authorizes an
+ * update or delete as `owner || shared`, letting any reader rename or delete another reader's
+ * shared view. Oriel cannot stop an application writing that, but it refuses to serialize a save
+ * endpoint whose authorization was never stated, so the question is always asked.
  */
 trait HasSavedConfigurations
 {
@@ -58,12 +40,9 @@ trait HasSavedConfigurations
     private bool $savedConfigurationAuthorizationWaived = false;
 
     /**
-     * Registers the configurations the application loaded from its own storage.
-     *
-     * A duplicate key refuses at construction, which is the ADR-0034 duplicate
-     * column key precedent: two configurations sharing a key would make the
-     * `view` parameter ambiguous and the delete endpoint point at whichever the
-     * lookup happened to reach first.
+     * Registers the configurations the application loaded from its own storage. A duplicate key
+     * refuses at construction: it would make the `view` parameter ambiguous and point the delete
+     * endpoint at whichever the lookup reached first.
      *
      * @param  array<BaseSavedConfiguration>  $configurations
      */
@@ -131,14 +110,10 @@ trait HasSavedConfigurations
     }
 
     /**
-     * The endpoint pair, mirroring `saveUsing()`, `updateStateUsing()` and
-     * `reorderUsing()` down to the `{url, method}` wire shape so a reader who
-     * knows one knows this.
-     *
-     * The verb lists differ between the two and the difference is the point: a
-     * save carries state so `delete` is not among its verbs, and a delete
-     * carries none so it is the only one among its own. That is the same
-     * reasoning `saveUsing()` recorded for excluding `delete`.
+     * The endpoint pair, mirroring `saveUsing()`, `updateStateUsing()` and `reorderUsing()` down
+     * to the `{url, method}` wire shape. The verb lists differ on purpose: a save carries state,
+     * so `delete` is not among its verbs, and a delete carries none, so it is the only one among
+     * its own.
      *
      * @return array<string, string>
      */
@@ -169,9 +144,8 @@ trait HasSavedConfigurations
     }
 
     /**
-     * States who may save or delete a configuration on this surface. The closure
-     * is evaluated SERVER SIDE inside the boundary, and receives `$viewer`,
-     * `$configuration` and `$request` by name.
+     * States who may save or delete a configuration on this surface. The closure runs server side
+     * inside the boundary and receives `$viewer`, `$configuration` and `$request` by name.
      */
     private function declareSavedConfigurationAuthorization(Closure $callback): void
     {
@@ -207,14 +181,11 @@ trait HasSavedConfigurations
     }
 
     /**
-     * ANYTHING OTHER THAN A LITERAL `true` REFUSES (ADR-0068 D3, unchanged).
-     *
-     * A closure written as `fn ($viewer) => $viewer?->is($configuration->owner)`
-     * answers `null` for a signed-out reader, and `null` is the value an author
-     * returns by accident. A boundary refusing only `false` would let it through.
-     * The refusal runs BEFORE anything about the payload is read, so an
-     * unauthorized reader learns nothing about what the surface would have
-     * accepted.
+     * Anything other than a literal `true` refuses. `fn ($viewer) =>
+     * $viewer?->is($configuration->owner)` answers `null` for a signed-out reader, the value an
+     * author returns by accident, and a boundary refusing only `false` would let it through. The
+     * refusal runs before the payload is read, so an unauthorized reader learns nothing about what
+     * would have been accepted.
      *
      * @throws AuthorizationException
      */

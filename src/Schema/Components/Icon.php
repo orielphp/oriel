@@ -10,20 +10,9 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Enums\IconSize;
 
 /**
- * A bare icon anywhere in a schema (ADR-0086): v5's `Icon` prime.
- *
- * THIS IS NOT `IconEntry`, and the difference is the row this closes. An
- * IconEntry is record-bound: it serializes a record's cell as an icon and
- * lives in an infolist. This one is stateless chrome an author places, and it
- * carries no state path at all.
- *
- * THE ICON IS NOT DECORATIVE HERE, which inverts the rule every other icon in
- * Oriel follows. Elsewhere an icon sits beside words that already say what it
- * means, so it is `aria-hidden`. A bare Icon prime has no words beside it, so
- * an unlabelled one would be invisible to a screen reader — the same asymmetry
- * `Display\HasIconDisplay` already records against `HasTextIcon`. `label()` is
- * therefore how a meaningful icon is named, and an unlabelled one stays hidden
- * on the reading that an author who names nothing meant decoration.
+ * v5's Icon prime: a bare icon an author places, not a record-bound IconEntry. Unlike icons beside
+ * text, it has no words next to it, so label() names it; an unlabelled one is treated as
+ * decoration and hidden.
  */
 final class Icon extends Component
 {
@@ -46,7 +35,6 @@ final class Icon extends Component
         return $this->prop('icon', $icon);
     }
 
-    /** Colours the icon from the shared vocabulary (ADR-0008, ADR-0010). */
     public function color(string|Closure $color): static
     {
         return $this->propUnlessResolved('color', $color, 'primary');
@@ -65,11 +53,7 @@ final class Icon extends Component
         return $this->prop('size', $value->value);
     }
 
-    /**
-     * Names the icon for a screen reader. An icon WITHOUT one is hidden, so
-     * this is the difference between an icon that means something and one that
-     * decorates something.
-     */
+    /** Without one the icon is hidden as decoration. */
     public function label(string|Closure $label): static
     {
         return $this->prop('label', $label);

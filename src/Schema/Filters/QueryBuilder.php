@@ -11,19 +11,12 @@ use Oriel\Oriel\Schema\QueryBuilder\InvalidRuleTree;
 use Oriel\Oriel\Schema\QueryBuilder\RuleTree;
 
 /**
- * The composable constraint filter (ADR-0054), mirroring Filament v5's
- * `Filament\Tables\Filters\QueryBuilder`. The front door of the two authoring
- * surfaces D3 elected.
- *
- * It owns no compilation of its own. It composes a RuleBuilder and delegates
- * to it, which is what makes "two surfaces" safe: the boundary lives in
- * RuleTree, the RuleBuilder is the only thing that calls it, and this filter is
- * the only thing that composes a RuleBuilder implicitly. An author who
- * hand-composes `Filter::make(...)->schema([RuleBuilder::make('rules')...])`
- * reaches the identical parser through ADR-0054's ParsesFilterState seam, so
- * neither door can drift from the other's checks.
- *
- * v5's default filter name is `queryBuilder` (`getDefaultName()`), reproduced.
+ * The composable constraint filter, v5's `Filament\Tables\Filters\QueryBuilder`. It compiles
+ * nothing itself: it composes a RuleBuilder and delegates to it, so the boundary lives in RuleTree
+ * and the RuleBuilder is its only caller.
+ * `Filter::make(...)->schema([RuleBuilder::make('rules')...])` reaches the same parser through
+ * ParsesFilterState, so neither surface can drift from the other's checks. v5's default name
+ * `queryBuilder` is reproduced.
  */
 final class QueryBuilder extends BaseFilter
 {
@@ -32,9 +25,8 @@ final class QueryBuilder extends BaseFilter
     private RuleBuilder $ruleBuilder;
 
     /**
-     * v5's default name, so `QueryBuilder::make()` reads the same in both
-     * frameworks. Oriel's other filters require a name because they have no
-     * default to borrow; this one does.
+     * v5's default name, so `QueryBuilder::make()` reads the same in both frameworks; the other
+     * filters have no default to borrow.
      */
     public static function make(?string $name = null): static
     {
@@ -69,9 +61,8 @@ final class QueryBuilder extends BaseFilter
     }
 
     /**
-     * v5 puts the constraint menu's layout on this door as well as on the field
-     * (`tables/src/Filters/QueryBuilder.php:287,324` at v5.8.2), forwarding both
-     * into the rule builder it composes, which is exactly what these do.
+     * v5 puts the constraint menu's layout on this filter as well as on the field, forwarding both
+     * into the rule builder it composes, as these do.
      *
      * @param  int|array<string, int|null>  $columns
      */
@@ -91,9 +82,9 @@ final class QueryBuilder extends BaseFilter
     }
 
     /**
-     * This filter's rule builder is composed privately rather than through
-     * schema(), so the schema walk that finds a hand-composed one finds nothing
-     * here. Named explicitly, so both doors are bound by the one caller.
+     * This filter's rule builder is composed privately rather than through schema(), so the schema
+     * walk finds nothing here; it is named explicitly so both surfaces are bound by the one
+     * caller.
      *
      * @return list<RuleBuilder>
      */
@@ -103,8 +94,8 @@ final class QueryBuilder extends BaseFilter
     }
 
     /**
-     * The tree is the filter's whole state, so there is nothing a filter-level
-     * default() could describe that a tree does not, and v5 offers none either.
+     * The tree is the filter's whole state, so a filter-level default() could describe nothing a
+     * tree does not; v5 offers none either.
      */
     public function defaultValue(): mixed
     {
@@ -112,9 +103,8 @@ final class QueryBuilder extends BaseFilter
     }
 
     /**
-     * v5 labels this filter from its own translation key rather than from the
-     * name (`QueryBuilder::setUp()`, v5.7.6), so `Str::headline('queryBuilder')`
-     * would read "Query Builder" where v5 reads "Query builder".
+     * v5 labels this filter from its translation key rather than the name, so
+     * `Str::headline('queryBuilder')` would read "Query Builder" where v5 reads "Query builder".
      */
     protected function resolvedLabel(): string
     {
@@ -144,13 +134,9 @@ final class QueryBuilder extends BaseFilter
     }
 
     /**
-     * One chip per TOP-LEVEL rule, each removing that rule (v5's granularity,
-     * `QueryBuilder.php:76-146` at v5.8.4), with no filter-label prefix. The
-     * summary reads the rule builder's own vocabulary, so a select setting names
-     * its option label rather than its stored value.
-     *
-     * ADR-0054 D3 moved this summary to the client; ADR-0097 D2 brings it back,
-     * because the server now writes every chip.
+     * One chip per top-level rule, each removing that rule, with no filter-label prefix, as in v5.
+     * The summary reads the rule builder's own vocabulary, so a select setting names its option
+     * label rather than its stored value.
      */
     protected function defaultIndicators(mixed $applied, array $state): array
     {
@@ -183,10 +169,9 @@ final class QueryBuilder extends BaseFilter
     }
 
     /**
-     * A node's summary: "{constraint} {operator} {values}" for a rule, an OR
-     * block's groups joined by the "or" word with a multi-rule group in
-     * parentheses, and a NESTED multi-group block parenthesised too, as v5's
-     * `getRuleSummaries()` does below the top level.
+     * A node's summary: "{constraint} {operator} {values}" for a rule, an OR block's groups joined
+     * by the "or" word with a multi-rule group in parentheses, and a nested multi-group block
+     * parenthesised too, as v5's `getRuleSummaries()` does below the top level.
      *
      * @param  array<array-key, mixed>  $node
      * @param  array<array-key, mixed>  $constraints
@@ -251,8 +236,7 @@ final class QueryBuilder extends BaseFilter
     }
 
     /**
-     * One setting's value, a select setting's members read through its option
-     * labels.
+     * One setting's value, a select setting's members read through their option labels.
      *
      * @param  array<array-key, mixed>  $setting
      * @param  array<array-key, mixed>  $settings
@@ -286,9 +270,8 @@ final class QueryBuilder extends BaseFilter
     }
 
     /**
-     * A rule tree compiles to WHERE clauses over the query, so it is
-     * Builder-bound in the ADR-0030 D7 sense: a records() table declaring one
-     * fails loudly at resolution rather than silently over-matching.
+     * A rule tree compiles to WHERE clauses, so it is Builder-bound: a records() table declaring
+     * one fails loudly at resolution rather than silently over-matching.
      */
     public function supportsInMemory(): bool
     {
@@ -309,9 +292,8 @@ final class QueryBuilder extends BaseFilter
             'name' => $this->name,
             'label' => $this->resolvedLabel(),
             'type' => 'query-builder',
-            // The rule builder rides in the same `schema` key a schema filter
-            // uses, so the renderer's filter surface renders it through the
-            // node registry it already has rather than through a second path.
+            // The rule builder rides the `schema` key a schema filter uses, so the renderer draws
+            // it through its node registry.
             'schema' => [$this->ruleBuilder->toNode()],
         ];
     }

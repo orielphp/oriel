@@ -10,27 +10,18 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Support\OptionList;
 
 /**
- * A column with a known set of values, and v5's single `is` operator over it
- * (`Constraints/SelectConstraint.php:40-51`, v5.7.6). Under `multiple()` the
- * setting becomes a list and the comparison becomes `whereIn`, which is v5's
- * shape too (`SelectConstraint/Operators/IsOperator.php:102-121`).
+ * A column with a known set of values, and v5's single `is` operator over it. Under `multiple()`
+ * the setting becomes a list and the comparison `whereIn`, as in v5.
  *
- * THIS IS THE ONE PLACE THE BOUNDARY GOES PAST v5. v5's `IsOperator` passes the
- * submitted value straight into `whereIn`/`where` with no membership check, so
- * a tampered payload can ask about a value the author never offered. Nothing
- * leaks (the column is still the authored one and the value is still bound),
- * but it lets a client probe for values outside the declared vocabulary. Oriel
- * checks membership against the declared options, which is the ADR-0033 D2
- * precedent applied one level out: an editable SelectColumn already validates
- * an incoming value against `OptionList::values()`, and a constraint's options
- * are the same kind of author-declared whitelist.
+ * The one place the boundary goes past v5: v5's `IsOperator` passes the submitted value into
+ * `whereIn` or `where` with no membership check, so a tampered payload can probe for values
+ * outside the declared vocabulary. Nothing leaks (the column is authored and the value bound), but
+ * Oriel checks membership against the declared options, as an editable SelectColumn validates
+ * against `OptionList::values()`.
  *
- * v5's async option surface on this constraint (`getSearchResultsUsing()`,
- * `getOptionLabelUsing()`, `getOptionLabelsUsing()`, `searchable()`,
- * `optionsLimit()`, `native()`) is filed with the relationship slice: it rides
- * the ADR-0031 optionsUrl contract, and a set that is not fully known at
- * serialization cannot carry the membership check above, which makes it a
- * decision rather than a port.
+ * v5's async option surface on this constraint (`getSearchResultsUsing()`, `searchable()`,
+ * `optionsLimit()` and the rest) is not offered: a set not fully known at serialization cannot
+ * carry the membership check.
  */
 final class SelectConstraint extends Constraint
 {
@@ -40,14 +31,11 @@ final class SelectConstraint extends Constraint
     private bool $multiple = false;
 
     /**
-     * The declared vocabulary, in the ADR-0006 shapes every choice field takes:
-     * a value-to-label map, explicit pairs, or a plain scalar list.
+     * The declared vocabulary, in the shapes every choice field takes: a value-to-label map,
+     * explicit pairs, or a plain scalar list.
      *
-     * Not a Closure, deliberately. Every other Oriel options() accepts one and
-     * resolves it at serialization; here the resolved values are also the
-     * boundary's whitelist, which is read on a REQUEST that may carry no
-     * serialization pass at all (a bulk resolution, an in-memory match). One
-     * shape that is always available beats two that agree only sometimes.
+     * Not a Closure, deliberately: the resolved values are also the boundary's whitelist, read on
+     * requests that may have no serialization pass (a bulk resolution, an in-memory match).
      *
      * @param  array<array-key, mixed>  $options
      */
@@ -62,9 +50,7 @@ final class SelectConstraint extends Constraint
         return $this;
     }
 
-    /**
-     * Array state: the rule holds a list of values and compiles to `whereIn`.
-     */
+    /** Array state: the rule holds a list of values and compiles to `whereIn`. */
     public function multiple(bool $condition = true): static
     {
         $this->multiple = $condition;
@@ -127,10 +113,8 @@ final class SelectConstraint extends Constraint
     }
 
     /**
-     * A select constraint with no options is author misuse the serializer must
-     * catch as well as options() does: multiple() and operators() may be
-     * declared in either order, and a constraint reaching the wire with an
-     * empty vocabulary renders an unusable rule.
+     * A select constraint with no options is refused at serialization too, since multiple() and
+     * operators() may come in either order, and an empty vocabulary renders an unusable rule.
      */
     public function toArray(): array
     {

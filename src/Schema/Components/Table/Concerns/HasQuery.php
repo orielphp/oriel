@@ -14,11 +14,9 @@ use Oriel\Oriel\Schema\Filters\QueryBuilder;
 use Oriel\Oriel\Schema\Filters\TernaryFilter;
 
 /**
- * The mutually exclusive data sources (ADR-0011): query() for a dynamic,
- * request-driven page of records, or records() for a static single page or,
- * given a closure, v5's custom data source (ADR-0100 D3). The serializer picks
- * the branch; this concern owns the setters, their exclusivity guard, and the
- * build-time refusals of what a closure source cannot serve.
+ * The mutually exclusive data sources: query() for a request-driven page, records() for a static
+ * page or, given a closure, v5's custom data source. This concern owns the setters, the
+ * exclusivity guard and the build-time refusals for a closure source.
  */
 trait HasQuery
 {
@@ -33,9 +31,7 @@ trait HasQuery
     private ?Closure $resolveSelectedRecordsUsing = null;
 
     /**
-     * The dynamic data source. Mutually exclusive with records(). It accepts a
-     * builder for any model, since the table reads only declared column
-     * attributes and never depends on the concrete model.
+     * Any model: the table reads only declared column attributes.
      *
      * @template TModel of Model
      *
@@ -53,20 +49,12 @@ trait HasQuery
     }
 
     /**
-     * The static or custom data source, mutually exclusive with query().
-     *
-     * An ARRAY is one request-blind page (ADR-0011 D2): each row an associative
-     * array of column data, optionally carrying a "_key" row key (its list
-     * position is used otherwise).
-     *
-     * A CLOSURE is v5's `records(Closure)` (ADR-0100 D3). The table resolves
-     * the reader's state and validates it against what it declares, exactly as
-     * it does for a query, and the closure receives it under v5's eight names
-     * (`columnSearches`, `filters`, `page`, `recordsPerPage`, `search`, `sort`,
-     * `sortColumn`, `sortDirection`) and applies it. It returns rows (an array or
-     * a Collection of arrays or models) or a page (a LengthAwarePaginator, a
-     * simple Paginator, or a CursorPaginator under paginationMode(Cursor)), and
-     * what it returns decides the pager.
+     * An array is one request-blind page: associative rows, each optionally carrying a `_key`
+     * (else its position). A closure is v5's records(Closure): the table resolves and validates
+     * the reader's state and passes it under v5's eight names (`columnSearches`, `filters`,
+     * `page`, `recordsPerPage`, `search`, `sort`, `sortColumn`, `sortDirection`). It returns rows
+     * (arrays or models) or a page (LengthAwarePaginator, Paginator, or CursorPaginator under
+     * paginationMode(Cursor)), which picks the pager.
      *
      * @param  array<array<string, mixed>>|Closure  $records
      */
@@ -90,12 +78,9 @@ trait HasQuery
     }
 
     /**
-     * How a records() closure's selection resolves across pages (v5's
-     * `resolveSelectedRecordsUsing()`). It receives the claimed keys, the
-     * except-list and whether the client is tracking deselections, under v5's
-     * six names, and returns the selected rows; the table still gates them by
-     * selectability and the selection cap. Without it a selection resolves
-     * against the page the reader is on, which is v5's rule too.
+     * v5's resolveSelectedRecordsUsing(): receives the claimed keys, the except-list and whether
+     * deselections are tracked, under v5's six names, and returns the rows; selectability and the
+     * cap still apply. Without it, a selection resolves against the current page, as in v5.
      */
     public function resolveSelectedRecordsUsing(?Closure $callback): static
     {
@@ -105,19 +90,9 @@ trait HasQuery
     }
 
     /**
-     * Refuses, at build time and before the closure runs, every capability a
-     * records() closure cannot serve (ADR-0100 D3). v5 lets each go quiet:
-     * select-all-matching is forced to the current page
-     * (`Table/Concerns/HasBulkActions.php:133`), summaries resolve over a null
-     * query to no values (`Concerns/CanSummarizeRecords.php:69-88`), a group
-     * header is drawn per run over an order the closure was never told about,
-     * and reorder dies on a null query (`Concerns/CanReorderRecords.php:52`).
-     * A capability that drops in silence is one the author discovers in
-     * production, so each is named here instead (the ADR-0084 guard precedent).
-     *
-     * The query-shaped declarations are refused on the same ground: each is
-     * author code, or a relation, that only ever runs against an Eloquent
-     * builder, and the closure never builds one.
+     * Refuses at build time what a records() closure cannot serve, each of which v5 lets go quiet:
+     * select-all-matching, summaries, grouping over an order the closure never saw, reordering,
+     * and the query-shaped declarations that only run against an Eloquent builder.
      */
     private function assertClosureSourceIsServable(): void
     {
@@ -138,11 +113,7 @@ trait HasQuery
         }
     }
 
-    /**
-     * `resolveSelectedRecordsUsing()` is read only by a records() closure's
-     * selection, so on any other source it would do nothing, and v5 ignores it
-     * there in silence too (found by the refuter).
-     */
+    /** Only a records() closure reads it; elsewhere it would do nothing (v5 ignores it silently). */
     private function assertSelectionResolverHasASource(): void
     {
         if ($this->resolveSelectedRecordsUsing !== null && $this->dataSource === null) {

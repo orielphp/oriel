@@ -7,20 +7,9 @@ namespace Oriel\Oriel\Schema\Concerns\Display;
 use Closure;
 
 /**
- * How a display closure is evaluated and how its result is narrowed, shared by
- * every concern that carries one.
- *
- * Extracted from `CanFormatState` by ADR-0059 D5, at the point a consumer
- * needed the decoration concerns without the formatter. `Stat` uses
- * `HasTextIcon` and `StylesDisplayText` for a vocabulary it genuinely shares,
- * and those two carry per-record halves that reach for these helpers; before
- * the extraction the only way to satisfy that was to pull `formatStateUsing()`
- * onto a component whose value is authored rather than read off a record, which
- * is inert surface of exactly the kind this project declines to ship.
- *
- * `CanFormatState` keeps the formatter and uses this, so nothing that composed
- * it before sees any change: the same methods resolve, from one trait further
- * down.
+ * How a display closure is evaluated and its result narrowed, shared by every concern that carries
+ * one. Separate from `CanFormatState` so `Stat` can use `HasTextIcon` and `StylesDisplayText`,
+ * whose per-record halves need these helpers, without taking a formatter it has no use for.
  */
 trait ResolvesDisplayClosures
 {
@@ -31,10 +20,9 @@ trait ResolvesDisplayClosures
     }
 
     /**
-     * `state` (the raw value), `record`, and the component under its own noun.
-     * The noun differs per family so a closure can type-hint or name either,
-     * while `state` and `record` stay identical, which is what makes a display
-     * closure portable between a column and an entry.
+     * `state` (the raw value), `record`, and the component under its own noun. The noun differs
+     * per family so a closure can type-hint or name either, while `state` and `record` stay
+     * identical, which makes a display closure portable between a column and an entry.
      *
      * @return array<string, mixed>
      */
@@ -48,10 +36,9 @@ trait ResolvesDisplayClosures
     }
 
     /**
-     * Narrows a resolved decoration value to a string or null. A decoration
-     * (color, tooltip, icon, alt) is expected to resolve to a string; a scalar
-     * number is stringified, and anything else (array, object, bool) is
-     * treated as absent rather than cast blindly.
+     * Narrows a resolved decoration value (color, tooltip, icon, alt) to a string or null: a
+     * scalar number is stringified, and anything else is treated as absent rather than cast
+     * blindly.
      */
     protected function stringOrNull(mixed $value): ?string
     {

@@ -14,28 +14,9 @@ use Oriel\Oriel\Schema\Concerns\HasAffixes;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 
 /**
- * A date-and-time field (ADR-0049, riding ADR-0027's leaf-field shape). The
- * wire value is a local datetime string with no timezone, and WHICH one is the
- * storage-format contract ADR-0066 settled: `Y-m-d H:i:s` by default, matching
- * Filament v5's own `getFormat()`, shortened to `Y-m-d H:i` by `seconds(false)`
- * exactly as v5 shortens it, and switchable to the `T`-separated form the HTML5
- * control emits through `format()`. See HasStorageFormat for why the default is
- * derived rather than fixed and what the FormRequest therefore owes.
- *
- * BREAKING in ADR-0066: this field's state used to hold `Y-m-d\TH:i:s`
- * unconditionally. The separator moved to v5's, which is also Carbon's
- * `toDateTimeString()` and a MySQL `DATETIME` literal, and which is what
- * RuleTree's own datetime boundary had always demanded — the two halves had
- * disagreed on that one character since ADR-0054, breaking
- * `DateConstraint::time()` end to end.
- *
- * v5 reaches DateTimePicker by having DatePicker and TimePicker both extend a
- * DateTimePicker base that gates every method behind hasDate()/hasTime(), so
- * DatePicker inherits dead time methods it can never trigger and TimePicker
- * inherits dead date methods it can never trigger. Oriel does not reproduce
- * that inheritance: this class needs both halves and carries both, through
- * the two shared concern traits DatePicker and TimePicker also use, so each
- * leaf keeps exactly the surface it renders.
+ * A local datetime string with no timezone, in the HasStorageFormat contract: v5's `Y-m-d H:i:s`
+ * by default, `Y-m-d H:i` under seconds(false), or the `T` form through format(). Carries both
+ * tuner traits rather than v5's shared base, which leaves dead methods on each leaf.
  */
 final class DateTimePicker extends Field
 {
@@ -46,22 +27,15 @@ final class DateTimePicker extends Field
     use HasStorageFormat;
     use HasTimeTuners;
 
-    /**
-     * The initial date and time, a string in whichever format() this field
-     * declares (by default `Y-m-d H:i:s`). An unset default (this method never
-     * called) means no initial value, so the empty string is omitted per
-     * ADR-0002 canonical form.
-     */
+    /** A string in the declared format(). */
     public function default(string|Closure $default): static
     {
         return $this->propUnlessResolved('default', $default, '');
     }
 
     /**
-     * ADR-0029 fill: a date-time instance (an Eloquent datetime cast or
-     * accessor) formats to this field's declared storage format; a string
-     * passes through as-is, since the application's own column may already
-     * hold it; anything else is ignored.
+     * Fill: a date instance formats to the storage format; a string passes through; anything else
+     * is ignored.
      */
     protected function fillDefault(mixed $value): void
     {
@@ -92,8 +66,7 @@ final class DateTimePicker extends Field
     }
 
     /**
-     * v5's own two storage formats for a date-and-time field, plus the
-     * `T`-separated pair the native `datetime-local` control reads back.
+     * v5's two storage formats plus the `T` pair the native control reads back.
      *
      * @return list<string>
      */

@@ -10,21 +10,15 @@ use Oriel\Oriel\Schema\Columns\Concerns\IsEditable;
 use Oriel\Oriel\Schema\Columns\Contracts\Editable;
 
 /**
- * An inline text input in a table cell (ADR-0033 C2), Filament v5's
- * TextInputColumn.
+ * An inline text input in a table cell, v5's TextInputColumn.
  *
- * Commit semantics follow the verified v5 behaviour rather than a guess: v5
- * binds the input with Alpine's `x-model.lazy`, so its JS state updates on the
- * native change event only, meaning a commit fires on blur or on Enter and
- * never per keystroke. There is no debounce anywhere in v5's editable-column
- * path (the one debounce in that file governs the select's options search box,
- * not the commit), so Oriel ships none either. Escape reverting an uncommitted
- * edit is a renderer-side addition, since a cell has no other way out.
+ * Commit semantics follow v5: it binds the input with Alpine's `x-model.lazy`, so state updates on
+ * the native change event only and a commit fires on blur or Enter, never per keystroke. v5 has no
+ * debounce on this path, so neither does Oriel. Escape reverting an uncommitted edit is a renderer
+ * addition, since a cell has no other way out.
  *
- * type() is a bounded vocabulary rather than v5's pass-through string. v5
- * forwards whatever it is given straight into the HTML type attribute; Oriel
- * keeps the closed set it has styled and axe-tested, consistent with how
- * Alignment and columnSpan are bounded elsewhere.
+ * type() is a bounded vocabulary rather than v5's pass-through string: Oriel keeps the closed set
+ * it has styled and axe-tested, as Alignment and columnSpan are bounded.
  */
 final class TextInputColumn extends Column implements Editable
 {
@@ -50,13 +44,11 @@ final class TextInputColumn extends Column implements Editable
     }
 
     /**
-     * The HTML input type, bounded to TYPES, keeping Filament v5's method name
-     * per standing rule 1. It coexists with the inherited `$type` property hook
-     * (the wire discriminator, `text-input`): PHP holds methods and properties
-     * in separate namespaces, so `$column->type` reads the discriminator while
-     * `$column->type('number')` sets the input type. They are different things
-     * with the same name because Filament named them both, and renaming either
-     * would break parity in one direction or the other.
+     * The HTML input type, bounded to TYPES, under v5's method name. It coexists with the
+     * inherited `$type` property hook (the wire discriminator, `text-input`) because PHP keeps
+     * methods and properties in separate namespaces: `$column->type` reads the discriminator and
+     * `$column->type('number')` sets the input type. v5 named both, and renaming either would
+     * break parity.
      */
     public function type(string|Closure $type): static
     {
@@ -93,7 +85,6 @@ final class TextInputColumn extends Column implements Editable
 
         self::assertType($inputType);
 
-        // text is the default and stays off the wire.
         if ($inputType !== 'text') {
             $column['inputType'] = $inputType;
         }
@@ -110,9 +101,8 @@ final class TextInputColumn extends Column implements Editable
     }
 
     /**
-     * The text-input cell: `{ value }` carrying the formatted value, so a
-     * formatStateUsing on an editable column still governs what the author
-     * sees in the field.
+     * The text-input cell: `{ value }`, the formatted value, so formatStateUsing on an editable
+     * column still governs what the author sees in the field.
      */
     public function serializeCell(mixed $value, mixed $record = null): mixed
     {

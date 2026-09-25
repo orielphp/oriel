@@ -11,46 +11,25 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 /**
- * The attachment surface both editor fields share (ADR-0057), under Filament's own
- * name for it (`Filament\Forms\Components\Concerns\HasFileAttachments`, used by
- * both editors, verified at v5.7.6).
- *
- * THE URL CONTRACT IS ADR-0056 D3's, UNCHANGED, and ADR-0057 D4 inherited it
- * rather than reshaping it: the application owns the endpoint, and it answers with
- * a DURABLE PUBLIC URL rather than an ADR-0042 token. The reason is the same for
- * both editors and it is v5's own — a token is field-bound, TTL'd and resolved
- * when the form submits, whereas a URL embedded in a document has to outlive the
- * form and resolve in any renderer that later displays it.
- *
- * WHAT v5 CONFIGURES THAT THIS DOES NOT: `fileAttachmentsDisk()`,
- * `fileAttachmentsDirectory()`, `getFileAttachmentUrlUsing()`,
- * `saveUploadedFileAttachmentUsing()` and `fileAttachmentsVisibility()`. All five
- * configure a WRITE that v5 performs inside its own Livewire lifecycle. Oriel does
- * not perform that write (ADR-0042 U2 gives the endpoint to the application), so
- * the application's own controller is all five of them. That is the rule-10 line
- * rather than a gap, and ADR-0057 records the one real consequence: private
- * attachment delivery, which v5 builds on `fileAttachmentsVisibility()` plus a
- * render-time `src` rewrite, is filed rather than shipped.
+ * The attachment surface both editors share, v5's HasFileAttachments. The application's endpoint
+ * answers with a durable public URL (not an upload token), because a URL embedded in a document
+ * must outlive the form. v5's disk, directory, visibility and save-callback setters are not
+ * ported: they configure a write v5 performs itself, and here the application's controller
+ * performs it. Private attachment delivery is therefore not built.
  */
 trait HasFileAttachments
 {
-    /** v5's default accepted types for an editor attachment, verified at v5.7.6. */
+    /** v5's default accepted types. */
     public const array DEFAULT_ATTACHMENT_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 
-    /** v5's default attachment ceiling, in kilobytes, verified at v5.7.6. */
+    /** v5's default ceiling, in kilobytes. */
     public const int DEFAULT_ATTACHMENT_MAX_SIZE = 12288;
 
     private bool|Closure|null $fileAttachments = null;
 
     /**
-     * Filament's name: turns attachments on or off explicitly.
-     *
-     * Left alone, attachments follow the endpoint: declaring
-     * `fileAttachmentsUsing()` turns them on and omitting it leaves them off,
-     * because an attach button with nowhere to post is an inert control. v5
-     * reaches the same default from the other direction, keying
-     * `hasFileAttachmentsByDefault()` off whether the `attachFiles` button is in
-     * the toolbar.
+     * Left alone, attachments follow the endpoint: fileAttachmentsUsing() turns them on, since an
+     * attach button with nowhere to post is inert.
      */
     public function fileAttachments(bool|Closure $condition = true): static
     {
@@ -60,9 +39,8 @@ trait HasFileAttachments
     }
 
     /**
-     * Where the renderer POSTs an attachment, and the application answers with the
-     * URL to embed. Oriel's own dialect, because v5's counterpart seam is
-     * Livewire's temporary-upload channel and Oriel has no counterpart to it.
+     * Where the renderer POSTs an attachment; the application answers with the URL to embed.
+     * Oriel's own, since v5 uses Livewire's upload channel.
      */
     public function fileAttachmentsUsing(string|Closure $url, string $method = 'post'): static
     {
@@ -72,9 +50,7 @@ trait HasFileAttachments
     }
 
     /**
-     * Filament's name and Filament's default set. It narrows the file picker and
-     * refuses locally before a pointless round trip; `validateFileAttachment()`
-     * is the enforcement.
+     * Narrows the picker and refuses locally; validateFileAttachment() enforces.
      *
      * @param  list<string>|Closure  $types
      */
@@ -83,7 +59,7 @@ trait HasFileAttachments
         return $this->propUnlessResolved('fileAttachmentsAcceptedFileTypes', $types, self::DEFAULT_ATTACHMENT_TYPES);
     }
 
-    /** Filament's name, in KILOBYTES as v5's is, and v5's 12288 default. */
+    /** In kilobytes, as in v5. */
     public function fileAttachmentsMaxSize(int|Closure $kilobytes): static
     {
         return $this->propUnlessResolved('fileAttachmentsMaxSize', $kilobytes, self::DEFAULT_ATTACHMENT_MAX_SIZE);
@@ -102,16 +78,10 @@ trait HasFileAttachments
     }
 
     /**
-     * THE ATTACHMENT BOUNDARY, the twin of `Table::validateReorder()`: the
-     * application's endpoint hands over the request and gets back a file it may
-     * store, or a ValidationException it may return.
-     *
-     * The declared constraints are re-checked HERE, on the server, because the
-     * ones on the wire are an affordance rather than an enforcement — the same
-     * split FileUpload draws (ADR-0042). v5 performs the identical second check in
-     * `getUploadedFileAttachment()`, though it swallows the failure and returns
-     * null where this raises, because a silent null is indistinguishable from a
-     * file that uploaded fine and produced no URL.
+     * The attachment boundary: the application's endpoint hands over the request and gets a file
+     * to store or a ValidationException to return. The wire constraints are only an affordance, so
+     * they are re-checked here. v5 returns null on failure, which looks like a successful upload
+     * with no URL; this raises.
      *
      * @throws ValidationException
      */
@@ -131,14 +101,11 @@ trait HasFileAttachments
             ]);
         }
 
-        // Resolved rather than read raw: either constraint may be a Closure, and a
-        // Closure compared against a size is a rule that never fires.
+        // Resolved: either constraint may be a closure.
         $resolvedTypes = $this->evaluate($this->propValue('fileAttachmentsAcceptedFileTypes')) ?? self::DEFAULT_ATTACHMENT_TYPES;
         $maxSize = $this->evaluate($this->propValue('fileAttachmentsMaxSize')) ?? self::DEFAULT_ATTACHMENT_MAX_SIZE;
 
-        // Narrowed to strings rather than trusted: a closure may return anything,
-        // and a non-string smuggled into a `mimetypes:` rule would either break the
-        // rule string or quietly widen it.
+        // Strings only: a non-string in a `mimetypes:` rule would break or widen it.
         $types = is_array($resolvedTypes)
             ? array_values(array_filter($resolvedTypes, is_string(...)))
             : [];
@@ -159,8 +126,7 @@ trait HasFileAttachments
     }
 
     /**
-     * Every attachment prop, dropped together when attachments are off so the
-     * adapter never has to ask two questions to answer one.
+     * Every attachment prop, dropped together when attachments are off.
      *
      * @param  array<string, mixed>  $props
      * @return array<string, mixed>
@@ -181,9 +147,6 @@ trait HasFileAttachments
         return $props;
     }
 
-    /**
-     * The translation key for one attachment refusal. Each editor keeps its own
-     * wording, so extracting the mechanism did not renumber anyone's messages.
-     */
+    /** Each editor keeps its own message wording. */
     abstract protected function attachmentMessageKey(string $suffix): string;
 }

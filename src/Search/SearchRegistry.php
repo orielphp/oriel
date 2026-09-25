@@ -10,30 +10,15 @@ use SplFileInfo;
 use Symfony\Component\Finder\Finder;
 
 /**
- * The cross-resource registry global search needs (ADR-0052 D1), and the whole
- * reason this record carries a design decision rather than only a feature.
+ * The cross-resource registry global search needs. v5 enumerates through the Panel
+ * (`Filament::getResources()`); Oriel has no Panel, since a PHP-owned app shell and a Panel owning
+ * a URL namespace are what it rejects. A list of classes is neither: this renders nothing, owns no
+ * URL namespace (the application registers the endpoint through `OrielSearch::routes()`) and
+ * claims no navigation.
  *
- * v5 enumerates through the Panel (`DefaultGlobalSearchProvider::getResults()`
- * calls `Filament::getResources()`, v5.7.5). This project records the Panel as
- * REJECTED, so the question was whether enumeration goes with it. It does not.
- * The rejection names two things: a PHP-owned app shell, which Inertia's
- * persistent Vue layout already owns, and a Panel that owns a URL namespace and
- * retroactively scopes every route through it. A list of classes is neither. The
- * test this design is held to is that it stays a MANIFEST and never becomes a
- * shell, and it passes on all three counts: it renders nothing, it owns no URL
- * namespace (the application registers the endpoint itself, through
- * `OrielSearch::routes()`, inside whatever middleware group it chooses, exactly
- * as ADR-0037 has RelationManagers register their own routes), and it claims no
- * navigation.
- *
- * Discovery is the elected posture (maintainer, over the recommended explicit
- * manifest) because it is closest to v5's own. The objection recorded against it
- * was opacity: an application cannot see what is searchable without running the
- * scanner. That is answered by keeping v5's OTHER half as well, since v5 has
- * both `discoverResources()` and `resources([...])`. An explicit list short
- * circuits discovery entirely, so an application that wants the list visible in
- * its own configuration can have it, and the two are not two mechanisms for one
- * concept but the same pair v5 ships.
+ * Discovery is the default, closest to v5. An explicit `resources([...])` list, v5's other half,
+ * short-circuits discovery, so an application wanting the list visible in its own configuration
+ * can have it.
  */
 final class SearchRegistry
 {
@@ -79,9 +64,8 @@ final class SearchRegistry
     }
 
     /**
-     * Forgets the resolved list. Registration is read once per request in
-     * production; tests and any application that rewrites the config at runtime
-     * need a way back.
+     * Forgets the resolved list, read once per request in production, for tests and applications
+     * that rewrite the config at runtime.
      */
     public static function flush(): void
     {
@@ -110,12 +94,10 @@ final class SearchRegistry
                 self::relativePath($file, $path),
             );
 
-            // Discovery SKIPS what it cannot use rather than throwing. A
-            // directory scan sees whatever the application put there, including
-            // abstract bases and unrelated helpers, and a scanner that refused
-            // them would make an ordinary file layout unusable. The explicit
-            // list is the surface that throws, because there every entry is
-            // something the author typed on purpose.
+            // Discovery skips what it cannot use rather than throwing: a directory scan sees
+            // abstract bases and unrelated helpers, and refusing them would make an ordinary
+            // layout unusable. The explicit list throws, because every entry there was typed on
+            // purpose.
             if (! class_exists($class) || ! is_subclass_of($class, Resource::class)) {
                 continue;
             }

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Columns\Summarizers;
 
 /**
- * The total of a column across the summarized record set (ADR-0034 S3).
- * Numeric-formatted by default, as Filament v5's Sum is.
+ * The total of a column across the summarized record set, numeric-formatted by default as v5's Sum
+ * is.
  */
 final class Sum extends Summarizer
 {

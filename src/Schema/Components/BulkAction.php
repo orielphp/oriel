@@ -8,42 +8,18 @@ use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 
-/**
- * A toolbar action that operates on the set of selected rows (ADR-0019),
- * extending the ADR-0008 Action exactly as Filament v5's BulkAction extends its
- * Action. It carries the same chrome (label, color, an optional confirmation,
- * and the unified ADR-0018 modal chrome) and posts to its action() route, which
- * receives the selected row keys in the request body rather than in the url.
- *
- * url() navigation is meaningless for a selection and fails fast at
- * construction: it cannot carry a selection (Filament's own url() is inert on a
- * bulk action for the same reason), so it is rejected. A modal form (schema())
- * is supported (ADR-0026) and follows the ADR-0018 Action modal rules, with a
- * reserved-key guard so a form field cannot shadow a selection payload key. The
- * {key} placeholder is likewise meaningless, but it is rejected by the toolbar
- * that owns the action (HasToolbarActions), since a plain toolbar action has no
- * single row either.
- */
+/** Posts the selected row keys to action() in the request body; url() is refused. */
 class BulkAction extends Action
 {
-    /**
-     * A bulk action operates on a selection, so it cannot navigate: it posts the
-     * selected keys through action(). Rejected here rather than left to render a
-     * link that silently ignores the selection.
-     */
+    /** Rejected rather than left to render a link that silently ignores the selection. */
     public function url(string|Closure $url): static
     {
         throw new InvalidArgumentException('A bulk action operates on a selection and cannot navigate with url(); post the selected keys through action().');
     }
 
     /**
-     * A bulk action form modal follows the ADR-0018 D2 modal rules like any
-     * Action (a schema requires an action() and forbids a url()), inheriting
-     * them from Action::schema(); ADR-0026 D1 removes the ADR-0019 guard that
-     * threw here. Before delegating, a construction-time guard (ADR-0026 D2)
-     * rejects a form field whose name collides with a selection payload key,
-     * since the submitted form data is merged with the ADR-0019/0022 selection
-     * envelope (records, mode, deselected) into one request body.
+     * A field named like a selection key (records, mode, deselected) would collide in the merged
+     * request body.
      *
      * @param  array<Component>  $components
      */
@@ -57,10 +33,7 @@ class BulkAction extends Action
     }
 
     /**
-     * The modal body is arbitrary schema (ADR-0040 M2), so nothing stops an
-     * author putting a field in it, and a field in the body submits with the
-     * rest of the form. The ADR-0026 D2 reserved-key guard therefore covers it
-     * too, rather than protecting only the schema() slot.
+     * Modal content submits with the form, so the same guard applies.
      *
      * @param  array<Component>  $components
      */
@@ -73,23 +46,14 @@ class BulkAction extends Action
         return parent::modalContent($components);
     }
 
-    /**
-     * Refused: a bulk action IS the selection's dispatch site, so the flag is
-     * redundant rather than additive. v5 reaches the same place by having
-     * BulkAction::setUp() call accessSelectedRecords() for you; Oriel says so
-     * out loud instead, since a redundant flag on the wire would suggest a
-     * bulk action without it does not carry the selection.
-     */
+    /** Refused: a bulk action IS the selection's dispatch site, so the flag would be redundant. */
     public function accessSelectedRecords(bool $condition = true): static
     {
         throw new InvalidArgumentException('A bulk action already carries the selection, so accessSelectedRecords() is redundant on it; the flag exists to give a PLAIN action the same payload.');
     }
 
     /**
-     * Rejects a form field named after a selection payload key, recursing
-     * through layout children the way HasToolbarActions checks placeholders, so
-     * a field nested in a layout cannot shadow a selection key either
-     * (ADR-0026 D2).
+     * Recurses so a nested field cannot shadow a selection key.
      *
      * @param  array<string, mixed>  $node
      */

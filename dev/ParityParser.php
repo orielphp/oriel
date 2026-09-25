@@ -25,41 +25,27 @@ final class ParityParser
     private const array CONSTRAINED_HEADER = ['API', 'Domain', 'Achievability', 'Constraint'];
 
     /**
-     * `rejected` is a DELIBERATE decision not to build, extended into the
-     * vocabulary on 2026-07-26 because `missing` was conflating it with "not
-     * built yet" and the roadmap is elected from these counts. A rejected row
-     * states its reason inline, and its achievability may still be `yes`: the
+     * `rejected` is a deliberate decision not to build, distinct from `missing` (not built yet). A
+     * rejected row states its reason inline, and its achievability may still be `yes`: the
      * notification bell is something Oriel could build and has chosen not to.
      *
-     * `settled` is the same correction for the OTHER end of a row, extended on
-     * 2026-09-17 by the twelfth election's refusal slate. It means built as far
-     * as Oriel intends to build it, with every remaining v5 member refused on a
-     * stated ground. Before it existed, such a row had three spellings and all
-     * three lied. `full` is false, because a v5 member really is absent.
-     * `rejected` reads as "not built" over a row that is nearly complete, which
-     * is wrong for a `MarkdownEditor` that ships its whole editor and refuses
-     * three setters. And `partial` keeps the row counting toward the 1.0 gap
-     * forever, which is what the gap read meant by "stays partial forever by
-     * design" and is exactly the overstatement that read existed to remove.
+     * `settled` is built as far as Oriel intends, every remaining v5 member refused on a stated
+     * ground. `full` would be false, since a v5 member is absent; `rejected` would read as not
+     * built; `partial` would keep the row counting toward the 1.0 gap forever.
      *
-     * The line between `settled` and `rejected` is what shipped, not how the
-     * decision was reached: a row with nothing built is `rejected`, a row built
-     * out to its refused edge is `settled`. Both are decisions, so NEITHER
-     * counts toward the 1.0 gap, which is `missing` plus `partial` alone.
+     * The line between `settled` and `rejected` is what shipped: nothing built is `rejected`,
+     * built out to its refused edge is `settled`. Both are decisions, so neither counts toward the
+     * 1.0 gap, which is `missing` plus `partial` alone.
      */
     public const array ROW_STATUSES = ['full', 'partial', 'missing', 'rejected', 'settled', 'oriel-only'];
 
     public const array SCORECARD_PARITIES = ['Full', 'Strong', 'Partial', 'Missing'];
 
     /**
-     * `rejected` is the same correction one layer out (2026-07-26). The row
-     * statuses had stopped conflating "not built yet" with "decided against",
-     * while the two roadmap tables still had to spell a decision as `partial`
-     * or `no`, which reads as a gap waiting for bandwidth. The roadmap is
-     * elected from these tables, so a decision has to be countable here too. It
-     * answers a different question from the row status: the status says what
-     * Oriel does today, the achievability says whether the API is worth
-     * electing, and `rejected` is the answer "no, and not because we cannot".
+     * `rejected` means the same on the roadmap tables: a decision, countable, rather than
+     * `partial` or `no`, which read as a gap waiting for bandwidth. It answers a different
+     * question from the row status: the status says what Oriel does today, the achievability
+     * whether the API is worth electing, and `rejected` is "no, and not because we cannot".
      */
     public const array ACHIEVABILITIES = ['yes', 'partial', 'no', 'rejected'];
 

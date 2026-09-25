@@ -148,9 +148,8 @@ final readonly class ParityDashboardRenderer
             );
         }
 
-        // Derived from the vocabulary rather than spelled out, so extending
-        // ParityParser::ROW_STATUSES cannot leave the header disagreeing with
-        // the count cells beneath it.
+        // Derived from the vocabulary, so extending ParityParser::ROW_STATUSES cannot leave the
+        // header disagreeing with the counts beneath it.
         $headings = implode('', array_map(
             static fn (string $status): string => sprintf('<th class="count">%s</th>', $status),
             ParityParser::ROW_STATUSES,

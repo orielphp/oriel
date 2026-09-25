@@ -13,59 +13,21 @@ use Oriel\Oriel\Schema\Configurations\SavedView;
 use Oriel\Oriel\Schema\QueryBuilder\InvalidRuleTree;
 
 /**
- * Saved views: the table's half of the named-configuration mechanism (ADR-0069).
- *
- * The shared plumbing (the collection, the endpoint pair, the authorization
- * boundary) lives in `HasSavedConfigurations`, which knows nothing about tables.
- * Everything here is table-shaped and would mean nothing to a second consumer:
- * the CAPTURE, the EXPANSION of an applied view, and the DRIFT contract.
- *
- * THE APPLY MECHANISM, and the as-built refinement of D1 that matters most. A
- * view is applied by navigating to `?view=<key>` and the SERVER expands it into
- * table state, rather than the client writing the stored parameters onto the URL
- * itself. D1 elected "applied by navigation" and this is still exactly that (the
- * same `navigate()` call with the same `dropPrefixes`), but moving the expansion
- * to the server buys four things that the client-side spelling could not:
- *
- * 1. IT CONTAINS THE ONE THROWER. Six of the eight state families drop an
- *    unresolvable value silently, but the QueryBuilder filter throws
- *    `InvalidRuleTree`, a real 422, and `resolveFilters()` has no catch. Had the
- *    stored parameters gone onto the URL, a view holding a rule tree for a
- *    constraint the author has since removed would 422 the PAGE LOAD. A 422'd
- *    page is a broken page, not a degraded view. Expanding server side gives that
- *    one family a single place to be caught, on a path that exists only for
- *    expansion, instead of a conditional catch inside the ordinary render.
- * 2. A shared link tracks the view. `?view=q3-finalists` still means the view
- *    after the view is edited, where a link holding an expanded copy would mean
- *    what the view used to be.
- * 3. THE PARAMETERS NEVER REACH THE CLIENT. Nothing hands the renderer a stored
- *    parameter string to navigate on, which matters because the renderer has no
- *    URL scheme allow-list at any site today (the security audit's L1).
- * 4. The default view becomes expressible in the same mechanism: no view named
- *    and no table state at all means the arrival state is the default view's.
- *
- * THE EXPANSION IS SEEDING, NOT OVERRIDING. A family present in the request wins
- * over the view's stored value for that family, so a reader who applies a view
- * and then changes one filter keeps the view's sort and gets their own filter,
- * and the picker reports the view as modified rather than pretending it is clean.
- * The explicit-clear form (`filter[name]=`) is a present key, so clearing a
- * filter the view sets works the way clearing anything else does (ADR-0051 D4a).
- *
- * WHERE THE EXPANSION HOOKS IN is the property that keeps this honest: it runs
- * inside `tableState()`, the ONE place a table's request state is read (ADR-0037
- * T1). So render and resolution see the same expanded state, and a bulk action
- * riding `?view=<key>` on its URL (ADR-0022) resolves the same matching set the
- * reader was looking at, with no second code path and nothing to keep in step.
+ * The table half of saved views; the collection, endpoints and authorization live in
+ * HasSavedConfigurations. A view is applied by navigating to `?view=<key>` and the server expands
+ * it into table state, which contains the QueryBuilder filter's 422 on a stale rule tree, lets a
+ * shared link follow later edits of the view, keeps stored parameters off the client, and makes
+ * the default view expressible. The expansion seeds: a family the request carries wins, so
+ * changing one filter keeps the view's sort and marks the view modified; `filter[name]=` clears as
+ * usual. It runs inside tableState(), so render and resolution see the same state.
  */
 trait HasSavedViews
 {
     use HasSavedConfigurations;
 
     /**
-     * The logical parameter families a request can carry for this table. It is
-     * the capture list plus the three a view never stores, and it is what the
-     * client drops before applying a view and what "the request carries state of
-     * its own" is measured against.
+     * The capture list plus the three a view never stores: what the client drops before applying a
+     * view, and what "the request carries its own state" means.
      *
      * @var list<string>
      */
@@ -78,13 +40,8 @@ trait HasSavedViews
     private ?array $savedViewsDelete = null;
 
     /**
-     * The views the application loaded from its own storage, for this reader and
-     * this table.
-     *
-     * Oriel never stores one. The application owns the model, the migration, the
-     * routes and the Gate, exactly as it owns the write for the cell edit
-     * (ADR-0033), the reorder (ADR-0055) and the non-navigating save (ADR-0068).
-     * What Oriel owns is the wire, the picker, the capture and the boundary.
+     * Oriel never stores one: the application owns the model, migration, routes and gate. Oriel
+     * owns the wire, the picker, the capture and the boundary.
      *
      * @param  array<SavedView>  $views
      */
@@ -96,10 +53,8 @@ trait HasSavedViews
     }
 
     /**
-     * Declares where saving a view posts. The client sends the reader's label
-     * and, when the view is to carry column state, their column state, with the
-     * table's live query string riding along on the URL (ADR-0022) so the server
-     * captures what the reader is actually looking at.
+     * The client sends the label and, optionally, its column state; the live query string rides
+     * the url so the server captures what the reader sees.
      */
     public function saveViewUsing(string $url, string $method = 'post'): static
     {
@@ -108,11 +63,7 @@ trait HasSavedViews
         return $this;
     }
 
-    /**
-     * Declares where deleting a view goes. `{key}` in the URL is substituted with
-     * the view's own key by the client, the same placeholder convention a modal
-     * prefill URL uses (ADR-0021).
-     */
+    /** The client substitutes `{key}` with the view's key. */
     public function deleteViewUsing(string $url, string $method = 'delete'): static
     {
         if (! str_contains($url, '{key}')) {
@@ -125,11 +76,8 @@ trait HasSavedViews
     }
 
     /**
-     * States who may save or delete a view on this table. Evaluated server side
-     * inside the boundary, receiving `$viewer`, `$configuration` (the view being
-     * deleted, or null when one is being created) and `$request`.
-     *
-     * ANYTHING OTHER THAN A LITERAL `true` REFUSES (ADR-0068 D3).
+     * Evaluated server side with `$viewer`, `$configuration` (null when creating) and `$request`.
+     * Anything but a literal true refuses.
      */
     public function authorizeSavedViewsUsing(Closure $callback): static
     {
@@ -138,13 +86,7 @@ trait HasSavedViews
         return $this;
     }
 
-    /**
-     * States that saving and deleting a view on this table needs no check, for a
-     * surface where that is genuinely true.
-     *
-     * This exists so that OMISSION IS NOT A DECISION: a table declaring
-     * `saveViewUsing()` and neither of these refuses to serialize.
-     */
+    /** A table with saveViewUsing() and neither of these refuses to serialize. */
     public function savedViewsWithoutAuthorization(): static
     {
         $this->waiveSavedConfigurationAuthorization();
@@ -153,10 +95,7 @@ trait HasSavedViews
     }
 
     /**
-     * Refuses at SERIALIZATION rather than at the first write, which is where
-     * ADR-0068 D3 put the same guard and for the same reason: an author learns
-     * that they never said who may save when they load the page, not when a
-     * reader clicks the button.
+     * At serialization, so the author learns on page load, not when a reader clicks.
      *
      * @throws InvalidArgumentException
      */
@@ -175,22 +114,9 @@ trait HasSavedViews
     }
 
     /**
-     * Authorizes saving a view and returns exactly what may be stored: the
-     * canonical captured parameters, and the bounded column state when the
-     * client sent any. The fourth member of the `validateEdit()` /
-     * `validateReorder()` / `validateSave()` family, and shaped like all three.
-     * It refuses, or it hands back what to persist, and the APPLICATION'S
-     * controller does the storing.
-     *
-     * AUTHORIZATION FIRST, before the body or the query string is read, so an
-     * unauthorized reader learns nothing about what the table would have
-     * captured.
-     *
-     * THE LABEL IS NOT VALIDATED HERE, and that is ADR-0005 rather than an
-     * omission: the application's FormRequest is the sole validation authority
-     * for a form, and a view's name is ordinary user input with ordinary rules.
-     * What core owns is the part an application cannot get right on its own,
-     * which is turning the live request into a canonical, whitelisted state.
+     * Authorizes a save and returns what may be stored: the canonical captured parameters and the
+     * bounded column state; the application's controller stores it. Authorization comes first. The
+     * label is ordinary input for the FormRequest.
      *
      * @return array{parameters: array<string, mixed>, columns?: array{order: list<string>, hidden: list<string>}}
      *
@@ -218,13 +144,7 @@ trait HasSavedViews
     }
 
     /**
-     * Authorizes deleting a view and returns the view being deleted.
-     *
-     * The view is resolved from the table's OWN registered list rather than from
-     * the key alone, which is the ADR-0068 D2 reasoning applied here: the client
-     * names a key, and the server decides what that key refers to. A key naming
-     * nothing this table serves refuses, so one table's delete endpoint cannot be
-     * pointed at another's view.
+     * Resolved from this table's own list, so one table's endpoint cannot delete another's view.
      *
      * @throws AuthorizationException
      */
@@ -244,13 +164,8 @@ trait HasSavedViews
     }
 
     /**
-     * This table's raw request slice, before any view expansion. The capture has
-     * to read the raw slice rather than the expanded one, or saving a view while
-     * another view is applied would capture the applied view's own parameters
-     * plus the reader's edits, which is what the reader is looking at and so is
-     * exactly right. Both readings are defensible; this one takes the EXPANDED
-     * state deliberately, because a reader who applies "Q3 finalists", narrows it
-     * and saves expects the narrowed view rather than only their one edit.
+     * The expanded state: saving while a view is applied captures that view as the reader narrowed
+     * it.
      *
      * @return array<string, mixed>
      */
@@ -260,26 +175,10 @@ trait HasSavedViews
     }
 
     /**
-     * The canonical capture: the table's RESOLVED state, in the logical spelling
-     * the client's URL writer uses.
-     *
-     * Capturing through the resolvers rather than off the raw query string is the
-     * property that makes the whole feature safe by construction. A parameter
-     * naming a column that is not sortable, a filter nobody declared, an option
-     * outside a filter's vocabulary or a page size the author never offered
-     * cannot be STORED in the first place, because it never survives resolution.
-     * So drift can only ever arise from a schema change AFTER a view was saved,
-     * never from a crafted save request, and there is no second serializer for the
-     * two paths to disagree about.
-     *
-     * The resolved value is stored rather than only the reader's explicit
-     * choices, which pins a view: a view saved while the table's `defaultSort()`
-     * was one thing keeps that sort when the author later changes the default.
-     * That is the faithful reading of "the view I saved".
-     *
-     * Keys are sorted so two captures of the same state compare equal
-     * regardless of the order the request happened to carry them in, which is
-     * what the drift comparison below relies on.
+     * Captured through the resolvers, so an unsortable column, an undeclared filter, an
+     * out-of-vocabulary option or an unoffered page size can never be stored; drift can only come
+     * from a later schema change. The resolved value is stored, pinning the view against a later
+     * defaultSort() change. Keys are sorted so equal states compare equal.
      *
      * @param  array<string, mixed>  $state
      * @return array<string, mixed>
@@ -292,14 +191,8 @@ trait HasSavedViews
             $captured['sort'] = ($sort['direction'] === 'desc' ? '-' : '').$sort['column'];
         }
 
-        // Grouping needs BOTH resolvers, and the reason is a distinction
-        // `resolveGrouping()` deliberately collapses: it answers null both for a
-        // table nobody grouped and for one the reader explicitly UNGROUPED, since
-        // either way there is no group to apply. A capture has to tell those
-        // apart, because storing nothing means "this view says nothing about
-        // grouping" while storing the empty string means "this view is ungrouped",
-        // which is the same distinction the client's own writer makes and the same
-        // one `requestedGrouping()` exists to preserve.
+        // Both resolvers: resolveGrouping() answers null for "never grouped" and "explicitly
+        // ungrouped", which a capture must tell apart (nothing stored versus an empty string).
         $requestedGroup = $this->requestedGrouping($state);
 
         if ($requestedGroup !== null && $requestedGroup['group'] === null) {
@@ -331,16 +224,8 @@ trait HasSavedViews
     }
 
     /**
-     * The filter half of a capture, in the FIELD-KEYED wire spelling every filter
-     * type answers in (ADR-0051 D1), so the stored shape is the shape the client
-     * would have written and no per-type knowledge lives here.
-     *
-     * The one catch site in the feature. Six families drop an unresolvable value,
-     * but a QueryBuilder filter throws `InvalidRuleTree` (422) on a rule naming a
-     * constraint, operator or option it no longer recognises. During a CAPTURE
-     * that can only happen if the reader is looking at a page that is already
-     * broken, and during an EXPANSION it is exactly the drift case, so both go
-     * through here and neither can 422 a page load.
+     * In the field-keyed wire spelling. The one catch site: a QueryBuilder filter throws
+     * InvalidRuleTree on a stale rule, and neither a capture nor an expansion may 422 a page.
      *
      * @param  array<string, mixed>  $state
      * @return array<string, mixed>
@@ -373,19 +258,8 @@ trait HasSavedViews
     }
 
     /**
-     * Bounds the column state a client sent against the columns this table
-     * actually declares.
-     *
-     * A key naming no column is DROPPED rather than refusing the whole save, and
-     * this is a deliberate departure from `validateSave()`'s refuse-whole posture
-     * on the same kind of check. The reason is which bodies an honest client can
-     * produce, which is the same test ADR-0068 applied to reach the opposite
-     * answer there. A reader's column state lives in their own localStorage and
-     * may legitimately predate a column being renamed or removed; the column
-     * manager itself already drops such a key on load rather than choking on it
-     * (ADR-0025, sanitized on load). Refusing would make saving a view impossible
-     * for any reader whose stored chrome is slightly stale, which is a large
-     * ordinary population rather than an attacker.
+     * An unknown column key is dropped rather than refusing the save: a reader's stored column
+     * state may predate a rename, and the column manager drops such keys too.
      *
      * @param  array<mixed>  $columns
      * @return array{order: list<string>, hidden: list<string>}
@@ -417,16 +291,9 @@ trait HasSavedViews
     }
 
     /**
-     * Expands an applied view into table state, and it is called from
-     * `tableState()` so nothing downstream can miss it.
-     *
-     * Three cases, in this order. A `view` parameter naming a view this table
-     * serves seeds that view's parameters. A `view` parameter naming nothing is
-     * left alone, and the miss is reported rather than silently falling back to
-     * the default view, because a reader who asked for a specific view should not
-     * quietly be given a different one. And a request carrying no table state at
-     * all takes the default view when one exists, which is the arrival state that
-     * ships in place of session persistence (D5).
+     * Called from tableState(). A known `view` seeds its parameters; an unknown one is left alone
+     * and reported (never a silent fallback to the default); a request with no table state takes
+     * the default view, if any.
      *
      * @param  array<string, mixed>  $state
      * @return array<string, mixed>
@@ -442,25 +309,15 @@ trait HasSavedViews
         $seeded = $state;
 
         foreach ($view->storedParameters() as $family => $value) {
-            // Seeding, not overriding: the request's own value for a family wins,
-            // which is what makes a view modifiable in place.
+            // Seeding: the request's own value for a family wins.
             if (! array_key_exists($family, $seeded)) {
                 $seeded[$family] = $value;
             }
         }
 
-        // THE CONTAINMENT, and it has to be HERE rather than only in the capture.
-        // Found by execution rather than design: catching `InvalidRuleTree` inside
-        // the capture left the render path untouched, so a view holding a rule tree
-        // for a removed constraint seeded the state and then 422'd the page from
-        // `serializeQuery()`. The guard belongs where the view's contribution is
-        // made, so nothing downstream can throw on account of it.
-        //
-        // It is scoped to the VIEW'S OWN contribution twice over: it runs only
-        // when the request stated no filter of its own, and it drops only the key
-        // the seeding just added. So the ADR-0054 D2 boundary is completely
-        // unchanged for a tree a client sends directly, which is pinned by its own
-        // test beside this one's.
+        // Contained here, where the view contributes, or a stale rule tree would 422 the page from
+        // serializeQuery(). Only when the request stated no filter, dropping only the seeded key,
+        // so a client-sent tree still hits the boundary unchanged.
         if (! array_key_exists('filter', $state) && array_key_exists('filter', $seeded)) {
             try {
                 $this->resolveFilters($seeded);
@@ -472,11 +329,7 @@ trait HasSavedViews
         return $seeded;
     }
 
-    /**
-     * The view whose parameters seed this request, if any.
-     *
-     * @param  array<string, mixed>  $state
-     */
+    /** @param  array<string, mixed>  $state */
     private function appliedSavedView(array $state): ?SavedView
     {
         $requested = $state['view'] ?? null;
@@ -497,9 +350,7 @@ trait HasSavedViews
     }
 
     /**
-     * Whether the request states any table state of its own, which is what
-     * suppresses the default view. `view` is excluded because naming a view IS
-     * the request's state.
+     * `view` is excluded: naming a view is the request's state.
      *
      * @param  array<string, mixed>  $state
      */
@@ -515,22 +366,10 @@ trait HasSavedViews
     }
 
     /**
-     * THE DRIFT CONTRACT'S SURFACING (D2): which of an applied view's stored
-     * families did not survive re-resolution.
-     *
-     * Computed by comparing the view's stored parameters against a fresh capture
-     * of the state they expanded into. That is deliberately the SAME function the
-     * save path uses, so there is no second validator to drift, and it is why the
-     * comparison is exact rather than heuristic: both sides are canonical output
-     * of `captureSavedViewParameters()`, with keys sorted, so a family that
-     * resolved identically compares equal and anything else did not.
-     *
-     * It catches the partial cases too, which a presence check would miss: a
-     * stored filter naming two options where one has since been retired resolves
-     * to one member, differs from what was stored, and is reported.
-     *
-     * A family the REQUEST overrode is never reported, because the reader
-     * replaced it on purpose and there is nothing drifted about that.
+     * Which of an applied view's stored families did not survive: its stored parameters against a
+     * fresh capture of the state they expanded into, through the same function the save uses, so
+     * the comparison is exact and catches partial losses. Families the request overrode are not
+     * reported.
      *
      * @param  array<string, mixed>  $state  The expanded state.
      * @param  array<string, mixed>  $requested  The raw request slice.
@@ -555,13 +394,8 @@ trait HasSavedViews
     }
 
     /**
-     * The wire block. Canonically minimised: every key here is omitted when it
-     * has nothing to say.
-     *
-     * The stored parameters are NOT on it. The client needs to know which views
-     * exist, which one is applied, whether it is modified, what did not resolve,
-     * and the two endpoints; it never needs the parameters, because applying is a
-     * navigation to `?view=<key>` and the server expands.
+     * Every key omitted when empty. No stored parameters: applying is a navigation and the server
+     * expands.
      *
      * @param  array<string, mixed>  $state  The expanded state.
      * @param  array<string, mixed>  $requested  The raw request slice.
@@ -595,12 +429,7 @@ trait HasSavedViews
             $props['delete'] = $this->savedViewsDelete;
         }
 
-        // A records() table is REQUEST BLIND (ADR-0011 D2): `serializeRecords()`
-        // never reads `tableState()`, so no view is ever applied to its rows.
-        // Claiming an active view there would be a lie the reader could see, so
-        // the static source gets the picker and none of the applied state. The
-        // picker is still right: clicking a view navigates, and what the
-        // application serves for that URL is its own business.
+        // A records() table is request-blind, so it gets the picker but no applied state.
         if ($this->records !== null) {
             return $props === [] ? [] : ['savedViews' => $props];
         }
@@ -613,9 +442,7 @@ trait HasSavedViews
             if ($applied instanceof SavedView) {
                 $props['active'] = $applied->key();
 
-                // Modified is stated rather than inferred by the client, because
-                // the server is the only side that knows which families the view
-                // actually contributed.
+                // Only the server knows which families the view contributed.
                 foreach (array_keys($applied->storedParameters()) as $family) {
                     if (array_key_exists($family, $requested)) {
                         $props['modified'] = true;
@@ -630,8 +457,7 @@ trait HasSavedViews
                     $props['unresolved'] = $drifted;
                 }
             } else {
-                // The identity itself is gone: the reader followed a link or a
-                // bookmark to a view that has since been deleted or renamed.
+                // The view was deleted or renamed after the link was made.
                 $props['unknown'] = $requestedKey;
             }
         } elseif (($default = $this->defaultSavedConfiguration()) instanceof SavedView && ! $this->requestCarriesTableState($requested)) {

@@ -10,14 +10,9 @@ use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
- * The toolbar actions (ADR-0019 D1), following Filament v5's toolbarActions
- * name. The array accepts a plain ADR-0008 Action (always visible in the
- * ADR-0012 A1 right slot), a BulkAction (revealed once a row is selected), and
- * an ActionGroup collecting either. A construction guard rejects a placeholder
- * in any toolbar action's url or action, recursing through a group: a toolbar
- * action acts on the whole table or a selection, never a single row, so the
- * {key} placeholder a row action carries is meaningless here (the selected keys
- * travel in the request body, ADR-0019 D3 and D7).
+ * v5's toolbarActions: plain Actions (always visible), BulkActions (revealed by a selection) and
+ * groups of either. A placeholder in any url or action is refused, through groups: a toolbar
+ * action has no single row, and selected keys travel in the body.
  */
 trait HasToolbarActions
 {
@@ -39,13 +34,7 @@ trait HasToolbarActions
         return $this;
     }
 
-    /**
-     * Whether the toolbar carries at least one bulk action, at the top level or
-     * inside a group. This is what makes the table selectable and pulls the
-     * selection chrome onto the wire (ADR-0019 D2). Detected on the builders
-     * rather than serialized nodes, so detection never forces a modal schema to
-     * serialize (ADR-0031 D6).
-     */
+    /** Makes the table selectable. Detected on the builders, so no modal schema serializes. */
     private function hasBulkAction(): bool
     {
         foreach ($this->toolbarActions as $action) {
@@ -62,14 +51,8 @@ trait HasToolbarActions
     }
 
     /**
-     * Rejects a placeholder in a toolbar action's url, action, or string
-     * prefill (ADR-0019 D1), recursing through a group's actions (ADR-0015
-     * D5). A toolbar action has no single row, so any {token} is a
-     * construction time error rather than a broken link at render. The
-     * candidates are read from the builders rather than a serialized node
-     * (ADR-0031 D6). A Closure valued url, action, or prefill has no candidate
-     * to read here; the same rules re-run on its resolved string at
-     * serialization, under the scope stamped alongside this call.
+     * Any `{token}` is a construction error. Read from the builders; a closure is checked on its
+     * resolved string at serialization.
      */
     private function assertNoPlaceholder(Action|ActionGroup $action): void
     {

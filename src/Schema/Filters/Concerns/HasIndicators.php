@@ -9,19 +9,15 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Filters\Indicator;
 
 /**
- * A filter's active chips (ADR-0097 D2), following Filament v5's
- * `Filters\Concerns\HasIndicators`: `indicator()` renames the chip's prefix or
- * replaces the chip outright, and `indicateUsing()` replaces the type's own
- * default with the author's closure, evaluated with v5's `data` and `state`
- * over the APPLIED state (the field-keyed form the URL carries).
+ * A filter's active chips, v5's `Filters\Concerns\HasIndicators`: `indicator()` renames the chip's
+ * prefix or replaces the chip outright, and `indicateUsing()` replaces the type's default with the
+ * author's closure, evaluated with v5's `data` and `state` over the applied, field-keyed state.
  *
- * The closure may return one indicator, a list, or a map: a string key sets that
- * indicator's `removeField()`, and a bare string becomes `Indicator::make()`,
- * both v5's own rules (`HasIndicators.php:33-61` at v5.8.4).
+ * The closure may return one indicator, a list or a map: a string key sets that indicator's
+ * `removeField()`, and a bare string becomes `Indicator::make()`, both v5's rules.
  *
- * ONE DIVERGENCE: a `removeField()` naming no field of the filter is REFUSED.
- * v5 silently clears the whole filter instead (`Concerns/HasFilters.php:96-107`),
- * so a typo there removes more than the chip said it would.
+ * One divergence: a `removeField()` naming no field of the filter is refused. v5 silently clears
+ * the whole filter instead, so a typo removes more than the chip said it would.
  */
 trait HasIndicators
 {
@@ -100,9 +96,9 @@ trait HasIndicators
     }
 
     /**
-     * The type's own chips when the author wrote none. None by default, which
-     * is v5's for a filter carrying its own schema: it has no option vocabulary
-     * to name a value with, so it asks the author for `indicateUsing()`.
+     * The type's own chips when the author wrote none. None by default, as v5 does for a filter
+     * carrying its own schema: it has no option vocabulary to name a value with, so it needs
+     * `indicateUsing()`.
      *
      * @param  array<string, mixed>  $state
      * @return array<array-key, Indicator>
@@ -125,8 +121,8 @@ trait HasIndicators
     }
 
     /**
-     * "{indicator}: {value}", v5's default chip text, unless the author handed
-     * `indicator()` a whole Indicator, which is then the chip as it stands.
+     * "{indicator}: {value}", v5's default chip text, unless `indicator()` was handed a whole
+     * Indicator, which is then the chip as it stands.
      *
      * @param  array<string, mixed>  $state
      */

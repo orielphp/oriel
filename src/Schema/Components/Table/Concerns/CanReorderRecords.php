@@ -17,36 +17,14 @@ use Oriel\Oriel\Schema\Configurations\ReorderTrigger;
 use Oriel\Oriel\Schema\Support\SortExpression;
 
 /**
- * Record reordering (ADR-0055 D4, D5), Oriel's SECOND non-navigating mutation
- * after the ADR-0033 cell edit, and the security boundary an application's
- * reorder handler calls before it writes anything.
+ * Record reordering, and the boundary an app's reorder handler calls before writing. reorderable()
+ * names the sequence column and direction, as in v5; reorderUsing() names where to post. The app
+ * owns the route and its authorization; v5's reorderable(condition:) and authorizeReorder() are
+ * not reproduced, since Oriel does not own the write.
  *
- * TWO CALLS, NOT ONE, and that is the whole authorization design. `reorderable()`
- * says WHICH column carries the sequence and which way it runs, exactly as v5's
- * does. `reorderUsing()` says where to post. A reorderable TYPE is never a grant
- * of write access: the package routes nothing, the app owns the route, and the
- * app's route is the gate. v5's `reorderable(condition:)` and `authorizeReorder()`
- * are deliberately NOT reproduced, because v5 re-evaluates them on its OWN write
- * and Oriel does not own the write, so the same call here could only hide the UI
- * while the app's route stayed open. That is theatre.
- *
- * (Corrected 2026-08-09 against v5.7.6. ADR-0055 D4 said that absent an explicit
- * `authorizeReorder()` v5 has "no gate at all". True of the bare trait, whose
- * `$isReorderAuthorized` defaults true, and FALSE in a panel Resource:
- * `Filament\Panels\Resources\Resource::getTable()` wires
- * `->authorizeReorder(static::canReorder(...))` automatically, as does
- * `InteractsWithRelationshipTable`. The conclusion is unchanged, since Oriel still
- * does not own the write, but the record was wrong about the fact.)
- *
- * POSTURE SEVEN: THE WRITE PERMUTES HELD VALUES. v5 assigns `1..N` across the
- * keys the client sent, scoped by the PERSISTENT query, while filters and search
- * stay fully active. A reader who filters 100 rows down to 3 and drags renumbers
- * those 3 to 1, 2, 3 — positions the 97 unfiltered rows already occupy. This
- * instead reads the sequence values the claimed rows ALREADY HOLD, sorts them,
- * and reassigns them in the claimed order. The multiset of values in the table is
- * unchanged; only their assignment permutes. That is correct under an active
- * filter, under an active search, and across a page boundary, all three of which
- * v5 corrupts, and it is why this record does not have to forbid any of them.
+ * The write permutes the values the claimed rows already hold rather than v5's 1..N renumbering,
+ * so a reorder under a filter, a search or across pages leaves unseen rows' positions intact (v5
+ * corrupts all three).
  */
 trait CanReorderRecords
 {
@@ -71,27 +49,14 @@ trait CanReorderRecords
 
     private ?Closure $modifyReorderTriggerUsing = null;
 
-    /**
-     * The toggle's default icons, one per state, and they are v5's own pair read
-     * from source: `Heroicon::ArrowsUpDown` idle and `Heroicon::Check` while
-     * reordering (`Table/Concerns/CanReorderRecords.php:76`, v5.7.6), spelled
-     * here in the curated lucide registry's names. Oriel drew `arrow-up-down` in
-     * BOTH states until this shipped, so the swap is a gap closed rather than a
-     * new capability.
-     */
+    /** v5's pair, idle and reordering, in the lucide registry's names. */
     private const string REORDER_ICON = 'arrow-up-down';
 
     private const string REORDER_DONE_ICON = 'check';
 
     /**
-     * The sequence column and the direction it runs, v5's own name with v5's own
-     * positional meaning, so no v5 parameter changes meaning underneath someone
-     * porting code.
-     *
-     * The column is validated as a plain identifier at construction. It is
-     * author-supplied rather than reader-supplied, so it is not reachable from a
-     * query string the way `?sort=` is, but it reaches SQL as an identifier and
-     * the ADR-0045 rule is that nothing reaches SQL unchecked.
+     * v5's name and positional meaning. The column is author-supplied but reaches SQL as an
+     * identifier, so it is validated.
      */
     public function reorderable(string $column, ?string $direction = null): static
     {
@@ -115,25 +80,10 @@ trait CanReorderRecords
     }
 
     /**
-     * Where a completed reorder posts, the exact shape `updateStateUsing()`
-     * established for the cell edit (ADR-0033 D1).
-     */
-    /**
-     * Declares that this table's rows are PIVOT rows, so a sequence column the
-     * pivot owns is written there rather than on the related model (ADR-0094).
-     *
-     * Four facts rather than a relation handle, for the reason `recordKey()`
-     * takes three: `HasQuery` states that the table "accepts a builder for any
-     * model, since the table reads only declared column attributes and never
-     * depends on the concrete model", and growing a `BelongsToMany` here would
-     * reverse that for one feature. The relation manager already holds every one
-     * of these and is the only shipped caller, exactly as with `recordKey()`.
-     *
-     * The COLUMN LIST is pushed rather than the verdict, because the reorder
-     * column is named by the subclass's `table()` after this is wired, so
-     * whether the sequence is a pivot column cannot be known here. v5 tests the
-     * same list at the same moment (`in_array($orderColumn,
-     * $relationship->getPivotColumns())`, `tables/src/Concerns/CanReorderRecords.php:31`).
+     * Marks the rows as pivot rows, so a pivot-owned sequence column is written to the pivot. Four
+     * facts rather than a relation handle, so the table stays model-agnostic; the relation manager
+     * is the only caller. The column list is pushed rather than a verdict, since the reorder
+     * column is named later; v5 tests the same list at the same moment.
      *
      * @param  Closure(): QueryBuilder  $pivotQuery
      * @param  list<string>  $pivotColumns
@@ -157,17 +107,9 @@ trait CanReorderRecords
     }
 
     /**
-     * The mode toggle's own chrome, v5's name and v5's closure arguments
-     * (ADR-0071 D2, built by that record's amendment). The closure is called
-     * ONCE PER STATE and receives the resolved default for that state, so it can
-     * answer differently for "start reordering" and "finish reordering" exactly
-     * as v5's `$isReordering` parameter lets it.
-     *
-     * The carrier is a `ReorderTrigger` rather than v5's `Action`, and that class
-     * records why in full: the toggle is renderer chrome rather than an action
-     * node (ADR-0071 D1), and Oriel's `Action` has no icon surface to carry half
-     * of the elected shape. Anything a reorder trigger cannot honour is refused
-     * structurally, because those two properties are the only ones that exist.
+     * v5's name and closure arguments, called once per state with that state's default. The
+     * carrier is a ReorderTrigger, not an Action: the toggle is renderer chrome, and only its
+     * label and icon exist to change.
      */
     public function reorderRecordsTriggerAction(?Closure $callback): static
     {
@@ -177,8 +119,7 @@ trait CanReorderRecords
     }
 
     /**
-     * The resolved chrome for one state: the localized label and the default icon
-     * name, with the author's closure applied on top.
+     * The localized label and default icon, with the author's closure applied.
      *
      * @return array{label: string, icon: string, iconChanged: bool}
      */
@@ -189,11 +130,7 @@ trait CanReorderRecords
             $isReordering ? self::REORDER_DONE_ICON : self::REORDER_ICON,
         );
 
-        // Read BEFORE evaluating. The trigger is a mutable builder the closure
-        // modifies IN PLACE and returns, so `$resolved` is the same object as
-        // `$default` and asking it afterwards what its default icon was would
-        // get the author's answer back — the aliasing shape ADR-0062 paid for in
-        // the Builder clone.
+        // Read before evaluating: the closure mutates and returns the same object.
         $defaultIcon = $default->resolvedIcon();
 
         if ($this->modifyReorderTriggerUsing === null) {
@@ -222,43 +159,27 @@ trait CanReorderRecords
         ];
     }
 
-    /** One state's toggle label, which is what the `translations` block carries. */
     private function reorderTriggerLabel(bool $isReordering): string
     {
         return $this->reorderTrigger($isReordering)['label'];
     }
 
-    /** Whether this table both declares a sequence column and an endpoint to post to. */
     public function isReorderable(): bool
     {
         return $this->reorderColumn !== null && $this->reorderUrl !== null;
     }
 
-    /** The declared sequence column, or null when the table is not reorderable. */
     public function getReorderColumn(): ?string
     {
         return $this->reorderColumn;
     }
 
     /**
-     * Validates a reorder claim and returns the ordered row keys to write, the
-     * twin of `validateEdit()` (ADR-0033 D2). Throws ValidationException on any
-     * failure, so a Laravel handler gets the standard 422 error bag with no
-     * mapping layer.
-     *
-     * IT REFUSES WHOLE. An empty list, a duplicate key, or a key outside the
-     * table's currently scoped query rejects the entire claim: there is no
-     * partial write and no quiet category. A partial write is the worse failure
-     * here, because the reader would be looking at an order the database only
-     * half agreed to.
-     *
-     * SCOPE IS THE FILTERED QUERY, not the base one, and that is the sharpest
-     * divergence from v5, whose `whereIn` runs against the persistent query and
-     * so accepts any key the client cares to name. The reader was looking at a
-     * filtered view; a claim naming a row that view excludes is a forged claim.
-     * The request carries the table's own query string, exactly as the ADR-0022
-     * select-all resolution does, so the filtered set resolved here is the set
-     * that rendered.
+     * Validates a reorder claim and returns the keys to write, the twin of validateEdit(); a
+     * ValidationException gives the standard 422. It refuses whole: an empty list, a duplicate or
+     * an out-of-scope key rejects everything. Scope is the filtered query the reader saw (the
+     * request carries the table's query string), where v5 checks the persistent query and accepts
+     * any key.
      *
      * @return list<string>
      *
@@ -308,15 +229,8 @@ trait CanReorderRecords
     }
 
     /**
-     * Whether every claimed key resolves inside the view the reader was looking
-     * at, over EITHER source.
-     *
-     * The query path asks a COUNT over the scoped builder rather than
-     * materializing the matching set, so a claim against a large table costs one
-     * cheap query. The array path reuses `matchingKeys()`, whose records() branch
-     * ADR-0022 D2 built deliberately rather than leaving the array source a
-     * second-class citizen; there is nothing to stream there, so the set is
-     * already in memory.
+     * A COUNT over the scoped builder on the query path; matchingKeys() in memory on the array
+     * path.
      *
      * @param  list<string>  $keys
      */
@@ -338,36 +252,16 @@ trait CanReorderRecords
     }
 
     /**
-     * The permute write (ADR-0055 D4, posture seven). Call it with the keys
-     * `validateReorder()` returned; calling it with anything else writes an
-     * unvalidated claim, which is the one thing this pair exists to prevent.
-     *
-     * Inside one transaction: re-read the claimed rows' current sequence values,
-     * normalise any nulls from the table's current maximum, sort the multiset,
-     * and reassign it in the claimed order. Rows the reader never saw are never
-     * read and never written, so their positions survive a reorder made under a
-     * filter, a search, or on another page.
-     *
-     * STALENESS IS LAST-WRITE-WINS, and that is documented rather than guarded.
-     * The transaction re-reads current values, so the reader gets the order they
-     * asked for regardless of what moved underneath. A version check would need a
-     * sequence snapshot on the wire, which is a bigger claim than the feature
-     * needs.
-     *
-     * KEYS ARE BOUND, NEVER ESCAPED INTO SQL, where v5 interpolates each record
-     * key into a raw `CASE` string through `Connection::escape()`. The write is
-     * one constrained update per row whose value actually changes, which for a
-     * single drag is the span between the source and the destination rather than
-     * the whole page.
+     * The permute write. Pass only what validateReorder() returned. In one transaction: re-read
+     * the claimed values, fill nulls from the current maximum, sort, and reassign in claimed
+     * order. Unseen rows are never touched. Last write wins. Keys are bound, never escaped into
+     * SQL (v5 builds a raw CASE). One update per row that actually changes.
      *
      * @param  list<string>  $orderedKeys
      */
     public function applyReorder(array $orderedKeys): void
     {
-        // An array source can be VALIDATED (the boundary above serves both, since
-        // ADR-0022 D2 gave records() a real matchingKeys()), but it cannot be
-        // written: there is no column and no connection. Loudly, because an app
-        // that reached here believes something was persisted.
+        // An array source can be validated but not written: it has no column or connection.
         if ($this->records !== null) {
             throw new LogicException('applyReorder() cannot write to a table fed by records(): an array source has no database column to persist a sequence to. Validate the claim with validateReorder() and persist it yourself, or feed the table with query().');
         }
@@ -378,10 +272,7 @@ trait CanReorderRecords
 
         $column = (string) $this->reorderColumn;
 
-        // Held in a local rather than read off $this inside the closure: the null
-        // guard above cannot narrow a property across the closure boundary, and
-        // re-reading it there would be a second read of something that must not
-        // change mid-transaction anyway.
+        // A local: the null guard cannot narrow a property across the closure.
         $base = $this->query;
 
         DB::connection($base->getModel()->getConnectionName())->transaction(function () use ($base, $orderedKeys, $column): void {
@@ -392,11 +283,8 @@ trait CanReorderRecords
                 $models[$this->resolveRowKey($model)] = $model;
             }
 
-            // A key that vanished between the validation read and this one is a
-            // concurrent delete, not a forged claim. It drops out of the permute
-            // rather than failing the whole write, because the reader's remaining
-            // rows still have a well defined order and refusing would leave them
-            // with none.
+            // A key gone since validation is a concurrent delete: it drops out rather than failing
+            // the rest.
             $present = array_values(array_filter(
                 $orderedKeys,
                 static fn (string $key): bool => isset($models[$key]),
@@ -410,9 +298,7 @@ trait CanReorderRecords
 
             sort($values);
 
-            // A descending sequence means the row the reader dragged to the TOP
-            // holds the largest value, so the sorted multiset is handed out from
-            // the other end. Nothing else in the write knows about direction.
+            // Descending: the top row holds the largest value.
             if ($this->reorderDirection === 'desc') {
                 $values = array_reverse($values);
             }
@@ -421,8 +307,7 @@ trait CanReorderRecords
                 $model = $models[$key];
                 $next = $values[$index];
 
-                // Only rows that actually move are written. A single drag inside a
-                // page of twenty five touches the span it crossed, not the page.
+                // Only rows that move are written.
                 if ($this->sequenceValueOf($model, $column) === $next) {
                     continue;
                 }
@@ -438,11 +323,7 @@ trait CanReorderRecords
         });
     }
 
-    /**
-     * Whether this table's sequence lives on the pivot rather than on the model
-     * the base query selects from. v5 asks the same question of the same list
-     * at the same moment (`tables/src/Concerns/CanReorderRecords.php:29-32`).
-     */
+    /** v5 asks the same of the same list. */
     private function writesToPivot(string $column): bool
     {
         return $this->reorderPivotQuery !== null && in_array($column, $this->reorderPivotColumns, true);
@@ -457,14 +338,9 @@ trait CanReorderRecords
     }
 
     /**
-     * The value a row currently holds in the sequence column.
-     *
-     * A pivot column is hydrated onto the pivot RELATION rather than onto the
-     * model, and the aliased attribute it arrived as is unset once it lands
-     * there (`RelationManager::pivotQuery()`), so reading it off the model
-     * finds either nothing or — worse, and this is the shape the defect took —
-     * the related table's own column of the same name, which made the whole
-     * permute a silent no-op.
+     * A pivot column lands on the pivot relation, and its alias is unset
+     * (RelationManager::pivotQuery()), so reading the model finds nothing or the related table's
+     * same-named column.
      */
     private function sequenceValueOf(Model $model, string $column): mixed
     {
@@ -478,13 +354,8 @@ trait CanReorderRecords
     }
 
     /**
-     * The sequence values the claimed rows hold, with nulls normalised.
-     *
-     * A column nobody has populated holds null everywhere, and a multiset of
-     * nulls cannot express an order, so the first drag on such a table would
-     * otherwise be a no-op. The nulls are filled from the table's CURRENT
-     * MAXIMUM, in the claimed order, so they take fresh values above every row
-     * that already had one and the reader's first drag lands exactly as dropped.
+     * Nulls cannot express an order, so they are filled from the current maximum in claimed order,
+     * and a first drag lands as dropped.
      *
      * @param  Builder<covariant Model>  $base
      * @param  array<string, Model>  $models
@@ -505,9 +376,7 @@ trait CanReorderRecords
                 continue;
             }
 
-            // A non-numeric value in a sequence column is not something to guess
-            // at: it is normalised alongside the nulls rather than cast into a
-            // number the author never wrote.
+            // A non-numeric value is normalised with the nulls rather than cast.
             if (! is_numeric($held)) {
                 $nulls[] = $index;
 
@@ -518,10 +387,8 @@ trait CanReorderRecords
         }
 
         if ($nulls !== []) {
-            // The maximum across the WHOLE base query, not just the claim, so a
-            // normalised value cannot collide with a row the reader never saw.
-            // On a pivot the base is a two-table join, so the maximum has to be
-            // taken over the pivot query or it reads the RELATED table's column.
+            // The maximum across the whole base query, so it cannot collide with an unseen row; on
+            // a pivot, over the pivot query.
             $max = $this->writesToPivot($column)
                 ? $this->pivotWriteQuery()->max($column)
                 : (clone $base)->max($column);
@@ -538,17 +405,8 @@ trait CanReorderRecords
     }
 
     /**
-     * The order the table takes while the reorder mode is on: the sequence
-     * column, at its declared direction, and nothing else.
-     *
-     * IT DOES NOT SUPPRESS THE `defaultKeySort` TIEBREAKER, and that is a
-     * deliberate divergence recorded at D5. `applyOrder()` appends the key sort
-     * behind whatever order it was handed, so returning this list puts the
-     * sequence column first and leaves the tiebreaker behind it. v5's
-     * `applySortingToTableQuery()` early-returns BEFORE its own tiebreaker
-     * (`CanSortRecords.php:84-86`, v5.7.6), so rows tying on a duplicate or null
-     * sequence list in an unstable order there, and a reader dragging inside that
-     * tie sees rows jump.
+     * The sequence column at its direction. The key tiebreaker still follows (v5 returns before
+     * its own), so tied rows stay stable while dragging.
      *
      * @return list<SortExpression>
      */
@@ -560,14 +418,7 @@ trait CanReorderRecords
     }
 
     /**
-     * Whether the reader has the reorder mode switched on, read from this table's
-     * own slice of the query string (ADR-0037 T1).
-     *
-     * A URL-BOUND MODE, where v5 holds a component boolean. Oriel has no
-     * component state to hold one in, and a mode in the URL is shareable and
-     * survives the back button. v5 URL-binds it too, but only on the panel page,
-     * through `#[Url(as: 'reordering')]` on `ListRecords` and
-     * `ManageRelatedRecords`.
+     * URL-bound, so shareable and back-button safe (v5 URL-binds it on panel pages).
      *
      * @param  array<string, mixed>  $state  This table's slice of the query string.
      */
@@ -583,10 +434,7 @@ trait CanReorderRecords
     }
 
     /**
-     * The reorder props. `url` is what makes the mode reachable at all, so a
-     * table that declared no endpoint emits nothing and the client draws no
-     * toggle. `method` is minimized away at its `post` default like every other
-     * verb on the wire.
+     * Without a url the client draws no toggle; `method` is omitted at `post`.
      *
      * @param  array<string, mixed>  $state  This table's slice of the query string.
      * @return array<string, mixed>
@@ -607,15 +455,8 @@ trait CanReorderRecords
             $reorder['active'] = true;
         }
 
-        // The two icons ride the reorder block, and ONLY when an author changed
-        // one. The renderer already draws v5's own default pair, so emitting
-        // them unconditionally would add two keys to every reorderable table's
-        // fixture to say what the renderer already knows — the same reasoning
-        // that kept the extreme-links labels conditional (ADR-0071).
-        //
-        // The LABELS are not here: they are node-owned translatable defaults
-        // (ADR-0014) and already have wire homes in the `translations` block, so
-        // a custom label replaces the localized string in place.
+        // Icons travel only when an author changed one (the renderer draws v5's pair); labels ride
+        // `translations`.
         $idle = $this->reorderTrigger(false);
         $active = $this->reorderTrigger(true);
 
@@ -631,14 +472,8 @@ trait CanReorderRecords
     }
 
     /**
-     * Author errors, checked at serialization because the two setters may be
-     * called in either order and only serialization sees both, which is the
-     * `jsonPath()` / `records()` precedent.
-     *
-     * Half a declaration is refused rather than silently ignored. `reorderable()`
-     * with no endpoint would draw a handle that can never persist anything, and
-     * `reorderUsing()` with no column would post a claim the server has nowhere to
-     * write. Both are the author saying something they did not finish saying.
+     * Checked at serialization, since the setters come in either order. Half a declaration is
+     * refused: a handle that cannot persist, or a claim with nowhere to write.
      */
     private function assertReorderIsComplete(): void
     {

@@ -15,21 +15,10 @@ use Oriel\Oriel\Schema\Enums\IconPosition;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
- * One tile of a stats overview (ADR-0059): a label, a value, and optionally a
- * description, an icon, a colour, a link and a trend sparkline.
- *
- * v5's `Filament\Widgets\StatsOverviewWidget\Stat` also extends a schema
- * Component, so this is the same decomposition rather than a reshaping. What is
- * NOT reproduced is the widget wrapping it: v5's `StatsOverviewWidget` is a
- * `Section` with a computed column count and `contained(false)`, which in Oriel
- * is `Grid::make(3)->schema([Stat::make(...), ...])` with each tile drawing its
- * own card. That zero-node outcome is the finding, not an omission (ADR-0059
- * D3), and it is why there is no `stats-overview` type beside this one.
- *
- * The tuners join the ADR-0049 shared display concerns rather than restating
- * them (D5): `icon()` is `HasTextIcon`'s, `color()` is `StylesDisplayText`'s,
- * and `url()` is `HasDisplayInteraction`'s. Only what v5 declares locally on
- * Stat is declared here.
+ * One stats tile: a label, a value, and optionally a description, icon, colour, link and
+ * sparkline. v5's StatsOverviewWidget is not reproduced: it is
+ * `Grid::make(3)->schema([Stat::make(...)])` here. icon(), color() and url() come from the shared
+ * display concerns.
  */
 final class Stat extends Component
 {
@@ -55,11 +44,7 @@ final class Stat extends Component
 
     protected string|Closure|null $chartColor = null;
 
-    /**
-     * v5 takes both positionally and requires both, which is the one place a
-     * Stat differs from every other component's `make(?string $name)`: a tile
-     * with no value is not a tile.
-     */
+    /** Both required, as in v5: a tile with no value is not a tile. */
     public static function make(?string $label = null, string|int|float|Closure|null $value = null): static
     {
         if ($label === null) {
@@ -88,7 +73,6 @@ final class Stat extends Component
         return $this;
     }
 
-    /** The supporting line beneath the value, Filament's description(). */
     public function description(string|Closure|null $description): static
     {
         $this->description = $description;
@@ -96,11 +80,7 @@ final class Stat extends Component
         return $this;
     }
 
-    /**
-     * An icon beside the description, sharing v5's one-call signature. Its
-     * default position is After, where the value's own icon defaults to Before:
-     * both are v5's defaults and the asymmetry is v5's, not a slip.
-     */
+    /** Defaults to After, where the value's icon defaults to Before; both are v5's defaults. */
     public function descriptionIcon(string|Closure|null $icon, IconPosition|string|null $position = null): static
     {
         $this->descriptionIcon = $icon;
@@ -122,14 +102,8 @@ final class Stat extends Component
     }
 
     /**
-     * The trend sparkline, a flat list of numbers. v5 renders it through
-     * Chart.js and marks the canvas `aria-hidden`, calling it decorative,
-     * because the label and value already carry the information; Oriel does
-     * both the same way (ADR-0059 D1).
-     *
-     * An empty list is refused rather than rendered as a blank canvas: a chart
-     * of nothing is an authoring mistake, and v5's own `chart()` no-ops on null
-     * without ever saying so.
+     * Drawn by Chart.js with an `aria-hidden` canvas, as in v5, since the label and value carry
+     * the information. An empty list is refused (v5 silently no-ops).
      *
      * @param  list<int|float>|Closure|null  $chart
      */
@@ -144,7 +118,7 @@ final class Stat extends Component
         return $this;
     }
 
-    /** The sparkline's colour, falling back to the stat's own colour. */
+    /** Falls back to the stat's own colour. */
     public function chartColor(string|Closure|null $color): static
     {
         $this->chartColor = $color;
@@ -171,21 +145,15 @@ final class Stat extends Component
         return array_values($chart);
     }
 
-    /**
-     * A stat resolves against nothing, so a {key} placeholder in its url has
-     * no record to substitute and is refused (ADR-0059 D5).
-     */
+    /** No record, so a {key} placeholder is refused. */
     protected function urlPlaceholderScope(): PlaceholderScope
     {
         return PlaceholderScope::Standalone;
     }
 
     /**
-     * The shared concerns defer a Closure to per-record resolution, because
-     * their other consumers have a record. This one does not, so every Closure
-     * is an ordinary ADR-0017 serialization-time closure and is resolved BEFORE
-     * the shared emitters run: assignment is idempotent, since `evaluate()`
-     * returns a non-Closure unchanged.
+     * The shared concerns defer closures to per-record resolution; a stat has no record, so every
+     * closure resolves here first.
      *
      * @return array<string, mixed>
      */
@@ -252,10 +220,7 @@ final class Stat extends Component
         return is_int($value) || is_float($value) ? $value : (string) (is_scalar($value) ? $value : '');
     }
 
-    /**
-     * The exclusivity guard names the component in its message; a stat is named
-     * by the label its author wrote, which is the only identity it has.
-     */
+    /** A stat's only identity is its label. */
     protected function stateKey(): string
     {
         return is_string($this->statLabel) ? $this->statLabel : 'stat';

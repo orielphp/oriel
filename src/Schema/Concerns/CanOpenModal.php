@@ -11,14 +11,9 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Enums\Width;
 
 /**
- * The modal an action opens (ADR-0018, extended by ADR-0040 M1 and M2).
- * Filament v5 keeps this whole surface in one `CanOpenModal` concern and Oriel
- * follows the topology (ADR-0016).
- *
- * The chrome setters move here unchanged from Action. What ADR-0040 adds is the
- * presentation flag (`slideOver`), the two dismissal flags, and the three body
- * and footer slots. Everything is emitted only when set, so an action that
- * declares none of it serializes exactly as it always did.
+ * The modal an action opens. v5 keeps this surface in one `CanOpenModal` concern and Oriel follows
+ * that topology. Every key is emitted only when set, so an action declaring none of it serializes
+ * without a modal.
  */
 trait CanOpenModal
 {
@@ -28,18 +23,14 @@ trait CanOpenModal
     private bool $isModalSlideOver = false;
 
     /**
-     * Null is "inherit the default", which is true in v5 (`ModalComponent`'s
-     * statics) and true here. Only an explicit false reaches the wire, so the
-     * omitted state reads as dismissable.
+     * Null inherits the default, which is true in v5 and here; only an explicit false reaches the
+     * wire.
      */
     private ?bool $closeModalByClickingAway = null;
 
     private ?bool $closeModalByEscaping = null;
 
-    /**
-     * ADR-0082's modal chrome tail. Each is a nullable or false-defaulted flag
-     * so a modal that asks for none stays byte identical on the wire.
-     */
+    /** Each flag is nullable or false-defaulted, so a modal asking for none carries none of them. */
     private bool $isModalHeaderSticky = false;
 
     private bool $isModalFooterSticky = false;
@@ -91,14 +82,10 @@ trait CanOpenModal
     }
 
     /**
-     * Render the modal as an edge-anchored panel rather than a centred dialog
-     * (ADR-0040 M1). v5 spells it the same way, and its slide-over is the same
-     * markup with different CSS; Oriel's renderer swaps the vendored `dialog`
-     * for the vendored `sheet`, which wraps the identical reka `DialogRoot`, so
-     * the focus trap, the dismissal guard, and the close transition are shared.
-     *
-     * v5's `slideOverPosition()` is not ported: the vendored sheet defaults to
-     * the end edge and a position token is a second decision with no demand yet.
+     * Renders the modal as an edge-anchored panel rather than a centred dialog, v5's name. The
+     * renderer swaps the vendored `dialog` for the vendored `sheet`, which wraps the same reka
+     * `DialogRoot`, so the focus trap, the dismissal guard and the close transition are shared.
+     * v5's `slideOverPosition()` is not ported: the sheet defaults to the end edge.
      */
     public function slideOver(bool $condition = true): static
     {
@@ -108,9 +95,8 @@ trait CanOpenModal
     }
 
     /**
-     * Pin the modal's heading block while its body scrolls (ADR-0082), v5's
-     * `stickyModalHeader()`. Worth having on a long form, where the heading is
-     * the only thing saying what the fields belong to.
+     * Pins the modal's heading while its body scrolls, v5's `stickyModalHeader()`. Worth having on
+     * a long form, where the heading says what the fields belong to.
      */
     public function stickyModalHeader(bool $condition = true): static
     {
@@ -119,7 +105,6 @@ trait CanOpenModal
         return $this;
     }
 
-    /** Pin the footer's actions while the body scrolls (ADR-0082). */
     public function stickyModalFooter(bool $condition = true): static
     {
         $this->isModalFooterSticky = $condition;
@@ -128,17 +113,11 @@ trait CanOpenModal
     }
 
     /**
-     * Take away the corner close button (ADR-0082), v5's
-     * `modalCloseButton(false)`.
-     *
-     * THIS REMOVES AN ACCESSIBILITY AFFORDANCE, and it ships anyway, on the
-     * maintainer's 2026-09-17 verdict and on the precedent
-     * `closeModalByEscaping()` set beside it: v5 offers it, it is not a defect
-     * of v5's to fix but a deliberate author choice with a legitimate use (a
-     * forced decision), and the cost sits with the author who asks for it.
-     * Escape and the backdrop still dismiss unless those are opted out too, and
-     * an author who takes all three away has built a dialog with no way out,
-     * which is their decision to make loudly rather than ours to prevent.
+     * Takes away the corner close button, v5's `modalCloseButton(false)`. This removes an
+     * accessibility affordance and ships anyway, as `closeModalByEscaping()` does: v5 offers it
+     * for a forced decision, and the cost sits with the author who asks. Escape and the backdrop
+     * still dismiss unless those are opted out too; an author who takes all three away has built a
+     * dialog with no way out.
      */
     public function modalCloseButton(bool $condition = true): static
     {
@@ -148,12 +127,9 @@ trait CanOpenModal
     }
 
     /**
-     * Stop the modal moving focus to its first field on open (ADR-0082), v5's
-     * `modalAutofocus(false)`. Shipped on the same verdict and the same
-     * reasoning as the close button, and it is the more expensive of the two to
-     * a keyboard reader: without it, focus stays where it was and the reader
-     * tabs blind into a dialog nothing moved them to. The dialog still traps
-     * focus, so the tab does reach it.
+     * Stops the modal moving focus to its first field on open, v5's `modalAutofocus(false)`.
+     * Shipped on the close button's reasoning, and costlier to a keyboard reader: focus stays
+     * where it was, though the dialog still traps it, so a tab reaches it.
      */
     public function modalAutofocus(bool $condition = true): static
     {
@@ -163,10 +139,9 @@ trait CanOpenModal
     }
 
     /**
-     * Keep the modal's machinery and draw no modal (ADR-0082), v5's
-     * `modalHidden()`. The use is a confirmation an author wants to skip under
-     * a condition without writing two actions: the endpoint, the chrome and
-     * the schema stay declared, and the click fires straight through.
+     * Keeps the modal's machinery and draws no modal, v5's `modalHidden()`: a confirmation an
+     * author wants to skip under a condition without writing two actions. The endpoint, chrome and
+     * schema stay declared, and the click fires straight through.
      */
     public function modalHidden(bool $condition = true): static
     {
@@ -176,24 +151,12 @@ trait CanOpenModal
     }
 
     /**
-     * Leave the page behind the modal usable, v5's `modalClickThrough()`.
+     * Leaves the page behind the modal usable, v5's `modalClickThrough()`. v5's setter is a plain
+     * `bool|Closure|null`, and its render is `aria-modal="false"` with no scroll lock, no focus
+     * restore, no focus trap and no overlay element.
      *
-     * ADR-0082 filed this as blocked on the `extraAttributes()` decision, and
-     * that was wrong: the two are unrelated. v5's setter is a plain
-     * `bool|Closure|null` (`actions/src/Concerns/CanOpenModal.php:105` at
-     * v5.8.2, `7f52d19`) and its render is five behaviours plus a class, with
-     * no attribute bag anywhere — `aria-modal="false"`, no scroll lock, no
-     * focus restore, no focus trap, no overlay element
-     * (`support/resources/views/components/modal/index.blade.php:130,136-137,
-     * 164,168,186`). The bag that does appear on that page,
-     * `$extraModalOverlayAttributeBag` at `:171`, sits INSIDE the branch this
-     * flag skips, which is the likeliest source of the misreading. Corrected
-     * and built at the 2026-09-18 decision sitting.
-     *
-     * CLOSING BY CLICKING AWAY IS SILENTLY DISABLED with it, which is v5's own
-     * behaviour (`index.blade.php:87-92`) rather than a simplification: a
-     * backdrop that dismisses is exactly what a reader is being given a page
-     * to click instead.
+     * Closing by clicking away is disabled with it, as in v5: a backdrop that dismisses is what
+     * the reader is being given a page to click instead.
      */
     public function modalClickThrough(bool $condition = true): static
     {
@@ -203,13 +166,9 @@ trait CanOpenModal
     }
 
     /**
-     * Author-supplied attributes on the modal's own card (ADR-0085), v5's
-     * `extraModalWindowAttributes()`. RAW, per ADR-0083 D1: the names and the
-     * values reach the DOM as written.
-     *
-     * A SEPARATE BAG FROM THE OVERLAY'S, because they are separate elements and
-     * an author reaching the card is not reaching the backdrop. Folding them
-     * would be the one merge this channel must not make.
+     * Author-supplied attributes on the modal's own card, v5's `extraModalWindowAttributes()`.
+     * Raw: names and values reach the DOM as written. A separate bag from the overlay's, because
+     * they are separate elements.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */
@@ -219,17 +178,10 @@ trait CanOpenModal
     }
 
     /**
-     * Author-supplied attributes on the backdrop behind the modal (ADR-0085),
-     * v5's `extraModalOverlayAttributes()`.
-     *
-     * THE OVERLAY IS NOT ALWAYS DRAWN, and this setter does not pretend
-     * otherwise: `modalClickThrough()` takes the backdrop away entirely, which
-     * is reka's own gating rather than a class (ADR-0083), so a bag declared
-     * beside it lands on nothing. v5 has the same hole from the other side —
-     * its `$extraModalOverlayAttributeBag` sits inside the branch that flag
-     * skips (`index.blade.php:171`) — so this is parity rather than a divergence,
-     * and it is written down here because it is the kind of silence a reader of
-     * either codebase would otherwise have to find by experiment.
+     * Author-supplied attributes on the backdrop behind the modal, v5's
+     * `extraModalOverlayAttributes()`. `modalClickThrough()` removes the backdrop entirely, so a
+     * bag declared beside it lands on nothing. v5 has the same hole (its overlay bag sits inside
+     * the branch that flag skips), so this is parity.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */
@@ -239,16 +191,11 @@ trait CanOpenModal
     }
 
     /**
-     * Take away the modal's submit or cancel control (ADR-0082), v5's
-     * `modalSubmitAction(false)` / `modalCancelAction(false)`.
-     *
-     * ONLY THE FALSE HALF. v5's setters also accept an Action, or a closure
-     * handed the built one to mutate, which is the shape ADR-0046/0053 refuses:
-     * a closure cannot cross the wire, and an Action-valued footer control
-     * would be a second way to say what `extraModalFooterActions()` already
-     * says. What is left is the half that is a flag, and it is the half with a
-     * use: a modal whose body is a report rather than a form has nothing to
-     * submit.
+     * Takes away the modal's submit or cancel control, v5's `modalSubmitAction(false)` and
+     * `modalCancelAction(false)`. Only the false half: v5 also accepts an Action, or a closure
+     * mutating the built one, which cannot cross the wire and would duplicate
+     * `extraModalFooterActions()`. The flag has a use: a modal whose body is a report has nothing
+     * to submit.
      */
     public function modalSubmitAction(bool $condition): static
     {
@@ -274,9 +221,8 @@ trait CanOpenModal
     }
 
     /**
-     * Opt out of dismiss-on-backdrop (ADR-0040 M1). The in-flight submit guard
-     * (ADR-0018 amendment A5) already blocks a dismissal while a submit is on
-     * the wire; this is the author-declared, always-on version.
+     * Opts out of dismiss-on-backdrop. The in-flight submit guard already blocks a dismissal while
+     * a submit is on the wire; this is the always-on version.
      */
     public function closeModalByClickingAway(bool $condition = true): static
     {
@@ -286,13 +232,8 @@ trait CanOpenModal
     }
 
     /**
-     * Opt out of dismiss-on-Escape, v5's paired flag.
-     *
-     * Recorded at the ADR-0040 checkpoint: the recommendation was NOT to port
-     * this one, because a dialog with no keyboard exit is an accessibility
-     * defect and the in-flight guard already covers the case the flag is
-     * usually reached for. The maintainer elected exact v5 parity, so it ships,
-     * and the accessibility cost is the author's to take deliberately.
+     * Opts out of dismiss-on-Escape, v5's paired flag. A dialog with no keyboard exit is an
+     * accessibility cost the author takes deliberately.
      */
     public function closeModalByEscaping(bool $condition = true): static
     {
@@ -302,18 +243,12 @@ trait CanOpenModal
     }
 
     /**
-     * Arbitrary schema in the modal body, above the form (ADR-0040 M2).
+     * Arbitrary schema in the modal body, above the form. v5 takes a Blade view here; Oriel takes
+     * a list of ordinary shipped nodes, so viewing a record in a modal is an Infolist and needs no
+     * escape hatch.
      *
-     * v5 takes a Blade view here. Oriel cannot, and the v-html reading the
-     * parity report predicted was rejected on sight, so the row is reframed
-     * rather than ported: the body is a list of ordinary shipped nodes, which
-     * makes "view a record in a modal" expressible through an Infolist and
-     * needs no escape hatch at all.
-     *
-     * Content and a form coexist, which is v5's own semantics rather than an
-     * Oriel choice: `action-modal.blade.php` renders `getModalContent()`, then
-     * the schema, then `getModalContentFooter()`. Content alone is legal too,
-     * which is how a read-only modal is written.
+     * Content and a form coexist, as in v5 (content, then the schema, then the content footer).
+     * Content alone is legal, which is how a read-only modal is written.
      *
      * @param  array<Component>  $components
      */
@@ -325,8 +260,7 @@ trait CanOpenModal
     }
 
     /**
-     * The same mechanism below the form, matching v5's `modalContentFooter()`
-     * (its `modalFooter()` is deprecated in favour of that name at v5.6.7).
+     * The same mechanism below the form, v5's `modalContentFooter()`.
      *
      * @param  array<Component>  $components
      */
@@ -338,15 +272,12 @@ trait CanOpenModal
     }
 
     /**
-     * Extra buttons in the modal's action footer, beside submit and cancel
-     * (ADR-0040 M3). v5 orders them submit, extras, cancel, and Oriel renders
-     * them in that order.
+     * Extra buttons in the modal's footer beside submit and cancel, ordered as v5 orders them:
+     * submit, extras, cancel.
      *
-     * Only a plain Action is accepted. v5 also allows an ActionGroup here;
-     * Oriel refuses it for the same reason submenus stay deferred (ADR-0015
-     * D2), namely that a dropdown inside a dialog is a second portalled overlay
-     * with its own focus model. A bulk action is refused because a footer
-     * button is not the selection's dispatch site.
+     * Only a plain Action is accepted. v5 also allows an ActionGroup; a dropdown inside a dialog
+     * is a second portalled overlay with its own focus model, so it is refused. A bulk action is
+     * refused because a footer button is not the selection's dispatch site.
      *
      * @param  array<Component>  $actions
      */
@@ -372,8 +303,8 @@ trait CanOpenModal
     }
 
     /**
-     * Whether this action opens a modal at all. Content alone is enough, which
-     * is what makes a read-only modal legal.
+     * Whether this action opens a modal. Content alone is enough, which makes a read-only modal
+     * legal.
      */
     public function opensModal(): bool
     {
@@ -400,9 +331,8 @@ trait CanOpenModal
     }
 
     /**
-     * The chrome keys ADR-0040 adds, folded into the existing `modal` prop
-     * rather than given props of their own, exactly as prefill and keepOpen
-     * were (ADR-0018 amendment A4). Only non-defaults are emitted.
+     * The chrome flags, folded into the `modal` prop rather than given props of their own, as
+     * prefill and keepOpen are. Only non-defaults are emitted.
      *
      * @return array<string, mixed>
      */
@@ -422,8 +352,6 @@ trait CanOpenModal
             $flags['closeByEscaping'] = false;
         }
 
-        // ADR-0082's tail. Every one is emitted only at its non-default, so a
-        // modal that asks for none of them carries none of them.
         if ($this->isModalHeaderSticky) {
             $flags['stickyHeader'] = true;
         }
@@ -456,9 +384,7 @@ trait CanOpenModal
             $flags['cancelAction'] = false;
         }
 
-        // ADR-0085's two bags, folded into the same chrome object as every
-        // other modal key rather than given props of their own, which is the
-        // ADR-0018 amendment A4 placement prefill and keepOpen already take.
+        // The two attribute bags ride the same chrome object as every other modal key.
         $window = $this->resolvedExtraAttributes('modalWindow');
 
         if ($window !== []) {
@@ -475,9 +401,8 @@ trait CanOpenModal
     }
 
     /**
-     * Every ADR-0040 modal capability needs a modal to sit in. Checked at
-     * serialization rather than in the setters, so declaration order stays
-     * free, the same discipline the prefill and keepOpen guards use.
+     * Every modal capability needs a modal to sit in. Checked at serialization so declaration
+     * order stays free.
      */
     private function assertModalCapabilitiesHaveAModal(): void
     {

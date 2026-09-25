@@ -8,35 +8,21 @@ use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Grammar;
 
 /**
- * The five window selects that answer a record's neighbours in one statement
- * (ADR-0075, amended 2026-09-16), composed as NAMED expressions rather than as
- * `selectRaw()` strings.
+ * The five window selects that answer a record's neighbours in one statement, composed as named
+ * expressions rather than `selectRaw()` strings. PHPStan requires a `literal-string` for
+ * `selectRaw()` at level 9, which a composed string cannot be; behind a type the question becomes
+ * whether this class can ever compose something unsafe, answered below.
  *
- * It is a named type for the reasons `AggregateExpression` is one, and the
- * second of those reasons is what produced this class rather than a shorter
- * fix. `selectRaw($composed)` reads identically whether the string came from a
- * class constant or from a request, and PHPStan says so at level 9 by requiring
- * a `literal-string` — which the first draft of this fix was not, and which
- * cannot be made true by casting or by a docblock. Putting the composition
- * behind a type moves the question from "is this call safe" to "can this class
- * ever compose something unsafe", which is answerable and is answered below.
+ * The window functions and the `over (order by ...)` frame are fixed literals, and the derived
+ * column names are constants. The key column and every ordered column are held to a plain
+ * identifier per dotted segment and wrapped by the connection's grammar. An order clause that is
+ * already an `Expression` is asked for its own value through that grammar, the string the query
+ * would run anyway.
  *
- * WHAT IS TRUSTED AND WHY, the same audit `AggregateExpression` carries. The
- * window functions and the `over (order by ...)` frame are fixed literals. The
- * derived column names are class constants. The key column and every ordered
- * column are held to a plain identifier per dotted segment and then wrapped by
- * the connection's own grammar. An order clause that is already an `Expression`
- * is asked for its own value through that same grammar, which is the string the
- * query was going to execute anyway — composing it into a window adds no
- * authority it did not already have.
- *
- * AND WHAT IS REFUSED, which is how the audit above stays true. A RAW order
- * clause (`orderByRaw()` on an author's own base query) is refused rather than
- * carried, so no fragment this class emits can originate outside the identifier
- * guard. A column that is not a plain identifier is refused too. Both refusals
- * answer `null`, never an exception: the caller's fallback is the ordered-key
- * transfer, which is slower and always correct, so there is nothing here worth
- * failing a reader's page over.
+ * A raw order clause (`orderByRaw()` on an author's base query) is refused, so nothing emitted can
+ * originate outside the identifier guard, and so is a column that is not a plain identifier. Both
+ * refusals answer null, never an exception: the caller falls back to the ordered-key transfer,
+ * slower but always correct.
  */
 final readonly class NeighbourWindowExpression implements Expression
 {
@@ -82,8 +68,8 @@ final readonly class NeighbourWindowExpression implements Expression
                 new self('lag('.$key.')'.$over.' as '.$grammar->wrap($aliases['previous'])),
                 new self('lead('.$key.')'.$over.' as '.$grammar->wrap($aliases['next'])),
             ],
-            // The frame repeats in three of the five selects, so its bindings do
-            // too, in the order those selects are added.
+            // The frame repeats in three of the five selects, so its bindings do too, in the order
+            // those selects are added.
             'bindings' => [...$orderBindings, ...$orderBindings, ...$orderBindings],
         ];
     }
@@ -101,8 +87,8 @@ final readonly class NeighbourWindowExpression implements Expression
      */
     private static function clause(Grammar $grammar, array $order): ?string
     {
-        // A raw order is the one thing outside the identifier guard, so it is
-        // refused rather than carried. See the class docblock.
+        // A raw order is the one thing outside the identifier guard, so it is refused (see the
+        // class docblock).
         if (($order['type'] ?? null) === 'Raw') {
             return null;
         }

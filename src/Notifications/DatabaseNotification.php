@@ -7,21 +7,15 @@ namespace Oriel\Oriel\Notifications;
 use Illuminate\Notifications\Notification as LaravelNotification;
 
 /**
- * The Laravel notification an Oriel notification becomes on its way to the
- * database channel (ADR-0035 N5). It carries the already-built payload and
- * nothing else: every decision about what that payload holds was made by
- * `Notification::getDatabaseMessage()`, and this class exists only because
- * Laravel's channel system dispatches notification OBJECTS, not arrays.
+ * The Laravel notification an Oriel notification becomes on the database channel. It carries the
+ * payload `Notification::getDatabaseMessage()` built and nothing else; it exists because Laravel's
+ * channels dispatch notification objects, not arrays.
  *
- * The name is Filament v5's (`Filament\Notifications\DatabaseNotification`),
- * including its collision with the Eloquent model Laravel ships under the same
- * basename. Rule 1 puts parity ahead of avoiding a collision the reference
- * implementation lives with too.
+ * The name is Filament v5's, collision with Laravel's Eloquent model of the same basename
+ * included: parity comes before avoiding a collision v5 lives with too.
  *
- * `type` on the stored row is this class's FQCN, because
- * `DatabaseChannel::buildPayload()` falls back to `get_class($notification)`
- * when a notification declares no `databaseType()`. That is a stable value an
- * application may filter on, though `data->format` is the intended scoping key.
+ * The stored row's `type` is this class's FQCN (`DatabaseChannel::buildPayload()` falls back to
+ * `get_class()`), a stable value to filter on, though `data->format` is the intended scoping key.
  */
 final class DatabaseNotification extends LaravelNotification
 {
@@ -42,9 +36,8 @@ final class DatabaseNotification extends LaravelNotification
     }
 
     /**
-     * `DatabaseChannel::getData()` prefers `toDatabase()` over `toArray()`,
-     * verified in the installed framework, so this is the method that decides
-     * what lands in the `data` column.
+     * `DatabaseChannel::getData()` prefers `toDatabase()` over `toArray()`, so this decides what
+     * lands in the `data` column.
      *
      * @return array<string, mixed>
      */

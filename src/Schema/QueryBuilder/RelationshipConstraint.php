@@ -15,39 +15,23 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
 /**
- * A RELATION rather than a column, and the questions v5 lets a reader ask about
- * one: how many related rows there are, whether there are any at all, and
- * whether a particular record is among them
- * (`Constraints/RelationshipConstraint.php:18-67`, v5.7.6). ADR-0054's slice 2,
- * and the row's single stated gate.
+ * A relation rather than a column, and v5's questions about one: how many related rows there are,
+ * whether there are any, and whether a particular record is among them.
  *
- * THE NAME IS THE RELATIONSHIP PATH, dots included. v5 reaches the same place
- * by a longer road and falls into a hole doing it: its constraint stores an
- * `attribute`, `relationship($name, $titleAttribute)` sets that attribute to
- * `"{$name}.{$titleAttribute}"`, and `getRelationshipName()` takes everything
- * before the last dot back off again. That road has a defect at v5.7.6 which
- * this shape avoids by construction. Its four count operators override
- * `applyToBaseQuery()` and so never consult the attribute, but
- * `IsRelatedToOperator` does NOT override it, so the moment the attribute is
- * dotted the base class wraps the rule in `whereHas($relationship, …)` and the
- * operator's own `apply()` opens a SECOND `whereHas($relationship, …)` inside
- * it — a one-hop `author` relation looked for on the `Author` model, which is a
- * RelationNotFoundException in every schema that does not happen to be
- * self-referential. Here there is no column half to be confused for one: the
- * name is the path, `attribute()` is refused by name, and every operator reads
- * the same string.
+ * The name is the relationship path, dots included. v5 stores an `attribute` of
+ * `"{$name}.{$titleAttribute}"` and strips the last segment back off, and has a defect there:
+ * `IsRelatedToOperator` does not override `applyToBaseQuery()`, so a dotted attribute gets wrapped
+ * in `whereHas($relationship, ...)` while the operator's `apply()` opens a second `whereHas`
+ * inside it, a RelationNotFoundException in any schema that is not self-referential. Here the name
+ * is the path, `attribute()` is refused, and every operator reads the same string.
  *
- * WHAT THE TREE MAY SAY AND WHAT IT MAY NOT. The path is authored and never
- * rides the wire, exactly as a scalar constraint's column does not. A submitted
- * related KEY does ride the wire, and it is a claim: it is accepted only if it
- * exists in this constraint's own scoped query (SettingKind::RelatedKey), which
- * v5 checks not at all.
+ * The path is authored and never rides the wire. A submitted related key does ride it, and is a
+ * claim accepted only if it exists in this constraint's own scoped query
+ * (SettingKind::RelatedKey), which v5 does not check at all.
  */
 final class RelationshipConstraint extends Constraint
 {
-    /**
-     * v5's own default (`IsRelatedToOperator::$optionsLimit = 50`, v5.7.6).
-     */
+    /** v5's default (`IsRelatedToOperator::$optionsLimit = 50`). */
     public const int DEFAULT_OPTIONS_LIMIT = 50;
 
     private bool $multiple = false;
@@ -73,10 +57,9 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * A relationship constraint filters on a RELATION, so there is no column
-     * for this to name. Refused by name rather than ignored, because v5's own
-     * shape invites the call and the result there is a double-wrapped query
-     * rather than an error (see the class note).
+     * A relationship constraint filters on a relation, so there is no column to name. Refused by
+     * name, because v5's shape invites the call and produces a double-wrapped query there (see the
+     * class docblock).
      */
     public function attribute(string $column): static
     {
@@ -84,11 +67,8 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * A to-many relation, Filament v5's `multiple()`. It is what makes the
-     * COUNT operators meaningful, which is why v5 gates all three on it
-     * (`RelationshipConstraint::setUp()`, each `->visible(fn () =>
-     * $this->isMultiple())`, v5.7.6), and why a to-one relation offers only
-     * "is empty" and the record picker.
+     * A to-many relation, v5's `multiple()`. It makes the count operators meaningful, so v5 gates
+     * all three on it, and a to-one relation offers only "is empty" and the record picker.
      */
     public function multiple(bool $condition = true): static
     {
@@ -103,10 +83,9 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * Offers "is empty" / "is not empty", v5's `emptyable()`. Its default is
-     * v5's too and is not simply false: `canBeEmpty()` reads
-     * `evaluate($canBeEmpty) ?? $this->isMultiple()`, so a to-many relation is
-     * emptyable unless the author says otherwise.
+     * Offers "is empty" and "is not empty", v5's `emptyable()`. Its default is v5's:
+     * `evaluate($canBeEmpty) ?? $this->isMultiple()`, so a to-many relation is emptyable unless
+     * the author says otherwise.
      */
     public function emptyable(bool $condition = true): static
     {
@@ -121,18 +100,10 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * Offers the record picker, v5's `selectable()`, and names the column its
-     * options read their labels from.
-     *
-     * RE-SHAPED, and this is the rule-10 line the slice turns on. v5 takes an
-     * OPERATOR INSTANCE here — `selectable(IsRelatedToOperator::make()
-     * ->titleAttribute('title'))` — because a v5 author names operator classes
-     * routinely, `HasOperators::operators()` accepting instances and
-     * class-strings. No Oriel operator has an author-facing class name at all
-     * (ADR-0054 D3: restriction is by NAME, so one vocabulary reads the same in
-     * PHP, on the wire and in the URL), which leaves nothing for a title
-     * attribute to hang off. So the opt-in carries its own configuration: one
-     * call both adds the operator and tells it what to read.
+     * Offers the record picker, v5's `selectable()`, naming the column its options read labels
+     * from. v5 takes an operator instance here
+     * (`selectable(IsRelatedToOperator::make()->titleAttribute('title'))`); Oriel's operators have
+     * no author-facing class, so one call adds the operator and tells it what to read.
      */
     public function selectable(string $titleAttribute): static
     {
@@ -151,15 +122,10 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * How many records the picker offers, v5's `optionsLimit()` (default 50
-     * there and here).
-     *
-     * The cap is a DISPLAY bound and not the boundary's. A key past it that is
-     * genuinely in scope is still accepted, because refusing one would mean the
-     * set a request may name depends on how many rows happened to serialize —
-     * a rule that changes as the related table grows. The seam is deliberate
-     * (ADR-0054 slice 2, D4) and it is the reason the key check is a query
-     * rather than a membership test against these options.
+     * How many records the picker offers, v5's `optionsLimit()` (default 50). A display bound, not
+     * the boundary's: a key past it that is genuinely in scope is still accepted, since otherwise
+     * what a request may name would depend on how many rows serialized. That is why the key check
+     * is a query rather than a membership test against these options.
      */
     public function optionsLimit(int $limit): static
     {
@@ -173,10 +139,9 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * Narrows the set of records the picker offers AND the set a submitted key
-     * may name, v5's `modifyRelationshipQueryUsing`. One closure for both on
-     * purpose: a scope that shaped only the options would be a suggestion, and
-     * the boundary would still accept anything outside it.
+     * Narrows the records the picker offers and the set a submitted key may name, v5's
+     * `modifyRelationshipQueryUsing`. One closure for both: a scope that shaped only the options
+     * would be a suggestion the boundary ignored.
      *
      * @param  Closure(Builder<covariant Model>): Builder<covariant Model>  $callback
      */
@@ -193,12 +158,9 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * Walks the authored path one segment at a time and refuses the first
-     * segment that is not a relation, naming what it got and on which model
-     * (the ADR-0037 refusal style). v5 walks the same path but SWALLOWS a bad
-     * segment — `getRelationship()` breaks out of its loop and returns null
-     * (`IsRelatedToOperator.php:255-281`, v5.7.6) — leaving the failure to
-     * surface later as a null dereference or an empty picker.
+     * Walks the authored path one segment at a time and refuses the first that is not a relation,
+     * naming what it got and on which model. v5 walks the same path but swallows a bad segment,
+     * returning null and failing later as a null dereference or an empty picker.
      */
     public function bindModel(Model $model): void
     {
@@ -220,9 +182,8 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * The picker's options, read from the related model through the author's
-     * own scope, ordered by the title column so a bounded list is at least a
-     * predictable one.
+     * The picker's options, read from the related model through the author's scope and ordered by
+     * the title column, so a bounded list is at least predictable.
      *
      * @return array<array-key, mixed>
      */
@@ -262,15 +223,10 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * THE TRUST EXTENSION (ADR-0054 D2, slice 2). Every submitted key resolved
-     * in ONE round trip against the scoped query, and the whole list refused if
-     * any member is unknown — the same all-or-nothing the tree itself gets,
-     * for the same reason: dropping one member of a `whereIn` widens the set it
-     * matches.
-     *
-     * Keys come back as the DECLARED values rather than the submitted strings,
-     * so the query binds the model's own key type (an int stays an int) exactly
-     * as the Option kind already does for a select.
+     * Every submitted key is resolved in one round trip against the scoped query, and the whole
+     * list refused if any is unknown, all-or-nothing as the tree is: dropping one member of a
+     * `whereIn` widens what it matches. Keys come back as the declared values, so the query binds
+     * the model's own key type, as the Option kind does for a select.
      *
      * @param  list<mixed>  $keys
      * @return list<mixed>|null
@@ -283,9 +239,8 @@ final class RelationshipConstraint extends Constraint
 
         $query = $this->scopedRelatedQuery();
 
-        // Compared as strings because a query string carries every key as one,
-        // then answered with the DECLARED value, so the query binds the model's
-        // own key type rather than the client's stringification.
+        // Compared as strings, since a query string carries every key as one, then answered with
+        // the declared value so the query binds the model's key type.
         $found = [];
 
         foreach ($query->whereKey($keys)->pluck($query->getModel()->getKeyName())->all() as $candidate) {
@@ -314,9 +269,8 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * The RELATIONSHIP PATH, not a qualified column. `Relation::has()` and
-     * `whereHas()` take a dotted path and walk it themselves, and qualifying it
-     * would turn a relation name into a table-prefixed column name that
+     * The relationship path, not a qualified column: `Relation::has()` and `whereHas()` walk a
+     * dotted path themselves, and qualifying it would turn a relation name into a column name that
      * resolves to nothing.
      */
     public function applyOperator(Builder $query, Operator $operator, array $settings, bool $inverse): Builder
@@ -325,11 +279,8 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * v5's four, plus the opt-in picker, each behind the gate v5 puts it behind.
-     * `isFilled` is not among them and cannot be: a relation is not null, it is
-     * empty, which is what `isEmpty` is for — so `nullable()` on this family
-     * offers an operator that would compile a NULL test against a relation
-     * name. Refused at construction rather than left to fail in SQL.
+     * v5's four, plus the opt-in picker, each behind v5's gate. `isFilled` cannot be among them: a
+     * relation is empty, not null, which is what `isEmpty` is for.
      */
     protected function defaultOperators(): array
     {
@@ -357,10 +308,8 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * A relation is empty rather than null, so the shared `isFilled` never
-     * belongs here. It stays out by the base class's own rule — the operator
-     * rides a nullable constraint only — and nullable() is refused outright so
-     * an author cannot let it in.
+     * A relation is empty rather than null, so the shared `isFilled` never belongs here, and
+     * nullable() is refused outright.
      */
     public function nullable(bool $condition = true): static
     {
@@ -368,9 +317,8 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * `has($path, <comparison>, $count)`, which is v5's shape for all three
-     * count operators (each `applyToBaseQuery()`, v5.7.6) and compiles to a
-     * correlated `exists` subquery carrying its own count predicate.
+     * `has($path, <comparison>, $count)`, v5's shape for all three count operators, compiling to a
+     * correlated `exists` subquery with its own count predicate.
      */
     private function count(string $name, string $labelKey, string $direct, string $inverted): Operator
     {
@@ -406,14 +354,10 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * `whereHas($path, fn ($related) => $related->whereKey($value))`, v5's own
-     * compilation (`IsRelatedToOperator::apply()`, v5.7.6) — the inverse being
-     * `whereDoesntHave`, which reads "is not related to" rather than "is
-     * related to something else".
-     *
-     * The keys reaching `whereKey()` here have already been resolved against
-     * the scoped query by the boundary, so this is the only operator in the
-     * package whose settings were validated by a database round trip.
+     * `whereHas($path, fn ($related) => $related->whereKey($value))`, v5's compilation, the
+     * inverse being `whereDoesntHave`, which reads "is not related to" rather than "is related to
+     * something else". The keys reaching `whereKey()` were resolved against the scoped query by
+     * the boundary, so this is the one operator whose settings a database round trip validated.
      */
     private function isRelatedTo(): Operator
     {
@@ -458,10 +402,8 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * v5 derives a relationship constraint's label the same way it derives
-     * every other one's, from the NAME — which here is a path, so a nested one
-     * would read "Owner.team". The last segment is the relation the reader is
-     * actually asking about, so that is what is labelled.
+     * The label comes from the last path segment, the relation the reader is asking about; v5's
+     * derivation from the whole name would read "Owner.team".
      */
     public function resolvedLabel(): string
     {
@@ -473,11 +415,9 @@ final class RelationshipConstraint extends Constraint
     }
 
     /**
-     * A selectable constraint that bound to a model and found no records still
-     * serializes: an empty picker is a true statement about the data, where
-     * refusing would make an author's page fail on a table that happens to be
-     * empty. The rule simply cannot be completed until there is something to
-     * pick, which the client already tells the reader (ADR-0054 D2, 2026-08-08).
+     * A selectable constraint whose model has no records still serializes: an empty picker is true
+     * about the data, and refusing would fail a page whose table happens to be empty. The client
+     * tells the reader there is nothing to pick.
      */
     public function toArray(): array
     {

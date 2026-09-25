@@ -12,14 +12,11 @@ use ReflectionFunction;
 use ReflectionNamedType;
 
 /**
- * Serialization-time closure evaluation (ADR-0017 D1). A non-Closure value
- * passes through unchanged. A Closure is resolved parameter by parameter: an
- * exact name match in $named first, then a scan of $named's values for one
- * that is an instance of the parameter's declared class type (so a parameter
- * named differently from its $named key, e.g. a `User $user` receiving the
- * value keyed `record`, still resolves), then the real container for a class
- * hinted parameter, then the parameter's own declared default, then null if
- * the parameter allows it, else an exception naming the parameter.
+ * Serialization-time closure evaluation. A non-Closure passes through. A Closure is resolved
+ * parameter by parameter: an exact name match in $named, then a value in $named that is an
+ * instance of the parameter's class type (so `User $user` receives the value keyed `record`), then
+ * the container for a class-hinted parameter, then the declared default, then null if allowed,
+ * else an exception naming the parameter.
  */
 trait EvaluatesClosures
 {
@@ -88,19 +85,12 @@ trait EvaluatesClosures
     }
 
     /**
-     * Evaluates a query-shaping closure and returns the Builder to carry on
-     * with (ADR-0036 follow-up, 2026-07-26).
+     * Evaluates a query-shaping closure and returns the Builder to carry on with.
      *
-     * NULL is legal and common: a Builder is mutable, so
-     * `fn ($query) { $query->where(...); }` shapes the query and returns
-     * nothing. Filament v5 supports that same void style with a plain
-     * `?? $query` coalesce, and this keeps it.
-     *
-     * A non-null return of the WRONG type is author error, and it used to be
-     * discarded silently, which meant a filter that quietly did not filter and
-     * a page of unfiltered rows that looked like data. v5 does not swallow it,
-     * it assigns the bad value and dies later somewhere confusing; refusing it
-     * here names the closure at the point the mistake was made.
+     * Null is legal and common: a Builder is mutable, so `fn ($query) { $query->where(...); }`
+     * returns nothing, and v5 supports that with `?? $query`. A non-null return of the wrong type
+     * is author error and is refused here, naming the closure; v5 assigns the bad value and dies
+     * later somewhere confusing.
      *
      * @param  array<string, mixed>  $named
      * @param  Builder<covariant Model>  $fallback
