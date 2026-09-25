@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
 use InvalidArgumentException;
+use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\CanDeselectRecordsAfterCompletion;
 use Oriel\Oriel\Schema\Concerns\CanOpenModal;
@@ -660,6 +661,16 @@ class Action extends Component
 
         if ($this->hasForm && ! array_key_exists('action', $props)) {
             throw new InvalidArgumentException('An action with a modal form declares the action() it submits to.');
+        }
+
+        if ($this->hasForm && is_string($props['action'])) {
+            $method = $props['method'] ?? 'post';
+
+            RelationManager::refuseRelationFieldsItCannotSave(
+                $props['action'],
+                is_string($method) ? $method : 'post',
+                Form::relationshipFieldNamesIn([...$this->componentChildren(), ...$this->slotComponents()]),
+            );
         }
 
         if (($this->prefill !== null || $this->keepOpen) && ! $this->hasForm) {

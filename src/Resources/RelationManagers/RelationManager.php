@@ -19,6 +19,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use LogicException;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Component;
@@ -30,6 +31,7 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Support\OptionSearch;
 use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * A relation manager: the child records of one parent record, as a Table with
@@ -153,6 +155,60 @@ abstract class RelationManager
     public function form(Form $form): Form
     {
         return $form;
+    }
+
+    /**
+     * The manager's form(), built only to save through (and read) its relation
+     * containers (ADR-0104 D7), so its url is never rendered.
+     */
+    public static function relationshipForm(): Form
+    {
+        return (new static)->form(Form::make('/'));
+    }
+
+    /**
+     * A modal posting to a manager's store or update route has its relation
+     * fields saved through form() alone, and to any other of its routes not at
+     * all, so such a field would be validated and then written nowhere while
+     * the reader is told it saved. Refused while the modal builds, the records() precedent (ADR-0102).
+     * A url no manager's route answers is the application's
+     * own, which saves through the app-called seam.
+     *
+     * @param  list<string>  $drawn  the relation fields the modal draws, by full name
+     */
+    public static function refuseRelationFieldsItCannotSave(string $url, string $method, array $drawn): void
+    {
+        if ($drawn === []) {
+            return;
+        }
+
+        try {
+            $route = Route::getRoutes()->match(Request::create($url, strtoupper($method)));
+        } catch (HttpException) {
+            return;
+        }
+
+        $manager = $route->defaults['relationManager'] ?? null;
+
+        if (! is_string($manager) || ! is_subclass_of($manager, self::class)) {
+            return;
+        }
+
+        $write = $route->getActionMethod();
+        $saved = in_array($write, ['store', 'update'], true) ? $manager::relationshipForm()->relationshipFieldNames() : [];
+        $undeclared = array_values(array_diff($drawn, $saved));
+
+        if ($undeclared === []) {
+            return;
+        }
+
+        throw new LogicException(sprintf(
+            "This modal posts %s to %s's %s route, which does not save it, so it would be written nowhere. The store and update routes save the relation fields %s::form() declares; declare it there, or post the modal to your own route and save it with Form::saveRelationships().",
+            implode(', ', $undeclared),
+            class_basename($manager),
+            $write,
+            class_basename($manager),
+        ));
     }
 
     public static function getRelationshipName(): string

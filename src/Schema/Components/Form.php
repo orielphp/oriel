@@ -262,6 +262,40 @@ final class Form extends Component
      */
     private function relationshipContainers(bool $visibleOnly = false): array
     {
+        return self::relationshipContainersIn([...$this->componentChildren(), ...$this->slotComponents()], $visibleOnly);
+    }
+
+    /**
+     * Every field this form's relation containers can draw, by full name.
+     *
+     * @return list<string>
+     */
+    public function relationshipFieldNames(): array
+    {
+        return self::relationshipFieldNamesIn([...$this->componentChildren(), ...$this->slotComponents()]);
+    }
+
+    /**
+     * Every field the relation containers among these components can draw, by
+     * full name, for a check that must know what a modal posts (ADR-0104).
+     *
+     * @param  list<Component>  $components
+     * @return list<string>
+     */
+    public static function relationshipFieldNamesIn(array $components): array
+    {
+        return array_merge([], ...array_map(
+            static fn (CanEntangleWithSingularRelationships $container): array => $container->fieldNames(),
+            self::relationshipContainersIn($components),
+        ));
+    }
+
+    /**
+     * @param  list<Component>  $components
+     * @return list<CanEntangleWithSingularRelationships>
+     */
+    private static function relationshipContainersIn(array $components, bool $visibleOnly = false): array
+    {
         $found = [];
         $walk = function (array $components) use (&$walk, &$found, $visibleOnly): void {
             foreach ($components as $component) {
@@ -279,7 +313,7 @@ final class Form extends Component
             }
         };
 
-        $walk([...$this->componentChildren(), ...$this->slotComponents()]);
+        $walk($components);
 
         return $found;
     }

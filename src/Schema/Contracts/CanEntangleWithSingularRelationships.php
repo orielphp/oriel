@@ -51,6 +51,13 @@ interface CanEntangleWithSingularRelationships
     public function savedFieldNames(): array;
 
     /**
+     * Every field this container can draw, under any state, by full name.
+     *
+     * @return list<string>
+     */
+    public function fieldNames(): array;
+
+    /**
      * The model this container's own selects resolve against, given the form's.
      *
      * @param  class-string<Model>  $parent

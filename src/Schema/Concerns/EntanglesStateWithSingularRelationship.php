@@ -254,6 +254,12 @@ trait EntanglesStateWithSingularRelationship
         );
     }
 
+    /** @return list<string> */
+    public function fieldNames(): array
+    {
+        return array_map(self::fieldName(...), $this->fieldsUnderRelationship($this->containedComponents()));
+    }
+
     /**
      * v5 gives the child schema the related record's model (`getChildSchema()`,
      * `:217-229`), so a relationship select inside names a relation of the
