@@ -201,7 +201,7 @@ final class Slider extends Field
     /** Refused: v5's formatter is a `RawJs` expression, and the wire carries no code (ADR-0105 D2). */
     public function pipsFormatter(mixed $formatter): never
     {
-        throw new LogicException('Slider::pipsFormatter() is refused: v5 takes a RawJs expression there, and a prop that can carry executable source is a script injection channel (ADR-0059, ADR-0105). Pip labels show the value rounded to decimalPlaces().');
+        throw new LogicException('Slider::pipsFormatter() is refused: v5 takes a RawJs expression there, and a prop that can carry executable source is a script injection channel (ADR-0059, ADR-0105). Pip labels show the value rounded to a whole number, as v5\'s do without a formatter.');
     }
 
     /** Refused: v5's filter is a `RawJs` expression, and the wire carries no code (ADR-0105 D2). */
