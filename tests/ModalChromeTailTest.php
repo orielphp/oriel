@@ -5,9 +5,8 @@ declare(strict_types=1);
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
-// ADR-0082, the modal chrome tail. Every member is emitted only at its
-// non-default, so a modal that asks for none of them is byte identical to the
-// one it was before this record.
+// The modal chrome tail. Every member is emitted only at its non-default, so a modal that asks for
+// none of them keeps its wire shape.
 
 function tailModal(): Action
 {
@@ -17,9 +16,8 @@ function tailModal(): Action
 }
 
 it('emits no modal chrome block at all on a modal that asks for none of it', function () {
-    // Stronger than "none of the seven keys": the whole `modal` object is
-    // omitted, because canonical form drops an empty container. A form modal
-    // with nothing customised is byte identical to the one before this record.
+    // Stronger than "none of the seven keys": the whole `modal` object is omitted, because
+    // canonical form drops an empty container.
     expect(tailModal()->toNode()['props'])->not->toHaveKey('modal')
         // POSITIVE CONTROL: one member is enough to bring the block back, so
         // the assertion above is about emptiness rather than about the key
@@ -80,10 +78,9 @@ it('refuses the dismissal flag on an action that opens no modal', function () {
 })->throws(InvalidArgumentException::class, 'cancelParentActionsOnClose()');
 
 it('has no overlayParentActions to set, because the stack already overlays', function () {
-    // The member DISSOLVED rather than being refused (ADR-0082): v5 needs it
-    // because its default replaces the parent modal, and Oriel's stack renders
-    // every entry, so a nested modal already sits over a visible parent. A
-    // setter would either change nothing or promise a mode nothing implements.
+    // Absent by design: v5 needs it because its default replaces the parent modal, and Oriel's
+    // stack renders every entry, so a nested modal already sits over a visible parent. A setter
+    // would either change nothing or promise a mode nothing implements.
     expect(method_exists(Action::class, 'overlayParentActions'))->toBeFalse()
         // POSITIVE CONTROL: its sibling on the same concern does exist, so this
         // is a missing METHOD rather than a mistyped class name.

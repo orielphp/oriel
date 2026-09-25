@@ -11,10 +11,9 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
 /**
- * The `'all'` page size and the v5-named pagination surface (ADR-0055 D2, D3).
- * A real model on sqlite, because `'all'` resolves to a COUNT of the filtered
- * query and the interesting failures (an empty table, a filtered total) are
- * about what that count returns.
+ * The `'all'` page size and the v5-named pagination surface. A real model on sqlite, because
+ * `'all'` resolves to a COUNT of the filtered query and the interesting failures (an empty table,
+ * a filtered total) are about what that count returns.
  */
 class PagedRow extends Model
 {
@@ -44,10 +43,9 @@ afterEach(function (): void {
     Schema::dropIfExists('paged_rows');
 });
 
-// ADR-0055 D2: the `'all'` page size. Every pin here reads the OPTION off the
-// wire as well as the rows, because the two can disagree: a table that resolved
-// 'all' into a row count and forgot to echo the option back would render every
-// row while the reader's control read "10".
+// The `'all'` page size. Every pin here reads the option off the wire as well as the rows, because
+// the two can disagree: a table that resolved 'all' into a row count and forgot to echo the option
+// back would render every row while the reader's control read "10".
 it('serves every matching row on one page when the reader chooses all', function () {
     $table = Table::make('rows')
         ->query(PagedRow::query())
@@ -65,9 +63,8 @@ it('serves every matching row on one page when the reader chooses all', function
 });
 
 it('refuses an all the author never offered, exactly as it refuses any other undeclared size', function () {
-    // The positive control for the pin above: the SAME request against a table
-    // whose options omit 'all'. The clamp is what makes the option list the
-    // bound, so this failing would take the D2 safety argument with it.
+    // The positive control for the pin above: the same request against a table whose options omit
+    // 'all'. The clamp is what makes the option list the bound.
     $table = Table::make('rows')
         ->query(PagedRow::query())
         ->paginationPageOptions([2])
@@ -116,12 +113,11 @@ it('counts only the FILTERED rows when all is chosen', function () {
         ->and($props['pagination']['total'])->toBe(2);
 });
 
-// ---- ADR-0071: extremePaginationLinks() ----
+// ---- extremePaginationLinks() ----
 //
-// Pager chrome and nothing else: it changes no query, no bound, and no request
-// the numbered pager could not already make. So what is pinned here is the wire
-// shape and the two strings the controls need, plus the canonical minimisation
-// that keeps every existing table's block byte-identical.
+// Pager chrome and nothing else: it changes no query, no bound, and no request the numbered pager
+// could not already make. So what is pinned here is the wire shape and the two strings the
+// controls need, plus the canonical minimisation that keeps a table that never asks unchanged.
 
 it('omits the extreme-links flag by default, which is v5s default too', function () {
     $props = Table::make('rows')
@@ -177,9 +173,8 @@ it('keeps ONE pagination shape across both sources, so a static table carries th
 });
 
 // ---------------------------------------------------------------------------
-// ADR-0071 D2's `paginated(false)` (built by the ADR-0071 amendment). The wire
-// answer is to OMIT the pagination block, and every pin below is therefore an
-// ABSENCE with the positive control that produces it beside it.
+// `paginated(false)`. The wire answer is to omit the pagination block, so every pin below is an
+// absence with the positive control that produces it beside it.
 // ---------------------------------------------------------------------------
 
 it('omits the whole pagination block when the table paginates nothing', function () {
@@ -267,8 +262,8 @@ it('resolves a closure, so the decision can be a request-time one', function () 
     expect($props)->not->toHaveKey('pagination');
 });
 
-// The three interplay cells ADR-0071 D2 MEASURED rather than assumed, now
-// pinned. Two were unaffected and one was the real branch.
+// The three interplay cells, measured rather than assumed. Two are unaffected and one is the real
+// branch.
 
 it('leaves selection and its count language untouched, which was the measured answer', function () {
     $props = Table::make('rows')
@@ -309,11 +304,10 @@ it('drops the PAGE summary row and re-heads the survivor as the total, the one r
         ->and($off['summaries'][0]['heading'])->toBe('Total');
 });
 
-// ADR-0100 D2: the default page size. v5 derives an UNSET default (10 when it
-// is offered, else the first option, `Table/Concerns/CanPaginateRecords.php:107-121`,
-// v5.8.4), so a table that never names a default can never land outside its own
-// options. An EXPLICIT default outside them is refused at build time, where v5
-// silently falls back to the first option.
+// The default page size. v5 derives an unset default (10 when it is offered, else the first
+// option, `Table/Concerns/CanPaginateRecords.php:107-121`, v5.8.4), so a table that never names a
+// default can never land outside its own options. An explicit default outside them is refused at
+// build time, where v5 silently falls back to the first option.
 it('lands an unset default on the first option when ten is not offered, as v5 derives it', function () {
     $pagination = Table::make('rows')
         ->query(PagedRow::query())

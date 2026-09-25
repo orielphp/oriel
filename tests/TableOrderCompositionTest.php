@@ -14,9 +14,9 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Support\SortExpression;
 
 /**
- * Ordering composition (ADR-0038 Q1 and Q2). A real model on in-memory sqlite,
- * because the claim under test is about SQL: which ORDER BY clauses reach the
- * driver, in which order, when a base query already carries its own.
+ * Ordering composition. A real model on in-memory sqlite, because the claim under test is about
+ * SQL: which ORDER BY clauses reach the driver, in which order, when a base query already carries
+ * its own.
  */
 class OrderedRow extends Model
 {
@@ -33,8 +33,8 @@ beforeEach(function () {
         $table->string('grouping');
         $table->string('name');
         $table->string('created_at');
-        // Nullable, for the ADR-0045 null-ordering pins: id 1 and 3 are "unread"
-        // and 2 is not, so a null order and a plain one disagree observably.
+        // Nullable, for the null-ordering pins: id 1 and 3 are "unread" and 2 is not, so a null
+        // order and a plain one disagree observably.
         $table->string('read_at')->nullable();
     });
 
@@ -61,10 +61,9 @@ function orderedKeys(Table $table, Request $request = new Request): array
 }
 
 it('lets a clicked sort replace the base query ordering', function () {
-    // The defect ADR-0038 Q1 fixed: serializeQuery APPENDED its orderBy, so a
-    // base ->latest() kept the first ORDER BY slot and the reader's chosen sort
-    // was a tiebreaker that never broke a tie. The header flipped and the rows
-    // did not move.
+    // The table's order must lead: appended behind a base ->latest(), the reader's chosen sort
+    // would be a tiebreaker that never broke a tie, so the header would flip and the rows would
+    // not move.
     $keys = orderedKeys(
         Table::make('rows')
             ->query(OrderedRow::query()->latest())
@@ -172,9 +171,8 @@ it('serializes only the primary sort, so a secondary never becomes user state', 
 });
 
 it('still resolves a namespaced sort parameter into the same composition', function () {
-    // ADR-0037 regression: the sort the composition reads comes from the table's
-    // own slice of the query string, so a namespaced table must compose exactly
-    // as an unnamespaced one does.
+    // The sort the composition reads comes from the table's own slice of the query string, so a
+    // namespaced table must compose exactly as an unnamespaced one does.
     $keys = orderedKeys(
         Table::make('rows')
             ->queryStringIdentifier('rows')
@@ -202,10 +200,9 @@ it('rejects an empty pair list and a direction passed beside one', function () {
 });
 
 // ---------------------------------------------------------------------------
-// THE EXPRESSION VOCABULARY (ADR-0045). Ordering by something a column name
-// cannot say, stated as a bounded object rather than as SQL. The matrix above
-// is extended rather than repeated: an expression order composes through the
-// same seam, so every pin above is also a pin on this.
+// THE EXPRESSION VOCABULARY. Ordering by something a column name cannot say, stated as a bounded
+// object rather than as SQL. An expression order composes through the same seam, so every pin
+// above is also a pin on this.
 // ---------------------------------------------------------------------------
 
 /** @return array<string, Grammar> Every driver grammar Laravel ships, reached without connecting to anything. */
@@ -244,10 +241,9 @@ function emittedOrderBy(Table $table, Request $request = new Request): string
 }
 
 it('orders the null rows first, which no column and direction pair could say', function () {
-    // THE FOUNDING CONSUMER (ADR-0038's filed gap). "Unread first, newest
-    // throughout": read_at IS NULL leads, and created_at desc reaches EVERY row
-    // rather than only the tied ones, which is precisely what a tiebreaker
-    // behind a total primary could not do.
+    // The founding consumer. "Unread first, newest throughout": read_at IS NULL leads, and
+    // created_at desc reaches every row rather than only the tied ones, which a tiebreaker behind
+    // a total primary could not do.
     $keys = orderedKeys(
         Table::make('rows')
             ->query(OrderedRow::query())
@@ -303,12 +299,11 @@ it('orders by the first non-null value in a fallback chain', function () {
 });
 
 it('compiles the null order to ONE portable form on every driver Laravel ships', function () {
-    // ADR-0045 O1a, elected: no driver branch and no version probe. NULLS FIRST
-    // is native only on SQLite 3.30+ and Postgres 8.3+, MySQL and MariaDB have
-    // no such clause, and SQL Server refuses a bare `col IS NULL` in ORDER BY
-    // because T-SQL restricts predicates to WHERE, HAVING, ON and CHECK. CASE
-    // WHEN is the only shape that compiles on all five, so it is the only shape
-    // emitted. The identifier quoting is the ONLY per-driver difference.
+    // No driver branch and no version probe. NULLS FIRST is native only on SQLite 3.30+ and
+    // Postgres 8.3+, MySQL and MariaDB have no such clause, and SQL Server refuses a bare `col IS
+    // NULL` in ORDER BY because T-SQL restricts predicates to WHERE, HAVING, ON and CHECK. CASE
+    // WHEN is the only shape that compiles on all five, so it is the only shape emitted. The
+    // identifier quoting is the only per-driver difference.
     $expected = [
         'sqlite' => 'case when "read_at" is null then 0 else 1 end',
         'mysql' => 'case when `read_at` is null then 0 else 1 end',
@@ -401,10 +396,9 @@ it('composes no SQL at all for a plain column reference', function () {
 });
 
 it('binds nothing in an ORDER BY, whichever member is used', function () {
-    // Rule 9's spirit at the query layer. The CASE literals are inlined 0 and 1
-    // rather than bound, so the order contributes NO bindings, which is another
-    // way of saying no request value can reach it. Asserted against the real
-    // query rather than against the fragment.
+    // The CASE literals are inlined 0 and 1 rather than bound, so the order contributes no
+    // bindings, which is another way of saying no request value can reach it. Asserted against the
+    // real query rather than against the fragment.
     DB::enableQueryLog();
 
     orderedKeys(
@@ -422,8 +416,8 @@ it('binds nothing in an ORDER BY, whichever member is used', function () {
 });
 
 it('emits the expression order and nothing the base query carried', function () {
-    // The ADR-0038 O1 ownership contract holds for an expression order too: the
-    // base ->latest() is reordered away rather than left in front of the CASE.
+    // The ownership contract holds for an expression order too: the base ->latest() is reordered
+    // away rather than left in front of the CASE.
     $order = emittedOrderBy(
         Table::make('rows')
             ->query(OrderedRow::query()->latest())
@@ -435,9 +429,8 @@ it('emits the expression order and nothing the base query carried', function () 
 });
 
 it('compiles a dot-path column inside an expression to the arrow form', function () {
-    // ADR-0035 amendment DB2 meets ADR-0045: a JSON path is a legitimate sort
-    // target, so the table qualifies the path BEFORE the expression composes,
-    // and the grammar's own wrapJsonSelector does the escaping.
+    // A JSON path is a legitimate sort target, so the table qualifies the path before the
+    // expression composes, and the grammar's own wrapJsonSelector does the escaping.
     $grammar = orderGrammars()['sqlite'];
 
     $clauses = SortExpression::column('data.title')->nullsLast()->compile($grammar, ['data->title']);
@@ -447,7 +440,7 @@ it('compiles a dot-path column inside an expression to the arrow form', function
         ->and($clauses[1]['column'])->toBe('data->title');
 });
 
-// ---- THE PER-COLUMN OVERRIDE (ADR-0045 O2) ----
+// ---- THE PER-COLUMN OVERRIDE ----
 
 it('lets a column define what ordering by it means, on a click and on a default alike', function () {
     // sortUsing() is the column's own definition, so it applies wherever the
@@ -537,13 +530,12 @@ it('reports an expression default primary on the wire as a plain column and dire
     expect($props['sort'])->toBe(['column' => 'read_at', 'direction' => 'desc']);
 });
 
-// ---- RENDER EQUALS RESOLUTION (ADR-0045 O3) ----
+// ---- RENDER EQUALS RESOLUTION ----
 
 it('applies no ordering at all in the resolution query, expression or otherwise', function () {
-    // ADR-0022 D2's property, verified rather than assumed: ordering is not
-    // OMITTED from resolution by convention, it is absent from the code path.
-    // filteredQuery() reaches the builder through searchedAndFilteredQuery(),
-    // which applies search and filters and never calls applyOrder().
+    // Ordering is not omitted from resolution by convention, it is absent from the code path:
+    // filteredQuery() reaches the builder through searchedAndFilteredQuery(), which applies search
+    // and filters and never calls applyOrder().
     $table = Table::make('rows')
         ->query(OrderedRow::query())
         ->columns([TextColumn::make('read_at')->sortable(), TextColumn::make('created_at')->sortable()])
@@ -651,12 +643,11 @@ it('still refuses an undeclared PRIMARY column, and admits an undeclared fallbac
     ))->toBe([3, 1, 2]);
 });
 
-// ---- NULLNESS: the founding consumer's own member (ADR-0045) ----
+// ---- NULLNESS: the founding consumer's own member ----
 
 it('ranks by null-ness alone, so the secondary reaches EVERY row', function () {
-    // THE SENTENCE ADR-0038 COULD NOT WRITE. nullness() emits the null rank and
-    // no value clause, so created_at desc orders the null group AND the valued
-    // group rather than only the group that ties.
+    // nullness() emits the null rank and no value clause, so created_at desc orders the null group
+    // and the valued group rather than only the group that ties.
     $keys = orderedKeys(
         Table::make('rows')
             ->query(OrderedRow::query())
@@ -738,10 +729,9 @@ it('does not defer a nullness order to the column own sortUsing', function () {
 });
 
 // ---------------------------------------------------------------------------
-// THE KEY TIEBREAKER (ADR-0053 D3). Every order above is now total, because the
-// model's primary key is appended behind it. The pins below are the ones that can
-// tell a tiebreaker from a sort: a TYING order, whose rows have no guaranteed
-// sequence at all without one.
+// THE KEY TIEBREAKER. Every order above is total, because the model's primary key is appended
+// behind it. The pins below are the ones that can tell a tiebreaker from a sort: a tying order,
+// whose rows have no guaranteed sequence at all without one.
 // ---------------------------------------------------------------------------
 
 it('breaks a tying sort with the primary key, so the order is total', function () {
@@ -782,10 +772,9 @@ it('appends the key behind EVERY declared tiebreaker, never in front of one', fu
 });
 
 it('appends the key behind a base ordering the table did not state, without reordering it', function () {
-    // ADR-0038 O1 promises a table with nothing to state does not REORDER the base
-    // query. It still does not: the base ->latest() keeps the first slot and the key
-    // only settles what it leaves tying. Both halves are asserted, because the SQL
-    // alone would pass if the clauses had swapped places.
+    // A table with nothing to state does not reorder the base query: the base ->latest() keeps the
+    // first slot and the key only settles what it leaves tying. Both halves are asserted, because
+    // the SQL alone would pass if the clauses had swapped places.
     $table = fn (): Table => Table::make('rows')
         ->query(OrderedRow::query()->latest())
         ->columns([TextColumn::make('name')->sortable()]);
@@ -848,8 +837,8 @@ it('does not order the key twice when the base query already ordered it', functi
 });
 
 it('keeps the tiebreaker behind an expression order rather than treating it as one', function () {
-    // An ADR-0045 expression compiles to a raw clause, which cannot BE the key
-    // order, so the key is still appended behind it and the null grouping survives.
+    // An expression compiles to a raw clause, which cannot be the key order, so the key is still
+    // appended behind it and the null grouping survives.
     $sql = emittedOrderBy(
         Table::make('rows')
             ->query(OrderedRow::query())

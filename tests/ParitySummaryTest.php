@@ -5,41 +5,32 @@ declare(strict_types=1);
 use Oriel\Oriel\Dev\ParityParser;
 
 /**
- * Guards docs/parity-summary.md against the rows it summarises. The summary is
- * a VIEW over docs/filament-parity.md, so every number on it is derived rather
- * than typed, and this test is what keeps the derivation honest: a domain added
- * to the inventory and not to the summary fails, a domain summarised that no
- * longer exists fails, and any count that disagrees with the parsed rows fails
- * with both numbers named.
+ * Guards docs/parity-summary.md against the rows it summarises. The summary is a view over
+ * docs/filament-parity.md, so every number on it is derived rather than typed, and this test is
+ * what keeps the derivation honest: a domain added to the inventory and not to the summary fails,
+ * a domain summarised that no longer exists fails, and any count that disagrees with the parsed
+ * rows fails with both numbers named.
  *
- * It exists because this inventory has produced four rotted summaries, each
- * true when written and never re-derived. A hand-written overview with
- * machine-checked counts is the shape that keeps the prose editorial and the
- * arithmetic guarded.
+ * A hand-written overview rots unless it is re-derived, so the prose stays editorial and the
+ * arithmetic is machine-checked.
  */
 /**
  * The canonical count line, one per domain heading plus one for the totals:
  * `_N rows: A full, B partial, C missing, D rejected, E settled, F oriel-only._`
  *
- * All six statuses are always spelled, zeros included, so the guard reads an
- * exact shape rather than an optional one and a status falling to zero is
- * visible rather than silently dropped. That is load-bearing for `settled`,
- * which is zero in nine of the eleven domains on the day it was added.
+ * All six statuses are always spelled, zeros included, so the guard reads an exact shape rather
+ * than an optional one and a status falling to zero is visible rather than silently dropped.
  *
- * The capture order must match `ParityParser::ROW_STATUSES`, because the tally
- * below reads the groups positionally against it.
+ * The capture order must match `ParityParser::ROW_STATUSES`, because the tally below reads the
+ * groups positionally against it.
  */
 const SUMMARY_COUNT_LINE = '/^_(\d+) rows: (\d+) full, (\d+) partial, (\d+) missing, (\d+) rejected, (\d+) settled, (\d+) oriel-only\._$/m';
 
 /**
- * An empty tally keyed by `ParityParser::ROW_STATUSES` in ITS order, with the
- * row total first.
+ * An empty tally keyed by `ParityParser::ROW_STATUSES` in its order, with the row total first.
  *
- * Derived rather than written out, because the same list used to be spelled
- * literally in three places here and the status vocabulary is extensible by
- * design: `rejected` was added on 2026-07-26 and `settled` on 2026-09-17. A
- * literal list makes a new status silently uncounted in one of the three,
- * which is the failure mode this whole file exists to prevent one layer up.
+ * Derived rather than written out, because the status vocabulary is extensible by design and a
+ * literal list makes a new status silently uncounted wherever it was spelled.
  *
  * @return array<string, int>
  */

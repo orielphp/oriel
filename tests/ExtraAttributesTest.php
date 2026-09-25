@@ -7,10 +7,9 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 
-// ADR-0085: the author attribute bag, RAW by ADR-0083 D1. Five landing points
-// and no sixth, which is the thing this file guards hardest — the surface set
-// is a TRUST BOUNDARY decision recorded in docs/security-audit.md, so widening
-// it must cost a test rather than a line.
+// The author attribute bag, raw. Five landing points and no sixth, which this file guards hardest:
+// the surface set is a trust boundary decision recorded in docs/security-audit.md, so widening it
+// must cost a test rather than a line.
 
 /**
  * The surfaces that expose a public bag setter, pinned by class and method.
@@ -109,9 +108,8 @@ it('resolves a closure bag like any other prop', function () {
     expect((array) $props['extraFieldWrapperAttributes'])->toBe(['data-computed' => 'yes']);
 });
 
-// THE RAW PROPERTY ITSELF, asserted rather than assumed. This test exists to go
-// red if anyone ever adds a belt: an event-handler attribute name is exactly
-// what ADR-0083 D1 elected to let through, and a future filter would have to
+// The raw property itself, asserted: this goes red if anyone adds a belt. An event-handler
+// attribute name is exactly what the raw channel lets through, and a future filter would have to
 // break this test on its way in.
 it('passes an event handler attribute through verbatim', function () {
     $props = Action::make('Save')

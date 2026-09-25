@@ -12,9 +12,8 @@ use Oriel\Oriel\Uploads\Upload;
 use Oriel\Oriel\Uploads\UploadDescriptor;
 
 /**
- * ADR-0042. The field's wire shape and the token that is the whole of what Oriel
- * owns about an upload. The application owns the route; these tests own the
- * format and the guarantees that hang off it.
+ * The field's wire shape and the token, which is the whole of what Oriel owns about an upload. The
+ * application owns the route; these tests own the format and the guarantees that hang off it.
  */
 beforeEach(function (): void {
     Storage::fake('local');
@@ -259,8 +258,8 @@ describe('the SignedUpload rule', function (): void {
     });
 
     it('leaves an empty field to required, so an optional upload can stay empty', function (): void {
-        // Presence is required's question (ADR-0005). This rule only claims that
-        // a value it DOES see was handed to this reader for this field.
+        // Presence is required's question. This rule only claims that a value it does see was
+        // handed to this reader for this field.
         foreach ([null, ''] as $value) {
             expect(Validator::make(['avatar' => $value], ['avatar' => ['nullable', new SignedUpload]])->passes())->toBeTrue();
         }

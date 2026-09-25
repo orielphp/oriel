@@ -23,8 +23,8 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Filters\TrashedFilter;
 
 /**
- * ADR-0080: the soft-delete cluster. The trashed filter, per-record row-action
- * visibility riding the fifth reserved row key, and the three row presets.
+ * The soft-delete cluster. The trashed filter, per-record row-action visibility riding the fifth
+ * reserved row key, and the three row presets.
  */
 class SdProject extends Model
 {
@@ -77,10 +77,8 @@ afterEach(function () {
 /**
  * The rows a table serializes under one query string.
  *
- * The request is bound into the CONTAINER rather than passed, because
- * `toNode()` takes no arguments and reads `request()` itself. Passing one is
- * silently ignored by PHP, which is exactly how a first draft of this file read
- * the blank branch three times and called it three states.
+ * The request is bound into the container rather than passed, because `toNode()` takes no
+ * arguments and reads `request()` itself. Passing one is silently ignored by PHP.
  *
  * @return list<string>
  */
@@ -143,8 +141,8 @@ it('carries v5 wording on all four of the filter strings', function () {
     ]);
 });
 
-// ADR-0097 D2: v5's trashed chip is the bare true or false label, with no
-// filter-label prefix, and it follows a relabelled filter.
+// v5's trashed chip is the bare true or false label, with no filter-label prefix, and it follows a
+// relabelled filter.
 it('draws the trashed chip as its bare label, and follows a relabel', function () {
     $chip = function (Table $table, string $query): ?array {
         app()->instance('request', Request::create('/projects?'.$query));
@@ -171,7 +169,7 @@ it('refuses loudly on a model that does not soft-delete, naming the model and th
         ->toThrow(InvalidArgumentException::class, 'does not use the SoftDeletes trait');
 });
 
-// --- Per-record row action visibility (D1) ------------------------------
+// --- Per-record row action visibility -----------------------------------
 
 it('hides restore and force delete on a live row and delete on a trashed one', function () {
     $rows = sdRows(
@@ -212,7 +210,7 @@ it('emits the reserved key on a records() table too, not only a query() one', fu
         ->and($node['props']['rows'][1])->not->toHaveKey('_hiddenActions');
 });
 
-// --- The addressability guards (D1a) ------------------------------------
+// --- The addressability guards ------------------------------------------
 
 it('refuses a per-record row action that carries no key, because a row could not name it', function () {
     Table::make('projects')
@@ -242,7 +240,7 @@ it('leaves a key optional on an action that asks no per-record question', functi
     expect($node['props']['recordActions'][0])->not->toHaveKey('key');
 });
 
-// --- The group collapse (D1, the renderer's empty-dropdown edge) ---------
+// --- The group collapse (the renderer's empty-dropdown edge) ------------
 
 it('hides a whole group for a row when every one of its children is hidden there', function () {
     $node = Table::make('projects')
@@ -311,7 +309,7 @@ it('gives each preset v5 label, colour, verb and key', function () {
         ->and($delete['props']['method'])->toBe('delete');
 });
 
-// --- D3: the bulk twins and the processing report -----------------------
+// --- The bulk twins and the processing report --------------------------
 
 it('gives each bulk twin v5 label, colour, verb and key', function () {
     $node = Table::make('projects')
@@ -362,8 +360,8 @@ it('announces a partial outcome as partial rather than as success, with both cou
 
     $flashed = Notification::flashed();
 
-    // The whole point of D3: a bulk action that skipped a record says so. A
-    // hand-rolled ->success() is what this exists to replace.
+    // A bulk action that skipped a record says so. A hand-rolled ->success() is what this exists
+    // to replace.
     expect($flashed)->toHaveCount(1)
         ->and($flashed[0]['title'])->toBe('Processed 3 of 4 records')
         ->and($flashed[0]['status'])->toBe('warning');

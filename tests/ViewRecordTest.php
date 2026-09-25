@@ -17,8 +17,8 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 
 /**
- * ADR-0036 E4: the resource view page, its registration, the view-over-edit
- * recordUrl precedence, and the E5 no-leak property proven over a real record.
+ * The resource view page, its registration, the view-over-edit recordUrl precedence, and the
+ * no-leak property proven over a real record.
  */
 class ViewTestWidget extends Model
 {
@@ -72,9 +72,9 @@ class ViewTestWidgetResource extends Resource
 }
 
 /**
- * The POSITIVE CONTROL for the precedence change. Without a resource that has
- * an edit page and no view page, "rows link to view" would pass just as well
- * on an implementation that had simply stopped consulting edit at all.
+ * The positive control for the precedence. Without a resource that has an edit page and no view
+ * page, "rows link to view" would pass just as well on an implementation that had simply stopped
+ * consulting edit at all.
  */
 class ViewTestEditOnlyResource extends Resource
 {
@@ -102,7 +102,7 @@ class ViewTestEditOnlyResource extends Resource
     }
 }
 
-/** An index-only resource stays legal (the ADR-0029 amendment), view page or not. */
+/** An index-only resource stays legal, view page or not. */
 class ViewTestIndexOnlyResource extends Resource
 {
     protected static ?string $model = ViewTestWidget::class;
@@ -143,9 +143,8 @@ afterEach(function () {
 });
 
 /**
- * Local helpers under distinct names. ResourceTest.php defines its own pair,
- * and a shared global function declared in two Pest files redeclares when the
- * whole suite loads, which is how the seedThreeUsers collision happened.
+ * Local helpers under distinct names. ResourceTest.php defines its own pair, and a shared global
+ * function declared in two Pest files redeclares when the whole suite loads.
  *
  * @return array<string, mixed> The decoded Inertia page payload.
  */
@@ -244,10 +243,8 @@ it('404s the view page for a record that does not exist', function () {
     test()->get('/view-test-widgets/9999', ['X-Inertia' => 'true'])->assertNotFound();
 });
 
-// ADR-0036 E5, the no-leak security pin. An infolist ships exactly what its
-// entries display and nothing else: the record never crosses the wire, so an
-// attribute no entry names cannot appear in the envelope. The ADR-0011 D3 row
-// whitelist arrived at from the other direction.
+// The no-leak security pin. An infolist ships exactly what its entries display and nothing else:
+// the record never crosses the wire, so an attribute no entry names cannot appear in the envelope.
 it('never ships an attribute no entry names', function () {
     $widget = ViewTestWidget::create([
         'name' => 'Ada',

@@ -8,8 +8,8 @@ use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
-// ADR-0082: the AUTHOR's own condition on whether a column exists at all. A
-// different question from toggleable(), which is the reader's column manager.
+// The author's own condition on whether a column exists at all, a different question from
+// toggleable(), which is the reader's column manager.
 
 function visibilityTable(TextColumn ...$extra): Table
 {
@@ -52,11 +52,10 @@ it('takes it out of a layout container too', function () {
 });
 
 it('takes it out of the SEARCH whitelist, which is the half a tree-only filter would miss', function () {
-    // v5 gates its own search on the same isHidden() flag
-    // (tables/src/Concerns/CanSearchRecords.php:91,159,185,281 at v5.8.2), and
-    // this is the assertion that says Oriel does too. Observed through the one
-    // thing the whitelist decides that a reader can see: a table whose ONLY
-    // searchable column is hidden offers no search box at all.
+    // v5 gates its search on the same isHidden() flag
+    // (tables/src/Concerns/CanSearchRecords.php:91,159,185,281), and so does Oriel, observed
+    // through what a reader can see: a table whose only searchable column is hidden offers no
+    // search box.
     $hidden = Table::make('projects')
         ->columns([TextColumn::make('name')->label('Name'), TextColumn::make('secret')->label('Secret')->searchable()->hidden()])
         ->records([['_key' => '1', 'name' => 'Ada', 'secret' => 'x']]);

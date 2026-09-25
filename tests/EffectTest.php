@@ -51,7 +51,7 @@ it('keeps a caller-supplied id and assigns a stable one otherwise', function () 
     expect($effect->toArray()['id'])->toBe($effect->toArray()['id']);
 });
 
-// ADR-0065 D2: the window event.
+// The window event.
 
 it('builds an event effect carrying its name and payload', function () {
     $payload = Effect::event('shop:cart-updated', ['count' => 3])->toArray();
@@ -62,8 +62,7 @@ it('builds an event effect carrying its name and payload', function () {
 });
 
 it('omits the payload key entirely when an event carries no data', function () {
-    // Canonical minimisation (ADR-0002): a name-only event is the common case and
-    // it does not carry an empty object to say so.
+    // A name-only event is the common case and carries no empty object to say so.
     $payload = Effect::event('printed')->toArray();
 
     expect(array_keys($payload))->toBe(['id', 'type', 'name'])
@@ -91,7 +90,7 @@ it('accepts the namespaced and hyphenated spellings a real listener uses', funct
     'with digits' => ['step2-done'],
 ]);
 
-// ADR-0065 D3: closing a notification by id.
+// Closing a notification by id.
 
 it('builds a close-notification effect targeting one id', function () {
     $payload = Effect::closeNotification('greeting')->toArray();

@@ -3,10 +3,9 @@
 declare(strict_types=1);
 
 /**
- * Guards the user documentation under docs/ (outside adr/): every page is
- * linked from the index, and every Oriel class named in a ```php block resolves
- * through its import. Keeps the docs honest as the API evolves. The doc page
- * walk (docsPath, docPages) is shared through Pest.php.
+ * Guards the user documentation under docs/ (outside adr/): every page is linked from the index,
+ * and every Oriel class named in a ```php block resolves through its import. The doc page walk
+ * (docsPath, docPages) is shared through Pest.php.
  */
 it('links every documentation page from the index', function (string $page): void {
     $index = file_get_contents(docsPath('README.md'));

@@ -27,10 +27,10 @@ use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
 
 /**
- * ADR-0100 D6: the page's re-evaluation endpoint reaches an action's modal.
- * The page emits its endpoint on a keyed action whose modal schema reads state,
- * and a re-evaluation naming that action answers with the action alone, through
- * a sibling prop, so the envelope and every page form in it stay unbuilt.
+ * The page's re-evaluation endpoint reaches an action's modal. The page emits its endpoint on a
+ * keyed action whose modal schema reads state, and a re-evaluation naming that action answers with
+ * the action alone, through a sibling prop, so the envelope and every page form in it stay
+ * unbuilt.
  */
 function amsEstimateAction(string $key = 'estimate'): Action
 {
@@ -187,10 +187,9 @@ it('never hands a modal\'s state to the page\'s forms', function (): void {
     $post = fn (array $payload): array => $this->post('/ams/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => $payload], ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])
         ->assertOk()->json('props.envelope.schema.children.0');
 
-    // The same posted state, naming the modal and then naming the page form
-    // (since 2026-09-24 a page form's re-evaluation names its form, ADR-0048
-    // amendment). Only the second is the page form's own, so only it reveals the
-    // field; a payload naming the modal AND the form still belongs to the modal.
+    // The same posted state, naming the modal and then naming the page form. Only the second is
+    // the page form's own, so only it reveals the field; a payload naming the modal and the form
+    // still belongs to the modal.
     expect(amsFieldNames($post(['state' => ['plan' => 'annual'], 'updated' => 'plan', 'action' => 'estimate'])))->toBe(['plan'])
         ->and(amsFieldNames($post(['state' => ['plan' => 'annual'], 'updated' => 'plan', 'action' => 'estimate', Page::REACTIVE_FORM_KEY => '/ams/submit'])))->toBe(['plan'])
         ->and(amsFieldNames($post(['state' => ['plan' => 'annual'], 'updated' => 'plan', Page::REACTIVE_FORM_KEY => '/ams/submit'])))->toBe(['plan', 'purchase_order']);
@@ -240,12 +239,10 @@ class AmsCountedPage extends Page
     }
 }
 
-// Found by the refuter, as two findings with one cause: the request named an
-// action but not WHERE it sat, so every region factory ran on every modal
-// keystroke (deferred ones included) and a key shared between the content and a
-// region rendered fine and failed only when the reader typed. The request now
-// names its scope, and a key need only be unique within one, as a deferred
-// node's is (ADR-0099).
+// The request names the action and where it sits, so only that scope is built: otherwise every
+// region factory would run on every modal keystroke (deferred ones included), and a key shared
+// between the content and a region would render fine and fail only when the reader typed. A key
+// need only be unique within its scope.
 it('builds only the scope the request names, and answers each scope\'s own action', function (): void {
     Page::route('ams-counted', AmsCountedPage::class);
     AmsCountedPage::$built = [];
@@ -298,9 +295,9 @@ it('refuses a reactive modal action with no key, two sharing one, and one inside
     'inside a form' => [fn (): array => [Form::make('/x')->schema([amsEstimateAction()])], 'inside a form'],
 ]);
 
-// Found by the refuter: the modal's pass pushed its context onto an action
-// nested in its schema, so that action's own live() field passed the refusal and
-// shipped as a flag nothing answered. An action is the boundary of the scope.
+// An action is the boundary of the scope: the modal's pass must not push its context onto an
+// action nested in its schema, or that action's own live() field would pass the refusal and ship
+// as a flag nothing answers.
 it('keeps refusing a live field in an action nested inside a wired modal\'s schema', function (): void {
     $outer = fn (): array => [Action::make('Outer')->key('outer')->action('/x/o')->schema([
         Select::make('m')->options(['a' => 'A', 'b' => 'B'])->live(),
@@ -363,10 +360,9 @@ it('refuses extraProps that declare the reserved action scope prop', function ()
     expect(fn () => invokePage($page, inertiaRequest()))->toThrow(RuntimeException::class, Page::ACTION_SCOPE_PROP);
 });
 
-// Found by the refuter: the resource routes gave only create and edit a
-// re-evaluation twin, so a reactive row action on a resource's list, or a
-// reactive header action on its view page, was wired to an endpoint nothing
-// answered and the page itself refused to render.
+// The resource routes give every page a re-evaluation twin, so a reactive row action on a
+// resource's list, or a reactive header action on its view page, is wired to an endpoint that
+// answers.
 class AmsWidget extends Model
 {
     protected $table = 'ams_widgets';

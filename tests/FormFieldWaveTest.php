@@ -8,8 +8,6 @@ use Oriel\Oriel\Schema\Components\Fields\KeyValue;
 use Oriel\Oriel\Schema\Components\Fields\Radio;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 
-// DatePicker (ADR-0027 D4)
-
 it('builds a native date picker, omitting the native flag at its default', function () {
     expect(DatePicker::make('birthday')->label('Birthday')->toNode())->toBe([
         'type' => 'date-picker',
@@ -53,8 +51,6 @@ it('opts the calendar caption into month and year dropdowns, omitted until chose
 it('rejects an unknown caption layout', function () {
     DatePicker::make('birthday')->captionLayout('decade');
 })->throws(InvalidArgumentException::class);
-
-// Radio (ADR-0027 D5)
 
 it('builds a radio from an associative options map through the shared normaliser', function () {
     expect(Radio::make('plan')->options(['free' => 'Free', 'pro' => 'Pro'])->toNode()['props'])
@@ -100,8 +96,6 @@ it('builds the boolean radio sugar with localized labels and the integer 1/0 pai
         ]);
 });
 
-// CheckboxList (ADR-0027 D6)
-
 it('builds a checkbox list with columns, omitting a single column', function () {
     expect(CheckboxList::make('interests')->options(['a' => 'A', 'b' => 'B'])->columns(2)->toNode()['props'])
         ->toBe([
@@ -122,8 +116,6 @@ it('omits an empty checkbox-list default and emits a non-empty one as an array',
         ->and(CheckboxList::make('interests')->options(['a' => 'A'])->default(['a'])->toNode()['props']['default'])
         ->toBe(['a']);
 });
-
-// TagsInput (ADR-0027 D7)
 
 it('builds a tags input with the remove aria in the translations bag', function () {
     expect(TagsInput::make('skills')->toNode())->toBe([
@@ -164,8 +156,6 @@ it('omits an empty tags default and emits a non-empty one as an array', function
         ->and(TagsInput::make('skills')->default([])->toNode()['props'])
         ->toBe(['name' => 'skills', 'translations' => ['remove' => 'Remove :label']]);
 });
-
-// KeyValue (ADR-0027 D8)
 
 it('builds a key-value with translated labels and row arias always present', function () {
     expect(KeyValue::make('metadata')->toNode())->toBe([

@@ -10,8 +10,8 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\RecordActionsPosition;
 
 /**
- * ADR-0071's table-level row chrome: striping, the append form of the column
- * and row-action setters, and the build-time modifier v5 hangs off the latter.
+ * The table-level row chrome: striping, the append form of the column and row-action setters, and
+ * the build-time modifier v5 hangs off the latter.
  */
 function rowChromeTable(): Table
 {
@@ -181,11 +181,9 @@ it('accepts a url the modifier introduces that carries only {key}, the control f
 
 // ---- recordClasses() ----
 //
-// The union is the point. v5 accepts a literal string, a literal CONDITIONAL
-// class array, a Closure returning either, and null, and the array form is the
-// one the fifth election's falsifier turned on. Every form is exercised, and
-// each suppression ships beside the control that proves the same table can put
-// a class on a row at all.
+// The union is the point. v5 accepts a literal string, a literal conditional class array, a
+// Closure returning either, and null. Every form is exercised, and each suppression ships beside
+// the control that proves the same table can put a class on a row at all.
 
 function classedTable(): Table
 {
@@ -257,7 +255,7 @@ it('accepts an integer, since Laravel numbers a class list happily', function ()
     expect(classesOf(classedTable()->recordClasses(fn (): array => ['ok'])))->toBe(['ok', 'ok']);
 });
 
-// ---- recordActionsPosition() (ADR-0071's four cases, built by the amendment) ----
+// ---- recordActionsPosition() ----
 
 function positionedTable(): Table
 {

@@ -6,17 +6,15 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Envelope;
 
 /**
- * Runs the ```php examples in the user docs (docs/, excluding adr/) against the
- * real builders, so a docs change that drifts from the API fails the green bar
- * rather than shipping a broken snippet. This is the executable counterpart to
- * DocsGuardTest, which only checks that the classes a block names resolve.
+ * Runs the ```php examples in the user docs (docs/, excluding adr/) against the real builders, so
+ * a docs change that drifts from the API fails the green bar. The executable counterpart to
+ * DocsGuardTest, which only checks that named classes resolve.
  *
- * App-integration fragments (controllers, form requests, route registrations)
- * are illustrative and cannot run on their own, so they are skipped here and
- * left to DocsGuardTest. A `route(...)` call is neutralised to a literal path,
- * so the suite exercises the builder, not Laravel's router. A block opts into
- * fixture parity with an `<!-- oriel:parity <path> -->` marker on the line
- * before its fence, and is then asserted equal to that fixture.
+ * App-integration fragments (controllers, form requests, route registrations) cannot run alone, so
+ * they are skipped and left to DocsGuardTest. A `route(...)` call is neutralised to a literal
+ * path, so the suite exercises the builder, not Laravel's router. A block opts into fixture parity
+ * with an `<!-- oriel:parity <path> -->` marker on the line before its fence, and is then asserted
+ * equal to that fixture.
  */
 
 /**
@@ -29,30 +27,11 @@ use Oriel\Oriel\Schema\Envelope;
  */
 function snippetSkipTokens(): array
 {
-    // 'protected function' joined the list in the ADR-0039 session: a bare
-    // method fragment (a page's content() or regions() shown without its class)
-    // is an app-integration fragment exactly as a public one is, and the list
-    // had only ever seen the public form.
-    // 'protected static ' joined in the ADR-0052 session, on exactly the
-    // reasoning above: a bare PROPERTY fragment (a resource's
-    // $globalSearchResultsLimit shown without its class) is an app-integration
-    // fragment for the same reason a bare method is, and the list had only ever
-    // seen the method forms.
-    // 'Schema::' joined in the ADR-0055 V3 session, on exactly the reasoning
-    // above: a MIGRATION fragment (the sequence column a reorderable table needs)
-    // is an app-integration fragment in the same way a route registration is. It
-    // is also the first fragment that would have executed and thrown rather than
-    // simply not building anything, because a Blueprint closure resolves against
-    // the docs page's own imports rather than the harness's.
-    // 'private static ' joined in the ADR-0080 session, on exactly the
-    // reasoning above and closing a gap the list had carried since it was
-    // written: a bare method fragment is an app-integration fragment whatever
-    // its visibility, and the list held the public and protected forms while a
-    // private one parsed as a syntax error rather than as a skip.
-    // '::pluck(' joined in the ADR-0092 session, on exactly the reasoning
-    // '::query(' is there for: it is a LIVE ELOQUENT QUERY, and a morph-to
-    // select's per-type option list is the first docs example to reach for one
-    // directly rather than through a query builder chain.
+    // Each token is a construct no standalone builder chain contains: a namespace, a class, or a
+    // bare method or property fragment of any visibility (a page's content() shown without its
+    // class, a resource's $globalSearchResultsLimit); a route registration; a migration
+    // (`Schema::`, whose Blueprint closure would resolve against the page's own imports and
+    // throw); or a live Eloquent query (`::query(`, `::pluck(`).
     return ['namespace ', 'class ', 'public function', 'protected function', 'public static function', 'protected static ', 'private static ', 'Route::', 'Inertia::', 'Schema::', 'redirect(', '$request', '::query(', '::pluck('];
 }
 

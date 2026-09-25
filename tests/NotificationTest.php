@@ -55,12 +55,11 @@ it('assigns a stable id across repeated serialization', function () {
     expect($notification->toArray()['id'])->toBe($notification->toArray()['id']);
 });
 
-// ---- ADR-0035: the field breadth ----
+// ---- The field breadth ----
 
 it('rides the persistent sentinel in the duration field', function () {
-    // N1a: the verified v5 encoding. persistent() IS duration('persistent'), so
-    // one field answers how long a toast lives and the two setters cannot
-    // disagree.
+    // persistent() is duration('persistent') in v5, so one field answers how long a toast lives
+    // and the two setters cannot disagree.
     $payload = Notification::make()->title('Read me')->persistent()->toArray();
 
     expect($payload['duration'])->toBe(Notification::PERSISTENT)
@@ -91,12 +90,11 @@ it('takes a predictable id as the make() argument, as v5 does', function () {
     expect(Notification::make('greeting')->title('Hi')->toArray()['id'])->toBe('greeting');
 });
 
-// ---- ADR-0035: actions on a notification ----
+// ---- Actions on a notification ----
 
 it('embeds a real action node and defaults it to the link treatment', function () {
-    // N3a/N3c: the node is the same one a row action serializes, so confirmation
-    // and colour arrive for free; the toast supplies the variant default, which
-    // is where v5 stamps its own defaultView(LINK_VIEW).
+    // The node is the one a row action serializes, so confirmation and colour arrive for free; the
+    // toast supplies the variant default, where v5 stamps its own defaultView(LINK_VIEW).
     $payload = Notification::make()
         ->title('Post saved')
         ->actions([
@@ -150,8 +148,8 @@ it('refuses an action that would open a modal form', function () {
 })->throws(InvalidArgumentException::class, 'cannot open a modal form');
 
 it('leaves the variant off an action outside a notification', function () {
-    // The wire key exists only where an author was explicit or a toast supplied
-    // its default, so every action that has ever shipped is byte-identical.
+    // The wire key exists only where an author was explicit or a toast supplied its default, so a
+    // plain action keeps its wire shape.
     $plain = Action::make('Save')->action('/save')->toNode();
     $explicit = Action::make('Save')->action('/save')->button()->toNode();
 

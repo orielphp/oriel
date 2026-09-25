@@ -32,10 +32,9 @@ use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Support\FormState;
 
-// ADR-0104: v5's container relationship() on ADR-0067's app-called seam. The
-// container's fields are one record's, reached through a HasOne, a MorphOne or
-// a BelongsTo of the form's record; the form fills them from that record and
-// saves them back when the application (or a resource page) asks.
+// v5's container relationship() on the app-called save seam. The container's fields are one
+// record's, reached through a HasOne, a MorphOne or a BelongsTo of the form's record; the form
+// fills them from that record and saves them back when the application (or a resource page) asks.
 
 class CrMember extends Model
 {
@@ -260,8 +259,8 @@ it('deletes a HasOne record when its condition turns false, and only dissociates
 
     $form->saveRelationships($member, ['team' => ['name' => ''], 'profile' => ['bio' => '']]);
 
-    // The maintainer's verdict ("Dissociate BelongsTo (Recommended)"): the
-    // member leaves the team, the team and its other member stay.
+    // Clearing a BelongsTo dissociates: the member leaves the team, and the team and its other
+    // member stay.
     expect($member->fresh()->cr_team_id)->toBeNull()
         ->and($team->fresh())->not->toBeNull()
         ->and($colleague->fresh()->cr_team_id)->toBe($team->getKey())
@@ -441,7 +440,7 @@ it('creates a resource record and then its BelongsTo record, the parent carrying
     expect($member->team?->name)->toBe('Compilers');
 });
 
-// The adversarial review of ADR-0104, each finding reproduced red first.
+// Edge cases, each reproduced red first.
 
 it('lets a hidden container neither decide nor delete: the first VISIBLE one decides (v5 :83-85)', function (): void {
     Schema::table('cr_profiles', function (Blueprint $table): void {
@@ -529,9 +528,9 @@ it('refuses a relation named after one of the model\'s own methods before anythi
     expect($member->fresh())->not->toBeNull();
 });
 
-// v5 nests an author's dotted name under the container's state path whatever it
-// starts with; the first shape read a name starting with the relation as one it
-// had already prefixed, whenever schema() came after relationship().
+// v5 nests an author's dotted name under the container's state path whatever it starts with, so a
+// name starting with the relation must not read as already prefixed when schema() comes after
+// relationship().
 it('names an author-dotted field the same whichever of relationship() and schema() came last', function (): void {
     $schemaFirst = Section::make('Team')->schema([TextInput::make('team.x')])->relationship('team');
     $relationFirst = Section::make('Team')->relationship('team')->schema([TextInput::make('team.x')]);
@@ -599,9 +598,8 @@ class CrMembersRelationManager extends RelationManager
     }
 }
 
-// A relation manager's create and edit are v5's CreateAction and EditAction over
-// the manager's form(), and v5 saves that schema's relationships; the first
-// shape wrote them nowhere and prefilled none.
+// A relation manager's create and edit are v5's CreateAction and EditAction over the manager's
+// form(), and v5 saves that schema's relationships, so the manager's routes fill and save them.
 it('creates, prefills and updates a relation container through a relation manager\'s form()', function (): void {
     CrTeamResource::routes('cr-teams');
     CrMembersRelationManager::routes(CrTeamResource::class);
@@ -643,11 +641,9 @@ class CrNameOnlyMembersRelationManager extends RelationManager
     }
 }
 
-// ADR-0104 D7 left it saving nowhere: a relation manager's store and update save
-// the relation containers its form() declares, so a modal drawing one form()
-// never declared had its fields validated and written nowhere. Refused loudly at
-// build time, the records() precedent (ADR-0102), since the reader would
-// otherwise be told the save succeeded.
+// A relation manager's store and update save only the relation containers its form() declares, so
+// a modal drawing a container form() never declares would have its fields validated and written
+// nowhere. Refused at build time, since the reader would otherwise be told the save succeeded.
 it('refuses a modal posting to a relation manager a relation container its form() never declares', function (): void {
     CrTeamResource::routes('cr-teams');
     CrNameOnlyMembersRelationManager::routes(CrTeamResource::class);
@@ -695,9 +691,8 @@ it('refuses a relation container on a modal posting to one of the manager\'s oth
     expect(fn () => $modal->toNode())->toThrow(LogicException::class, 'This modal posts profile.bio to CrMembersRelationManager\'s associate route, which does not save it');
 });
 
-// The positive controls: the same container declared by form(), and the same
-// undeclared container posted to the application's own route, which saves it
-// through the app-called seam (D7), both draw.
+// The positive controls: the same container declared by form(), and the same undeclared container
+// posted to the application's own route, which saves it through the app-called seam, both draw.
 it('draws a modal whose relation fields its manager\'s form() declares, and one posting to the application\'s own route', function (): void {
     CrTeamResource::routes('cr-teams');
     CrMembersRelationManager::routes(CrTeamResource::class);
@@ -737,11 +732,9 @@ class CrOperationMembersRelationManager extends RelationManager
     }
 }
 
-// The ADR-0105 review's F3: the manager's form() was built for its containers
-// with no operation, so a container shown only on create was hidden when the
-// store route saved and written nowhere, while the store redirected as a
-// success. v5's CreateAction and EditAction build their schema for create and
-// edit, which is what the routes now do.
+// v5's CreateAction and EditAction build their schema for create and edit, so the routes build
+// form() under the operation they perform: a container shown only on create is saved by the store
+// route rather than hidden and written nowhere.
 it('saves a relation container its manager\'s form() shows only for the operation the route performs', function (): void {
     CrTeamResource::routes('cr-teams');
     CrOperationMembersRelationManager::routes(CrTeamResource::class);
@@ -788,9 +781,9 @@ class CrSharedSchemaMembersRelationManager extends RelationManager
     }
 }
 
-// The review's second pass, F2: a container form() hides on create is not saved
-// by the store route, and a modal with no operation still draws it, so the
-// refusal must judge form() under the route's operation or the save is silent.
+// A container form() hides on create is not saved by the store route, while a modal with no
+// operation still draws it, so the refusal judges form() under the route's operation or the save
+// would be silent.
 it('refuses a store modal drawing a container its manager\'s form() hides on create', function (): void {
     CrTeamResource::routes('cr-teams');
     CrSharedSchemaMembersRelationManager::routes(CrTeamResource::class);

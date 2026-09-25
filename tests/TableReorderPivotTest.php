@@ -13,23 +13,18 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
 /**
- * ADR-0094, closing the last residue of the reordering row: v5's BelongsToMany
- * branch, which reorders a column on the PIVOT rather than on the related model.
+ * v5's BelongsToMany branch, which reorders a column on the pivot rather than on the related
+ * model.
  *
- * Why it needed a branch at all rather than a parameter. Oriel's write is a
- * PERMUTE of the values the claimed rows already hold (ADR-0055 D4), so it
- * touches the sequence column in three places — the held-value read, the
- * null-normalising maximum, and the update — and on a pivot all three address a
- * different table from the one the base query selects from. v5's write is an
- * assign-1..N, so it has ONE place to fork; that asymmetry is the whole of why
- * this is three edits rather than one.
+ * Oriel's write is a permute of the values the claimed rows already hold, so it touches the
+ * sequence column in three places (the held-value read, the null-normalising maximum, and the
+ * update), and on a pivot all three address a different table from the one the base query selects
+ * from. v5's write is an assign-1..N, so it has one place to fork.
  *
- * v5's own branch re-verified at v5.8.4 (`168ecae`),
- * `tables/src/Concerns/CanReorderRecords.php:29-46`: it gates on
- * `$relationship instanceof BelongsToMany && in_array($orderColumn,
- * $relationship->getPivotColumns())` and forks the key column exactly as this
- * does — the pivot class key under duplicates, `getRelatedPivotKeyName()`
- * otherwise (`:33-35`).
+ * v5's own branch at v5.8.4 (`168ecae`), `tables/src/Concerns/CanReorderRecords.php:29-46`, gates
+ * on `$relationship instanceof BelongsToMany && in_array($orderColumn,
+ * $relationship->getPivotColumns())` and forks the key column exactly as this does: the pivot
+ * class key under duplicates, `getRelatedPivotKeyName()` otherwise (`:33-35`).
  */
 class RpProject extends Model
 {
@@ -83,10 +78,10 @@ beforeEach(function (): void {
         $table->string('name');
     });
 
-    // The related table carries a `position` of its OWN, deliberately. Without
-    // it the wrong-table write fails with a missing-column error, which reads
-    // like a schema problem; with it the write SUCCEEDS against the wrong rows,
-    // which is the defect this closes and the only shape that proves it.
+    // The related table carries a `position` of its own, deliberately. Without it a wrong-table
+    // write fails with a missing-column error, which reads like a schema problem; with it the
+    // write succeeds against the wrong rows, the only shape that proves the write addresses the
+    // pivot.
     Schema::create('rp_tags', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
@@ -153,8 +148,8 @@ it('permutes the PIVOT column and leaves the related table alone', function () {
 it('keys by the pivot\'s own id under the duplicates regime', function () {
     $table = pivotTable(RpDuplicateTagsRelationManager::class);
 
-    // Pivot ids here, not tag ids — and the two happen to coincide for rows 1-3,
-    // so the discriminating assertion is the one below it.
+    // Pivot ids here, not tag ids, and the two happen to coincide for rows 1-3, so the
+    // discriminating assertion is the one below it.
     $table->applyReorder(['2', '3', '1']);
 
     expect(pivotPositions())->toBe([1 => 30, 2 => 10, 3 => 20, 4 => 99]);
@@ -178,16 +173,15 @@ it('normalises a null pivot sequence from the pivot table\'s own maximum', funct
 
     pivotTable()->applyReorder(['2', '1', '3']);
 
-    // The maximum is taken over the PIVOT (30, plus Gemini's 99), never over the
-    // related table's 900s — which is what the wrong-table read would have found.
+    // The maximum is taken over the pivot (30, plus Gemini's 99), never over the related table's
+    // 900s, which is what a wrong-table read would find.
     $positions = pivotPositions();
 
-    // The null normalises to 31, which is one above 30 — the maximum over THIS
-    // PARENT's pivot rows. Not 902 (the related table's maximum, which the
-    // wrong-table read would have found) and not 100 (one above Gemini's 99,
-    // which an unscoped pivot query would have given), so the two numbers that
-    // could have been wrong are both excluded by the one this asserts.
-    // Claimed order is tag 2, tag 1, tag 3 over the sorted multiset [10, 30, 31].
+    // The null normalises to 31, one above 30, the maximum over this parent's pivot rows. Not 902
+    // (the related table's maximum, which a wrong-table read would find) and not 100 (one above
+    // Gemini's 99, which an unscoped pivot query would give), so the two numbers that could be
+    // wrong are both excluded by the one this asserts. Claimed order is tag 2, tag 1, tag 3 over
+    // the sorted multiset [10, 30, 31].
     expect($positions)->toBe([1 => 30, 2 => 10, 3 => 31, 4 => 99])
         ->and(tagPositions())->toBe([1 => 901, 2 => 902, 3 => 903]);
 });

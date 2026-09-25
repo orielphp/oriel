@@ -140,8 +140,7 @@ it('fails loudly when the scorecard disagrees with the domain sections', functio
     (new ParityParser)->parse($markdown);
 })->throws(ParityParseException::class, 'must agree');
 
-// The `rejected` status, added to the vocabulary on 2026-07-26 so the inventory
-// stops conflating "not built yet" with "decided against". The counts are what
+// The `rejected` status keeps "not built yet" apart from "decided against". The counts are what
 // the roadmap is elected from, so the split has to be countable, not prose.
 
 it('parses a rejected row and counts it separately from missing', function (): void {
@@ -179,8 +178,7 @@ it('parses a rejected row and counts it separately from missing', function (): v
 
     expect($statuses)->toBe(['missing', 'rejected']);
 
-    // And the rendered scorecard reports the two separately rather than summing
-    // them, which is the whole point of the vocabulary extension.
+    // And the rendered scorecard reports the two separately rather than summing them.
     $html = (new ParityDashboardRenderer)->render($doc, generatedAt: 'test', sourceSha: 'test');
 
     expect($html)->toContain('<td class="count count-missing">1</td>')
@@ -188,15 +186,11 @@ it('parses a rejected row and counts it separately from missing', function (): v
         ->and($html)->toContain('data-status="rejected"');
 });
 
-// The `settled` status, added to the vocabulary on 2026-09-17 by the twelfth
-// election's refusal slate. `rejected` split "not built yet" from "decided
-// against"; this splits the OTHER end, a row built out to its refused edge from
-// one still owing work. Before it existed, four rows had to spell that as
-// `partial` and so kept counting toward a 1.0 gap they were no longer part of.
+// The `settled` status splits the other end from `rejected`: a row built out to its refused edge,
+// apart from one still owing work, so it stops counting toward the 1.0 gap.
 //
-// The distinction the guard has to hold is that `settled` is NOT `full`: a v5
-// member really is absent, so it must not be countable as coverage, and it must
-// not wear the completion colour on the dashboard either.
+// The guard has to hold that `settled` is not `full`: a v5 member really is absent, so it must not
+// count as coverage, and it must not wear the completion colour on the dashboard either.
 
 it('parses a settled row and counts it as neither full nor partial', function (): void {
     $markdown = <<<'MD'
@@ -262,11 +256,10 @@ it('names the whole extended vocabulary when it fails on an unknown status', fun
         ->toThrow(ParityParseException::class, 'the vocabulary is [full, partial, missing, rejected, settled, oriel-only]');
 });
 
-// The achievability vocabulary carried the same conflation the row statuses
-// just shed (2026-07-26): a roadmap row whose real answer is "decided against"
-// had to borrow `partial` or `no`, which read as a gap waiting for bandwidth.
-// The roadmap is elected from these tables, so a decision has to be countable
-// there too, exactly as `rejected` is countable in the inventory.
+// The achievability vocabulary needs the same split: a roadmap row whose real answer is "decided
+// against" must not borrow `partial` or `no`, which read as a gap waiting for bandwidth. The
+// roadmap is elected from these tables, so a decision has to be countable there too, exactly as
+// `rejected` is countable in the inventory.
 
 it('parses a rejected achievability in both roadmap tables', function (): void {
     $markdown = <<<'MD'
@@ -311,8 +304,8 @@ it('parses a rejected achievability in both roadmap tables', function (): void {
 });
 
 it('names the whole extended achievability vocabulary when it fails on an unknown value', function (): void {
-    // The injected bad value is the guard's proof: extending the vocabulary
-    // consciously (rule 5) means the failure still names the legal set.
+    // The injected bad value is the guard's proof: extending the vocabulary consciously means the
+    // failure still names the legal set.
     $markdown = <<<'MD'
         # Title
 

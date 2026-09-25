@@ -26,10 +26,9 @@ use Oriel\Oriel\Schema\QueryBuilder\SelectConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
 
 /**
- * ADR-0054, the query builder's first slice. The boundary (D2) is the subject
- * of most of this file: a client's rule tree is a claim, and every refusal here
- * ships beside the positive control that proves the refusal is the boundary
- * rather than broken plumbing.
+ * The query builder. The boundary is the subject of most of this file: a client's rule tree is a
+ * claim, and every refusal here ships beside the positive control that proves the refusal is the
+ * boundary rather than broken plumbing.
  */
 class QbProject extends Model
 {
@@ -84,10 +83,9 @@ beforeEach(function () {
         ['name' => 'Cygnus api', 'status' => 'active', 'budget' => 5000, 'is_featured' => false, 'due_date' => null],
     ]);
 
-    // ADR-0054 slice 2. THREE / ONE / ZERO related rows, so has, doesn't-have
-    // and every count comparison return DIFFERENT sets. Staging where they
-    // agreed would pass just as happily on a compiler that had lost the
-    // difference between them, which is the same trap the OR staging avoids.
+    // Three, one and zero related rows, so has, doesn't-have and every count comparison return
+    // different sets. Staging where they agreed would pass on a compiler that had lost the
+    // difference between them, the same trap the OR staging avoids.
     Schema::create('qb_tasks', function (Blueprint $table): void {
         $table->id();
         $table->foreignId('project_id');
@@ -152,7 +150,7 @@ function qbFilterTable(array $filters): Table
 }
 
 // --------------------------------------------------------------------------
-// D2 — the boundary. Every refusal, each beside its positive control.
+// The boundary. Every refusal, each beside its positive control.
 // --------------------------------------------------------------------------
 
 describe('the compilation boundary refuses a tree whole', function (): void {
@@ -257,13 +255,9 @@ describe('the compilation boundary refuses a tree whole', function (): void {
     });
 
     /**
-     * REWRITTEN in ADR-0063. The expectation was `[]`, which was the SQLite
-     * symptom of the escape defect rather than the intended answer: this
-     * constraint escaped with `addcslashes` and emitted no `ESCAPE` clause, so
-     * the term matched nothing. No seeded project held a metacharacter, so `[]`
-     * was also what a correct compiler returned and the assertion could not tell
-     * the two apart. v5's own behaviour, which the old comment described
-     * correctly, is the third state: it passes `%` through and matches every row.
+     * A submitted `%` matches literally. v5 passes it through and matches every row; a constraint
+     * with no `ESCAPE` clause would match nothing on SQLite, which only a seeded metacharacter
+     * tells apart from a correct compiler.
      */
     it('matches a LIKE wildcard a submitted value carries literally, where v5 passes it through', function (): void {
         QbProject::insert([
@@ -302,7 +296,7 @@ describe('the compilation boundary refuses a tree whole', function (): void {
 });
 
 // --------------------------------------------------------------------------
-// D5 pin 1 — the compiled SQL, asserted whole.
+// The compiled SQL, asserted whole.
 // --------------------------------------------------------------------------
 
 describe('compilation', function (): void {
@@ -315,12 +309,10 @@ describe('compilation', function (): void {
             ]],
         ];
 
-        // Both levels of parentheses are load bearing: the outer one keeps the
-        // OR out of the surrounding AND-list, the inner ones keep each group's
-        // own conjunction bound. The ESCAPE clause on the LIKE is ADR-0063's and
-        // sits inside the same group the fluent comparison did, which is the
-        // property this assertion protects: a raw clause that had escaped its
-        // group would show up here as a moved parenthesis.
+        // Both levels of parentheses are load bearing: the outer one keeps the OR out of the
+        // surrounding AND-list, the inner ones keep each group's own conjunction bound. The ESCAPE
+        // clause on the LIKE sits inside the same group the fluent comparison would, and a raw
+        // clause that had escaped its group would show up here as a moved parenthesis.
         expect(qbSql($tree))->toBe(
             'select * from "qb_projects" where ('
             .'"qb_projects"."name" like ? escape \'!\' '
@@ -389,7 +381,7 @@ describe('compilation', function (): void {
 });
 
 // --------------------------------------------------------------------------
-// D3 — two authoring surfaces, one boundary.
+// Two authoring surfaces, one boundary.
 // --------------------------------------------------------------------------
 
 describe('the two authoring surfaces', function (): void {
@@ -556,10 +548,9 @@ describe('author errors fail at construction', function (): void {
 });
 
 // --------------------------------------------------------------------------
-// ADR-0054 amendment — DateConstraint's relative mode and time(), split into
-// isAfter/isAfterRelative/isAfterOffset and their isBefore twins so no
-// operator's settings list is conditional on another setting (the boundary's
-// "exactly" requirement, RuleTree::parseSettings()'s docblock).
+// DateConstraint's relative mode and time(), split into isAfter/isAfterRelative/isAfterOffset and
+// their isBefore twins so no operator's settings list is conditional on another setting (the
+// boundary's "exactly" requirement, RuleTree::parseSettings()'s docblock).
 // --------------------------------------------------------------------------
 
 /**
@@ -613,11 +604,8 @@ describe('the relative-date and offset operators', function (): void {
     });
 
     /*
-     * The space-separated string below is now the one DateConstraint::time()'s own
-     * DateTimePicker produces, but it was hand-authored here before that was true:
-     * until ADR-0066 the picker emitted `Y-m-d\TH:i:s` and this boundary refused
-     * it, so this test asserted the working half of a broken pair. What ties the
-     * two halves together is asserted in tests/StorageFormatTest.php, which reads
+     * The space-separated string below is the one DateConstraint::time()'s own DateTimePicker
+     * produces. What ties the two together is asserted in tests/StorageFormatTest.php, which reads
      * the format off the builder rather than restating it.
      */
     it('switches isAfter from whereDate to a plain where once time() is on', function (): void {
@@ -662,7 +650,7 @@ describe('the relative-date and offset operators', function (): void {
 });
 
 // --------------------------------------------------------------------------
-// ADR-0054 slice 2 — the relationship family, and the trust extension.
+// The relationship family, and the trust extension.
 // --------------------------------------------------------------------------
 
 /**
@@ -943,12 +931,10 @@ describe('number aggregates over a relationship', function (): void {
 
 describe('every serialized label is translated', function (): void {
     /*
-     * The guard that was missing. ADR-0054 slice 2 shipped its operators
-     * before their translations, so every relationship and aggregate label
-     * serialized as its own key — "relationship.has_min.label" rendered in the
-     * picker where "Has minimum" belonged. Nothing failed: a missing key is a
-     * string, an operator label is a string, and every structural assertion
-     * still passed. This asserts the PROPERTY that was actually broken.
+     * Every relationship and aggregate label must be translated. A missing key serializes as its
+     * own key, "relationship.has_min.label" where "Has minimum" belongs, and nothing else fails: a
+     * missing key is a string, an operator label is a string, and every structural assertion still
+     * passes. This asserts the property itself.
      */
     it('never serializes a translation key as a label, on any constraint family', function (): void {
         $constraints = [
@@ -985,14 +971,10 @@ describe('every serialized label is translated', function (): void {
 });
 
 /**
- * The chrome() static swap (ninth election verdict 9, 2026-09-08). Three of the
- * 32 static-context package-translation calls live in this subsystem: the two
- * in DateConstraint::tenseOptions() and the one in
- * Constraint::translatedOptions(), which the aggregate, preset and unit option
- * builders all delegate to. Each carried a comment naming the static context as
- * the reason it could not reach the seam. chrome() is static now, so the reason
- * is gone and these assert that they actually route through the loud-miss guard
- * rather than around it, which is the whole of what the swap buys.
+ * Three static-context package-translation calls live in this subsystem: the two in
+ * DateConstraint::tenseOptions() and the one in Constraint::translatedOptions(), which the
+ * aggregate, preset and unit option builders all delegate to. chrome() is static, so these assert
+ * they route through the loud-miss guard rather than around it.
  */
 it('routes the static constraint option builders through the loud-miss guard', function () {
     $build = fn (): array => RuleBuilder::make('rules')
@@ -1007,12 +989,9 @@ it('routes the static constraint option builders through the loud-miss guard', f
         ->and($serialized)->toContain('Future')
         ->and($serialized)->not->toContain('oriel::query-builder');
 
-    // Remove ONLY the two keys tenseOptions() reads, leaving every other
-    // query-builder key loaded. Blanking the whole namespace would prove
-    // nothing here: RuleBuilder's own fourteen chrome() calls would throw
-    // first, so the assertion would pass with these three sites never
-    // swapped at all. That vacuous form was written, caught by its own
-    // mutation check, and replaced with this one.
+    // Remove only the two keys tenseOptions() reads, leaving every other query-builder key loaded.
+    // Blanking the whole namespace would prove nothing: RuleBuilder's own fourteen chrome() calls
+    // would throw first, so the assertion would pass with these three sites never routed at all.
     $group = require __DIR__.'/../resources/lang/en/query-builder.php';
     unset($group['date']['tenses']);
     app('translator')->setLoaded(['oriel' => ['query-builder' => ['en' => $group]]]);
@@ -1021,9 +1000,8 @@ it('routes the static constraint option builders through the loud-miss guard', f
 });
 
 /*
- * ADR-0097 D2: the chip text moved back to the server when the server began
- * writing every chip. One chip per TOP-LEVEL rule, each removing that rule by
- * index, with no filter-label prefix (v5's `getRuleSummaries()`).
+ * The server writes every chip, so the chip text is the server's. One chip per top-level rule,
+ * each removing that rule by index, with no filter-label prefix (v5's `getRuleSummaries()`).
  */
 describe('the query builder writes its own chips (ADR-0097)', function (): void {
     function qbIndicators(array $rules): ?array

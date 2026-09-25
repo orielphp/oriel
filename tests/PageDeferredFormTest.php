@@ -22,10 +22,9 @@ use Oriel\Oriel\Schema\Components\Wizard;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
 use Oriel\Oriel\Schema\Support\FormState;
 
-// ADR-0103: a layout container deferred inside a page form. The page withholds
-// it exactly as it withholds one outside a form (ADR-0099); what is new is that
-// the form's own walks and its reactive pass must agree about fields the reader
-// has not been sent yet.
+// A layout container deferred inside a page form. The page withholds it exactly as it withholds
+// one outside a form; what the form adds is that its own walks and its reactive pass must agree
+// about fields the reader has not been sent yet.
 
 /**
  * The status select is live, the review note reads a WITHHELD field, and the
@@ -206,9 +205,8 @@ it('refuses a container deferring inside a repeater item, a builder block or a w
     ],
 ]);
 
-// ADR-0099 review finding 7, kept for the narrower refusal: a form inside a
-// withheld container first serializes on the follow-up, so the page refuses on
-// the full response rather than as a 500 later.
+// A form inside a withheld container first serializes on the follow-up, so the page refuses an
+// item deferral on the full response rather than as a 500 later.
 it('refuses an item deferral on the full response even when the form sits inside a withheld container', function (): void {
     $page = new class extends Page
     {
@@ -228,7 +226,7 @@ it('refuses an item deferral on the full response even when the form sits inside
 });
 
 // ---------------------------------------------------------------------------
-// The adversarial review's findings (ADR-0103), each red before its fix
+// Row seeds, dotted seeds, writes into a withheld section, and the refusals
 // ---------------------------------------------------------------------------
 
 /**
@@ -249,9 +247,8 @@ function dfmLinesForm(): Form
     ])->fill(['items' => [['kind' => 'hours', 'rate' => '']]]);
 }
 
-// Review F1 (blocker): the seed of a repeater's rows was added BESIDE the
-// posted rows, and a flat seed path is read before a nested posted one, so
-// every row condition answered from the seed, in validation too.
+// A flat seed path is read before a nested posted one, so a repeater's seeded rows must not sit
+// beside the posted rows, or every row condition answers from the seed, in validation too.
 it('lets posted repeater rows decide their own conditions, in validation as in a re-evaluation', function (): void {
     $bypass = Request::create('/invoices/1', 'POST', ['items' => [['kind' => 'hours', 'rate' => '']]]);
     $falseError = Request::create('/invoices/1', 'POST', ['items' => [['kind' => 'fixed']]]);
@@ -269,8 +266,7 @@ it('lets posted repeater rows decide their own conditions, in validation as in a
         ->and(Validator::make($falseError->all(), dfmLinesForm()->getValidationRules($falseError))->errors()->keys())->toBe([]);
 });
 
-// Review F9: a dotted field name inside a deferred section was never matched,
-// so its seed never stood in.
+// A dotted field name inside a deferred section must be matched, or its seed never stands in.
 it('stands a dotted field\'s seed in when a re-evaluation does not carry it', function (): void {
     $form = Form::make('/x')->reactive('/x/_oriel/reactive')->schema([
         Select::make('status')->options(['a' => 'A', 'b' => 'B'])->default('a')->live(),
@@ -300,9 +296,9 @@ class DeferredFormSetPage extends Page
     }
 }
 
-// Review F4: a $set into a field whose section had not arrived named the path
-// in reactiveWrites while the section stayed withheld, so the written value was
-// sent nowhere and the section later arrived at its default.
+// A $set into a field whose section has not arrived names the path in reactiveWrites. The section
+// must then be sent with the written value, or the value goes nowhere and the section later
+// arrives at its default.
 it('sends a withheld section whose field a $set wrote, carrying the written value', function (): void {
     Page::route('deferred-form-set', DeferredFormSetPage::class);
 
@@ -341,9 +337,8 @@ it('keeps a section withheld when the $set wrote nowhere inside it', function ()
         ->and($form['children'][2]['props']['withheld'])->toBe('visible');
 });
 
-// Review F5: an option form rides its select's slots, the page pass reached
-// it, and a deferred container there was withheld inside a modal that is
-// mounted outside the page, where nothing could ask for it.
+// An option form rides its select's slots and the page pass reaches it, so a deferred container
+// there would be withheld inside a modal mounted outside the page, where nothing could ask for it.
 it('refuses a container deferring inside a select\'s option form', function (): void {
     $form = Form::make('/x')->schema([
         Select::make('team_id')->options(['1' => 'Platform'])
@@ -354,9 +349,9 @@ it('refuses a container deferring inside a select\'s option form', function (): 
     expect(fn () => $form->toNode())->toThrow(LogicException::class, 'A Section inside an option form calls deferLoading()');
 });
 
-// Review F10: the page pass registered a container inside an action's modal
-// schema before the action refused it, so a keyless one reported its missing
-// key, and adding the key then produced the refusal.
+// The action's refusal must come first: if the page pass registered a container inside an action's
+// modal schema before the action refused it, a keyless one would report its missing key, and
+// adding the key would then produce the refusal.
 it('reports the modal refusal, not a missing key, for a keyless container in a modal inside a form', function (): void {
     $page = new class extends Page
     {

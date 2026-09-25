@@ -6,13 +6,12 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
 /**
- * ADR-0053 D2: the editOptionForm() surface on Select, and the guards that keep an
- * incoherent edit modal from serializing at all.
+ * The editOptionForm() surface on Select, and the guards that keep an incoherent edit modal from
+ * serializing at all.
  *
- * The two forms are symmetric on the wire (D2b, BREAKING): `create-option` and
- * `edit-option` slots, one chrome object each. The assertions below are written so
- * that a regression which put either form back into `children` fails here rather
- * than in the renderer.
+ * The two forms are symmetric on the wire: `create-option` and `edit-option` slots, one chrome
+ * object each. The assertions below are written so that a regression which put either form back
+ * into `children` fails here rather than in the renderer.
  */
 it('serializes the edit form into the edit-option slot and the chrome as one object', function () {
     $node = Select::make('team_id')
@@ -150,9 +149,9 @@ it('refuses a url that resolves to something other than a non-empty string', fun
 });
 
 it('refuses editOptionForm beside multiple(), which v5 has no surface for either', function () {
-    // D5: v5's getEditOptionAction() returns null under isMultiple() and its
-    // label-refresh listener is gated off, so the CAPABILITY matches; what differs
-    // is that v5 accepts the setter and silently renders nothing.
+    // v5's getEditOptionAction() returns null under isMultiple() and its label-refresh listener is
+    // gated off, so the capability matches; what differs is that v5 accepts the setter and
+    // silently renders nothing.
     expect(fn (): array => Select::make('team_ids')
         ->options(['1' => 'Platform'])
         ->multiple()

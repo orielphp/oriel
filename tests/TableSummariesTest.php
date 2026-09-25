@@ -19,8 +19,8 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * ADR-0034 summaries. A real model on in-memory sqlite, so the combined
- * aggregate select (S2a) executes against a genuine grammar rather than a mock.
+ * Summaries. A real model on in-memory sqlite, so the combined aggregate select executes against a
+ * genuine grammar rather than a mock.
  */
 class SummaryProject extends Model
 {
@@ -73,7 +73,7 @@ function summariesOf(Table $table, Request $request = new Request): array
     return $table->toNode()['props']['summaries'] ?? [];
 }
 
-// ---- the S1 invariant: the pin, and the mutation target ----
+// ---- the invariant: the pin, and the mutation target ----
 
 it('narrows every summary by the same search and filters the rows are narrowed by', function () {
     $unfiltered = summariesOf(summaryQueryTable());
@@ -261,8 +261,8 @@ it('averages an empty set to nothing rather than to zero', function () {
         ])
         ->records([['_key' => '1', 'name' => 'Dawn', 'budget' => null]]);
 
-    // A null average omits the key entirely (ADR-0002 minimisation), so the
-    // cell renders empty and the row carries no other column.
+    // A null average omits the key entirely, so the cell renders empty and the row carries no
+    // other column.
     expect(summariesOf($table))->toBe([]);
 });
 
@@ -307,7 +307,7 @@ it('keeps a custom summarizer out of the combined select', function () {
         ->and(Range::make()->aggregates())->toBe(['min(%s)', 'max(%s)']);
 });
 
-// ---- formatting (S3a) ----
+// ---- formatting ----
 
 it('formats a summary through the summarizer, not through the column', function () {
     $table = Table::make('projects')
@@ -361,7 +361,7 @@ it('collapses a range whose bounds are equal to the single value', function () {
     expect(summariesOf($table)[0]['values']['budget'])->toBe('12000');
 });
 
-// ---- wire shape and minimisation (S4a) ----
+// ---- wire shape and minimisation ----
 
 it('emits no summaries key at all when no column declares a summarizer', function () {
     $node = Table::make('projects')
@@ -412,7 +412,7 @@ it('emits a bare scalar for one unlabelled summarizer and a list otherwise', fun
         ->and(summariesOf($labelled)[0]['values']['budget'])->toBe([['label' => 'Sum', 'value' => '12,000']]);
 });
 
-// ---- the S4b construction guard ----
+// ---- the construction guard ----
 
 it('refuses a summarizer on the first declared column', function () {
     Table::make('projects')->columns([
@@ -427,9 +427,9 @@ it('names the offending column in the first-column refusal', function () {
 });
 
 it('leaves the first column free to render the heading, with a colspan the renderer resolves', function () {
-    // The wire carries no heading geometry: the values map is keyed by column,
-    // and which cells the heading spans is the renderer's call against the
-    // CURRENT visible order (ADR-0034 S4b), which the server cannot see.
+    // The wire carries no heading geometry: the values map is keyed by column, and which cells the
+    // heading spans is the renderer's call against the current visible order, which the server
+    // cannot see.
     $table = Table::make('projects')
         ->columns([
             TextColumn::make('name'),

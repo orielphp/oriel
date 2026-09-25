@@ -9,10 +9,9 @@ use Oriel\Oriel\Schema\CustomComponent;
 use Oriel\Oriel\Schema\Envelope;
 
 /**
- * The component hatch (ADR-0077 D3): an application's own node type, on both
- * authoring surfaces. The holder is for a one-off, the base is for a type that
- * earns typed setters, and both ride the ordinary {type, props, children,
- * slots} node because the wire carries data and nothing else.
+ * The component hatch: an application's own node type, on both authoring surfaces. The holder is
+ * for a one-off, the base for a type that earns typed setters, and both ride the ordinary {type,
+ * props, children, slots} node, because the wire carries data and nothing else.
  */
 enum HatchTone: string
 {

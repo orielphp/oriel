@@ -17,14 +17,12 @@ use Oriel\Oriel\Schema\QueryBuilder\RuleTree;
 use Oriel\Oriel\Testing\SchemaAssertions;
 
 /**
- * ADR-0066, the shared date and time STORAGE format. The subject is a value
- * contract rather than a tuner: the string a picker's state holds is the string
- * the submitted body carries, and so the string the application's `date_format`
- * rule must name.
+ * The shared date and time storage format. The subject is a value contract rather than a tuner:
+ * the string a picker's state holds is the string the submitted body carries, and so the string
+ * the application's `date_format` rule must name.
  *
- * The two breaking halves this record executed are pinned here as behaviour
- * rather than described: DateTimePicker's separator moved to v5's own, and
- * `seconds(false)` now shortens what is STORED rather than only what is shown.
+ * DateTimePicker's separator is v5's own, and `seconds(false)` shortens what is stored rather than
+ * only what is shown.
  */
 
 /** @return array<string, mixed> */
@@ -55,15 +53,14 @@ describe('the derived storage format is v5\'s own', function (): void {
     });
 
     it('shortens the STORED string when seconds are hidden, as v5 does', function (): void {
-        // The second breaking half. Oriel used to write :00 for a unit the reader
-        // could not set, so a seconds(false) field's date_format rule was wrong.
+        // seconds(false) stores no seconds, so the field's date_format rule names none.
         expect(DateTimePicker::make('a')->seconds(false)->storageFormat())->toBe('Y-m-d H:i')
             ->and(TimePicker::make('b')->seconds(false)->storageFormat())->toBe('H:i');
     });
 
     it('carries no format prop while the format is the derivation', function (): void {
-        // ADR-0002 canonical form: the renderer derives the same format off the
-        // seconds flag it already receives, so only a genuine choice travels.
+        // Canonical form: the renderer derives the same format off the seconds flag it already
+        // receives, so only a genuine choice travels.
         expect(storageProps(DateTimePicker::make('a')))->not->toHaveKey('format')
             ->and(storageProps(DateTimePicker::make('a')->seconds(false)))->not->toHaveKey('format')
             ->and(storageProps(TimePicker::make('b')))->not->toHaveKey('format')
@@ -86,9 +83,8 @@ describe('the separator is the free axis on a date-time field', function (): voi
     });
 
     it('refuses a format outside the bounded vocabulary, naming the set', function (): void {
-        // d/m/Y is the presentation format displayFormat() exists for; accepting
-        // it here would need a general PHP-token engine on the client in both
-        // directions (ADR-0066 D1).
+        // d/m/Y is the presentation format displayFormat() exists for; accepting it here would
+        // need a general PHP-token engine on the client in both directions.
         expect(fn (): mixed => DateTimePicker::make('a')->format('d/m/Y'))
             ->toThrow(InvalidArgumentException::class, 'Storage format must be one of');
     });
@@ -146,7 +142,7 @@ describe('fill formats into the declared contract', function (): void {
 
 describe('the date-only field has one legal storage shape', function (): void {
     it('carries no format() at all, unlike v5\'s inherited one', function (): void {
-        // ADR-0066's recorded divergence: a one-member vocabulary is not an API.
+        // A recorded divergence: a one-member vocabulary is not an API.
         expect(method_exists(DatePicker::class, 'format'))->toBeFalse();
     });
 
@@ -158,12 +154,11 @@ describe('the date-only field has one legal storage shape', function (): void {
 
 describe('the date_format rule the docs hand the FormRequest', function (): void {
     /*
-     * The docs' FormRequest snippets carry `class` and `public function`, so
-     * DocsSnippetsTest skips them and DocsGuardTest only checks `Oriel\` imports —
-     * neither would catch a rule string that does not match the field in front of
-     * it. This closes that gap mechanically: for each configuration, the rule is
-     * BUILT from the field's own declared format and run against the field's own
-     * output, so the documented pattern cannot drift from the builders.
+     * The docs' FormRequest snippets carry `class` and `public function`, so DocsSnippetsTest
+     * skips them and DocsGuardTest only checks `Oriel\` imports; neither would catch a rule string
+     * that does not match the field in front of it. For each configuration, the rule is built from
+     * the field's own declared format and run against the field's own output, so the documented
+     * pattern cannot drift from the builders.
      */
     $accepts = function (object $field, string $value): bool {
         $format = $field->storageFormat();
@@ -229,16 +224,9 @@ describe('the date_format rule the docs hand the FormRequest', function (): void
 
 describe('the query builder reads the format its own picker writes', function (): void {
     /*
-     * The defect ADR-0066 found and closed. DateConstraint::time() renders a
-     * DateTimePicker as its absolute setting's control, but RuleTree's DateTime
-     * boundary has always demanded `Y-m-d H:i:s`, while that picker used to emit
-     * `Y-m-d\TH:i:s`. So the boundary refused the very string the control in
-     * front of it produced, and DateConstraint::time() was broken end to end.
-     *
-     * The one test that covered the path hand-authored the space form, so it
-     * asserted the working half of a broken pair. These assert the JOIN instead:
-     * whatever the picker declares is what the boundary accepts, which is what
-     * stops the two halves drifting apart again.
+     * DateConstraint::time() renders a DateTimePicker as its absolute setting's control, and
+     * RuleTree's DateTime boundary demands `Y-m-d H:i:s`. These assert the join: whatever the
+     * picker declares is what the boundary accepts, which stops the two halves drifting apart.
      */
     it('renders a date-time picker whose declared format the boundary accepts', function (): void {
         $constraint = DateConstraint::make('due_date')->time();
@@ -247,13 +235,11 @@ describe('the query builder reads the format its own picker writes', function ()
         expect($isAfter)->not->toBeNull();
         expect($isAfter['settings'][0]['type'])->toBe('date-time-picker');
 
-        // The format is read off THE CONSTRAINT'S OWN CONTROL, reached through the
-        // same public path the serializer uses, rather than off a picker this test
-        // built for itself. That distinction is the whole test: a fresh
-        // DateTimePicker would report the default no matter what the constraint
-        // declares, so asserting against one is a tautology that a mutation to
-        // DateConstraint sails straight through. It did, when this was written that
-        // way, and the mutation check is what caught it.
+        // The format is read off the constraint's own control, reached through the same public
+        // path the serializer uses, rather than off a picker this test built for itself. A fresh
+        // DateTimePicker would report the default no matter what the constraint declares, so
+        // asserting against one is a tautology a mutation to DateConstraint sails straight
+        // through.
         $control = $constraint->operator('isAfter')?->setting('date')?->component($constraint);
 
         expect($control)->toBeInstanceOf(DateTimePicker::class);
@@ -278,22 +264,13 @@ describe('the query builder reads the format its own picker writes', function ()
 });
 
 /**
- * THE TEMPORAL CONTRACT AT DEPTH (the depth-coverage sweep, 2026-08-17).
+ * The temporal contract at depth. The storage format is the highest-stakes contract depth can
+ * break, because no other test pins a picker's storage string there.
  *
- * The sweep's charter listed eight field types exercised only at top level. Two
- * of the eight have since closed (Hidden and KeyValue, the latter by ADR-0063
- * D5) and six were still open, and rather than write eighteen cells the triage
- * grouped them by the CONTRACT depth can break. Compound state already has a
- * representative at depth (KeyValue), booleans have one via Checkbox in a wizard
- * step, options have two via Radio and Select. The temporal storage format had
- * NONE at any depth, and it is the highest-stakes of the four: ADR-0066 found a
- * live end-to-end defect in exactly this contract, surviving because no test
- * anywhere pinned a picker's storage string.
- *
- * What makes these non-tautological is which paths they traverse. An expanded
- * item and the wildcard template are two separate serialization paths through
- * ADR-0043's item expansion, so a format derived per instance could agree with
- * itself flat and still diverge between them. The test reads both.
+ * What makes these non-tautological is which paths they traverse. An expanded item and the
+ * wildcard template are two separate serialization paths through the item expansion, so a format
+ * derived per instance could agree with itself flat and still diverge between them. The test reads
+ * both.
  */
 describe('the storage format survives depth', function (): void {
     it('derives the same format inside a repeater item as it does flat', function (): void {
@@ -323,8 +300,8 @@ describe('the storage format survives depth', function (): void {
             'shifts.0.break_at' => '11:45',
         ]);
 
-        // seconds(false) shortened what is STORED, at depth, which is the half of
-        // ADR-0066's breaking change that a display-only reading would miss.
+        // seconds(false) shortens what is stored, at depth, which a display-only reading would
+        // miss.
         SchemaAssertions::assertSchemaComponentExists(
             $node,
             'shifts.0.break_at',
@@ -347,8 +324,8 @@ describe('the storage format survives depth', function (): void {
         // positional walk over `children` misses entirely.
         SchemaAssertions::assertSchemaComponentExists($node, 'shifts.*.starts_at');
 
-        // A row the reader adds starts empty rather than inheriting item 0's
-        // moment — the ADR-0063 shared-default landmine, in the temporal field.
+        // A row the reader adds starts empty rather than inheriting item 0's moment: the
+        // shared-default trap, in the temporal field.
         SchemaAssertions::assertSchemaComponentExists(
             $node,
             'shifts.*.starts_at',
@@ -362,8 +339,8 @@ describe('the storage format survives depth', function (): void {
     });
 
     it('derives the same format inside a wizard step', function (): void {
-        // The second nesting kind. A step is a concealing container (ADR-0032),
-        // so a field inside one travels a different path from a field beside it.
+        // The second nesting kind. A step is a concealing container, so a field inside one travels
+        // a different path from a field beside it.
         $picker = DatePicker::make('due_on');
 
         $wizard = Wizard::make()->steps([
@@ -378,8 +355,8 @@ describe('the storage format survives depth', function (): void {
         $node = $wizard->toNode();
 
         SchemaAssertions::assertSchemaStateSet($node, [
-            // A date-only value has exactly one legal shape (ADR-0066 refuses
-            // format() on DatePicker outright), and depth does not change it.
+            // A date-only value has exactly one legal shape (DatePicker refuses format()
+            // outright), and depth does not change it.
             'due_on' => '2026-06-01',
             'at' => '09:30:15',
         ]);

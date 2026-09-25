@@ -12,28 +12,21 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /**
- * ADR-0050 D1: `Table::selectedKeys()` resolves a request's selection envelope
- * in BOTH ADR-0022 modes, gated by existence, the search, the filters and the
- * ADR-0040 S2 selectability predicate.
+ * `Table::selectedKeys()` resolves a request's selection envelope in both modes, gated by
+ * existence, the search, the filters and the selectability predicate.
  *
- * The interesting half is explicit mode. Before this existed, every application
- * resolved the all-mode branch through `matchingKeys()` (so it got all four
- * gates) and the explicit branch by trusting the posted list (so it got none of
- * them beyond an `exists:` rule). These tests hold both branches to the same
- * standard, and the pairs below are deliberately written so an implementation
- * that trusted the claimed list would pass the all-mode test and fail its
- * explicit twin.
+ * The interesting half is explicit mode: a posted list must pass the same four gates as the
+ * all-mode branch, not just an `exists:` rule. The pairs below are written so an implementation
+ * that trusted the claimed list would pass the all-mode test and fail its explicit twin.
  *
  * Filament v5 resolves the same question in `getSelectedTableRecordsQuery()`:
  * `whereKey($selected)` or `whereKeyNot($deselected)` over the base table query
- * (`tables/src/Concerns/HasBulkActions.php:301-306`), then
- * `filterTableQuery($query)` — filters AND search, `Concerns/HasRecords.php:38-42`
- * — but only `if ($table->shouldDeselectAllRecordsWhenFiltered())`
- * (`HasBulkActions.php:323-325`, the flag defaulting to true at
- * `Table/Concerns/HasFilters.php:42`), plus the selectability filter after
- * hydration in both branches (`HasBulkActions.php:288-292`). All verified at
- * v5.7.5. So Oriel matches v5 here rather than diverging, including the
- * conditional: the last test below pins the flag's effect in both modes.
+ * (`tables/src/Concerns/HasBulkActions.php:301-306`), then `filterTableQuery($query)` (filters and
+ * search, `Concerns/HasRecords.php:38-42`) but only `if
+ * ($table->shouldDeselectAllRecordsWhenFiltered())` (`HasBulkActions.php:323-325`, the flag
+ * defaulting to true at `Table/Concerns/HasFilters.php:42`), plus the selectability filter after
+ * hydration in both branches (`HasBulkActions.php:288-292`). All verified at v5.7.5. Oriel matches
+ * v5 here, including the conditional: the last test below pins the flag's effect in both modes.
  */
 class SelectableProject extends Model
 {
@@ -84,10 +77,7 @@ function selectableTable(bool $withPredicate = false): Table
         : $table;
 }
 
-/**
- * The ADR-0050 prefill GET: the envelope rides the QUERY STRING beside the
- * table's own state, which is the whole of D1.
- */
+/** The prefill GET: the envelope rides the query string beside the table's own state. */
 function prefillGet(string $query): Request
 {
     return Request::create('/projects/archive/prefill?'.$query, 'GET');
@@ -171,13 +161,11 @@ it('resolves an empty explicit list to nothing rather than to everything', funct
     expect(selectableTable()->selectedKeys(prefillGet('mode=explicit')))->toBe([]);
 });
 
-// ADR-0050 D2: Oriel owns no merge. The contract is that the endpoint decides
-// and an OMITTED key falls through to the field default, which is what makes
-// "these records disagree" expressible at all. This asserts the resolution half
-// the contract rests on: the values the endpoint would read are the values of
-// exactly the selected records, so a common-value computation over them is
-// correct by construction. The client-side half (an omitted key rendering the
-// field default) is pinned in the renderer and browser layers.
+// Oriel owns no merge. The endpoint decides, and an omitted key falls through to the field
+// default, which is what makes "these records disagree" expressible at all. This asserts the
+// resolution half: the values the endpoint would read are the values of exactly the selected
+// records, so a common-value computation over them is correct by construction. The client-side
+// half (an omitted key rendering the field default) is pinned in the renderer and browser layers.
 it('resolves to exactly the records a differing-values prefill would read', function () {
     $keys = selectableTable()->selectedKeys(prefillGet('mode=all&deselected[]=1'));
 
@@ -237,10 +225,9 @@ it('resolves against a records() source through the same three gates', function 
 });
 
 // ---------------------------------------------------------------------------
-// ADR-0071's `maxSelectableRecords()` (built by that record's amendment). TWO
-// server-side enforcement sites, because `selectedKeys()` is not the only place
-// a selection resolves: the bulk-actions docs teach `filteredQuery()` plus
-// `chunkById()` as THE pattern for a large all-mode action.
+// `maxSelectableRecords()`. Two server-side enforcement sites, because `selectedKeys()` is not the
+// only place a selection resolves: the bulk-actions docs teach `filteredQuery()` plus
+// `chunkById()` as the pattern for a large all-mode action.
 // ---------------------------------------------------------------------------
 
 it('caps the resolved list, in all mode, where the whole matching set converges', function () {

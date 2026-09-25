@@ -42,16 +42,12 @@ function pollableTable(): Table
 }
 
 /**
- * ADR-0094, the live half of the table's async-and-live row. The capability is
- * a mount of the SAME shared concern rather than a table-shaped poll, which is
- * what the gap read's "node-agnostic" finding actually buys: no new prop key,
- * no new guard, no new renderer mechanism.
+ * The table's live half. The capability is a mount of the same shared concern rather than a
+ * table-shaped poll: no new prop key, no new guard, no new renderer mechanism.
  *
- * v5's is `Table::poll('10s')` (`tables/src/Table/Concerns/CanPollRecords.php:11`
- * at v5.8.4) and Oriel's is `pollingInterval()`, which is the spelling this
- * project already shipped on two other nodes; rule 1 puts the author-facing
- * name with Filament, and here Filament has two of its own (`poll()` on a Table,
- * `pollingInterval()` nowhere), so the shipped name wins over a second one.
+ * v5's is `Table::poll('10s')` (`tables/src/Table/Concerns/CanPollRecords.php:11` at v5.8.4).
+ * Oriel keeps `pollingInterval()`, the spelling two other nodes already carry, rather than adding
+ * a second name.
  */
 it('polls a table through the same concern the widgets carry', function () {
     app()->instance('request', Request::create('/rows'));

@@ -16,13 +16,12 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Repeater\TableColumn;
 
 /**
- * ADR-0067: the Repeater's relationship() and orderColumn().
+ * The Repeater's relationship() and orderColumn().
  *
- * EVERY TEST HERE TRAVERSES THE REAL JOIN, which is ADR-0066's lesson taken
- * literally: a test named after a relation that builds its own rows and asserts
- * against them is a tautology wearing the feature's name. So the rows are read
- * back out of the database through the relation itself, and every refusal ships
- * beside an assertion about what was NOT written.
+ * Every test here traverses the real join: a test named after a relation that builds its own rows
+ * and asserts against them is a tautology wearing the feature's name. So the rows are read back
+ * out of the database through the relation itself, and every refusal ships beside an assertion
+ * about what was not written.
  */
 class RrProject extends Model
 {
@@ -136,7 +135,7 @@ function rrRequest(array $items): Request
 }
 
 // ---------------------------------------------------------------------------
-// D1 — the wire identity
+// The wire identity
 // ---------------------------------------------------------------------------
 
 it('carries each existing row identity on the item node, beside the index', function (): void {
@@ -201,7 +200,7 @@ it('never binds the reserved key as one of the item fields', function (): void {
 });
 
 // ---------------------------------------------------------------------------
-// D3 — the membership boundary
+// The membership boundary
 // ---------------------------------------------------------------------------
 
 it('refuses WHOLE when a row claims another parent\'s child, and writes nothing', function (): void {
@@ -279,7 +278,7 @@ it('treats a missing key and an explicit null key alike, as a create', function 
 });
 
 // ---------------------------------------------------------------------------
-// D2a — the diff
+// The diff
 // ---------------------------------------------------------------------------
 
 it('updates the keyed, creates the keyless, and deletes the absent', function (): void {
@@ -322,7 +321,7 @@ it('deletes through the relation, so another parent\'s identical row survives', 
 });
 
 // ---------------------------------------------------------------------------
-// D2b — the order stamping
+// The order stamping
 // ---------------------------------------------------------------------------
 
 it('permutes the values the rows already hold rather than renumbering them', function (): void {
@@ -330,8 +329,8 @@ it('permutes the values the rows already hold rather than renumbering them', fun
 
     $repeater = rrRepeater();
 
-    // Reversed order. Posture seven hands the SAME multiset back out, so the
-    // tens stay tens; a 1..N renumber would collapse them.
+    // Reversed order. The same multiset is handed back out, so the tens stay tens; a 1..N renumber
+    // would collapse them.
     $repeater->saveRelationship($ours, $repeater->validateRelationship(rrRequest([
         [Repeater::RECORD_KEY => $c->id, 'title' => 'Gamma'],
         [Repeater::RECORD_KEY => $b->id, 'title' => 'Beta'],
@@ -365,10 +364,9 @@ it('writes no order at all when the set is unchanged', function (): void {
     expect($writes)->toBe(0)
         ->and($ours->tasks()->orderBy('position')->pluck('position')->all())->toBe([10, 20, 30]);
 
-    // THE POSITIVE CONTROL the suppression needs: the same listener, the same
-    // rows, one changed title. Zero updates above means "nothing needed
-    // writing", not "the write path is broken" — without this, a
-    // saveRelationship() that silently did nothing at all would pass.
+    // The positive control the suppression needs: the same listener, the same rows, one changed
+    // title. Zero updates above means "nothing needed writing", not "the write path is broken";
+    // without this, a saveRelationship() that silently did nothing at all would pass.
     $repeater->saveRelationship($ours, $repeater->validateRelationship(rrRequest([
         [Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha moved'],
         [Repeater::RECORD_KEY => $b->id, 'title' => 'Beta'],
@@ -411,7 +409,7 @@ it('leaves the order column alone when none was declared', function (): void {
 });
 
 // ---------------------------------------------------------------------------
-// D4b — the guards v5 lacks
+// The guards v5 lacks
 // ---------------------------------------------------------------------------
 
 it('refuses simple() beside relationship(), because a bare row cannot carry identity', function (): void {

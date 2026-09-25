@@ -26,10 +26,9 @@ use Oriel\Oriel\Schema\Enums\PaginationMode;
 use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
 
-// ADR-0099: deferring a table or a container without a region. The load-bearing
-// assertions are the request-level ones: a full response carries no rows and runs
-// none of the table's own query, and a partial fills exactly the keys the
-// renderer named in the loaded set.
+// Deferring a table or a container without a region. The load-bearing assertions are the
+// request-level ones: a full response carries no rows and runs none of the table's own query, and
+// a partial fills exactly the keys the renderer named in the loaded set.
 
 class DeferLoadingOrder extends Model
 {
@@ -150,8 +149,8 @@ it('withholds a deferred table on a full response and runs none of its query', f
         $body = deferLoadingInvoke($page, inertiaRequest('/', ['sort' => '-reference', 'search' => 'ORD']));
     });
 
-    // Rule 9's fingerprint FIRST, because it is the mutation seam ADR-0099 named
-    // in advance: with the withhold branch removed, this is what goes red.
+    // The fingerprint first, because it is the mutation seam: with the withhold branch removed,
+    // this is what goes red.
     expect(implode("\n", $sql))->not->toContain('defer_loading_orders');
 
     $props = $body['props']['envelope']['schema']['children'][0]['props'];
@@ -356,10 +355,9 @@ it('refuses a deferred container with no key', function (): void {
     expect(fn () => $page->envelope())->toThrow(LogicException::class, 'A deferred Section has no key.');
 });
 
-// ADR-0099 adversarial review, finding 7, re-read under ADR-0103: a form inside
-// a WITHHELD container first serializes on the follow-up. A layout deferring in
-// that form is legal now, and it waits for a follow-up of its own; the refusal
-// that finding kept early is the item and step one (PageDeferredFormTest).
+// A form inside a withheld container first serializes on the follow-up. A layout deferring in that
+// form is legal, and it waits for a follow-up of its own; the refusal for items and steps lives in
+// PageDeferredFormTest.
 it('withholds a deferred container inside a form that sits inside a withheld container, then fills it on its own follow-up', function (): void {
     $page = fn (): Page => deferLoadingPage(fn (): array => [
         Section::make('Outer')->key('outer')->deferLoading()->schema([
@@ -380,8 +378,8 @@ it('withholds a deferred container inside a form that sits inside a withheld con
         ->and($second['children'][0]['children'][1]['children'][0]['props']['name'])->toBe('name');
 });
 
-// Finding 8: a filter's schema is serialized by the filter, never seen by the
-// page pass, so a deferred container there did nothing and nothing refused it.
+// A filter's schema is serialized by the filter, never seen by the page pass, so a deferred
+// container there would do nothing.
 it('refuses a deferred container inside a filter schema', function (): void {
     $table = deferLoadingOrdersTable()->filters([
         Filter::make('range')->schema([
@@ -393,9 +391,8 @@ it('refuses a deferred container inside a filter schema', function (): void {
         ->toThrow(LogicException::class, 'A Grid inside a filter schema calls deferLoading()');
 });
 
-// Finding 9: a withheld container sends its named slots at once, so a deferred
-// table in a slot waits for nothing and is not the double request the nested
-// refusal exists for.
+// A withheld container sends its named slots at once, so a deferred table in a slot waits for
+// nothing and is not the double request the nested refusal exists for.
 it('accepts a deferred table in a withheld section\'s footer slot, which is sent at once', function (): void {
     $page = deferLoadingPage(fn (): array => [
         Section::make('Orders')->key('orders-section')->deferLoading()
@@ -439,8 +436,8 @@ it('refuses a deferred table fed by records()', function (): void {
 });
 
 it('refuses a deferred table inside a deferred region', function (): void {
-    // A load-deferred region is rescued (ADR-0070 D4a), so the refusal is
-    // reported and the region's own failure state shows rather than a dialog.
+    // A load-deferred region is rescued, so the refusal is reported and the region's own failure
+    // state shows rather than a dialog.
     Exceptions::fake();
 
     $page = deferLoadingPage(
@@ -462,8 +459,7 @@ it('refuses a deferred table inside a deferred container', function (): void {
     expect(fn () => $page->envelope())->toThrow(LogicException::class, 'inside the deferred "orders-section" container');
 });
 
-// ADR-0103 lifted this refusal for layouts in a page form, and v5's key rule
-// holds there as it does outside one.
+// A layout in a page form may defer, and v5's key rule holds there as it does outside one.
 it('accepts a deferred container inside a form, keyed as it must be anywhere', function (): void {
     $keyed = deferLoadingPage(fn (): array => [
         Form::make('/profile')->schema([
@@ -500,9 +496,8 @@ it('accepts a deferred table inside a form, which is not form state', function (
     expect($form['children'][1]['props']['withheld'])->toBe('load');
 });
 
-// ADR-0100 D4 with ADR-0099, by name: a cursor table that defers. The withheld
-// response carries no pagination, so the cursor is never on the wire there; the
-// follow-up is sent from the same URL and reads it back off the page key.
+// A cursor table that defers. The withheld response carries no pagination, so the cursor is never
+// on the wire there; the follow-up is sent from the same URL and reads it back off the page key.
 it('carries a cursor through a deferred table\'s follow-up', function (): void {
     DeferLoadingOrder::insert([['reference' => 'ORD-3'], ['reference' => 'ORD-4']]);
 

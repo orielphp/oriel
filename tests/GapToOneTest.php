@@ -5,35 +5,24 @@ declare(strict_types=1);
 use Oriel\Oriel\Dev\ParityParser;
 
 /**
- * Guards docs/gap-to-one.md against the rows it maps. The map is a PLAN over
- * the `missing` and `partial` rows of docs/filament-parity.md: every one of
- * them appears in it exactly once, carrying a bin and a tier, and it names no
- * row that is not one of them.
+ * Guards docs/gap-to-one.md against the rows it maps. The map is a plan over the `missing` and
+ * `partial` rows of docs/filament-parity.md: every one of them appears in it exactly once,
+ * carrying a bin and a tier, and it names no row that is not one of them.
  *
- * It asserts SET IDENTITY rather than counts, and that is the whole point of
- * the guard rather than a strictness preference. tests/ParitySummaryTest.php
- * checks counts, and on 2026-09-15 that turned out to be insufficient in a way
- * this map cannot afford: ADR-0080 moved `Soft-delete action family` and
- * `Soft-delete resource support` to `full` and correctly updated every count
- * line in parity-summary.md, while that page's PROSE went on naming both rows
- * as absent. The counts were right and the list was wrong, so a count guard saw
- * nothing. A map whose whole content is a list has to be guarded on the list.
+ * It asserts set identity rather than counts, because a count guard cannot see a list that names
+ * the wrong rows while every count stays right. A map whose whole content is a list has to be
+ * guarded on the list.
  *
- * A row's SIZE may be `—` (unsized) in exactly two places. On a TAIL row,
- * because the tiering says a triage size is honest where a fake-precise one is
- * not. And on a DECIDE row at any tier, because a DECIDE row's size IS what its
- * checkpoint decides — `Data source (query vs static records)` is the clean
- * case, where the two candidate answers differ by a whole tier and writing
- * either number down would be inventing the verdict. A BUILD or
- * REFUSE-CANDIDATE anchor carries a size or the suite goes red.
+ * A row may be unsized in exactly two places: on a TAIL row, where a triage size is honest and a
+ * fake-precise one is not, and on a DECIDE row at any tier, where the size is what the checkpoint
+ * decides. A BUILD or REFUSE-CANDIDATE anchor carries a size or the suite goes red.
  */
 /**
  * One mapped row: `| <feature> | <BIN> | <SIZE> | <TIER> | <rests on> |`.
  *
- * The feature cell is verbatim from the inventory, which is what makes set
- * identity checkable at all. Escaped pipes inside a feature name would break
- * this, and none of the 62 carries one (if one ever does, this pattern is where
- * it surfaces, as a row that fails to parse and then fails set identity).
+ * The feature cell is verbatim from the inventory, which is what makes set identity checkable. An
+ * escaped pipe inside a feature name would break this, and would surface as a row that fails to
+ * parse and then fails set identity.
  */
 const GAP_MAP_ROW_LINE = '/^\| (?<feature>[^|]+?) \| (?<bin>BUILD|REFUSE-CANDIDATE|DECIDE) \| (?<size>XS|S|S-M|M|M-L|L|—) \| (?<tier>ANCHOR|TAIL) \|/m';
 
@@ -183,60 +172,14 @@ it('states a gap total that agrees with the inventory', function (): void {
 });
 
 /**
- * THE MAP MUST BE A VALID DOCUMENT, and until 2026-09-16 it was not.
+ * The map must be a valid document. Its cells were once cut mid-sentence with a literal U+2026,
+ * and one cut split a multi-byte character, so the file was not valid UTF-8. The map is
+ * hand-maintained and the lost text was never committed, so it cannot be recovered.
  *
- * Both assertions below exist because the map's own generator truncated its
- * cells, and neither the guard above nor any reader noticed for a day. The
- * truncation is not a rendering artifact: it is in the committed bytes, applied
- * at a ~290-character budget, and 56 of the row table's cells plus seventeen
- * residue and refuse-candidate bullets end mid-sentence in a literal U+2026.
- *
- * That is this document family's own defect class pointed at itself. The map's
- * fifth column is titled "What the size rests on", and a cell reading "because
- * it wants its own decision about which surfaces…" states no ground at all
- * while looking exactly like one that does. The 2026-09-15 read recorded 25
- * surviving citation corrections "here rather than on the board" and told a
- * later session to "read this page for the list"; that session was 2026-09-16,
- * and the list had been cut off inside the cells that held it.
- *
- * Worse, the truncation split a MULTI-BYTE CHARACTER. Line 269 carried a
- * dangling `e2 80` immediately before a complete `e2 80 a6`, so the file was not
- * valid UTF-8 at all. Every existing guard read it through PHP's byte-oriented
- * string functions and `preg_match` without the `u` modifier, so none of them
- * could see it, and it took decoding the file as text to find.
- *
- * The ceiling RATCHETS DOWN as cells are rewritten, and 2026-09-17 was the first
- * session to lower it: 73 to 56, because the refusal slate had to write all ten
- * refuse-candidate grounds out in full before it could vote on them. ADR-0082
- * lowered it again the next day, 56 to 47, by a different route: it did not
- * rewrite those nine cells, it CLOSED the rows they belonged to, so they left
- * the map with their truncation. ADR-0094 lowered it a third time, 47 to 23, by
- * the third route: it re-derived five cluster-Q cells at source and wrote them
- * out in full, plus the one carried member's cell, which is what the ceiling was
- * always for. ADR-0095 lowered it once more, 23 to 22, by that same third route:
- * the searchable family's own residue bullet was rewritten at source as the
- * member shipped. ADR-0100 lowered it 22 to 16 the same way: the position-8
- * sitting rewrote five truncated DECIDE cells and one truncated residue bullet
- * whole as it recorded their verdicts. That is the ceiling
- * working as intended in all three ways -- the number can only fall. That is the
- * clearest evidence the ceiling was worth keeping as a number rather than a ban:
- * two of those ten grounds turned out to be FALSE, and neither could be seen
- * while the sentence stating it stopped at an ellipsis.
- *
- * AND THE INSTRUMENT IT GUARDS HAS NO GENERATOR, which ADR-0094 D0 establishes
- * with three searches and their controls. The docblock above says "the map's own
- * generator truncated its cells", and the truncation is real while the generator
- * is not: the map is hand-maintained, the text was cut by a session's own output
- * once in 2026-09-15, and the only repair available is the one this ceiling
- * describes. Three sessions have now opened this map on a truncated cell and
- * re-derived its ground from nothing.
- *
- * The first assertion is the one that would have caught that. The second BOUNDS
- * the truncation rather than forbidding it, because forbidding it outright would
- * fail on 56 cells whose lost text cannot be recovered from anywhere: the full
- * strings were never committed. It records the count instead, so the damage is
- * visible and cannot quietly widen, and a session that rewrites a cell in full
- * lowers the number rather than leaving it.
+ * The first assertion catches an invalid document, which byte-oriented string functions and
+ * `preg_match` without the `u` modifier cannot see. The second bounds the truncation rather than
+ * forbidding it: it records the count so the damage cannot quietly widen, and rewriting a cell in
+ * full lowers the ceiling.
  */
 it('is a valid UTF-8 document', function (): void {
     $raw = file_get_contents(docsPath('gap-to-one.md'));
@@ -251,7 +194,7 @@ it('is a valid UTF-8 document', function (): void {
 it('does not truncate more of itself than it already has', function (): void {
     $raw = file_get_contents(docsPath('gap-to-one.md'));
 
-    // Every line the generator cut short ends in the ellipsis it cut with.
+    // Every truncated line ends in the ellipsis it was cut with.
     $truncated = preg_match_all('/…\s*\|?\s*$/mu', $raw);
 
     expect($truncated)->toBeLessThanOrEqual(

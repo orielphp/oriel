@@ -11,9 +11,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 
-/**
- * A concrete, searchable resource discovery must FIND (ADR-0052 D1).
- */
+/** A concrete, searchable resource discovery must find. */
 class DiscoveredGadgetResource extends Resource
 {
     protected static ?string $model = \GsGadget::class;

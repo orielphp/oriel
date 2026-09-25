@@ -9,13 +9,12 @@ use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Enums\Alignment;
 
 /**
- * ADR-0036 amendment 2026-07-29: a repeatable rendered as table ROWS under
- * column headings, which is v5's own answer to repeated label/value pairs and
- * the technique hiddenLabel() per child was standing in for.
+ * A repeatable rendered as table rows under column headings, which is v5's own answer to repeated
+ * label/value pairs.
  *
- * Verified against v5.7.3 rather than inherited: `table()` takes an explicit
- * array of TableColumn, `TableColumn::make()` requires its label with no
- * fallback to the entry beneath it, and cells pair with columns BY POSITION.
+ * Verified against v5.7.3: `table()` takes an explicit array of TableColumn, `TableColumn::make()`
+ * requires its label with no fallback to the entry beneath it, and cells pair with columns by
+ * position.
  */
 
 /**

@@ -17,11 +17,9 @@ const ORIEL_PROTOCOL_SCHEMA_PATH = __DIR__.'/../protocol/oriel-protocol.schema.j
 const ORIEL_PROTOCOL_SCHEMA_ID = 'https://raw.githubusercontent.com/orielphp/oriel/main/protocol/oriel-protocol.schema.json';
 
 /**
- * The chrome every form node carries (ADR-0074), spelled once so the tests that
- * assert a form's WHOLE props array say what they are about rather than
- * repeating a sentence. It is unconditional for the reason the notice exists:
- * the form cannot know at serialization time whether the next response will
- * carry an error key no field answers for.
+ * The chrome every form node carries, spelled once so the tests that assert a form's whole props
+ * array say what they are about. It is unconditional because the form cannot know at serialization
+ * time whether the next response will carry an error key no field answers for.
  *
  * @return array{translations: array{orphanErrors: string}}
  */
@@ -128,10 +126,10 @@ function builtOutput(Component|Envelope $built): array
 }
 
 /**
- * ADR-0002 parity is structural equality of parsed JSON: object key order is
- * not significant, but array (children) order, value types, and the JSON
- * object-vs-array distinction are. Decoding to stdClass and sorting object
- * keys recursively makes the canonical re-encodings compare exactly that.
+ * Parity is structural equality of parsed JSON: object key order is not significant, but array
+ * (children) order, value types, and the JSON object-vs-array distinction are. Decoding to
+ * stdClass and sorting object keys recursively makes the canonical re-encodings compare exactly
+ * that.
  */
 function canonicalize(mixed $value): mixed
 {
@@ -190,15 +188,14 @@ function inertiaRequest(string $uri = '/', array $query = []): Request
 }
 
 /**
- * A partial-reload request. The component header must match the component being
- * rendered or inertia-laravel treats the request as a full visit and ignores the
- * scoping entirely (PropsResolver sets isPartial by comparing the two), which is
- * exactly the mistake that would make a laziness assertion pass for free.
+ * A partial-reload request. The component header must match the component being rendered or
+ * inertia-laravel treats the request as a full visit and ignores the scoping entirely
+ * (PropsResolver sets isPartial by comparing the two), which would make a laziness assertion pass
+ * for free.
  *
- * Lives here rather than in PageRegionTest.php for the reason invokePage() does,
- * and it moved here when ADR-0070 made it a second file's helper too: Pest loads
- * test files independently, so a copy in each file is a redeclare under the
- * parallel runner and a single copy in one file is undefined in the other.
+ * Lives here for the reason invokePage() does: Pest loads test files independently, so a copy in
+ * each file is a redeclare under the parallel runner and a single copy in one file is undefined in
+ * the other.
  *
  * @param  list<string>  $only
  * @param  array<string, mixed>  $query

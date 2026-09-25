@@ -8,12 +8,9 @@ use Phiki\Grammar\Grammar;
 use Phiki\Theme\Theme;
 
 /**
- * ADR-0053 D1: CodeEntry, and the one design decision the bundle carried.
- *
- * The highlighting happens on the SERVER, which is where v5 does it and through the
- * same library, so these tests read the markup that reaches the wire. What they pin
- * is the shape and the properties that markup must have, never phiki's exact token
- * output, which belongs to phiki: the fixture is where the literal bytes live.
+ * CodeEntry. The highlighting happens on the server, where v5 does it and through the same
+ * library, so these tests read the markup that reaches the wire. They pin its shape and
+ * properties, never phiki's exact token output; the fixture holds the literal bytes.
  */
 function codeCell(CodeEntry $entry, mixed $state = 'echo 1;'): mixed
 {

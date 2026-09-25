@@ -20,10 +20,7 @@ use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Filters\TernaryFilter;
 
-/**
- * ADR-0051 D1/D4a: a filter carrying real schema, and the unified field-keyed
- * query-string dialect every filter now speaks.
- */
+/** A filter carrying real schema, and the field-keyed query-string dialect every filter speaks. */
 class SchemaFilterPost extends Model
 {
     protected $table = 'schema_filter_posts';
@@ -88,7 +85,7 @@ function schemaFilterTitles(Table $table, string $query): array
     return $table->filteredQuery($request)->orderBy('id')->pluck('title')->all();
 }
 
-// D1: the schema surface
+// The schema surface
 
 it('serializes a filter schema as ordinary schema nodes', function () {
     $node = schemaFilterTable([publishedRange()])->toNode();
@@ -124,7 +121,7 @@ it('refuses a schema entry that is not a schema component', function () {
         ->toThrow(InvalidArgumentException::class, 'is not one');
 });
 
-// D1: the field-keyed dialect
+// The field-keyed dialect
 
 it('applies a multi-field filter from the field-keyed query string', function () {
     $table = schemaFilterTable([publishedRange()]);
@@ -218,7 +215,7 @@ it('carries no value key when nothing in the schema state survived', function ()
     expect($node['props']['filters'][0])->not->toHaveKey('value');
 });
 
-// D4a: the field names the other types read, and the retired comma convention
+// The field names the other types read, and commas in option values
 
 it('reads each built-in type under its Filament field name', function () {
     $base = schemaFilterTable([Filter::make('recent')->query(fn (Builder $query): Builder => $query->where('id', '<', 3))]);
@@ -240,8 +237,7 @@ it('reads a multiple select from a bracketed values array, not a comma', functio
 it('accepts a comma inside an option value now that the convention is retired', function () {
     $table = schemaFilterTable([SelectFilter::make('title')->options(['Alpha' => 'Alpha', 'Beta' => 'Beta'])->multiple()]);
 
-    // The construction guard that rejected a comma in an option value is gone
-    // with the convention that reserved it (ADR-0051 D4a).
+    // No construction guard rejects a comma in an option value, since no convention reserves it.
     expect(fn () => schemaFilterTable([SelectFilter::make('title')->options(['a,b' => 'A and B'])->multiple()]))
         ->not->toThrow(InvalidArgumentException::class)
         ->and(schemaFilterTitles($table, 'filter[title][values][]=Beta'))->toBe(['Beta']);
@@ -261,48 +257,24 @@ it('drops a pre-ADR-0051 scalar parameter rather than guessing at its field', fu
         SelectFilter::make('title')->options(['Alpha' => 'Alpha', 'Beta' => 'Beta'])->default('Alpha'),
     ]);
 
-    // The old form is not an array, so the whitelist drops it and the filter
-    // falls back to its default. It does not apply "Beta".
+    // A scalar is not an array, so the whitelist drops it and the filter falls back to its
+    // default. It does not apply "Beta".
     expect(schemaFilterTitles($table, 'filter[title]=Beta'))->toBe(['Alpha']);
 });
 
 /**
- * A COMPOUND FIELD IN A FILTER SCHEMA (the depth-coverage sweep, 2026-08-17).
+ * A compound field in a filter schema. `parseSchemaState()` whitelists by the names the schema
+ * serialized and accepts only scalars or lists of scalars, which cannot describe a repeater's
+ * rows.
  *
- * The sweep's charter said a Repeater never appears in a filter schema. It does
- * not, and looking at why found a live defect rather than a coverage hole, so
- * these tests pin CURRENT behaviour and the finding is filed with the
- * measurements below rather than fixed here — the two candidate fixes are a
- * construction-time refusal (S) and making the Repeater a structured filter
- * participant (M), and both change what an author can write.
- *
- * The mechanism: `parseSchemaState()` whitelists by the names the schema
- * SERIALIZED, and accepts scalars or lists of scalars only. A repeater declares
- * `terms` (an array of objects, which the scalar whitelist cannot describe) and
- * `terms.0.word` for the one item the server expanded. So the compound value has
- * no representation that survives, and a row the reader ADDS carries an index the
- * server never emitted. ADR-0053 D4's shape, one domain over: it worked in the
- * first row and nowhere else.
- *
- * ADR-0054 D3 already built the seam a fix would use — `structuredSchemaFields()`,
- * where a component owning a shape the whitelist cannot describe parses its own
- * slice — which is why the M option is an extension rather than a widening.
- */
-/**
- * FIXED 2026-09-22 (ADR-0094), executing the fifth election's bundle-6 verdict
- * that the maintainer elected as BUILD over the recommended construction-time
- * refusal. The three cases below used to PIN the defect; they now pin the
- * repair, and the sentences they replace are kept in the ADR rather than here.
- *
- * Each compound field implements `ParsesFilterState`, the ADR-0054 D3 seam a
- * `RuleBuilder` already used, so the scalar whitelist is not widened: a
- * component owning a shape the whitelist cannot describe parses its own slice
- * and refuses what it does not accept.
+ * Each compound field implements `ParsesFilterState` instead, so the whitelist is not widened: a
+ * component owning a shape the whitelist cannot describe parses its own slice and refuses what it
+ * does not accept.
  */
 describe('a compound field in a filter schema', function (): void {
     it('constructs without complaint, which is the reason this is filed', function (): void {
-        // The positive control for the two drops below: nothing refuses this
-        // today, so an author gets a filter that looks built.
+        // The positive control for the drops below: a compound field is a legal filter schema, and
+        // nothing refuses it at construction.
         $filter = Filter::make('tags')
             ->schema([Repeater::make('terms')->schema([TextInput::make('word')])])
             ->query(fn (Builder $query): Builder => $query);
@@ -317,8 +289,8 @@ describe('a compound field in a filter schema', function (): void {
 
         $parse = new ReflectionMethod($filter, 'parseSchemaState');
 
-        // What the field's own wire contract submits (ADR-0027: an array of row
-        // objects) now resolves to itself, normalised.
+        // What the field's own wire contract submits (an array of row objects) resolves to itself,
+        // normalised.
         expect($parse->invoke($filter, ['terms' => [['word' => 'alpha'], ['word' => 'beta']]]))
             ->toBe(['terms' => [['word' => 'alpha'], ['word' => 'beta']]]);
     });
@@ -344,15 +316,13 @@ describe('a compound field in a filter schema', function (): void {
 
         $parse = new ReflectionMethod($filter, 'parseSchemaState');
 
-        // A list of scalars is what the OLD whitelist would have accepted here,
-        // which is exactly the shape that must now be refused rather than
-        // silently reshaped: a repeater's rows are objects.
+        // A list of scalars is what the scalar whitelist accepts, and here it must be refused
+        // rather than silently reshaped: a repeater's rows are objects.
         expect($parse->invoke($filter, ['terms' => ['alpha', 'beta']]))->toBeNull();
     });
 
-    // The defect was WIDER than the filing, and KeyValue is the member a guard
-    // keyed on Repeater and Builder would have missed: it owns no subtree state
-    // at all, so nothing about it looked compound.
+    // KeyValue is the member a guard keyed on Repeater and Builder would miss: it owns no subtree
+    // state, so nothing about it looks compound.
     it('keeps a key-value map keyed, where the scalar whitelist flattened it', function (): void {
         $filter = Filter::make('meta')
             ->schema([KeyValue::make('pairs')])

@@ -21,9 +21,8 @@ function entryNode(Entry $entry, mixed $record): array
     return $node['children'][0];
 }
 
-// ADR-0036 E3: IconEntry, ImageEntry, ColorEntry mirror the shipped column
-// display types via the ADR-0036 E1 extracted concerns. One test each for the
-// wire shape and its canonical minimisation.
+// IconEntry, ImageEntry and ColorEntry mirror the column display types through the shared
+// concerns. One test each for the wire shape and its canonical minimisation.
 
 it('emits an icon-entry node with the boolean cell and omits size until set', function () {
     $bare = entryNode(IconEntry::make('subscribed'), ['subscribed' => true]);
@@ -46,8 +45,8 @@ it('emits an image-entry node with a structured value and omits circular until s
 });
 
 it('defaults the image-entry alt to the derived label when there is no label', function () {
-    // The same ADR-0024 D5 fallback the column takes: the derived label, never
-    // the raw attribute name. Shared through HasImageDisplay.
+    // The same fallback the column takes: the derived label, never the raw attribute name. Shared
+    // through HasImageDisplay.
     $bare = entryNode(ImageEntry::make('avatar_url'), ['avatar_url' => '/a.png']);
 
     expect($bare['props']['value'])->toBe(['value' => '/a.png', 'alt' => 'Avatar url']);
@@ -64,8 +63,6 @@ it('emits a color-entry node with a structured swatch value and omits copy flags
         ->and($copyable['props'])->toMatchArray(['copyable' => true, 'copyMessage' => 'Copied']);
 });
 
-// ADR-0036 E3: KeyValueEntry mirrors the shipped field.
-
 it('emits a key-value-entry node as an ordered pair list and omits the label overrides until set', function () {
     $node = entryNode(KeyValueEntry::make('meta'), ['meta' => ['plan' => 'pro', 'seats' => 5]]);
 
@@ -77,8 +74,6 @@ it('emits a key-value-entry node as an ordered pair list and omits the label ove
             ['key' => 'seats', 'value' => '5'],
         ]);
 });
-
-// ADR-0036 E3: RepeatableEntry expands server side.
 
 it('emits a repeatable-entry node with expanded children and no raw value prop', function () {
     $record = ['comments' => [['body' => 'Hi'], ['body' => 'Bye']]];
@@ -96,9 +91,6 @@ it('emits a repeatable-entry node with expanded children and no raw value prop',
         ->and($node['children'][1]['children'][0]['props']['value'])->toBe('Bye');
 });
 
-// ADR-0024 D2, reused verbatim (ADR-0036 E5): a decorated entry structures its
-// value exactly like a decorated column, and a plain one stays scalar.
-
 it('gives a decorated TextEntry a structured value while a plain one stays scalar', function () {
     $plain = entryNode(TextEntry::make('role'), ['role' => 'Member']);
 
@@ -111,17 +103,13 @@ it('gives a decorated TextEntry a structured value while a plain one stays scala
         ->and($decorated['props']['value'])->toBe(['value' => 'Owner', 'color' => 'success']);
 });
 
-// ADR-0035 amendment DB2, extended to display (ResolvesDisplayState): a dotted
-// name walks the record rather than reading it as one flat attribute.
+// A dotted name walks the record rather than reading it as one flat attribute.
 
 it('resolves a dotted attribute path inside an entry', function () {
     $node = entryNode(TextEntry::make('owner.name'), ['owner' => ['name' => 'Ada']]);
 
     expect($node['props']['value'])->toBe('Ada');
 });
-
-// ADR-0017 D4: the state/record/entry injection triple a display closure
-// resolves through.
 
 it('injects state, record, and the entry itself into formatStateUsing', function () {
     $entry = TextEntry::make('name')->formatStateUsing(
@@ -131,10 +119,8 @@ it('injects state, record, and the entry itself into formatStateUsing', function
     expect(entryNode($entry, ['id' => 7, 'name' => 'Ada'])['props']['value'])->toBe('Ada-7-Name');
 });
 
-// The ADR-0036 E1 extraction's proof: a TextColumn and a TextEntry given the
-// SAME value and the SAME decorations must produce the SAME cell payload,
-// because both delegate to the identical shared trait rather than to two
-// copies of the same rule.
+// A TextColumn and a TextEntry given the same value and decorations must produce the same cell
+// payload, because both delegate to one shared trait rather than to two copies of the rule.
 
 it('produces the identical cell payload from a TextColumn and a TextEntry given the same decorations', function () {
     $decorate = fn (TextColumn|TextEntry $field): TextColumn|TextEntry => $field
@@ -149,10 +135,8 @@ it('produces the identical cell payload from a TextColumn and a TextEntry given 
         ->and($column->serializeCell('Owner'))->toBe(['value' => 'Owner', 'tooltip' => 'full: Owner', 'color' => 'success']);
 });
 
-// ADR-0036 E3: KeyValueEntry's ordered list shape, the reason the wire carries
-// a list rather than an object: insertion order survives, and it always
-// survives, since the renderer is never asked to assume anything about the
-// order object keys arrive in.
+// The wire carries a list rather than an object so insertion order always survives: the renderer
+// never assumes anything about the order object keys arrive in.
 
 it('preserves the pairs in insertion order and serializes a non-array state as an empty list', function () {
     $entry = KeyValueEntry::make('meta')->keyLabel('Field')->valueLabel('Value');
@@ -170,9 +154,8 @@ it('preserves the pairs in insertion order and serializes a non-array state as a
     expect(entryNode(KeyValueEntry::make('meta'), ['meta' => null])['props']['value'])->toBe([]);
 });
 
-// ADR-0036 E5: RepeatableEntry expands server side, one Stack per item, and
-// the declared template schema is CLONED so it survives a second
-// serialization unmutated: the output must be byte identical both times.
+// One Stack per item, and the template schema is cloned so it survives a second serialization
+// unmutated: the output must be byte identical both times.
 
 it('expands one child group per item and serializes identically the second time', function () {
     $entry = RepeatableEntry::make('comments')->schema([TextEntry::make('body')]);
@@ -196,9 +179,8 @@ it('emits no children at all for an empty collection', function () {
         ->and($node)->not->toHaveKey('children');
 });
 
-// ADR-0036 E2: the record-provision failure mode. An entry with no record in
-// scope throws and names itself, rather than resolving null and rendering a
-// detail page of blanks that reads as a data problem and is a wiring problem.
+// An entry with no record in scope throws and names itself, rather than resolving null and
+// rendering a detail page of blanks that reads as a data problem and is a wiring problem.
 it('throws, naming the entry, when it serializes with no record in scope', function () {
     expect(fn () => TextEntry::make('name')->toNode())
         ->toThrow(RuntimeException::class, 'The entry "name" has no record to resolve against');
@@ -223,10 +205,9 @@ it('resolves normally once a record is in scope', function () {
     expect($node['children'][0]['props']['value'])->toBe('Ada');
 });
 
-// A copyable swatch IS a button, so wrapping it in a link or another action
-// nests two interactive controls. ColorColumn has refused that since ADR-0034
-// C1b, and the rule is about the swatch's own click target, not about the row
-// anchor, so it applies to an entry identically.
+// A copyable swatch is a button, so wrapping it in a link or another action nests two interactive
+// controls. ColorColumn refuses that too, and the rule is about the swatch's own click target, not
+// the row anchor, so it applies to an entry identically.
 it('refuses a copyable colour entry that also links or acts', function () {
     expect(fn () => ColorEntry::make('colour')->copyable()->url('/x'))
         ->toThrow(InvalidArgumentException::class, 'already the')
@@ -238,14 +219,10 @@ it('still allows a colour entry that links without being copyable', function () 
     expect(ColorEntry::make('colour')->url('/x')->hasCellUrl())->toBeTrue();
 });
 
-// The RepeatableEntry pair, filed 2026-07-26 and closed here.
-//
-// hiddenLabel() is v5's own name for label suppression, re-verified against
-// current v5 source before porting: `hiddenLabel(bool|Closure $condition =
-// true)` on the SHARED Schemas HasLabel concern, and it hides the label
-// VISUALLY (`fi-sr-only`) rather than dropping it, so the accessible name
-// survives. Oriel keeps the label on the wire for exactly that reason and
-// carries the suppression as its own flag, canonically omitted until set.
+// hiddenLabel() is v5's name for label suppression, on the shared Schemas HasLabel concern. It
+// hides the label visually (`fi-sr-only`) rather than dropping it, so the accessible name
+// survives. Oriel keeps the label on the wire for that reason and carries the suppression as its
+// own flag, canonically omitted until set.
 it('carries hiddenLabel only once set, and keeps the label on the wire beside it', function () {
     $bare = entryNode(TextEntry::make('label'), ['label' => 'Draft the brief']);
     $hidden = entryNode(TextEntry::make('label')->hiddenLabel(), ['label' => 'Draft the brief']);
@@ -264,9 +241,8 @@ it('resolves a hiddenLabel closure at serialization like every other prop', func
 });
 
 it('suppresses a child entry label per item inside a repeatable', function () {
-    // The filed gap: a repeatable renders its item schema once per item,
-    // labels and all, so a two-field repeatable printed both labels on every
-    // row. The suppression rides the CLONED template, so it reaches each item.
+    // A repeatable renders its item schema once per item, labels and all. The suppression rides
+    // the cloned template, so it reaches each item.
     $node = entryNode(
         RepeatableEntry::make('items')->label('Steps')->schema([
             TextEntry::make('label')->hiddenLabel(),
@@ -286,9 +262,8 @@ it('suppresses a child entry label per item inside a repeatable', function () {
 });
 
 it('emits a repeatable placeholder for an empty collection, and drops it once there are items', function () {
-    // The placeholder was already emitted and simply never read by the
-    // renderer, so the PHP half only needs pinning: it survives on an empty
-    // collection, which is the one case the renderer now draws.
+    // The placeholder survives on an empty collection, which is the one case the renderer draws
+    // it.
     $empty = entryNode(
         RepeatableEntry::make('items')->placeholder('No steps yet')->schema([TextEntry::make('label')]),
         ['items' => []],

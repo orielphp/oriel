@@ -19,7 +19,7 @@ use Oriel\Oriel\Search\SearchRegistry;
 use Oriel\Oriel\Tests\Fixtures\SearchResources\DiscoveredGadgetResource;
 
 /**
- * ADR-0052: global search, the discovery registry, and the scoping boundary.
+ * Global search, the discovery registry, and the scoping boundary.
  *
  * Verified against Filament v5.7.5's
  * `packages/panels/src/Resources/Resource/Concerns/HasGlobalSearch.php` and
@@ -205,8 +205,7 @@ beforeEach(function () {
     GsGadgetResource::routes();
     OrielSearch::routes();
 
-    // Registered after boot, so the name lookup table needs rebuilding before
-    // route() sees them (the ADR-0029 test precedent).
+    // Registered after boot, so the name lookup table needs rebuilding before route() sees them.
     Route::getRoutes()->refreshNameLookups();
 
     config()->set('oriel.search.resources', [GsWidgetResource::class, GsGadgetResource::class]);
@@ -220,7 +219,7 @@ afterEach(function () {
     Schema::dropIfExists('gs_teams');
 });
 
-// --- The registry (D1) --------------------------------------------------
+// --- The registry -------------------------------------------------------
 
 it('reads an explicit list, which short circuits discovery', function () {
     expect(SearchRegistry::resources())->toBe([GsWidgetResource::class, GsGadgetResource::class]);
@@ -263,8 +262,8 @@ it('orders categories by getGlobalSearchSort then class name, not by registratio
 });
 
 it('discovers concrete resources from the configured path, skipping abstracts and non-resources', function () {
-    // The ELECTED posture (D1): discovery, with the explicit list as the escape
-    // hatch. Emptying the list is what hands control back to the scanner.
+    // Discovery is the default, with the explicit list as the escape hatch. Emptying the list
+    // hands control back to the scanner.
     config()->set('oriel.search.resources', []);
     config()->set('oriel.search.path', __DIR__.'/Fixtures/SearchResources');
     config()->set('oriel.search.namespace', 'Oriel\\Oriel\\Tests\\Fixtures\\SearchResources');
@@ -284,7 +283,7 @@ it('returns nothing rather than throwing when the configured path does not exist
     expect(SearchRegistry::resources())->toBe([]);
 });
 
-// --- The per-resource surface (D4) --------------------------------------
+// --- The per-resource surface -------------------------------------------
 
 it('matches on a plain attribute and on a dot relationship path', function () {
     expect(array_column(GsWidgetResource::getGlobalSearchResults('Nova'), 'title'))
@@ -296,11 +295,8 @@ it('matches on a plain attribute and on a dot relationship path', function () {
 });
 
 /**
- * ADR-0063. Global search was the fourth LIKE surface and the second unescaped
- * one; nothing in the bundle-9 filing named it, because the filing was written
- * from the three surfaces the select and the table between them own. Asserted at
- * the results surface for the reason recorded in SearchTailTest: the three states
- * differ only in what comes back.
+ * A LIKE metacharacter matches literally. Asserted at the results surface, as SearchTailTest
+ * explains, because the escaped and unescaped states differ only in what comes back.
  */
 it('matches a LIKE metacharacter literally, on the plain attribute and through the dot path', function () {
     GsTeam::insert([['id' => 3, 'name' => 'Pay_ments']]);
@@ -354,7 +350,7 @@ it('enforces the limit server side, and the request cannot raise it', function (
     expect($response->json('groups.0.results'))->toHaveCount(2);
 });
 
-// --- The scoping boundary (D3) -------------------------------------------
+// --- The scoping boundary -----------------------------------------------
 
 it('applies getGlobalSearchEloquentQuery, and the same record appears without the scope', function () {
     // The positive control FIRST, so the exclusion below is a scope doing work
@@ -374,7 +370,7 @@ it('drops a record it cannot route to rather than emitting a blank url', functio
         ->toBe(['Other Gadget']);
 });
 
-// --- The endpoint (D3) ----------------------------------------------------
+// --- The endpoint -------------------------------------------------------
 
 it('groups results per resource under the plural model label', function () {
     $response = $this->getJson(route(OrielSearch::ROUTE_NAME, ['search' => 'Nova']));

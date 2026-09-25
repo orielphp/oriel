@@ -12,22 +12,18 @@ use Oriel\Oriel\Schema\Support\LikeExpression;
 use Oriel\Oriel\Schema\Support\LikeTerm;
 
 /**
- * ADR-0063. The LIKE escape, asserted at the two levels the fix needs and no
- * others.
+ * The LIKE escape, asserted at the two levels the fix needs.
  *
- * The RESULTS surface lives beside each search feature it belongs to
- * (SearchTailTest for the table, SelectBreadthTest for the form select,
- * RelationManagerTest for the picker, GlobalSearchTest for the palette,
- * QueryBuilderTest for the constraint), because that is where a reader's term
- * enters. What lives HERE is the part none of those can see: that the one
- * template compiles correctly on all five drivers Oriel asserts SQL for, and
- * that a term is neutralised the same way whatever the engine.
+ * The results surface lives beside each search feature it belongs to (SearchTailTest for the
+ * table, SelectBreadthTest for the form select, RelationManagerTest for the picker,
+ * GlobalSearchTest for the palette, QueryBuilderTest for the constraint), because that is where a
+ * reader's term enters. What lives here is what none of those can see: that the one template
+ * compiles correctly on all five drivers Oriel asserts SQL for, and that a term is neutralised the
+ * same way whatever the engine.
  *
- * Only SQLite can be exercised live. The other four are asserted at the compiled
- * SQL, through the mechanism ADR-0045 established for exactly this question:
- * `DB::build()` produces a real Connection and Grammar from a config array
- * without ever opening a PDO handle, since Laravel realises the handle lazily and
- * nothing here executes a query.
+ * Only SQLite runs live. The other four are asserted at the compiled SQL: `DB::build()` produces a
+ * real Connection and Grammar from a config array without opening a PDO handle, since Laravel
+ * realises the handle lazily and nothing here executes a query.
  */
 class LeWidget extends Model
 {
@@ -72,8 +68,7 @@ afterEach(function () {
 });
 
 /**
- * The five drivers ADR-0045 asserts SQL for, each as a real grammar with no
- * connection behind it.
+ * The five drivers Oriel asserts SQL for, each as a real grammar with no connection behind it.
  *
  * @return array<string, Grammar>
  */
@@ -109,9 +104,8 @@ it('neutralises the three metacharacters it owns, and nothing else', function ()
         // The escape character is escaped too, or a term containing it would
         // emit a dangling escape.
         ->and(LikeTerm::escape('bang!', $query))->toBe('bang!!')
-        // A backslash is ordinary text under an explicit ESCAPE clause, so it
-        // passes through untouched. It did NOT under the old posture, which wrote
-        // a backslash as the escape and therefore had to escape it.
+        // A backslash is ordinary text under an explicit ESCAPE clause, so it passes through
+        // untouched.
         ->and(LikeTerm::escape('back\\slash', $query))->toBe('back\\slash')
         ->and(LikeTerm::escape('ordinary', $query))->toBe('ordinary');
 });
@@ -184,9 +178,8 @@ it('emits one template on every driver, byte-identical to the fluent form but fo
 });
 
 it('keeps each driver its own JSON arrow compilation, which a naive raw clause would lose', function () {
-    // The filing that raised this defect expected a raw clause to cost the
-    // dotted-path branch its arrow form. Reusing Grammar::wrap() is what keeps
-    // it, and this is the assertion that says so per driver.
+    // Reusing Grammar::wrap() is what keeps the dotted-path branch's arrow form, and this asserts
+    // it per driver.
     $arrows = [];
 
     foreach (likeGrammars() as $driver => $grammar) {

@@ -17,10 +17,9 @@ use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /*
- * ADR-0098: the group checkbox selects its WHOLE group across every page, as
- * v5's does by default, by carrying the group's selectable keys on its
- * descriptor. The claims are about which rows a group holds beyond the page,
- * so they run on a real sqlite model.
+ * The group checkbox selects its whole group across every page, as v5's does by default, by
+ * carrying the group's selectable keys on its descriptor. The claims are about which rows a group
+ * holds beyond the page, so they run on a real sqlite model.
  */
 class GroupSelectRow extends Model
 {
@@ -274,8 +273,7 @@ it('resolves a group\'s keys through the unchanged explicit envelope, held to th
 });
 
 it('carries a group\'s keys when the table\'s own query joins a table that has an id too', function () {
-    // Review finding 1 on a plain query() table: the row-key cursor used a bare
-    // `id`, which a join makes ambiguous.
+    // On a plain query() table a join makes a bare `id` in the row-key cursor ambiguous.
     $table = groupSelectTable()->query(
         GroupSelectRow::query()
             ->join('group_select_owners', 'group_select_owners.id', '=', 'group_select_rows.owner_id')

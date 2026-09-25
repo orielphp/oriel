@@ -8,14 +8,11 @@ use Oriel\Oriel\Results\CreatedOption;
 use Oriel\Oriel\Results\UpdatedOption;
 
 /**
- * ADR-0053 D2: the edited-option half of the field-scoped channel. Like its
- * created sibling it is not a schema node, so the wire contract is pinned by
- * explicit payload tests (the ADR-0035 N6 precedent) rather than by a fixture.
+ * The edited-option half of the field-scoped channel. Like its created sibling it is not a schema
+ * node, so the wire contract is pinned by explicit payload tests rather than by a fixture.
  *
- * The pins that matter here are the ones about the two message types being
- * SEPARATE: same token routing, same shape, different key, and neither visible
- * under the other's key. A single key with a mode was the alternative D2 weighed,
- * and these are the assertions that would have had to change.
+ * The pins that matter are the ones about the two message types being separate: same token
+ * routing, same shape, different key, and neither visible under the other's key.
  */
 it('flashes the pair against the token the client sent', function () {
     request()->merge([UpdatedOption::TOKEN_KEY => 'tok-abcdef12']);
@@ -73,10 +70,9 @@ it('is empty when nothing was edited, so the share carries no key weight', funct
 });
 
 it('rides its OWN key in the shared bag, never the created one', function () {
-    // The whole of D2's two-keys-not-a-mode decision, asserted in both
-    // directions: an edited pair appears under updatedOptions and NOT under
-    // createdOptions, so a field consuming the create key cannot mistake an edit
-    // for an append.
+    // Two keys, not a mode, asserted in both directions: an edited pair appears under
+    // updatedOptions and not under createdOptions, so a field consuming the create key cannot
+    // mistake an edit for an append.
     request()->merge([UpdatedOption::TOKEN_KEY => 'tok-abcdef12']);
     UpdatedOption::make(12, 'Renamed')->send();
 

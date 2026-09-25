@@ -10,14 +10,13 @@ use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 
 /**
- * ADR-0081. The shared field frame's server half: the ten extra-content
- * positions a field offers, the eight an entry offers, and the hint family.
+ * The shared field frame's server half: the ten extra-content positions a field offers, the eight
+ * an entry offers, and the hint family.
  *
- * What these assert is the WIRE, since the frame itself is renderer-side. The
- * two things a server test can hold that a renderer test cannot are the
- * MINIMISATION (a field declaring none of this emits none of it) and the
- * ASYMMETRY between a field's ten positions and an entry's eight, which is
- * v5's own and is the reason the positions are split across two traits.
+ * The frame itself is renderer-side, so these assert the wire. What a server test can hold that a
+ * renderer test cannot is the minimisation (a field declaring none of this emits none of it) and
+ * the asymmetry between a field's ten positions and an entry's eight, which is v5's own and why
+ * the positions are split across two traits.
  */
 
 // --- The positions ---------------------------------------------------------
@@ -85,20 +84,17 @@ it('offers an entry the same eight and NOT the two error-message positions', fun
 });
 
 it('emits no slots key at all for a field declaring no extra content', function () {
-    // ADR-0002 minimisation. This is the assertion that keeps ten new setters
-    // from costing every existing field a byte.
+    // The minimisation that keeps ten setters from costing every existing field a byte.
     expect(TextInput::make('vat')->label('VAT')->toNode())->not->toHaveKey('slots');
 });
 
 // --- The hint family -------------------------------------------------------
 
 it('carries the hint as props rather than as composed child nodes', function () {
-    // The deliberate divergence (ADR-0081): v5 setUpHint() pushes Text and Icon
-    // components into its own afterLabel() slot, so its hint IS the
-    // extra-content mechanism. Oriel has that mechanism but no Icon NODE, so
-    // the hint travels as props and the slot stays the general door. Asserted
-    // rather than commented, because the two channels are easy to conflate and
-    // a future session reading only v5 would "fix" this into a node list.
+    // A deliberate divergence: v5's setUpHint() pushes Text and Icon components into its own
+    // afterLabel() slot, so its hint is the extra-content mechanism. Oriel has that mechanism but
+    // no Icon node, so the hint travels as props and the slot stays the general door. Asserted,
+    // because the two channels are easy to conflate and reading only v5 would suggest a node list.
     $node = TextInput::make('vat')
         ->hint('Optional')
         ->hintIcon('circle-question-mark', 'We use this on invoices only.')

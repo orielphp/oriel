@@ -9,12 +9,11 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Support\Countries;
 
 /**
- * ADR-0076: the three leaf fields the consumer asks for and Filament v5's vocabulary
- * has no word for. Country is a configured `Select` and carries no node of its
- * own; Currency and Phone are nodes.
+ * The three leaf fields the consumer asks for and v5 has no word for. Country is a configured `Select`
+ * with no node of its own; Currency and Phone are nodes.
  */
 
-// Countries — the vocabulary both Country and Phone read from
+// Countries: the vocabulary both Country and Phone read from.
 
 it('ships exactly the assigned ISO 3166-1 alpha-2 set, not CLDR territories', function () {
     $codes = Countries::codes();
@@ -56,7 +55,7 @@ it('refuses an unknown code in except() too', function () {
     Countries::except(['ZZ']);
 })->throws(InvalidArgumentException::class, 'ZZ');
 
-// Dial codes — the second facet, keyed by the same vocabulary
+// Dial codes: the second facet, keyed by the same vocabulary.
 
 it('carries a dial code for every country that has one and none for the seven that do not', function () {
     $dialable = Countries::dialableCodes();
@@ -101,7 +100,7 @@ it('splits a stored E.164 string on the longest matching dial code', function ()
         ->and($nanp)->toHaveCount(25);
 });
 
-// Country — a factory over Select, so the wire type is `select`
+// Country: a factory over Select, so the wire type is `select`.
 
 it('builds a select over every country, carrying no node type of its own', function () {
     $node = Country::make('country')->label('Country')->toNode();
@@ -112,9 +111,8 @@ it('builds a select over every country, carrying no node type of its own', funct
 });
 
 it('sets the options and nothing else, so every Select lever still answers', function () {
-    // The factory deliberately does not pre-set searchable: propUnless() omits a
-    // default-valued prop rather than unsetting a stored one, so a pre-set lever
-    // could not be turned off again. This is the regression test for that.
+    // The factory does not pre-set searchable: propUnless() omits a default-valued prop rather
+    // than unsetting a stored one, so a pre-set lever could not be turned off again.
     expect(Country::make('country')->toNode()['props'])->toBe([
         'name' => 'country',
         'options' => Country::make('country')->toNode()['props']['options'],
@@ -148,7 +146,7 @@ it('hands the author the whole Select surface, since it IS a Select', function (
         ->and($node['props']['searchable'])->toBeTrue();
 });
 
-// Currency — a node, whose value is a decimal string in major units
+// Currency: a node, whose value is a decimal string in major units.
 
 it('builds a currency field, omitting the code at v5 money()\'s own USD default', function () {
     expect(Currency::make('amount')->label('Amount')->toNode())->toBe([
@@ -194,7 +192,7 @@ it('normalizes a numeric default to a decimal string and passes a string through
         ->and(Currency::make('a')->default('1234.50')->toNode()['props']['default'])->toBe('1234.50');
 });
 
-// Phone — a node, whose value is canonical E.164
+// Phone: a node, whose value is canonical E.164.
 
 it('builds a phone field carrying every dialable country', function () {
     $node = Phone::make('phone')->label('Phone')->toNode();
@@ -242,11 +240,9 @@ it('accepts a canonical default and the empty string', function () {
 });
 
 it('is tolerant on FILL where it is strict on default(), per ADR-0066', function () {
-    // The authored path refuses a non-E.164 literal at construction; the fill
-    // path takes whatever a record column or a failed submit's old input holds,
-    // and refusing THAT turns a 422 redirect into a 500. This is the regression
-    // test for exactly that: a validation test posting the reader-spaced form
-    // got an exception instead of an error bag until this asymmetry existed.
+    // The authored path refuses a non-E.164 literal at construction; the fill path takes whatever
+    // a record column or a failed submit's old input holds, because refusing that would turn a 422
+    // redirect into a 500.
     $form = Form::make('/save')
         ->schema([Phone::make('phone'), Currency::make('amount')])
         ->fill(['phone' => '+64 21 234 567', 'amount' => 1234.5]);

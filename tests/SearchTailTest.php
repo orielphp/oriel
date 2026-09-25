@@ -12,9 +12,8 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
 /**
- * ADR-0051, the search half. Verified against Filament v5.7.5's
- * `Columns/Concerns/CanBeSearchable`, `Concerns/CanSearchRecords`, and
- * `Table/Concerns/CanSearchRecords`.
+ * The table search. Verified against Filament v5.7.5's `Columns/Concerns/CanBeSearchable`,
+ * `Concerns/CanSearchRecords`, and `Table/Concerns/CanSearchRecords`.
  */
 class SwOwner extends Model
 {
@@ -130,11 +129,10 @@ it('refuses query() or isIndividual on a column declared not searchable', functi
 // --- Individual (per-column) search -------------------------------------
 
 it('narrows the query to one column\'s own individual search', function () {
-    // Re-staged across two CROSSING rows. Narrowing is only observable when the
-    // term lives in one row's name and a DIFFERENT row's email: on the base
-    // fixture every "Ada" row matches through either column ("ada@example.com",
-    // "contact@adamant.test"), so a per-column pass that leaked into its
-    // siblings returned the identical set and the outcome assertion passed.
+    // Staged across two crossing rows. Narrowing is only observable when the term lives in one
+    // row's name and a different row's email: on the base fixture every "Ada" row matches through
+    // either column ("ada@example.com", "contact@adamant.test"), so a per-column pass that leaked
+    // into its siblings would return the identical set.
     SwWidget::insert([
         ['id' => 4, 'owner_id' => 1, 'name' => 'Nova Adams', 'email' => 'n.adams@example.com', 'first_name' => 'Nova', 'last_name' => 'Adams', 'secret_code' => 'X4', 'meta' => null],
         ['id' => 5, 'owner_id' => 2, 'name' => 'Priya Kapoor', 'email' => 'nova@example.com', 'first_name' => 'Priya', 'last_name' => 'Kapoor', 'secret_code' => 'X5', 'meta' => null],
@@ -151,8 +149,7 @@ it('narrows the query to one column\'s own individual search', function () {
     expect(swNames($table, ['column_search' => ['name' => 'Nova']]))->toBe(['Nova Adams']);
     expect(swNames($table, ['column_search' => ['email' => 'Nova']]))->toBe(['Priya Kapoor']);
 
-    // And the multi-row case the assertion started as, which the crossing pair
-    // does not otherwise cover.
+    // And the multi-row case, which the crossing pair does not otherwise cover.
     expect(swNames($table, ['column_search' => ['name' => 'Ada']]))
         ->toBe(['Ada Lovelace', 'Adamant Ltd', 'Nova Adams']);
 });
@@ -171,9 +168,8 @@ it('ANDs two individual column searches together', function () {
     $request = Request::create('/widgets', 'GET', ['column_search' => ['name' => 'Ada', 'email' => 'ada@example.com']]);
     $sql = $table->filteredQuery($request)->toRawSql();
 
-    // The ESCAPE clause rides every comparison as of ADR-0063; the composition
-    // this test is about — two AND-ed groups rather than one OR chain — is
-    // unchanged by it.
+    // The ESCAPE clause rides every comparison; the composition this test is about, two AND-ed
+    // groups rather than one OR chain, is independent of it.
     expect($sql)->toContain('where ("name" like \'%Ada%\' escape \'!\') and ("email" like \'%ada@example.com%\' escape \'!\')');
 });
 
@@ -345,7 +341,7 @@ it('refuses an empty string in Table::searchable()\'s extra target array', funct
         ->toThrow(InvalidArgumentException::class, 'empty string');
 });
 
-// --- Loud in-memory refusals (ADR-0022 D2, the supportsInMemory guard) ---
+// --- Loud in-memory refusals (the supportsInMemory guard) ---------------
 
 it('refuses a closure extra target in memory', function () {
     $table = Table::make('widgets')
@@ -384,8 +380,8 @@ it('refuses an explicitly declared relationship-path target in memory, column an
 });
 
 it('still resolves a column\'s own dotted key in memory, the exempt default target', function () {
-    // The precedent this refusal must not regress: a column's OWN key, dotted
-    // or not, has always resolved through resolveArrayState() (ColumnPathTest).
+    // The precedent this refusal must not regress: a column's own key, dotted or not, resolves
+    // through resolveArrayState() (ColumnPathTest).
     $table = Table::make('widgets')
         ->columns([TextColumn::make('meta.title')->searchable()])
         ->records([
@@ -425,17 +421,14 @@ it('lets a plain string extra target and an individual column search resolve in 
 // --- A LIKE metacharacter in the reader's own term -----------------------
 
 /**
- * ADR-0063. Every assertion here is at the RESULTS surface rather than the SQL
- * string, because the three states this fix moves between are indistinguishable
- * in a term's own text and differ only in what comes back: unescaped, a `%`
- * matched EVERY row; escaped with no `ESCAPE` clause it matched NONE on SQLite;
- * escaped with the clause it matches the literal. A SQL assertion passes on two
- * of those three.
+ * Every assertion here is at the results surface rather than the SQL string, because the three
+ * possible states are indistinguishable in a term's own text and differ only in what comes back:
+ * unescaped, a `%` matches every row; escaped with no `ESCAPE` clause it matches none on SQLite;
+ * escaped with the clause it matches the literal. A SQL assertion passes on two of those three.
  *
- * The decoy row is what makes the mixed-term case non-degenerate. `50% off`
- * against an unescaped LIKE compiles to `%50% off%`, whose inner `%` spans any
- * text at all, so it matches "Ada 50 percent off" too; only the escaped form
- * separates them. Without that row the assertion would pass on the defect.
+ * The decoy row is what makes the mixed-term case non-degenerate. `50% off` against an unescaped
+ * LIKE compiles to `%50% off%`, whose inner `%` spans any text at all, so it matches "Ada 50
+ * percent off" too; only the escaped form separates them.
  */
 describe('LIKE metacharacters in a search term', function () {
     beforeEach(function () {
@@ -481,10 +474,8 @@ describe('LIKE metacharacters in a search term', function () {
     });
 
     it('gives a records() source the same answers as the query source', function () {
-        // The in-memory twin has always matched literally, so before this fix
-        // the two sources DISAGREED on a metacharacter term: the SQL path
-        // widened to every row and this one did not. Pinning them together is
-        // what stops either half drifting again.
+        // The in-memory twin matches literally too. Pinning the two sources together is what stops
+        // either half drifting on a metacharacter term.
         $records = [
             ['_key' => '1', 'name' => 'Ada 50% off'],
             ['_key' => '2', 'name' => 'Ada 50 percent off'],

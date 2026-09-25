@@ -19,11 +19,11 @@ use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\FormState;
 
 /**
- * ADR-0048: field conditionality and reactive state.
+ * Field conditionality and reactive state.
  *
- * Every visibility assertion here ships beside its positive control, per the
- * project doctrine: "the field is absent" passes just as happily when the field
- * is merely broken, so each one is paired with the state that should produce it.
+ * Every visibility assertion here ships beside its positive control: "the field is absent" passes
+ * just as happily when the field is merely broken, so each one is paired with the state that
+ * should produce it.
  */
 
 /**
@@ -92,7 +92,7 @@ function conditionalForm(): Form
     ]);
 }
 
-// D1: $get, and the pair of controls that makes the omission meaningful.
+// $get, and the pair of controls that makes the omission meaningful.
 
 it('reveals the field the state selects and omits the other one', function () {
     expect(fieldNames(reactiveNode(conditionalForm(), ['type' => 'company'])))
@@ -144,9 +144,6 @@ it('lets a condition read a field another condition has hidden, as v5 does', fun
         ->toBe(['type', 'vat_note']);
 });
 
-// D1: disabled() re-evaluation, the row filed as "a silent duplicate of the
-// reactive gap".
-
 it('re-evaluates disabled() against the posted state', function () {
     $form = Form::make('/store')->schema([
         Select::make('plan')->options(['free' => 'Free', 'pro' => 'Pro'])->live(),
@@ -166,7 +163,7 @@ it('omits disabled entirely when the same closure resolves false', function () {
         ->not->toHaveKey('disabled');
 });
 
-// D4: afterStateUpdated and $set.
+// afterStateUpdated and $set.
 
 it('fires the updated field hooks and nothing else', function () {
     $fired = [];
@@ -313,7 +310,7 @@ it('converges when two opted-in hooks set each other', function () {
     expect($calls)->toBeGreaterThan(1)->toBeLessThan(10);
 });
 
-// D4: nested repeater item paths.
+// Nested repeater item paths.
 
 it('resolves a condition inside a repeater item against that item own row', function () {
     // THE NATURAL AUTHORING FORM. `$get('kind')` inside an item means that item's
@@ -391,7 +388,7 @@ it('routes a $set cascade on an item path to the template field that declares it
     expect($fired)->toBeTrue();
 });
 
-// D3: the live() signature.
+// The live() signature.
 
 it('emits live per keystroke for a bare live(), matching v5', function () {
     expect(TextInput::make('a')->live()->toNode()['props'])
@@ -427,7 +424,7 @@ it('accepts a closure live condition', function () {
     expect(TextInput::make('a')->live(condition: fn (): bool => true)->toNode()['props']['live'])->toBeTrue();
 });
 
-// D5: the Operation enum and its three helpers.
+// The Operation enum and its three helpers.
 
 it('shows and hides by operation', function () {
     $build = fn (Operation $operation): array => fieldNames(
@@ -513,17 +510,16 @@ it('carries the re-evaluation url on the wire', function () {
     expect(Form::make('/store')->reactive('/pages/1')->toNode()['props']['reactive'])->toBe('/pages/1');
 });
 
-// ADR-0065 D4: the FIRST-RENDER seed, and what it can see.
+// The first-render seed, and what it can see.
 //
-// Every case here asserts a paint that happens before any round trip. The
-// reactive cases above post state explicitly, which is the second render onward;
-// these pass none, which is what a reader's first paint actually is.
+// Every case here asserts a paint that happens before any round trip. The reactive cases above
+// post state explicitly, which is the second render onward; these pass none, which is what a
+// reader's first paint actually is.
 
 it('resolves a prefilled row condition on the FIRST render, with no state posted', function () {
-    // THE REGRESSION. `items.0` charges by the hour, so its rate belongs on screen
-    // the moment the page paints, not after the first reactive round trip. Row 1
-    // is the positive control: it charges a fixed price, so it must NOT gain one,
-    // which is what fails a seed that simply reveals everything.
+    // `items.0` charges by the hour, so its rate belongs on screen the moment the page paints, not
+    // after the first reactive round trip. Row 1 is the positive control: it charges a fixed
+    // price, so it must not gain one, which fails a seed that simply reveals everything.
     $form = Form::make('/store')
         ->reactive('/re-evaluate')
         ->schema([
@@ -541,10 +537,9 @@ it('resolves a prefilled row condition on the FIRST render, with no state posted
 });
 
 it('keeps a top-level seed a repeater child of the same name used to overwrite', function () {
-    // The second defect this seam carried, and the one with the wider blast
-    // radius: the repeater's `kind` is an AUTHORING name, never a state path, but
-    // it was seeded as a top-level key and so replaced the real top-level `kind`.
-    // The condition it broke has nothing to do with the repeater.
+    // The repeater's `kind` is an authoring name, never a state path, so it must not be seeded as
+    // a top-level key, where it would replace the real top-level `kind`. The condition that would
+    // break has nothing to do with the repeater.
     $form = Form::make('/store')
         ->reactive('/re-evaluate')
         ->schema([

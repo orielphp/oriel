@@ -26,9 +26,8 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
 
 /**
- * Relation managers (ADR-0037 R1/R2). Real models on in-memory sqlite, because
- * the load-bearing claim is that a child is unreachable from the wrong parent,
- * and only a real relation can prove that.
+ * Relation managers. Real models on in-memory sqlite, because the load-bearing claim is that a
+ * child is unreachable from the wrong parent, and only a real relation can prove that.
  */
 class RmProject extends Model
 {
@@ -146,9 +145,8 @@ class TasksRelationManager extends RelationManager
 }
 
 /**
- * A picker narrowed by modifyPickerQuery(), which nothing in this file had
- * (ADR-0061 Part B1). The scope excludes Gamma, so the read path and the write
- * path can be asked the same question separately and answer differently.
+ * A picker narrowed by modifyPickerQuery(). The scope excludes Gamma, so the read path and the
+ * write path can be asked the same question separately.
  */
 class ScopedTagsRelationManager extends RelationManager
 {
@@ -207,7 +205,7 @@ class TagsRelationManager extends RelationManager
     }
 }
 
-/** ADR-0098: a grouped manager whose group checkbox spans pages. */
+/** A grouped manager whose group checkbox spans pages. */
 class GroupedTagsRelationManager extends RelationManager
 {
     protected static string $relationship = 'tags';
@@ -224,16 +222,15 @@ class GroupedTagsRelationManager extends RelationManager
     }
 }
 
-/** ADR-0098: the same, keyed by pivot rows (ADR-0047 D4). */
+/** The same, keyed by pivot rows. */
 class GroupedDuplicateTagsRelationManager extends GroupedTagsRelationManager
 {
     protected static bool $allowsDuplicates = true;
 }
 
 /**
- * ADR-0061 V4: a picker whose search reads ONE declared column that is not the
- * title attribute. "alpha" is Beta's code, so this manager must answer Beta
- * where a fallback to the title answers Alpha.
+ * A picker whose search reads one declared column that is not the title attribute. "alpha" is
+ * Beta's code, so this manager must answer Beta where a fallback to the title answers Alpha.
  */
 class CodeSearchTagsRelationManager extends RelationManager
 {
@@ -266,7 +263,7 @@ class BothColumnsTagsRelationManager extends RelationManager
     }
 }
 
-/** ADR-0061 V4: the picker whose options ride the modal. */
+/** The picker whose options ride the modal. */
 class PreloadedTagsRelationManager extends RelationManager
 {
     protected static string $relationship = 'tags';
@@ -285,7 +282,7 @@ class PreloadedTagsRelationManager extends RelationManager
     }
 }
 
-/** The same relationship, managed under the duplicates regime (ADR-0047 D4). */
+/** The same relationship, managed under the duplicates regime. */
 class DuplicateTagsRelationManager extends RelationManager
 {
     protected static string $relationship = 'tags';
@@ -407,7 +404,7 @@ beforeEach(function () {
 
     Schema::create('rm_tasks', function (Blueprint $table): void {
         $table->id();
-        // Nullable, because dissociate nulls it (ADR-0047 D5).
+        // Nullable, because dissociate nulls it.
         $table->foreignId('project_id')->nullable();
         $table->string('title');
     });
@@ -421,10 +418,10 @@ beforeEach(function () {
     Schema::create('rm_tags', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
-        // ADR-0061 V4's staging column. Each code names a DIFFERENT tag than its
-        // own row's name would match, so a search that reads the title attribute
-        // instead of the declared columns returns the wrong record rather than
-        // none — which is what makes the mutation check non-degenerate.
+        // The picker search staging column. Each code names a different tag than its own row's
+        // name would match, so a search that reads the title attribute instead of the declared
+        // columns returns the wrong record rather than none, which keeps the mutation check
+        // non-degenerate.
         $table->string('code')->nullable();
     });
 
@@ -454,11 +451,9 @@ beforeEach(function () {
         ['id' => 20, 'project_id' => 2, 'title' => 'Theirs'],
     ]);
     RmTag::insert([
-        // "alpha" is BETA's code and ALPHA's name. A picker searching its declared
-        // column must therefore answer Beta, and one that fell back to the title
-        // attribute answers Alpha: both non-empty, and different records. That is
-        // the ADR-0061 V4 mutation staging, and it is why a mutant here cannot
-        // pass by returning nothing.
+        // "alpha" is Beta's code and Alpha's name. A picker searching its declared column must
+        // therefore answer Beta, and one that fell back to the title attribute answers Alpha: both
+        // non-empty, and different records, so a mutant here cannot pass by returning nothing.
         ['id' => 100, 'name' => 'Alpha', 'code' => 'zeta'],
         ['id' => 200, 'name' => 'Beta', 'code' => 'alpha'],
         ['id' => 300, 'name' => 'Gamma', 'code' => 'omega'],
@@ -501,16 +496,14 @@ it('creates through the relation so a payload cannot reparent the child', functi
     expect($task->project_id)->toBe(1);
 });
 
-// Relationship type support (R2).
+// Relationship type support.
 
 it('accepts a HasMany relationship', function () {
     expect(TasksRelationManager::getRelationship(RmProject::find(1)))->toBeInstanceOf(HasMany::class);
 });
 
-// ADR-0047 lifted the pivot refusal. The two assertions that pinned it are
-// superseded rather than deleted: what they were really pinning is that the
-// refusal names what it got and what is supported, and that property still
-// holds for what is still refused.
+// Pivot relationships are accepted. What the refusal pins for what is still refused is that it
+// names what it got and what is supported.
 
 it('accepts the two pivot relationship types', function () {
     expect(TagsRelationManager::getRelationship(RmProject::find(1)))->toBeInstanceOf(BelongsToMany::class)
@@ -538,8 +531,8 @@ it('refuses a relationship the parent does not define', function () {
         ->toThrow(InvalidArgumentException::class, 'which RmProject does not define');
 });
 
-// The T1 tie-in: a relation manager namespaces its table automatically, the way
-// v5 auto-assigns a queryStringIdentifier to every relation manager.
+// A relation manager namespaces its table automatically, the way v5 auto-assigns a
+// queryStringIdentifier to every relation manager.
 
 it('gives its table a query string identity derived from the relationship', function () {
     app()->instance('request', new Request);
@@ -573,10 +566,10 @@ it('registers parent-scoped routes with derived names', function () {
         ->mapWithKeys(fn ($route): array => [$route->getName() => $route->methods()[0].' '.$route->uri()])
         ->all();
 
-    // The associate family FIRST (tasks is a HasMany, and ADR-0047 D1 registers
-    // per relationship family), then the CRUD set. The order is asserted rather
-    // than incidental: the literal segments have to precede the bare {child} or
-    // the wildcard swallows them, which the resolution test above pins.
+    // The associate family first (tasks is a HasMany, and routes register per relationship
+    // family), then the CRUD set. The order is asserted rather than incidental: the literal
+    // segments have to precede the bare {child} or the wildcard swallows them, which the
+    // resolution test above pins.
     expect($names)->toBe([
         'rm-projects.tasks.associate' => 'POST rm-projects/{record}/tasks/associate',
         'rm-projects.tasks.bulkDissociate' => 'POST rm-projects/{record}/tasks/bulk-dissociate',
@@ -620,11 +613,10 @@ it('resolves the picker route rather than letting the child wildcard swallow it'
     TagsRelationManager::routes(RmProjectResource::class);
     TasksRelationManager::routes(RmProjectResource::class);
 
-    // The route being REGISTERED and NAMED is not the route being REACHABLE.
-    // The CRUD set ends in a bare GET /{child} and Laravel resolves an ambiguous
-    // match in registration order, so the literal picker segment has to come
-    // first (the ADR-0036 E4 ordering lesson). Asserting the name/uri map alone
-    // passed while every picker request 404ed into `show`.
+    // The route being registered and named is not the route being reachable. The CRUD set ends in
+    // a bare GET /{child} and Laravel resolves an ambiguous match in registration order, so the
+    // literal picker segment has to come first. A name/uri map alone passes while every picker
+    // request 404s into `show`.
     $resolve = static fn (string $path): ?string => Route::getRoutes()
         ->match(Request::create($path, 'GET'))
         ->getName();
@@ -639,9 +631,8 @@ it('resolves the picker route rather than letting the child wildcard swallow it'
 it('stamps the manager and resource on every relation route', function () {
     TasksRelationManager::routes(RmProjectResource::class);
 
-    // The name lookup table is built lazily, so a route registered inside the
-    // test is invisible to getByName() until it is refreshed (the ADR-0029
-    // gotcha).
+    // The name lookup table is built lazily, so a route registered inside the test is invisible to
+    // getByName() until it is refreshed.
     Route::getRoutes()->refreshNameLookups();
 
     $route = Route::getRoutes()->getByName('rm-projects.tasks.store');
@@ -718,9 +709,8 @@ it('paths child routes under an overridden prefix while naming them by the slug'
 });
 
 // ---------------------------------------------------------------------------
-// ADR-0047: attach/detach, the pivot surface, duplicates, and the associate
-// family. Real models on real sqlite for the same reason the security pin uses
-// them: a pivot row either exists or it does not.
+// Attach/detach, the pivot surface, duplicates, and the associate family. Real models on real
+// sqlite for the same reason the security pin uses them: a pivot row either exists or it does not.
 // ---------------------------------------------------------------------------
 
 /** @param  array<int, array<string, mixed>>  $rows */
@@ -796,7 +786,7 @@ it('cannot detach across the parent boundary', function () {
         ->and(rmPivotRows())->toHaveCount(1);
 });
 
-// The pivot surface (D3).
+// The pivot surface.
 
 it('displays a pivot attribute through the pivot dot path', function () {
     app()->instance('request', new Request);
@@ -848,7 +838,7 @@ it('merges the pivot attributes flat into the prefill and splits them back out o
         ->and(RmTag::find(100)->name)->toBe('Alpha');
 });
 
-// The picker (D2).
+// The picker.
 
 it('excludes already-attached records from the picker', function () {
     $project = RmProject::find(1);
@@ -879,7 +869,7 @@ it('answers the picker in the ADR-0031 pairs encoding', function () {
         ->toBe([['value' => 100, 'label' => 'Alpha']]);
 });
 
-// ADR-0061 V4: the two picker levers, ports re-shaped onto the manager.
+// The two picker levers, ports re-shaped onto the manager.
 
 describe('the picker levers (ADR-0061 V4)', function () {
     it('searches the DECLARED columns rather than the record title attribute', function () {
@@ -900,13 +890,9 @@ describe('the picker levers (ADR-0061 V4)', function () {
     });
 
     /**
-     * REWRITTEN in ADR-0063, the third test in this suite to have asserted the
-     * escape defect as the feature. V4 was right that the raw interpolation was a
-     * defect and wrong about what fixing it looks like: it borrowed the shared
-     * compiler's `addcslashes` posture, which emits no `ESCAPE` clause, so on
-     * SQLite this picker went from matching every record to matching none. The
-     * `[]` this test expected was the second wrong answer, and it looked correct
-     * only because no seeded tag held a metacharacter.
+     * A LIKE metacharacter matches literally. An `addcslashes` escape with no `ESCAPE` clause
+     * matches nothing on SQLite, which only a seeded metacharacter tells apart from a correct
+     * picker.
      */
     it('matches a LIKE metacharacter literally, in the picker as in the form select', function () {
         RmTag::insert([
@@ -953,8 +939,7 @@ describe('the picker levers (ADR-0061 V4)', function () {
         $node = PreloadedTagsRelationManager::attachAction(RmProjectResource::class, RmProject::find(1))->toNode();
         $picker = $node['children'][0];
 
-        // options AND optionsUrl coexist, which is the shape ADR-0061 D3 predicted
-        // and which needs no protocol change.
+        // options and optionsUrl coexist, which needs no protocol change.
         expect($picker['props']['name'])->toBe('recordId')
             ->and(array_column($picker['props']['options'], 'label'))->toBe(['Alpha', 'Beta', 'Gamma'])
             ->and($picker['props']['optionsUrl'])->toContain('attachable')
@@ -986,13 +971,11 @@ describe('the picker levers (ADR-0061 V4)', function () {
     });
 });
 
-// THE PICKER SCOPE, on both of its paths (ADR-0061 B1). modifyPickerQuery()
-// shaped the options route and nothing else, so a manager that narrowed its
-// picker still accepted anything the client posted. v5 re-applies its own
-// scope in the action handler before resolving the record
-// (AttachAction.php:94-105), so this was Oriel behind v5 rather than a
-// divergence. Each refusal below ships beside the positive control that proves
-// the path can still write at all.
+// The picker scope, on both of its paths. modifyPickerQuery() must shape the write as well as the
+// options route, or a manager that narrowed its picker still accepts anything the client posts. v5
+// re-applies its own scope in the action handler before resolving the record
+// (AttachAction.php:94-105). Each refusal below ships beside the positive control that proves the
+// path can still write at all.
 
 it('narrows the picker options by modifyPickerQuery', function () {
     expect(array_column(ScopedTagsRelationManager::attachableOptions(RmProject::find(1), ''), 'label'))
@@ -1062,7 +1045,7 @@ it('refuses a picker with no record title attribute declared', function () {
         ->toThrow(RuntimeException::class, 'must declare $recordTitleAttribute');
 });
 
-// Duplicates (D4).
+// Duplicates.
 
 it('keys rows by the pivot row under the duplicates regime', function () {
     app()->instance('request', new Request);
@@ -1149,7 +1132,7 @@ it('keeps an attached record in the picker when duplicates are allowed', functio
         ->toBe(['Alpha', 'Beta', 'Gamma']);
 });
 
-// MorphToMany (D7).
+// MorphToMany.
 
 it('attaches a morph pivot row carrying its morph type', function () {
     $relation = LabelsRelationManager::getRelationship(RmProject::find(1));
@@ -1189,7 +1172,7 @@ it('displays a morph pivot attribute through the same dot path', function () {
     expect($rows[0]['pivot.role'])->toBe('flag');
 });
 
-// The associate family (D5).
+// The associate family.
 
 it('associates a record by setting its foreign key', function () {
     RmTask::insert([['id' => 30, 'project_id' => null, 'title' => 'Orphan']]);
@@ -1310,14 +1293,11 @@ it('offers a multiple picker on one field name, as v5 does', function () {
 });
 
 /**
- * The chrome() static swap (ninth election verdict 9, 2026-09-08). This class
- * held the largest cluster of direct package-translation calls in the package,
- * 29 of the 32 static-context sites, and its own docblock recorded why it could
- * not reach the seam: every one sits in a `public static` method, and `chrome()`
- * was an instance method. It is static now and the class uses the trait, so
- * these assert the cluster actually routes through the loud-miss guard. Without
- * this a later edit could return a site to `trans()` and nothing would notice,
- * because a resolved key and a bypassed one render identically.
+ * This class holds 29 of the package's 32 static-context package-translation calls, every one in a
+ * `public static` method. `chrome()` is static and the class uses the trait, so these assert the
+ * cluster routes through the loud-miss guard. Without this a later edit could return a site to
+ * `trans()` and nothing would notice, because a resolved key and a bypassed one render
+ * identically.
  */
 it('routes the relation manager chrome cluster through the loud-miss guard', function () {
     TagsRelationManager::routes(RmProjectResource::class);
@@ -1329,11 +1309,9 @@ it('routes the relation manager chrome cluster through the loud-miss guard', fun
     // English copy rather than to its own key name.
     expect($build()['props']['label'])->toBe('Record');
 
-    // Remove ONLY the key recordSelect() reads, leaving every other resources
-    // key loaded. Blanking the namespace would prove nothing, because the
-    // other chrome() calls in the same node would throw first and the
-    // assertion would pass with this site never swapped; that vacuous form
-    // was written here, caught by its own mutation check, and replaced.
+    // Remove only the key recordSelect() reads, leaving every other resources key loaded. Blanking
+    // the namespace would prove nothing, because the other chrome() calls in the same node would
+    // throw first and the assertion would pass with this site never routed.
     $group = require __DIR__.'/../resources/lang/en/resources.php';
     unset($group['record']);
     app('translator')->setLoaded(['oriel' => ['resources' => ['en' => $group]]]);
@@ -1342,11 +1320,9 @@ it('routes the relation manager chrome cluster through the loud-miss guard', fun
 });
 
 /*
- * ADR-0098 review findings 1 and 2, reproduced before the fix. The group
- * checkbox's keys are read through the table's row-key iteration, which a
- * pivot query breaks twice over: the related table and the pivot both carry
- * an `id`, and the pivot alias the duplicates regime pages by is stripped off
- * each hydrated model.
+ * The group checkbox's keys are read through the table's row-key iteration, which a pivot query
+ * breaks twice over: the related table and the pivot both carry an `id`, and the pivot alias the
+ * duplicates regime pages by is stripped off each hydrated model.
  */
 it('carries a grouped pivot manager\'s keys where the related table and the pivot both have an id', function () {
     DB::table('rm_project_tag')->insert([

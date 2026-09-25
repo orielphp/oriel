@@ -9,13 +9,12 @@ use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Enums\DeferTrigger;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
 
-// ADR-0070: a region that does not resolve on the page's first paint.
+// A region that does not resolve on the page's first paint.
 //
-// The load-bearing assertion in this file is the one the feature IS: a deferred
-// region's closure DOES NOT RUN on the first response. Everything else here
-// describes the contract around that fact. It is asserted by counting closure
-// invocations rather than by inspecting the payload, because a payload can be
-// missing a key for several reasons and only one of them is the feature working.
+// The load-bearing assertion is the one the feature is: a deferred region's closure does not run
+// on the first response. Everything else describes the contract around that fact. It is asserted
+// by counting closure invocations rather than inspecting the payload, because a payload can miss a
+// key for several reasons and only one of them is the feature working.
 
 /**
  * A page with one eager region and two deferred ones, each counting its own
@@ -123,10 +122,9 @@ it('advertises a LOAD-triggered region in deferredProps, and never a visible-tri
 });
 
 it('groups each deferred region under its OWN NAME so N regions are N requests', function (): void {
-    // The D1 mapping made observable. One card is one region, and Inertia fires
-    // one request per GROUP, so a shared group would serialise the cards behind
-    // each other. Inertia's own default group is the literal "default", which is
-    // exactly the shape this overrides.
+    // One card is one region, and Inertia fires one request per group, so a shared group would
+    // serialise the cards behind each other. Inertia's own default group is the literal "default",
+    // which is the shape this overrides.
     $page = new class extends Page
     {
         protected function content(): array
@@ -184,9 +182,8 @@ it('resolves a deferred region on the partial that requests it, and nothing else
         ->and($body['props']['regions']['live'][0]['props']['content'])->toBe('Live content')
         ->and($counters->live)->toBe(1);
 
-    // Deferral changes WHEN a region resolves, never what a partial costs: the
-    // page was not rebuilt and no sibling ran, exactly as ADR-0039 pins for an
-    // eager region.
+    // Deferral changes when a region resolves, never what a partial costs: the page was not
+    // rebuilt and no sibling ran, exactly as for an eager region.
     expect($counters->content)->toBe(0)
         ->and($counters->cards)->toBe(0)
         ->and($counters->notes)->toBe(0);
@@ -206,10 +203,9 @@ it('resolves a VISIBLE-triggered region on the partial its observer sends', func
 });
 
 it('re-resolves a deferred region on every later partial, so a poll keeps working after it arrives', function (): void {
-    // The ADR-0059 poll sends `only: ['regions.<name>']` on a timer. Inertia's
-    // first-load exclusion is gated on `! $isPartial`, so a deferred prop is an
-    // ordinary resolvable one on every partial: the D4b lifecycle (defer
-    // resolves, then the poll begins) rests on this and nothing else.
+    // The poll sends `only: ['regions.<name>']` on a timer. Inertia's first-load exclusion is
+    // gated on `! $isPartial`, so a deferred prop is an ordinary resolvable one on every partial:
+    // the lifecycle of defer resolving and then the poll beginning rests on this alone.
     $counters = deferredCounters();
     $page = deferredRegionPage($counters);
 
@@ -234,8 +230,7 @@ it('stamps the placeholder with the trigger the page declared', function (): voi
 
     expect($regions['live']['props'][Region::DEFERRED_PROP])->toBe(DeferTrigger::Load->value)
         ->and($regions['cards']['props'][Region::DEFERRED_PROP])->toBe(DeferTrigger::Visible->value)
-        // Canonical minimisation: an eager region is byte-identical to what it
-        // was before this record.
+        // Canonical minimisation: an eager region carries only its name.
         ->and($regions['notes']['props'])->toBe(['name' => 'notes']);
 });
 
@@ -296,9 +291,8 @@ it('refuses a skeleton drawing fewer than one line', function (): void {
 });
 
 it('refuses a group on a visible-triggered region, whichever order the two arrive in', function (): void {
-    // Both directions, because the ADR-0017 amendment rule is that a guard on
-    // whichever call happens to run second accepts one spelling and refuses its
-    // mirror.
+    // Both directions, because a guard on whichever call happens to run second would accept one
+    // spelling and refuse its mirror.
     expect(fn () => DeferredRegion::make(fn (): array => [])->whenVisible()->group('cards'))
         ->toThrow(InvalidArgumentException::class, 'load-triggered');
 
@@ -352,10 +346,9 @@ it('leaves a page whose regions are all eager byte-identical to before this reco
 });
 
 it('shares the region chrome on every response, including a partial', function (): void {
-    // Shared rather than node-owned, per the departure recorded in the provider.
-    // The partial half is the one that matters: a region's FAILURE state is
-    // reached on a partial, so chrome that a scoped visit filtered out would
-    // leave the error with nothing to say. `Inertia::always()` is what stops
+    // Shared rather than node-owned, as the provider explains. The partial half is the one that
+    // matters: a region's failure state is reached on a partial, so chrome that a scoped visit
+    // filtered out would leave the error with nothing to say. `Inertia::always()` is what stops
     // that, and this asserts it on the visit shape that would break it.
     $full = invokePage(deferredRegionPage(deferredCounters()), inertiaRequest());
     $partial = invokePage(deferredRegionPage(deferredCounters()), regionPartialRequest(['regions.live']));

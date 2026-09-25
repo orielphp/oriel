@@ -21,9 +21,8 @@ use Oriel\Oriel\Schema\Components\Table\Group;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
 /*
- * ADR-0097 D3: per-group summary rows. The claims are about SQL (one grouped
- * query, whole-group totals, what a stored key means), so they run on a real
- * in-memory sqlite model rather than on records().
+ * Per-group summary rows. The claims are about SQL (one grouped query, whole-group totals, what a
+ * stored key means), so they run on a real in-memory sqlite model rather than on records().
  */
 class SummaryGroupRow extends Model
 {
@@ -52,7 +51,7 @@ class SummaryGroupOwner extends Model
     protected $casts = ['active' => 'boolean'];
 }
 
-/** The review's shapes (ADR-0097 D3): a JSON column, a count alias, an accessor reading a sibling. */
+/** Awkward group-key shapes: a JSON column, a count alias, an accessor reading a sibling. */
 class SummaryGroupShapedRow extends SummaryGroupRow
 {
     protected $casts = ['meta' => 'array'];
@@ -356,9 +355,8 @@ it('refuses a key closure on a summarized query table, and allows it on records(
 });
 
 /*
- * The review's findings (2026-09-23), each reproduced here before it was fixed:
- * a group key read off anything but a plain base-table column, or normalised
- * any way but the way a row's own key is, broke the summary.
+ * A group key read off anything but a plain base-table column, or normalised any way but the way a
+ * row's own key is, breaks the summary.
  */
 describe('group keys that are not plain base-table columns (ADR-0097 D3 review)', function (): void {
     function shapedTable(string $group, ?Group $declared = null, ?Closure $query = null): Table

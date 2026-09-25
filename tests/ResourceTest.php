@@ -19,10 +19,9 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 
 /**
- * ADR-0029: the Resource surface. Route registration and naming, getUrl,
- * derivations, the generic pages over HTTP (titles, form pre-configuration,
- * fill-from-record), the mutation handlers with their hook order, and the
- * guards.
+ * The Resource surface. Route registration and naming, getUrl, derivations, the generic pages over
+ * HTTP (titles, form pre-configuration, fill-from-record), the mutation handlers with their hook
+ * order, and the guards.
  */
 class ResourceTestProject extends Model
 {
@@ -145,11 +144,9 @@ class ResourceTestNoRequestsResource extends Resource
 }
 
 /**
- * ADR-0029 amendment (M1): an index-only "modal editing" resource. getPages()
- * keeps only index, so routes() registers a single route and requires no
- * FormRequest classes; its mutations are the app's own routes. The table
- * declares its own recordUrl and toolbarActions, so the list defaults defer
- * (M2).
+ * An index-only "modal editing" resource. getPages() keeps only index, so routes() registers a
+ * single route and requires no FormRequest classes; its mutations are the app's own routes. The
+ * table declares its own recordUrl and toolbarActions, so the list defaults defer.
  */
 class ResourceTestModalResource extends Resource
 {
@@ -264,10 +261,8 @@ it('guards a missing $model and missing FormRequest classes', function () {
         ->toThrow(RuntimeException::class, 'must define a static $storeRequest');
 });
 
-// ADR-0036 E4 (BREAKING against ADR-0029 R5): rows link to the VIEW page now
-// that resources register one, matching v5's literal ['view', 'edit'] chain.
-// ADR-0100 D1 (BREAKING against R5 again): the Create action left the table
-// toolbar for the page header, beside the heading.
+// Rows link to the view page when the resource registers one, matching v5's ['view', 'edit']
+// chain, and the Create action sits in the page header beside the heading.
 it('serves the list page with the derived title, the auto record url, and the default create action', function () {
     $project = ResourceTestProject::create(['name' => 'Alpha']);
 
@@ -385,8 +380,8 @@ it('destroys the record and redirects to index', function () {
 });
 
 it('registers only the index route for an index-only resource and skips the FormRequest guard', function () {
-    // No $storeRequest/$updateRequest on the class: registration must not
-    // demand them when no mutation route is being bound (M1 guard scoping).
+    // No $storeRequest/$updateRequest on the class: registration must not demand them when no
+    // mutation route is being bound.
     ResourceTestModalResource::routes('modal-things');
     Route::getRoutes()->refreshNameLookups();
 

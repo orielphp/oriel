@@ -7,8 +7,7 @@ use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\ReplicateAction;
 use Oriel\Oriel\Schema\Enums\Width;
 
-// ADR-0082, the actions half: the trigger's chrome, the group's dropdown
-// geometry, and the seventh preset.
+// The trigger's chrome, the group's dropdown geometry, and the replicate preset.
 
 it('carries the trigger chrome and omits every member at its default', function () {
     $bare = Action::make('Save')->action('/save')->toNode()['props'];
@@ -119,8 +118,8 @@ it('ships the replicate preset as a label, a key and a verb, leaving the copy to
     $node = ReplicateAction::make()->action('/projects/{key}/replicate')->toNode();
     $props = $node['props'];
 
-    // The key is the NODE's own, beside type and props, which is where a row
-    // reads it from when it hides an action by name (ADR-0080 D1a).
+    // The key is the node's own, beside type and props, which is where a row reads it when it
+    // hides an action by name.
     expect($props['label'])->toBe('Replicate')
         ->and($node['key'])->toBe('replicate')
         // POST is the default verb, so the preset names none and the wire

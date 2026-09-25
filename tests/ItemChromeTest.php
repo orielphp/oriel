@@ -9,19 +9,12 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Enums\Alignment;
 
 /**
- * ADR-0063, executing ADR-0062's item-chrome verdicts. The chrome both compound
- * fields draw around their expanded items, in one shared concern because v5
- * declares every member of it twice.
+ * The chrome both compound fields draw around their expanded items, in one shared concern because
+ * v5 declares every member of it twice.
  *
- * Filament v5 re-verified at v5.7.6 (`e220b31`), which is where every cite below
- * comes from. Two of ADR-0062's five entries were corrected in the re-reading:
- * `truncateItemLabel()` and `itemHeaders()` are Repeater names whose Builder
- * equivalents are spelled `truncateBlockLabel()` and `blockHeaders()`, so the
- * capability is a PAIR of setters rather than one.
- *
- * The two block-picker levers this bundle also elected are NOT here: they were
- * built, found visually broken in the rule-3(b) pass, and shed at the ladder's
- * first two rungs rather than half-shipped. See ADR-0063 for the diagnosis.
+ * Cites are v5.7.6 (`e220b31`). `truncateItemLabel()` and `itemHeaders()` are Repeater names whose
+ * Builder equivalents are `truncateBlockLabel()` and `blockHeaders()`, so each capability is a
+ * pair of setters.
  */
 function chromeRepeater(): Repeater
 {
@@ -52,8 +45,8 @@ describe('the label truncation pair', function (): void {
     });
 
     it('keeps each field to v5 own name, so the pair is not interchangeable', function (): void {
-        // Rule 1: the author-facing name is Filament's, and Filament spells this
-        // differently per field. A shared method would have been tidier and wrong.
+        // The author-facing name is Filament's, and Filament spells this differently per field. A
+        // shared method would be tidier and wrong.
         expect(method_exists(Repeater::class, 'truncateItemLabel'))->toBeTrue()
             ->and(method_exists(Repeater::class, 'truncateBlockLabel'))->toBeFalse()
             ->and(method_exists(Builder::class, 'truncateBlockLabel'))->toBeTrue()
@@ -111,18 +104,16 @@ describe('the add action alignment', function (): void {
     });
 
     it('accepts a bare string as well as the enum, and normalises the pairs v5 treats alike', function (): void {
-        // v5's own block-picker placement match maps Start and Left to one
-        // placement and End and Right to another, so they are the same intent and
-        // ADR-0002 canonical form says one wire value.
+        // v5's block-picker placement maps Start and Left to one placement and End and Right to
+        // another, so they are one intent and canonical form says one wire value.
         expect(chromeRepeater()->addActionAlignment('right')->toNode()['props']['addActionAlignment'])->toBe('end')
             ->and(chromeRepeater()->addActionAlignment(Alignment::Left)->toNode()['props'])->not->toHaveKey('addActionAlignment')
             ->and(chromeRepeater()->addActionAlignment('start')->toNode()['props'])->not->toHaveKey('addActionAlignment');
     });
 
     it('refuses the two members that describe several controls rather than one', function (): void {
-        // v5 accepts its whole seven-case enum here and emits a class for it. A
-        // single button cannot be justified or spaced between, so the prop would
-        // be inert: the ADR-0051 D2 bounded-vocabulary precedent.
+        // v5 accepts its whole seven-case enum here and emits a class for it. A single button
+        // cannot be justified or spaced between, so the prop would be inert.
         foreach ([Alignment::Justify, Alignment::Between] as $alignment) {
             expect(fn (): Repeater => chromeRepeater()->addActionAlignment($alignment))
                 ->toThrow(InvalidArgumentException::class, 'it is one control');
@@ -145,15 +136,11 @@ it('leaves an untuned field byte identical, so every default above is genuinely 
 });
 
 /**
- * ADR-0094, closing two of the Builder row's named members. Both are BUILDER
- * ONLY, deliberately, and the asymmetry is v5's rather than a shortcut: on a
- * Builder `$hasBlockLabels` initialises TRUE (`forms/src/Components/Builder.php:59`
- * at v5.8.4) and a Block always has a label, so `blockNumbers()` draws by
- * default; on a Repeater the number renders only inside `if (filled($itemLabel))`
- * (`Repeater.php:1685,1693`) and `itemLabel` initialises to null, so v5's
- * `itemNumbers()` is INERT until an unrelated setter is called. The parity row's
- * claim that blockNumbers() "carr[ies] the same inert-gating defect as
- * itemNumbers()" is therefore false, and is corrected rather than inherited.
+ * Both are Builder only, and the asymmetry is v5's. On a Builder `$hasBlockLabels` initialises
+ * true (`forms/src/Components/Builder.php:59` at v5.8.4) and a Block always has a label, so
+ * `blockNumbers()` draws by default. On a Repeater the number renders only inside `if
+ * (filled($itemLabel))` (`Repeater.php:1685,1693`) and `itemLabel` initialises to null, so v5's
+ * `itemNumbers()` is inert until an unrelated setter is called.
  */
 describe('the block heading pair', function (): void {
     it('omits both at their v5 defaults, so an untuned builder stays byte identical', function (): void {
@@ -179,9 +166,8 @@ describe('the block heading pair', function (): void {
 });
 
 /**
- * ADR-0096: v5's `addBetweenAction()`. It is OPT-IN here where v5 draws it
- * whenever the builder is addable, and it gates its own word, so a builder that
- * never asked for the affordance carries nothing new at all.
+ * v5's `addBetweenAction()`. It is opt-in here where v5 draws it whenever the builder is addable,
+ * and it gates its own word, so a builder that never asked for the affordance carries nothing new.
  */
 describe('the between-item pickers', function (): void {
     it('stays off by default, so an untuned builder is byte identical', function (): void {

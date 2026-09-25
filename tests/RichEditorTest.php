@@ -13,8 +13,8 @@ use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Envelope;
 
 /**
- * ADR-0057: the rich editor, the HTML state it stores, and the display-side trust
- * statement that state owes when it renders back to other readers.
+ * The rich editor, the HTML state it stores, and the display-side trust statement that state owes
+ * when it renders back to other readers.
  */
 function richProps(RichEditor $field): array
 {
@@ -46,9 +46,9 @@ it('serializes as a rich-editor carrying only what was asked for', function () {
 });
 
 it('keeps the state a plain string, which is what makes it a text field', function () {
-    // ADR-0057 D2. v5's own default is an HTML string (RichEditorStateCast::get()
-    // branches on isJson(), which defaults false), and taking it is what lets the
-    // ADR-0027 leaf contract apply unchanged: one key, one rule, one error bag.
+    // v5's own default is an HTML string (RichEditorStateCast::get() branches on isJson(), which
+    // defaults false), and taking it is what lets the leaf contract apply unchanged: one key, one
+    // rule, one error bag.
     $props = richProps(RichEditor::make('body')->default('<p>Hello</p>'));
 
     expect($props['default'])->toBe('<p>Hello</p>')->toBeString();
@@ -110,7 +110,7 @@ it('refuses a modification against a closure-valued toolbar, as v5 does', functi
 })->throws(InvalidArgumentException::class, 'has nothing to apply to');
 
 it('names the rich editor in its refusals, not the markdown one', function () {
-    // The guards moved into a shared trait in ADR-0057; the noun did not.
+    // The guards live in a shared trait; the noun is the editor's own.
     expect(fn () => RichEditor::make('body')->toolbarButtons([['nope']]))
         ->toThrow(InvalidArgumentException::class, 'rich editor "body"');
 });
@@ -147,7 +147,7 @@ it('scopes button labels to the resolved toolbar', function () {
 });
 
 // ---------------------------------------------------------------------------
-// The attachment boundary, inherited from ADR-0056 D3 unchanged
+// The attachment boundary, shared with the markdown editor
 // ---------------------------------------------------------------------------
 
 it('carries the attachment props under Filament names and drops them together when off', function () {
@@ -224,10 +224,9 @@ dataset('hostile rich content', [
 ]);
 
 it('never lets stored markup become executable markup', function (string $stored) {
-    // Asserted against a parsed DOM rather than substrings, for the reason
-    // ADR-0056's matrix records: escaped text legitimately CONTAINS the word
-    // "onclick", and only element and attribute identity distinguishes the
-    // escaped rendering from the executable one.
+    // Asserted against a parsed DOM rather than substrings, for the reason MarkdownEditorTest
+    // records: escaped text legitimately contains the word "onclick", and only element and
+    // attribute identity distinguishes the escaped rendering from the executable one.
     $dom = richDom((new RichContentRenderer)->render($stored));
 
     $dangerous = (new DOMXPath($dom))->query('//script | //iframe | //object | //embed | //style | //form | //svg');
@@ -339,28 +338,21 @@ it('lists exactly the four classes the stylesheet defines', function () {
 });
 
 // ---------------------------------------------------------------------------
-// THE DISPLAY SIDE. Belt two against a PROTOTYPE-SHAPED attribute KEY.
+// THE DISPLAY SIDE. Belt two against a prototype-shaped attribute key.
 //
-// This block exists because GHSA-cp6q-959q-f8rh (moderate, CWE-79 with
-// CWE-1321) turned an own `__proto__` key handed to Tiptap's `mergeAttributes()`
-// into inherited executable DOM attributes, and the reason Oriel's stored-content
-// path was never reachable is that this belt strips the key the advisory needs.
-// That was MEASURED by the 2026-08-17 security audit and by the ninth election,
-// and then it was measured again by the session that landed the bump — but it was
-// never GUARDED. The hostile dataset above checks `on*` attribute names only, and
-// a `__proto__` attribute passes that check trivially, so a future widening of
-// the sanitizer config could have removed the mitigation with the suite green.
+// GHSA-cp6q-959q-f8rh (moderate, CWE-79 with CWE-1321) turned an own `__proto__` key handed to
+// Tiptap's `mergeAttributes()` into inherited executable DOM attributes. Oriel's stored-content
+// path is not reachable because this belt strips the key the advisory needs, and this block guards
+// that: the hostile dataset above checks `on*` attribute names only, and a `__proto__` attribute
+// passes that check trivially.
 //
-// WHY THE MIXED CASES ARE THE LOAD-BEARING ONES. A test that feeds only a hostile
-// attribute passes just as happily on a belt that rejects the whole ELEMENT, which
-// would be a different (and lossier) property than the one Oriel relies on. The
-// mixed cases pin per-ATTRIBUTE filtering: the allowed class survives the same
-// element the hostile key is dropped from.
+// The mixed cases are the load-bearing ones. A test that feeds only a hostile attribute passes
+// just as happily on a belt that rejects the whole element, a different and lossier property than
+// the one Oriel relies on. The mixed cases pin per-attribute filtering: the allowed class survives
+// on the same element the hostile key is dropped from.
 //
-// AND THE CONTROL THAT PROVED NOTHING IS PINNED AS SUCH. The audit's first attempt
-// used `class="text-center"` as its positive control, which this belt strips too,
-// so the run was vacuous. It is asserted here as stripped, so it can never be
-// mistaken for a control again.
+// `class="text-center"` is stripped by this belt too, so it is asserted as stripped and can never
+// be mistaken for a positive control.
 // ---------------------------------------------------------------------------
 
 dataset('prototype-shaped attribute keys', [
@@ -425,8 +417,8 @@ it('renders an html entry cell as markup under the one markup key', function () 
 });
 
 it('renders an html column cell identically, because the concern is shared', function () {
-    // TextColumnEntryParityTest exists to stop these two forking; this asserts the
-    // same for the one method ADR-0057 added.
+    // TextColumnEntryParityTest exists to stop these two forking; this asserts the same for
+    // html().
     $value = '<p>Hello <strong>you</strong></p>';
 
     expect(TextColumn::make('body')->html()->serializeCell($value))

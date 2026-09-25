@@ -10,8 +10,8 @@ use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Filters\Filter;
 
 /**
- * ADR-0051 D2: where a table's filters render, the filter form's column count,
- * and the width of the layouts that render the form inside a bounded box.
+ * Where a table's filters render, the filter form's column count, and the width of the layouts
+ * that render the form inside a bounded box.
  */
 function filterLayoutTable(): Table
 {
@@ -46,8 +46,8 @@ it('omits the dropdown default whether it was left unset or set explicitly', fun
 });
 
 it('does not reproduce v5 inert tenth layout case', function () {
-    // v5's FiltersLayout carries a tenth case, Hidden, that no code reads
-    // (ADR-0051). Oriel omits it, so the enum has exactly nine cases.
+    // v5's FiltersLayout carries a tenth case, Hidden, that no code reads. Oriel omits it, so the
+    // enum has exactly nine cases.
     expect(FiltersLayout::cases())->toHaveCount(9)
         ->and(array_map(static fn (FiltersLayout $case): string => $case->name, FiltersLayout::cases()))
         ->not->toContain('Hidden');
@@ -72,9 +72,8 @@ it('refuses a column count outside the shared grid vocabulary', function () {
 });
 
 it('omits an unset column count rather than pre-computing the per-layout default', function () {
-    // The renderer receives the layout and derives v5's default from it, so
-    // nothing is written here. That is what keeps a table that never calls this
-    // method byte-identical to before the method existed (ADR-0051 D2).
+    // The renderer receives the layout and derives v5's default from it, so nothing is written
+    // here and a table that never calls this method keeps its wire shape.
     expect(filterLayoutTable()->filtersLayout(FiltersLayout::AboveContent)->toNode()['props'])
         ->not->toHaveKey('filtersFormColumns');
 });

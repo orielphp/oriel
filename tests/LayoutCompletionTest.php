@@ -12,8 +12,8 @@ use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Components\Text;
 
 /*
- * ADR-0032: tabs, flex, the order and start vocabulary, and the section's
- * persisted collapse with its new named regions.
+ * Tabs, flex, the order and start vocabulary, and the section's persisted collapse with its named
+ * regions.
  */
 
 it('emits a tabs node with tab children keyed from their labels', function () {
@@ -321,9 +321,7 @@ it('omits an empty footer or aside region entirely', function () {
     expect($node)->not->toHaveKey('slots');
 });
 
-// ADR-0082: sticky() on a Flex, which is where the dissolved Actions node's one
-// real residue landed. The member is omitted at its default, so every Flex
-// shipped before this record is byte identical.
+// The member is omitted at its default, so a Flex that never asks keeps its wire shape.
 it('keeps a flex row in view only when asked', function () {
     expect(Flex::make([Text::make('One')])->toNode()['props'] ?? [])->not->toHaveKey('sticky')
         ->and(Flex::make([Text::make('One')])->sticky()->toNode()['props']['sticky'])->toBeTrue()
@@ -335,10 +333,9 @@ it('resolves a closure sticky at serialization', function () {
 });
 
 it('has no fullWidth to call on a flex, because growing is already the default', function () {
-    // REFUSED rather than missing (ADR-0082): v5's fullWidth() ON state is
-    // Oriel's default (CanGrow, every child grows) and its OFF state is
-    // grow(false) per child, so a container-level setter would re-spell a
-    // shipped per-child concern at the wrong scope and the opposite polarity.
+    // Refused rather than missing: v5's fullWidth() ON state is Oriel's default (CanGrow, every
+    // child grows) and its OFF state is grow(false) per child, so a container-level setter would
+    // re-spell a per-child concern at the wrong scope and the opposite polarity.
     expect(method_exists(Flex::class, 'fullWidth'))->toBeFalse()
         // POSITIVE CONTROL: the concern that covers it IS reachable from a
         // child, so this is a deliberate absence rather than a missing feature.

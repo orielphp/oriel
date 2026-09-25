@@ -8,10 +8,9 @@ use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Results\CreatedOption;
 
 /**
- * ADR-0046: the created-option channel, the third member of the scoped result
- * prop family. There is no fixture for it, because it is not a schema node (no
- * type, no props, never inside an Envelope), so the wire contract is pinned by
- * explicit payload tests exactly as ADR-0035 N6 pinned the notification's.
+ * The created-option channel. It is not a schema node (no type, no props, never inside an
+ * Envelope), so there is no fixture and the wire contract is pinned by explicit payload tests, as
+ * the notification's is.
  */
 it('flashes the pair against the token the client sent', function () {
     request()->merge([CreatedOption::TOKEN_KEY => 'tok-abcdef12']);

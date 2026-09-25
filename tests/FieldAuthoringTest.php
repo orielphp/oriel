@@ -12,14 +12,10 @@ use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Envelope;
 
 /**
- * Application-owned FIELDS (ADR-0079): the hatch's field half.
- *
- * ADR-0077 opened a node type to an application and stopped at display. A
- * field is the other half, and the difference is not cosmetic: a field
- * carries a name, joins the validation walk, and enters the set a save is
- * allowed to write. Every one of those is a walk gated on `instanceof Field`,
- * so the base has to sit in the Field branch of the hierarchy while carrying
- * the CustomComponent branch's guards. That is what CustomField is.
+ * Application-owned fields: the hatch's field half. A field carries a name, joins the validation
+ * walk, and enters the set a save may write, each a walk gated on `instanceof Field`, so the base
+ * sits in the Field branch of the hierarchy while carrying the CustomComponent branch's guards.
+ * That is CustomField.
  */
 final class AuthoredRating extends CustomField
 {
@@ -44,9 +40,8 @@ final class AuthoredRating extends CustomField
 }
 
 /**
- * The object-valued leaf (D3 shape 2): one name, a structured value. the consumer's
- * address is this shape and not an item collection, which is why the first
- * field-authoring contract reaches it.
+ * The object-valued leaf: one name, a structured value. the consumer's address is this shape, not an item
+ * collection.
  */
 final class AuthoredAddress extends CustomField
 {

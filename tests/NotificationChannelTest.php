@@ -7,15 +7,12 @@ use Inertia\Inertia;
 use Oriel\Oriel\Notifications\Notification;
 
 /**
- * The ADR-0035 N2 flash-channel pins. ADR-0007 defined the channel as
- * flash -> provider share -> renderer and never tested the middle link against a
- * partial reload; ADR-0021 D5 then reasoned about that link without testing it
- * and got it wrong. These tests hold the channel's real properties: the bag
- * survives a scoped visit, delivery is one-shot, and the channel needs a session
- * driver that persists across requests.
+ * The flash channel: flash, then provider share, then renderer. These hold the channel's real
+ * properties: the bag survives a scoped visit, delivery is one-shot, and the channel needs a
+ * session driver that persists across requests.
  *
- * Every read goes through an Inertia XHR rather than the HTML response, because
- * Testbench has no root Blade view to render; the props are identical either way.
+ * Every read goes through an Inertia XHR rather than the HTML response, because Testbench has no
+ * root Blade view to render; the props are identical either way.
  */
 beforeEach(function () {
     Route::middleware('web')->get('/channel-probe', fn () => Inertia::render('Probe', ['envelope' => ['protocol' => 1]]));
@@ -55,11 +52,10 @@ it('shares the flashed notifications on a full visit', function () {
 });
 
 it('keeps the bag on a partial reload scoped to the envelope', function () {
-    // N2a, and the correction to ADR-0021 D5. Before Inertia::always() the bag
-    // was filtered out of a scoped visit AND the flash aged out on that same
-    // request, so a notification raised just before a sort was destroyed rather
-    // than delayed. The assertion is deliberately on the SCOPED response: the
-    // notification has to arrive here, not merely survive to somewhere later.
+    // Without Inertia::always() the bag would be filtered out of a scoped visit while the flash
+    // aged out on that same request, so a notification raised just before a sort would be
+    // destroyed rather than delayed. The assertion is on the scoped response: the notification has
+    // to arrive here, not merely survive to somewhere later.
     $this->post('/channel-raise')->assertRedirect('/channel-probe');
 
     $props = channelProps(['envelope']);
@@ -84,11 +80,9 @@ it('shares an empty bag on a request that raised nothing', function () {
 });
 
 it('delivers across a session driver that persists across requests', function (string $driver) {
-    // N2b. The channel's one driver-dependent requirement is a store that
-    // survives between requests, and the suite's array driver only appears to
-    // satisfy it because a single process serves every request here. The file
-    // driver is what a real host runs, so it gets its own pass rather than a
-    // sentence in the guide.
+    // The channel's one driver-dependent requirement is a store that survives between requests,
+    // and the suite's array driver only appears to satisfy it because one process serves every
+    // request here. The file driver is what a real host runs, so it gets its own pass.
     config()->set('session.driver', $driver);
 
     $this->post('/channel-raise')->assertRedirect('/channel-probe');

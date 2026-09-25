@@ -14,12 +14,12 @@ use Oriel\Oriel\Schema\Enums\IconPosition;
 use Oriel\Oriel\Schema\Enums\TextSize;
 
 /**
- * ADR-0049, the display long tail. The shared-concern placement is covered by
- * TextColumnEntryParityTest; this file covers what each tuner DOES, and every
- * construction-time refusal the D7 omission list elected.
+ * The display long tail. The shared-concern placement is covered by TextColumnEntryParityTest;
+ * this file covers what each tuner does, and every construction-time refusal of an omitted v5
+ * member.
  */
 
-// ---- D1: the relative-time locus ----
+// ---- the relative-time locus ----
 
 it('renders since() as v5 wording and carries the instant for the client', function (): void {
     Carbon::setTestNow('2026-07-31T12:00:00+00:00');
@@ -43,7 +43,7 @@ it('omits the instant when the state is not a moment at all', function (): void 
     expect(TextColumn::make('created_at')->since()->serializeCell(null))->toBeNull();
 });
 
-// ---- The timezone fix (D7): v5 applies it to three of four formatters ----
+// ---- the timezone fix: v5 applies it to three of four formatters ----
 
 it('applies the timezone to date, time and dateTime alike', function (): void {
     $moment = '2026-07-31T23:30:00+00:00';
@@ -73,7 +73,7 @@ it('pairs a relative value with an absolute tooltip', function (): void {
         ]);
 });
 
-// ---- D2: the money() locus ----
+// ---- the money() locus ----
 
 it('formats money server side so the wire carries only the string', function (): void {
     expect(TextColumn::make('budget')->money('EUR')->serializeCell(1234.5))->toBe('€1,234.50');
@@ -88,8 +88,8 @@ it('passes a non-numeric state through money() untouched', function (): void {
 });
 
 it('keeps money() and the summarizer agreeing on argument order', function (): void {
-    // ADR-0049 D8(a): the summarizer's third argument is the locale on both, so
-    // one reading cannot mean two things.
+    // The summarizer's third argument is the locale on both, so one reading cannot mean two
+    // things.
     $summary = Sum::make()->money('EUR', 0, 'de');
 
     expect((new ReflectionMethod($summary, 'money'))->getParameters()[2]->getName())
@@ -155,7 +155,7 @@ it('drops row-link eligibility for a copyable text column', function (): void {
         ->and(TextColumn::make('email')->isRecordLinkEligible())->toBeTrue();
 });
 
-// ---- D5: stacked images ----
+// ---- stacked images ----
 
 it('serializes a stacked list with the overflow counted server side', function (): void {
     $cell = ImageColumn::make('avatars')
@@ -209,7 +209,7 @@ it('refuses a ring or overlap the renderer has no class for', function (): void 
         ->toThrow(InvalidArgumentException::class, 'must be one of 1, 2, 3, 4, 5, 6, 7, 8');
 });
 
-// ---- D8(b): the repeatable item layout ----
+// ---- the repeatable item layout ----
 
 it('omits the contained default and emits only the opt-out', function (): void {
     $contained = RepeatableEntry::make('items')->schema([TextEntry::make('a')]);

@@ -131,13 +131,10 @@ use Oriel\Oriel\Tests\Fixtures\FixtureTask;
 use Phiki\Grammar\Grammar;
 
 /**
- * The concrete application field behind `nodes/custom-field.json`.
- *
- * It lives here rather than in `src/` because ADR-0079 D1 ships no one-off
- * holder for fields the way ADR-0077 ships `Custom` for display nodes: a field
- * type that appears once still needs a registered Vue component, which is the
- * expensive half, so the subclass is the only authoring surface and a fixture
- * needs a subclass to be written by.
+ * The concrete application field behind `nodes/custom-field.json`. It lives here rather than in
+ * `src/` because no one-off holder exists for fields the way `Custom` exists for display nodes: a
+ * field type that appears once still needs a registered Vue component, so the subclass is the only
+ * authoring surface.
  */
 final class ParityAuthoredAddress extends CustomField
 {
@@ -156,11 +153,10 @@ final class ParityAuthoredAddress extends CustomField
 }
 
 /**
- * ADR-0080: the soft-delete cluster's whole wire footprint in one tree. The
- * three row presets and the trashed filter are ordinary nodes, so the only NEW
- * thing here is the fifth reserved row key: the live row hides the two
- * trash-only actions and the trashed row hides delete, which is the per-record
- * variation an action node cannot carry because it is serialized once.
+ * The soft-delete cluster's whole wire footprint in one tree. The three row presets and the
+ * trashed filter are ordinary nodes; what is new is the reserved row key: the live row hides the
+ * two trash-only actions and the trashed row hides delete, the per-record variation an action node
+ * serialized once cannot carry.
  */
 function softDeleteMembersTable(): Table
 {
@@ -204,10 +200,9 @@ function fixtureBuilders(): array
             ->modalDescription('This permanently clears the demo records and cannot be undone.')
             ->modalSubmitActionLabel('Reset')
             ->modalCancelActionLabel('Keep data'),
-        // ADR-0085's five landing points, pinned across three fixtures. The
-        // action carries three of them at once (trigger, modal window, modal
-        // overlay) because they are three separate bags on ONE component and a
-        // fixture that carried one could not show that they do not merge.
+        // The five landing points, across three fixtures. The action carries three at once
+        // (trigger, modal window, modal overlay) because they are separate bags on one component,
+        // and a fixture carrying one could not show that they do not merge.
         'nodes/extra-attributes-action.json' => fn (): Component => Action::make('Archive project')
             ->action('/oriel-actions/archive')
             ->requiresConfirmation()
@@ -251,9 +246,9 @@ function fixtureBuilders(): array
                     ->requiresConfirmation(),
             ])->label('Danger zone'),
         ]),
-        // ADR-0050 D3/D3a/D3b: both nesting readings in one tree, plus a second
-        // submenu level, since depth is now unbounded. The submenu carries only
-        // its label and the flattened block carries only the explicit false.
+        // Both nesting readings in one tree, plus a second submenu level, since depth is
+        // unbounded. The submenu carries only its label and the flattened block only the explicit
+        // false.
         'nodes/action-group-flat.json' => fn (): Component => ActionGroup::make([
             Action::make('Send reminder')->action('/oriel-users/remind'),
             ActionGroup::make([
@@ -269,8 +264,8 @@ function fixtureBuilders(): array
                 Action::make('Archive')->action('/oriel-users/archive'),
             ])->dropdown(false),
         ]),
-        // ADR-0040 M2: content, form, and content footer in one modal, in the
-        // order v5's own action-modal blade renders them.
+        // Content, form and content footer in one modal, in the order v5's action-modal blade
+        // renders them.
         'nodes/action-modal-content.json' => fn (): Component => Action::make('Edit user')
             ->action('/oriel-users/7')
             ->method('put')
@@ -284,8 +279,8 @@ function fixtureBuilders(): array
             ->modalContentFooter([
                 Text::make('Last edited 3 days ago.'),
             ]),
-        // ADR-0040 M1 and M3: an extra footer action beside submit and cancel,
-        // the two dismissal opt-outs, and the parent-stack close together.
+        // An extra footer action beside submit and cancel, the two dismissal opt-outs, and the
+        // parent-stack close together.
         'nodes/action-modal-footer-actions.json' => fn (): Component => Action::make('Publish')
             ->action('/posts/publish')
             ->modalHeading('Publish post')
@@ -298,7 +293,7 @@ function fixtureBuilders(): array
             ->schema([
                 Textarea::make('note')->label('Release note'),
             ]),
-        // ADR-0040 M1: the same modal contract rendered as an edge panel.
+        // The same modal contract rendered as an edge panel.
         'nodes/action-slide-over.json' => fn (): Component => Action::make('Edit settings')
             ->action('/settings')
             ->slideOver()
@@ -318,8 +313,8 @@ function fixtureBuilders(): array
             ->minDate('1900-01-01')
             ->maxDate('2025-12-31')
             ->displayFormat('d/m/Y'),
-        // ADR-0049: the shared HasDateTuners half reused as-is, plus the two
-        // time tuners that carry no equivalent on DatePicker.
+        // The shared date tuners reused as-is, plus the two time tuners DatePicker has no
+        // equivalent for.
         'nodes/date-time-picker.json' => fn (): Component => DateTimePicker::make('appointment')
             ->label('Appointment')
             ->placeholder('Select a date and time')
@@ -329,29 +324,27 @@ function fixtureBuilders(): array
             ->displayFormat('d/m/Y H:i')
             ->seconds(false)
             ->minutesStep(15)
-            // ADR-0066: the separator is this field's free storage axis, so the
-            // fixture carries the DIVERGENT choice. The derived format emits no
-            // prop at all, which the bare-field tests cover instead.
+            // The separator is this field's free storage axis, so the fixture carries the
+            // divergent choice; the derived format emits no prop, which the bare-field tests
+            // cover.
             ->format('Y-m-d\TH:i'),
-        // ADR-0049: the time-only leaf, carrying none of DatePicker's date
-        // tuners (no native flag, no min/max date, no display format, no
-        // caption layout).
+        // The time-only leaf, carrying none of DatePicker's date tuners (no native flag, no
+        // min/max date, no display format, no caption layout).
         'nodes/time-picker.json' => fn (): Component => TimePicker::make('slot')
             ->label('Time slot')
             ->placeholder('Select a time')
             ->minutesStep(15)
             ->seconds(false)
-            // ADR-0066: the one legal disagreement between the unit shown and the
-            // unit stored — edit to the minute, store the :00 a TIME column wants.
+            // The one legal disagreement between the unit shown and the unit stored: edit to the
+            // minute, store the :00 a TIME column wants.
             ->format('H:i:s'),
-        // ADR-0049: format() sugar, non-default so the prop actually reaches
-        // the wire (hex is the omitted default).
+        // format() sugar, non-default so the prop reaches the wire (hex is the omitted default).
         'nodes/color-picker.json' => fn (): Component => ColorPicker::make('brand_color')
             ->label('Brand color')
             ->rgba()
             ->default('rgba(15, 23, 42, 0.9)'),
-        // ADR-0049: no rendered control, so the node carries its name and the
-        // value it exists to carry, which is the whole of a Hidden.
+        // No rendered control, so the node carries its name and the value it exists to carry, the
+        // whole of a Hidden.
         'nodes/hidden.json' => fn (): Component => Hidden::make('token')->default('csrf-abc123'),
         'nodes/radio.json' => fn (): Component => Radio::make('plan')
             ->label('Plan')
@@ -359,12 +352,8 @@ function fixtureBuilders(): array
             ->descriptions(['pro' => 'For power users'])
             ->inline()
             ->default('free'),
-        // ADR-0091. The colours, icons and tooltips ride BESIDE the options as
-        // parallel maps keyed by option value, which is v5's own shape and the
-        // reason the shared normaliser is untouched.
-        // ADR-0092. A fieldset over two selects, which is v5's own shape: the
-        // builder adds no node type at all, so the wire here is two shipped
-        // ones and the renderer never learns the word "morph".
+        // A fieldset over two selects, v5's own shape: the picker adds no node type, so the wire
+        // is two ordinary ones and the renderer never learns the word "morph".
         'nodes/morph-to-select.json' => fn (): Component => Form::make('/tasks')
             ->reactive('/tasks/_oriel/reactive')
             ->schema([
@@ -379,6 +368,8 @@ function fixtureBuilders(): array
                         MorphToSelectType::make(FixtureTask::class)->label('Task'),
                     ]),
             ]),
+        // The colours, icons and tooltips ride beside the options as parallel maps keyed by
+        // option value, v5's own shape, which leaves the shared normaliser untouched.
         'nodes/toggle-buttons.json' => fn (): Component => ToggleButtons::make('status')
             ->label('Status')
             ->options(['draft' => 'Draft', 'reviewing' => 'In review', 'published' => 'Published'])
@@ -402,8 +393,8 @@ function fixtureBuilders(): array
             ->label('Skills')
             ->placeholder('Add a skill')
             ->suggestions(['PHP', 'Vue', 'Laravel']),
-        // ADR-0089: the five tags members together, so the wire shape of the
-        // key-name list is pinned beside the three presentation props.
+        // The five tags members together, so the key-name list's wire shape is pinned beside the
+        // three presentation props.
         'nodes/tags-breadth.json' => fn (): Component => TagsInput::make('labels')
             ->label('Labels')
             ->splitKeys([',', ' '])
@@ -419,8 +410,7 @@ function fixtureBuilders(): array
             ->reorderable()
             ->default(['role' => 'admin']),
 
-        // ADR-0060, the field tuner breadth. Six additive fixtures, one per
-        // tuned surface; every pre-ADR-0060 fixture stays byte identical.
+        // The field tuner breadth: one additive fixture per tuned surface.
         'nodes/text-input-affixes.json' => fn (): Component => TextInput::make('budget')
             ->label('Budget')
             ->prefix('$')
@@ -458,12 +448,10 @@ function fixtureBuilders(): array
             ->editableKeys(false)
             ->addable(false)
             ->deletable(false),
-        // ADR-0043. Two fixtures rather than one, because the wire branches in
-        // two independent places: the translations bag gains a key per opted-in
-        // control, and prefixing a field nested inside a layout component is a
-        // different fact from prefixing a flat one. A third fixture for a
-        // FileUpload inside an item would add nothing a fixture can hold, since
-        // its value is an encrypted token that differs on every serialization.
+        // Two fixtures, because the wire branches in two independent places: the translations bag
+        // gains a key per opted-in control, and prefixing a field nested inside a layout component
+        // differs from prefixing a flat one. A FileUpload inside an item would add nothing a
+        // fixture can hold, since its value is an encrypted token that differs per serialization.
         'nodes/builder.json' => function (): Component {
             $field = OrielBuilder::make('content')
                 ->label('Page content')
@@ -481,9 +469,8 @@ function fixtureBuilders(): array
 
             return $field;
         },
-        // ADR-0096. The between-item pickers, and the ONE fixture fact worth
-        // pinning: the affordance gates its own word, so a builder without it
-        // carries no `add_between` string at all.
+        // The between-item pickers. The affordance gates its own word, so a builder without it
+        // carries no `add_between` string.
         'nodes/builder-add-between.json' => function (): Component {
             $field = OrielBuilder::make('sections')
                 ->label('Landing sections')
@@ -541,9 +528,8 @@ function fixtureBuilders(): array
 
             return $field;
         },
-        // ADR-0063 V2. The picker levers: a breakpoint-keyed column count and
-        // the width DERIVED from its largest count (3 to 2xl, v5's own table),
-        // both riding the wire only when declared.
+        // The picker levers: a breakpoint-keyed column count and the width derived from its
+        // largest count (3 to 2xl, v5's own table), both riding the wire only when declared.
         'nodes/builder-picker.json' => fn (): Component => OrielBuilder::make('sections')
             ->label('Landing sections')
             ->blocks([
@@ -561,10 +547,9 @@ function fixtureBuilders(): array
                 ->label('Page content')
                 ->blocks([Block::make('heading')->schema([TextInput::make('text')->label('Text')])]);
 
-            // The stored value outlived the schema: `marquee` is a type this
-            // Builder no longer declares (BD5). The server names it and keeps its
-            // data rather than filtering it out of the render the way v5 does,
-            // which is why this case is describable as a fixture at all.
+            // The stored value outlived the schema: `marquee` is a type this Builder no longer
+            // declares. The server names it and keeps its data rather than filtering it out as v5
+            // does, which is why this case is describable as a fixture at all.
             Form::make('/p')->schema([$field])->fill([
                 'content' => [
                     ['type' => 'heading', 'data' => ['text' => 'Still a heading']],
@@ -574,16 +559,13 @@ function fixtureBuilders(): array
 
             return $field;
         },
-        // ADR-0048: a reactive form. It pins the ONE new wire prop this record adds
-        // (`reactive`, the re-evaluation endpoint) beside a live field carrying each
-        // of v5's three trigger modifiers, and a conditional field whose condition
-        // resolves TRUE for the state seeded here, so the fixture holds the revealed
-        // shape rather than an empty one.
+        // A reactive form: the `reactive` prop (the re-evaluation endpoint) beside a live field
+        // carrying each of v5's three trigger modifiers, and a conditional field whose condition
+        // resolves true for the seeded state, so the fixture holds the revealed shape.
         //
-        // What no fixture can hold is `reactiveWrites`, which appears only on a
-        // response that ran an afterStateUpdated hook, and the hidden branch, which
-        // is by definition absent. Both are pinned by unit tests instead, per the
-        // precedent fixtures/README records for the region payload.
+        // No fixture can hold `reactiveWrites`, which appears only on a response that ran an
+        // afterStateUpdated hook, or the hidden branch, which is absent by definition. Both are
+        // pinned by unit tests, as fixtures/README records for the region payload.
         'nodes/form-reactive.json' => function (): Component {
             return Form::make('/accounts')
                 ->reactive('/accounts/_oriel/reactive')
@@ -600,11 +582,10 @@ function fixtureBuilders(): array
                     TextInput::make('slug')->label('Slug')->live(debounce: 500),
                 ]);
         },
-        // ADR-0102. The page's endpoint on an action whose modal re-evaluates:
-        // the `reactive` prop is the whole wire addition, and the conditional
-        // field is shown in its REVEALED state from its literal default, as the
-        // form fixture above shows its own. `reactiveWrites` cannot appear here,
-        // for the reason that fixture records.
+        // The page's endpoint on an action whose modal re-evaluates: the `reactive` prop is the
+        // whole wire addition, and the conditional field is shown revealed from its literal
+        // default, as the form fixture above shows its own. `reactiveWrites` cannot appear here,
+        // for that fixture's reason.
         'nodes/action-modal-reactive.json' => fn (): Component => Action::make('Estimate delivery')
             ->key('estimate')
             ->action('/orders/estimate')
@@ -619,21 +600,15 @@ function fixtureBuilders(): array
                     ->visible(fn (Get $get): bool => $get('method') === 'express'),
             ])
             ->reactive('/orders/_oriel/reactive'),
-        // ADR-0068. ONE additive fixture for the non-navigating save, carrying
-        // all three of the new wire shapes at once because they only mean
-        // anything together: the form's `save` endpoint pair, a field trigger in
-        // both of its forms (`savesOnChange` alone, and with `savesOnBlur`), and
-        // an action trigger (`savesForm`) with no url of its own, which is the
-        // shape a reader most needs to see spelled out. The action sits in a
-        // Section footer rather than beside the submit, because that is where a
-        // per-section save belongs and it proves the trigger is found by a
-        // subtree walk rather than by position.
+        // One fixture for the non-navigating save, carrying all three wire shapes because they
+        // only mean something together: the form's `save` endpoint pair, a field trigger in both
+        // forms (`savesOnChange` alone, and with `savesOnBlur`), and an action trigger
+        // (`savesForm`) with no url of its own. The action sits in a Section footer, where a
+        // per-section save belongs, which proves the trigger is found by a subtree walk rather
+        // than by position.
         //
-        // What no fixture can hold is either half of the SERVER side: the
-        // authorization closure is never serialized (it is a decision, not a
-        // prop) and the boundary's refusals are exceptions rather than nodes.
-        // Both are pinned by unit tests instead, the same split ADR-0048 records
-        // for `reactiveWrites` and ADR-0035 N6 for a non-node payload.
+        // No fixture can hold the server side: the authorization closure is never serialized, and
+        // the boundary's refusals are exceptions rather than nodes. Both are pinned by unit tests.
         'nodes/form-save.json' => function (): Component {
             return Form::make('/workspace-settings/1')
                 ->saveUsing('/workspace-settings/1/save', 'patch')
@@ -655,28 +630,14 @@ function fixtureBuilders(): array
                         ]),
                 ]);
         },
-        // ADR-0054 slice 2 grows this fixture rather than forking a second one:
-        // the NODE shape did not branch, only its vocabulary. Three additions,
-        // all pre-flagged at the checkpoint (D6) — the relationship family, a
-        // relationship-qualified number constraint (so the `aggregate` setting
-        // is describable at all, since `budget` is a plain column and never
-        // grows one), and the relative/offset date operators.
+        // Record-to-record navigation. Two fixtures, because the wire branches on the reader's
+        // position: a record with a neighbour either side carries both urls, and one at an edge
+        // omits that side's url, telling the renderer to draw the control disabled. A record that
+        // has left the set (labels plus a bare `stale` marker) is pinned in
+        // tests/RecordNavigationTest.php, because it exists only relative to a set.
         //
-        // The relationship constraint here is deliberately NOT selectable():
-        // a picker resolves its options from the related table at
-        // serialization, and this suite has no schema. Its wire shape is
-        // pinned in tests/QueryBuilderTest.php against a real table.
-        // ADR-0075, record-to-record navigation. TWO fixtures, because the wire
-        // genuinely branches on the reader's position rather than on a setting:
-        // a record with a neighbour either side carries both urls, and one at an
-        // edge OMITS that side's url, which is what tells the renderer to draw
-        // the control disabled. The third branch, a record that has left the set
-        // (labels plus a bare `stale` marker), is pinned in
-        // tests/RecordNavigationTest.php rather than here, because it is a state
-        // no author can declare — it only exists relative to a set.
-        //
-        // A records() table is request blind and single page (ADR-0011 D2), so
-        // both fixtures serialize deterministically with no schema.
+        // A records() table is request-blind and single-page, so both fixtures serialize
+        // deterministically with no schema.
         'nodes/record-navigation.json' => fn (): Component => RecordNavigation::make()
             ->table(navigableCrewTable())
             ->record('2')
@@ -685,6 +646,11 @@ function fixtureBuilders(): array
             ->table(navigableCrewTable())
             ->record('1')
             ->url('/crew/{key}'),
+        // The relationship family, a relationship-qualified number constraint (so the
+        // `aggregate` setting is describable, since `budget` is a plain column), and the
+        // relative/offset date operators. The relationship constraint is not selectable(): a
+        // picker resolves its options from the related table at serialization and this suite
+        // has no schema, so its wire shape is pinned in tests/QueryBuilderTest.php.
         'nodes/rule-builder.json' => function (): Component {
             $builder = RuleBuilder::make('rules')
                 ->constraints([
@@ -737,12 +703,10 @@ function fixtureBuilders(): array
 
             return $field;
         },
-        // ADR-0067 D1. The identity is the fixture's whole point: each EXPANDED
-        // item carries the key of the record it stands for, the TEMPLATE carries
-        // none (every row built from it is new, so absence is the create
-        // marker), and `relationship()`/`orderColumn()` themselves stay off the
-        // wire entirely — they describe a persistence step the client has no
-        // part in, and the per-item key is the whole client-visible contract.
+        // The identity is the point: each expanded item carries the key of its record, the
+        // template carries none (absence is the create marker), and
+        // `relationship()`/`orderColumn()` stay off the wire, since they describe a persistence
+        // step the client has no part in.
         'nodes/repeater-relationship.json' => function (): Component {
             return Repeater::make('tasks')
                 ->label('Tasks')
@@ -755,10 +719,9 @@ function fixtureBuilders(): array
                     new FixtureTask(['id' => 12, 'title' => 'Book the room', 'position' => 20]),
                 ]);
         },
-        // ADR-0064 D1. The bare-path shape is the fixture's whole point: the
-        // one field simple() repeats is named `attendees.0` (the template's
-        // `attendees.*`) with NO trailing segment, so the node name is the
-        // rule key an author writes and the flat list is the submitted body.
+        // The bare-path shape is the point: simple()'s one field is named `attendees.0` (the
+        // template's `attendees.*`) with no trailing segment, so the node name is the rule key an
+        // author writes and the flat list is the submitted body.
         'nodes/repeater-simple.json' => function (): Component {
             $field = Repeater::make('attendees')
                 ->label('Attendees')
@@ -770,10 +733,9 @@ function fixtureBuilders(): array
 
             return $field;
         },
-        // ADR-0064 D2. The children and template are byte-identical to what
-        // the stacked rendering would build (the ADR-0049 read-only twin's own
-        // pin): table() adds tableColumns and its two chrome keys and nothing
-        // else, which is what submit-neutrality looks like on the wire.
+        // The children and template are byte-identical to what the stacked rendering builds:
+        // table() adds tableColumns and its two chrome keys and nothing else, which is what
+        // submit-neutrality looks like on the wire.
         'nodes/repeater-table.json' => function (): Component {
             $field = Repeater::make('lines')
                 ->label('Budget lines')
@@ -820,9 +782,9 @@ function fixtureBuilders(): array
                 Text::make('Spans per breakpoint')->columnSpan(['md' => 2, 'xl' => 3]),
                 Text::make('Full width everywhere')->columnSpanFull(),
             ]),
-        // ADR-0059. Three tiles in a Grid, which IS the stats overview: v5's
-        // StatsOverviewWidget is a Section with a computed column count and
-        // contained(false), so the grouping has no node of its own here.
+        // Three tiles in a Grid, which is the stats overview: v5's StatsOverviewWidget is a
+        // Section with a computed column count and contained(false), so the grouping has no node
+        // of its own here.
         'nodes/stat.json' => fn (): Component => Grid::make(3)
             ->schema([
                 Stat::make('Open projects', 42)
@@ -855,8 +817,8 @@ function fixtureBuilders(): array
             ->schema([
                 Text::make('Requests are limited to 60 per minute.'),
             ]),
-        // ADR-0086: the three stateless primes. Each is its own node type
-        // rather than a stateless mode of the record-bound entry beside it.
+        // The three stateless primes, each its own node type rather than a stateless mode of the
+        // record-bound entry beside it.
         'nodes/icon-prime.json' => fn (): Component => IconPrime::make('info')
             ->color('info')
             ->size(IconSize::Large)
@@ -868,8 +830,8 @@ function fixtureBuilders(): array
             Text::make('Ships on Tuesday'),
             Text::make('Arrives on Thursday'),
         ])->size(TextSize::Small),
-        // ADR-0086: the standalone Text's residue. `iconColor` is absent on
-        // purpose — v5's own Text has no `HasIconColor`.
+        // The standalone Text's residue. `iconColor` is absent on purpose: v5's own Text has no
+        // `HasIconColor`.
         'nodes/text-tuners.json' => fn (): Component => Text::make('ORD-4821')
             ->color('danger')
             ->weight(FontWeight::Bold)
@@ -880,8 +842,7 @@ function fixtureBuilders(): array
             ->iconSize(IconSize::Small)
             ->tooltip('The order reference')
             ->copyMessage('Reference copied'),
-        // ADR-0086: the empty-state prime, the chrome's second consumer. Its
-        // whole trait set is a subset of Section's, so it is a node
+        // The empty-state prime. Its trait set is a subset of Section's, so it is a node
         // declaration and a component rather than new machinery.
         'nodes/empty-state.json' => fn (): Component => EmptyState::make('No invoices yet')
             ->description('Invoices appear here once an order ships.')
@@ -893,9 +854,8 @@ function fixtureBuilders(): array
         'nodes/empty-state-compact.json' => fn (): Component => EmptyState::make('No invoices yet')
             ->compact()
             ->contained(false),
-        // ADR-0086: the callout, the first consumer of the container chrome.
-        // A named status resolves into three separate wire facts server-side,
-        // exactly where v5 resolves them.
+        // The callout. A named status resolves into three separate wire facts server-side, where
+        // v5 resolves them.
         'nodes/callout.json' => fn (): Component => Callout::make('Check the delivery window')
             ->description('This order ships outside the usual window.')
             ->warning(),
@@ -912,9 +872,8 @@ function fixtureBuilders(): array
         // own behaviour rather than a tolerance Oriel added.
         'nodes/callout-custom-status.json' => fn (): Component => Callout::make('Check the delivery window')
             ->status('error'),
-        // ADR-0086: the container chrome, every member on one node. The
-        // after-header slot is written by headerActions(), which is v5's other
-        // name for afterHeader() rather than a second region.
+        // The container chrome, every member on one node. The after-header slot is written by
+        // headerActions(), v5's other name for afterHeader() rather than a second region.
         'nodes/section-chrome.json' => fn (): Component => Section::make('Delivery')
             ->description('Where the order is going')
             ->icon('info')
@@ -943,8 +902,8 @@ function fixtureBuilders(): array
                 TextInput::make('street')->label('Street')->columnSpan(2),
                 TextInput::make('city')->label('City'),
             ]),
-        // ADR-0032 T1: the elected full Tabs surface. The tab keys are derived
-        // from the labels, so none is declared here.
+        // The full Tabs surface. The tab keys are derived from the labels, so none is declared
+        // here.
         'nodes/tabs.json' => fn (): Component => Tabs::make('Account settings')
             ->activeTab(2)
             ->contained(false)
@@ -969,10 +928,9 @@ function fixtureBuilders(): array
                         Text::make('Deleting your account cannot be undone.'),
                     ]),
             ]),
-        // ADR-0041 W1/W2: the gated wizard, inside the form whose FormRequest is
-        // the authority its step gate consults. Step keys derive from the labels.
-        // The tags input is here so the name.* half of the validate-only scoping
-        // has a compound field to bite on.
+        // The gated wizard, inside the form whose FormRequest its step gate consults. Step keys
+        // derive from the labels. The tags input gives the name.* half of the validate-only
+        // scoping a compound field to bite on.
         'nodes/wizard.json' => fn (): Component => Form::make()
             ->action('/projects')
             ->submitLabel('Create project')
@@ -1003,9 +961,8 @@ function fixtureBuilders(): array
                             ]),
                     ]),
             ]),
-        // ADR-0041 W3: a wizard OUTSIDE a form, legal by checkpoint verdict. No
-        // enclosing form means nothing to validate, and skippable() says the same
-        // thing from the other direction, so this is a read-only stepper.
+        // A wizard outside a form: nothing to validate, and skippable() says the same from the
+        // other direction, so this is a read-only stepper.
         'nodes/wizard-stepper.json' => fn (): Component => Wizard::make([
             Step::make('Sign up')
                 ->icon('circle-check')
@@ -1021,9 +978,8 @@ function fixtureBuilders(): array
             ->label('Onboarding progress')
             ->skippable()
             ->previousAction(fn (Action $action): Action => $action->label('Go back')->color('gray')),
-        // ADR-0090: the strip suppressed. The panel's accessible name moves to
-        // its own label on the client, which is a renderer concern; on the wire
-        // this is one flag.
+        // The strip suppressed. The panel's accessible name moves to its own label on the client;
+        // on the wire this is one flag.
         'nodes/wizard-hidden-header.json' => fn (): Component => Wizard::make([
             Step::make('Upload')
                 ->schema([
@@ -1036,8 +992,8 @@ function fixtureBuilders(): array
         ])
             ->label('Import the records')
             ->hiddenHeader(),
-        // ADR-0094: the checkbox column beside the toggle it is otherwise
-        // identical to, both carrying a name so the pair posts natively.
+        // The checkbox column beside the toggle it otherwise matches, both carrying a name so the
+        // pair posts natively.
         'nodes/table-editable-boolean-pair.json' => fn (): Component => Table::make('tasks')
             ->columns([
                 TextColumn::make('title')->label('Title'),
@@ -1045,9 +1001,8 @@ function fixtureBuilders(): array
                 ToggleColumn::make('archived')->label('Archived')->updateStateUsing('/tasks/cell', 'patch')->name('archived'),
             ])
             ->records([['_key' => '1', 'title' => 'Ship it', 'done' => false, 'archived' => true]]),
-        // ADR-0094: the filters chrome family. Both replaced labels ride the
-        // translations block in place and only the moved icon and the flag get
-        // keys of their own, which is what this fixture exists to pin.
+        // The filters chrome family. Both replaced labels ride the translations block in place,
+        // and only the moved icon and the flag get keys of their own.
         'nodes/table-filters-chrome.json' => fn (): Component => Table::make('members')
             ->columns([TextColumn::make('name')->label('Name')])
             ->records([['_key' => '1', 'name' => 'Ada Lovelace']])
@@ -1056,9 +1011,8 @@ function fixtureBuilders(): array
             ->filtersApplyAction(fn (string $default): string => 'Save filters to table')
             ->filtersRemoveAllAction(fn (string $default): string => 'Start over')
             ->hiddenFilterIndicators(),
-        // ADR-0094: both block-heading flags off together, which is the pair
-        // whose nesting matters — v5 puts the number inside the label element,
-        // so labels-off would take the number with it anyway.
+        // Both block-heading flags off together, the pair whose nesting matters: v5 puts the
+        // number inside the label element, so labels-off would take the number with it.
         'nodes/builder-block-headings.json' => fn (): Component => OrielBuilder::make('content')
             ->label('Content')
             ->blockLabels(false)
@@ -1066,8 +1020,8 @@ function fixtureBuilders(): array
             ->blocks([
                 Block::make('heading')->label('Heading')->schema([TextInput::make('text')->label('Text')]),
             ]),
-        // ADR-0094: one step's word hidden while its name stays. The wire is a
-        // single flag; what it costs is a renderer class swap, not a name change.
+        // One step's word hidden while its name stays: a single flag on the wire, and a renderer
+        // class swap rather than a name change.
         'nodes/wizard-hidden-label.json' => fn (): Component => Wizard::make([
             Step::make('Upload')
                 ->icon('circle-check')
@@ -1081,8 +1035,8 @@ function fixtureBuilders(): array
                 ]),
         ])
             ->label('Import the records'),
-        // ADR-0094: the type half drawn as a segmented control. Only the first
-        // child changes type; the key select and the fieldset around it do not.
+        // The type half drawn as a segmented control. Only the first child changes type; the key
+        // select and the fieldset do not.
         'nodes/morph-to-select-toggle-buttons.json' => fn (): Component => Form::make('/tasks')
             ->reactive('/tasks/_oriel/reactive')
             ->schema([
@@ -1094,9 +1048,8 @@ function fixtureBuilders(): array
                         MorphToSelectType::make(FixtureTask::class)->label('Task'),
                     ]),
             ]),
-        // ADR-0041 S1: steps() as the whole modal body. Exactly one wizard node
-        // is the schema, which is what lets the renderer infer that the body owns
-        // the footer.
+        // steps() as the whole modal body. Exactly one wizard node is the schema, which lets the
+        // renderer infer that the body owns the footer.
         'nodes/action-steps.json' => fn (): Component => Action::make('Start the setup')
             ->action('/oriel-actions/setup')
             ->modalHeading('Set up a project')
@@ -1112,9 +1065,8 @@ function fixtureBuilders(): array
                         Radio::make('plan')->label('Plan')->options(['free' => 'Free', 'team' => 'Team']),
                     ]),
             ]),
-        // ADR-0088: the calendar tuners, on the field that carries the trait.
-        // firstDayOfWeek 7 is v5's Sunday, which the renderer renumbers to
-        // reka's 0 — the wire keeps v5's vocabulary.
+        // The calendar tuners, on the field that carries the trait. firstDayOfWeek 7 is v5's
+        // Sunday, which the renderer renumbers to reka's 0; the wire keeps v5's vocabulary.
         'nodes/calendar-tuners.json' => fn (): Component => DatePicker::make('starts_on')
             ->label('Starts on')
             ->native(false)
@@ -1123,8 +1075,8 @@ function fixtureBuilders(): array
             ->disabledDates(['2026-03-05', '2026-03-06'])
             ->weekStartsOnSunday()
             ->locale('de-DE'),
-        // ADR-0087: the wizard's own two words, beside the modal's own submit
-        // label so the precedence the renderer applies has something to beat.
+        // The wizard's own two words, beside the modal's submit label, so the precedence the
+        // renderer applies has something to beat.
         'nodes/wizard-labels.json' => fn (): Component => Action::make('Set up a project')
             ->action('/projects')
             ->modalHeading('Set up a project')
@@ -1140,8 +1092,8 @@ function fixtureBuilders(): array
                             ->schema([TextInput::make('seats')->label('Seats')]),
                     ]),
             ]),
-        // ADR-0032 F1/F2: a flex row with an opted-out child, and columnOrder
-        // proving it works in a flex context where columnSpan would not.
+        // A flex row with an opted-out child, and columnOrder working in a flex context where
+        // columnSpan would not.
         'nodes/flex.json' => fn (): Component => Flex::make([
             Section::make('Billing address')
                 ->schema([
@@ -1157,26 +1109,18 @@ function fixtureBuilders(): array
             ->from('md')
             ->align('between')
             ->verticalAlignment('center'),
-        // ADR-0076: the amount is a decimal string in MAJOR units and the ISO
-        // 4217 code is author configuration, never a second submitted value.
-        // The symbol, separators and fraction digits stay off the wire because
-        // the client derives all four from the code via Intl.NumberFormat.
-        // ADR-0077: the component hatch's canonical serialization. Oriel owns
-        // this fixture even though applications own their types, because the
-        // holder is Oriel's class and its output shape is the contract the
-        // authoring docs promise. Nothing here is special to the hatch: it is
-        // the ordinary {type, props, children} node, which is the point.
+        // The component hatch's canonical serialization. Oriel owns this fixture although
+        // applications own their types, because the holder is Oriel's class and its output shape
+        // is the contract the docs promise. Nothing here is special to the hatch: it is the
+        // ordinary {type, props, children} node, which is the point.
         'nodes/custom.json' => fn (): Component => Custom::make('acme:stat-card')
             ->prop('label', 'Revenue')
             ->prop('value', '$1,240')
             ->prop('trend', ['direction' => 'up', 'percentage' => 12])
             ->schema([Text::make('Compared with last month')]),
-        // ADR-0079: the FIELD half of the same hatch, and the shape chosen is
-        // the object-valued leaf rather than a scalar one, because the scalar
-        // case is indistinguishable from a core field's node and would pin
-        // nothing this file does not already pin. One name, a structured
-        // value, and the core field props beside it: that is the whole
-        // contract the authoring docs promise an application.
+        // The field half of the hatch, as an object-valued leaf rather than a scalar one: a scalar
+        // case is indistinguishable from a core field's node and would pin nothing new. One name,
+        // a structured value, and the core field props beside it is the whole contract.
         'nodes/custom-field.json' => fn (): Component => ParityAuthoredAddress::make('address')
             ->label('Postal address')
             ->helperText('We only use this for delivery.')
@@ -1186,22 +1130,24 @@ function fixtureBuilders(): array
                 'postcode' => '00100',
                 'country' => 'LK',
             ]),
+        // The amount is a decimal string in major units, and the ISO 4217 code is author
+        // configuration, never a second submitted value. The symbol, separators and fraction
+        // digits stay off the wire because the client derives them from the code through
+        // Intl.NumberFormat.
         'nodes/currency.json' => fn (): Component => Currency::make('amount')
             ->label('Amount')
             ->currency('NZD')
             ->locale('en-NZ')
             ->default('1234.50'),
-        // ADR-0076: the picker's rows ride the node because no browser API can
-        // produce a dial code — Intl has no phone member and
-        // Intl.supportedValuesOf('region') throws.
+        // The picker's rows ride the node because no browser API produces a dial code: Intl has no
+        // phone member and Intl.supportedValuesOf('region') throws.
         'nodes/phone.json' => fn (): Component => Phone::make('phone')
             ->label('Phone')
             ->defaultCountry('NZ')
             ->countries(['NZ', 'AU', 'GB']),
-        // ADR-0076: `Country::make()` returns a configured Select, so this
-        // fixture's type is `select` and NOT a node of its own. The curated
-        // three keep the fixture readable; the 249-entry default list and its
-        // localized labels are pinned in CountryCurrencyPhoneTest instead.
+        // `Country::make()` returns a configured Select, so this fixture's type is `select`, not a
+        // node of its own. The curated three keep the fixture readable; the 249-entry default list
+        // and its localized labels are pinned in CountryCurrencyPhoneTest.
         'nodes/country.json' => fn (): Component => Country::make('country')
             ->label('Country')
             ->placeholder('Select a country')
@@ -1211,18 +1157,17 @@ function fixtureBuilders(): array
             ->label('Country')
             ->placeholder('Select a country')
             ->options(['us' => 'United States', 'gb' => 'United Kingdom', 'de' => 'Germany']),
-        // ADR-0031 D4: multiple() is array state and a combobox with chips, so
-        // the chrome bag (including the per-chip remove template) rides along.
+        // multiple() is array state and a combobox with chips, so the chrome bag (including the
+        // per-chip remove template) rides along.
         'nodes/select-multiple.json' => fn (): Component => Select::make('roles')
             ->label('Roles')
             ->placeholder('Pick roles')
             ->options(['admin' => 'Admin', 'editor' => 'Editor', 'viewer' => 'Viewer'])
             ->multiple()
             ->default(['editor']),
-        // ADR-0031 D1/D5: the async options contract and the edit-value
-        // guarantee. The static options show while the query is empty, the
-        // optionsUrl serves typed searches, and the current value's pair rides
-        // selectedOptions because it is absent from the options.
+        // The async options contract and the edit-value guarantee: the static options show while
+        // the query is empty, the optionsUrl serves typed searches, and the current value's pair
+        // rides selectedOptions because it is absent from the options.
         'nodes/select-searchable.json' => fn (): Component => Select::make('owner')
             ->label('Owner')
             ->placeholder('Search people')
@@ -1234,10 +1179,9 @@ function fixtureBuilders(): array
             ->searchable()
             ->optionsUrl('/oriel-projects/options/owner')
             ->getOptionLabelUsing(fn (int $value): string => 'Amara Okafor'),
-        // ADR-0046: the create-option form rides the named `create-option` slot
-        // since ADR-0053 D2b moved it off the node's children, and its chrome
-        // rides one createOption object. The scoped result prop the flow returns
-        // is not a node, so no fixture carries it (the ADR-0035 N6 precedent).
+        // The create-option form rides the named `create-option` slot, and its chrome rides one
+        // createOption object. The scoped result prop the flow returns is not a node, so no
+        // fixture carries it.
         'nodes/select-create-option.json' => fn (): Component => Select::make('team_id')
             ->label('Team')
             ->options([
@@ -1250,11 +1194,10 @@ function fixtureBuilders(): array
             ])
             ->createOptionUrl('/oriel-teams')
             ->createOptionModalHeading('New team'),
-        // ADR-0093: the SECOND submit, and the fixture that proves the gate. The
-        // sibling above is single-valued and carries no `createAnotherLabel`,
-        // which is the additivity check as well as the port: v5 gates the
-        // affordance to multiple() because a single select REPLACES rather than
-        // appends, so a second create there would silently discard the first.
+        // The second submit, and the fixture that proves the gate. The sibling above is
+        // single-valued and carries no `createAnotherLabel`: v5 gates the affordance to multiple()
+        // because a single select replaces rather than appends, so a second create would discard
+        // the first.
         'nodes/select-create-another.json' => fn (): Component => Select::make('skill_ids')
             ->label('Skills')
             ->options([
@@ -1267,24 +1210,19 @@ function fixtureBuilders(): array
             ])
             ->createOptionUrl('/oriel-skills')
             ->createOptionModalHeading('New skill'),
-        // ADR-0053 D2: the edit half, and the reason the two forms are symmetric.
-        // Both slots are declared here because a select that can create AND edit is
-        // the shape the pair was designed for, and the fixture is what proves the
-        // two chrome objects and the two slots coexist without either shadowing the
-        // other. It also pins the {key} placeholder reaching the wire UNSUBSTITUTED:
-        // the client puts the selected value in, so a server-side substitution would
-        // be a different feature.
-        // ADR-0053 D1: the first fixture whose CONTENT depends on a third-party
-        // library version, because the highlighting happens on the server and the
-        // markup is what reaches the wire. A phiki upgrade that changes its output
-        // legitimately updates this file, which is a conscious edit rather than the
-        // forbidden kind (adjusting a fixture so code passes): the code changed
-        // under it. The snippet is deliberately one line so the diff stays readable.
+        // The first fixture whose content depends on a third-party library version, because
+        // highlighting happens on the server and the markup is what reaches the wire. A phiki
+        // upgrade that changes its output legitimately updates this file (the code changed under
+        // it). The snippet is one line so the diff stays readable.
         'nodes/code-entry.json' => fn (): Component => Infolist::make()
             ->record(['snippet' => 'echo 1;'])
             ->schema([
                 CodeEntry::make('snippet')->label('Snippet')->grammar(Grammar::Php)->copyable(),
             ]),
+        // The edit half, and why the two forms are symmetric: a select that can create and
+        // edit is the shape the pair was designed for, and this proves the two chrome objects
+        // and slots coexist. It also pins the {key} placeholder reaching the wire
+        // unsubstituted: the client puts the selected value in.
         'nodes/select-edit-option.json' => fn (): Component => Select::make('team_id')
             ->label('Team')
             ->options([
@@ -1302,15 +1240,11 @@ function fixtureBuilders(): array
             ])
             ->editOptionUrl('/oriel-teams/{key}')
             ->editOptionModalHeading('Rename team'),
-        // ADR-0047: an attach action introduces NO new node type. It is the
-        // shipped modal-form action (ADR-0018 D2) whose schema is the record
-        // select plus the author's pivot fields, pointed at the attach route, so
-        // the fixture pins the COMPOSED shape rather than a new type (the
-        // ADR-0046 select-create-option precedent). Built here from the
-        // primitives rather than through RelationManager::attachAction(), which
-        // needs a parent model and a registered route: the claim under test is
-        // the wire shape, and the factory that produces it is unit-tested
-        // against these very props in RelationManagerTest.
+        // An attach action introduces no node type: it is the ordinary modal-form action whose
+        // schema is the record select plus the author's pivot fields, pointed at the attach route,
+        // so the fixture pins the composed shape. Built from the primitives rather than
+        // RelationManager::attachAction(), which needs a parent model and a route; that factory is
+        // unit-tested against these props in RelationManagerTest.
         'nodes/attach-action.json' => fn (): Component => Action::make('Attach')
             ->action('/oriel-projects/1/collaborators/attach')
             ->modalHeading('Attach collaborator')
@@ -1326,18 +1260,17 @@ function fixtureBuilders(): array
                 ]),
             ]),
         'nodes/table.json' => fn (): Component => membersTable(),
-        // ADR-0099: the two withheld shapes, one fixture each, which is the whole
-        // of the wire change. withhold() stands in for Page's request-aware pass,
-        // which is the only thing that calls it in a real response. The table
-        // keeps its chrome and request state and carries no rows or pagination;
-        // the section keeps its header and slots and carries no children.
-        // ADR-0100 D4: the two modes that skip the count. The cursor one is
-        // mid-set, so it pins both cursors on the page key.
+        // The two modes that skip the count. The cursor one is mid-set, so it pins both cursors on
+        // the page key.
         'nodes/table-pagination-simple.json' => fn (): Component => paginationModeTable(PaginationMode::Simple),
         'nodes/table-pagination-cursor.json' => fn (): Component => paginationModeTable(
             PaginationMode::Cursor,
             ['page' => (new Cursor(['fixture_projects.id' => 2], true))->encode()],
         ),
+        // The two withheld shapes, one fixture each, which is the whole wire change.
+        // withhold() stands in for Page's request-aware pass. The table keeps its chrome and
+        // request state and carries no rows or pagination; the section keeps its header and
+        // slots and carries no children.
         'nodes/table-withheld.json' => fn (): Component => Table::make('orders')
             ->columns([
                 TextColumn::make('reference')->label('Reference')->sortable()->searchable(),
@@ -1355,10 +1288,8 @@ function fixtureBuilders(): array
             ->schema([Text::make('Arrives with the follow-up')])
             ->deferLoading()
             ->withhold(),
-        // ADR-0103: a layout withheld inside a page form is the ADR-0099 shape
-        // unchanged; the form around it carries nothing new.
-        // ADR-0104: a container bound to a relation names the fields inside
-        // under it, which is all it puts on the wire.
+        // A container bound to a relation names the fields inside under it, which is all it puts
+        // on the wire.
         'nodes/section-relationship.json' => fn (): Component => Form::make('/members/1')
             ->method('put')
             ->submitLabel('Save member')
@@ -1368,6 +1299,8 @@ function fixtureBuilders(): array
                     ->relationship('team')
                     ->schema([TextInput::make('name')->label('Team name')]),
             ]),
+        // A layout withheld inside a page form is the withheld section unchanged; the form
+        // around it carries nothing new.
         'nodes/form-withheld-section.json' => fn (): Component => Form::make('/projects/1')
             ->method('put')
             ->submitLabel('Save project')
@@ -1380,9 +1313,8 @@ function fixtureBuilders(): array
                     ->deferLoading()
                     ->withhold(),
             ]),
-        // ADR-0024 amendment: columns without label() derive their header from
-        // the key server-side (the exact Filament v5 column transform), so the
-        // wire always carries a label.
+        // Columns without label() derive their header from the key server-side (v5's own column
+        // transform), so the wire always carries a label.
         'nodes/table-derived-labels.json' => fn (): Component => Table::make('audit-log')
             ->columns([
                 TextColumn::make('email_verified_at'),
@@ -1411,43 +1343,32 @@ function fixtureBuilders(): array
         'nodes/table-filter-searchable.json' => fn (): Component => searchableFilterMembersTable(),
         'nodes/table-grouped-actions.json' => fn (): Component => groupedActionsMembersTable(),
         'nodes/table-record-url.json' => fn (): Component => recordUrlMembersTable(),
-        // ADR-0071's row chrome. One fixture for the table-level row decisions
-        // rather than one per method, because they are read together on the
-        // same <tr> and a reader comparing them wants them side by side.
+        // The row chrome: one fixture for the table-level row decisions, because they are read
+        // together on the same <tr>.
         'nodes/table-row-chrome.json' => fn (): Component => rowChromeMembersTable(),
-        // ADR-0082, the per-column chrome. Its own fixture rather than keys
-        // added to the row-chrome table above, for that fixture's own stated
-        // reason: what this pins is a COLUMN-level set, and folding it in would
-        // have made one fixture answer two unrelated questions. It carries all
-        // five members at once because they share a serialization site and the
-        // thing worth pinning is their key ORDER beside the display keys.
+        // The per-column chrome, in its own fixture because it is a column-level set and folding
+        // it into the row chrome would make one fixture answer two questions. All five members
+        // share a serialization site, and their key order beside the display keys is what is
+        // pinned.
         'nodes/table-column-chrome.json' => fn (): Component => columnChromeMembersTable(),
-        // ADR-0082, the table-level chrome. Its own fixture for the same reason
-        // the column one has its own: what it pins is the SEARCH object gaining
-        // two keys and the empty state gaining an icon and real Action nodes,
-        // and no shipped fixture carries either shape.
+        // The table-level chrome: the search object gaining two keys and the empty state gaining
+        // an icon and real Action nodes, shapes no other fixture carries.
         'nodes/table-search-chrome.json' => fn (): Component => searchChromeMembersTable(),
-        // ADR-0082, the actions half: the trigger's own chrome and the group's
-        // dropdown geometry, on one group so the two halves are pinned in the
+        // The trigger's own chrome and the group's dropdown geometry, on one group, pinned in the
         // relationship an author writes them in.
         'nodes/action-chrome.json' => fn (): Component => chromedActionGroup(),
-        // ADR-0082's modal chrome tail, all seven on one action. Its own fixture
-        // because what it pins is the SHAPE of the modal chrome block, which no
-        // shipped fixture carries past the three ADR-0040 flags.
+        // The modal chrome, all seven members on one action: the shape of the modal chrome block,
+        // which no other fixture carries past the three presentation flags.
         'nodes/action-modal-chrome.json' => fn (): Component => chromeTailAction(),
-        // ADR-0071 amendment: `paginated(false)`. Separate from the row chrome
-        // above because what it pins is a set of absences on a table that still
-        // carries selection, and folding it in would have made the row-chrome
-        // fixture answer two unrelated questions.
+        // `paginated(false)`: a set of absences on a table that still carries selection, kept
+        // apart from the row chrome so each fixture answers one question.
         'nodes/table-unpaginated.json' => fn (): Component => unpaginatedMembersTable(),
         'nodes/table-editable.json' => fn (): Component => editableTasksTable(),
-        // ADR-0061 V1. Its own fixture rather than a wider table-editable.json,
-        // on that record's own reasoning: the two features are independent and a
-        // focused fixture fails more legibly. What it pins is the split — a
-        // per-row source rides the CELLS while the column carries only the
-        // marker, and under the lazy mode the cell carries just the pair for the
-        // value it holds — plus the empty per-row list, which is a legal state
-        // here and a refusal for a table-wide array.
+        // Per-row options in their own fixture, since the features are independent and a focused
+        // fixture fails more legibly. It pins the split: a per-row source rides the cells while
+        // the column carries only the marker, and under the lazy mode a cell carries just the pair
+        // for its value. Plus the empty per-row list, legal here and refused for a table-wide
+        // array.
         'nodes/table-editable-async.json' => fn (): Component => perRecordOptionsTasksTable(),
         'nodes/table-editable-searchable.json' => fn (): Component => searchableOptionsTasksTable(),
         'nodes/table-reorder.json' => fn (): Component => reorderableChaptersTable(),
@@ -1458,10 +1379,9 @@ function fixtureBuilders(): array
         'nodes/table-cell-links.json' => fn (): Component => cellLinksDocsTable(),
         'nodes/table-bulk-actions.json' => fn (): Component => bulkActionsMembersTable(),
         'nodes/table-soft-delete.json' => fn (): Component => softDeleteMembersTable(),
-        // ADR-0050: a bulk form modal that prefills from the selection. The wire
-        // carries no new prop for it: modal.prefill is the ADR-0018 A4 marker
-        // unchanged, and what makes it selection-aware is that the node is a
-        // bulk-action, so the client appends the selection envelope to the GET.
+        // A bulk form modal that prefills from the selection. No new prop: modal.prefill is the
+        // ordinary marker, and what makes it selection-aware is that the node is a bulk-action, so
+        // the client appends the selection envelope to the GET.
         'nodes/table-bulk-prefill.json' => fn (): Component => Table::make('members')
             ->columns([
                 TextColumn::make('name')->label('Name'),
@@ -1495,12 +1415,10 @@ function fixtureBuilders(): array
             ->placeholder('you@example.com')
             ->helperText('We never share your email.')
             ->required(),
-        // ADR-0081. The hint family and three of the ten extra-content
-        // positions on one field, because what the fixture has to hold is that
-        // the two are DIFFERENT channels: the hint is props (no Icon node
-        // exists to compose, so the preset is not a node list here as it is in
-        // v5) while the positions are ordinary named slots carrying whole
-        // nodes. A fixture naming only one of the two would let the other drift.
+        // The hint family and three of the ten extra-content positions on one field, because the
+        // two are different channels: the hint is props (no Icon node exists to compose, so the
+        // preset is not a node list as in v5) while the positions are named slots carrying whole
+        // nodes. A fixture naming one would let the other drift.
         'nodes/field-extra-content.json' => fn (): Component => TextInput::make('vat_number')
             ->label('VAT number')
             ->helperText('Leave blank if you are not VAT registered.')
@@ -1509,8 +1427,8 @@ function fixtureBuilders(): array
             ->aboveLabel([Text::make('Billing')])
             ->afterLabel([Badge::make('EU only')])
             ->belowContent([Text::make('Format: two letters followed by up to twelve digits.')]),
-        // ADR-0105. The slider's options travel as data, each under its setter's
-        // name; the canonical one carries only what v5's setUp() adds (required).
+        // The slider's options travel as data, each under its setter's name; the canonical one
+        // carries only what v5's setUp() adds (required).
         'nodes/slider.json' => fn (): Component => Slider::make('rating')->label('Rating'),
         // A range: two handles, so a name per handle, plus every option family a
         // noUiSlider build reads, so a renderer that drops one is caught here.
@@ -1526,11 +1444,9 @@ function fixtureBuilders(): array
             ->pipsValues([0, 250, 500, 750, 1000])
             ->minDifference(50)
             ->maxDifference(800),
-        // ADR-0056. The preview is an ENDPOINT rather than a wire prop, so unlike
-        // CodeEntry no fixture here carries generated markup: what travels is the
-        // URL the renderer posts to. The rendered HTML's safety is pinned by the
-        // hostile matrix in MarkdownEditorTest and at the playground's two outer
-        // layers, which is where that markup actually exists.
+        // The preview is an endpoint rather than a wire prop, so unlike CodeEntry no fixture
+        // carries generated markup, only the URL the renderer posts to. The rendered HTML's safety
+        // is pinned by the hostile matrix in MarkdownEditorTest and at the playground's layers.
         'nodes/markdown-editor.json' => fn (): Component => MarkdownEditor::make('description')
             ->label('Description')
             ->helperText('Markdown is supported.')
@@ -1547,9 +1463,8 @@ function fixtureBuilders(): array
             ->fileAttachmentsUsing('/projects/1/markdown/attachments')
             ->fileAttachmentsAcceptedFileTypes(['image/png', 'image/jpeg'])
             ->fileAttachmentsMaxSize(2048),
-        // ADR-0057. The default toolbar carries `table`, which is v5's default too,
-        // so even the minimal fixture ships the eleven floating cell-operation
-        // labels: the floating toolbar exists whenever a table can.
+        // The default toolbar carries `table`, as v5's does, so even the minimal fixture ships the
+        // eleven floating cell-operation labels.
         'nodes/rich-editor.json' => fn (): Component => RichEditor::make('body')
             ->label('Body')
             ->helperText('Formatting is supported.')
@@ -1564,10 +1479,9 @@ function fixtureBuilders(): array
             ->fileAttachmentsUsing('/projects/1/rich/attachments')
             ->fileAttachmentsAcceptedFileTypes(['image/png', 'image/jpeg'])
             ->fileAttachmentsMaxSize(2048),
-        // ADR-0057 D5, and this fixture is itself a security assertion rather than
-        // only a shape: the record's body carries a <script> and the fixture does
-        // not, because html() sanitizes at serialization. A fixture that started
-        // passing with the script present would be the regression.
+        // A security assertion as well as a shape: the record's body carries a <script> and the
+        // fixture does not, because html() sanitizes at serialization. A fixture that passed with
+        // the script present would be the regression.
         'nodes/text-entry-html.json' => fn (): Component => Infolist::make()
             ->record(['body' => '<h2 class="oriel-align-center">Kickoff</h2><p>Ship <strong>early</strong>.</p><script>alert(1)</script>'])
             ->schema([
@@ -1708,9 +1622,8 @@ function fixtureBuilders(): array
                         ]),
                 ]),
         ),
-        // ADR-0032: tabs nesting a grid, order and start on its children, a flex
-        // row in the second tab, the URL persistence opt-in, and the section's
-        // persisted collapse with both new named regions.
+        // Tabs nesting a grid, order and start on its children, a flex row in the second tab, the
+        // URL persistence opt-in, and the section's persisted collapse with both named regions.
         'pages/tabbed-form.json' => fn (): Envelope => Envelope::make(
             Section::make('Team member')
                 ->collapsible()
@@ -1784,26 +1697,22 @@ function fixtureBuilders(): array
                 ->gap(6)
                 ->schema([
                     Heading::make('Apollo')->level(1),
-                    // The PARENT table declares no identity, so its node carries
-                    // no queryStringIdentifier and it reads and writes the bare
-                    // spatie keys exactly as every table shipped before ADR-0037.
-                    // Its absence here IS the additivity proof.
+                    // The parent table declares no identity, so its node carries no
+                    // queryStringIdentifier and it reads and writes the bare keys; that absence is
+                    // the additivity proof.
                     parentProjectsTable(),
                     Section::make('Tasks')->schema([
-                        // The NESTED table declares one, so it namespaces its
-                        // whole state under `tasks[...]` and cannot collide with
-                        // the table above (ADR-0037 T1).
+                        // The nested table declares one, so it namespaces its state under
+                        // `tasks[...]` and cannot collide with the table above.
                         nestedTasksTable(),
                     ]),
                 ]),
         ),
-        // ADR-0039: the region PLACEHOLDER in situ. What this fixture can pin is
-        // the node a page serializes where a region's content belongs; what it
-        // cannot pin is that content, which travels in the sibling `regions`
-        // prop and is therefore outside every envelope (see fixtures/README.md).
-        // The declared name is passed to Envelope::make() exactly as Page does,
-        // so the placement guard runs here too: drop 'tasks' from that list and
-        // this fixture stops building.
+        // The region placeholder in situ. The fixture pins the node a page serializes where a
+        // region's content belongs; the content itself travels in the sibling `regions` prop,
+        // outside every envelope (see fixtures/README.md). The declared name goes to
+        // Envelope::make() as Page passes it, so the placement guard runs too: drop 'tasks' from
+        // that list and this fixture stops building.
         'pages/page-with-region.json' => fn (): Envelope => Envelope::make(
             Stack::make()
                 ->gap(6)
@@ -1822,22 +1731,16 @@ function fixtureBuilders(): array
             ['tasks'],
         ),
 
-        // ADR-0070: the deferred region's wire contract, which is the elected
-        // protocol touch and the reason this fixture exists at all. The
-        // PROTOCOL SCHEMA does not move for it: `props` is an open object with
-        // no per-type enumeration, so the contract lives here rather than in
-        // `protocol/oriel-protocol.schema.json`.
+        // The deferred region's wire contract. The protocol schema does not move for it: `props`
+        // is an open object with no per-type enumeration, so the contract lives here.
         //
-        // Three placeholders, one per state of the three-valued marker, so the
-        // canonical minimisation is pinned by the same artifact as the two
-        // positive cases: `load`, `visible`, and an eager region that carries
-        // nothing at all.
+        // Three placeholders, one per state of the three-valued marker, so the canonical
+        // minimisation is pinned beside the two positive cases: `load`, `visible`, and an eager
+        // region carrying nothing.
         //
-        // The `deferred` marker is DERIVED rather than authored, which is why
-        // the trigger map is passed to Envelope::make() the way Page passes it:
-        // drop an entry from that map and the matching placeholder loses its
-        // marker, and drop the whole map and the skeleton guard refuses the
-        // build outright.
+        // The `deferred` marker is derived rather than authored, so the trigger map goes to
+        // Envelope::make() as Page passes it: drop an entry and its placeholder loses its marker,
+        // drop the map and the skeleton guard refuses the build.
         'pages/page-with-deferred-region.json' => fn (): Envelope => Envelope::make(
             Stack::make()
                 ->gap(6)
@@ -1857,13 +1760,10 @@ function fixtureBuilders(): array
             ['live' => DeferTrigger::Load, 'cards' => DeferTrigger::Visible],
         ),
 
-        // ADR-0059. The composition finding made concrete: a dashboard is an
-        // ADR-0021 Page holding an ADR-0028 Grid, and nothing here is a widget
-        // container, because there is no such node. The polling half cannot
-        // appear in a page fixture at all, since a poll is refused outside a
-        // region and region payloads are a sibling prop rather than envelope
-        // content (ADR-0039 R6); the region placeholder is what a fixture can
-        // pin, and the interval itself is pinned on the chart node fixture.
+        // A dashboard is a Page holding a Grid, with no widget container node. The polling half
+        // cannot appear in a page fixture, since a poll is refused outside a region and region
+        // payloads are a sibling prop; the region placeholder is what a fixture can pin, and the
+        // interval itself is pinned on the chart fixture.
         'pages/dashboard.json' => fn (): Envelope => Envelope::make(
             Stack::make()
                 ->gap(6)
@@ -1891,10 +1791,9 @@ function fixtureBuilders(): array
 }
 
 /**
- * The unnamespaced half of the nested-tables fixture: an ordinary table that
- * never calls queryStringIdentifier(). Records-based, because a fixture pins the
- * WIRE and must serialize without a request (ADR-0011 D2); the request-reading
- * half of namespacing is unit-tested in TableIdentityTest.
+ * The unnamespaced half of the nested-tables fixture: an ordinary table that never calls
+ * queryStringIdentifier(). Records-based, because a fixture pins the wire and must serialize
+ * without a request; the request-reading half of namespacing is unit-tested in TableIdentityTest.
  */
 function parentProjectsTable(): Table
 {
@@ -1925,17 +1824,11 @@ function nestedTasksTable(): Table
 }
 
 /**
- * Shared by the node and page table fixtures: a records-based members table
- * that needs no request, so it serializes deterministically.
- */
-/**
- * ADR-0034 C1: the colour swatch column. `hex` carries a per-record alt() and
- * copyable(), `accent` neither, so the fixture pins both the named and the
- * default-named swatch plus the clipboard chrome gate.
+ * The colour swatch column. `hex` carries a per-record alt() and copyable(), `accent` neither, so
+ * the fixture pins the named and default-named swatch plus the clipboard chrome gate.
  *
- * The accent values are chosen, not arbitrary: #ffffff is invisible on a light
- * table and #0a0a0a is invisible in dark unless the renderer draws its ring, so
- * this fixture is also the one the visual review reads.
+ * The accent values are chosen: #ffffff is invisible on a light table and #0a0a0a in dark unless
+ * the renderer draws its ring, so this is also the fixture the visual review reads.
  */
 function paletteTable(): Table
 {
@@ -1956,10 +1849,9 @@ function paletteTable(): Table
 }
 
 /**
- * Shared by the two ADR-0075 record-navigation fixtures: a records() crew table
- * whose three rows carry explicit `_key`s, so the ordered set is the author's
- * own document order and every position in it is stated rather than derived
- * from array offsets.
+ * Shared by the two record-navigation fixtures: a records() crew table whose rows carry explicit
+ * `_key`s, so the ordered set is the author's document order and every position is stated rather
+ * than derived from array offsets.
  */
 function navigableCrewTable(): Table
 {
@@ -1975,16 +1867,13 @@ function navigableCrewTable(): Table
 }
 
 /**
- * ADR-0034: the footer summary region. A records() table is request blind
- * (ADR-0011 D2) and single page, so exactly one summary row is emitted, the
- * total, which is also why the S1 invariant is trivially satisfied here: the
- * rows are unfiltered, so the footer is too.
+ * The footer summary region. A records() table is request-blind and single-page, so one summary
+ * row is emitted, the total; the rows are unfiltered, so the footer is too.
  *
- * The three columns cover the whole S4a cell vocabulary in one fixture. `name`
- * carries no summarizer because it is first and its footer cell renders the
- * heading (the S4b guard). `budget` carries one unlabelled summarizer, so its
- * cell is a bare scalar. `score` carries two labelled ones, so its cell is the
- * stacked {label, value} list.
+ * The three columns cover the whole cell vocabulary. `name` carries no summarizer because it is
+ * first and its footer cell renders the heading. `budget` carries one unlabelled summarizer, so
+ * its cell is a bare scalar. `score` carries two labelled ones, so its cell is the stacked {label,
+ * value} list.
  */
 function summarizedProjectsTable(): Table
 {
@@ -2005,26 +1894,21 @@ function summarizedProjectsTable(): Table
 }
 
 /**
- * ADR-0034 L1/L2: columns-layout mode, the second table rendering mode.
+ * Columns-layout mode, the second table rendering mode. One fixture carries the whole container
+ * contract because the contract is the composition: a Split that reflows at a breakpoint, a Stack
+ * inside it with its own rhythm and alignment, a sibling Stack opting out of grow() so the
+ * timestamp block keeps its width, a Grid, and a collapsible Panel.
  *
- * One fixture carries the whole container contract deliberately, because the
- * contract IS the composition: a Split that reflows at a breakpoint, a Stack
- * nested inside it with its own rhythm and alignment, a sibling Stack opting out
- * of grow() so the timestamp block stays its natural width, a Grid, and a
- * collapsible Panel. Splitting these across fixtures would have tested five
- * containers and not one tree.
- *
- * It also pins the interplays that are easy to regress and invisible in a
- * flat fixture: a dot-path key resolving inside a container, a decorated
- * (structured) cell inside a container, and a recordUrl whose anchor has to
- * DESCEND past the image to the first eligible text child.
+ * It also pins interplays a flat fixture cannot show: a dot-path key resolving inside a container,
+ * a structured cell inside a container, and a recordUrl whose anchor must descend past the image
+ * to the first eligible text child.
  */
 function layoutColumnsInboxTable(): Table
 {
     return Table::make('layout-inbox')
-        // The closure form, which is the one that resolves per row. A static
-        // recordUrl('/inbox/{key}') would emit the literal placeholder, because
-        // unlike Column::url() the row url is never substituted client side.
+        // The closure form, which resolves per row. A static recordUrl('/inbox/{key}') would emit
+        // the literal placeholder, because unlike Column::url() the row url is never substituted
+        // client side.
         ->recordUrl(static fn (array $record): string => '/inbox/'.$record['_key'])
         ->columns([
             Split::make([
@@ -2068,17 +1952,8 @@ function layoutColumnsInboxTable(): Table
 }
 
 /**
- * ADR-0030: the filters-breadth shapes a deterministic records() fixture can
- * express: a base filter with toggle(), a ternary on a nullable column, and a
- * multiple select with a default. A relationship filter resolves its options
- * from a live model, so it cannot appear in a fixture and is covered by unit
- * tests and the playground. The records path never consults the request, so
- * the base filter's query closure is declared but never evaluated here.
- */
-/**
- * ADR-0051 D1: a filter carrying real schema. The from/to range is built from the
- * ordinary ADR-0028 layout vocabulary, which is the decision the fixture pins:
- * a filter form is a form, not a parallel mini-vocabulary.
+ * A filter carrying real schema. The from/to range is built from the ordinary layout vocabulary,
+ * the decision the fixture pins: a filter form is a form, not a parallel mini-vocabulary.
  */
 function parityFilterSchemaTable(): Table
 {
@@ -2106,9 +1981,8 @@ function parityFilterSchemaTable(): Table
 }
 
 /**
- * ADR-0051 D2: the three placement controls on one table. `before-content` is the
- * layout that makes a width mean something, so it is the one that carries all
- * three at once.
+ * The three placement controls on one table. `before-content` is the layout that makes a width
+ * mean something, so it carries all three.
  */
 function parityPlacedFiltersTable(): Table
 {
@@ -2126,9 +2000,8 @@ function parityPlacedFiltersTable(): Table
 }
 
 /**
- * ADR-0051 D3: the per-column search flags. Three columns, three readings: global
- * only (what shipped before this record), individual AND global, and individual
- * only, which is the one that must NOT conjure a global search input.
+ * The per-column search flags, three readings: global only, individual and global, and individual
+ * only, which must not conjure a global search input.
  */
 function parityColumnSearchTable(): Table
 {
@@ -2143,6 +2016,12 @@ function parityColumnSearchTable(): Table
         ]);
 }
 
+/**
+ * The filter shapes a deterministic records() fixture can express: a base filter with toggle(),
+ * a ternary on a nullable column, and a multiple select with a default. A relationship filter
+ * resolves its options from a live model, so unit tests and the playground cover it. The records
+ * path never consults the request, so the base filter's query closure is never evaluated here.
+ */
 function filteredMembersTable(): Table
 {
     return Table::make('filtered-members')
@@ -2167,10 +2046,9 @@ function filteredMembersTable(): Table
         ]);
 }
 
-// ADR-0031 D7: a searchable() filter renders the popover combobox over its
-// declared options, and an optionsUrl filter has no complete whitelist by
-// design (its declared options are empty). Both gate the filter combobox
-// chrome into the table's translations bag.
+// A searchable() filter renders the popover combobox over its declared options, and an optionsUrl
+// filter has no complete whitelist by design (its declared options are empty). Both gate the
+// filter combobox chrome into the table's translations bag.
 function searchableFilterMembersTable(): Table
 {
     return Table::make('searchable-filter-members')
@@ -2192,6 +2070,10 @@ function searchableFilterMembersTable(): Table
         ]);
 }
 
+/**
+ * Shared by the node and page table fixtures: a records-based members table that needs no
+ * request, so it serializes deterministically.
+ */
 function membersTable(): Table
 {
     return Table::make('members')
@@ -2211,19 +2093,12 @@ function membersTable(): Table
 }
 
 /**
- * The v2 interactive counterpart of membersTable(): the same records with the
- * search, filter, and row-action surface (ADR-0012) layered on. It stays
- * records-based so it needs no request and serializes deterministically. Search
- * carries only its enabled flag, since a records source never reads a request.
- */
-/**
- * ADR-0069: the saved views surface. A records() table, so the fixture stays
- * deterministic and free of an HTTP context (ADR-0011 D2), which also means it
- * shows the PICKER's shape rather than an applied view: `items`, the two
- * endpoints, and the D3 column payload on the one view that opts into it.
+ * The saved views surface. A records() table, so the fixture stays deterministic with no HTTP
+ * context, which also means it shows the picker's shape rather than an applied view: `items`, the
+ * two endpoints, and the column payload on the one view that opts in.
  *
- * The stored parameters are deliberately absent from the wire. They never leave
- * the server, because a view is applied as `?view=<key>` and expanded there.
+ * The stored parameters are absent from the wire: a view is applied as `?view=<key>` and expanded
+ * on the server.
  */
 function savedViewsMembersTable(): Table
 {
@@ -2253,17 +2128,18 @@ function savedViewsMembersTable(): Table
         ->authorizeSavedViewsUsing(fn (): bool => true);
 }
 
+/**
+ * The interactive counterpart of membersTable(): the same records with the search, filter and
+ * row-action surface layered on. Records-based, so it needs no request; search carries only its
+ * enabled flag, since a records source never reads a request.
+ */
 function interactiveMembersTable(): Table
 {
-    // ADR-0024 D7: the interactive members table also exercises column display
-    // breadth. role is a badge with a per-record color map, subscribed is a
-    // boolean IconColumn, avatar is an ImageColumn with per-record alt, and
-    // email carries a limit(). The name and email cells stay scalar (limit is
-    // column wide), so only the decorated and non text columns emit structured
-    // cells (ADR-0024 D2). It also exercises the table-level reorder amendment
-    // (ADR-0025): reorderableColumns() opts the whole table in and avatar is
-    // fixed(), so avatar pins to the logical start edge and every other column
-    // joins the contiguous reorderable region.
+    // Column display breadth: role is a badge with a per-record colour map, subscribed a boolean
+    // IconColumn, avatar an ImageColumn with per-record alt, and email carries a limit(). The name
+    // and email cells stay scalar (limit is column-wide), so only the decorated and non-text
+    // columns emit structured cells. reorderableColumns() opts the whole table in and avatar is
+    // fixed(), so avatar pins to the start edge and every other column joins the reorderable run.
     $avatar = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
     return Table::make('members')
@@ -2304,10 +2180,9 @@ function interactiveMembersTable(): Table
 }
 
 /**
- * The grouped counterpart of interactiveMembersTable() (ADR-0015): the same
- * table with an inline View action beside an action group that collects a plain
- * action and a "Danger zone" section, proving recordActions mixes actions and
- * groups and that the {key} placeholder is substituted through a group.
+ * The grouped counterpart of interactiveMembersTable(): an inline View action beside an action
+ * group holding a plain action and a "Danger zone" section, proving recordActions mixes actions
+ * and groups and that the {key} placeholder is substituted through a group.
  */
 function groupedActionsMembersTable(): Table
 {
@@ -2343,12 +2218,10 @@ function groupedActionsMembersTable(): Table
 }
 
 /**
- * ADR-0017's honesty proof: a closure-built tree reproduces a byte frozen
- * fixture exactly, the same as any static tree. recordUrl() is a Closure
- * reading the row's own array to build a per-row url, formatStateUsing()
- * uppercases the role at serialization, and openRecordUrlInNewTab() is a
- * table level Closure with no $record. Nothing here is visible on the wire
- * except the values these closures resolved to, plus the reserved `_url`
+ * A closure-built tree reproduces a byte-frozen fixture exactly, as a static tree does.
+ * recordUrl() is a Closure reading the row's array to build a per-row url, formatStateUsing()
+ * uppercases the role at serialization, and openRecordUrlInNewTab() is a table-level Closure with
+ * no $record. Only the values these closures resolved to reach the wire, plus the reserved `_url`
  * row key beside `_key`.
  */
 function recordUrlMembersTable(): Table
@@ -2369,14 +2242,11 @@ function recordUrlMembersTable(): Table
 }
 
 /**
- * ADR-0071's table chrome. `striped()` is a table-level flag resolved once with
- * no record, so it rides `props` like any other; what it pins is the CANONICAL
- * MINIMISATION, since the renderer owns which rows the stripe lands on and the
- * wire says only that striping is on. `extremePaginationLinks()` rides the
- * pagination block beside the rest of the bar's description, and it is pinned on
- * a records() table on purpose: a static source is always ONE page, so the flag
- * is present while the controls it names can never draw, which is the "one
- * pagination shape across both sources" property stated as a fixture.
+ * The table chrome. `striped()` is a table-level flag resolved once with no record, so it rides
+ * `props`; what it pins is the canonical minimisation, since the renderer owns which rows the
+ * stripe lands on. `extremePaginationLinks()` rides the pagination block, pinned on a records()
+ * table on purpose: a static source is always one page, so the flag is present while its controls
+ * can never draw, the one-pagination-shape-across-sources property as a fixture.
  */
 function rowChromeMembersTable(): Table
 {
@@ -2396,10 +2266,9 @@ function rowChromeMembersTable(): Table
 }
 
 /**
- * ADR-0082's modal chrome tail. Every member at its NON-default at once, which
- * is the only arrangement that pins all seven: each is omitted at its default
- * by construction, so a fixture that set any of them to the shipped behaviour
- * would pin an absence indistinguishable from never having called the setter.
+ * The modal chrome, every member at its non-default at once, the only arrangement that pins all
+ * seven: each is omitted at its default, so a fixture setting any to the shipped behaviour would
+ * pin an absence indistinguishable from never calling the setter.
  */
 function chromeTailAction(): Action
 {
@@ -2418,9 +2287,8 @@ function chromeTailAction(): Action
 }
 
 /**
- * ADR-0082's action chrome. The group carries the geometry and the trigger's
- * tooltip; its children carry the trigger chrome, including the preset whose
- * whole content is a localized label and a key.
+ * The action chrome. The group carries the geometry and the trigger's tooltip; its children carry
+ * the trigger chrome, including the preset whose whole content is a localized label and a key.
  */
 function chromedActionGroup(): ActionGroup
 {
@@ -2442,11 +2310,10 @@ function chromedActionGroup(): ActionGroup
 }
 
 /**
- * ADR-0082's table-level chrome: the search box's own placeholder and timing,
- * and an empty state with an icon and an action. The placeholder is the member
- * worth pinning, because it carries NO key of its own: it replaces the
- * localized `search` string inside the translations bag, which is what the
- * fixture shows and a prop-shaped port would not.
+ * The table-level chrome: the search box's own placeholder and timing, and an empty state with an
+ * icon and an action. The placeholder carries no key of its own: it replaces the localized
+ * `search` string inside the translations bag, which the fixture shows and a prop-shaped port
+ * would not.
  */
 function searchChromeMembersTable(): Table
 {
@@ -2462,11 +2329,10 @@ function searchChromeMembersTable(): Table
 }
 
 /**
- * ADR-0082's per-column chrome, all five members on one table: a verbatim CSS
- * width, the heading's own wrap and tooltip, the click opt-out, and the cross
- * axis. The click opt-out rides a column that ALSO declares a url, which is the
- * combination worth pinning: v5 keeps the url and renders it unclickable rather
- * than refusing the pair, and the eligible-column answer moves with it.
+ * The per-column chrome, all five members on one table: a verbatim CSS width, the heading's own
+ * wrap and tooltip, the click opt-out, and the cross axis. The click opt-out rides a column that
+ * also declares a url: v5 keeps the url and renders it unclickable rather than refusing the pair,
+ * and the eligible-column answer moves with it.
  */
 function columnChromeMembersTable(): Table
 {
@@ -2492,14 +2358,11 @@ function columnChromeMembersTable(): Table
 }
 
 /**
- * ADR-0071 D2's `paginated(false)`, with selection beside it, because the two
- * together are the interplay cell that had to be CORRECTED rather than merely
- * pinned: the renderer reads the matching total off the pagination block, so a
- * selectable table with no block is exactly where a wrong answer surfaces.
+ * `paginated(false)` with selection beside it, the interplay where a wrong answer surfaces: a
+ * selectable table with no pagination block cannot read its matching total off that block.
  *
- * The feature here is a set of ABSENCES, which is why it earns a fixture and not
- * only a unit assertion: no `pagination` block, and none of the six strings that
- * describe a bar. The selection strings stay, because selection is still on.
+ * The feature is a set of absences, which earns it a fixture: no `pagination` block and none of
+ * the six strings describing a bar. The selection strings stay, because selection is still on.
  */
 function unpaginatedMembersTable(): Table
 {
@@ -2519,15 +2382,12 @@ function unpaginatedMembersTable(): Table
 }
 
 /**
- * The ADR-0055 D4/D6 record-reordering fixture: the two calls that make a table
- * reorderable, and nothing else. `reorderable()` names the sequence column and
- * `reorderUsing()` names the app-owned endpoint, and only the endpoint reaches
- * the wire, because the column is a server concern the client has no use for.
+ * The record-reordering fixture: the two calls that make a table reorderable, and nothing else.
+ * `reorderable()` names the sequence column and `reorderUsing()` the app-owned endpoint, and only
+ * the endpoint reaches the wire.
  *
- * A records() source, like every fixture here. That is legal by design: the
- * ADR-0055 boundary validates an array claim exactly as it validates a query one
- * (the ADR-0022 D2 precedent), and only applyReorder() refuses an array source,
- * because only the WRITE needs a column.
+ * A records() source, legal by design: the boundary validates an array claim as it validates a
+ * query one, and only applyReorder() refuses an array source, since only the write needs a column.
  */
 function reorderableChaptersTable(): Table
 {
@@ -2546,14 +2406,10 @@ function reorderableChaptersTable(): Table
 }
 
 /**
- * ADR-0071's `maxSelectableRecords()` (built by that record's amendment): the
- * cap and the string that explains it, which is the one place this member
- * deliberately exceeds v5.
- *
- * Both keys are conditional on the cap, so a fixture is what pins that they
- * arrive TOGETHER. A cap with no message would be the disabled control v5 ships
- * and this project refuses; a message with no cap would be a string nothing can
- * interpolate.
+ * `maxSelectableRecords()`: the cap and the string explaining it, where this member exceeds v5.
+ * Both keys are conditional on the cap, so a fixture pins that they arrive together: a cap with no
+ * message would be v5's unexplained disabled control, and a message with no cap a string nothing
+ * can interpolate.
  */
 function cappedSelectionMembersTable(): Table
 {
@@ -2569,24 +2425,10 @@ function cappedSelectionMembersTable(): Table
 }
 
 /**
- * ADR-0071's `RecordActionsPosition` (built by that record's amendment), pinned
- * at `before-cells`, which is the case that moves the most: the actions cell
- * becomes the row's FIRST cell, ahead of the selection checkbox.
- *
- * Selection and a summarized column ride along deliberately. The position has to
- * be answered in the header row, the body row and the footer row, and the footer
- * is where a leading and a trailing spacer sit on opposite edges — a fixture
- * carrying only a body row would leave two of the three edges unpinned.
- */
-/**
- * The alignment setter (ninth election verdict 7), which v5 exposes separately
- * from the position rather than deriving from it.
- *
- * Its OWN fixture rather than a key added to the position one, because the
- * default is derived FROM the position: a table that moves its actions to the
- * leading edge already gets `start` and would emit no key, so widening that
- * fixture would have shown nothing. This one keeps v5's trailing position and
- * asks for `center`, which no default produces.
+ * The alignment setter, which v5 exposes apart from the position. Its own fixture, because the
+ * default is derived from the position: a table moving its actions to the leading edge already
+ * gets `start` and emits no key. This one keeps v5's trailing position and asks for `center`,
+ * which no default produces.
  */
 function actionsAlignmentMembersTable(): Table
 {
@@ -2603,6 +2445,14 @@ function actionsAlignmentMembersTable(): Table
         ]);
 }
 
+/**
+ * `RecordActionsPosition` at `before-cells`, the case that moves the most: the actions cell
+ * becomes the row's first cell, ahead of the selection checkbox.
+ *
+ * Selection and a summarized column ride along, because the position is answered in the header,
+ * body and footer rows, and the footer is where a leading and a trailing spacer sit on opposite
+ * edges; a fixture with only a body row would leave two of the three edges unpinned.
+ */
 function actionsPositionMembersTable(): Table
 {
     return Table::make('members')
@@ -2620,15 +2470,10 @@ function actionsPositionMembersTable(): Table
 }
 
 /**
- * ADR-0071 D2's `reorderRecordsTriggerAction()` (built by that record's
- * amendment): the toggle's own chrome, per state.
- *
- * Its own fixture rather than a widening of `table-reorder.json`, and the reason
- * is the frozen file itself: the two icon keys are emitted ONLY when an author
- * changed one, so folding this in would have taught the reader the opposite of
- * what the wire does. What it pins is the split — a replaced LABEL lands in the
- * `translations` block, where that string already lived, and a replaced ICON
- * rides the reorder block, which had no icon key at all before.
+ * `reorderRecordsTriggerAction()`: the toggle's own chrome, per state. Its own fixture, because
+ * the two icon keys are emitted only when an author changed one, so folding it into
+ * `table-reorder.json` would teach the opposite of what the wire does. It pins the split: a
+ * replaced label lands in the `translations` block, and a replaced icon rides the reorder block.
  */
 function reorderTriggerChaptersTable(): Table
 {
@@ -2649,11 +2494,10 @@ function reorderTriggerChaptersTable(): Table
 }
 
 /**
- * The ADR-0033 editable-columns fixture: one table carrying all three editable
- * types plus the two negative cases that pin the D2 security posture on the
- * wire. `locked` is editable but disabled, and `archived` is a ToggleColumn
- * that was never given an endpoint, so it emits no `editable` block at all and
- * renders read-only. A column of an editable type is not, by itself, writable.
+ * The editable-columns fixture: all three editable types plus two negative cases that pin the
+ * security posture on the wire. `locked` is editable but disabled, and `archived` is a
+ * ToggleColumn never given an endpoint, so it emits no `editable` block and renders read-only. An
+ * editable type is not, by itself, writable.
  */
 function editableTasksTable(): Table
 {
@@ -2682,24 +2526,19 @@ function editableTasksTable(): Table
 }
 
 /**
- * The ADR-0061 V1 per-row options fixture, in three columns that are
- * deliberately different from each other.
+ * Per-row options, in three deliberately different columns.
  *
- * `status` is per-row and EAGER: the allowed transitions from the value the row
- * currently holds, so row 1 may become active and row 2 may become done and
- * neither may become the other. Its list rides each cell and the column carries
- * only `optionsPerRecord`, which is the same split ADR-0033 L1 drew for a
- * Closure url.
+ * `status` is per-row and eager: the transitions allowed from the row's current value, so row 1
+ * may become active and row 2 done and neither the other. Its list rides each cell and the column
+ * carries only `optionsPerRecord`.
  *
- * `owner_id` is per-row and LAZY: the column carries `optionsUrl` with `{key}`
- * and each cell carries nothing but the pair for the value it holds, resolved
- * through `getOptionLabelUsing()` so one label costs one lookup rather than the
- * whole source.
+ * `owner_id` is per-row and lazy: the column carries `optionsUrl` with `{key}`, and each cell
+ * carries only the pair for its value, resolved through `getOptionLabelUsing()` so one label costs
+ * one lookup.
  *
- * `escalation` pins the state a table-wide list cannot reach: row 2 offers
- * NOTHING, which is legal per-row and is what the two new chrome strings name.
- * `title` stays a plain TextColumn, so it keeps carrying the row identity that
- * names every editable control (ADR-0033 C1).
+ * `escalation` pins the state a table-wide list cannot reach: row 2 offers nothing, legal per-row,
+ * and what the two chrome strings name. `title` stays a plain TextColumn, carrying the row
+ * identity that names every editable control.
  */
 function perRecordOptionsTasksTable(): Table
 {
@@ -2726,10 +2565,9 @@ function perRecordOptionsTasksTable(): Table
                 ->optionsUrl('/tasks/{key}/owner-options')
                 ->getOptionLabelUsing(fn (mixed $state): ?string => $owners[$state] ?? null)
                 ->placeholder('Unassigned')
-                // ADR-0061 D5, past v5: the cell can mint a new option. The fields
-                // ride the createOption object because a Column has no slots, and
-                // the url may carry {key} like every other column url, so a create
-                // can be scoped to the row it happened in.
+                // Past v5: the cell can mint a new option. The fields ride the createOption object
+                // because a Column has no slots, and the url may carry {key} like every column
+                // url, so a create can be scoped to its row.
                 ->createOptionForm([
                     TextInput::make('name')->label('Name')->required(),
                 ])
@@ -2787,12 +2625,11 @@ function searchableOptionsTasksTable(): Table
 }
 
 /**
- * The ADR-0033 cell links and actions fixture. `title` carries a static cell
- * url and so gives up the row anchor; `summary` is the next eligible column and
- * is where the renderer moves the recordUrl link to; `owner` carries a per
- * record url, which emits only the `urlPerRecord` marker at column level and
- * the resolved url on each cell (row 2 resolves to null and simply omits it);
- * `archive` turns its cell into the trigger for a full confirmed Action.
+ * The cell links and actions fixture. `title` carries a static cell url and so gives up the row
+ * anchor; `summary` is the next eligible column, where the renderer moves the recordUrl link;
+ * `owner` carries a per-record url, emitting only the `urlPerRecord` marker at column level and
+ * the resolved url per cell (row 2 resolves null and omits it); `archive` turns its cell into the
+ * trigger for a full confirmed Action.
  */
 function cellLinksDocsTable(): Table
 {
@@ -2818,24 +2655,12 @@ function cellLinksDocsTable(): Table
 }
 
 /**
- * The bulk actions counterpart (ADR-0019): the members table with a toolbar that
- * mixes a plain "New member" modal-form action, always visible in the right
- * slot, with a "Deactivate selected" bulk action that posts the selected keys.
- * The bulk action pulls the selection chrome (the count template, clear, and the
- * checkbox aria labels) into the translations bag. It stays records-based so it
- * serializes deterministically.
- */
-/**
- * The ADR-0040 selection fixture: a table whose checkbox column exists because
- * it asked for one rather than because a bulk action forced it (S1), whose
- * dispatch path is a PLAIN toolbar action carrying the selection envelope (S1),
- * whose owner row refuses selection (S2), and which declines the cross-page
- * offer (T2).
+ * The selection fixture: a checkbox column that exists because the table asked for one, a plain
+ * toolbar action carrying the selection envelope, an owner row that refuses selection, and a
+ * declined cross-page offer.
  *
- * Records-based so the rows, and therefore the reserved `_selectable: false` on
- * exactly one of them, are deterministic. `selectable` reaches the wire here
- * precisely because there is no bulk action to infer it from, which is the
- * whole point of the row this fixture pins.
+ * Records-based, so the rows, and the reserved `_selectable: false` on exactly one of them, are
+ * deterministic. `selectable` reaches the wire because there is no bulk action to infer it from.
  */
 function selectionMembersTable(): Table
 {
@@ -2862,10 +2687,9 @@ function selectionMembersTable(): Table
 }
 
 /**
- * ADR-0058. A static source, so the grouping is declared rather than selected and
- * the descriptors describe the array exactly as handed over. Exercises the whole
- * wire shape in one node: the selector's options, the ACTIVE group with both
- * collapse flags, and the three descriptor shapes (plain, described, and the
+ * A static source, so the grouping is declared rather than selected and the descriptors describe
+ * the array as handed over. The whole wire shape in one node: the selector's options, the active
+ * group with both collapse flags, and the three descriptor shapes (plain, described, and the
  * blank-value group a null gets).
  */
 function groupedMembersTable(): Table
@@ -2897,10 +2721,9 @@ function groupedMembersTable(): Table
 }
 
 /**
- * ADR-0097 D3: a per-group summary row rides its group's descriptor as
- * `summary`, the footer row's own shape. The static source is one page, so
- * every group ends here and every descriptor carries one; the blank group is
- * summarized like any other.
+ * A per-group summary row rides its group's descriptor as `summary`, the footer row's shape. The
+ * static source is one page, so every group ends here and every descriptor carries one; the blank
+ * group is summarized like any other.
  */
 function groupSummariesMembersTable(): Table
 {
@@ -2920,7 +2743,7 @@ function groupSummariesMembersTable(): Table
         ->defaultGroup('role');
 }
 
-/** ADR-0098: one summary row per group and no record, pagination or sort. */
+/** One summary row per group and no record, pagination or sort. */
 function groupsOnlyMembersTable(): Table
 {
     return groupSummariesMembersTable()
@@ -2928,7 +2751,7 @@ function groupsOnlyMembersTable(): Table
         ->groupsOnly();
 }
 
-/** ADR-0098: the group checkbox is the only selection control. */
+/** Selection by group: no page checkbox, and a group checkbox on each heading. */
 function selectGroupsOnlyMembersTable(): Table
 {
     return groupedMembersTable()
@@ -2936,6 +2759,12 @@ function selectGroupsOnlyMembersTable(): Table
         ->selectGroupsOnly();
 }
 
+/**
+ * The bulk actions counterpart: a toolbar mixing a plain "New member" modal-form action, always
+ * visible, with a "Deactivate selected" bulk action that posts the selected keys and pulls the
+ * selection chrome (the count template, clear, and the checkbox aria labels) into the
+ * translations bag. Records-based, so it serializes deterministically.
+ */
 function bulkActionsMembersTable(): Table
 {
     return Table::make('members')
@@ -2981,9 +2810,8 @@ function bulkActionsMembersTable(): Table
 }
 
 /**
- * ADR-0044 H1: the header region, with both action shapes it accepts (a plain
- * Action and an ActionGroup) and the non-default position, so the fixture
- * carries every key the region can emit.
+ * The header region, with both action shapes it accepts (a plain Action and an ActionGroup) and
+ * the non-default position, so the fixture carries every key the region can emit.
  */
 function headerRegionMembersTable(): Table
 {
@@ -3008,9 +2836,8 @@ function headerRegionMembersTable(): Table
 }
 
 /**
- * ADR-0026 D4 as executed: the survivors of a submitted selection riding the
- * table's own node. Key 9 was submitted and no longer exists, so the prop
- * carries two keys where three were posted.
+ * The survivors of a submitted selection riding the table's own node. Key 9 was submitted and no
+ * longer exists, so the prop carries two keys where three were posted.
  */
 function reconciledSelectionMembersTable(): Table
 {
@@ -3035,10 +2862,7 @@ function reconciledSelectionMembersTable(): Table
     return $table;
 }
 
-/**
- * ADR-0036 amendment 2026-07-29: a repeatable rendered as table rows, one
- * TableColumn per child entry, paired by position.
- */
+/** A repeatable rendered as table rows, one TableColumn per child entry, paired by position. */
 function tableRepeatableInfolist(): Component
 {
     return Infolist::make()
@@ -3100,8 +2924,8 @@ dataset('fixture builders', function (): array {
 });
 
 /**
- * ADR-0036 E5: the four scalar entry types, their decorations, and the
- * placeholder path, inside the container that provides the record.
+ * The four scalar entry types, their decorations and the placeholder path, inside the container
+ * that provides the record.
  */
 function scalarEntriesInfolist(): Component
 {
@@ -3125,9 +2949,8 @@ function scalarEntriesInfolist(): Component
 }
 
 /**
- * ADR-0036 E5: the two structured entries. The repeatable is expanded SERVER
- * side into one resolved group per item, which is the shape that keeps the
- * no-leak property true: no raw item state rides the wire.
+ * The two structured entries. The repeatable is expanded server side into one resolved group per
+ * item, which keeps the no-leak property: no raw item state rides the wire.
  */
 function structuredEntriesInfolist(): Component
 {
@@ -3149,10 +2972,9 @@ function structuredEntriesInfolist(): Component
 }
 
 /**
- * ADR-0100 D4: a table paging in a mode that skips the count, built over a
- * real query because a query is the only source either mode can page (a
- * records() table refuses one). The table is created here, in the builder,
- * because this suite otherwise runs with no schema at all.
+ * A table paging in a mode that skips the count, over a real query, the only source either mode
+ * can page (a records() table refuses one). The table is created here because this suite otherwise
+ * runs with no schema.
  *
  * @param  array<string, mixed>  $query
  */
@@ -3180,12 +3002,9 @@ function paginationModeTable(PaginationMode $mode, array $query = []): Table
 }
 
 /**
- * ADR-0036 E4: the view page envelope as the shipped ViewRecord composes it,
- * the header row then the infolist, with an entry carrying a columnSpan inside
- * a Grid to pin the E1 claim that an entry is an ordinary Component and needs
- * no layout plumbing of its own. ADR-0100 D1 moved the Edit action beside the
- * heading, v5's header row, and reconciled this fixture with the page's real
- * output, which had carried a Flex where the fixture showed a bare action.
+ * The view page envelope as ViewRecord composes it: the header row (the heading beside the Edit
+ * action, v5's header row) then the infolist, with an entry carrying a columnSpan inside a Grid,
+ * pinning that an entry is an ordinary Component and needs no layout plumbing.
  */
 function viewRecordPage(): Envelope
 {
@@ -3208,20 +3027,15 @@ function viewRecordPage(): Envelope
 }
 
 /**
- * ADR-0049: the text-column tail, every static tuner the shared HasTextDisplay
- * concern adds, in one table.
+ * The text-column tail, every static tuner the shared HasTextDisplay concern adds, in one table.
  *
- * `name` pins weight/size plus the clipboard chrome. `email` pins an icon
- * BESIDE text with its own independent iconColor. `summary` pins words(), the
- * renderer-side word truncation whose full value stays on the wire. `budget`
- * pins money() at its serialization locus (the wire carries only the formatted
- * string, ADR-0049 D2). `created_at` pins since(): the cell is STRUCTURED,
- * carrying v5's Carbon wording as its value AND the ISO instant the renderer
- * repaints from (ADR-0049 D1). `due_date` pins the inverse pairing, an absolute
- * value under a relative tooltip.
+ * `name` pins weight/size plus the clipboard chrome. `email` pins an icon beside text with its own
+ * iconColor. `summary` pins words(), whose full value stays on the wire. `budget` pins money() at
+ * its serialization locus (the wire carries only the formatted string). `created_at` pins since():
+ * the cell is structured, carrying v5's Carbon wording and the ISO instant the renderer repaints
+ * from. `due_date` pins the inverse, an absolute value under a relative tooltip.
  *
- * Time is frozen because since() is relative by definition; Laravel's TestCase
- * teardown clears it, so it cannot leak into a sibling test.
+ * Time is frozen because since() is relative; Laravel's TestCase teardown clears it.
  */
 function displayTunersTable(): Table
 {
@@ -3268,10 +3082,8 @@ function displayTunersTable(): Table
 }
 
 /**
- * ADR-0049: the same tuners on an ENTRY, which is the extraction's contract made
- * visible. Every key here is produced by the same HasTextDisplay code the table
- * fixture above exercises, so a fork would show as a diff in exactly one of the
- * two files.
+ * The same tuners on an entry: every key comes from the same HasTextDisplay code the table fixture
+ * exercises, so a fork would show as a diff in exactly one of the two files.
  */
 function displayTunersInfolist(): Infolist
 {
@@ -3295,11 +3107,10 @@ function displayTunersInfolist(): Infolist
 }
 
 /**
- * ADR-0049 D5: the stacked image column. `avatars` pins the whole stacked
- * vocabulary at its DEFAULTS made explicit on the wire (overlap 2, ring 2), plus
- * the server-side limit and the overflow count it computes. `logo` stays a
- * single unstacked image, which is the positive control: it proves the stacked
- * keys are absent because the column is not stacked, not because they broke.
+ * The stacked image column. `avatars` pins the stacked vocabulary at its defaults made explicit on
+ * the wire (overlap 2, ring 2), plus the server-side limit and the overflow count it computes.
+ * `logo` stays a single unstacked image, the positive control that the stacked keys are absent
+ * because the column is not stacked.
  */
 function stackedAvatarsTable(): Table
 {
@@ -3333,11 +3144,10 @@ function stackedAvatarsTable(): Table
 }
 
 /**
- * ADR-0049 D8: the repeatable entry's item layout. `contained` is TRUE by
- * default now, matching v5, so it is omitted from the wire and only the explicit
- * opt-out crosses; `grid` is omitted at one column. This fixture pins the
- * two-column contained default, and the entry below it pins the opt-out, so the
- * suppression assertion has its positive control in the same file.
+ * The repeatable entry's item layout. `contained` is true by default, as in v5, so only the
+ * explicit opt-out crosses the wire; `grid` is omitted at one column. This fixture pins the
+ * two-column contained default and the entry below it the opt-out, so the suppression has its
+ * positive control in the same file.
  */
 function repeatableGridInfolist(): Infolist
 {
