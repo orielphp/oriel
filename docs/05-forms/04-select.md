@@ -192,7 +192,7 @@ Select::make('country')
 
 ## Loading options from the server
 
-When the option set is too large to serialize, give the field an endpoint with `optionsUrl()`. The renderer issues a read-only GET to that URL with a `search` query parameter once the user has typed at least one character, debounced (1000ms by default, `searchDebounce()` to change). The response is the same pairs encoding the `options` prop uses: a JSON array of `{value, label}` objects. While the input is empty, any static `options()` show instead, so a popular subset can be browsable with zero fetches and the endpoint only serves typed searches.
+When the option set is too large to serialize, give the field an endpoint with `optionsUrl()`. The renderer issues a read-only GET to that URL with a `search` query parameter once the user has typed at least one character, debounced (1000ms by default, `searchDebounce()` to change). Only text typed into the open list is searched: the label a selected value shows in the input never is. The response is the same pairs encoding the `options` prop uses: a JSON array of `{value, label}` objects. While the input is empty, any static `options()` show instead, so a popular subset can be browsable with zero fetches and the endpoint only serves typed searches.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Select;

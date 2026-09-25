@@ -135,6 +135,12 @@ The filter-side async opt-out of the membership whitelist is the first deliberat
 - Form-side `preload()` as a real lazy/eager switch (today preload is by construction).
 - `CheckboxList::searchable()` riding this contract (recorded in ADR-0027 as its upgrade path).
 
+## Amendment (2026-09-25): a prefilled select searched for its own label
+
+The edit-value guarantee held at mount and broke a second later. reka's `ComboboxInput` resets its search term from an `immediate` watcher on its model (reka-ui 2.10.1), so a prefilled single select's input takes the selected label at mount, and again after every pick or close. The select bound that same text as the async search term, so `useAsyncOptions` debounced it and sent `GET ?search=<label>` 1000ms later: one wasted request per searchable async select on every edit page, and another after every pick. Both existing zero-fetch assertions (the renderer's and the browser's) ran before the debounce could fire, so neither could see it.
+
+The search term is now the input's text only while the list is open (`OrielSelect.vue`), the gate the searchable table cell already had. Typing still searches, because typing opens the list. Red first at both layers: two renderer tests advance past the debounce, one after mount and one after a pick (they fetched `?search=Amara%20Okafor` and `?search=United%20Kingdom`), and a browser test on the project edit page waits 2.5s and counts label searches on the resource timeline, with typing the same name as its positive control. This defect is also the mechanism of the renderer's select-breadth flake; see the ADR-0071 amendment of this date.
+
 ## References
 
 - Filament v5.1.1, verified live at source: `packages/forms/src/Components/Select.php` (the relationship-installed closures, `isSearchable() ?? isMultiple()`, `optionsLimit = 50`), `Concerns/CanBeNative.php` (`isNative = true`), `Concerns/CanBeSearchable.php` (`searchDebounce = 1000`, the message setters), `Concerns/HasLoadingMessage.php`, `resources/views/components/select.blade.php` (`$isNative = (!($isSearchable || $isMultiple) && $isNative())`), `packages/tables/src/Filters/SelectFilter.php` (filter-side searchable/preload/optionsLimit delegation); docs `forms/03-select.md`.
