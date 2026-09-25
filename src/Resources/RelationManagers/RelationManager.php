@@ -29,6 +29,7 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
+use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\OptionSearch;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -159,11 +160,14 @@ abstract class RelationManager
 
     /**
      * The manager's form(), built only to save through (and read) its relation
-     * containers (ADR-0104 D7), so its url is never rendered.
+     * containers (ADR-0104 D7), so its url is never rendered. Built for the
+     * operation the route performs, as v5's CreateAction and EditAction build
+     * theirs: without one, a container shown only on create or on edit was
+     * hidden when its route saved, and written nowhere (the ADR-0105 review's F3).
      */
-    public static function relationshipForm(): Form
+    public static function relationshipForm(?Operation $operation = null): Form
     {
-        return (new static)->form(Form::make('/'));
+        return (new static)->form(Form::make('/')->operation($operation));
     }
 
     /**
@@ -195,7 +199,11 @@ abstract class RelationManager
         }
 
         $write = $route->getActionMethod();
-        $saved = in_array($write, ['store', 'update'], true) ? $manager::relationshipForm()->relationshipFieldNames() : [];
+        $saved = match ($write) {
+            'store' => $manager::relationshipForm(Operation::Create)->relationshipFieldNames(),
+            'update' => $manager::relationshipForm(Operation::Edit)->relationshipFieldNames(),
+            default => [],
+        };
         $undeclared = array_values(array_diff($drawn, $saved));
 
         if ($undeclared === []) {

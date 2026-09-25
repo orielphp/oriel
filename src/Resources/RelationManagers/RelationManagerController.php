@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Enums\Operation;
 use RuntimeException;
 
 /**
@@ -42,7 +43,7 @@ final class RelationManagerController
 
         // A container bound to a relation (ADR-0104) is saved after the child,
         // through the child's relation, as v5's CreateAction saves its form's.
-        $form = $manager::relationshipForm();
+        $form = $manager::relationshipForm(Operation::Create);
 
         $child = $manager::handleRecordCreation($parent, $manager::mutateFormDataBeforeCreate($form->withoutRelationships($data)));
         $form->saveRelationships($child, $data);
@@ -65,7 +66,7 @@ final class RelationManagerController
         $parent = $manager::resolveParent($resource, $request);
 
         $record = $manager::resolveRecord($parent, $this->childKey($request));
-        $data = [...$record->attributesToArray(), ...$manager::relationshipForm()->relationshipState($record)];
+        $data = [...$record->attributesToArray(), ...$manager::relationshipForm(Operation::Edit)->relationshipState($record)];
 
         // The pivot's own attributes, merged FLAT (ADR-0047 D3), which is both
         // v5's shape and what an edit form's field names have to be for the
@@ -98,7 +99,7 @@ final class RelationManagerController
 
         /** @var array<string, mixed> $validated */
         $validated = $formRequest->validated();
-        $form = $manager::relationshipForm();
+        $form = $manager::relationshipForm(Operation::Edit);
         $data = $manager::mutateFormDataBeforeSave($form->withoutRelationships($validated));
 
         // The pivot half first, then the record's own (ADR-0047 D3). v5 splits

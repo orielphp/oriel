@@ -713,3 +713,48 @@ it('draws a modal whose relation fields its manager\'s form() declares, and one 
     expect($declared['children'][1]['children'][0]['props']['name'])->toBe('profile.bio')
         ->and($ownRoute['children'][0]['children'][0]['props']['name'])->toBe('profile.bio');
 });
+
+class CrOperationMembersRelationManager extends RelationManager
+{
+    protected static string $relationship = 'members';
+
+    protected static ?string $storeRequest = CrTeamMemberRequest::class;
+
+    protected static ?string $updateRequest = CrTeamMemberRequest::class;
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('name')]);
+    }
+
+    public function form(Form $form): Form
+    {
+        return $form->schema([
+            TextInput::make('name'),
+            Section::make('Profile')->relationship('profile')->visibleOn('create')->schema([TextInput::make('bio')]),
+        ]);
+    }
+}
+
+// The ADR-0105 review's F3: the manager's form() was built for its containers
+// with no operation, so a container shown only on create was hidden when the
+// store route saved and written nowhere, while the store redirected as a
+// success. v5's CreateAction and EditAction build their schema for create and
+// edit, which is what the routes now do.
+it('saves a relation container its manager\'s form() shows only for the operation the route performs', function (): void {
+    CrTeamResource::routes('cr-teams');
+    CrOperationMembersRelationManager::routes(CrTeamResource::class);
+    $team = CrTeam::query()->create(['name' => 'Platform']);
+
+    $this->post("/cr-teams/{$team->getKey()}/members", ['name' => 'Olga', 'profile' => ['bio' => 'Hello']])->assertRedirect();
+
+    $member = CrMember::query()->where('name', 'Olga')->sole();
+
+    expect(CrProfile::query()->where('cr_member_id', $member->getKey())->value('bio'))->toBe('Hello');
+
+    // On update the same container is hidden, so nothing is written through it.
+    $this->put("/cr-teams/{$team->getKey()}/members/{$member->getKey()}", ['name' => 'Olga R.', 'profile' => ['bio' => 'Renamed']])->assertRedirect();
+
+    expect($member->fresh()->name)->toBe('Olga R.')
+        ->and(CrProfile::query()->where('cr_member_id', $member->getKey())->value('bio'))->toBe('Hello');
+});
