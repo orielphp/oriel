@@ -702,11 +702,19 @@ abstract class Component
      * Sets a prop unless the value equals its wire default, in which case the
      * prop is omitted per ADR-0002 canonical form. The omit-when-default half
      * of the ternary setter idiom, shared by the setters that carry a
-     * non-empty default such as a "post" method or a "primary" color.
+     * non-empty default such as a "post" method or a "primary" color. The last
+     * call wins, so a default passed after another value clears it: a slider
+     * required by its own setup is `required(false)` again (ADR-0105).
      */
     protected function propUnless(string $name, mixed $value, mixed $default): static
     {
-        return $value === $default ? $this : $this->prop($name, $value);
+        if ($value !== $default) {
+            return $this->prop($name, $value);
+        }
+
+        unset($this->props[$name], $this->propDefaults[$name]);
+
+        return $this;
     }
 
     /**
