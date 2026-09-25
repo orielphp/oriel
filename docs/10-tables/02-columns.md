@@ -291,7 +291,7 @@ The swatch always has a ring. Filament draws none, which means a white swatch is
 
 ## Editable columns
 
-Four column types let a reader change a value without leaving the table: `ToggleColumn`, `CheckboxColumn`, `SelectColumn`, and `TextInputColumn`. All four follow Filament's names.
+Four column types let a reader change a value without leaving the table: `ToggleColumn`, `CheckboxColumn`, `SelectColumn`, and `TextInputColumn`. All four follow Filament's names. A `TextInputColumn` input is at least 12rem wide, Filament's own floor, so a value is never clipped to the width of its header.
 
 A column of an editable type is **read-only until you give it an endpoint**. `updateStateUsing()` is the only way to make one writable, and a column without it renders an inert control rather than a live one. This is deliberate: the type alone is never a grant of write access.
 
