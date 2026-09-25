@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
@@ -620,4 +621,95 @@ it('creates, prefills and updates a relation container through a relation manage
 
     expect($member->fresh()->name)->toBe('Olga R.')
         ->and(CrProfile::query()->sole()->bio)->toBe('Renamed');
+});
+
+class CrNameOnlyMembersRelationManager extends RelationManager
+{
+    protected static string $relationship = 'members';
+
+    protected static ?string $storeRequest = CrTeamMemberRequest::class;
+
+    protected static ?string $updateRequest = CrTeamMemberRequest::class;
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('name')]);
+    }
+
+    public function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('name')]);
+    }
+}
+
+// ADR-0104 D7 left it saving nowhere: a relation manager's store and update save
+// the relation containers its form() declares, so a modal drawing one form()
+// never declared had its fields validated and written nowhere. Refused loudly at
+// build time, the records() precedent (ADR-0102), since the reader would
+// otherwise be told the save succeeded.
+it('refuses a modal posting to a relation manager a relation container its form() never declares', function (): void {
+    CrTeamResource::routes('cr-teams');
+    CrNameOnlyMembersRelationManager::routes(CrTeamResource::class);
+    $team = CrTeam::query()->create(['name' => 'Platform']);
+
+    $modal = Action::make('New member')
+        ->action(CrNameOnlyMembersRelationManager::getUrl(CrTeamResource::class, 'store', $team))
+        ->schema([
+            TextInput::make('name'),
+            Section::make('Profile')->relationship('profile')->schema([TextInput::make('bio')]),
+        ]);
+
+    expect(fn () => $modal->toNode())->toThrow(
+        LogicException::class,
+        'This modal posts profile.bio to CrNameOnlyMembersRelationManager\'s store route, which does not save it, so it would be written nowhere. The store and update routes save the relation fields CrNameOnlyMembersRelationManager::form() declares; declare it there, or post the modal to your own route and save it with Form::saveRelationships().',
+    );
+});
+
+it('refuses an edit modal drawing a field inside a declared relation container that form() does not draw', function (): void {
+    CrTeamResource::routes('cr-teams');
+    CrMembersRelationManager::routes(CrTeamResource::class);
+    $team = CrTeam::query()->create(['name' => 'Platform']);
+
+    $modal = Action::make('Edit')
+        ->action(CrMembersRelationManager::getUrl(CrTeamResource::class, 'update', $team))
+        ->method('put')
+        ->schema([
+            Section::make('Profile')->relationship('profile')->schema([TextInput::make('bio'), TextInput::make('pronouns')]),
+        ]);
+
+    expect(fn () => $modal->toNode())->toThrow(LogicException::class, 'This modal posts profile.pronouns to CrMembersRelationManager\'s update route');
+});
+
+// The associate route saves the chosen record's key and nothing else, so a
+// relation container there is written nowhere even when form() declares it.
+it('refuses a relation container on a modal posting to one of the manager\'s other routes', function (): void {
+    CrTeamResource::routes('cr-teams');
+    CrMembersRelationManager::routes(CrTeamResource::class);
+    $team = CrTeam::query()->create(['name' => 'Platform']);
+
+    $modal = Action::make('Associate')
+        ->action(CrMembersRelationManager::getUrl(CrTeamResource::class, 'associate', $team))
+        ->schema([Section::make('Profile')->relationship('profile')->schema([TextInput::make('bio')])]);
+
+    expect(fn () => $modal->toNode())->toThrow(LogicException::class, 'This modal posts profile.bio to CrMembersRelationManager\'s associate route, which does not save it');
+});
+
+// The positive controls: the same container declared by form(), and the same
+// undeclared container posted to the application's own route, which saves it
+// through the app-called seam (D7), both draw.
+it('draws a modal whose relation fields its manager\'s form() declares, and one posting to the application\'s own route', function (): void {
+    CrTeamResource::routes('cr-teams');
+    CrMembersRelationManager::routes(CrTeamResource::class);
+    $team = CrTeam::query()->create(['name' => 'Platform']);
+    $container = fn () => Section::make('Profile')->relationship('profile')->schema([TextInput::make('bio')]);
+
+    $declared = Action::make('New member')
+        ->action(CrMembersRelationManager::getUrl(CrTeamResource::class, 'store', $team))
+        ->schema([TextInput::make('name'), $container()])
+        ->toNode();
+    Route::post('/my-members', fn () => null);
+    $ownRoute = Action::make('New member')->action('/my-members')->schema([$container()])->toNode();
+
+    expect($declared['children'][1]['children'][0]['props']['name'])->toBe('profile.bio')
+        ->and($ownRoute['children'][0]['children'][0]['props']['name'])->toBe('profile.bio');
 });

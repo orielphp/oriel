@@ -12,7 +12,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Oriel\Oriel\Resources\Resource;
-use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use RuntimeException;
 
@@ -43,7 +42,7 @@ final class RelationManagerController
 
         // A container bound to a relation (ADR-0104) is saved after the child,
         // through the child's relation, as v5's CreateAction saves its form's.
-        $form = self::form($manager);
+        $form = $manager::relationshipForm();
 
         $child = $manager::handleRecordCreation($parent, $manager::mutateFormDataBeforeCreate($form->withoutRelationships($data)));
         $form->saveRelationships($child, $data);
@@ -66,7 +65,7 @@ final class RelationManagerController
         $parent = $manager::resolveParent($resource, $request);
 
         $record = $manager::resolveRecord($parent, $this->childKey($request));
-        $data = [...$record->attributesToArray(), ...self::form($manager)->relationshipState($record)];
+        $data = [...$record->attributesToArray(), ...$manager::relationshipForm()->relationshipState($record)];
 
         // The pivot's own attributes, merged FLAT (ADR-0047 D3), which is both
         // v5's shape and what an edit form's field names have to be for the
@@ -99,7 +98,7 @@ final class RelationManagerController
 
         /** @var array<string, mixed> $validated */
         $validated = $formRequest->validated();
-        $form = self::form($manager);
+        $form = $manager::relationshipForm();
         $data = $manager::mutateFormDataBeforeSave($form->withoutRelationships($validated));
 
         // The pivot half first, then the record's own (ADR-0047 D3). v5 splits
@@ -317,18 +316,6 @@ final class RelationManagerController
         $manager::sendBulkDeletedNotification(is_numeric($deleted) ? (int) $deleted : 0);
 
         return $manager::redirectAfterMutation($resource, $parent);
-    }
-
-    /**
-     * The manager's own form(), the schema v5's create and edit actions use. It
-     * is built only to save through (and read) its relation containers, so its
-     * url is never rendered.
-     *
-     * @param  class-string<RelationManager>  $manager
-     */
-    private static function form(string $manager): Form
-    {
-        return (new $manager)->form(Form::make('/'));
     }
 
     /**
