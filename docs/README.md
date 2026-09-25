@@ -65,6 +65,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Toggle buttons](05-forms/28-toggle-buttons.md)
 - [Morph-to select](05-forms/29-morph-to-select.md)
 - [Saving layout fields to a relationship](05-forms/30-relationship-containers.md)
+- [Slider](05-forms/31-slider.md)
 
 ## Tables
 
