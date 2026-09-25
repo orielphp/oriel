@@ -55,6 +55,9 @@ use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 use Oriel\Oriel\Schema\Components\Fields\RuleBuilder;
 use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\Slider;
+use Oriel\Oriel\Schema\Components\Fields\Slider\Enums\Behavior;
+use Oriel\Oriel\Schema\Components\Fields\Slider\Enums\PipsMode;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -1506,6 +1509,23 @@ function fixtureBuilders(): array
             ->aboveLabel([Text::make('Billing')])
             ->afterLabel([Badge::make('EU only')])
             ->belowContent([Text::make('Format: two letters followed by up to twelve digits.')]),
+        // ADR-0105. The slider's options travel as data, each under its setter's
+        // name; the canonical one carries only what v5's setUp() adds (required).
+        'nodes/slider.json' => fn (): Component => Slider::make('rating')->label('Rating'),
+        // A range: two handles, so a name per handle, plus every option family a
+        // noUiSlider build reads, so a renderer that drops one is caught here.
+        'nodes/slider-range.json' => fn (): Component => Slider::make('price')
+            ->label('Price')
+            ->range(0, 1000)
+            ->step(10)
+            ->default([200, 700])
+            ->fillTrack([false, true, false])
+            ->behavior([Behavior::Tap, Behavior::Drag])
+            ->tooltips()
+            ->pips(PipsMode::Values, density: 5)
+            ->pipsValues([0, 250, 500, 750, 1000])
+            ->minDifference(50)
+            ->maxDifference(800),
         // ADR-0056. The preview is an ENDPOINT rather than a wire prop, so unlike
         // CodeEntry no fixture here carries generated markup: what travels is the
         // URL the renderer posts to. The rendered HTML's safety is pinned by the
