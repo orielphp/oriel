@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Validator;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -757,4 +758,47 @@ it('saves a relation container its manager\'s form() shows only for the operatio
 
     expect($member->fresh()->name)->toBe('Olga R.')
         ->and(CrProfile::query()->where('cr_member_id', $member->getKey())->value('bio'))->toBe('Hello');
+});
+
+class CrSharedSchemaMembersRelationManager extends RelationManager
+{
+    protected static string $relationship = 'members';
+
+    protected static ?string $storeRequest = CrTeamMemberRequest::class;
+
+    protected static ?string $updateRequest = CrTeamMemberRequest::class;
+
+    /** @return list<Component> */
+    public static function fields(): array
+    {
+        return [
+            TextInput::make('name'),
+            Section::make('Profile')->relationship('profile')->hiddenOn('create')->schema([TextInput::make('bio')]),
+        ];
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('name')]);
+    }
+
+    public function form(Form $form): Form
+    {
+        return $form->schema(static::fields());
+    }
+}
+
+// The review's second pass, F2: a container form() hides on create is not saved
+// by the store route, and a modal with no operation still draws it, so the
+// refusal must judge form() under the route's operation or the save is silent.
+it('refuses a store modal drawing a container its manager\'s form() hides on create', function (): void {
+    CrTeamResource::routes('cr-teams');
+    CrSharedSchemaMembersRelationManager::routes(CrTeamResource::class);
+    $team = CrTeam::query()->create(['name' => 'Platform']);
+
+    $store = Action::make('New member')->action(CrSharedSchemaMembersRelationManager::getUrl(CrTeamResource::class, 'store', $team))->schema(CrSharedSchemaMembersRelationManager::fields());
+    $update = Action::make('Edit')->action(CrSharedSchemaMembersRelationManager::getUrl(CrTeamResource::class, 'update', $team))->method('put')->schema(CrSharedSchemaMembersRelationManager::fields());
+
+    expect(fn () => $store->toNode())->toThrow(LogicException::class, 'This modal posts profile.bio to CrSharedSchemaMembersRelationManager\'s store route, which does not save it')
+        ->and($update->toNode()['children'][1]['children'][0]['props']['name'])->toBe('profile.bio');
 });
