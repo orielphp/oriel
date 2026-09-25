@@ -276,6 +276,50 @@ final class Form extends Component
     }
 
     /**
+     * The relation fields this form saves under its operation, judged while a
+     * modal builds and so before any state exists (ADR-0104's amendment, found
+     * by the slider review's second pass): a container its operation hides is
+     * left out, and one whose visibility reads state is counted, since that
+     * cannot be known yet.
+     *
+     * @return list<string>
+     */
+    public function relationshipFieldNamesUnderOperation(): array
+    {
+        $this->applyReactiveContext(ReactiveContext::make(FormState::unavailable(), $this->operation, static fn (string $path): ?Field => null));
+
+        $shown = static function (Component $component): bool {
+            try {
+                return $component->isVisible();
+            } catch (LogicException) {
+                // Its visibility reads state, and a modal building has none.
+                return true;
+            }
+        };
+
+        $found = [];
+        $walk = function (array $components) use (&$walk, &$found, $shown): void {
+            foreach ($components as $component) {
+                if ($component instanceof Form || ! $shown($component)) {
+                    continue;
+                }
+
+                if ($component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null) {
+                    $found = [...$found, ...$component->fieldNames()];
+
+                    continue;
+                }
+
+                $walk([...$component->componentChildren(), ...$component->slotComponents()]);
+            }
+        };
+
+        $walk([...$this->componentChildren(), ...$this->slotComponents()]);
+
+        return $found;
+    }
+
+    /**
      * Every field the relation containers among these components can draw, by
      * full name, for a check that must know what a modal posts (ADR-0104).
      *

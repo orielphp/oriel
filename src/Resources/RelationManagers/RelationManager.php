@@ -200,8 +200,8 @@ abstract class RelationManager
 
         $write = $route->getActionMethod();
         $saved = match ($write) {
-            'store' => $manager::relationshipForm(Operation::Create)->relationshipFieldNames(),
-            'update' => $manager::relationshipForm(Operation::Edit)->relationshipFieldNames(),
+            'store' => $manager::relationshipForm(Operation::Create)->relationshipFieldNamesUnderOperation(),
+            'update' => $manager::relationshipForm(Operation::Edit)->relationshipFieldNamesUnderOperation(),
             default => [],
         };
         $undeclared = array_values(array_diff($drawn, $saved));
