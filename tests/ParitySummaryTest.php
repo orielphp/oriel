@@ -180,32 +180,15 @@ it('states a total that is the sum of the domains', function (): void {
 /**
  * The PROSE row count, which the canonical-count guard above cannot see.
  *
- * `SUMMARY_COUNT_LINE` is anchored to `^_N rows: ..._$`, so every number it
- * checks lives on a canonical line. The opening sentence of this page is not
- * one, and on 2026-09-13 it still read "without scanning 246 rows" against a
- * board of 252 — stale since 2026-09-03, across six increments, in the first
- * sentence of the instrument written to stop exactly this. That is the sixth
- * rotted summary line this inventory has produced and the only one inside its
- * own guard's file.
- *
- * The guard is scoped to the INTRO rather than to the whole document on
- * purpose, and the scoping is the design rather than a shortcut: the dated
- * re-derivation log below deliberately names every historical total (242, 243,
- * 245, 246, 247, 248, 251) and those are correct history, so a document-wide
- * rule would have to ban the truth to catch the error. Everything before the
- * log's first entry is present tense, and a present-tense row count has exactly
- * one right answer.
+ * The page is present tense throughout, so every row count its prose states
+ * outside a canonical `_N rows: ..._` line (which states a per-domain count)
+ * has exactly one right answer: the inventory's total. A hyphenated "N-row" is
+ * caught as well, since that is the spelling a derived gap size would take.
  */
 it('states a current row count in its prose that agrees with the rows', function (): void {
     $summary = file_get_contents(docsPath('parity-summary.md'));
 
-    $logStart = strpos($summary, 'Written 2026-08-18 against');
-
-    expect($logStart)->not->toBeFalse(
-        'The dated re-derivation log no longer starts with "Written 2026-08-18 against", so this guard is scoping to the wrong region and is checking nothing.',
-    );
-
-    $intro = substr($summary, 0, (int) $logStart);
+    $prose = preg_replace(SUMMARY_COUNT_LINE, '', $summary);
 
     $total = 0;
 
@@ -213,18 +196,18 @@ it('states a current row count in its prose that agrees with the rows', function
         $total += $tally['rows'];
     }
 
-    preg_match_all('/(\d+) rows/', $intro, $matches);
+    preg_match_all('/\b(\d+)(?: rows\b|-row\b)/', $prose, $matches);
 
-    // POSITIVE CONTROL: the intro must actually STATE a count, or this test
+    // POSITIVE CONTROL: the prose must actually STATE a count, or this test
     // passes on a page that says nothing and the guard is vacuous.
     expect($matches[1])->not->toBeEmpty(
-        'The summary intro states no row count at all, so this guard is asserting nothing.',
+        'The summary prose states no row count at all, so this guard is asserting nothing.',
     );
 
     foreach ($matches[1] as $stated) {
         expect((int) $stated)->toBe(
             $total,
-            sprintf('The summary intro says %s rows; the inventory has %d.', $stated, $total),
+            sprintf('The summary prose says %s rows; the inventory has %d.', $stated, $total),
         );
     }
 });
