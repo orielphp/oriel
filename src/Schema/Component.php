@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Components\Table;
@@ -313,7 +314,11 @@ abstract class Component
             }
 
             $parent = $component->reactiveContext->record;
-            $scoped = $component->reactiveContext->withRecord($parent === null ? null : $component->getRelatedRecord($parent));
+            $parentModel = $parent !== null ? $parent::class : $component->reactiveContext->model;
+            $scoped = $component->reactiveContext->withRecord(
+                $parent === null ? null : $component->getRelatedRecord($parent),
+                $parentModel === null ? null : $component->relatedModelFor($parentModel),
+            );
 
             foreach (array_slice($component->reactiveComponents(), 1) as $descendant) {
                 $descendant->reactiveContext = $scoped;
@@ -492,7 +497,14 @@ abstract class Component
      */
     protected function evaluate(mixed $value, array $named = []): mixed
     {
-        return $value instanceof Closure ? $this->evaluateNamed($value, [...$this->evaluationBag(), ...$named]) : $value;
+        if (! $value instanceof Closure) {
+            return $value;
+        }
+
+        // Read only when asked: a field's state passes its own cast, which evaluates closures.
+        $state = self::asksForState($value) ? $this->closureState() : [];
+
+        return $this->evaluateNamed($value, [...$this->evaluationBag(), ...$state, ...$named]);
     }
 
     /**
@@ -509,7 +521,54 @@ abstract class Component
     {
         $prefix = $this->statePathPrefix();
 
-        return $this->reactiveContext?->namedBag($prefix) ?? ReactiveContext::unavailable()->namedBag($prefix);
+        return [
+            ...($this->reactiveContext ?? ReactiveContext::unavailable())->namedBag($prefix),
+            'component' => $this,
+            'parentRepeaterItemIndex' => self::repeaterItemIndex($prefix),
+        ];
+    }
+
+    /**
+     * `$state` and `$rawState`: the state of the container this component sits in, as v5 gives a
+     * layout component, while the form's state is known. Empty otherwise, so a closure asking for
+     * them is refused by name.
+     *
+     * @return array<string, mixed>
+     */
+    protected function closureState(): array
+    {
+        $state = $this->reactiveContext?->state;
+
+        if ($state === null || ! $state->isAvailable()) {
+            return [];
+        }
+
+        $prefix = $this->statePathPrefix();
+        $tree = Arr::undot($state->all());
+        $value = $prefix === '' ? $tree : data_get($tree, $prefix);
+
+        return ['state' => $value, 'rawState' => $value];
+    }
+
+    /** The row a component's path sits in, its innermost index, as v5's position of the item. */
+    private static function repeaterItemIndex(string $prefix): int
+    {
+        preg_match_all('/(?:^|\.)(\d+)(?=\.|$)/', $prefix, $matches);
+
+        $last = end($matches[1]);
+
+        return $last === false ? 0 : (int) $last;
+    }
+
+    private static function asksForState(Closure $closure): bool
+    {
+        foreach (new ReflectionFunction($closure)->getParameters() as $parameter) {
+            if (in_array($parameter->getName(), ['state', 'rawState'], true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

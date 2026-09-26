@@ -427,7 +427,7 @@ class Action extends Component
     {
         $bag = parent::evaluationBag();
 
-        return $this->record === null ? $bag : [...$bag, 'record' => $this->record];
+        return $this->record === null ? $bag : [...$bag, 'record' => $this->record, 'model' => $this->record::class];
     }
 
     /**

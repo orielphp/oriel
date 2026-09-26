@@ -26,6 +26,7 @@ final readonly class ReactiveContext
 {
     /**
      * @param  Closure(string): ?Field  $fieldAt
+     * @param  class-string<Model>|null  $model
      */
     private function __construct(
         public FormState $state,
@@ -33,14 +34,16 @@ final readonly class ReactiveContext
         private Closure $fieldAt,
         public ?Model $record = null,
         public bool $reacts = true,
+        public ?string $model = null,
     ) {}
 
     /**
      * @param  Closure(string): ?Field  $fieldAt
+     * @param  class-string<Model>|null  $model  the form's model, for `$model` when it has no record
      */
-    public static function make(FormState $state, ?Operation $operation, Closure $fieldAt, ?Model $record = null): self
+    public static function make(FormState $state, ?Operation $operation, Closure $fieldAt, ?Model $record = null, ?string $model = null): self
     {
-        return new self($state, $operation, $fieldAt, $record);
+        return new self($state, $operation, $fieldAt, $record, model: $model);
     }
 
     /**
@@ -52,10 +55,14 @@ final readonly class ReactiveContext
         return new self(FormState::unavailable(), $operation, static fn (string $path): ?Field => null, $record, reacts: false);
     }
 
-    /** The same context for a subtree bound to another record: a relation container's children. */
-    public function withRecord(?Model $record): self
+    /**
+     * The same context for a subtree bound to another record: a relation container's children.
+     *
+     * @param  class-string<Model>|null  $model
+     */
+    public function withRecord(?Model $record, ?string $model = null): self
     {
-        return new self($this->state, $this->operation, $this->fieldAt, $record, $this->reacts);
+        return new self($this->state, $this->operation, $this->fieldAt, $record, $this->reacts, $model ?? $this->model);
     }
 
     /**
@@ -79,7 +86,9 @@ final readonly class ReactiveContext
      * container's `getOperation()`, a string, and takes the enum only as an argument to
      * `visibleOn()` and friends). The key is always present, so `?string $operation` on a form
      * with no operation resolves to null, where an enum-typed parameter falling through to the
-     * container would try to instantiate an enum.
+     * container would try to instantiate an enum. `context` is v5's other name for it.
+     *
+     * `model` is v5's class string: the record's class, or the form's model when it has none.
      *
      * @return array<string, mixed>
      */
@@ -89,7 +98,9 @@ final readonly class ReactiveContext
             'get' => new Get($this->state, $prefix),
             'set' => new Set($this->state, $this->fieldAt, $prefix),
             'operation' => $this->operation?->value,
+            'context' => $this->operation?->value,
             'record' => $this->record,
+            'model' => $this->record !== null ? $this->record::class : $this->model,
         ];
     }
 }

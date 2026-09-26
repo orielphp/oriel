@@ -41,6 +41,9 @@ final class Form extends Component
 
     private ?Model $record = null;
 
+    /** @var class-string<Model>|null */
+    private ?string $modelClass = null;
+
     private ?FormState $submittedState = null;
 
     public static function make(?string $action = null): static
@@ -258,7 +261,7 @@ final class Form extends Component
      */
     public function relationshipFieldNamesUnderOperation(): array
     {
-        $this->applyReactiveContext(ReactiveContext::make(FormState::unavailable(), $this->operation, static fn (string $path): ?Field => null, $this->record));
+        $this->applyReactiveContext(ReactiveContext::make(FormState::unavailable(), $this->operation, static fn (string $path): ?Field => null, $this->record, $this->modelClass));
 
         $shown = static function (Component $component): bool {
             try {
@@ -340,6 +343,7 @@ final class Form extends Component
      */
     public function model(string $model): static
     {
+        $this->modelClass = $model;
         $this->resolveSelectsUsing($this->componentChildren(), $model);
 
         return $this;
@@ -676,7 +680,7 @@ final class Form extends Component
 
         $state ??= FormState::make($old);
 
-        $context = ReactiveContext::make($state, $this->operation, fn (string $path): ?Field => $this->fieldAt($path), $this->record);
+        $context = ReactiveContext::make($state, $this->operation, fn (string $path): ?Field => $this->fieldAt($path), $this->record, $this->modelClass);
 
         $this->applyReactiveContext($context);
 
