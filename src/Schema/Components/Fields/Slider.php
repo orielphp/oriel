@@ -243,6 +243,11 @@ final class Slider extends Field
         return $this->getMaxValue() - $this->padding()[1];
     }
 
+    public function castsStateToNumber(): bool
+    {
+        return true;
+    }
+
     /** v5's isMultiple(), read off the declared default, whose shape a fill keeps. */
     public function isMultiple(): bool
     {

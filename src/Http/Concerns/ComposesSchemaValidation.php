@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Http\Concerns;
 
+use Illuminate\Support\ValidatedInput;
 use LogicException;
 use Oriel\Oriel\Schema\Components\Form;
 use ReflectionMethod;
@@ -69,6 +70,26 @@ trait ComposesSchemaValidation
     public function messages(): array
     {
         return array_replace($this->composedSchema()->getValidationMessages($this), $this->ownMessages());
+    }
+
+    /**
+     * The validated data with each numeric field's posted string as a number, so a hand-made
+     * `"1e2"` arrives as `100.0` rather than a string. See Form::castNumericState().
+     */
+    public function validated(mixed $key = null, mixed $default = null): mixed
+    {
+        return data_get($this->composedSchema()->castNumericState($this->validator->validated()), $key, $default);
+    }
+
+    /**
+     * @param  array<int, string>|null  $keys
+     * @return ($keys is null ? ValidatedInput : array<string, mixed>)
+     */
+    public function safe(?array $keys = null): ValidatedInput|array
+    {
+        $input = new ValidatedInput((array) $this->validated());
+
+        return $keys === null ? $input : $input->only($keys);
     }
 
     /**

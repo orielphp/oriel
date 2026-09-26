@@ -34,7 +34,7 @@ public function rules(): array
 }
 ```
 
-The `decimal:0,2` rule is worth keeping. It is what turns a formatted `1,234.50` into a 422 rather than a silent `1`.
+The `decimal:0,2` rule is worth keeping. It is what turns a formatted `1,234.50` into a 422 rather than a silent `1`. The `numeric` rule does not turn the amount into a float: it stays the string that was posted.
 
 ## Choosing the currency
 

@@ -6,6 +6,7 @@ use Illuminate\Contracts\Validation\CompilableRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\In;
@@ -13,9 +14,11 @@ use Oriel\Oriel\Http\Concerns\ComposesSchemaValidation;
 use Oriel\Oriel\Schema\Components\Builder\Block;
 use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
+use Oriel\Oriel\Schema\Components\Fields\Currency;
 use Oriel\Oriel\Schema\Components\Fields\Radio;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\Slider;
 use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
@@ -620,4 +623,127 @@ it('refuses a composing request that declares its own rules()', function (): voi
     $this->withoutExceptionHandling();
 
     expect(fn () => $this->postJson('/composed-bypass', ['only' => 'x']))->toThrow(LogicException::class);
+});
+
+// ---- numeric state: a posted numeric string reaches validated() as a number ----
+
+function numericStateForm(): Form
+{
+    return Form::make('/x')->schema([
+        Slider::make('score'),
+        Slider::make('budget')->range(0, 1000)->default([10, 90]),
+        TextInput::make('spinner')->inputType('number'),
+        TextInput::make('reference')->rules(['numeric']),
+        Currency::make('price'),
+        Repeater::make('lines')->schema([Slider::make('share'), TextInput::make('note')]),
+        Builder::make('content')->blocks([
+            Block::make('rating')->schema([Slider::make('value')->label('Value')]),
+            Block::make('code')->schema([TextInput::make('value')->label('Value')]),
+        ]),
+    ]);
+}
+
+final class NumericStateRequest extends FormRequest
+{
+    use ComposesSchemaValidation;
+
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    protected function schema(): Form
+    {
+        return numericStateForm();
+    }
+
+    /** @return array<string, mixed> */
+    protected function ownRules(): array
+    {
+        return ['price' => ['nullable', 'numeric', 'decimal:0,2']];
+    }
+}
+
+it('casts a numeric string posted to a numeric field to the number it spells', function (): void {
+    Route::post('/numeric-state', fn (NumericStateRequest $request): array => [
+        'validated' => array_map(get_debug_type(...), Arr::dot($request->validated())),
+        'safe' => array_map(get_debug_type(...), Arr::dot($request->safe()->all())),
+        'key' => get_debug_type($request->validated('score')),
+    ]);
+
+    $response = $this->postJson('/numeric-state', [
+        'score' => '1e2',
+        'budget' => ['1e1', '5e1'],
+        'spinner' => '7',
+        'reference' => '1e2',
+        'price' => '1234.50',
+        'lines' => [['share' => '2.5', 'note' => '12']],
+        'content' => [['type' => 'rating', 'data' => ['value' => '3']], ['type' => 'code', 'data' => ['value' => '3']]],
+    ])->assertOk();
+
+    expect($response->json('validated'))->toMatchArray([
+        'score' => 'float',
+        'budget.0' => 'float',
+        'budget.1' => 'float',
+        'spinner' => 'int',
+        'lines.0.share' => 'float',
+        'content.0.data.value' => 'int',
+        // Not numeric fields: a numeric rule alone casts nothing, the Currency
+        // amount stays the decimal string it is designed to be, and a text field
+        // in a row or in another block keeps its string.
+        'reference' => 'string',
+        'price' => 'string',
+        'lines.0.note' => 'string',
+        'content.1.data.value' => 'string',
+    ])
+        ->and($response->json('safe'))->toBe($response->json('validated'))
+        ->and($response->json('key'))->toBe('float');
+});
+
+it('casts nothing that is not a numeric string, and never reaches a value the rules refused', function (): void {
+    Route::post('/numeric-state-shapes', fn (NumericStateRequest $request): array => $request->validated());
+
+    $this->postJson('/numeric-state-shapes', ['score' => 40, 'budget' => [10, 20.5], 'spinner' => null, 'lines' => [['share' => 1.5]]])
+        ->assertOk()
+        ->assertExactJson(['score' => 40, 'budget' => [10, 20.5], 'spinner' => null, 'lines' => [['share' => 1.5]]]);
+
+    $this->postJson('/numeric-state-shapes', ['score' => 'abc', 'budget' => [10, 20]])->assertStatus(422)->assertJsonValidationErrors(['score']);
+});
+
+it('derives numeric() and integer() as v5 does: the number type, its keyboard, its step and its rule', function (): void {
+    expect(TextInput::make('a')->numeric()->getValidationRules())->toBe(['nullable', 'numeric'])
+        ->and(TextInput::make('a')->integer()->getValidationRules())->toBe(['nullable', 'numeric', 'integer'])
+        ->and(TextInput::make('a')->numeric()->toNode()['props'])->toMatchArray(['inputType' => 'number', 'inputMode' => 'decimal', 'step' => 'any'])
+        ->and(TextInput::make('a')->integer()->toNode()['props'])->toMatchArray(['inputType' => 'number', 'inputMode' => 'numeric', 'step' => 1])
+        ->and(TextInput::make('a')->numeric(false)->toNode()['props'])->not->toHaveKeys(['inputType', 'inputMode', 'step'])
+        ->and(TextInput::make('a')->numeric(false)->getValidationRules())->toBe(['nullable']);
+});
+
+final class NumericInputRequest extends FormRequest
+{
+    use ComposesSchemaValidation;
+
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    protected function schema(): Form
+    {
+        return Form::make('/x')->schema([
+            TextInput::make('count')->numeric(),
+            TextInput::make('seats')->integer(),
+            TextInput::make('later')->numeric(fn (Get $get): bool => $get('seats') !== null),
+        ]);
+    }
+}
+
+it('casts a numeric() or integer() input, as v5\'s number state cast does', function (): void {
+    Route::post('/numeric-input', fn (NumericInputRequest $request): array => array_map(get_debug_type(...), $request->validated()));
+
+    $this->postJson('/numeric-input', ['count' => '1e2', 'seats' => '42', 'later' => '3'])
+        ->assertOk()
+        ->assertExactJson(['count' => 'float', 'seats' => 'int', 'later' => 'int']);
+
+    $this->postJson('/numeric-input', ['seats' => '4.5'])->assertStatus(422)->assertJsonValidationErrors(['seats']);
 });

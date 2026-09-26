@@ -172,7 +172,18 @@ Each shorthand pairs with what Filament pairs with it, and nothing more. `email(
 
 Passing `false` leaves the field alone rather than resetting it to `text`, so `inputType('number')->email(false)` is still a number input.
 
-There is no `numeric()`. Filament's changes the PHP type of the submitted value through a state cast, and Oriel has no field-level state casts, so a method under that name would do noticeably less than the name promises. Set `inputType('number')` and declare the numeric rules in your FormRequest.
+`numeric()` and `integer()` are Filament's number shorthands. `numeric()` sets the `number` type, a decimal keyboard and `step="any"`, and contributes the `numeric` rule; `integer()` does the same with a numeric keyboard, a step of 1 and the `integer` rule beside `numeric`.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+TextInput::make('seats')
+    ->label('Seats')
+    ->integer()
+    ->required()
+```
+
+A `number` input's value reaches `validated()` as a number rather than a string, as Filament's state cast has it: the renderer posts a number already, and a request that posts `"42"` by hand gets `42`. See [Numbers arrive as numbers](07-validation.md#numbers-arrive-as-numbers).
 
 ## Input masks
 
