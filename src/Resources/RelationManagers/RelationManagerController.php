@@ -19,6 +19,7 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\Operation;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * The generic handler behind every relation manager's mutation routes, resolving its manager from
@@ -67,6 +68,39 @@ final class RelationManagerController
         $action = $request->route('exportAction');
 
         return $manager::getTable($parent)->export(is_string($action) ? $action : '', $request);
+    }
+
+    /** An import action's submit, into the parent's own child table. */
+    public function import(Request $request): SymfonyResponse
+    {
+        [$manager, $resource, $action] = $this->importContext($request);
+
+        return $manager::getTable($manager::resolveParent($resource, $request))->import($action, $request);
+    }
+
+    /** An import action's file, before the submit names it. */
+    public function importUpload(Request $request): JsonResponse
+    {
+        [$manager, $resource, $action] = $this->importContext($request);
+
+        return $manager::getTable($manager::resolveParent($resource, $request))->receiveImportUpload($action, $request);
+    }
+
+    /** An import action's example file. */
+    public function importExample(Request $request): StreamedResponse
+    {
+        [$manager, $resource, $action] = $this->importContext($request);
+
+        return $manager::getTable($manager::resolveParent($resource, $request))->importExample($action);
+    }
+
+    /** @return array{0: class-string<RelationManager>, 1: class-string<resource>, 2: string} */
+    private function importContext(Request $request): array
+    {
+        [$manager, $resource] = $this->context($request);
+        $action = $request->route('importAction');
+
+        return [$manager, $resource, is_string($action) ? $action : ''];
     }
 
     /**

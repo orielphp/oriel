@@ -148,7 +148,7 @@ class TasksRelationManager extends RelationManager
 }
 ```
 
-`getUrl()` binds the parent and leaves the child as the `{key}` placeholder that a row action substitutes per row. An [export action](23-exports.md) posts to `getUrl($resource, 'export', $parent)`, or with the bulk action's key as a fourth argument, and exports this parent's rows. Everything else is the ordinary [action](06-actions.md) and [bulk action](10-tables/05-bulk-actions.md) machinery: a create or edit action carries a `schema()` and opens a modal, a delete carries `requiresConfirmation()`, and a bulk delete posts the usual selection envelope, resolved against this relation.
+`getUrl()` binds the parent and leaves the child as the `{key}` placeholder that a row action substitutes per row. An [export action](23-exports.md) posts to `getUrl($resource, 'export', $parent)`, or with the bulk action's key as a fourth argument, and exports this parent's rows. An [import action](24-imports.md) posts to `getUrl($resource, 'import', $parent)`, with its upload and example routes beneath. Everything else is the ordinary [action](06-actions.md) and [bulk action](10-tables/05-bulk-actions.md) machinery: a create or edit action carries a `schema()` and opens a modal, a delete carries `requiresConfirmation()`, and a bulk delete posts the usual selection envelope, resolved against this relation.
 
 The attach, detach, associate and dissociate actions are built for you rather than by hand, because each one needs a route and a picker the manager already knows about. See [attaching and detaching](#attaching-and-detaching) below.
 

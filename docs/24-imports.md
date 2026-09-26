@@ -63,7 +63,7 @@ The modal asks for the file and links to an example file with each column's head
 
 `maxRows()` refuses a longer file, `chunkSize()` sets how many rows each job imports, `headerOffset()` skips rows above the headers, `csvDelimiter()` fixes the delimiter the action otherwise guesses, `options()` passes values to every row, and `fileRules()` adds rules the uploaded file must pass. A file whose headers repeat is refused. The file is read in UTF-8, or converted from the first of Filament's encodings its opening lines are valid in.
 
-On a resource's list table the action posts to routes the resource registers, so there is nothing more to wire. For a table on your own page, the action answers three routes under the url you give it, the submit, `/upload` for the file and `/example` for the example file, so register all three:
+On a resource's list table the action posts to routes the resource registers, so there is nothing more to wire. In a relation manager, give it the manager's route, as its other actions have: `->action(static::getUrl($resource, 'import', $parent))`, with the parent's key in `options()` for the importer to write. For a table on your own page, the action answers three routes under the url you give it, the submit, `/upload` for the file and `/example` for the example file, so register all three:
 
 ```php
 Route::post('/projects/import/{action}', fn (Request $request, string $action) => ProjectsPage::projectsTable()->import($action, $request));

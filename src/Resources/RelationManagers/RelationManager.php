@@ -29,6 +29,7 @@ use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\ExportAction;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\ImportAction;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Enums\Operation;
@@ -747,6 +748,13 @@ abstract class RelationManager
                 Route::post('/export/{exportAction}', [RelationManagerController::class, 'export'])
                     ->name("{$name}.export")->defaults('relationManager', $manager)->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
 
+                Route::post('/import/{importAction}', [RelationManagerController::class, 'import'])
+                    ->name("{$name}.import")->defaults('relationManager', $manager)->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
+                Route::post('/import/{importAction}/upload', [RelationManagerController::class, 'importUpload'])
+                    ->name("{$name}.import-upload")->defaults('relationManager', $manager)->defaults('resource', $resource);
+                Route::get('/import/{importAction}/example', [RelationManagerController::class, 'importExample'])
+                    ->name("{$name}.import-example")->defaults('relationManager', $manager)->defaults('resource', $resource);
+
                 // The prefill target: an edit modal whose prefill() reuses its action url
                 // content-negotiates it to JSON, so the PUT path needs a GET twin. It resolves the
                 // child through the parent as the mutations do, so prefill cannot read across the
@@ -813,13 +821,13 @@ abstract class RelationManager
      *
      * @param  class-string<resource>  $resource
      */
-    public static function getUrl(string $resource, string $action, Model $parent, string $exportAction = ExportAction::KEY): string
+    public static function getUrl(string $resource, string $action, Model $parent, string $exportAction = ExportAction::KEY, string $importAction = ImportAction::KEY): string
     {
         $known = [
             'store', 'show', 'update', 'destroy', 'bulkDestroy',
             'attach', 'detach', 'bulkDetach', 'attachable',
             'associate', 'dissociate', 'bulkDissociate', 'associatable',
-            'export',
+            'export', 'import',
         ];
 
         if (! in_array($action, $known, true)) {
@@ -832,9 +840,13 @@ abstract class RelationManager
 
         $parameters = ['record' => $parent->getKey()];
 
-        // An export route names the export action its submit comes from, by key.
+        // An export or import route names the action its submit comes from, by key.
         if ($action === 'export') {
             $parameters['exportAction'] = $exportAction;
+        }
+
+        if ($action === 'import') {
+            $parameters['importAction'] = $importAction;
         }
 
         if (in_array($action, ['show', 'update', 'destroy', 'detach', 'dissociate'], true)) {
