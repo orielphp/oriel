@@ -22,6 +22,7 @@ use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect\Rules\InQuery;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
+use Oriel\Oriel\Schema\Enums\Width;
 
 /**
  * v5's ModalTableSelect: a select whose value is picked from a Table in the field's own slide-over.
@@ -390,8 +391,10 @@ final class ModalTableSelect extends Field
 
         $action = Action::make($this->chrome('forms.modal_table_select_label'))
             ->slideOver()
+            ->modalWidth(Width::FourExtraLarge)
             ->modalHeading($this->headingLabel())
             ->modalSubmitActionLabel($this->chrome('forms.modal_table_select_submit'))
+            ->modalCancelActionLabel($this->chrome('actions.confirm_cancel'))
             ->modalContent([$this->getTable()]);
 
         if ($this->modifySelectActionUsing !== null) {

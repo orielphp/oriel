@@ -21,8 +21,10 @@
                 "props": {
                     "label": "Select",
                     "modal": {
+                        "width": "4xl",
                         "heading": "Project",
                         "submitLabel": "Select",
+                        "cancelLabel": "Cancel",
                         "slideOver": true
                     }
                 },
