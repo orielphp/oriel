@@ -488,6 +488,7 @@ class Action extends Component
 
         // The page may wire an endpoint onto this schema after schema() runs, so the modal scope
         // is resolved here. A row's modal reading its record is drawn only once the row names it.
+        $this->refuseRecordItCannotFetch();
         $props = [...$props, ...($this->withholdsChildren() ? ['record' => PlaceholderScope::KEY_PLACEHOLDER] : $this->prepareModalScope())];
 
         $this->refuseDeferredContainersInSchema();

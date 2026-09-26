@@ -97,11 +97,13 @@ trait CanReevaluateModal
     /** A row action whose modal draws from its record, whatever record it holds now. */
     public function rowModalReadsRecord(): bool
     {
-        if (! $this->hasForm || $this->placeholderScope !== PlaceholderScope::Row) {
-            return false;
-        }
+        return $this->hasForm && $this->placeholderScope === PlaceholderScope::Row && $this->modalReadsRecord();
+    }
 
-        foreach ($this->componentChildren() as $child) {
+    /** Its fields, its content and its footer actions: everything the modal draws. */
+    private function modalReadsRecord(): bool
+    {
+        foreach ([...$this->componentChildren(), ...$this->slotComponents()] as $child) {
             foreach ($child->reactiveComponents() as $component) {
                 if ($component->readsRecord()) {
                     return true;
@@ -110,6 +112,25 @@ trait CanReevaluateModal
         }
 
         return false;
+    }
+
+    /**
+     * A row's record reaches its modal through the modal form's round trip to the page, so a modal
+     * with no form, or a table no page serves, cannot fetch one.
+     */
+    private function refuseRecordItCannotFetch(): void
+    {
+        if ($this->placeholderScope !== PlaceholderScope::Row || $this->record !== null) {
+            return;
+        }
+
+        if (! $this->hasForm && $this->modalReadsRecord()) {
+            throw new LogicException(sprintf('The row action "%s" draws a modal that reads $record, and a row\'s record is fetched with its modal\'s form. Declare the fields it shows in schema().', $this->reactiveScopeLabel()));
+        }
+
+        if ($this->rowModalReadsRecord() && ! $this->hasProp('reactive')) {
+            throw new LogicException(sprintf('The row action "%s" draws a modal that reads $record, which is fetched from the Page that serves its table. Serialize the table inside a Page\'s content().', $this->reactiveScopeLabel()));
+        }
     }
 
     /** Until the page resolves the row's record, the modal's fields are not drawn. */

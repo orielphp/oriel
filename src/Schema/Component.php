@@ -38,7 +38,9 @@ abstract class Component
     use CanOrderColumns;
     use CanSpanColumns;
     use Configurable;
-    use EvaluatesClosures;
+    use EvaluatesClosures {
+        evaluate as private evaluateNamed;
+    }
 
     // The machinery only. No public setter lands here, because a bag must be drawn by an adapter
     // and only a few surfaces draw one; a setter on every component would promise a capability the
@@ -402,8 +404,16 @@ abstract class Component
      */
     public function readsRecord(): bool
     {
-        foreach ([$this->visibleCondition, $this->hiddenCondition, ...array_values($this->props), ...$this->extraAttributeLayers()] as $value) {
-            if ($value instanceof Closure && self::asksForRecord($value)) {
+        // Every closure the component holds, private ones on subclasses and traits included, since
+        // any of them is evaluated with the record.
+        return self::holdsRecordReader((array) $this);
+    }
+
+    /** @param  array<mixed>  $values */
+    private static function holdsRecordReader(array $values): bool
+    {
+        foreach ($values as $value) {
+            if (($value instanceof Closure && self::asksForRecord($value)) || (is_array($value) && self::holdsRecordReader($value))) {
                 return true;
             }
         }
@@ -475,9 +485,20 @@ abstract class Component
     protected function writeItemState(int $index, string $path, mixed $value): void {}
 
     /**
+     * Every closure a component evaluates gets its bag, as v5 injects its utilities into every one;
+     * a caller's own named values win.
+     *
+     * @param  array<string, mixed>  $named
+     */
+    protected function evaluate(mixed $value, array $named = []): mixed
+    {
+        return $value instanceof Closure ? $this->evaluateNamed($value, [...$this->evaluationBag(), ...$named]) : $value;
+    }
+
+    /**
      * The named bag every closure on this component resolves against.
      *
-     * The three keys are always present, even with no context pushed. Without them a `fn (Get
+     * The keys are always present, even with no context pushed. Without them a `fn (Get
      * $get)` on a non-reactive form would fall through to `app()->make(Get::class)` and die naming
      * the container instead of the mistake. With them it reaches {@see FormState::unavailable()},
      * which says what is missing. No serialized value changes either way.
@@ -791,6 +812,11 @@ abstract class Component
             $node['props'] = $props;
         }
 
+        // A row modal awaiting its record sends neither its fields nor what is drawn around them.
+        if ($this->withholdsChildren()) {
+            return $node;
+        }
+
         $slots = array_filter(
             array_map(fn (array $components): array => self::toNodes($components, $ancestors), $this->slots),
             static fn (array $nodes): bool => $nodes !== [],
@@ -803,7 +829,7 @@ abstract class Component
         // A withheld container keeps its named slots (on a Section, its header actions, footer and
         // aside) and sends none of its content, as v5 renders the section and its header at once
         // and defers the child schema.
-        if ($withheld !== null || $this->withholdsChildren()) {
+        if ($withheld !== null) {
             return $node;
         }
 
@@ -816,7 +842,7 @@ abstract class Component
         return $node;
     }
 
-    /** A row action's modal awaiting its record keeps its slots and sends no fields. */
+    /** A row action's modal awaiting its record, drawn once its row names it. */
     protected function withholdsChildren(): bool
     {
         return false;

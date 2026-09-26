@@ -20,6 +20,7 @@ use Oriel\Oriel\Schema\Concerns\ExpandsItemSchemas;
 use Oriel\Oriel\Schema\Concerns\HasItemChrome;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 use Oriel\Oriel\Schema\Contracts\ParsesFilterState;
+use Oriel\Oriel\Schema\Support\ReactiveContext;
 
 /**
  * An ordered list of rows, each a schema of its own. The server expands the known items into
@@ -58,6 +59,9 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
      * @var list<mixed>|null
      */
     private ?array $itemState = null;
+
+    /** @var array<string, Model> each related record by its key, for its item's closures */
+    private array $itemRecords = [];
 
     /**
      * Separate from $itemSchema so simple() and schema() can each refuse the other (v5 lets them
@@ -228,12 +232,18 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
     public function fillFromRelationship(iterable $records): static
     {
         $rows = [];
+        $this->itemRecords = [];
 
         foreach ($records as $record) {
+            $key = $record->getKey();
             $rows[] = [
                 ...$record->attributesToArray(),
-                self::RECORD_KEY => $record->getKey(),
+                self::RECORD_KEY => $key,
             ];
+
+            if (is_scalar($key)) {
+                $this->itemRecords[(string) $key] = $record;
+            }
         }
 
         $this->itemState = $rows;
@@ -591,6 +601,17 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
         $components = $this->cloneItemSchema($this->itemSchema);
 
         $this->bindItemFields($components, $prefix, $row);
+
+        // An item of a relationship is its own record, as v5 gives each item its model.
+        $record = is_scalar($recordKey) ? ($this->itemRecords[(string) $recordKey] ?? null) : null;
+
+        if ($record !== null) {
+            $context = $this->reactiveContext()?->withRecord($record) ?? ReactiveContext::recordOnly($record);
+
+            foreach ($components as $component) {
+                $component->applyReactiveContext($context);
+            }
+        }
 
         $item = RepeaterItem::make()->schema($components);
 
