@@ -31,6 +31,7 @@ use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\ImportAction;
 use Oriel\Oriel\Schema\Components\Table;
@@ -286,6 +287,21 @@ class ImpTeamMembersRelationManager extends RelationManager
     }
 }
 
+class ImpKeyedImporter extends Importer
+{
+    protected static ?string $model = ImpMember::class;
+
+    public static function getColumns(): array
+    {
+        return [ImportColumn::make('id'), ImportColumn::make('name')->rules(['required'])];
+    }
+
+    public static function getCompletedNotificationBody(Import $import): string
+    {
+        return 'done';
+    }
+}
+
 function impTable(): Table
 {
     return Table::make('members')
@@ -296,6 +312,7 @@ function impTable(): Table
             ImportAction::make()->key('neutral')->importer(ImpNeutralizingImporter::class)->action('/imp/import/neutral'),
             ImportAction::make()->key('capped')->importer(ImpMemberImporter::class)->action('/imp/import/capped')->maxRows(1),
             ImportAction::make()->key('hooks')->importer(ImpHookImporter::class)->action('/imp/import/hooks')->options(['source' => 'csv']),
+            ActionGroup::make([ImportAction::make()->key('keyed')->importer(ImpKeyedImporter::class)->action('/imp/import/keyed')]),
         ]);
 }
 
@@ -791,4 +808,33 @@ it('imports into a relation manager\'s parent through the manager\'s own routes'
 
     expect($base)->toBe("/imp-teams/{$blue->id}/members/import/import")
         ->and(ImpMember::query()->sole()->only(['name', 'team_id']))->toBe(['name' => 'Ada', 'team_id' => $blue->id]);
+});
+
+it('finds a record by its key with v5\'s default resolution, skipping a trashed one and failing a row with no key', function (): void {
+    $this->actingAs($this->uploader);
+    $ada = ImpMember::create(['name' => 'Ada', 'email' => 'ada@example.com']);
+    $old = ImpMember::create(['name' => 'Old', 'email' => 'old@example.com']);
+    $old->delete();
+
+    // The action sits in a group, and is found there by its key.
+    $this->post('/imp/import/keyed', ['file' => impUpload($this, "id,name\n{$ada->id},Ada Lovelace\n{$old->id},Revived\n", 'keyed')])->assertRedirect();
+
+    expect($ada->fresh()->name)->toBe('Ada Lovelace')
+        ->and(ImpMember::withTrashed()->find($old->id)->name)->toBe('Old')
+        ->and(ImpMember::withTrashed()->find($old->id)->trashed())->toBeTrue();
+
+    $this->actingAs($this->uploader)->post('/imp/import/keyed', ['file' => impUpload($this, "name\nNobody\n", 'keyed')])->assertRedirect();
+
+    expect(FailedImportRow::query()->sole()->validation_error)->toBe('The row has no id to find its record by.');
+});
+
+it('wires an import action added after the table\'s import url resolver', function (): void {
+    $table = Table::make('late')->query(ImpMember::query())->columns([TextColumn::make('name')])
+        ->importUrlUsing(static fn (string $action): string => "/late/import/{$action}")
+        ->headerActions([ImportAction::make()->importer(ImpMemberImporter::class)]);
+
+    $import = impFind($table->toNode(), ImportAction::KEY);
+
+    expect($import['props']['action'])->toBe('/late/import/import')
+        ->and(collect($import['children'])->firstWhere('props.name', 'file')['props']['uploadUrl'])->toBe('/late/import/import/upload');
 });
