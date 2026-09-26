@@ -2014,7 +2014,7 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
-     * Once a row action's record is resolved (ADR-0106's fetch on open), points its async
+     * Once a row action's record is resolved for its modal, points its async
      * selects at that row: the initial injection in prepareAsyncOptionUrls() ran before any row
      * was drawn and could not. An action with no key is never withheld for a record (see
      * assertRecordVisibilityIsAddressable()), so it never reaches here.
