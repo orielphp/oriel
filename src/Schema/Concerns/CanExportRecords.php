@@ -347,6 +347,32 @@ trait CanExportRecords
     }
 
     /**
+     * v5's label, disabled while its column is unticked and required while ticked, which needs the
+     * page's round trip. A modal no page wires draws the label plain; the submit validates it the
+     * same way either way.
+     */
+    private function exportLabelField(ExportColumn $column, bool $reactive): TextInput
+    {
+        $field = TextInput::make("columnMap.{$column->getName()}.label")
+            ->label(self::chrome('exports.modal.label', ['column' => $column->getLabel()]))
+            ->hiddenLabel()
+            ->default($column->getLabel())
+            ->placeholder($column->getLabel());
+
+        return $reactive
+            ? $field->disabled(static fn (Get $get): bool => ! (bool) $get('isEnabled'))->required(static fn (Get $get): bool => (bool) $get('isEnabled'))
+            : $field;
+    }
+
+    /** Before serializing: a modal no page wired is drawn without the round trip. */
+    private function composeUnwiredExportSchema(): void
+    {
+        if (! $this->hasProp('reactive')) {
+            $this->composeExportSchema(reactive: false);
+        }
+    }
+
+    /**
      * v5's label, heading, submit label and width, each only where the author set nothing, read at
      * serialization so the order of the author's calls does not matter.
      *
@@ -471,7 +497,7 @@ trait CanExportRecords
      * then the exporter's option fields. v5 also draws select-all and deselect-all links, which are
      * server closures on nested actions; Oriel's actions post to routes, so they are not drawn.
      */
-    private function composeExportSchema(): static
+    private function composeExportSchema(bool $reactive = true): static
     {
         if ($this->exporterClass === null) {
             return $this;
@@ -495,15 +521,9 @@ trait CanExportRecords
                         ->label(self::chrome('exports.modal.is_enabled', ['column' => $column->getLabel()]))
                         ->hiddenLabel()
                         ->default($this->startsEnabled($column))
-                        ->live()
+                        ->live(condition: $reactive)
                         ->grow(false),
-                    TextInput::make("columnMap.{$column->getName()}.label")
-                        ->label(self::chrome('exports.modal.label', ['column' => $column->getLabel()]))
-                        ->hiddenLabel()
-                        ->default($column->getLabel())
-                        ->placeholder($column->getLabel())
-                        ->disabled(static fn (Get $get): bool => ! (bool) $get('isEnabled'))
-                        ->required(static fn (Get $get): bool => (bool) $get('isEnabled')),
+                    $this->exportLabelField($column, $reactive),
                 ]), $exporter::getVisibleColumns()));
         }
 

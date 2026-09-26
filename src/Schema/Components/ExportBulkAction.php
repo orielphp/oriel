@@ -31,6 +31,8 @@ class ExportBulkAction extends BulkAction
     /** @return array<string, mixed> */
     protected function resolveProps(): array
     {
+        $this->composeUnwiredExportSchema();
+
         return $this->withExportChrome(parent::resolveProps());
     }
 }
