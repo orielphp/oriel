@@ -684,8 +684,9 @@ class ImportAction extends Action
                 }), $importer::getColumns()));
         }
 
+        // In a row, so the link keeps its own width rather than stretching across the modal.
         if ($this->drawsExampleLink && $base !== null) {
-            parent::modalContent([Action::make(self::chrome('imports.modal.download_example'))->url($base.'/example')->link()]);
+            parent::modalContent([Flex::make([Action::make(self::chrome('imports.modal.download_example'))->url($base.'/example')->link()])]);
         }
 
         return $this->schema([...$fields, ...$importer::getOptionsFormComponents()]);
