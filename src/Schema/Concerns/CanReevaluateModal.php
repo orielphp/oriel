@@ -10,6 +10,7 @@ use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
@@ -212,26 +213,26 @@ trait CanReevaluateModal
      *
      * @return array<string, mixed> the props the pass adds to the action node
      */
-    private function prepareModalScope(): array
+    private function prepareModalScope(?Operation $operation): array
     {
         $record = $this->modalRecord();
 
         if (! $this->hasProp('reactive')) {
             foreach ([...$this->componentChildren(), ...$this->slotComponents()] as $component) {
                 $component->markReactivityUnavailable('a modal action schema');
-                $this->lendRecord($component, $record);
+                $this->lendRecord($component, $record, $operation);
             }
 
             return [];
         }
 
-        $written = Form::make()->record($record)->schema($this->componentChildren())->evaluateReactiveScope($this->modalState);
+        $written = Form::make()->record($record)->operation($operation)->schema($this->componentChildren())->evaluateReactiveScope($this->modalState);
 
         // The slots draw above, below and beside the form, so their fields are never posted and
         // cannot be live.
         foreach ($this->slotComponents() as $slotted) {
             $slotted->markReactivityUnavailable('a modal action schema\'s content slot');
-            $this->lendRecord($slotted, $record);
+            $this->lendRecord($slotted, $record, $operation);
         }
 
         return $written === [] ? [] : ['reactiveWrites' => $written];
@@ -242,10 +243,10 @@ trait CanReevaluateModal
         return $this->getRecord() ?? $this->reactiveContext()?->record;
     }
 
-    private function lendRecord(Component $component, ?Model $record): void
+    private function lendRecord(Component $component, ?Model $record, ?Operation $operation): void
     {
-        if ($record !== null) {
-            $component->applyReactiveContext(ReactiveContext::recordOnly($record));
+        if ($record !== null || $operation !== null) {
+            $component->applyReactiveContext(ReactiveContext::recordOnly($record, $operation));
         }
     }
 }

@@ -47,9 +47,9 @@ final readonly class ReactiveContext
      * A record without a re-evaluation behind it, for a modal no page wires: its closures read the
      * record, and a `live()` field in it still refuses.
      */
-    public static function recordOnly(?Model $record): self
+    public static function recordOnly(?Model $record, ?Operation $operation = null): self
     {
-        return new self(FormState::unavailable(), null, static fn (string $path): ?Field => null, $record, reacts: false);
+        return new self(FormState::unavailable(), $operation, static fn (string $path): ?Field => null, $record, reacts: false);
     }
 
     /** The same context for a subtree bound to another record: a relation container's children. */
