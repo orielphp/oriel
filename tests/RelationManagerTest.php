@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -609,6 +610,54 @@ it('registers the attach family, and only it, for a pivot relationship', functio
     // pivot family is present here and absent from the HasMany registration,
     // rather than merely absent from both.
     expect(array_keys($names))->not->toContain('rm-projects.tags.associate');
+});
+
+it('answers a live field\'s Precognition validation on a relation manager write without writing', function (bool $middleware): void {
+    Route::get('/rm-projects/{record}/edit', fn (): string => '')->name('rm-projects.edit');
+    $middleware
+        ? Route::middleware(HandlePrecognitiveRequests::class)->group(fn () => TasksRelationManager::routes(RmProjectResource::class))
+        : TasksRelationManager::routes(RmProjectResource::class);
+
+    $project = RmProject::create(['name' => 'Apollo']);
+    $task = $project->tasks()->create(['title' => 'Draft']);
+    $headers = ['Precognition' => 'true', 'Precognition-Validate-Only' => 'title'];
+
+    $this->putJson("/rm-projects/{$project->id}/tasks/{$task->id}", ['title' => 'Renamed on blur'], $headers)
+        ->assertNoContent()
+        ->assertHeader('Precognition-Success', 'true');
+    $this->putJson("/rm-projects/{$project->id}/tasks/{$task->id}", ['title' => ''], $headers)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['title']);
+    $this->postJson("/rm-projects/{$project->id}/tasks", ['title' => 'Second'], $headers)->assertNoContent();
+
+    expect($task->fresh()?->getAttribute('title'))->toBe('Draft')
+        ->and($project->tasks()->count())->toBe(1);
+
+    // The positive control: without the header the same write saves.
+    $this->put("/rm-projects/{$project->id}/tasks/{$task->id}", ['title' => 'Renamed'])->assertRedirect();
+
+    expect($task->fresh()?->getAttribute('title'))->toBe('Renamed');
+})->with(['without the middleware' => false, 'with the middleware' => true]);
+
+it('answers a live pivot field\'s Precognition validation on attach without attaching', function (): void {
+    Route::get('/rm-projects/{record}/edit', fn (): string => '')->name('rm-projects.edit');
+    TagsRelationManager::routes(RmProjectResource::class);
+
+    $project = RmProject::create(['name' => 'Apollo']);
+    $tag = RmTag::create(['name' => 'Urgent', 'code' => 'u']);
+    $headers = ['Precognition' => 'true', 'Precognition-Validate-Only' => 'role'];
+
+    $this->postJson("/rm-projects/{$project->id}/tags/attach", ['recordId' => $tag->id, 'role' => 5], $headers)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['role']);
+    $this->postJson("/rm-projects/{$project->id}/tags/attach", ['role' => 'lead'], $headers)->assertNoContent();
+
+    expect($project->tags()->count())->toBe(0);
+
+    // The positive control: without the header the same write attaches.
+    $this->post("/rm-projects/{$project->id}/tags/attach", ['recordId' => $tag->id, 'role' => 'lead'])->assertRedirect();
+
+    expect($project->tags()->count())->toBe(1);
 });
 
 it('resolves the picker route rather than letting the child wildcard swallow it', function () {

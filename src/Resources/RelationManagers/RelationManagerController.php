@@ -11,6 +11,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Validator;
+use Oriel\Oriel\Http\Precognition;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
@@ -27,13 +29,17 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  */
 final class RelationManagerController
 {
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): SymfonyResponse
     {
         [$manager, $resource] = $this->context($request);
 
         $parent = $manager::resolveParent($resource, $request);
 
         Form::shareRequestContext($request, Operation::Create, null);
+
+        if ($request->isAttemptingPrecognition()) {
+            return Precognition::answer($request, static fn (): mixed => app($manager::getStoreRequest()));
+        }
 
         /** @var FormRequest $formRequest */
         $formRequest = app($manager::getStoreRequest());
@@ -96,7 +102,7 @@ final class RelationManagerController
         return $data;
     }
 
-    public function update(Request $request): RedirectResponse
+    public function update(Request $request): SymfonyResponse
     {
         [$manager, $resource] = $this->context($request);
 
@@ -104,6 +110,10 @@ final class RelationManagerController
         $record = $manager::resolveRecord($parent, $this->childKey($request));
 
         Form::shareRequestContext($request, Operation::Edit, $record);
+
+        if ($request->isAttemptingPrecognition()) {
+            return Precognition::answer($request, static fn (): mixed => app($manager::getUpdateRequest()));
+        }
 
         /** @var FormRequest $formRequest */
         $formRequest = app($manager::getUpdateRequest());
@@ -138,12 +148,26 @@ final class RelationManagerController
      * and only declared pivot columns reach the write, as v5's `Arr::only($data,
      * getPivotColumns())`.
      */
-    public function attach(Request $request): RedirectResponse
+    public function attach(Request $request): SymfonyResponse
     {
         [$manager, $resource] = $this->context($request);
 
         $parent = $manager::resolveParent($resource, $request);
         $relation = $manager::getPivotRelationship($parent, 'the attach route');
+
+        if ($request->isAttemptingPrecognition()) {
+            $attachRequest = $manager::getAttachRequest();
+
+            return Precognition::answer($request, static function () use ($request, $attachRequest): void {
+                // Not $request->validate(): under Precognition it answers success when its own
+                // rules pass, before the pivot fields are judged.
+                Validator::make($request->all(), $request->filterPrecognitiveRules(['recordId' => ['required']]))->validate();
+
+                if ($attachRequest !== null) {
+                    app($attachRequest);
+                }
+            });
+        }
 
         $request->validate(['recordId' => ['required']]);
 

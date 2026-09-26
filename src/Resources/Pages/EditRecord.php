@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Oriel\Oriel\Http\Precognition;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Resource;
@@ -15,6 +16,7 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Enums\Operation;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * The resource edit page and its update and destroy handlers. The record resolves from the raw
@@ -57,12 +59,16 @@ class EditRecord extends Page
         return $this->withHeader([$form]);
     }
 
-    public function update(Request $request): RedirectResponse
+    public function update(Request $request): SymfonyResponse
     {
         $resource = $this->resource($request);
         $record = $this->resolveRouteRecord($resource, $request);
 
         Form::shareRequestContext($request, Operation::Edit, $record);
+
+        if ($request->isAttemptingPrecognition()) {
+            return Precognition::answer($request, static fn (): mixed => app($resource::getUpdateRequest()));
+        }
 
         /** @var FormRequest $formRequest */
         $formRequest = app($resource::getUpdateRequest());

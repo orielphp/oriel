@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -191,6 +192,36 @@ it('validates a resource save against the record and operation the page rendered
     $this->from('/back')->post(route('rij-projects.store'), ['name' => 'Apollo', 'code' => 'x'])
         ->assertSessionHasErrors(['name']);
 });
+
+it('answers a live field\'s Precognition validation on a resource write without writing, as Laravel\'s middleware would', function (bool $middleware): void {
+    if ($middleware) {
+        Route::middleware(HandlePrecognitiveRequests::class)->group(fn () => RijProjectResource::routes());
+    }
+
+    $apollo = RijProject::create(['name' => 'Apollo']);
+    RijProject::create(['name' => 'Gemini']);
+    $headers = ['Precognition' => 'true', 'Precognition-Validate-Only' => 'name'];
+
+    $this->putJson(route('rij-projects.update', ['record' => $apollo]), ['name' => 'Renamed on blur'], $headers)
+        ->assertNoContent()
+        ->assertHeader('Precognition-Success', 'true');
+
+    // Only the asked-for key is judged, against the record the page renders with.
+    $this->putJson(route('rij-projects.update', ['record' => $apollo]), ['name' => 'Gemini'], $headers)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['name'])
+        ->assertJsonMissingValidationErrors(['code']);
+
+    $this->postJson(route('rij-projects.store'), ['name' => 'Mercury'], $headers)->assertNoContent();
+
+    expect($apollo->fresh()?->getAttribute('name'))->toBe('Apollo')
+        ->and(RijProject::query()->count())->toBe(2);
+
+    // The positive control: without the header the same write saves.
+    $this->put(route('rij-projects.update', ['record' => $apollo]), ['name' => 'Renamed'])->assertRedirect();
+
+    expect($apollo->fresh()?->getAttribute('name'))->toBe('Renamed');
+})->with(['without the middleware' => false, 'with the middleware' => true]);
 
 it('lets a request that sets its own record or operation keep them', function (): void {
     $request = new class extends FormRequest

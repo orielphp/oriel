@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Scope;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -265,7 +266,7 @@ abstract class Resource
 
             // An export action's submit, by the action's key: the list table's own route, so it
             // exports what that table draws.
-            Route::post('/export/{action}', [$index, 'export'])->name("{$slug}.export")->defaults('resource', $resource);
+            Route::post('/export/{action}', [$index, 'export'])->name("{$slug}.export")->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
 
             // Every page GET gets its re-evaluation POST beside it, for the reason Page::route()
             // states: a page and the endpoint that rebuilds its content must not be protectable
@@ -276,13 +277,13 @@ abstract class Resource
             if (isset($pages['create'])) {
                 Route::get('/create', $pages['create'])->name("{$slug}.create")->defaults('resource', $resource);
                 Route::post('/create/'.Page::REACTIVE_SEGMENT, $pages['create'])->defaults('resource', $resource);
-                Route::post('/', [$pages['create'], 'store'])->name("{$slug}.store")->defaults('resource', $resource);
+                Route::post('/', [$pages['create'], 'store'])->name("{$slug}.store")->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
             }
 
             if (isset($pages['edit'])) {
                 Route::get('/{record}/edit', $pages['edit'])->name("{$slug}.edit")->defaults('resource', $resource);
                 Route::post('/{record}/edit/'.Page::REACTIVE_SEGMENT, $pages['edit'])->defaults('resource', $resource);
-                Route::put('/{record}', [$pages['edit'], 'update'])->name("{$slug}.update")->defaults('resource', $resource);
+                Route::put('/{record}', [$pages['edit'], 'update'])->name("{$slug}.update")->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
                 Route::delete('/{record}', [$pages['edit'], 'destroy'])->name("{$slug}.destroy")->defaults('resource', $resource);
 
                 // The soft-delete family's endpoints ride the edit page beside destroy(): each is
