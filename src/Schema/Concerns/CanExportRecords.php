@@ -524,7 +524,7 @@ trait CanExportRecords
                         ->live(condition: $reactive)
                         ->grow(false),
                     $this->exportLabelField($column, $reactive),
-                ]), $exporter::getVisibleColumns()));
+                ])->verticalAlignment('center'), $exporter::getVisibleColumns()));
         }
 
         return $this->schema([...$fields, ...$exporter::getOptionsFormComponents()]);
