@@ -374,3 +374,34 @@ it('refuses an export on a records() table, and a submit from no reader', functi
 
     expect(fn () => $this->post('/xpt/export/export', ['columnMap' => xptColumnMap()]))->toThrow(LogicException::class, 'no authenticated user');
 });
+
+it('gives a resource table\'s export action its route at once, so the modal answers on its own', function (): void {
+    $alone = ExportAction::make()->exporter(XptMemberExporter::class);
+
+    Table::make('members')->query(XptMember::query())->columns([TextColumn::make('name')])
+        ->headerActions([$alone])
+        ->exportUrlUsing(static fn (string $key): string => "/members/export/{$key}");
+
+    expect($alone->reactive('/members/_oriel/reactive')->toNode()['props']['action'])->toBe('/members/export/export');
+});
+
+it('answers a live field\'s Precognition validation without writing an export', function (): void {
+    $headers = ['Precognition' => 'true', 'Precognition-Validate-Only' => 'columnMap.name.label'];
+
+    $this->actingAs($this->reader)->withHeaders($headers)->post('/xpt/export/export', ['columnMap' => xptColumnMap()])
+        ->assertNoContent()
+        ->assertHeader('Precognition', 'true')
+        ->assertHeader('Precognition-Success', 'true');
+
+    $this->actingAs($this->reader)->withHeaders($headers)->postJson('/xpt/export/export', ['columnMap' => xptColumnMap(['name' => ['label' => '']])])
+        ->assertStatus(422)
+        ->assertHeader('Precognition', 'true')
+        ->assertJsonValidationErrors(['columnMap.name.label']);
+
+    expect(Export::query()->count())->toBe(0);
+
+    // The positive control: the same body without the header does export.
+    $this->flushHeaders()->actingAs($this->reader)->post('/xpt/export/export', ['columnMap' => xptColumnMap()])->assertRedirect();
+
+    expect(Export::query()->count())->toBe(1);
+});
