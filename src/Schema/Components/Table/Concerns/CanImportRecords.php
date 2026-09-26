@@ -54,12 +54,14 @@ trait CanImportRecords
 
     private function prepareImportActions(): void
     {
-        if ($this->importUrlUsing === null) {
+        $url = $this->importUrlUsing;
+
+        if ($url === null) {
             return;
         }
 
         foreach ($this->importActions() as $key => $import) {
-            $import->prepareImport(($this->importUrlUsing)($key));
+            $import->prepareImport($url($key));
         }
     }
 
