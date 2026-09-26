@@ -99,6 +99,8 @@ class ProjectResource extends Resource
 
 On store, `mutateFormDataBeforeCreate(array $data): array` runs on the validated data, then `handleRecordCreation(array $data): Model` creates the record (the default is `::create($data)`). On update, `mutateFormDataBeforeSave(array $data): array` runs, then `handleRecordUpdate(Model $record, array $data): Model` persists (the default is `$record->update($data)`). On success the handler flashes a notification (the v5 literals `Created`, `Saved`, and `Deleted`) and redirects: create lands on the new record's edit page, update and destroy land on the index. A validation failure never reaches the hooks.
 
+The list table's [export actions](23-exports.md) post to an export route the resource registers beside its others, so an `ExportAction` in `table()` needs no `action()`.
+
 Record resolution has its own hook: `resolveRecord(int|string $key): Model` resolves the `{record}` route parameter, defaulting to `findOrFail` on the model, so a missing record 404s exactly like implicit binding. Override it for a custom key column, a scoped query, or soft delete handling.
 
 ## Filling the form from the record

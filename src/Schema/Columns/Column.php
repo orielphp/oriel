@@ -374,6 +374,11 @@ abstract class Column
         return $this;
     }
 
+    public function isToggledHiddenByDefault(): bool
+    {
+        return (bool) $this->evaluate($this->toggledHiddenByDefault);
+    }
+
     /**
      * v5's resolution order: hidden() wins outright, and visible() is consulted only when it did
      * not (`CanBeHidden::isHidden()`).

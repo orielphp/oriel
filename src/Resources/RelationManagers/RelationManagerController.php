@@ -51,6 +51,17 @@ final class RelationManagerController
         return $manager::redirectAfterMutation($resource, $parent);
     }
 
+    /** An export action's submit: the parent's own child table starts the export. */
+    public function export(Request $request): RedirectResponse
+    {
+        [$manager, $resource] = $this->context($request);
+
+        $parent = $manager::resolveParent($resource, $request);
+        $action = $request->route('exportAction');
+
+        return $manager::getTable($parent)->export(is_string($action) ? $action : '', $request);
+    }
+
     /**
      * The prefill read: the child's attributes as JSON so an edit modal can seed itself from the
      * row, resolved through the parent like every other handler here.

@@ -101,8 +101,11 @@ abstract class Resource
      */
     public static function getTable(): Table
     {
-        return static::table(Table::make(static::getSlug()))
-            ->prepareAsyncOptionUrls(static::asyncOptionsUrlResolver());
+        $slug = static::getSlug();
+
+        return static::table(Table::make($slug))
+            ->prepareAsyncOptionUrls(static::asyncOptionsUrlResolver())
+            ->exportUrlUsing(static fn (string $action): string => route("{$slug}.export", ['action' => $action], absolute: false));
     }
 
     /**
@@ -259,6 +262,10 @@ abstract class Resource
             // request and serves an async select's search results as pairs. Registered before
             // {record}/edit so the literal segment wins.
             Route::get('/options/{field}', SelectOptionsController::class)->name("{$slug}.options")->defaults('resource', $resource);
+
+            // An export action's submit, by the action's key: the list table's own route, so it
+            // exports what that table draws.
+            Route::post('/export/{action}', [$index, 'export'])->name("{$slug}.export")->defaults('resource', $resource);
 
             // Every page GET gets its re-evaluation POST beside it, for the reason Page::route()
             // states: a page and the endpoint that rebuilds its content must not be protectable

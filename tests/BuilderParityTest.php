@@ -9,6 +9,9 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\Cursor;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
+use Oriel\Oriel\Exports\ExportColumn;
+use Oriel\Oriel\Exports\Exporter;
+use Oriel\Oriel\Exports\Models\Export;
 use Oriel\Oriel\Schema\Columns\CheckboxColumn;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -35,6 +38,7 @@ use Oriel\Oriel\Schema\Components\Chart;
 use Oriel\Oriel\Schema\Components\Custom;
 use Oriel\Oriel\Schema\Components\DeleteAction;
 use Oriel\Oriel\Schema\Components\EmptyState;
+use Oriel\Oriel\Schema\Components\ExportAction;
 use Oriel\Oriel\Schema\Components\Fields\Builder as OrielBuilder;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
@@ -138,6 +142,23 @@ use Phiki\Grammar\Grammar;
  * field type that appears once still needs a registered Vue component, so the subclass is the only
  * authoring surface.
  */
+final class ParityMember extends Model {}
+
+final class ParityMemberExporter extends Exporter
+{
+    protected static ?string $model = ParityMember::class;
+
+    public static function getColumns(): array
+    {
+        return [ExportColumn::make('name'), ExportColumn::make('team.name')->enabledByDefault(false)];
+    }
+
+    public static function getCompletedNotificationBody(Export $export): string
+    {
+        return 'Done.';
+    }
+}
+
 final class ParityAuthoredAddress extends CustomField
 {
     /**
@@ -602,6 +623,13 @@ function fixtureBuilders(): array
                     ->visible(fn (Get $get): bool => $get('method') === 'express'),
             ])
             ->reactive('/orders/_oriel/reactive'),
+        // v5's export modal: a ticked box and a label per column, the label required while ticked.
+        // `carriesTableState` is the wire addition, so the submit reads the reader's search and
+        // sort; the page's endpoint is on it because the fields read state.
+        'nodes/export-action.json' => fn (): Component => ExportAction::make()
+            ->exporter(ParityMemberExporter::class)
+            ->action('/members/export/export')
+            ->reactive('/members/_oriel/reactive'),
         // A row action whose modal reads $record: the table serializes it once for every row, so
         // its fields are withheld and `record` carries the row placeholder the renderer fills.
         'nodes/action-modal-record.json' => fn (): Component => Action::make('Rename')

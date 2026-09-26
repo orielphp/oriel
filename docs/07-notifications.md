@@ -266,6 +266,7 @@ This is a contract you can rely on. The `data` column holds the same payload a t
 | `status` | when set | `success`, `warning`, `danger`, or `info` |
 | `icon` | when set | |
 | `iconColor` | when set | |
+| `downloads` | when set | a list of `label` and `url` pairs, set by `downloads()` |
 | `duration` | always | always the string `persistent` |
 | `format` | always | always the string `oriel` |
 
@@ -274,6 +275,17 @@ The `id` a toast carries is **not** stored, because the row's own uuid is the no
 Laravel fills the rest of the row. The `type` column is `Oriel\Oriel\Notifications\DatabaseNotification`, and `read_at` starts null.
 
 **A database notification cannot carry actions.** `sendToDatabase()` refuses one that does. The reader below is a table, and a table declares its actions on itself rather than reading them per row out of a payload, so storing them would write bytes nothing could render. Put the action on the reader instead.
+
+Files are the exception that stores as data. `downloads()` takes a list of `label` and `url` pairs, which a reader draws as links, and a finished [export](23-exports.md) sends its files this way:
+
+```php
+use Illuminate\Notifications\DatabaseNotification;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('data.downloads.0.label')
+    ->label('Download')
+    ->url(fn (DatabaseNotification $record): ?string => $record->data['downloads'][0]['url'] ?? null)
+```
 
 ### Reading them: the pattern
 

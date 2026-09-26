@@ -23,7 +23,7 @@ class OrielServiceProvider extends PackageServiceProvider
             ->hasConfigFile()
             ->hasViews()
             ->hasCommand(PruneUploadsCommand::class)
-            ->hasMigration('create_oriel_table');
+            ->hasMigration('create_exports_table');
     }
 
     /**

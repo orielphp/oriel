@@ -1,0 +1,80 @@
+{
+    "type": "action",
+    "key": "export",
+    "props": {
+        "color": "gray",
+        "action": "/members/export/export",
+        "reactive": "/members/_oriel/reactive",
+        "label": "Export parity members",
+        "modal": {
+            "heading": "Export Parity Members",
+            "submitLabel": "Export",
+            "width": "md"
+        },
+        "carriesTableState": true
+    },
+    "children": [
+        {
+            "type": "fieldset",
+            "props": {
+                "label": "Columns",
+                "columns": 1
+            },
+            "children": [
+                {
+                    "type": "flex",
+                    "children": [
+                        {
+                            "type": "checkbox",
+                            "props": {
+                                "name": "columnMap.name.isEnabled",
+                                "label": "Name enabled",
+                                "hiddenLabel": true,
+                                "default": true,
+                                "live": true,
+                                "grow": false
+                            }
+                        },
+                        {
+                            "type": "text-input",
+                            "props": {
+                                "name": "columnMap.name.label",
+                                "label": "Name label",
+                                "hiddenLabel": true,
+                                "default": "Name",
+                                "placeholder": "Name",
+                                "required": true
+                            }
+                        }
+                    ]
+                },
+                {
+                    "type": "flex",
+                    "children": [
+                        {
+                            "type": "checkbox",
+                            "props": {
+                                "name": "columnMap.team.name.isEnabled",
+                                "label": "Team enabled",
+                                "hiddenLabel": true,
+                                "live": true,
+                                "grow": false
+                            }
+                        },
+                        {
+                            "type": "text-input",
+                            "props": {
+                                "name": "columnMap.team.name.label",
+                                "label": "Team label",
+                                "hiddenLabel": true,
+                                "default": "Team",
+                                "placeholder": "Team",
+                                "disabled": true
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

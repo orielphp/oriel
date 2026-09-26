@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Resources\Pages;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
@@ -54,6 +56,12 @@ class ListRecords extends Page
         }
 
         return $this->withHeader([$table]);
+    }
+
+    /** An export action's submit: the table the page draws starts the export. */
+    public function export(Request $request, string $action): RedirectResponse
+    {
+        return $this->resource($request)::getTable()->export($action, $request);
     }
 
     /**
