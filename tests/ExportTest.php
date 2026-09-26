@@ -101,7 +101,11 @@ function xptTable(): Table
     return Table::make('members')
         ->query(XptMember::query())
         ->columns([TextColumn::make('name')->searchable()->sortable(), TextColumn::make('email')->toggledHiddenByDefault()])
-        ->headerActions([ExportAction::make()->exporter(XptMemberExporter::class)->action('/xpt/export/export')->chunkSize(2)])
+        ->headerActions([
+            ExportAction::make()->exporter(XptMemberExporter::class)->action('/xpt/export/export')->chunkSize(2),
+            ExportAction::make()->key('hidden-export')->exporter(XptMemberExporter::class)->action('/xpt/export/hidden-export')->hidden(),
+            ExportAction::make()->key('staff-export')->exporter(XptMemberExporter::class)->action('/xpt/export/staff-export')->authGuard('staff'),
+        ])
         ->toolbarActions([ExportBulkAction::make()->exporter(XptMemberExporter::class)->action('/xpt/export/export-selected')]);
 }
 
@@ -525,4 +529,29 @@ it('refuses a download to another guard\'s user holding the owner\'s id, as v5 c
 
     // The positive control: the owner, on its own guard, downloads.
     $this->actingAs($this->reader)->get(URL::signedRoute(OrielExports::DOWNLOAD_ROUTE, ['authGuard' => 'web', 'export' => $export->id, 'format' => 'csv'], absolute: false))->assertOk();
+});
+
+it('answers no export for an export action that is hidden', function (): void {
+    $this->actingAs($this->reader)->post('/xpt/export/hidden-export', ['columnMap' => xptColumnMap()])->assertNotFound();
+
+    // The positive control: the visible export beside it runs.
+    $this->actingAs($this->reader)->post('/xpt/export/export', ['columnMap' => xptColumnMap()])->assertRedirect();
+
+    expect(Export::query()->count())->toBe(1);
+});
+
+it('refuses an export made under a guard whose user is not the export\'s user model, unless the relationship is polymorphic', function (): void {
+    Schema::create('xpt_staff', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+    config()->set('auth.guards.staff', ['driver' => 'session', 'provider' => 'staff']);
+    config()->set('auth.providers.staff', ['driver' => 'eloquent', 'model' => XptStaff::class]);
+    $staff = XptStaff::create(['id' => $this->reader->id, 'name' => 'Staff']);
+
+    $this->actingAs($staff, 'staff');
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->post('/xpt/export/staff-export', ['columnMap' => xptColumnMap()]))->toThrow(LogicException::class, 'polymorphicUserRelationship()');
+    expect(Export::query()->count())->toBe(0);
 });

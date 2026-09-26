@@ -323,6 +323,10 @@ function impTable(): Table
             ImportAction::make()->key('capped')->importer(ImpMemberImporter::class)->action('/imp/import/capped')->maxRows(1),
             ImportAction::make()->key('hooks')->importer(ImpHookImporter::class)->action('/imp/import/hooks')->options(['source' => 'csv']),
             ActionGroup::make([ImportAction::make()->key('keyed')->importer(ImpKeyedImporter::class)->action('/imp/import/keyed')]),
+            ImportAction::make()->key('hid')->importer(ImpMemberImporter::class)->action('/imp/import/hid')->hidden(),
+            ImportAction::make()->key('dis')->importer(ImpMemberImporter::class)->action('/imp/import/dis')->disabled(),
+            ActionGroup::make([ImportAction::make()->key('grouped')->importer(ImpMemberImporter::class)->action('/imp/import/grouped')])->hidden(),
+            ImportAction::make()->key('adm')->importer(ImpMemberImporter::class)->action('/imp/import/adm')->authGuard('admin'),
         ]);
 }
 
@@ -847,4 +851,78 @@ it('wires an import action added after the table\'s import url resolver', functi
 
     expect($import['props']['action'])->toBe('/late/import/import')
         ->and(collect($import['children'])->firstWhere('props.name', 'file')['props']['uploadUrl'])->toBe('/late/import/import/upload');
+});
+
+it('answers none of its routes for an import action that is hidden, disabled, or in a hidden group', function (): void {
+    $this->actingAs($this->uploader);
+    $csv = UploadedFile::fake()->createWithContent('m.csv', "Name,Email address\nAda,ada@example.com\n");
+    $token = impUpload($this, "Name,Email address\nAda,ada@example.com\n");
+
+    foreach (['hid', 'dis', 'grouped'] as $action) {
+        $this->post("/imp/import/{$action}/upload", ['file' => $csv])->assertNotFound();
+        $this->post("/imp/import/{$action}", ['file' => $token])->assertNotFound();
+        $this->get("/imp/import/{$action}/example")->assertNotFound();
+    }
+
+    // The positive control: the visible action takes the same token.
+    $this->post('/imp/import/import', ['file' => $token])->assertRedirect();
+
+    expect(ImpMember::query()->count())->toBe(1);
+});
+
+it('refuses an import made under a guard whose user is not the import\'s user model, unless the relationship is polymorphic', function (): void {
+    config()->set('auth.guards.admin', ['driver' => 'session', 'provider' => 'admins']);
+    config()->set('auth.providers.admins', ['driver' => 'eloquent', 'model' => ImpAdmin::class]);
+    Schema::create('imp_admins', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+        $table->string('password')->nullable();
+    });
+    $admin = ImpAdmin::create(['id' => $this->uploader->id, 'name' => 'Admin']);
+
+    $this->actingAs($admin, 'admin');
+    $token = impUpload($this, "Name,Email address\nAda,ada@example.com\n", 'adm');
+
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->post('/imp/import/adm', ['file' => $token]))->toThrow(LogicException::class, 'polymorphicUserRelationship()');
+    expect(Import::query()->count())->toBe(0);
+});
+
+it('refuses a file named .csv whose content is not text', function (): void {
+    $this->actingAs($this->uploader);
+
+    // A real upload, whose type is read from its bytes; a fake reports the type of its name.
+    $real = static function (string $content): UploadedFile {
+        $path = tempnam(sys_get_temp_dir(), 'imp');
+        file_put_contents($path, $content);
+
+        return new UploadedFile($path, 'members.csv', null, null, true);
+    };
+
+    $this->postJson('/imp/import/import/upload', ['file' => $real("<html><body><script>alert(1)</script></body></html>\n")])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('file');
+
+    // The positive control: a text file of the same name passes.
+    $this->postJson('/imp/import/import/upload', ['file' => $real("Name,Email address\nAda,ada@example.com\n")])->assertOk();
+});
+
+it('completes a file with a header and no rows, and tells its uploader', function (): void {
+    $this->actingAs($this->uploader);
+
+    $this->post('/imp/import/import', ['file' => impUpload($this, "Name,Email address\n")])->assertRedirect();
+
+    $import = Import::query()->sole();
+
+    expect($import->total_rows)->toBe(0)
+        ->and($import->completed_at)->not->toBeNull()
+        ->and(Notification::flashed()[0]['title'] ?? null)->toBe('Import completed');
+});
+
+it('leaves a number too large to represent as written, for the rules to judge', function (): void {
+    $column = ImportColumn::make('score')->numeric();
+
+    expect($column->castState('1e999'))->toBe('1e999')
+        ->and($column->castState('1e2'))->toBe(100.0);
 });

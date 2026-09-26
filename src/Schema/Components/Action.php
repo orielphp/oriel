@@ -180,6 +180,11 @@ class Action extends Component
         return $condition ? $this->prop('disabled', true) : $this;
     }
 
+    public function isDisabled(): bool
+    {
+        return $this->propValue('disabled') === true;
+    }
+
     /**
      * A row action serializes once per table, so a per-record condition is evaluated per row (with
      * `record` injected) and rides the row, not the node.
