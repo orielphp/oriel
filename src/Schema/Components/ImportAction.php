@@ -445,7 +445,7 @@ class ImportAction extends Action
         foreach ($columns as $column) {
             $header = $posted[$column->getName()] ?? null;
 
-            if (is_string($header) && in_array($header, $headers, true)) {
+            if (is_string($header) && $header !== '') {
                 $map[$column->getName()] = $header;
             }
         }
