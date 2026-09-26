@@ -126,7 +126,7 @@ abstract class Resource
 
     /**
      * The server-side search behind the options route. "row" and "rowAction" together name a
-     * table row action's own select (ADR-0106's fetch on open); otherwise the form's fields
+     * table row action's own select, its modal fetched on open; otherwise the form's fields
      * first, then the table's action schemas, against the page record "record" names, if any.
      * Null when no async-search select carries the name, so the route 404s.
      *
@@ -163,7 +163,7 @@ abstract class Resource
 
     /**
      * A row action's own select, its record resolved through the table's query exactly as its
-     * modal is drawn (ADR-0106 D2): null for an unknown action, a key the query does not return,
+     * modal is drawn: null for an unknown action, a key the query does not return,
      * or a row the action is hidden on, so a forged or foreign row 404s like the modal itself
      * would refuse to open.
      *
