@@ -8,6 +8,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use LogicException;
 use Oriel\Oriel\Imports\Importer;
 
@@ -45,9 +46,29 @@ class Import extends Model
         ];
     }
 
-    /** @return BelongsTo<Model&Authenticatable, $this> */
-    public function user(): BelongsTo
+    protected static bool $hasPolymorphicUserRelationship = false;
+
+    /**
+     * v5's switch for an application whose readers are more than one model: `user` becomes a
+     * MorphTo, over a `user_type` column beside `user_id`.
+     */
+    public static function polymorphicUserRelationship(bool $condition = true): void
     {
+        static::$hasPolymorphicUserRelationship = $condition;
+    }
+
+    public static function hasPolymorphicUserRelationship(): bool
+    {
+        return static::$hasPolymorphicUserRelationship;
+    }
+
+    /** @return BelongsTo<Model&Authenticatable, $this>|MorphTo<Model, $this> */
+    public function user(): BelongsTo|MorphTo
+    {
+        if (static::hasPolymorphicUserRelationship()) {
+            return $this->morphTo();
+        }
+
         $authenticatable = config('auth.providers.users.model');
 
         if (! is_string($authenticatable) || ! is_a($authenticatable, Model::class, true) || ! is_a($authenticatable, Authenticatable::class, true)) {

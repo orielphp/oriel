@@ -476,6 +476,36 @@ class XptStaff extends AuthUser
     public $timestamps = false;
 }
 
+it('belongs to its reader through a MorphTo when the application asks, and still refuses another model holding the same id', function (): void {
+    Export::polymorphicUserRelationship();
+    Schema::table('exports', function (Blueprint $table): void {
+        $table->string('user_type')->nullable();
+    });
+    Schema::create('xpt_staff', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+    config()->set('auth.guards.staff', ['driver' => 'session', 'provider' => 'staff']);
+    config()->set('auth.providers.staff', ['driver' => 'eloquent', 'model' => XptStaff::class]);
+
+    try {
+        $this->actingAs($this->reader)->post('/xpt/export/export', ['columnMap' => xptColumnMap()]);
+        $export = Export::query()->sole();
+        $staff = XptStaff::create(['id' => $this->reader->id, 'name' => 'Staff']);
+
+        expect($export->user_type)->toBe(XptUser::class);
+
+        $this->actingAs($this->reader)->get(URL::signedRoute(OrielExports::DOWNLOAD_ROUTE, ['authGuard' => 'web', 'export' => $export->id, 'format' => 'csv'], absolute: false))->assertOk();
+
+        auth()->logout();
+        auth()->guard('staff')->setUser($staff);
+
+        $this->get(URL::signedRoute(OrielExports::DOWNLOAD_ROUTE, ['authGuard' => 'staff', 'export' => $export->id, 'format' => 'csv'], absolute: false))->assertForbidden();
+    } finally {
+        Export::polymorphicUserRelationship(false);
+    }
+});
+
 it('refuses a download to another guard\'s user holding the owner\'s id, as v5 compares the model and not the key', function (): void {
     Schema::create('xpt_staff', function (Blueprint $table): void {
         $table->id();

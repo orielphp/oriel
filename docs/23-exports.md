@@ -73,6 +73,8 @@ php artisan vendor:publish --tag=oriel-migrations
 php artisan migrate
 ```
 
+An application whose readers are more than one model calls `Export::polymorphicUserRelationship()` in a service provider's `boot()`, which makes the export's `user` a morph relation; replace the published migration's `user_id` column with `$table->morphs('user')` first.
+
 An export belongs to the reader who asked for it, so the route must sit behind authentication. Register the download route in the same middleware group:
 
 ```php
