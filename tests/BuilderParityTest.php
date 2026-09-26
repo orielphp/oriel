@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Cursor;
@@ -126,6 +127,7 @@ use Oriel\Oriel\Schema\QueryBuilder\RelationshipConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\SelectConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
 use Oriel\Oriel\Schema\Support\Countries;
+use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Tests\Fixtures\FixtureProject;
 use Oriel\Oriel\Tests\Fixtures\FixtureTask;
 use Phiki\Grammar\Grammar;
@@ -600,6 +602,16 @@ function fixtureBuilders(): array
                     ->visible(fn (Get $get): bool => $get('method') === 'express'),
             ])
             ->reactive('/orders/_oriel/reactive'),
+        // A row action whose modal reads $record: the table serializes it once for every row, so
+        // its fields are withheld and `record` carries the row placeholder the renderer fills.
+        'nodes/action-modal-record.json' => fn (): Component => Action::make('Rename')
+            ->key('rename')
+            ->action('/projects/{key}/rename')
+            ->schema([
+                TextInput::make('name')->default(fn (?Model $record): mixed => $record?->getAttribute('name')),
+            ])
+            ->placeholderScope(PlaceholderScope::Row)
+            ->reactive('/projects/_oriel/reactive'),
         // One fixture for the non-navigating save, carrying all three wire shapes because they
         // only mean something together: the form's `save` endpoint pair, a field trigger in both
         // forms (`savesOnChange` alone, and with `savesOnBlur`), and an action trigger

@@ -141,7 +141,7 @@ trait CanBeValidated
             Arr::set($data, $path, $default);
         }
 
-        $this->applyReactiveContext(ReactiveContext::make(FormState::make($data), $this->operation, fn (string $path): ?Field => $this->fieldAt($path)));
+        $this->applyReactiveContext(ReactiveContext::make(FormState::make($data), $this->operation, fn (string $path): ?Field => $this->fieldAt($path), $this->record));
 
         // Row clones copy their template's context at clone time, so they are rebuilt from the
         // re-contexted template.

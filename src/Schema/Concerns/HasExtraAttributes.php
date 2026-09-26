@@ -52,6 +52,16 @@ trait HasExtraAttributes
     }
 
     /**
+     * Every layer of every slot, for the walks that read closure signatures.
+     *
+     * @return list<mixed>
+     */
+    protected function extraAttributeLayers(): array
+    {
+        return array_merge(...array_values($this->extraAttributeBags ?: [[]]));
+    }
+
+    /**
      * The slot's bag, layers folded in declaration order. Empty when the author set none, which
      * keeps the prop off the wire.
      *

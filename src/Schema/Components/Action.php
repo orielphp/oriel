@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Component;
@@ -54,6 +55,8 @@ class Action extends Component
     private ?string $badgeColor = null;
 
     private ?PlaceholderScope $placeholderScope = null;
+
+    private ?Model $record = null;
 
     private ?Closure $visibleForRecord = null;
 
@@ -394,6 +397,39 @@ class Action extends Component
     }
 
     /**
+     * v5's record(): what `$record` resolves to in this action's closures and in its modal's. A
+     * resource record page hands its header actions the page's record; a row action is handed its
+     * row's when its modal is drawn.
+     */
+    public function record(?Model $record): static
+    {
+        $this->record = $record;
+
+        return $this;
+    }
+
+    /** For a caller handing a default record: one the author set wins. */
+    public function recordUnlessSet(?Model $record): static
+    {
+        $this->record ??= $record;
+
+        return $this;
+    }
+
+    public function getRecord(): ?Model
+    {
+        return $this->record;
+    }
+
+    /** @return array<string, mixed> */
+    protected function evaluationBag(): array
+    {
+        $bag = parent::evaluationBag();
+
+        return $this->record === null ? $bag : [...$bag, 'record' => $this->record];
+    }
+
+    /**
      * Stamps the registration context's placeholder rules so serialization can check what a url(),
      * action() or prefill() closure resolves to. The last registration wins.
      */
@@ -451,8 +487,8 @@ class Action extends Component
         $props = parent::resolveProps();
 
         // The page may wire an endpoint onto this schema after schema() runs, so the modal scope
-        // is resolved here.
-        $props = [...$props, ...$this->prepareModalScope()];
+        // is resolved here. A row's modal reading its record is drawn only once the row names it.
+        $props = [...$props, ...($this->withholdsChildren() ? ['record' => PlaceholderScope::KEY_PLACEHOLDER] : $this->prepareModalScope())];
 
         $this->refuseDeferredContainersInSchema();
 

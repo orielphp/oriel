@@ -216,6 +216,18 @@ final class Table extends Component implements DefersLoading
         $this->assertReorderIsComplete();
         $this->assertSavedViewsAreComplete();
 
+        // A row modal reading its record is drawn once the row is found by key, which only a
+        // query can do.
+        if ($this->query === null) {
+            foreach ($this->recordActionsWithRecordModals() as $action) {
+                throw new LogicException(sprintf(
+                    'The row action "%s" opens a modal whose fields read $record, and the table "%s" is fed by records(): its modal is drawn against the row\'s record, found by key through the table\'s query, and a records() source has none. Feed the table with query(), or read the row\'s values through prefill().',
+                    $action->reactiveScopeKey() ?? 'unkeyed',
+                    $this->id,
+                ));
+            }
+        }
+
         // A records() table's data is already computed, so deferring withholds no work.
         if ($this->records !== null && $this->isLoadingDeferred()) {
             throw new InvalidArgumentException(sprintf(
@@ -743,6 +755,36 @@ final class Table extends Component implements DefersLoading
         }
 
         return $translations;
+    }
+
+    /**
+     * The row a key names, through the query with the reader's search and filters, as v5's
+     * resolveTableRecord() finds it; null for a records() source or a key outside the query.
+     */
+    public function findRecord(string $key, Request $request): ?Model
+    {
+        $query = $this->searchedAndFilteredQuery($request);
+
+        return $query === null ? null : $this->constrainToRowKeys($query, [$key])->first();
+    }
+
+    /**
+     * @param  list<Component>|null  $actions
+     * @return list<Action>
+     */
+    private function recordActionsWithRecordModals(?array $actions = null): array
+    {
+        $found = [];
+
+        foreach ($actions ?? $this->recordActions as $action) {
+            if ($action instanceof ActionGroup) {
+                $found = [...$found, ...$this->recordActionsWithRecordModals($action->componentChildren())];
+            } elseif ($action instanceof Action && $action->rowModalReadsRecord()) {
+                $found[] = $action;
+            }
+        }
+
+        return $found;
     }
 
     /**

@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Concerns;
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Support\FormState;
+use Oriel\Oriel\Schema\Support\PlaceholderScope;
+use Oriel\Oriel\Schema\Support\ReactiveContext;
 
 /**
  * An action modal as a reactive scope.
@@ -27,8 +30,12 @@ use Oriel\Oriel\Schema\Support\FormState;
  * A modal's closures see what a page form's see: the modal's own state through `$get`, its own
  * fields through `$set`, and `$operation`, which is null in a modal. That is a divergence: v5 sets
  * it to the mounted action names joined by dots, and Oriel's operation vocabulary is the three
- * page operations only. No record rides the request, because no Oriel form closure receives one; a
- * row's values reach its modal through prefill.
+ * page operations only.
+ *
+ * `$record` is the action's record, else the record of the form it sits in. A table serializes a
+ * row action once for every row, so a row action whose modal reads the record sends no fields:
+ * opening it names the row, and the page answers with the modal drawn against that row's record,
+ * resolved through the table's own query.
  */
 trait CanReevaluateModal
 {
@@ -72,6 +79,10 @@ trait CanReevaluateModal
             return false;
         }
 
+        if ($this->rowModalReadsRecord()) {
+            return true;
+        }
+
         foreach ($this->componentChildren() as $child) {
             foreach ($child->reactiveComponents() as $component) {
                 if ($component->needsReactivity()) {
@@ -81,6 +92,30 @@ trait CanReevaluateModal
         }
 
         return false;
+    }
+
+    /** A row action whose modal draws from its record, whatever record it holds now. */
+    public function rowModalReadsRecord(): bool
+    {
+        if (! $this->hasForm || $this->placeholderScope !== PlaceholderScope::Row) {
+            return false;
+        }
+
+        foreach ($this->componentChildren() as $child) {
+            foreach ($child->reactiveComponents() as $component) {
+                if ($component->readsRecord()) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /** Until the page resolves the row's record, the modal's fields are not drawn. */
+    protected function withholdsChildren(): bool
+    {
+        return $this->record === null && $this->rowModalReadsRecord();
     }
 
     /**
@@ -158,22 +193,38 @@ trait CanReevaluateModal
      */
     private function prepareModalScope(): array
     {
+        $record = $this->modalRecord();
+
         if (! $this->hasProp('reactive')) {
             foreach ([...$this->componentChildren(), ...$this->slotComponents()] as $component) {
                 $component->markReactivityUnavailable('a modal action schema');
+                $this->lendRecord($component, $record);
             }
 
             return [];
         }
 
-        $written = Form::make()->schema($this->componentChildren())->evaluateReactiveScope($this->modalState);
+        $written = Form::make()->record($record)->schema($this->componentChildren())->evaluateReactiveScope($this->modalState);
 
         // The slots draw above, below and beside the form, so their fields are never posted and
         // cannot be live.
         foreach ($this->slotComponents() as $slotted) {
             $slotted->markReactivityUnavailable('a modal action schema\'s content slot');
+            $this->lendRecord($slotted, $record);
         }
 
         return $written === [] ? [] : ['reactiveWrites' => $written];
+    }
+
+    private function modalRecord(): ?Model
+    {
+        return $this->getRecord() ?? $this->reactiveContext()?->record;
+    }
+
+    private function lendRecord(Component $component, ?Model $record): void
+    {
+        if ($record !== null) {
+            $component->applyReactiveContext(ReactiveContext::recordOnly($record));
+        }
     }
 }

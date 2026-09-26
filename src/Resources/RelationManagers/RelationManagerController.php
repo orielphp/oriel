@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\Operation;
 use RuntimeException;
@@ -30,6 +31,8 @@ final class RelationManagerController
         [$manager, $resource] = $this->context($request);
 
         $parent = $manager::resolveParent($resource, $request);
+
+        Form::shareRequestContext($request, Operation::Create, null);
 
         /** @var FormRequest $formRequest */
         $formRequest = app($manager::getStoreRequest());
@@ -87,6 +90,8 @@ final class RelationManagerController
 
         $parent = $manager::resolveParent($resource, $request);
         $record = $manager::resolveRecord($parent, $this->childKey($request));
+
+        Form::shareRequestContext($request, Operation::Edit, $record);
 
         /** @var FormRequest $formRequest */
         $formRequest = app($manager::getUpdateRequest());

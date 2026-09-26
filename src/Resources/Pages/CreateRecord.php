@@ -13,6 +13,7 @@ use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Enums\Operation;
 
 /**
  * The resource create page and its store handler. The form arrives pre-configured (store action,
@@ -37,6 +38,7 @@ class CreateRecord extends Page
 
         $form = $resource::form(
             Form::make(route($resource::getSlug().'.store', absolute: false))
+                ->operation(Operation::Create)
                 ->submitLabel($this->chrome('resources.create_submit')),
         );
 
@@ -49,6 +51,8 @@ class CreateRecord extends Page
     {
         $resource = $this->resource($request);
 
+        Form::shareRequestContext($request, Operation::Create, null);
+
         /** @var FormRequest $formRequest */
         $formRequest = app($resource::getStoreRequest());
 
@@ -58,7 +62,7 @@ class CreateRecord extends Page
         // A container bound to a relation is saved after the record, through the relation, and its
         // state is not the record's own, as v5's create page does it. The declaration the page
         // rendered decides.
-        $form = $resource::form(Form::make(route($resource::getSlug().'.store', absolute: false)));
+        $form = $resource::form(Form::make(route($resource::getSlug().'.store', absolute: false))->operation(Operation::Create));
 
         $record = $resource::handleRecordCreation($resource::mutateFormDataBeforeCreate($form->withoutRelationships($data)));
 

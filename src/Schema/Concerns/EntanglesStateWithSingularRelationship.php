@@ -173,7 +173,8 @@ trait EntanglesStateWithSingularRelationship
             return $record;
         }
 
-        if (! (bool) $this->evaluate($this->relationshipCondition, ['state' => $state])) {
+        // v5's container record is the parent, and its `$get` reads the form.
+        if (! (bool) $this->evaluate($this->relationshipCondition, [...$this->evaluationBag(), 'record' => $parent, 'state' => $state])) {
             if ($record === null) {
                 return null;
             }

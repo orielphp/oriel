@@ -1,0 +1,354 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
+use Oriel\Oriel\Http\Concerns\ComposesSchemaValidation;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Resources\Pages\EditRecord;
+use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
+use Oriel\Oriel\Schema\Enums\Operation;
+
+// $record in schema closures, as v5 injects it into every one: the form's own record on a page, a
+// relation container's related record inside it, an action's record in its modal, and a table
+// row's record in the modal its row action opens.
+
+class RijProject extends Model
+{
+    protected $table = 'rij_projects';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    /** @return HasOne<RijBrief, $this> */
+    public function brief(): HasOne
+    {
+        return $this->hasOne(RijBrief::class, 'project_id');
+    }
+}
+
+class RijBrief extends Model
+{
+    protected $table = 'rij_briefs';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+final class RijProjectRequest extends FormRequest
+{
+    use ComposesSchemaValidation;
+
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    protected function schema(): Form
+    {
+        return RijProjectResource::form(Form::make());
+    }
+}
+
+class RijProjectResource extends Resource
+{
+    protected static ?string $model = RijProject::class;
+
+    protected static ?string $storeRequest = RijProjectRequest::class;
+
+    protected static ?string $updateRequest = RijProjectRequest::class;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            TextInput::make('name')
+                ->required()
+                ->rules(fn (?RijProject $record): array => [Rule::unique('rij_projects', 'name')->ignore($record)])
+                ->helperText(fn (?Model $record): string => $record === null ? 'new' : 'editing '.$record->getAttribute('name')),
+            TextInput::make('code')->required()->visibleOn(Operation::Create),
+            TextInput::make('slug')->visibleOn(Operation::Edit),
+            Section::make('Brief')->relationship('brief', condition: fn (Get $get, ?RijProject $record, ?array $state): bool => $get('name') !== 'no brief' && $record !== null)->schema([
+                TextInput::make('summary')->helperText(fn (?Model $record): string => $record instanceof RijBrief ? 'brief '.$record->getKey() : 'no brief yet'),
+            ]),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(RijProject::query())->columns([TextColumn::make('name')]);
+    }
+
+    public static function getPages(): array
+    {
+        return [...parent::getPages(), 'edit' => RijProjectEdit::class];
+    }
+}
+
+class RijProjectEdit extends EditRecord
+{
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('Archive')->url('/archive')->label(fn (?RijProject $record): string => 'Archive '.$record?->getAttribute('name')),
+            ActionGroup::make([Action::make('Copy')->url('/copy')->label(fn (Model $record): string => 'Copy '.$record->getAttribute('name'))]),
+        ];
+    }
+}
+
+/** @return array<string, mixed>|null the first node carrying this prop value, depth first */
+function rijFind(array $tree, string $prop, mixed $value): ?array
+{
+    if (($tree['props'][$prop] ?? null) === $value) {
+        return $tree;
+    }
+
+    foreach ($tree as $child) {
+        if (is_array($child) && ($found = rijFind($child, $prop, $value)) !== null) {
+            return $found;
+        }
+    }
+
+    return null;
+}
+
+/** @return array<string, mixed> */
+function rijEnvelope(mixed $test, string $url): array
+{
+    return $test->get($url, ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
+}
+
+beforeEach(function (): void {
+    Schema::create('rij_projects', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+        $table->string('code')->nullable();
+        $table->string('slug')->nullable();
+        $table->string('team')->default('a');
+    });
+    Schema::create('rij_briefs', function (Blueprint $table): void {
+        $table->id();
+        $table->foreignId('project_id');
+        $table->string('summary')->nullable();
+    });
+
+    RijProjectResource::routes();
+});
+
+afterEach(function (): void {
+    Schema::dropIfExists('rij_briefs');
+    Schema::dropIfExists('rij_projects');
+});
+
+// ---- the form's record and operation on a resource page ----
+
+it('hands a resource edit form its record and the edit operation, and a create form neither record nor edit', function (): void {
+    $project = RijProject::create(['name' => 'Apollo']);
+
+    $edit = rijEnvelope($this, RijProjectResource::getUrl('edit', ['record' => $project]));
+    $create = rijEnvelope($this, RijProjectResource::getUrl('create'));
+
+    expect(rijFind($edit, 'name', 'name')['props']['helperText'])->toBe('editing Apollo')
+        ->and(rijFind($edit, 'name', 'slug'))->not->toBeNull()
+        ->and(rijFind($edit, 'name', 'code'))->toBeNull()
+        ->and(rijFind($create, 'name', 'name')['props']['helperText'])->toBe('new')
+        ->and(rijFind($create, 'name', 'code'))->not->toBeNull()
+        ->and(rijFind($create, 'name', 'slug'))->toBeNull();
+});
+
+it('validates a resource save against the record and operation the page rendered with', function (): void {
+    $apollo = RijProject::create(['name' => 'Apollo']);
+    RijProject::create(['name' => 'Gemini']);
+
+    // unique()->ignore($record) lets the record keep its own name, and the create-only code is
+    // excluded on edit, where the page never drew it.
+    $this->from('/back')->put(route('rij-projects.update', ['record' => $apollo]), ['name' => 'Apollo'])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $this->from('/back')->put(route('rij-projects.update', ['record' => $apollo]), ['name' => 'Gemini'])
+        ->assertSessionHasErrors(['name']);
+
+    $this->from('/back')->post(route('rij-projects.store'), ['name' => 'Mercury'])
+        ->assertSessionHasErrors(['code']);
+
+    $this->from('/back')->post(route('rij-projects.store'), ['name' => 'Apollo', 'code' => 'x'])
+        ->assertSessionHasErrors(['name']);
+});
+
+it('lets a request that sets its own record or operation keep them', function (): void {
+    $request = new class extends FormRequest
+    {
+        use ComposesSchemaValidation;
+
+        public function authorize(): bool
+        {
+            return true;
+        }
+
+        protected function schema(): Form
+        {
+            return Form::make()->operation(Operation::Create)->schema([
+                TextInput::make('code')->required()->visibleOn(Operation::Create),
+            ]);
+        }
+    };
+
+    Route::post('/rij-own', fn () => app($request::class)->validated());
+
+    $this->postJson('/rij-own', [])->assertStatus(422)->assertJsonValidationErrors(['code']);
+});
+
+it('hands a resource record page\'s header actions the page record, through a group too', function (): void {
+    $project = RijProject::create(['name' => 'Apollo']);
+
+    $edit = rijEnvelope($this, RijProjectResource::getUrl('edit', ['record' => $project]));
+
+    expect(rijFind($edit, 'label', 'Archive Apollo'))->not->toBeNull()
+        ->and(rijFind($edit, 'label', 'Copy Apollo'))->not->toBeNull();
+});
+
+// ---- a relation container ----
+
+it('hands a relation container\'s fields the related record and its condition the parent and $get', function (): void {
+    $project = RijProject::create(['name' => 'Apollo']);
+    $brief = RijBrief::create(['project_id' => $project->getKey(), 'summary' => 'Moon']);
+    $bare = RijProject::create(['name' => 'Gemini']);
+
+    expect(rijFind(rijEnvelope($this, RijProjectResource::getUrl('edit', ['record' => $project])), 'name', 'brief.summary')['props']['helperText'])->toBe('brief '.$brief->getKey())
+        ->and(rijFind(rijEnvelope($this, RijProjectResource::getUrl('edit', ['record' => $bare])), 'name', 'brief.summary')['props']['helperText'])->toBe('no brief yet');
+
+    // The condition reads $get and the parent record at save time: a false one deletes the brief.
+    $this->put(route('rij-projects.update', ['record' => $project]), ['name' => 'no brief', 'brief' => ['summary' => 'Moon']])->assertRedirect();
+
+    expect(RijBrief::query()->count())->toBe(0);
+
+    $this->put(route('rij-projects.update', ['record' => $bare]), ['name' => 'Gemini', 'brief' => ['summary' => 'Orbit']])->assertRedirect();
+
+    expect(RijBrief::query()->where('project_id', $bare->getKey())->value('summary'))->toBe('Orbit');
+});
+
+it('resolves $record to null outside any record, never to an empty model the container made', function (): void {
+    $field = TextInput::make('a')->helperText(fn (?RijProject $record): string => $record === null ? 'none' : 'made');
+
+    expect(Form::make()->schema([$field])->toNode()['children'][0]['props']['helperText'])->toBe('none')
+        ->and(Form::make()->record(RijProject::make(['name' => 'x']))->schema([TextInput::make('b')->helperText(fn (RijProject $project): string => $project->getAttribute('name'))])->toNode()['children'][0]['props']['helperText'])->toBe('x');
+});
+
+// ---- a table row's record in its modal ----
+
+function rijRowTable(): Table
+{
+    return Table::make('projects')
+        ->query(RijProject::query()->where('team', 'a'))
+        ->columns([TextColumn::make('name')])
+        ->recordActions([
+            Action::make('Rename')
+                ->key('rename')
+                ->action('/rij/rename/{key}')
+                ->schema([
+                    TextInput::make('name')->default(fn (?RijProject $record): ?string => $record?->getAttribute('name')),
+                    TextInput::make('reason')->visible(fn (RijProject $record): bool => $record->getAttribute('code') === 'locked'),
+                ]),
+            Action::make('Note')->action('/rij/note/{key}')->schema([TextInput::make('note')]),
+        ]);
+}
+
+class RijRowPage extends Page
+{
+    protected function content(): array
+    {
+        return [rijRowTable()];
+    }
+}
+
+class RijUnkeyedRowPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->query(RijProject::query())->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Rename')->action('/rij/rename/{key}')->schema([TextInput::make('name')->default(fn (?RijProject $record): ?string => $record?->getAttribute('name'))]),
+        ])];
+    }
+}
+
+class RijArrayRowPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->records([['_key' => 'p1', 'name' => 'Apollo']])->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Rename')->key('rename')->action('/rij/rename/{key}')->schema([TextInput::make('name')->default(fn (?Model $record): ?string => $record?->getAttribute('name'))]),
+        ])];
+    }
+}
+
+/** @return array<string, mixed>|null */
+function rijRowScope(mixed $test, array $payload): ?array
+{
+    return $test->post('/rij-rows/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => $payload], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => '1',
+        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
+}
+
+it('withholds a row modal whose fields read the record, and draws one that does not', function (): void {
+    Page::route('rij-rows', RijRowPage::class);
+    RijProject::create(['name' => 'Apollo']);
+
+    $envelope = rijEnvelope($this, '/rij-rows');
+    $rename = rijFind($envelope, 'label', 'Rename');
+    $note = rijFind($envelope, 'label', 'Note');
+
+    expect($rename['props']['record'])->toBe('{key}')
+        ->and($rename['props']['reactive'])->toEndWith('/rij-rows/'.Page::REACTIVE_SEGMENT)
+        ->and($rename)->not->toHaveKey('children')
+        ->and($note['props'])->not->toHaveKey('record')
+        ->and($note['children'][0]['props']['name'])->toBe('note');
+});
+
+it('draws a row modal against the record its row names, resolved through the table', function (): void {
+    Page::route('rij-rows', RijRowPage::class);
+    $apollo = RijProject::create(['name' => 'Apollo', 'code' => 'locked']);
+    $gemini = RijProject::create(['name' => 'Gemini']);
+    $other = RijProject::create(['name' => 'Voyager', 'team' => 'b']);
+
+    $locked = rijRowScope($this, ['state' => [], 'action' => 'rename', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
+    $open = rijRowScope($this, ['state' => [], 'action' => 'rename', Page::REACTIVE_RECORD_KEY => (string) $gemini->getKey()]);
+
+    expect(array_column(array_column($locked['children'], 'props'), 'name'))->toBe(['name', 'reason'])
+        ->and($locked['children'][0]['props']['default'])->toBe('Apollo')
+        ->and($locked['props'])->not->toHaveKey('record')
+        ->and(array_column(array_column($open['children'], 'props'), 'name'))->toBe(['name'])
+        ->and($open['children'][0]['props']['default'])->toBe('Gemini')
+        // A key the table's own query cannot reach, and a request naming no record, answer
+        // nothing: the modal is never drawn record-blind, and never for a row the reader was
+        // not shown.
+        ->and(rijRowScope($this, ['state' => [], 'action' => 'rename', Page::REACTIVE_RECORD_KEY => (string) $other->getKey()]))->toBeNull()
+        ->and(rijRowScope($this, ['state' => [], 'action' => 'rename']))->toBeNull();
+});
+
+it('refuses a record-reading row modal it could not address or resolve', function (): void {
+    Page::route('rij-unkeyed', RijUnkeyedRowPage::class);
+    Page::route('rij-array', RijArrayRowPage::class);
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->get('/rij-unkeyed', ['X-Inertia' => 'true']))->toThrow(LogicException::class, 'key()')
+        ->and(fn () => $this->get('/rij-array', ['X-Inertia' => 'true']))->toThrow(LogicException::class, 'records()');
+});

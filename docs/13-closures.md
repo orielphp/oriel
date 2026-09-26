@@ -18,21 +18,37 @@ A closure's parameters are filled in this order: first by an exact match on the 
 
 | Prop | Class(es) | Available by name |
 | --- | --- | --- |
-| `label()`, `placeholder()`, `helperText()`, `disabled()`, `default()` | Every field (`TextInput`, `Textarea`, `Select`, `Checkbox`, `Toggle`) | none |
-| `options()` | `Select` | none |
+| `label()`, `placeholder()`, `helperText()`, `disabled()`, `default()`, `visible()`, `hidden()`, `required()`, `rules()` | every field in a form | `get`, `set`, `operation`, `record` |
+| `options()` | `Select` | `get`, `set`, `operation`, `record` |
 | `submitLabel()` | `Form` | none |
-| `label()`, `url()`, `action()` | `Action`, page level | none |
+| `label()`, `url()`, `action()` | `Action` | `record` |
 | `label()` | `ActionGroup` | none |
 | `emptyStateHeading()`, `emptyStateDescription()` | `Table` | none |
 | `content()` | `Heading`, `Text` | none |
 | `heading()`, `description()`, `collapsible()`, `collapsed()` | `Section` | none |
 | `columnSpan()` | every schema component | none |
-| `visible()`, `hidden()` | every schema component | none, except once with no `record` inside `recordActions()` (see below) |
+| `visible()`, `hidden()` | every schema component outside a form | none, except once with no `record` inside `recordActions()` (see below) |
 | `formatStateUsing()` | every column (`TextColumn`) | `state`, `record`, `column` |
 | `recordUrl()` | `Table` | `record` |
 | `openRecordUrlInNewTab()` | `Table` | none, evaluated once for the whole table |
 
 A closure with no available named values still runs, and still resolves through the container for a class hinted parameter, such as `fn (Request $request) => ...`. It simply has nothing to match by name, since none of those props vary per record.
+
+## The record
+
+`$record` is the model a closure belongs to, as in Filament. A form's is the one `Form::record()` sets, which a resource's edit page sets to the record it edits and its create page leaves empty. A field inside a container bound with `relationship()` gets the related record instead, and the container's own condition gets the parent. An action's is the one `Action::record()` sets: a resource's view and edit pages hand their header actions the page's record, and a modal's fields get their action's record, or else the record of the form the action sits in.
+
+```php
+use Illuminate\Validation\Rule;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+TextInput::make('email')
+    ->rules(fn (?User $record): array => [Rule::unique('users', 'email')->ignore($record)])
+```
+
+With no record, `$record` is `null`, never an empty model the container made, so type it nullable where a form serves both create and edit. A typed parameter under another name works too, as `fn (User $user)` does for a table row.
+
+A table row's action is serialized once for the whole table, so its modal has no record while the page renders. When anything in the modal reads `$record`, the modal is sent without its fields, and opening it asks the page for them, drawn against that row's record, which is found through the table's own query with the reader's search and filters. The action needs a `key()` for that request to name it, and the table needs a `query()`: a `records()` table has no way to find a row by key, so it is refused.
 
 ## Hiding a component conditionally
 
