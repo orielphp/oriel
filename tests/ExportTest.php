@@ -418,3 +418,25 @@ it('draws the modal without the round trip where no page wires it, validating th
     $this->actingAs($this->reader)->post('/xpt/export/export', ['columnMap' => xptColumnMap(['name' => ['label' => '']])])
         ->assertSessionHasErrors(['columnMap.name.label']);
 });
+
+it('honours the link\'s auth guard only when the link is signed', function (): void {
+    config()->set('auth.guards.staff', ['driver' => 'session', 'provider' => 'staff']);
+    config()->set('auth.providers.staff', ['driver' => 'eloquent', 'model' => XptUser::class]);
+
+    $this->actingAs($this->reader)->post('/xpt/export/export', ['columnMap' => xptColumnMap()]);
+    $export = Export::query()->sole();
+    auth()->logout();
+
+    // Signed in on another guard only, as the export's reader id (actingAs() would also make that
+    // guard the default, which a real request never does): an unsigned link naming that guard is
+    // not honoured, and the default guard has no one.
+    auth()->shouldUse('web');
+    auth()->guard('staff')->setUser($this->reader);
+
+    $this->get(route(OrielExports::DOWNLOAD_ROUTE, ['authGuard' => 'staff', 'export' => $export->id, 'format' => 'csv'], absolute: false))
+        ->assertUnauthorized();
+
+    // The positive control: signed, the same guard is honoured.
+    $this->get(URL::signedRoute(OrielExports::DOWNLOAD_ROUTE, ['authGuard' => 'staff', 'export' => $export->id, 'format' => 'csv'], absolute: false))
+        ->assertOk();
+});
