@@ -61,7 +61,7 @@ public static function table(Table $table): Table
 
 The modal asks for the file and links to an example file with each column's header and examples. Once the file is uploaded, it shows a select per column listing the file's headers, each started on Filament's guess: the header matching the column's label, its name or one of its `guess()` values, ignoring case and treating spaces, dashes and underscores alike. A column marked `requiredMapping()` must be mapped. A modal drawn outside a page has no mapper, and the submit maps each column by the same guess, refusing a file that has no header for a required column.
 
-`maxRows()` refuses a longer file, `chunkSize()` sets how many rows each job imports, `headerOffset()` skips rows above the headers, `csvDelimiter()` fixes the delimiter the action otherwise guesses, `options()` passes values to every row, and `fileRules()` adds rules the uploaded file must pass. A file whose headers repeat is refused. The file is read in UTF-8, or converted from the first of Filament's encodings its opening lines are valid in.
+`maxRows()` refuses a longer file, `chunkSize()` sets how many rows each job imports, `headerOffset()` skips rows above the headers, `csvDelimiter()` fixes the delimiter the action otherwise guesses, `options()` passes values to every row, and `fileRules()` adds rules the uploaded file must pass. A file whose headers repeat, or whose content is not text, is refused. The file is read in UTF-8, or converted from the first of Filament's encodings its opening lines are valid in. A hidden or disabled import action answers none of its routes.
 
 On a resource's list table the action posts to routes the resource registers, so there is nothing more to wire. In a relation manager, give it the manager's route, as its other actions have: `->action(static::getUrl($resource, 'import', $parent))`, with the parent's key in `options()` for the importer to write. For a table on your own page, the action answers three routes under the url you give it, the submit, `/upload` for the file and `/example` for the example file, so register all three:
 
@@ -80,7 +80,7 @@ php artisan vendor:publish --tag=oriel-migrations
 php artisan migrate
 ```
 
-An application whose readers are more than one model calls `Import::polymorphicUserRelationship()` in a service provider's `boot()`, which makes the import's `user` a morph relation; replace the published migration's `user_id` column with `$table->morphs('user')` first.
+An application whose readers are more than one model calls `Import::polymorphicUserRelationship()` in a service provider's `boot()`, which makes the import's `user` a morph relation; replace the published migration's `user_id` column with `$table->morphs('user')` first. Without it, an import made under a guard whose user is not the configured users model is refused, since it would belong to that model's record holding the same id.
 
 An import belongs to the reader who uploaded the file, so its routes must sit behind authentication. Register the failed rows download in the same middleware group:
 
