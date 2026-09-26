@@ -233,6 +233,16 @@ it('answers a live field\'s Precognition validation on a resource write without 
     expect($apollo->fresh()?->getAttribute('name'))->toBe('Renamed');
 })->with(['without the middleware' => false, 'with the middleware' => true]);
 
+it('excludes Laravel\'s Precognition middleware from every write route that answers Precognition itself', function (): void {
+    Route::getRoutes()->refreshNameLookups();
+
+    $excluded = static fn (string $name): bool => in_array(HandlePrecognitiveRequests::class, Route::getRoutes()->getByName($name)?->excludedMiddleware() ?? [], true);
+
+    expect(array_map($excluded, ['rij-projects.store', 'rij-projects.update', 'rij-projects.export']))->toBe([true, true, true])
+        // The positive control: a route that answers no Precognition keeps the group's middleware.
+        ->and($excluded('rij-projects.destroy'))->toBeFalse();
+});
+
 it('lets a request that sets its own record or operation keep them', function (): void {
     $request = new class extends FormRequest
     {
