@@ -53,4 +53,11 @@ return [
     'exports' => [
         'disk' => null,
     ],
+
+    /*
+     * The largest CSV an import accepts, in kilobytes. Filament's is Livewire's upload default.
+     */
+    'imports' => [
+        'max_file_size' => 12288,
+    ],
 ];

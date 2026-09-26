@@ -300,7 +300,7 @@ class ExportColumn
      * v5's rule: a quote before a formula trigger, except a signed number, which a spreadsheet reads
      * as a number.
      */
-    private static function neutralizeFormula(mixed $state): mixed
+    public static function neutralizeFormula(mixed $state): mixed
     {
         if (! is_string($state) || $state === '') {
             return $state;

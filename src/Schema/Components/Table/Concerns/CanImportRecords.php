@@ -1,0 +1,91 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Oriel\Oriel\Schema\Components\Table\Concerns;
+
+use Closure;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\ImportAction;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * The table's import actions and their three routes: a resource's list table and an application
+ * page's own routes call these by the action's key.
+ */
+trait CanImportRecords
+{
+    /** @var (Closure(string): string)|null */
+    private ?Closure $importUrlUsing = null;
+
+    /**
+     * Where each import action posts, by its key; its upload and example routes sit beneath.
+     *
+     * @param  Closure(string): string  $url
+     */
+    public function importUrlUsing(Closure $url): static
+    {
+        $this->importUrlUsing = $url;
+
+        // At once as well as at render: a modal's re-evaluation serializes the action on its own.
+        $this->prepareImportActions();
+
+        return $this;
+    }
+
+    public function import(string $action, Request $request): SymfonyResponse
+    {
+        return $this->importAction($action)->startImport($request);
+    }
+
+    public function receiveImportUpload(string $action, Request $request): JsonResponse
+    {
+        return $this->importAction($action)->receiveUpload($request);
+    }
+
+    public function importExample(string $action): StreamedResponse
+    {
+        return $this->importAction($action)->downloadExample();
+    }
+
+    private function prepareImportActions(): void
+    {
+        if ($this->importUrlUsing === null) {
+            return;
+        }
+
+        foreach ($this->importActions() as $key => $import) {
+            $import->prepareImport(($this->importUrlUsing)($key));
+        }
+    }
+
+    private function importAction(string $key): ImportAction
+    {
+        return $this->importActions()[$key] ?? abort(404);
+    }
+
+    /**
+     * Every import action among the table's header actions, groups included, by key.
+     *
+     * @param  list<Component>|null  $actions
+     * @return array<string, ImportAction>
+     */
+    private function importActions(?array $actions = null): array
+    {
+        $found = [];
+
+        foreach ($actions ?? $this->headerActions as $action) {
+            if ($action instanceof ActionGroup) {
+                $found = [...$found, ...$this->importActions($action->componentChildren())];
+            } elseif ($action instanceof ImportAction && $action->reactiveScopeKey() !== null) {
+                $found[$action->reactiveScopeKey()] = $action;
+            }
+        }
+
+        return $found;
+    }
+}

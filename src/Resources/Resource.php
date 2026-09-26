@@ -106,7 +106,8 @@ abstract class Resource
 
         return static::table(Table::make($slug))
             ->prepareAsyncOptionUrls(static::asyncOptionsUrlResolver())
-            ->exportUrlUsing(static fn (string $action): string => route("{$slug}.export", ['action' => $action], absolute: false));
+            ->exportUrlUsing(static fn (string $action): string => route("{$slug}.export", ['action' => $action], absolute: false))
+            ->importUrlUsing(static fn (string $action): string => route("{$slug}.import", ['action' => $action], absolute: false));
     }
 
     /**
@@ -267,6 +268,12 @@ abstract class Resource
             // An export action's submit, by the action's key: the list table's own route, so it
             // exports what that table draws.
             Route::post('/export/{action}', [$index, 'export'])->name("{$slug}.export")->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
+
+            // An import action's three routes, by the action's key: its submit, its file and its
+            // example file.
+            Route::post('/import/{action}', [$index, 'import'])->name("{$slug}.import")->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
+            Route::post('/import/{action}/upload', [$index, 'importUpload'])->name("{$slug}.import-upload")->defaults('resource', $resource);
+            Route::get('/import/{action}/example', [$index, 'importExample'])->name("{$slug}.import-example")->defaults('resource', $resource);
 
             // Every page GET gets its re-evaluation POST beside it, for the reason Page::route()
             // states: a page and the endpoint that rebuilds its content must not be protectable
