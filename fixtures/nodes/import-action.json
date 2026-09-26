@@ -1,0 +1,62 @@
+{
+    "type": "action",
+    "key": "import",
+    "props": {
+        "color": "gray",
+        "action": "/members/import/import",
+        "reactive": "/members/_oriel/reactive",
+        "label": "Import parity members",
+        "modal": {
+            "heading": "Import Parity Members",
+            "submitLabel": "Import",
+            "width": "xl"
+        }
+    },
+    "slots": {
+        "modal-content": [
+            {
+                "type": "action",
+                "props": {
+                    "label": "Download example CSV file",
+                    "url": "/members/import/import/example",
+                    "variant": "link"
+                }
+            }
+        ]
+    },
+    "children": [
+        {
+            "type": "file-upload",
+            "props": {
+                "name": "file",
+                "label": "File",
+                "hiddenLabel": true,
+                "acceptedFileTypes": [
+                    "text/csv",
+                    "text/x-csv",
+                    "application/csv",
+                    "application/x-csv",
+                    "text/comma-separated-values",
+                    "text/x-comma-separated-values",
+                    "text/plain",
+                    "application/vnd.ms-excel"
+                ],
+                "required": true,
+                "maxSize": 12288,
+                "uploadUrl": "/members/import/import/upload",
+                "live": true,
+                "translations": {
+                    "browse": "Choose a file",
+                    "drop": "or drop it here",
+                    "remove": "Remove :name",
+                    "uploading": "Uploading :name",
+                    "cancel": "Cancel upload of :name",
+                    "failed": "That file could not be uploaded. Try again.",
+                    "too_large": "That file is larger than :max.",
+                    "wrong_type": "That file type is not accepted.",
+                    "too_many": "You can attach at most :max files."
+                }
+            }
+        }
+    ]
+}

@@ -652,6 +652,7 @@ class ImportAction extends Action
 
         $file = FileUpload::make('file')
             ->label(self::chrome('imports.modal.file.label'))
+            ->hiddenLabel()
             ->acceptedFileTypes(self::ACCEPTED_TYPES)
             ->required();
 

@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Exports\ExportColumn;
 use Oriel\Oriel\Exports\Exporter;
 use Oriel\Oriel\Exports\Models\Export;
+use Oriel\Oriel\Imports\ImportColumn;
+use Oriel\Oriel\Imports\Importer;
+use Oriel\Oriel\Imports\Models\Import;
 use Oriel\Oriel\Schema\Columns\CheckboxColumn;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -77,6 +80,7 @@ use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Heading;
 use Oriel\Oriel\Schema\Components\Icon as IconPrime;
 use Oriel\Oriel\Schema\Components\Image as ImagePrime;
+use Oriel\Oriel\Schema\Components\ImportAction;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\RecordNavigation;
 use Oriel\Oriel\Schema\Components\Region;
@@ -154,6 +158,21 @@ final class ParityMemberExporter extends Exporter
     }
 
     public static function getCompletedNotificationBody(Export $export): string
+    {
+        return 'Done.';
+    }
+}
+
+final class ParityMemberImporter extends Importer
+{
+    protected static ?string $model = ParityMember::class;
+
+    public static function getColumns(): array
+    {
+        return [ImportColumn::make('name')->requiredMapping(), ImportColumn::make('email')];
+    }
+
+    public static function getCompletedNotificationBody(Import $import): string
     {
         return 'Done.';
     }
@@ -629,6 +648,12 @@ function fixtureBuilders(): array
         'nodes/export-action.json' => fn (): Component => ExportAction::make()
             ->exporter(ParityMemberExporter::class)
             ->action('/members/export/export')
+            ->reactive('/members/_oriel/reactive'),
+        // v5's import modal before a file: the upload with its own route and the example link. The
+        // mapper is drawn once the upload's round trip names a file, so it cannot appear here.
+        'nodes/import-action.json' => fn (): Component => ImportAction::make()
+            ->importer(ParityMemberImporter::class)
+            ->action('/members/import/import')
             ->reactive('/members/_oriel/reactive'),
         // A row action whose modal reads $record: the table serializes it once for every row, so
         // its fields are withheld and `record` carries the row placeholder the renderer fills.
