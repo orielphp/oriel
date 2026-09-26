@@ -125,7 +125,7 @@ protected function schema(): Form
 
 ### Numbers arrive as numbers
 
-A numeric field's value reaches `validated()` and `safe()` as a number. The renderer posts one already; a request made by hand can post a string such as `"1e2"`, which passes `numeric`, and the composing request converts it the way PHP converts any numeric string, so `"42"` becomes `42` and `"1e2"` becomes `100.0`. It applies to a [Slider](31-slider.md), to each handle of a range, and to a `number` [TextInput](02-text-input.md), inside repeater rows and builder blocks too, where each row is judged by its own block. A value that is not a numeric string is left as posted.
+A numeric field's value reaches `validated()` and `safe()` as a number, cast as Filament casts its state: an `integer()` input's to an integer, every other numeric field's to a float, so `"42"` becomes `42.0` and `"1e2"` becomes `100.0`, and a number the renderer posts is cast the same way. It applies to a [Slider](31-slider.md), to each handle of a range, and to a `number` [TextInput](02-text-input.md), inside repeater rows and builder blocks too, where each row is judged by its own block. A value that is not a number is left as posted, for the rules to refuse.
 
 A `numeric` rule alone converts nothing. The conversion belongs to the field, so a [Currency](25-currency.md) amount stays the decimal string it is designed to be even when your request adds `numeric` to it.
 

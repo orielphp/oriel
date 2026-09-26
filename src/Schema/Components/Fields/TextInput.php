@@ -27,6 +27,8 @@ final class TextInput extends TextField
     /** The `inputmode` values the HTML standard defines. */
     private const array INPUT_MODES = ['none', 'text', 'decimal', 'numeric', 'tel', 'search', 'email', 'url'];
 
+    private bool|Closure $isInteger = false;
+
     /**
      * Bounded where v5 passes any string: an unstyled, unscanned type renders as something nobody
      * designed. Named `inputType()` because `type()` is every Component's node-type hook
@@ -93,6 +95,7 @@ final class TextInput extends TextField
             return $this;
         }
 
+        $this->isInteger = $condition;
         $this->numeric($condition)->rule('integer', $condition);
 
         return $this->propUnlessResolved('inputMode', $this->whenOn($condition, 'numeric'), null)
@@ -106,6 +109,11 @@ final class TextInput extends TextField
     public function castsStateToNumber(): bool
     {
         return $this->evaluate($this->propValue('inputType'), $this->evaluationBag()) === 'number';
+    }
+
+    public function castsStateToInteger(): bool
+    {
+        return $this->evaluate($this->isInteger) === true;
     }
 
     private function whenOn(bool|Closure $condition, string|int $value): string|int|Closure
