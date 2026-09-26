@@ -25,9 +25,7 @@ class BulkAction extends Action
      */
     public function schema(array $components): static
     {
-        foreach ($components as $component) {
-            $this->assertNoReservedFieldName($component->toNode());
-        }
+        $this->assertNoReservedFieldName($components);
 
         return parent::schema($components);
     }
@@ -39,9 +37,7 @@ class BulkAction extends Action
      */
     public function modalContent(array $components): static
     {
-        foreach ($components as $component) {
-            $this->assertNoReservedFieldName($component->toNode());
-        }
+        $this->assertNoReservedFieldName($components);
 
         return parent::modalContent($components);
     }
@@ -53,29 +49,25 @@ class BulkAction extends Action
     }
 
     /**
-     * Recurses so a nested field cannot shadow a selection key.
+     * Walks names rather than serializing: serializing would run every closure before any context
+     * exists, and a closure asking for `$get` refuses there, so a reactive bulk form could not be
+     * declared at all.
      *
-     * @param  array<string, mixed>  $node
+     * @param  array<Component>  $components
      */
-    private function assertNoReservedFieldName(array $node): void
+    private function assertNoReservedFieldName(array $components): void
     {
-        /** @var array<string, mixed> $props */
-        $props = $node['props'] ?? [];
+        foreach ($components as $root) {
+            foreach ($root->reactiveComponents() as $component) {
+                $name = $component->propValue('name');
 
-        $name = $props['name'] ?? null;
-
-        if (is_string($name) && in_array($name, ['records', 'mode', 'deselected'], true)) {
-            throw new InvalidArgumentException(sprintf(
-                'A bulk action form field cannot be named "%s": it collides with the selection payload (records, mode, deselected) merged into the submit body.',
-                $name,
-            ));
-        }
-
-        /** @var list<array<string, mixed>> $children */
-        $children = $node['children'] ?? [];
-
-        foreach ($children as $child) {
-            $this->assertNoReservedFieldName($child);
+                if (is_string($name) && in_array($name, ['records', 'mode', 'deselected'], true)) {
+                    throw new InvalidArgumentException(sprintf(
+                        'A bulk action form field cannot be named "%s": it collides with the selection payload (records, mode, deselected) merged into the submit body.',
+                        $name,
+                    ));
+                }
+            }
         }
     }
 
