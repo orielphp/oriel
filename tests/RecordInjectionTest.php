@@ -496,6 +496,24 @@ it('refuses a record-reading row modal on a table no page serves, since nothing 
     expect(fn (): array => rijRowTable()->toNode())->toThrow(LogicException::class, 'Page');
 });
 
+class RijFormlessRowPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->query(RijProject::query())->columns([TextColumn::make('name')])->recordActions([
+            Action::make('View')->key('view')->modalContent([Text::make()->content(fn (?RijProject $record): string => 'Viewing '.$record?->getAttribute('name'))]),
+            Action::make('Help')->key('help')->modalContent([Text::make('Row help')]),
+        ])];
+    }
+}
+
+it('refuses a row modal with no form whose content reads the record, which has nothing to fetch it with', function (): void {
+    Page::route('rij-formless', RijFormlessRowPage::class);
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->get('/rij-formless', ['X-Inertia' => 'true']))->toThrow(LogicException::class, 'schema()');
+});
+
 it('hands $record to every closure a component evaluates, its affixes included', function (): void {
     $form = Form::make()->record(RijProject::make(['name' => 'Apollo']))->schema([
         TextInput::make('a')
