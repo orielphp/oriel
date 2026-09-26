@@ -802,14 +802,34 @@ final class Table extends Component implements DefersLoading
         }
 
         $export->prepareExport($this->exportVisibleColumnKeys(), null);
+        $state = $this->tableState($request);
 
         if ($export->exportsSelection()) {
-            return $export->startExport($request, clone $this->query, $this->selectedKeys($request));
+            $query = $this->exportOrder(clone $this->query, $state);
+
+            // The selection names rows by the table's own key, a pivot key on a relation
+            // manager's pivot rows, and the export reads records by their model key.
+            $keys = $this->constrainToRowKeys(clone $query, $this->selectedKeys($request))->pluck($query->getModel()->getQualifiedKeyName())->all();
+
+            return $export->startExport($request, $query, array_values(array_map(static fn (mixed $key): string => is_scalar($key) ? (string) $key : '', $keys)));
         }
 
         $query = $this->searchedAndFilteredQuery($request) ?? clone $this->query;
 
-        return $export->startExport($request, $this->orderQuery($query, $this->tableState($request)));
+        return $export->startExport($request, $this->exportOrder($query, $state));
+    }
+
+    /**
+     * v5's export query: the reader's sort, or the reorder column while reordering, and never the
+     * grouping.
+     *
+     * @param  Builder<covariant Model>  $query
+     * @param  array<string, mixed>  $state
+     * @return Builder<covariant Model>
+     */
+    private function exportOrder(Builder $query, array $state): Builder
+    {
+        return $this->applyOrder($query, $this->isReordering($state) ? $this->reorderOrder() : $this->resolveOrder($state));
     }
 
     /**
