@@ -734,6 +734,21 @@ class RijRowOptionsResource extends Resource
                 ->schema([
                     Select::make('owner')->searchable()->getSearchResultsUsing(fn (string $search, ?RijProject $record): array => ['rec' => $record?->getAttribute('name') ?? 'none']),
                 ]),
+            Action::make('Audit')
+                ->key('audit')
+                ->action('/rij-row-options/audit/{key}')
+                ->hidden()
+                ->schema([
+                    Select::make('auditor')->searchable()->getSearchResultsUsing(fn (string $search, ?RijProject $record): array => ['rec' => 'secret of '.$record?->getAttribute('name')]),
+                ]),
+            ActionGroup::make([
+                Action::make('Transfer')
+                    ->key('transfer')
+                    ->action('/rij-row-options/transfer/{key}')
+                    ->schema([
+                        Select::make('recipient')->searchable()->getSearchResultsUsing(fn (string $search, ?RijProject $record): array => ['rec' => 'secret of '.$record?->getAttribute('name')]),
+                    ]),
+            ])->hidden(),
         ]);
     }
 
@@ -802,4 +817,18 @@ it('refuses a row action\'s search on a row the action is hidden for, beside one
     $this->getJson(route('rij-row-options.options', ['field' => 'owner', 'action' => 'rename', 'row' => $open->getKey(), 'search' => 'a']))
         ->assertOk()
         ->assertExactJson([['value' => 'rec', 'label' => 'Gemini']]);
+});
+
+it('refuses a row search for an action that is hidden, or sits in a hidden group, as its modal would refuse to open', function (): void {
+    RijRowOptionsResource::routes();
+    $apollo = RijProject::create(['name' => 'Apollo', 'team' => 'a']);
+
+    foreach (['audit' => 'auditor', 'transfer' => 'recipient'] as $action => $field) {
+        $this->getJson(route('rij-row-options.options', ['field' => $field, 'action' => $action, 'row' => $apollo->getKey(), 'search' => 'a']))
+            ->assertNotFound();
+    }
+
+    // The positive control: the visible action beside them answers the same row.
+    $this->getJson(route('rij-row-options.options', ['field' => 'owner', 'action' => 'rename', 'row' => $apollo->getKey(), 'search' => 'a']))
+        ->assertOk();
 });

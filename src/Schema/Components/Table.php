@@ -850,9 +850,14 @@ final class Table extends Component implements DefersLoading
         $found = [];
 
         foreach ($actions ?? [...$this->headerActions, ...$this->toolbarActions] as $action) {
+            // A hidden or disabled export answers no request, as v5 refuses to call it.
+            if (! $action->isVisible()) {
+                continue;
+            }
+
             if ($action instanceof ActionGroup) {
                 $found = [...$found, ...$this->exportActions($action->componentChildren())];
-            } elseif (($action instanceof ExportAction || $action instanceof ExportBulkAction) && $action->reactiveScopeKey() !== null) {
+            } elseif (($action instanceof ExportAction || $action instanceof ExportBulkAction) && ! $action->isDisabled() && $action->reactiveScopeKey() !== null) {
                 $found[$action->reactiveScopeKey()] = $action;
             }
         }
@@ -1971,10 +1976,18 @@ final class Table extends Component implements DefersLoading
         return $this->findRecordActionIn($this->recordActions, $key);
     }
 
-    /** @param  list<Component>  $actions */
+    /**
+     * A hidden action, or one in a hidden group, is not found, as its modal would refuse to open.
+     *
+     * @param  list<Component>  $actions
+     */
     private function findRecordActionIn(array $actions, string $key): ?Action
     {
         foreach ($actions as $action) {
+            if (! $action->isVisible()) {
+                continue;
+            }
+
             if ($action instanceof ActionGroup) {
                 $found = $this->findRecordActionIn($action->componentChildren(), $key);
 

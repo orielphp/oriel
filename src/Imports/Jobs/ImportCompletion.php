@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Imports\Jobs;
 
+use Illuminate\Bus\Batch;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Foundation\Bus\Dispatchable;
-use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Number;
@@ -19,23 +17,15 @@ use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Components\Action;
 
 /**
- * v5's batch `finally`, as a job chained after the batch as the export's completion is: marks the
- * import complete and notifies its uploader, with a signed link to the failed rows when any
- * failed. A synchronous import notifies through the session, persistently; a queued one through
- * the database, the link stored as data since a stored notification carries no actions.
+ * v5's batch `finally`, as an invokable the batch stores rather than a serialized closure: marks the
+ * import complete and notifies its uploader, with a signed link to the failed rows when any failed.
+ * A synchronous import notifies through the session, persistently; a queued one through the
+ * database, the link stored as data since a stored notification carries no actions.
  */
-class ImportCompletion implements ShouldQueue
+class ImportCompletion
 {
-    use Dispatchable;
-    use InteractsWithQueue;
     use Queueable;
     use SerializesModels;
-
-    public bool $deleteWhenMissingModels = true;
-
-    public ?int $tries = 1;
-
-    public ?int $maxExceptions = 0;
 
     /**
      * @param  array<string, string>  $columnMap
@@ -47,6 +37,11 @@ class ImportCompletion implements ShouldQueue
         protected array $options,
         protected string $authGuard,
     ) {}
+
+    public function __invoke(Batch $batch): void
+    {
+        $this->handle();
+    }
 
     public function handle(): void
     {

@@ -282,6 +282,13 @@ trait CanExportRecords
             throw new LogicException('An export belongs to the reader who asked for it, and this request has no authenticated user. Register the export route inside the middleware group that authenticates your readers.');
         }
 
+        // Otherwise the export would belong to the users model's record holding the same id.
+        $owner = new Export()->user()->getRelated();
+
+        if (! Export::hasPolymorphicUserRelationship() && ! $user instanceof $owner) {
+            throw new LogicException(sprintf('This export is asked for by a %s under the "%s" guard, and an export belongs to the %s model auth.providers.users.model names. For readers of more than one model, call Export::polymorphicUserRelationship().', $user::class, $guard, $owner::class));
+        }
+
         $export = new Export;
         $export->user()->associate($user);
         $export->exporter = $exporter;

@@ -69,7 +69,8 @@ trait CanImportRecords
     }
 
     /**
-     * Every import action among the table's header actions, groups included, by key.
+     * Every import action the reader can use among the table's header actions, groups included, by
+     * key. A hidden or disabled one answers none of its routes, as v5 refuses to mount or call it.
      *
      * @param  list<Component>|null  $actions
      * @return array<string, ImportAction>
@@ -79,9 +80,13 @@ trait CanImportRecords
         $found = [];
 
         foreach ($actions ?? $this->headerActions as $action) {
+            if (! $action->isVisible()) {
+                continue;
+            }
+
             if ($action instanceof ActionGroup) {
                 $found = [...$found, ...$this->importActions($action->componentChildren())];
-            } elseif ($action instanceof ImportAction && $action->reactiveScopeKey() !== null) {
+            } elseif ($action instanceof ImportAction && ! $action->isDisabled() && $action->reactiveScopeKey() !== null) {
                 $found[$action->reactiveScopeKey()] = $action;
             }
         }

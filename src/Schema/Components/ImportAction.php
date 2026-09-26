@@ -7,7 +7,6 @@ namespace Oriel\Oriel\Schema\Components;
 use Closure;
 use Illuminate\Bus\PendingBatch;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Foundation\Bus\PendingChain;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -23,7 +22,6 @@ use League\Csv\Bom;
 use League\Csv\CharsetConverter;
 use League\Csv\Info;
 use League\Csv\Reader;
-use League\Csv\Statement;
 use League\Csv\Writer;
 use LogicException;
 use Oriel\Oriel\Http\Precognition;
@@ -287,7 +285,7 @@ class ImportAction extends Action
         $opened = $this->assertReadable($this->openUpload($payload), 'file');
         $columnMap = $this->columnMapFrom($request, $opened['headers']);
 
-        $records = new Statement()->process($opened['reader']);
+        $records = $opened['reader'];
         $total = $records->count();
         $maxRows = $this->evaluate($this->maxRows);
 
@@ -306,6 +304,13 @@ class ImportAction extends Action
 
         if (! $user instanceof Model) {
             throw new LogicException('An import belongs to the reader who uploaded it, and this request has no authenticated user. Register the import routes inside the middleware group that authenticates your readers.');
+        }
+
+        // Otherwise the import would belong to the users model's record holding the same id.
+        $owner = new Import()->user()->getRelated();
+
+        if (! Import::hasPolymorphicUserRelationship() && ! $user instanceof $owner) {
+            throw new LogicException(sprintf('This import is made by a %s under the "%s" guard, and an import belongs to the %s model auth.providers.users.model names. For readers of more than one model, call Import::polymorphicUserRelationship().', $user::class, $guard, $owner::class));
         }
 
         $options = [...$this->getOptions(), ...Arr::except($data, ['file', 'columnMap'])];
@@ -327,25 +332,45 @@ class ImportAction extends Action
         // The user relation stays out of the job payloads.
         $import->unsetRelation('user');
 
+        // Chunk by chunk, so the file's rows are never all held at once beside their payloads.
         $jobs = [];
+        $chunk = [];
+        $size = $this->getChunkSize();
 
-        foreach (array_chunk(iterator_to_array($records->getRecords(), false), $this->getChunkSize()) as $chunk) {
+        foreach ($records->getRecords() as $record) {
+            $chunk[] = $record;
+
+            if (count($chunk) === $size) {
+                $jobs[] = new $job($import, base64_encode(serialize($chunk)), $columnMap, $options);
+                $chunk = [];
+            }
+        }
+
+        if ($chunk !== []) {
             $jobs[] = new $job($import, base64_encode(serialize($chunk)), $columnMap, $options);
         }
 
         event(new ImportStarted($import, $columnMap, $options));
 
-        Bus::chain([
+        $completion = new ImportCompletion($import, $columnMap, $options, $guard);
+
+        if ($connection !== null) {
+            $completion->onConnection($connection);
+        }
+
+        // v5's batch and its finally, the completion an invokable rather than a serialized
+        // closure. An empty batch never runs its finally, so a file with no rows completes at once.
+        if ($jobs === []) {
+            $completion->handle();
+        } else {
             Bus::batch($jobs)
                 ->allowFailures()
                 ->when($queue !== null, static fn (PendingBatch $batch): PendingBatch => $batch->onQueue($queue))
                 ->when($connection !== null, static fn (PendingBatch $batch): PendingBatch => $batch->onConnection((string) $connection))
-                ->when($batchName !== null, static fn (PendingBatch $batch): PendingBatch => $batch->name((string) $batchName)),
-            new ImportCompletion($import, $columnMap, $options, $guard),
-        ])
-            ->when($queue !== null, static fn (PendingChain $chain): PendingChain => $chain->onQueue($queue))
-            ->when($connection !== null, static fn (PendingChain $chain): PendingChain => $chain->onConnection($connection))
-            ->dispatch();
+                ->when($batchName !== null, static fn (PendingBatch $batch): PendingBatch => $batch->name((string) $batchName))
+                ->finally($completion)
+                ->dispatch();
+        }
 
         // The rows ride the job payloads, so the uploaded file is no longer needed.
         Storage::disk($payload['d'])->delete($payload['p']);
@@ -388,15 +413,15 @@ class ImportAction extends Action
     }
 
     /**
-     * v5's file rules: a CSV or text file, no larger than the application's cap (Livewire's 12 MB
-     * upload default is v5's), and the author's own.
+     * v5's file rules: a CSV or text file by its name and by its content, no larger than the
+     * application's cap (Livewire's 12 MB upload default is v5's), and the author's own.
      *
      * @return list<mixed>
      */
     public function getFileValidationRules(): array
     {
         $cap = config('oriel.imports.max_file_size', 12288);
-        $rules = ['required', 'file', 'extensions:csv,txt', 'max:'.(is_int($cap) ? $cap : 12288)];
+        $rules = ['required', 'file', 'extensions:csv,txt', 'mimetypes:'.implode(',', self::ACCEPTED_TYPES), 'max:'.(is_int($cap) ? $cap : 12288)];
 
         foreach ($this->fileValidationRules as $extra) {
             $extra = $this->evaluate($extra);
