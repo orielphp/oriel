@@ -10,7 +10,6 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
@@ -57,6 +56,7 @@ use Oriel\Oriel\Schema\Filters\BaseFilter;
 use Oriel\Oriel\Schema\Filters\Indicator;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use UnexpectedValueException;
 use WeakMap;
 
@@ -780,6 +780,11 @@ final class Table extends Component implements DefersLoading
     {
         $this->exportUrlUsing = $url;
 
+        // At once as well as at render: a modal's re-evaluation serializes the action on its own.
+        foreach ($this->exportActions() as $key => $export) {
+            $export->prepareExport($this->exportVisibleColumnKeys(), $url($key));
+        }
+
         return $this;
     }
 
@@ -788,7 +793,7 @@ final class Table extends Component implements DefersLoading
      * filters and sort, or from the selection for an export bulk action. A resource's and a relation
      * manager's export routes call this; so does an application's own route for a table on its page.
      */
-    public function export(string $action, Request $request): RedirectResponse
+    public function export(string $action, Request $request): SymfonyResponse
     {
         $export = $this->exportActions()[$action] ?? abort(404);
 
