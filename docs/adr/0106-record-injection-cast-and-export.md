@@ -73,7 +73,7 @@ D1 made the manager's store and update validate under Create and Edit, while its
 
 ## Adversarial review
 
-One reviewer probed the riders and the export with executed probes, all deleted afterwards. Fourteen findings, each confirmed by a red test before its fix and each fix mutation-checked (38 mutants over the fixes, all killed):
+One reviewer probed the riders and the export with executed probes, all deleted afterwards. Fourteen findings, each confirmed by a red test before its fix and each fix mutation-checked (31 mutants over the fixes, all killed):
 
 1. **Blocker, predating the session:** a live field's Precognition request saved the record, or passed without validation under the middleware (D6).
 2. A row modal was drawn for a row its action is hidden on, leaking what its closures read.
