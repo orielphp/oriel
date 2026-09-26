@@ -708,6 +708,12 @@ it('casts nothing that is not a numeric string, and never reaches a value the ru
         ->assertExactJson(['score' => 40, 'budget' => [10, 20.5], 'spinner' => null, 'lines' => [['share' => 1.5]]]);
 
     $this->postJson('/numeric-state-shapes', ['score' => 'abc', 'budget' => [10, 20]])->assertStatus(422)->assertJsonValidationErrors(['score']);
+
+    // A number input declares no rule of its own, so a string that is not a number
+    // reaches the walk and must pass through it untouched.
+    $this->postJson('/numeric-state-shapes', ['score' => 40, 'budget' => [10, 20], 'spinner' => 'abc'])
+        ->assertOk()
+        ->assertExactJson(['score' => 40, 'budget' => [10, 20], 'spinner' => 'abc']);
 });
 
 it('derives numeric() and integer() as v5 does: the number type, its keyboard, its step and its rule', function (): void {
