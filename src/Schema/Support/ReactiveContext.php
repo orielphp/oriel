@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Support;
 
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
@@ -30,14 +31,31 @@ final readonly class ReactiveContext
         public FormState $state,
         public ?Operation $operation,
         private Closure $fieldAt,
+        public ?Model $record = null,
+        public bool $reacts = true,
     ) {}
 
     /**
      * @param  Closure(string): ?Field  $fieldAt
      */
-    public static function make(FormState $state, ?Operation $operation, Closure $fieldAt): self
+    public static function make(FormState $state, ?Operation $operation, Closure $fieldAt, ?Model $record = null): self
     {
-        return new self($state, $operation, $fieldAt);
+        return new self($state, $operation, $fieldAt, $record);
+    }
+
+    /**
+     * A record without a re-evaluation behind it, for a modal no page wires: its closures read the
+     * record, and a `live()` field in it still refuses.
+     */
+    public static function recordOnly(?Model $record): self
+    {
+        return new self(FormState::unavailable(), null, static fn (string $path): ?Field => null, $record, reacts: false);
+    }
+
+    /** The same context for a subtree bound to another record: a relation container's children. */
+    public function withRecord(?Model $record): self
+    {
+        return new self($this->state, $this->operation, $this->fieldAt, $record, $this->reacts);
     }
 
     /**
@@ -54,6 +72,9 @@ final readonly class ReactiveContext
      * The named bag {@see EvaluatesClosures::evaluate()} resolves against. `get` and `set` also
      * resolve by type, so `fn (Get $get)` and `fn ($get)` both work, as in v5.
      *
+     * `record` is the form's record, a relation container's related record inside it, or null,
+     * never the container's empty instance of a typed model.
+     *
      * `operation` injects the string, not the enum, as v5 does (it maps `operation` to the
      * container's `getOperation()`, a string, and takes the enum only as an argument to
      * `visibleOn()` and friends). The key is always present, so `?string $operation` on a form
@@ -68,6 +89,7 @@ final readonly class ReactiveContext
             'get' => new Get($this->state, $prefix),
             'set' => new Set($this->state, $this->fieldAt, $prefix),
             'operation' => $this->operation?->value,
+            'record' => $this->record,
         ];
     }
 }

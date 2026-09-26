@@ -243,7 +243,7 @@ abstract class Field extends Component
         // A container with no re-evaluation endpoint marked this position, so a live flag here
         // would reach the wire with nothing behind it. Checked on the resolved prop, so a
         // condition that resolves false serializes nothing.
-        if (($container = $this->reactivityUnavailableIn()) !== null && $this->reactiveContext() === null) {
+        if (($container = $this->reactivityUnavailableIn()) !== null && $this->reactiveContext()?->reacts !== true) {
             $name = $props['name'] ?? null;
 
             throw new LogicException(sprintf(

@@ -127,6 +127,6 @@ trait ComposesSchemaValidation
             throw new LogicException(sprintf('%s declares its own rules(), which bypasses the composed schema rules silently. Put the request\'s own rules in ownRules() instead.', static::class));
         }
 
-        return $this->composedSchema ??= $this->schema();
+        return $this->composedSchema ??= $this->schema()->adoptRequestContext($this);
     }
 }

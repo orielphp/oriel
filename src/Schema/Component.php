@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema;
 
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Components\Table;
@@ -17,6 +18,7 @@ use Oriel\Oriel\Schema\Concerns\Configurable;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 use Oriel\Oriel\Schema\Concerns\HasExtraAttributes;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
+use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 use Oriel\Oriel\Schema\Enums\DeferTrigger;
@@ -295,8 +297,25 @@ abstract class Component
      */
     public function applyReactiveContext(ReactiveContext $context): void
     {
-        foreach ($this->reactiveComponents() as $component) {
+        $components = $this->reactiveComponents();
+
+        foreach ($components as $component) {
             $component->reactiveContext = $context;
+        }
+
+        // A relation container's fields belong to the related record, as v5 gives its child schema
+        // that record. Document order, so a nested container reads the record its outer one set.
+        foreach ($components as $component) {
+            if (! $component instanceof CanEntangleWithSingularRelationships || $component->getRelationshipName() === null || $component->reactiveContext === null) {
+                continue;
+            }
+
+            $parent = $component->reactiveContext->record;
+            $scoped = $component->reactiveContext->withRecord($parent === null ? null : $component->getRelatedRecord($parent));
+
+            foreach (array_slice($component->reactiveComponents(), 1) as $descendant) {
+                $descendant->reactiveContext = $scoped;
+            }
         }
     }
 
@@ -370,6 +389,38 @@ abstract class Component
     {
         foreach ([$this->visibleCondition, $this->hiddenCondition, ...array_values($this->props)] as $value) {
             if ($value instanceof Closure && self::readsState($value)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether anything drawn here reads the record: a closure naming `$record` or typed on a
+     * model. A row action's modal holding one is withheld until its row names the record.
+     */
+    public function readsRecord(): bool
+    {
+        foreach ([$this->visibleCondition, $this->hiddenCondition, ...array_values($this->props), ...$this->extraAttributeLayers()] as $value) {
+            if ($value instanceof Closure && self::asksForRecord($value)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function asksForRecord(Closure $closure): bool
+    {
+        foreach (new ReflectionFunction($closure)->getParameters() as $parameter) {
+            if ($parameter->getName() === 'record') {
+                return true;
+            }
+
+            $type = $parameter->getType();
+
+            if ($type instanceof ReflectionNamedType && ! $type->isBuiltin() && is_a($type->getName(), Model::class, true)) {
                 return true;
             }
         }
@@ -752,7 +803,7 @@ abstract class Component
         // A withheld container keeps its named slots (on a Section, its header actions, footer and
         // aside) and sends none of its content, as v5 renders the section and its header at once
         // and defers the child schema.
-        if ($withheld !== null) {
+        if ($withheld !== null || $this->withholdsChildren()) {
             return $node;
         }
 
@@ -763,6 +814,12 @@ abstract class Component
         }
 
         return $node;
+    }
+
+    /** A row action's modal awaiting its record keeps its slots and sends no fields. */
+    protected function withholdsChildren(): bool
+    {
+        return false;
     }
 
     /**

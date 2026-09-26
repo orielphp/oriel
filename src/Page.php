@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel;
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use Illuminate\Support\Str;
@@ -90,6 +91,13 @@ abstract class Page
      * page's content. Only the named scope is built, so a key need only be unique within one.
      */
     public const string REACTIVE_REGION_KEY = 'region';
+
+    /**
+     * The payload member naming the row a row action's modal was opened from, whose record the
+     * modal is drawn against. Resolved through the table's own query, so it names only a row the
+     * table can show.
+     */
+    public const string REACTIVE_RECORD_KEY = 'record';
 
     /**
      * The payload member naming the page form a re-evaluation answers: its key, or its action when
@@ -422,7 +430,39 @@ abstract class Page
                 }
             }
 
+            if ($action->rowModalReadsRecord()) {
+                $record = $this->rowRecord($ancestors, $payload[self::REACTIVE_RECORD_KEY] ?? null);
+
+                if ($record === null) {
+                    return null;
+                }
+
+                $action->record($record);
+            }
+
             return $action->toNode();
+        }
+
+        return null;
+    }
+
+    /**
+     * The record a row action's modal is drawn against: the row the request names, found through
+     * the nearest table's query with the reader's search and filters, as v5 resolves a table
+     * record. None for a key that table cannot reach.
+     *
+     * @param  list<Component>  $ancestors
+     */
+    private function rowRecord(array $ancestors, mixed $key): ?Model
+    {
+        if (! is_string($key) || $key === '' || $this->requestInstance === null) {
+            return null;
+        }
+
+        foreach (array_reverse($ancestors) as $ancestor) {
+            if ($ancestor instanceof Table) {
+                return $ancestor->findRecord($key, $this->requestInstance);
+            }
         }
 
         return null;

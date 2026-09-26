@@ -47,7 +47,7 @@ Which containers and fields the reader could see is judged against the state you
 
 ## Saving conditionally
 
-Pass a condition to save only when it holds. It receives the container's state as `$state`, and like every Oriel form closure it does not receive the record:
+Pass a condition to save only when it holds. It receives the container's state as `$state`, the parent record as `$record`, and `$get` over the submitted form:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -68,7 +68,7 @@ Two containers may bind the same relation to lay its fields out in two places. T
 
 ## Inside the container
 
-Every field inside is the related record's, however deep in layout, including the fields in a Section's `footer()`, `aside()` and `afterHeader()`. A relationship select inside names a relation of the related record's model, not of the form's. An action inside keeps its modal fields to itself, because they post to the action's own endpoint. A field whose own name has a dot is nested under the relation too, so `meta.color` inside `relationship('team')` is `team.meta.color`.
+Every field inside is the related record's, however deep in layout, including the fields in a Section's `footer()`, `aside()` and `afterHeader()`, and its closures receive that record as `$record`, or `null` while it does not exist yet. A relationship select inside names a relation of the related record's model, not of the form's. An action inside keeps its modal fields to itself, because they post to the action's own endpoint. A field whose own name has a dot is nested under the relation too, so `meta.color` inside `relationship('team')` is `team.meta.color`.
 
 ## What is refused
 

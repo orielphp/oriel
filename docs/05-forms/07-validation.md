@@ -110,6 +110,19 @@ A value the form does not let the reader write is not let to decide either. A `d
 
 Composition WIDENS `validated()`. Before it, a key your request never named was never in `validated()`; the derived map carries an entry for every named field in the schema, so a request that adopts composition and mass-assigns `validated()` starts writing every schema field. The two levers that narrow it back are the field's own `dehydrated(false)` and an `ownRules()` entry of `['exclude']` for the key.
 
+### The operation and the record
+
+A condition or rule that reads `$operation` or `$record` must see what the page rendered with, or a field the page drew could be excluded here. A resource's store and update handlers put the operation and the record on the request before your request resolves, and the composed form takes them. On your own routes, set them in `schema()`, which the composed form keeps:
+
+```php
+protected function schema(): Form
+{
+    return AccountPage::accountForm()
+        ->operation(Operation::Edit)
+        ->record(Account::findOrFail($this->route('account')));
+}
+```
+
 ### Numbers arrive as numbers
 
 A numeric field's value reaches `validated()` and `safe()` as a number. The renderer posts one already; a request made by hand can post a string such as `"1e2"`, which passes `numeric`, and the composing request converts it the way PHP converts any numeric string, so `"42"` becomes `42` and `"1e2"` becomes `100.0`. It applies to a [Slider](31-slider.md), to each handle of a range, and to a `number` [TextInput](02-text-input.md), inside repeater rows and builder blocks too, where each row is judged by its own block. A value that is not a numeric string is left as posted.

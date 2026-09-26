@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
@@ -171,6 +172,16 @@ final class ActionGroup extends Component
         }
 
         return $candidates;
+    }
+
+    /** Forwards a default record to every entry, as a record page hands its header actions. */
+    public function recordUnlessSet(?Model $record): static
+    {
+        foreach ($this->actions as $action) {
+            $action->recordUnlessSet($record);
+        }
+
+        return $this;
     }
 
     /**

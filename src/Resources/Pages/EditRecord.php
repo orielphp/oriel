@@ -13,6 +13,7 @@ use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Enums\Operation;
 use RuntimeException;
 
 /**
@@ -40,6 +41,8 @@ class EditRecord extends Page
 
         $form = $resource::form(
             Form::make(route($resource::getSlug().'.update', ['record' => $record], absolute: false))
+                ->operation(Operation::Edit)
+                ->record($record)
                 ->method('put')
                 ->submitLabel($this->chrome('resources.save_submit')),
         );
@@ -59,6 +62,8 @@ class EditRecord extends Page
         $resource = $this->resource($request);
         $record = $this->resolveRouteRecord($resource, $request);
 
+        Form::shareRequestContext($request, Operation::Edit, $record);
+
         /** @var FormRequest $formRequest */
         $formRequest = app($resource::getUpdateRequest());
 
@@ -68,7 +73,7 @@ class EditRecord extends Page
         // A container bound to a relation is saved after the record, through the relation, and its
         // state is not the record's own, as v5's edit page does it. The declaration the page
         // rendered decides.
-        $form = $resource::form(Form::make(route($resource::getSlug().'.update', ['record' => $record], absolute: false)));
+        $form = $resource::form(Form::make(route($resource::getSlug().'.update', ['record' => $record], absolute: false))->operation(Operation::Edit)->record($record));
 
         $record = $resource::handleRecordUpdate($record, $resource::mutateFormDataBeforeSave($form->withoutRelationships($data)));
 

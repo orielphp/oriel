@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use LogicException;
@@ -30,7 +31,15 @@ final class Form extends Component
     use CanSaveWithoutNavigating;
     use FindsSelectFields;
 
+    /**
+     * The request attribute a resource page's save handler sets before its FormRequest resolves,
+     * so a composed request validates against the operation and record the page rendered with.
+     */
+    public const string REQUEST_CONTEXT = 'oriel.form-context';
+
     private ?Operation $operation = null;
+
+    private ?Model $record = null;
 
     private ?FormState $submittedState = null;
 
@@ -154,9 +163,11 @@ final class Form extends Component
      */
     public function saveRelationships(Model $parent, array $validated): void
     {
-        // What was shown is judged against what was validated. The form now holds the reader's
-        // values as defaults, so it may not be rendered.
+        // What was shown is judged against what was validated, with the saved record as the
+        // closures' record. The form now holds the reader's values as defaults, so it may not be
+        // rendered.
         $this->consumedByValidation = true;
+        $this->record = $parent;
         $this->pushState(FormState::make($validated));
 
         $sharing = [];
@@ -247,7 +258,7 @@ final class Form extends Component
      */
     public function relationshipFieldNamesUnderOperation(): array
     {
-        $this->applyReactiveContext(ReactiveContext::make(FormState::unavailable(), $this->operation, static fn (string $path): ?Field => null));
+        $this->applyReactiveContext(ReactiveContext::make(FormState::unavailable(), $this->operation, static fn (string $path): ?Field => null, $this->record));
 
         $shown = static function (Component $component): bool {
             try {
@@ -436,6 +447,58 @@ final class Form extends Component
         return $this;
     }
 
+    public function getOperation(): ?Operation
+    {
+        return $this->operation;
+    }
+
+    /**
+     * v5's record(): what `$record` resolves to in this form's closures, and a relation container's
+     * parent. Resource record pages set it.
+     */
+    public function record(?Model $record): static
+    {
+        $this->record = $record;
+
+        return $this;
+    }
+
+    public function getRecord(): ?Model
+    {
+        return $this->record;
+    }
+
+    /**
+     * The operation and record a resource page's save handler put on the request, for a form the
+     * request built; one the form already has is kept.
+     */
+    public function adoptRequestContext(Request $request): static
+    {
+        $context = $request->attributes->get(self::REQUEST_CONTEXT);
+
+        if (! is_array($context)) {
+            return $this;
+        }
+
+        if ($this->operation === null && ($context['operation'] ?? null) instanceof Operation) {
+            $this->operation = $context['operation'];
+        }
+
+        if ($this->record === null && ($context['record'] ?? null) instanceof Model) {
+            $this->record = $context['record'];
+        }
+
+        return $this;
+    }
+
+    /**
+     * Put on the request by a resource page's save handler before its FormRequest resolves.
+     */
+    public static function shareRequestContext(Request $request, Operation $operation, ?Model $record): void
+    {
+        $request->attributes->set(self::REQUEST_CONTEXT, ['operation' => $operation, 'record' => $record]);
+    }
+
     /**
      * Set by the Page from the posted payload; absent on a first render, where the seed is the
      * literal defaults.
@@ -586,7 +649,7 @@ final class Form extends Component
      */
     private function prepareReactiveContext(): void
     {
-        if ($this->operation === null && ! $this->hasProp('reactive')) {
+        if ($this->operation === null && $this->record === null && ! $this->hasProp('reactive')) {
             return;
         }
 
@@ -613,7 +676,7 @@ final class Form extends Component
 
         $state ??= FormState::make($old);
 
-        $context = ReactiveContext::make($state, $this->operation, fn (string $path): ?Field => $this->fieldAt($path));
+        $context = ReactiveContext::make($state, $this->operation, fn (string $path): ?Field => $this->fieldAt($path), $this->record);
 
         $this->applyReactiveContext($context);
 

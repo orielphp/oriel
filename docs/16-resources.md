@@ -79,6 +79,8 @@ return redirect($edit);
 
 Validation stays yours, in ordinary FormRequest classes, exactly as on a hand wired form (see [Forms](05-forms/01-getting-started.md)). Filament has no FormRequest concept, so `$storeRequest` and `$updateRequest` are Oriel naming: one class per mutation route, named for the route it guards. The store and update handlers resolve your class through the container, which runs `authorize()` and `rules()` exactly as controller injection does. A failure takes Laravel's standard redirect back with the error bag, and errors land under each field by name, the same single key contract every Oriel form uses. `routes()` throws at registration when a mutation route would ship without its request class, so a missing class fails at boot rather than at first submit. The guard is scoped to the routes actually registered: an index-only resource (below) requires neither request class.
 
+The create page renders its form with the `create` operation and the edit page with `edit` and the record it edits, so `visibleOn()`, `hiddenOn()`, `$operation` and `$record` answer the way they do in Filament. A request that composes its rules from the form ([`ComposesSchemaValidation`](05-forms/07-validation.md#composing-rules-from-the-schema)) validates against the same pair: the store and update handlers put them on the request before resolving it, so a create-only field is excluded on update and `Rule::unique(...)->ignore($record)` sees the record being saved. An operation or record your own `schema()` sets is kept. The view and edit pages hand their header actions the page's record too.
+
 ## Hooks
 
 The mutation handlers wrap your data in overridable hooks on the resource, with Filament v5's names and default behavior:

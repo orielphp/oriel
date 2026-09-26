@@ -105,7 +105,18 @@ trait InteractsWithHeader
             Text::make($subheading)->color('gray')->size('lg'),
         ]);
 
-        $actions = self::visibleOnly($this->getHeaderActions());
+        $actions = $this->getHeaderActions();
+
+        // v5's record page hands its actions the page's record.
+        if (method_exists($this, 'getRecord')) {
+            $record = $this->getRecord();
+
+            foreach ($actions as $action) {
+                $action->recordUnlessSet($record);
+            }
+        }
+
+        $actions = self::visibleOnly($actions);
 
         // The actions stay one row below `sm`, and grow(false) keeps them at their own width
         // beside the title from it.
