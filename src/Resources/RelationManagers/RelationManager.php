@@ -34,6 +34,7 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\OptionSearch;
+use Oriel\Oriel\Schema\Support\ReactiveContext;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -97,6 +98,14 @@ abstract class RelationManager
      * record-title concept to fall back on.
      */
     protected static ?string $recordTitleAttribute = null;
+
+    /**
+     * The resource each manager's routes were registered under, so its table can name its own
+     * options route.
+     *
+     * @var array<class-string<self>, class-string<resource>>
+     */
+    private static array $routedUnder = [];
 
     /** The related model's label, as `Resource::$modelLabel` is to a resource. */
     protected static ?string $recordLabel = null;
@@ -383,7 +392,48 @@ abstract class RelationManager
             );
         }
 
-        return (new static)->table($table);
+        $table = (new static)->table($table);
+        $resource = self::$routedUnder[static::class] ?? null;
+
+        if ($resource === null) {
+            return $table;
+        }
+
+        $slug = $resource::getSlug();
+        $relation = static::getSlug();
+
+        return $table->prepareAsyncOptionUrls(static fn (string $field): string => route(
+            "{$slug}.{$relation}.options",
+            ['record' => $parent->getKey(), 'field' => $field],
+            absolute: false,
+        ));
+    }
+
+    /**
+     * The search behind the manager's options route. A row action declared in table() answers as
+     * a resource's row action does, visibility gate and all; otherwise the manager's form()
+     * answers, under Edit against a `row` resolved through the parent, else under Create. Null
+     * when nothing carries the field, so the route 404s.
+     *
+     * @return list<array{value: mixed, label: mixed}>|null
+     */
+    public static function searchOptions(Model $parent, string $field, string $search, ?string $rowAction = null, ?string $row = null): ?array
+    {
+        $table = static::getTable($parent);
+
+        if ($rowAction !== null && $table->declaresRecordAction($rowAction)) {
+            return $table->searchRowOptions($rowAction, $row, $field, $search);
+        }
+
+        $child = $row === null ? null : static::resolveRecord($parent, $row);
+        $operation = $child === null ? Operation::Create : Operation::Edit;
+
+        $form = static::relationshipForm($operation);
+        $form->model(static::getRelationship($parent)->getRelated()::class);
+        $form->record($child);
+        $form->applyReactiveContext(ReactiveContext::recordOnly($child, $operation));
+
+        return ($form->findAsyncSelect($field) ?? $table->findAsyncSelect($field))?->searchResults($search);
     }
 
     /**
@@ -730,6 +780,8 @@ abstract class RelationManager
         $manager = static::class;
         $name = "{$slug}.{$relation}";
 
+        self::$routedUnder[static::class] = $resource;
+
         // Before the CRUD group, which ends with a bare `GET /{child}`: Laravel resolves an
         // ambiguous match in registration order, so a literal `GET /attachable` registered after
         // it would resolve to `show` with a child keyed "attachable".
@@ -754,6 +806,10 @@ abstract class RelationManager
                     ->name("{$name}.import-upload")->defaults('relationManager', $manager)->defaults('resource', $resource);
                 Route::get('/import/{importAction}/example', [RelationManagerController::class, 'importExample'])
                     ->name("{$name}.import-example")->defaults('relationManager', $manager)->defaults('resource', $resource);
+
+                // Before {child}, so the literal segment is not swallowed by a child keyed "options".
+                Route::get('/options/{field}', [RelationManagerController::class, 'options'])
+                    ->name("{$name}.options")->defaults('relationManager', $manager)->defaults('resource', $resource);
 
                 // The prefill target: an edit modal whose prefill() reuses its action url
                 // content-negotiates it to JSON, so the PUT path needs a GET twin. It resolves the

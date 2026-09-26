@@ -323,6 +323,36 @@ final class RelationManagerController
         );
     }
 
+    /**
+     * The manager's own options route: a read-only GET answering its form's async selects, and its
+     * table()-declared row actions' selects, as the resource options route answers a resource's.
+     */
+    public function options(Request $request): JsonResponse
+    {
+        [$manager, $resource] = $this->context($request);
+
+        $parent = $manager::resolveParent($resource, $request);
+
+        $field = $request->route('field');
+        $search = $request->query('search');
+        $rowAction = $request->query('action');
+        $row = $request->query('row');
+
+        abort_unless(is_string($field) && $field !== '', 404);
+
+        $pairs = $manager::searchOptions(
+            $parent,
+            $field,
+            is_string($search) ? trim($search) : '',
+            is_string($rowAction) ? $rowAction : null,
+            is_string($row) ? $row : null,
+        );
+
+        abort_if($pairs === null, 404);
+
+        return new JsonResponse($pairs);
+    }
+
     public function destroy(Request $request): RedirectResponse
     {
         [$manager, $resource] = $this->context($request);
