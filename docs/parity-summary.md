@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_256 rows: 170 full, 13 partial, 7 missing, 24 rejected, 17 settled, 25 oriel-only._
+_256 rows: 171 full, 11 partial, 7 missing, 24 rejected, 18 settled, 25 oriel-only._
 
 ## How to read the numbers
 
@@ -58,13 +58,13 @@ _20 rows: 17 full, 0 partial, 0 missing, 2 rejected, 0 settled, 1 oriel-only._
 
 ## Actions and modals
 
-_25 rows: 17 full, 1 partial, 0 missing, 1 rejected, 5 settled, 1 oriel-only._
+_25 rows: 17 full, 0 partial, 0 missing, 1 rejected, 6 settled, 1 oriel-only._
 
-**Whole.** The common path is near drop in. Closures become POST endpoints and prefill is inline or a GET; slideOver, modal content as schema, extra footer actions, multi-step modals, reactive modal forms, the Effect channel, the soft delete presets, and v5's queued export with its column picker.
+**Whole.** The common path is near drop in. Closures become POST endpoints and prefill is inline or a GET; slideOver, modal content as schema, extra footer actions, multi-step modals, reactive modal forms, the Effect channel, the soft delete presets, and v5's queued export and import with the column picker and the column mapper.
 
-**Gap.** One `partial` row, Import/Export, on import. No `missing` rows.
+**Gap.** None on the rows.
 
-**Refused.** Action lifecycle hooks. Five rows are `settled`: the automatic success or failure notification (`BulkProcessingReport` ships the arithmetic, and the moment of sending is the application's), ReplicateAction, trigger chrome, the modal chrome tail, and `Actions::make()` (covered by `Flex`).
+**Refused.** Action lifecycle hooks. Six rows are `settled`: the automatic success or failure notification (`BulkProcessingReport` ships the arithmetic, and the moment of sending is the application's), ReplicateAction, trigger chrome, the modal chrome tail, `Actions::make()` (covered by `Flex`), and Import/Export (the export picker's select-all links are server closures).
 
 ## Forms: fields
 
@@ -102,17 +102,17 @@ _26 rows: 12 full, 2 partial, 1 missing, 6 rejected, 1 settled, 4 oriel-only._
 
 **Whole.** The Page primitive, Resources building List/Create/View/Edit from one class with v5's header and widget hooks, RelationManagers with pivot data and the associate family, record navigation, global search as a manifest plus a controller, widgets as two node types over composition, per region partial reloads with deferral, and application-owned node and field types. Widget lazy loading and chart chrome is `settled`.
 
-**Gap.** Two `partial` rows: Resources, on `$recordTitleAttribute`/`getRecordTitle()` and a scaffolding command, and RelationManagers, on HasManyThrough and nested managers. One `missing`: nested resources.
+**Gap.** Two `partial` rows: Resources, on `$recordTitleAttribute`/`getRecordTitle()` and a scaffolding command, and RelationManagers, on HasManyThrough, nested managers and a manager form's options route. One `missing`: nested resources.
 
 **Refused.** The largest refusal cluster, six rows: the Panel builder, navigation, the user menu and plugins, multi tenancy, framework owned authorization, and the Blade page escape hatch. Each rests on the Panel decision or on the application owning its own shell and wiring.
 
 ## API idioms (make / configureUsing / closures)
 
-_12 rows: 9 full, 1 partial, 0 missing, 2 rejected, 0 settled, 0 oriel-only._
+_12 rows: 10 full, 0 partial, 0 missing, 2 rejected, 0 settled, 0 oriel-only._
 
-**Whole.** Fluent conventions ported closely: `make()`, `configureUsing()`, closure visibility with the Operation enum, reflection-based utility injection, `$get`, `$set` and `$record`, and serialization-time evaluation.
+**Whole.** Fluent conventions ported closely: `make()`, `configureUsing()`, closure visibility with the Operation enum, reflection-based utility injection with v5's whole set (`$get`, `$set`, `$record`, `$state` and the rest), and serialization-time evaluation.
 
-**Gap.** One `partial` row, closure utility injection: v5 injects six more names into every schema closure (`$state` first), and an Oriel component's own closures refuse them.
+**Gap.** None on the rows.
 
 **Refused.** `$livewire` component injection, and `mountUsing` with the before/after lifecycle hooks.
 
