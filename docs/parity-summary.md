@@ -1,10 +1,10 @@
 # Oriel vs Filament v5: the short version
 
-A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 256 rows.
+A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 257 rows.
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_256 rows: 171 full, 11 partial, 7 missing, 24 rejected, 18 settled, 25 oriel-only._
+_257 rows: 169 full, 14 partial, 7 missing, 24 rejected, 18 settled, 25 oriel-only._
 
 ## How to read the numbers
 
@@ -26,11 +26,11 @@ _24 rows: 15 full, 2 partial, 1 missing, 3 rejected, 1 settled, 2 oriel-only._
 
 ## Tables: columns
 
-_40 rows: 31 full, 1 partial, 2 missing, 2 rejected, 2 settled, 2 oriel-only._
+_41 rows: 31 full, 1 partial, 3 missing, 2 rejected, 2 settled, 2 oriel-only._
 
 **Whole.** The widest domain. TextColumn decorations, IconColumn, ImageColumn, ColorColumn, the four editable columns (Toggle, Checkbox, Select, TextInput) with ported `rules()` and both lifecycle hooks, per cell `url()`/`action()`, summarizers over one filtered query, relationship aggregates, the four layout column classes, the column manager, author `hidden()`/`visible()` conditions, column width and header chrome, striping with per row classes, and `pushColumns()`.
 
-**Gap.** One `partial` row, `SelectColumn`, on its relationship family and small setters. Two `missing`: `ColumnGroup` and the responsive table layout.
+**Gap.** One `partial` row, `SelectColumn`, on its relationship family and small setters. Three `missing`: `ColumnGroup`, the responsive table layout and query scopes (`modifyQueryUsing()`).
 
 **Refused.** Narrowing search by the reader's column toggle (v5 does not do it either) and `Layout\View`, on the markup doctrine. The table empty state and the column manager sub levers are `settled`.
 
@@ -68,11 +68,11 @@ _25 rows: 17 full, 0 partial, 0 missing, 1 rejected, 6 settled, 1 oriel-only._
 
 ## Forms: fields
 
-_47 rows: 27 full, 5 partial, 2 missing, 1 rejected, 6 settled, 6 oriel-only._
+_47 rows: 25 full, 8 partial, 1 missing, 1 rejected, 6 settled, 6 oriel-only._
 
-**Whole.** Every documented v5 field type but `CodeEditor` and `ModalTableSelect`, Select breadth (multiple, searchable, async over one options URL contract, relationship, create and edit option), one date and time storage contract, Repeater and Builder including relationship persistence and item identity, reactive state through a Precognition round trip, and validation composition: the fields declare rules and the application's FormRequest composes them. The `oriel-only` rows are non-navigating saves with their per-record authorization, the Country, Currency and Phone fields, and the form level notice for an unplaceable error.
+**Whole.** Every documented v5 field type but `CodeEditor`, Select breadth (multiple, searchable, async over one options URL contract, create and edit option), one date and time storage contract, Repeater and Builder including relationship persistence and item identity, reactive state through a Precognition round trip, and validation composition: the fields declare rules and the application's FormRequest composes them. The `oriel-only` rows are non-navigating saves with their per-record authorization, the Country, Currency and Phone fields, and the form level notice for an unplaceable error.
 
-**Gap.** Five `partial` rows, all depth inside fields that already ship: `FileUpload`, `RichEditor`, `Builder`, `MorphToSelect` and `extraAttributes()` passthrough. Two `missing`: `CodeEditor` and `ModalTableSelect`.
+**Gap.** Eight `partial` rows, all depth inside fields that already ship: `FileUpload`, `RichEditor`, `Builder`, `MorphToSelect`, `extraAttributes()` passthrough, `ModalTableSelect` (single mode ships, multiple does not), and relationship saving on `Select relationship()` and `CheckboxList`. One `missing`: `CodeEditor`.
 
 **Refused.** `FileUpload::deleteUploadedFileUsing()`. Six rows are `settled`: `Select searchable/async`, `Select createOptionForm()`, `MarkdownEditor`, `dehydrated()`/`dehydrateStateUsing()` (only `dehydrateStateUsing()` is refused), `ToggleButtons`, and `Slider` (its `RawJs` members refused, because the wire carries no code). The application's FormRequest is the only thing that enforces, composing what the fields declare and overriding it per key.
 
@@ -102,7 +102,7 @@ _26 rows: 12 full, 2 partial, 1 missing, 6 rejected, 1 settled, 4 oriel-only._
 
 **Whole.** The Page primitive, Resources building List/Create/View/Edit from one class with v5's header and widget hooks, RelationManagers with pivot data and the associate family, record navigation, global search as a manifest plus a controller, widgets as two node types over composition, per region partial reloads with deferral, and application-owned node and field types. Widget lazy loading and chart chrome is `settled`.
 
-**Gap.** Two `partial` rows: Resources, on `$recordTitleAttribute`/`getRecordTitle()` and a scaffolding command, and RelationManagers, on HasManyThrough, nested managers and a manager form's options route. One `missing`: nested resources.
+**Gap.** Two `partial` rows: Resources, on `$recordTitleAttribute`/`getRecordTitle()` and a scaffolding command, and RelationManagers, on HasManyThrough and nested managers. One `missing`: nested resources.
 
 **Refused.** The largest refusal cluster, six rows: the Panel builder, navigation, the user menu and plugins, multi tenancy, framework owned authorization, and the Blade page escape hatch. Each rests on the Panel decision or on the application owning its own shell and wiring.
 
