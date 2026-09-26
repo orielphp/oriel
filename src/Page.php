@@ -15,6 +15,7 @@ use LogicException;
 use Oriel\Oriel\Routing\PageRoutes;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Stack;
@@ -435,6 +436,13 @@ abstract class Page
 
                 if ($record === null) {
                     return null;
+                }
+
+                // v5 refuses to mount an action hidden for its record.
+                foreach ([...$ancestors, $action] as $component) {
+                    if (($component instanceof Action || $component instanceof ActionGroup) && ! $component->isVisibleForRecord($record)) {
+                        return null;
+                    }
                 }
 
                 $action->record($record);
