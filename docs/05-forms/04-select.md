@@ -553,6 +553,118 @@ Select::make('owner_id')
 
 One setter serves both modals on purpose. They render through one path, so tuning one and not its twin would leave a form looking deliberately different from the form beside it, and a select that declares only one of the two forms would still have to name which. Filament has neither setter, on either modal: both are generic action chrome there, reachable only through a closure that mutates a live action, so these carry Oriel's own names rather than borrowed ones.
 
+## Picking the record from a table in a modal
+
+`ModalTableSelect` opens a table in a slide-over and writes the record the reader picks into the field. Reach for it where a relationship has more records than a dropdown can usefully list, and finding the right one takes a search, a filter or a sort.
+
+The table is declared once, in a class with a static `configure()` method, often the class a resource's own list already uses:
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+class CategoriesTable
+{
+    public static function configure(Table $table): Table
+    {
+        return $table
+            ->columns([
+                TextColumn::make('name')->searchable()->sortable(),
+                TextColumn::make('slug'),
+            ])
+            ->filters([
+                SelectFilter::make('status')->options(['active' => 'Active', 'retired' => 'Retired']),
+            ]);
+    }
+}
+```
+
+The field names that class and the relationship:
+
+```php
+use App\Tables\CategoriesTable;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+
+ModalTableSelect::make('category_id')
+    ->label('Category')
+    ->relationship('category', 'name')
+    ->tableConfiguration(CategoriesTable::class)
+```
+
+Collapsed, the field shows the record's label (or its placeholder) and a "Select" link, which becomes a pencil button once a record is chosen. The slide-over opens with the current record ticked, and ticking another replaces it, since the field holds one record. "Select" writes the pick into the field and "Cancel" leaves it as it was. Nothing is saved until the form is.
+
+### What the table offers, and what the field accepts
+
+The table's query is the relationship's: every record of the related model, narrowed by the third argument to `relationship()`. The same query validates the submitted key, so a forged key, or one the query excludes, fails validation as an invalid selection, and the table never offers a record the form would then refuse.
+
+```php
+use App\Tables\CategoriesTable;
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+
+ModalTableSelect::make('category_id')
+    ->relationship('category', 'name', fn (Builder $query): Builder => $query->where('active', true))
+    ->tableConfiguration(CategoriesTable::class)
+```
+
+The configuration's own query is replaced by the relationship's, as in Filament. Its record, header, toolbar and empty state actions, its record URL and its saved views are dropped as well, because a row in a picker is picked rather than opened or acted on, and the table is capped at one selection.
+
+Without `relationship()`, the configured table's own query is what the field offers and validates against, so the configuration must feed it with `query()`, and `getOptionLabelFromRecordUsing()` labels the record.
+
+### Labels and badges
+
+`getOptionLabelFromRecordUsing()` labels the chosen record and every row the table offers, so a pick reads correctly the moment it is made. `getOptionLabelUsing()` receives the value instead, and `badge()` draws the label in a badge, coloured by `badgeColor()`:
+
+```php
+use App\Tables\CategoriesTable;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+
+ModalTableSelect::make('category_id')
+    ->relationship('category', 'name')
+    ->tableConfiguration(CategoriesTable::class)
+    ->getOptionLabelFromRecordUsing(fn ($record): string => "{$record->name} ({$record->slug})")
+    ->badge()
+    ->badgeColor('success')
+```
+
+### The action and its slide-over
+
+`selectAction()` hands you the action that opens the slide-over, as Filament's does. Its label, heading, description, submit and cancel labels, width, dismissal settings and sticky header and footer are all honoured, and `slideOver(false)` opens a centred modal instead. A setting the slide-over has nothing to draw with, such as a form, a confirmation or a URL, is refused rather than ignored.
+
+```php
+use App\Tables\CategoriesTable;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+
+ModalTableSelect::make('category_id')
+    ->relationship('category', 'name')
+    ->tableConfiguration(CategoriesTable::class)
+    ->selectAction(fn (Action $action): Action => $action
+        ->label('Choose a category')
+        ->modalHeading('Find a category')
+        ->modalSubmitActionLabel('Use this category'))
+```
+
+### Passing arguments to the table
+
+`tableArguments()` hands values to the configuration, which reads them through `$table->getArguments()` while it runs. A closure may read the form's record. It cannot read the other fields, because the table's own requests carry no form state.
+
+### What the field saves
+
+- A BelongsTo named for its foreign key (`category_id`) rides the record's attributes and is saved with it.
+- A BelongsTo named otherwise is associated after the record is saved. A new record whose key something else already set keeps it, as in Filament.
+- A HasOne or a MorphOne is re-parented after the record is saved: its current child is released and the picked record claimed, and a MorphOne's type is written with its key.
+- A HasOneThrough or a BelongsToThrough is shown and filled but never written, as in Filament.
+
+Only a picker the form offers is written: one that is hidden, disabled or `dehydrated(false)` keeps what the record has. A resource page does this for you. An application page calls `$form->withoutRelationships($validated)` for the record's own attributes and `$form->saveRelationships($record, $validated)` once the record is saved, the same two calls a relationship container needs.
+
+### Where the field can go, and what is not built
+
+The field works on a page form, inside layout containers and inside relationship containers. It is refused in an action's modal, in a repeater item, in a builder block and in an option form, because its table loads on the page's own requests and those redraw neither a modal nor a row. It is refused inside a deferred container or region too, since its table would wait for that follow-up before its own. A relationship picker's name has no dots: it is the relation's foreign key, or any other name when the value is written through the relation. `multiple()` is not built yet, and `tableSelect()` is refused, since Oriel has no TableSelect component and its settings are this field's own.
+
+The table's records load when its slide-over first opens, through the page's deferred loading. Its searches, filters, sorts and pages travel with its own parameters and change neither the address bar nor the browser history, as in Filament.
+
 ## Deferred capabilities
 
 `createOptionForm()` on a table's `SelectFilter` is deferred, as is `editOptionForm()` and the rest of Filament's `manageOption*` family. Filament's `native()` flag has no equivalent here: Oriel's select has always been a JS listbox (the wire names intent, not mechanism), and in Filament itself `searchable()` or `multiple()` force the JS select regardless of the flag. Option groups and `disableOptionWhen()` are deferred.
@@ -579,6 +691,6 @@ There is no setter for it, in Oriel or in Filament. It appears on any `multiple(
 
 Your create route is unchanged. Each press is the same POST to the same `createOptionUrl()` with the same body, and the handler cannot tell which button was pressed. What differs is only what the client does with the pair that comes back.
 
-Design rationale: [ADR-0006 Choice fields](../adr/0006-choice-fields.md), [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md), [ADR-0031 Select breadth](../adr/0031-select-breadth.md), and [ADR-0046 The created-option channel](../adr/0046-created-option-channel.md).
+Design rationale: [ADR-0006 Choice fields](../adr/0006-choice-fields.md), [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md), [ADR-0031 Select breadth](../adr/0031-select-breadth.md), and [ADR-0046 The created-option channel](../adr/0046-created-option-channel.md), and [ADR-0108 The modal table select](../adr/0108-the-modal-table-select.md).
 
 Related pages: [Forms getting started](01-getting-started.md), [Validation](07-validation.md), [Checkbox](05-checkbox.md), [Toggle](06-toggle.md), [Resources](../16-resources.md), [Searching and filtering](../10-tables/03-searching-and-filtering.md).

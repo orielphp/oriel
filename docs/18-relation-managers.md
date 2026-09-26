@@ -66,17 +66,20 @@ Route::middleware('web')->group(function () {
 
 The second argument is the path prefix, and it defaults to the resource's slug. Pass it when your resource is pathed somewhere other than its slug, as above, so the child routes sit under the parent's real path. Route names always key on the slug, so they do not move when the prefix does.
 
-Five routes register:
+These register, beside the export and import routes described on the [exports](23-exports.md) and [imports](24-imports.md) pages:
 
 | Method | Path | Name |
 | --- | --- | --- |
 | POST | `oriel-projects/{record}/tasks` | `projects.tasks.store` |
 | POST | `oriel-projects/{record}/tasks/bulk-destroy` | `projects.tasks.bulkDestroy` |
+| GET | `oriel-projects/{record}/tasks/options/{field}` | `projects.tasks.options` |
 | GET | `oriel-projects/{record}/tasks/{child}` | `projects.tasks.show` |
 | PUT | `oriel-projects/{record}/tasks/{child}` | `projects.tasks.update` |
 | DELETE | `oriel-projects/{record}/tasks/{child}` | `projects.tasks.destroy` |
 
-`record` is the parent and `child` is the child. Both names are reserved on these routes, alongside the `record` and `resource` a resource route already reserves. The GET exists so an edit modal's `prefill()` has something to read.
+`record` is the parent and `child` is the child. Both names are reserved on these routes, alongside the `record` and `resource` a resource route already reserves. The GET on a child exists so an edit modal's `prefill()` has something to read.
+
+The options route serves the async selects of the manager's own `form()`, as the resource options route serves a resource's. A select there that is searchable over a relationship, or searches with `getSearchResultsUsing()`, is pointed at it automatically, including in create and edit modals you add to the table outside `table()`. The parent resolves through the resource and an edit form's `?row=` through the parent, so another parent's child is a 404, and a search closure's `$record` is that child. A row action declared in `table()` keeps its own gate: the row resolves through the table's query, and a row the action is hidden for is a 404, as its modal would refuse to open.
 
 ## The parent scoping is the point
 
