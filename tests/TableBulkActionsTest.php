@@ -10,6 +10,7 @@ use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
 
 /**
  * Serializes a one-column records table with the given toolbar actions. Records-based so it needs
@@ -172,4 +173,11 @@ it('detects a bulk action nested in a group for the selection chrome', function 
     ]);
 
     expect($node['props']['translations'])->toHaveKey('selectedCount');
+});
+
+it('lets a bulk action declare a reactive form, still refusing a field named like the selection', function (): void {
+    expect(BulkAction::make('Archive')->action('/a')->schema([
+        TextInput::make('reason')->visible(fn (Get $get): bool => $get('scope') === 'all'),
+    ]))->toBeInstanceOf(BulkAction::class)
+        ->and(fn () => BulkAction::make('Archive')->action('/a')->schema([TextInput::make('records')]))->toThrow(InvalidArgumentException::class, 'records');
 });
