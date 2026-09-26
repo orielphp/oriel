@@ -236,7 +236,7 @@ Rate limiting this endpoint is your decision, since it is your route, and it is 
 
 ## Searching with a closure on a resource
 
-On a [Resource](../16-resources.md) form or a resource table's action schema, `getSearchResultsUsing()` gives you the Filament-shaped closure surface without writing a route. The resource registers one read-only options route (`GET {prefix}/options/{field}`), which reconstructs your schema per request, finds the field, and runs the closure with the typed `search` term. The field's `optionsUrl` is filled in automatically at serialization.
+On a [Resource](../16-resources.md) form or a resource table's action schema, `getSearchResultsUsing()` gives you the Filament-shaped closure surface without writing a route. The resource registers one read-only options route (`GET {prefix}/options/{field}`), which reconstructs your schema per request, finds the field, and runs the closure with the typed `search` term. The field's `optionsUrl` is filled in automatically at serialization. `fn (string $search, ?Model $record)` sees the record the page it serves would show it: an edit page's real record, a create page's `null`, or a table row action's own record once its modal has resolved one (see [`$record` in a schema closure](../13-closures.md)). A forged or foreign record key 404s the route exactly as opening the record would.
 
 ```php
 public static function form(Form $form): Form

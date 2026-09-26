@@ -446,6 +446,16 @@ abstract class Page
                 }
 
                 $action->record($record);
+
+                // The record is known only now; the table's own build injected each async
+                // select's options url before any row was drawn.
+                foreach (array_reverse($ancestors) as $ancestor) {
+                    if ($ancestor instanceof Table) {
+                        $ancestor->bindRowAsyncOptionUrls($action, $record);
+
+                        break;
+                    }
+                }
             }
 
             return $action->toNode();

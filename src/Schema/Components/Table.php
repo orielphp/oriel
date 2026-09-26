@@ -76,6 +76,9 @@ final class Table extends Component implements DefersLoading
     /** @var (Closure(string): string)|null */
     private ?Closure $exportUrlUsing = null;
 
+    /** @var (Closure(string): string)|null the resolver prepareAsyncOptionUrls() received, kept for bindRowAsyncOptionUrls() */
+    private ?Closure $asyncOptionsUrlFor = null;
+
     use CanBeStriped;
     use CanDeferLoading;
     use CanGroupRecords;
@@ -1922,6 +1925,7 @@ final class Table extends Component implements DefersLoading
      */
     public function prepareAsyncOptionUrls(callable $urlFor): static
     {
+        $this->asyncOptionsUrlFor = Closure::fromCallable($urlFor);
         $this->injectAsyncOptionUrls($this->actionSchemaSelects(), $urlFor);
 
         // A lazy relationship filter needs an endpoint as a lazy select does.
@@ -1959,6 +1963,85 @@ final class Table extends Component implements DefersLoading
         }
 
         return $this->asyncSelectNamed($this->actionSchemaSelects(), $name);
+    }
+
+    /** The row action a key names, through groups too. Null for an unknown key. */
+    public function findRecordAction(string $key): ?Action
+    {
+        return $this->findRecordActionIn($this->recordActions, $key);
+    }
+
+    /** @param  list<Component>  $actions */
+    private function findRecordActionIn(array $actions, string $key): ?Action
+    {
+        foreach ($actions as $action) {
+            if ($action instanceof ActionGroup) {
+                $found = $this->findRecordActionIn($action->componentChildren(), $key);
+
+                if ($found !== null) {
+                    return $found;
+                }
+
+                continue;
+            }
+
+            if ($action instanceof Action && $action->keyValue() === $key) {
+                return $action;
+            }
+        }
+
+        return null;
+    }
+
+    /** The async select inside a named row action's own schema. Null for an unknown action or field. */
+    public function findRowAsyncSelect(string $actionKey, string $field): ?Select
+    {
+        $action = $this->findRecordAction($actionKey);
+
+        if ($action === null) {
+            return null;
+        }
+
+        $selects = $this->selectFieldsIn($action->componentChildren());
+
+        if ($this->query !== null) {
+            foreach ($selects as $select) {
+                $select->resolveUsingModel($this->query->getModel()::class);
+            }
+        }
+
+        return $this->asyncSelectNamed($selects, $field);
+    }
+
+    /**
+     * Once a row action's record is resolved (ADR-0106's fetch on open), points its async
+     * selects at that row: the initial injection in prepareAsyncOptionUrls() ran before any row
+     * was drawn and could not. An action with no key is never withheld for a record (see
+     * assertRecordVisibilityIsAddressable()), so it never reaches here.
+     */
+    public function bindRowAsyncOptionUrls(Action $action, Model $record): void
+    {
+        $urlFor = $this->asyncOptionsUrlFor;
+
+        if ($urlFor === null) {
+            return;
+        }
+
+        $key = $action->keyValue();
+
+        if ($key === null) {
+            return;
+        }
+
+        $query = '?'.http_build_query(['action' => $key, 'row' => $record->getKey()]);
+
+        foreach ($this->selectFieldsIn($action->componentChildren()) as $select) {
+            $name = $select->propValue('name');
+
+            if ($select->hasAsyncSearch() && is_string($name)) {
+                $select->optionsUrl($urlFor($name).$query);
+            }
+        }
     }
 
     // The page and page-size clamps: part of the security boundary, so they stay on the spine.

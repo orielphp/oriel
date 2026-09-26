@@ -21,6 +21,8 @@ use Oriel\Oriel\Resources\Pages\ViewRecord;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Enums\Operation;
+use Oriel\Oriel\Schema\Support\ReactiveContext;
 use RuntimeException;
 
 /**
@@ -119,19 +121,29 @@ abstract class Resource
     {
         return $form
             ->model(static::getModel())
-            ->prepareAsyncOptionUrls(static::asyncOptionsUrlResolver());
+            ->prepareAsyncOptionUrls(static::asyncOptionsUrlResolver($form->getRecord()));
     }
 
     /**
-     * The server-side search behind the options route: the form's fields first, then the table's
-     * action schemas. Null when no async-search select carries the name, so the route 404s.
+     * The server-side search behind the options route. "row" and "rowAction" together name a
+     * table row action's own select (ADR-0106's fetch on open); otherwise the form's fields
+     * first, then the table's action schemas, against the page record "record" names, if any.
+     * Null when no async-search select carries the name, so the route 404s.
      *
      * @return list<array{value: mixed, label: mixed}>|null
      */
-    public static function searchOptions(string $field, string $search): ?array
+    public static function searchOptions(string $field, string $search, ?string $record = null, ?string $rowAction = null, ?string $row = null): ?array
     {
+        if ($rowAction !== null) {
+            return self::searchRowOptions($field, $search, $rowAction, $row);
+        }
+
+        $resolved = $record !== null ? static::resolveRecord($record) : null;
+
         $form = static::form(Form::make());
         $form->model(static::getModel());
+        $form->operation($resolved !== null ? Operation::Edit : null)->record($resolved);
+        $form->applyReactiveContext(ReactiveContext::recordOnly($resolved, $form->getOperation()));
 
         $table = static::getTable();
 
@@ -150,13 +162,54 @@ abstract class Resource
     }
 
     /**
+     * A row action's own select, its record resolved through the table's query exactly as its
+     * modal is drawn (ADR-0106 D2): null for an unknown action, a key the query does not return,
+     * or a row the action is hidden on, so a forged or foreign row 404s like the modal itself
+     * would refuse to open.
+     *
+     * @return list<array{value: mixed, label: mixed}>|null
+     */
+    private static function searchRowOptions(string $field, string $search, string $rowAction, ?string $row): ?array
+    {
+        if ($row === null) {
+            return null;
+        }
+
+        $table = static::getTable();
+        $action = $table->findRecordAction($rowAction);
+
+        if ($action === null) {
+            return null;
+        }
+
+        $record = $table->findRecord($row, request());
+
+        if ($record === null || ($action->hasRecordVisibility() && ! $action->isVisibleForRecord($record))) {
+            return null;
+        }
+
+        $select = $table->findRowAsyncSelect($rowAction, $field);
+
+        if ($select === null) {
+            return null;
+        }
+
+        $select->applyReactiveContext(ReactiveContext::recordOnly($record));
+
+        return $select->searchResults($search);
+    }
+
+    /**
      * @return Closure(string): string
      */
-    protected static function asyncOptionsUrlResolver(): Closure
+    protected static function asyncOptionsUrlResolver(?Model $record = null): Closure
     {
         $slug = static::getSlug();
 
-        return static fn (string $field): string => route("{$slug}.options", ['field' => $field], absolute: false);
+        return static fn (string $field): string => route("{$slug}.options", array_filter([
+            'field' => $field,
+            'record' => $record?->getKey(),
+        ], static fn (mixed $value): bool => $value !== null), absolute: false);
     }
 
     /**
@@ -263,7 +316,7 @@ abstract class Resource
             // The generic options route: a read-only GET that rebuilds the resource's schemas per
             // request and serves an async select's search results as pairs. Registered before
             // {record}/edit so the literal segment wins.
-            Route::get('/options/{field}', SelectOptionsController::class)->name("{$slug}.options")->defaults('resource', $resource);
+            Route::get('/options/{field}/{record?}', SelectOptionsController::class)->name("{$slug}.options")->defaults('resource', $resource);
 
             // An export action's submit, by the action's key: the list table's own route, so it
             // exports what that table draws.

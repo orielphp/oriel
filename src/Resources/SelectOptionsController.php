@@ -12,6 +12,10 @@ use Illuminate\Http\Request;
  * request and returns an async select's search results as pairs. An unknown field, a non-select
  * and a select with no async surface all 404. The app's route group guards it like every resource
  * route; submitted values stay the FormRequest's to validate, so this route never widens trust.
+ *
+ * The optional {record} segment names a resource page's record (an edit page's select), and the
+ * "action" and "row" query parameters together name a table row action's own record (a row
+ * modal's select), resolved through the table's query rather than a bare find.
  */
 final class SelectOptionsController
 {
@@ -27,8 +31,17 @@ final class SelectOptionsController
         abort_unless(is_string($field) && $field !== '', 404);
 
         $search = $request->query('search');
+        $record = $request->route('record');
+        $rowAction = $request->query('action');
+        $row = $request->query('row');
 
-        $pairs = $resource::searchOptions($field, is_string($search) ? trim($search) : '');
+        $pairs = $resource::searchOptions(
+            $field,
+            is_string($search) ? trim($search) : '',
+            is_string($record) ? $record : null,
+            is_string($rowAction) ? $rowAction : null,
+            is_string($row) ? $row : null,
+        );
 
         abort_if($pairs === null, 404);
 
