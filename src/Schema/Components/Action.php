@@ -16,6 +16,7 @@ use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Concerns\HasParentActions;
 use Oriel\Oriel\Schema\Concerns\HasWizard;
 use Oriel\Oriel\Schema\Concerns\InteractsWithSelectedRecords;
+use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\KeyBinding;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
@@ -476,6 +477,21 @@ class Action extends Component
     }
 
     /**
+     * A modal posting to a relation manager's store or update route is drawn under the operation
+     * that route validates with, as v5 draws a create or edit action's form.
+     *
+     * @param  array<string, mixed>  $props
+     */
+    private function modalOperation(array $props): ?Operation
+    {
+        $method = $props['method'] ?? 'post';
+
+        return $this->hasForm && is_string($props['action'] ?? null)
+            ? RelationManager::operationForWrite($props['action'], is_string($method) ? $method : 'post')
+            : null;
+    }
+
+    /**
      * A confirmation always carries its heading and submit/cancel labels (translatable defaults);
      * a form modal carries only author-set chrome, its heading defaulting to the label in the
      * renderer.
@@ -489,7 +505,7 @@ class Action extends Component
         // The page may wire an endpoint onto this schema after schema() runs, so the modal scope
         // is resolved here. A row's modal reading its record is drawn only once the row names it.
         $this->refuseRecordItCannotFetch();
-        $props = [...$props, ...($this->withholdsChildren() ? ['record' => PlaceholderScope::KEY_PLACEHOLDER] : $this->prepareModalScope())];
+        $props = [...$props, ...($this->withholdsChildren() ? ['record' => PlaceholderScope::KEY_PLACEHOLDER] : $this->prepareModalScope($this->modalOperation($props)))];
 
         $this->refuseDeferredContainersInSchema();
 

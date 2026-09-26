@@ -20,11 +20,13 @@ use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
+use Oriel\Oriel\Schema\Enums\Operation;
 
 /**
  * Relation managers. Real models on in-memory sqlite, because the load-bearing claim is that a
@@ -658,6 +660,22 @@ it('answers a live pivot field\'s Precognition validation on attach without atta
     $this->post("/rm-projects/{$project->id}/tags/attach", ['recordId' => $tag->id, 'role' => 'lead'])->assertRedirect();
 
     expect($project->tags()->count())->toBe(1);
+});
+
+it('draws a manager modal under the operation its route validates with, and any other under none', function (): void {
+    Route::get('/rm-projects/{record}/edit', fn (): string => '')->name('rm-projects.edit');
+    TasksRelationManager::routes(RmProjectResource::class);
+
+    $fields = static fn (): array => [
+        TextInput::make('title'),
+        TextInput::make('code')->visibleOn(Operation::Create),
+        TextInput::make('note')->visibleOn(Operation::Edit),
+    ];
+    $names = static fn (Action $action): array => array_column(array_column($action->toNode()['children'], 'props'), 'name');
+
+    expect($names(Action::make('New task')->action('/rm-projects/1/tasks')->schema($fields())))->toBe(['title', 'code'])
+        ->and($names(Action::make('Edit task')->action('/rm-projects/1/tasks/5')->method('put')->schema($fields())))->toBe(['title', 'note'])
+        ->and($names(Action::make('Other')->action('/elsewhere')->schema($fields())))->toBe(['title']);
 });
 
 it('resolves the picker route rather than letting the child wildcard swallow it', function () {

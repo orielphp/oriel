@@ -155,19 +155,12 @@ abstract class RelationManager
             return;
         }
 
-        try {
-            $route = Route::getRoutes()->match(Request::create($url, strtoupper($method)));
-        } catch (HttpException) {
+        [$manager, $write] = self::managerWrite($url, $method) ?? [null, null];
+
+        if ($manager === null) {
             return;
         }
 
-        $manager = $route->defaults['relationManager'] ?? null;
-
-        if (! is_string($manager) || ! is_subclass_of($manager, self::class)) {
-            return;
-        }
-
-        $write = $route->getActionMethod();
         $saved = match ($write) {
             'store' => $manager::relationshipForm(Operation::Create)->relationshipFieldNamesUnderOperation(),
             'update' => $manager::relationshipForm(Operation::Edit)->relationshipFieldNamesUnderOperation(),
@@ -186,6 +179,30 @@ abstract class RelationManager
             $write,
             class_basename($manager),
         ));
+    }
+
+    /** The operation a modal posting here is validated under, so it is drawn under the same one. */
+    public static function operationForWrite(string $url, string $method): ?Operation
+    {
+        return match (self::managerWrite($url, $method)[1] ?? null) {
+            'store' => Operation::Create,
+            'update' => Operation::Edit,
+            default => null,
+        };
+    }
+
+    /** @return array{class-string<self>, string}|null the manager whose route answers, and its handler */
+    private static function managerWrite(string $url, string $method): ?array
+    {
+        try {
+            $route = Route::getRoutes()->match(Request::create($url, strtoupper($method)));
+        } catch (HttpException) {
+            return null;
+        }
+
+        $manager = $route->defaults['relationManager'] ?? null;
+
+        return is_string($manager) && is_subclass_of($manager, self::class) ? [$manager, $route->getActionMethod()] : null;
     }
 
     public static function getRelationshipName(): string
