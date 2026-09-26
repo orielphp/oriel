@@ -279,7 +279,7 @@ trait CanBeValidated
             }
 
             if ($field->castsStateToNumber()) {
-                Arr::set($data, $name, self::number(Arr::get($data, $name)));
+                Arr::set($data, $name, self::number(Arr::get($data, $name), $field->castsStateToInteger()));
 
                 continue;
             }
@@ -299,13 +299,14 @@ trait CanBeValidated
     }
 
     /** A range slider's value is a list, so its members are cast one by one. */
-    private static function number(mixed $value): mixed
+    /** v5's number casts: intval() for an integer field, floatval() otherwise, numbers only. */
+    private static function number(mixed $value, bool $integer): mixed
     {
-        if (is_string($value) && is_numeric($value)) {
-            return +$value;
+        if (is_int($value) || is_float($value) || (is_string($value) && is_numeric($value))) {
+            return $integer ? (int) $value : (float) $value;
         }
 
-        return is_array($value) ? array_map(self::number(...), $value) : $value;
+        return is_array($value) ? array_map(static fn (mixed $item): mixed => self::number($item, $integer), $value) : $value;
     }
 
     private static function literalDefault(Field $field): mixed

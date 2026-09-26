@@ -685,9 +685,9 @@ it('casts a numeric string posted to a numeric field to the number it spells', f
         'score' => 'float',
         'budget.0' => 'float',
         'budget.1' => 'float',
-        'spinner' => 'int',
+        'spinner' => 'float',
         'lines.0.share' => 'float',
-        'content.0.data.value' => 'int',
+        'content.0.data.value' => 'float',
         // Not numeric fields: a numeric rule alone casts nothing, the Currency
         // amount stays the decimal string it is designed to be, and a text field
         // in a row or in another block keeps its string.
@@ -700,12 +700,14 @@ it('casts a numeric string posted to a numeric field to the number it spells', f
         ->and($response->json('key'))->toBe('float');
 });
 
-it('casts nothing that is not a numeric string, and never reaches a value the rules refused', function (): void {
+it('casts a posted number as v5 casts its state, and nothing that is not a number', function (): void {
     Route::post('/numeric-state-shapes', fn (NumericStateRequest $request): array => $request->validated());
+    Route::post('/numeric-state-types', fn (NumericStateRequest $request): array => array_map(get_debug_type(...), Arr::dot($request->validated())));
 
-    $this->postJson('/numeric-state-shapes', ['score' => 40, 'budget' => [10, 20.5], 'spinner' => null, 'lines' => [['share' => 1.5]]])
+    // v5's slider and number casts are floatval(): a whole number the renderer posts is a float too.
+    $this->postJson('/numeric-state-types', ['score' => 40, 'budget' => [10, 20.5], 'spinner' => null, 'lines' => [['share' => 1]]])
         ->assertOk()
-        ->assertExactJson(['score' => 40, 'budget' => [10, 20.5], 'spinner' => null, 'lines' => [['share' => 1.5]]]);
+        ->assertExactJson(['score' => 'float', 'budget.0' => 'float', 'budget.1' => 'float', 'spinner' => 'null', 'lines.0.share' => 'float']);
 
     $this->postJson('/numeric-state-shapes', ['score' => 'abc', 'budget' => [10, 20]])->assertStatus(422)->assertJsonValidationErrors(['score']);
 
@@ -713,7 +715,7 @@ it('casts nothing that is not a numeric string, and never reaches a value the ru
     // reaches the walk and must pass through it untouched.
     $this->postJson('/numeric-state-shapes', ['score' => 40, 'budget' => [10, 20], 'spinner' => 'abc'])
         ->assertOk()
-        ->assertExactJson(['score' => 40, 'budget' => [10, 20], 'spinner' => 'abc']);
+        ->assertJsonPath('spinner', 'abc');
 });
 
 it('derives numeric() and integer() as v5 does: the number type, its keyboard, its step and its rule', function (): void {
@@ -749,7 +751,7 @@ it('casts a numeric() or integer() input, as v5\'s number state cast does', func
 
     $this->postJson('/numeric-input', ['count' => '1e2', 'seats' => '42', 'later' => '3'])
         ->assertOk()
-        ->assertExactJson(['count' => 'float', 'seats' => 'int', 'later' => 'int']);
+        ->assertExactJson(['count' => 'float', 'seats' => 'int', 'later' => 'float']);
 
     $this->postJson('/numeric-input', ['seats' => '4.5'])->assertStatus(422)->assertJsonValidationErrors(['seats']);
 });

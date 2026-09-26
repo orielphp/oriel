@@ -160,6 +160,12 @@ trait CanBeValidated
         return false;
     }
 
+    /** Whether that number is an integer rather than a float, as v5's integer() casts it. */
+    public function castsStateToInteger(): bool
+    {
+        return false;
+    }
+
     /**
      * Visibility and dehydration are decided by the Form's walk, because a hidden container hides
      * everything beneath it.
