@@ -1,0 +1,659 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Auth\User as AuthUser;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
+use Oriel\Oriel\Imports\Exceptions\RowImportFailedException;
+use Oriel\Oriel\Imports\ImportColumn;
+use Oriel\Oriel\Imports\Importer;
+use Oriel\Oriel\Imports\Jobs\ImportCompletion;
+use Oriel\Oriel\Imports\Models\FailedImportRow;
+use Oriel\Oriel\Imports\Models\Import;
+use Oriel\Oriel\Imports\OrielImports;
+use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\ImportAction;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Uploads\Upload;
+
+// v5's import: the upload, the mapper over the file's headers, the queued chunk jobs and the failed
+// rows file. The testing queue is synchronous, so a submit runs the whole batch.
+
+class ImpUser extends AuthUser
+{
+    use Notifiable;
+
+    protected $table = 'imp_users';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+class ImpTeam extends Model
+{
+    protected $table = 'imp_teams';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+class ImpTag extends Model
+{
+    protected $table = 'imp_tags';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+class ImpMember extends Model
+{
+    use SoftDeletes;
+
+    protected $table = 'imp_members';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    /** @return BelongsTo<ImpTeam, $this> */
+    public function team(): BelongsTo
+    {
+        return $this->belongsTo(ImpTeam::class, 'team_id');
+    }
+
+    /** @return BelongsToMany<ImpTag, $this> */
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(ImpTag::class, 'imp_member_tag', 'member_id', 'tag_id');
+    }
+}
+
+class ImpMemberImporter extends Importer
+{
+    protected static ?string $model = ImpMember::class;
+
+    public static function getColumns(): array
+    {
+        return [
+            ImportColumn::make('name')->requiredMapping()->rules(['required'])->example('Ada'),
+            ImportColumn::make('email')->label('Email address')->requiredMapping()->rules(['required', 'email'])->example('ada@example.com'),
+            ImportColumn::make('score')->numeric()->rules(['nullable', 'numeric'])->examples(['10', '1e2']),
+            ImportColumn::make('active')->boolean(),
+            ImportColumn::make('team')->relationship(resolveUsing: 'name'),
+            ImportColumn::make('tags')->relationship()->multiple(','),
+            ImportColumn::make('secret')->sensitive(),
+        ];
+    }
+
+    public function resolveRecord(): ImpMember
+    {
+        return ImpMember::query()->firstOrNew(['email' => $this->data['email'] ?? null]);
+    }
+
+    public function fillRecord(): void
+    {
+        parent::fillRecord();
+
+        $this->record?->offsetUnset('secret');
+    }
+
+    public static function getCompletedNotificationBody(Import $import): string
+    {
+        return "{$import->successful_rows} members imported.";
+    }
+}
+
+class ImpNeutralizingImporter extends ImpMemberImporter
+{
+    protected static bool $shouldPreventFormulaInjection = true;
+}
+
+class ImpHookImporter extends Importer
+{
+    protected static ?string $model = ImpMember::class;
+
+    /** @var list<string> */
+    public static array $calls = [];
+
+    public static function getColumns(): array
+    {
+        return [
+            ImportColumn::make('name')->requiredMapping()->rules(['required']),
+            ImportColumn::make('email')->requiredMappingForNewRecordsOnly()->rules(['required']),
+            ImportColumn::make('score')->numeric()->ignoreBlankState(),
+        ];
+    }
+
+    public function resolveRecord(): ?ImpMember
+    {
+        return match ($this->data['name'] ?? null) {
+            'Skip' => null,
+            'Grace' => ImpMember::query()->firstWhere('name', 'Grace'),
+            default => new ImpMember,
+        };
+    }
+
+    protected function beforeValidate(): void
+    {
+        self::$calls[] = 'beforeValidate:'.($this->options['source'] ?? '');
+    }
+
+    protected function beforeCreate(): void
+    {
+        self::$calls[] = 'beforeCreate';
+
+        if (($this->data['name'] ?? null) === 'Refused') {
+            throw new RowImportFailedException('Refused by the importer.');
+        }
+    }
+
+    protected function afterUpdate(): void
+    {
+        self::$calls[] = 'afterUpdate';
+    }
+
+    public static function getCompletedNotificationBody(Import $import): string
+    {
+        return 'done';
+    }
+}
+
+class ImpMemberResource extends Resource
+{
+    protected static ?string $model = ImpMember::class;
+
+    public static function form(Form $form): Form
+    {
+        return $form;
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ListRecords::class];
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(ImpMember::query())->columns([TextColumn::make('name')])->headerActions([ImportAction::make()->importer(ImpMemberImporter::class)]);
+    }
+}
+
+function impTable(): Table
+{
+    return Table::make('members')
+        ->query(ImpMember::query())
+        ->columns([TextColumn::make('name')])
+        ->headerActions([
+            ImportAction::make()->importer(ImpMemberImporter::class)->action('/imp/import/import')->chunkSize(2),
+            ImportAction::make()->key('neutral')->importer(ImpNeutralizingImporter::class)->action('/imp/import/neutral'),
+            ImportAction::make()->key('capped')->importer(ImpMemberImporter::class)->action('/imp/import/capped')->maxRows(1),
+            ImportAction::make()->key('hooks')->importer(ImpHookImporter::class)->action('/imp/import/hooks')->options(['source' => 'csv']),
+        ]);
+}
+
+class ImpPage extends Page
+{
+    protected function content(): array
+    {
+        return [impTable()];
+    }
+}
+
+/** @return array<string, mixed>|null the first node carrying this key, depth first */
+function impFind(array $tree, string $key): ?array
+{
+    if (($tree['key'] ?? null) === $key) {
+        return $tree;
+    }
+
+    foreach ($tree as $value) {
+        if (is_array($value) && ($found = impFind($value, $key)) !== null) {
+            return $found;
+        }
+    }
+
+    return null;
+}
+
+/** @return list<string> every field name under a node */
+function impNames(array $node): array
+{
+    $names = [];
+
+    array_walk_recursive($node, function (mixed $value, string|int $key) use (&$names): void {
+        if ($key === 'name' && is_string($value)) {
+            $names[] = $value;
+        }
+    });
+
+    return $names;
+}
+
+function impUpload(mixed $test, string $csv, string $action = 'import', string $name = 'members.csv'): string
+{
+    return $test->post("/imp/import/{$action}/upload", ['file' => UploadedFile::fake()->createWithContent($name, $csv)])
+        ->assertOk()
+        ->json('value');
+}
+
+const IMP_CSV = "Name,Email address,Score,Active,Team,Tags,Secret\nAda,ada@example.com,1e2,yes,Red,\"1,2\",s1\nGrace,not-an-email,3,no,Red,,s2\nAlan,alan@example.com,\"$1,234.50\",1,Blue,2,s3\n";
+
+beforeEach(function (): void {
+    Storage::fake('local');
+    config()->set('filesystems.default', 'local');
+    config()->set('auth.providers.users.model', ImpUser::class);
+    config()->set('queue.batching.database', 'testing');
+
+    Schema::create('imp_users', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+        $table->string('password')->nullable();
+    });
+    Schema::create('imp_teams', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+    Schema::create('imp_tags', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+    Schema::create('imp_members', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+        $table->string('email');
+        $table->float('score')->nullable();
+        $table->boolean('active')->nullable();
+        $table->foreignId('team_id')->nullable();
+        $table->softDeletes();
+    });
+    Schema::create('imp_member_tag', function (Blueprint $table): void {
+        $table->foreignId('member_id');
+        $table->foreignId('tag_id');
+    });
+    Schema::create('imports', function (Blueprint $table): void {
+        $table->id();
+        $table->timestamp('completed_at')->nullable();
+        $table->string('file_name');
+        $table->string('file_path');
+        $table->string('importer');
+        $table->unsignedInteger('processed_rows')->default(0);
+        $table->unsignedInteger('total_rows');
+        $table->unsignedInteger('successful_rows')->default(0);
+        $table->foreignId('user_id');
+        $table->timestamps();
+    });
+    Schema::create('failed_import_rows', function (Blueprint $table): void {
+        $table->id();
+        $table->json('data');
+        $table->foreignId('import_id');
+        $table->text('validation_error')->nullable();
+        $table->timestamps();
+    });
+    Schema::create('job_batches', function (Blueprint $table): void {
+        $table->string('id')->primary();
+        $table->string('name');
+        $table->integer('total_jobs');
+        $table->integer('pending_jobs');
+        $table->integer('failed_jobs');
+        $table->longText('failed_job_ids');
+        $table->mediumText('options')->nullable();
+        $table->integer('cancelled_at')->nullable();
+        $table->integer('created_at');
+        $table->integer('finished_at')->nullable();
+    });
+    Schema::create('notifications', function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->string('type');
+        $table->morphs('notifiable');
+        $table->text('data');
+        $table->timestamp('read_at')->nullable();
+        $table->timestamps();
+    });
+
+    ImpTeam::create(['name' => 'Red']);
+    ImpTeam::create(['name' => 'Blue']);
+    ImpTag::create(['id' => 1, 'name' => 'a']);
+    ImpTag::create(['id' => 2, 'name' => 'b']);
+
+    $this->uploader = ImpUser::create(['name' => 'Uploader']);
+    $this->other = ImpUser::create(['name' => 'Other']);
+
+    Page::route('imp', ImpPage::class);
+    Route::post('/imp/import/{action}', fn (Request $request, string $action) => impTable()->import($action, $request));
+    Route::post('/imp/import/{action}/upload', fn (Request $request, string $action) => impTable()->receiveImportUpload($action, $request));
+    Route::get('/imp/import/{action}/example', fn (string $action) => impTable()->importExample($action));
+    OrielImports::routes();
+});
+
+it('draws v5\'s modal: the file with its upload route, the example link, and no mapper until a file names headers', function (): void {
+    $envelope = $this->get('/imp', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
+    $import = impFind($envelope, ImportAction::KEY);
+    $file = collect($import['children'])->firstWhere('props.name', 'file');
+
+    expect($import['props']['label'])->toBe('Import imp members')
+        ->and($import['props']['modal']['heading'])->toBe('Import Imp Members')
+        ->and($import['props']['modal']['submitLabel'])->toBe('Import')
+        ->and($import['props']['modal']['width'])->toBe('xl')
+        ->and($import['props']['reactive'])->toEndWith('/imp/'.Page::REACTIVE_SEGMENT)
+        ->and($file['props']['uploadUrl'])->toBe('/imp/import/import/upload')
+        ->and($file['props']['live'])->toBeTrue()
+        ->and($file['props']['maxSize'])->toBe(12288)
+        ->and(json_encode($import, JSON_UNESCAPED_SLASHES))->toContain('/imp/import/import/example')
+        ->and(impNames($import))->toBe(['file']);
+});
+
+it('draws a select per column over the uploaded file\'s headers, started on v5\'s guesses', function (): void {
+    $this->actingAs($this->uploader);
+    $token = impUpload($this, "Full name,EMAIL-ADDRESS,team\nAda,ada@example.com,Red\n");
+
+    $scope = $this->post('/imp/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => ['state' => ['file' => $token], 'updated' => 'file', 'action' => 'import']], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => '1',
+        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
+
+    $names = impNames($scope);
+    $json = (string) json_encode($scope);
+
+    expect($names)->toContain('file', 'columnMap.name', 'columnMap.email', 'columnMap.team', 'columnMap.secret')
+        ->and($scope['props']['reactiveWrites'])->toEqualCanonicalizing(['columnMap.email', 'columnMap.team'])
+        ->and($json)->toContain('"Full name"')
+        ->and($json)->toContain('EMAIL-ADDRESS');
+});
+
+it('refuses a file the endpoint cannot accept: the wrong kind, over the cap, or with repeated headers', function (): void {
+    $this->actingAs($this->uploader);
+    config()->set('oriel.imports.max_file_size', 1);
+
+    $this->postJson('/imp/import/import/upload', ['file' => UploadedFile::fake()->createWithContent('members.pdf', "a,b\n1,2\n")])->assertUnprocessable()->assertJsonValidationErrors('file');
+    $this->postJson('/imp/import/import/upload', ['file' => UploadedFile::fake()->createWithContent('members.csv', str_repeat("a,b\n", 600))])->assertUnprocessable()->assertJsonValidationErrors('file');
+
+    config()->set('oriel.imports.max_file_size', 12288);
+
+    $this->postJson('/imp/import/import/upload', ['file' => UploadedFile::fake()->createWithContent('members.csv', "Name,Name,Email\nA,B,c@d.e\n")])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.file.0', 'The file must not contain duplicate column headers: Name.');
+    $this->postJson('/imp/import/import/upload', ['file' => UploadedFile::fake()->createWithContent('members.csv', "Name,Email\nA,c@d.e\n")])->assertOk();
+});
+
+it('imports each row as the uploader, casting, validating and relating it, and records the refused ones', function (): void {
+    $this->actingAs($this->uploader);
+    $token = impUpload($this, IMP_CSV);
+
+    $this->post('/imp/import/import', ['file' => $token, 'columnMap' => ['name' => 'Name', 'email' => 'Email address', 'score' => 'Score', 'active' => 'Active', 'team' => 'Team', 'tags' => 'Tags', 'secret' => 'Secret']])
+        ->assertRedirect();
+
+    $import = Import::query()->sole();
+    $ada = ImpMember::query()->where('email', 'ada@example.com')->sole();
+    $alan = ImpMember::query()->where('email', 'alan@example.com')->sole();
+    $failed = FailedImportRow::query()->sole();
+
+    expect($import->total_rows)->toBe(3)
+        ->and($import->successful_rows)->toBe(2)
+        ->and($import->processed_rows)->toBe(3)
+        ->and($import->completed_at)->not->toBeNull()
+        ->and($import->user_id)->toBe($this->uploader->id)
+        ->and($import->file_name)->toBe('members.csv')
+        // "1e2" is the number it spells, cast as a numeric form field's state is.
+        ->and($ada->score)->toBe(100.0)
+        ->and($ada->active)->toBe(1)
+        ->and($ada->team_id)->toBe(ImpTeam::query()->where('name', 'Red')->value('id'))
+        ->and($ada->tags()->pluck('imp_tags.id')->all())->toBe([1, 2])
+        // v5's clean-up of a currency amount.
+        ->and($alan->score)->toBe(1234.5)
+        ->and($failed->validation_error)->toBe('The email address field must be a valid email address.')
+        ->and($failed->data)->not->toHaveKey('Secret')
+        ->and($failed->data['Name'])->toBe('Grace')
+        ->and(Storage::disk('local')->allFiles())->toBe([]);
+
+    $toast = Notification::flashed()[0];
+
+    expect($toast['title'])->toBe('Import completed')
+        ->and($toast['status'])->toBe('warning')
+        ->and($toast['persistent'] ?? $toast['duration'] ?? null)->not->toBeNull()
+        ->and($toast['body'])->toBe('2 members imported.')
+        ->and(json_encode($toast))->toContain('failed-rows');
+});
+
+it('leaves a non-numeric cell as written for the rules to refuse, where v5 wrote 0', function (): void {
+    $this->actingAs($this->uploader);
+    $token = impUpload($this, "Name,Email address,Score\nAda,ada@example.com,abc\n");
+
+    $this->post('/imp/import/import', ['file' => $token, 'columnMap' => ['name' => 'Name', 'email' => 'Email address', 'score' => 'Score']])->assertRedirect();
+
+    expect(ImpMember::query()->count())->toBe(0)
+        ->and(FailedImportRow::query()->sole()->validation_error)->toBe('The score field must be a number.');
+});
+
+it('refuses a mapping to a header the file does not have, and a required column left unmapped', function (): void {
+    $this->actingAs($this->uploader);
+    $token = impUpload($this, "Name,Email address\nAda,ada@example.com\n");
+
+    $this->post('/imp/import/import', ['file' => $token, 'columnMap' => ['name' => 'Name', 'email' => 'Password']])
+        ->assertSessionHasErrors(['columnMap.email' => 'The selected email address is invalid.']);
+    $this->post('/imp/import/import', ['file' => $token, 'columnMap' => ['name' => 'Name', 'email' => '']])
+        ->assertSessionHasErrors('columnMap.email');
+
+    expect(Import::query()->count())->toBe(0);
+});
+
+it('guesses every column when no mapper was drawn, and refuses a file missing a required one', function (): void {
+    $this->actingAs($this->uploader);
+
+    $this->post('/imp/import/import', ['file' => impUpload($this, "full_name,email address\nAda,ada@example.com\n")])
+        ->assertSessionHasErrors(['file' => 'The file has no column for Name.']);
+
+    $this->post('/imp/import/import', ['file' => impUpload($this, "NAME,email-address,Team\nAda,ada@example.com,Blue\n")])->assertRedirect();
+
+    expect(ImpMember::query()->sole()->only(['name', 'email']))->toBe(['name' => 'Ada', 'email' => 'ada@example.com'])
+        ->and(ImpMember::query()->sole()->team_id)->toBe(ImpTeam::query()->where('name', 'Blue')->value('id'));
+});
+
+it('refuses a token another upload field minted, a forged one, and an expired one', function (): void {
+    $this->actingAs($this->uploader);
+    Storage::disk('local')->put('elsewhere/members.csv', "Name,Email address\nAda,ada@example.com\n");
+    $foreign = Upload::receive(UploadedFile::fake()->createWithContent('members.csv', "Name,Email address\nAda,ada@example.com\n"), 'file')->value;
+
+    $this->post('/imp/import/import', ['file' => $foreign])->assertSessionHasErrors('file');
+    $this->post('/imp/import/import', ['file' => 'forged'])->assertSessionHasErrors('file');
+
+    $token = impUpload($this, "Name,Email address\nAda,ada@example.com\n");
+    $this->travel(2)->hours();
+
+    $this->post('/imp/import/import', ['file' => $token])->assertSessionHasErrors('file');
+
+    expect(Import::query()->count())->toBe(0);
+});
+
+it('answers a precognitive request by validating alone, importing nothing', function (): void {
+    $this->actingAs($this->uploader);
+    $token = impUpload($this, "Name,Email address\nAda,ada@example.com\n");
+
+    $this->post('/imp/import/import', ['file' => $token], ['Precognition' => 'true', 'Precognition-Validate-Only' => 'file'])
+        ->assertNoContent()
+        ->assertHeader('Precognition-Success', 'true');
+
+    expect(Import::query()->count())->toBe(0)
+        ->and(ImpMember::query()->count())->toBe(0);
+});
+
+it('refuses more rows than maxRows allows, as v5 does', function (): void {
+    $this->actingAs($this->uploader);
+    $token = impUpload($this, "Name,Email address\nAda,ada@example.com\nAlan,alan@example.com\n", 'capped');
+
+    $this->post('/imp/import/capped', ['file' => $token])->assertRedirect();
+
+    expect(Import::query()->count())->toBe(0)
+        ->and(Notification::flashed()[0]['title'])->toBe('Uploaded CSV file is too large');
+});
+
+it('reads a file in another encoding, delimited by semicolons, as v5 does', function (): void {
+    $this->actingAs($this->uploader);
+    $token = impUpload($this, mb_convert_encoding("Name;Email address\nCafé;cafe@example.com\n", 'Windows-1252', 'UTF-8'));
+
+    $this->post('/imp/import/import', ['file' => $token])->assertRedirect();
+
+    expect(ImpMember::query()->sole()->name)->toBe('Café');
+});
+
+it('leaves a soft-deleted record untouched: resolution runs through the model\'s own scopes', function (): void {
+    $this->actingAs($this->uploader);
+    $trashed = ImpMember::create(['name' => 'Old Ada', 'email' => 'ada@example.com']);
+    $trashed->delete();
+
+    $this->post('/imp/import/import', ['file' => impUpload($this, "Name,Email address\nAda,ada@example.com\n")])->assertRedirect();
+
+    expect(ImpMember::withTrashed()->find($trashed->id)->only(['name', 'deleted_at']))->toMatchArray(['name' => 'Old Ada'])
+        ->and(ImpMember::withTrashed()->find($trashed->id)->trashed())->toBeTrue()
+        ->and(ImpMember::query()->sole()->name)->toBe('Ada');
+});
+
+it('downloads the failed rows only for their uploader, compared as v5 compares the owner', function (): void {
+    $this->actingAs($this->uploader);
+    $this->post('/imp/import/import', ['file' => impUpload($this, "Name,Email address,Secret\nGrace,=HYPERLINK(1),s\n")])->assertRedirect();
+
+    $import = Import::query()->sole();
+    $url = URL::signedRoute(OrielImports::FAILED_ROWS_ROUTE, ['authGuard' => 'web', 'import' => $import->id], absolute: false);
+
+    // A synchronous chunk job signs in as the uploader and forgets the guards after, as v5's does.
+    $download = $this->actingAs($this->uploader)->get($url)->assertOk();
+
+    expect($download->streamedContent())->toBe("\u{FEFF}Name,\"Email address\",error\nGrace,=HYPERLINK(1),\"The email address field must be a valid email address.\"\n");
+
+    $this->actingAs($this->other)->get($url)->assertForbidden();
+
+    auth()->logout();
+    $this->get($url)->assertUnauthorized();
+});
+
+it('refuses another guard\'s user holding the uploader\'s id', function (): void {
+    config()->set('auth.guards.admin', ['driver' => 'session', 'provider' => 'admins']);
+    config()->set('auth.providers.admins', ['driver' => 'eloquent', 'model' => ImpAdmin::class]);
+    Schema::create('imp_admins', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+        $table->string('password')->nullable();
+    });
+    $admin = ImpAdmin::create(['id' => $this->uploader->id, 'name' => 'Admin']);
+
+    $this->actingAs($this->uploader);
+    $this->post('/imp/import/import', ['file' => impUpload($this, "Name,Email address\nGrace,nope\n")])->assertRedirect();
+    auth()->logout();
+
+    $import = Import::query()->sole();
+    $url = URL::signedRoute(OrielImports::FAILED_ROWS_ROUTE, ['authGuard' => 'admin', 'import' => $import->id], absolute: false);
+
+    $this->actingAs($admin, 'admin')->get($url)->assertForbidden();
+});
+
+it('neutralizes formula cells in the failed rows file when the importer asks, with the export column\'s rule', function (): void {
+    $this->actingAs($this->uploader);
+    $this->post('/imp/import/neutral', ['file' => impUpload($this, "Name,Email address\n-5,=HYPERLINK(1)\n", 'neutral')])->assertRedirect();
+
+    $import = Import::query()->sole();
+    $url = URL::signedRoute(OrielImports::FAILED_ROWS_ROUTE, ['authGuard' => 'web', 'import' => $import->id], absolute: false);
+
+    expect($this->actingAs($this->uploader)->get($url)->streamedContent())->toContain("-5,'=HYPERLINK(1)");
+});
+
+it('notifies a queued import\'s uploader through the database, the failed rows link stored as data', function (): void {
+    $import = new Import(['file_name' => 'members.csv', 'file_path' => 'x', 'importer' => ImpMemberImporter::class, 'total_rows' => 3, 'successful_rows' => 1]);
+    $import->user()->associate($this->uploader);
+    $import->save();
+
+    new ImportCompletion($import, [], [], 'web')->onConnection('database')->handle();
+
+    $data = DB::table('notifications')->sole()->data;
+
+    expect(Notification::flashed())->toBe([])
+        ->and($data)->toContain('"downloads"')
+        ->and($data)->toContain('failed-rows')
+        ->and($data)->toContain('1 members imported.');
+});
+
+it('serves v5\'s example file: the example headers over the examples', function (): void {
+    $this->actingAs($this->uploader);
+
+    expect($this->get('/imp/import/import/example')->assertOk()->streamedContent())
+        ->toBe("\u{FEFF}name,email,score,active,team,tags,secret\nAda,ada@example.com,10,,,,\n,,1e2,,,,\n");
+});
+
+class ImpAdmin extends AuthUser
+{
+    protected $table = 'imp_admins';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+it('wires a resource list\'s import to the three routes the resource registers', function (): void {
+    ImpMemberResource::routes('imp-members');
+    $this->actingAs($this->uploader);
+
+    $import = impFind($this->get('/imp-members', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'), ImportAction::KEY);
+    $file = collect($import['children'])->firstWhere('props.name', 'file');
+
+    expect($import['props']['action'])->toBe('/imp-members/import/import')
+        ->and($file['props']['uploadUrl'])->toBe('/imp-members/import/import/upload')
+        ->and(json_encode($import, JSON_UNESCAPED_SLASHES))->toContain('/imp-members/import/import/example')
+        ->and(route('imp-members.import', ['action' => 'import'], absolute: false))->toBe('/imp-members/import/import');
+
+    $token = $this->post('/imp-members/import/import/upload', ['file' => UploadedFile::fake()->createWithContent('m.csv', "Name,Email address\nAda,ada@example.com\n")])->assertOk()->json('value');
+
+    $this->post('/imp-members/import/import', ['file' => $token])->assertRedirect();
+    $this->actingAs($this->uploader)->get('/imp-members/import/import/example')->assertOk();
+
+    expect(ImpMember::query()->sole()->email)->toBe('ada@example.com');
+});
+
+it('runs the importer\'s hooks, skips a row it resolves to nothing, and fails one it refuses', function (): void {
+    ImpHookImporter::$calls = [];
+    ImpMember::create(['name' => 'Grace', 'email' => 'grace@example.com', 'score' => 7]);
+    $this->actingAs($this->uploader);
+
+    $this->post('/imp/import/hooks', ['file' => impUpload($this, "name,score\nAda,\nSkip,1\nGrace,\nRefused,2\n", 'hooks')])->assertRedirect();
+
+    $import = Import::query()->sole();
+
+    expect(FailedImportRow::query()->pluck('validation_error')->all())->toBe([
+        // email maps to nothing, which a new record may not do, and an existing one may.
+        'The email column was not mapped to a column in the file, but it is required for creating new records.',
+        'The email column was not mapped to a column in the file, but it is required for creating new records.',
+    ])
+        // A blank score is ignored, so Grace keeps hers; the skipped row counts as imported, as in v5.
+        ->and(ImpMember::query()->where('name', 'Grace')->value('score'))->toEqual(7)
+        ->and($import->successful_rows)->toBe(2)
+        ->and(ImpHookImporter::$calls)->toBe(['beforeValidate:csv', 'afterUpdate']);
+});
+
+it('fails a row with the message a hook throws', function (): void {
+    ImpHookImporter::$calls = [];
+    $this->actingAs($this->uploader);
+
+    $this->post('/imp/import/hooks', ['file' => impUpload($this, "name,email\nRefused,r@example.com\nAda,ada@example.com\n", 'hooks')])->assertRedirect();
+
+    expect(FailedImportRow::query()->sole()->validation_error)->toBe('Refused by the importer.')
+        ->and(ImpMember::query()->pluck('name')->all())->toBe(['Ada']);
+});

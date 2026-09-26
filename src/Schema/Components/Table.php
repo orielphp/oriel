@@ -20,6 +20,7 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanBeStriped;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanGroupRecords;
+use Oriel\Oriel\Schema\Components\Table\Concerns\CanImportRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanPaginateRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanReorderRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanSearchRecords;
@@ -78,6 +79,7 @@ final class Table extends Component implements DefersLoading
     use CanBeStriped;
     use CanDeferLoading;
     use CanGroupRecords;
+    use CanImportRecords;
     use CanPaginateRecords;
     use CanPoll;
     use CanReorderRecords;
@@ -228,6 +230,8 @@ final class Table extends Component implements DefersLoading
 
             $export->prepareExport($this->exportVisibleColumnKeys(), $this->exportUrlUsing === null ? null : ($this->exportUrlUsing)($key));
         }
+
+        $this->prepareImportActions();
 
         // A row modal reading its record is drawn once the row is found by key, which only a
         // query can do.

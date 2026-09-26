@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Resources\Pages;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * The resource list page. The resource's table() is served as-is, with the auto record URL applied
@@ -62,6 +64,24 @@ class ListRecords extends Page
     public function export(Request $request, string $action): SymfonyResponse
     {
         return $this->resource($request)::getTable()->export($action, $request);
+    }
+
+    /** An import action's submit. */
+    public function import(Request $request, string $action): SymfonyResponse
+    {
+        return $this->resource($request)::getTable()->import($action, $request);
+    }
+
+    /** An import action's file, before the submit names it. */
+    public function importUpload(Request $request, string $action): JsonResponse
+    {
+        return $this->resource($request)::getTable()->receiveImportUpload($action, $request);
+    }
+
+    /** An import action's example file. */
+    public function importExample(Request $request, string $action): StreamedResponse
+    {
+        return $this->resource($request)::getTable()->importExample($action);
     }
 
     /**
