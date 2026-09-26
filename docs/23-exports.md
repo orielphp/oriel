@@ -56,7 +56,7 @@ public static function table(Table $table): Table
 
 The modal lists the exporter's columns with a checkbox and a label each, and the reader picks and renames them. `columnMapping(false)` skips the list and exports the columns enabled by default, `columnMappingColumns()` lays the list out in columns, and `enableVisibleTableColumnsByDefault()` starts only the table's visible columns ticked. `maxRows()` refuses a larger export, `chunkSize()` sets how many rows each job writes, `formats()`, `fileName()` and `fileDisk()` override the exporter's, and `modifyQueryUsing()` narrows the query.
 
-`ExportAction` exports the rows the reader sees, searched, filtered and sorted, because its submit carries the page's query string. `ExportBulkAction` exports the selection.
+`ExportAction` exports the rows the reader sees, searched, filtered and sorted, because its submit carries the page's query string. `ExportBulkAction` exports the selection in the reader's sort. A grouped table exports in the sort alone, as Filament does, without the grouping.
 
 On a resource's list table the action posts to a route the resource registers, so there is nothing more to wire. In a relation manager, give it the manager's route, as its other actions have: `->action(static::getUrl($resource, 'export', $parent))`, or `getUrl($resource, 'export', $parent, ExportBulkAction::KEY)` for the bulk action. For a table on your own page, register a route that rebuilds the table and hands the request over:
 
@@ -83,7 +83,7 @@ OrielExports::routes();
 
 ## When the files are ready
 
-A queued export tells its reader with a [database notification](07-notifications.md#database-notifications) whose stored `downloads` hold a signed link per file, and a reader table shows them as links. A synchronous export flashes the same notification as a toast with a download button per file. Only the reader who made the export can download it, unless an `ExportPolicy` with a `view()` method says otherwise.
+A queued export tells its reader with a [database notification](07-notifications.md#database-notifications) whose stored `downloads` hold a signed link per file, and a reader table shows them as links. A synchronous export flashes the same notification as a toast with a download button per file. Only the reader who made the export can download it, the same model and not only the same id, unless an `ExportPolicy` with a `view()` method says otherwise.
 
 ## Differences from Filament
 

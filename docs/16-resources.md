@@ -81,6 +81,8 @@ Validation stays yours, in ordinary FormRequest classes, exactly as on a hand wi
 
 The create page renders its form with the `create` operation and the edit page with `edit` and the record it edits, so `visibleOn()`, `hiddenOn()`, `$operation` and `$record` answer the way they do in Filament. A request that composes its rules from the form ([`ComposesSchemaValidation`](05-forms/07-validation.md#composing-rules-from-the-schema)) validates against the same pair: the store and update handlers put them on the request before resolving it, so a create-only field is excluded on update and `Rule::unique(...)->ignore($record)` sees the record being saved. An operation or record your own `schema()` sets is kept. The view and edit pages hand their header actions the page's record too.
 
+A `live()` field validates on blur with a Precognition request to the form's own store or update route. The handler answers it the way Laravel's `HandlePrecognitiveRequests` middleware would, judging only the fields asked about and writing nothing, and those routes exclude that middleware, whose dispatcher would answer without validating.
+
 ## Hooks
 
 The mutation handlers wrap your data in overridable hooks on the resource, with Filament v5's names and default behavior:
