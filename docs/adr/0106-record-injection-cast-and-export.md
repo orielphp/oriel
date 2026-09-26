@@ -25,21 +25,21 @@ The checkpoint ran three rounds. Every verdict elected the recommendation.
 
 ### D1: `$record` reaches every schema closure
 
-`ReactiveContext` carries a record beside the state and the operation, and its named bag hands it to every closure as `$record`, by name or by a declared model type.
+`ReactiveContext` carries a record beside the state and the operation, and its named bag hands it to every closure as `$record`, by name or by a declared model type. A component's `evaluate()` merges that bag under the caller's own values, so every closure a component evaluates gets it, the affixes and the other closures once evaluated bare included.
 
 - **A page's form.** `Form::record()` sets it. A resource's edit page hands its form the record it edits and its header actions the page's record, through an action group too.
 - **Validation sees the same record.** The store and update handlers put the operation and the record on the request (`Form::REQUEST_CONTEXT`), and a composed FormRequest validates against what the page rendered with, so a rule that reads `$record` agrees between the render and the save. A form that sets its own record or operation keeps them.
-- **A relation container's fields** get the related record, and its condition gets the parent and `$get`.
+- **A relation container's fields** get the related record, and its condition gets the parent and `$get`. Each item of a relationship Repeater gets its own record, as v5 gives each item its model.
 - **An action's modal** gets `Action::record()`.
 - **A defect found beside it and fixed:** the resource create and edit pages handed their form no operation, so `visibleOn(Create)` hid on create and `visibleOn(Edit)` hid on edit.
 
 ### D2: a row modal that reads `$record` is fetched on open (round 1: "Fetch on open")
 
-A table serializes one modal for every row, so a record-reading modal cannot be drawn for all of them at once. A row action whose modal reads `$record` is sent without its fields and with a `record` prop. The renderer substitutes the row's key into it, opens the modal on its loading state, and the modal's first round trip names the row; the page finds the record through the table's own query, so a row the reader's search or filters exclude is not found, and answers with the modal drawn against it. Every later round trip names the row too. A `records()` table cannot find a row by key and is refused at build. The alternative, drawing first with a null record and re-evaluating on open, drew a wrong first frame and fails outright on a closure typed with a non-nullable model.
+A table serializes one modal for every row, so a record-reading modal cannot be drawn for all of them at once. A row action whose modal reads `$record` is sent without its fields and with a `record` prop. The renderer substitutes the row's key into it, opens the modal on its loading state, and the modal's first round trip names the row; the page finds the record through the table's own query, so a row the reader's search or filters exclude is not found, and answers with the modal drawn against it. Every later round trip names the row too. The modal's content and footer actions are withheld with its fields and drawn from the same answer, and its submit is not offered until they arrive. A row its action is hidden on is not answered, as v5 refuses to mount a hidden action. A `records()` table cannot find a row by key, and a modal with no form or on a table no page serves has nothing to fetch with; each is refused at build. The alternative, drawing first with a null record and re-evaluating on open, drew a wrong first frame and fails outright on a closure typed with a non-nullable model.
 
 ### D3: a numeric field casts its posted string
 
-A field says whether its state is a number (`castsStateToNumber()`): a `number` TextInput and a Slider do. `validated()` and `safe()` on a composed request convert each such field's numeric string the way PHP converts one, walking repeater and builder rows by their own item schema so a block's field decides for its block alone. The conversion belongs to the field, not to the rule, so a Currency amount stays a string under an application's own `numeric` rule, and a non-numeric string passes through untouched for the rules to refuse. TextInput gains v5's `numeric()` and `integer()`, whose exclusion had rested only on the missing cast. The renderer already posts a number for a `number` input, and a test pins the request body.
+A field says whether its state is a number (`castsStateToNumber()`): a `number` TextInput and a Slider do. `validated()` and `safe()` on a composed request cast each such field's number as v5 casts its state, `intval()` for an `integer()` input and `floatval()` for every other numeric field, a posted number as well as a numeric string, walking repeater and builder rows by their own item schema so a block's field decides for its block alone. The conversion belongs to the field, not to the rule, so a Currency amount stays a string under an application's own `numeric` rule, and a value that is not a number passes through untouched for the rules to refuse. TextInput gains v5's `numeric()` and `integer()`, whose exclusion had rested only on the missing cast. The renderer already posts a number for a `number` input, and a test pins the request body.
 
 ### D4: export as v5 builds it (round 1: "Export first", "v5's shape", "Both, required"; round 2: "eloquent-serialize, as v5", "Resource route + helper"; round 3: "Store the links as data")
 
@@ -47,10 +47,10 @@ Import and export split at the checkpoint, each about L, and export was elected 
 
 - **The classes are v5's**: `Exporter`, `ExportColumn`, `ExportAction`, `ExportBulkAction`, the `Export` model and its publishable migration, and the four jobs.
 - **The work is queued as v5 queues it**: a chain of the prepare job's batch, the XLSX job and the completion job, on the application's queue connection, so `sync` runs an export inside the request. The query reaches the prepare job through `eloquent-serialize`, as in v5, which serves a resource table, a relation manager and an application page alike. `league/csv`, `openspout` and `eloquent-serialize` are required.
-- **The rows are the reader's.** `ExportAction`'s submit carries the page's query string, so the export writes the rows as searched, filtered and sorted; `ExportBulkAction` exports the selection.
+- **The rows are the reader's.** `ExportAction`'s submit carries the page's query string, so the export writes the rows as searched, filtered and sorted; `ExportBulkAction` exports the selection, resolved through the table's own row key (a pivot key on a relation manager's pivot rows) and in the reader's sort. Neither is led by the table's grouping, which v5 does not apply to an export.
 - **The route.** A resource registers an export route for its list table and a relation manager one for its child table. An application's page calls `Table::export()` from its own route. The download route is the application's to register, `OrielExports::routes()`, behind its authentication.
 - **The completion.** A stored database notification carries no actions, so a queued export's signed download links are stored as data under a documented `downloads` key, which the reader table draws as links; a synchronous export's toast carries them as buttons.
-- **The download** is signed and belongs to the export's reader, unless an `ExportPolicy` `view()` says otherwise; a guard named in the link is honoured only when the link is signed.
+- **The download** is signed and belongs to the export's reader, compared as v5 compares it, model and table as well as key, unless an `ExportPolicy` `view()` says otherwise; a guard named in the link is honoured only when the link is signed.
 
 **Departures, each deliberate.** The modal has no select all and deselect all links: they are server closures on nested actions, and Oriel's actions post to routes. `enableVisibleTableColumnsByDefault()` reads the columns the table declares visible, because the column manager hides a column in the browser only. The action's `csvDelimiter()` is not ported, because v5's never reaches the file; the exporter's is.
 
@@ -65,9 +65,36 @@ Import and export split at the checkpoint, each about L, and export was elected 
 - **RichEditor's extension seam, dissolved as a member.** A seam with no consumer would be dead code under the no-unbuilt-affordance rule, so it rides the first consumer, merge tags (M), the one residue member with measured demand. Mentions and custom blocks are refused today; private image delivery waits on a maintainer read; the polish members are deferred.
 - **Nested resources (L), refused today.** The consumer has no child record page under a parent URL. The design questions are named in the map: how a child page names its parent (the subheading, since the header breadcrumb is refused), how deep nesting goes, and how a URL names the parent.
 
+### D6: a live field's validation never writes, and a manager's modal is drawn under its route's operation
+
+Both were found by the adversarial review, the first predating this session. A `live()` field validates on blur with a Precognition request to its form's action. The resource and relation manager store, update and attach handlers resolve their FormRequest inside the method, so without Laravel's `HandlePrecognitiveRequests` middleware the request ran the whole write and saved the record on blur, and with it the middleware's dispatcher answered success without validating. Those routes and the export routes now exclude the middleware and answer a precognitive request themselves (`Oriel\Oriel\Http\Precognition`): only the asked-for keys are validated, a failure is a 422, a pass a 204, and nothing is written.
+
+D1 made the manager's store and update validate under Create and Edit, while its modals were still drawn under no operation, so a `visibleOn(Create)` field was required by the save and never shown. A modal posting to a manager's store or update route is now drawn under that route's operation, as v5 draws a create or edit action's form; any other modal is drawn under none.
+
+## Adversarial review
+
+One reviewer probed the riders and the export with executed probes, all deleted afterwards. Fourteen findings, each confirmed by a red test before its fix and each fix mutation-checked (38 mutants over the fixes, all killed):
+
+1. **Blocker, predating the session:** a live field's Precognition request saved the record, or passed without validation under the middleware (D6).
+2. A row modal was drawn for a row its action is hidden on, leaking what its closures read.
+3. A row modal whose content or footer actions read the record failed the page render.
+4. Closures evaluated without an explicit bag, the affixes among about 120, got an empty model instead of the record, and did not withhold a row modal.
+5. A relationship Repeater's items read the form's record instead of their own.
+6. The options route handed a search closure an empty model; it now gets null, and the page's record there is recorded as residue.
+7. A manager's modal and its save disagreed on the operation (D6), a regression from D1.
+8. A bulk export on pivot rows read pivot keys as model keys and exported the wrong records.
+9. A download compared only the owner's id, so another guard's user with the same id downloaded the file.
+10. A bulk export ignored the reader's sort.
+11. A grouped table's export was led by the grouping.
+12. A record-reading row modal on a table no page serves loaded forever.
+13. A row modal's submit was live while its fields loaded.
+14. `numeric()` cast `"3"` to the integer 3 where v5 casts to 3.0.
+
+What held under probing: a key outside the table's query or a soft-deleted row resolves nothing, namespaced tables read their own parameters, grouped and pivot-keyed row modals resolve, a sibling parent's key is refused, a forged selection is dropped, formula neutralization and XLSX writing match v5, and the numeric cast is right through simple repeaters, dotted names, hidden containers and visibility-gated fields.
+
 ## Consequences
 
-- `ImportAction / ExportAction` moves `missing` to `partial`, its residue import. `Closure utility injection` stays `partial`: its `$record` member shipped, and v5 injects six more names into every schema closure (`$state`, `$rawState`, `$model`, `$context`, `$component`, `$parentRepeaterItemIndex`), which an Oriel component's own closures refuse as unresolvable, probed on a field's `helperText()`. That residue was never priced; it is S. The gap stays at 20 rows, 7 missing and 13 partial.
+- `ImportAction / ExportAction` moves `missing` to `partial`, its residue import. `Closure utility injection` stays `partial`: its `$record` member shipped, and v5 injects six more names into every schema closure (`$state`, `$rawState`, `$model`, `$context`, `$component`, `$parentRepeaterItemIndex`), which an Oriel component's own closures refuse as unresolvable, probed on a field's `helperText()`. That residue was never priced; it is S. Beside it, the async options route rebuilds the form without a record, so a search closure's `$record` is null where v5's has the page's. The gap stays at 20 rows, 7 missing and 13 partial.
 - Five premises failed at source and are corrected in the map: the CodeEditor falsifier's quantity, nested resources' "the child side's parent scoping exists" (true of relation managers alone), the closure row's single member, an older size table's S-M for ModalTableSelect, and "zero demand for the mapper", which held for import only.
 - The named export layout (M), the consumer's reusable column picker, now rides the shipped export rather than an unbuilt row.
 

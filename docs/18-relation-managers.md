@@ -46,7 +46,7 @@ class TasksRelationManager extends RelationManager
 
 `$relationship` names a method on the parent model. `table()` receives a Table that is already scoped to that relation and already carries its query string identity (see below), so you declare columns and filters and nothing else. `form()` is optional, exactly as Filament's is: a manager whose rows are never edited returns the builder untouched.
 
-Validation is owned by your own FormRequest classes, the same convention [resources](16-resources.md) use. Both are required, and registration fails immediately if either is missing rather than waiting for the first submit.
+Validation is owned by your own FormRequest classes, the same convention [resources](16-resources.md) use. Both are required, and registration fails immediately if either is missing rather than waiting for the first submit. The store route validates under the `create` operation and the update route under `edit`, and a modal posting to either is drawn under the same one, so a `visibleOn(Operation::Create)` field shows in the create modal and is required only there. A live field's Precognition request to either route, or to attach, is answered without writing, as on a resource.
 
 ## Registering the routes
 

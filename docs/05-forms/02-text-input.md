@@ -183,7 +183,7 @@ TextInput::make('seats')
     ->required()
 ```
 
-A `number` input's value reaches `validated()` as a number rather than a string, as Filament's state cast has it: the renderer posts a number already, and a request that posts `"42"` by hand gets `42`. See [Numbers arrive as numbers](07-validation.md#numbers-arrive-as-numbers).
+A `number` input's value reaches `validated()` as a number rather than a string, cast as Filament's state cast has it: an `integer()` input's to an integer and any other to a float, so a request that posts `"42"` gets `42.0` from `numeric()` and `42` from `integer()`. See [Numbers arrive as numbers](07-validation.md#numbers-arrive-as-numbers).
 
 ## Input masks
 
