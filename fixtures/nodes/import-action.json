@@ -15,12 +15,17 @@
     "slots": {
         "modal-content": [
             {
-                "type": "action",
-                "props": {
-                    "label": "Download example CSV file",
-                    "url": "/members/import/import/example",
-                    "variant": "link"
-                }
+                "type": "flex",
+                "children": [
+                    {
+                        "type": "action",
+                        "props": {
+                            "label": "Download example CSV file",
+                            "url": "/members/import/import/example",
+                            "variant": "link"
+                        }
+                    }
+                ]
             }
         ]
     },
