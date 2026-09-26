@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
@@ -569,11 +570,30 @@ it('hands each item of a relationship repeater its own record', function (): voi
     expect($helpers)->toBe(['RijBrief:'.$first->getKey(), 'RijBrief:'.$second->getKey()]);
 });
 
+final class RijOptionsRequest extends FormRequest
+{
+    use ComposesSchemaValidation;
+
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    protected function schema(): Form
+    {
+        return RijOptionsResource::form(Form::make());
+    }
+}
+
 class RijOptionsResource extends Resource
 {
     protected static ?string $model = RijProject::class;
 
     protected static ?string $slug = 'rij-options';
+
+    protected static ?string $storeRequest = RijOptionsRequest::class;
+
+    protected static ?string $updateRequest = RijOptionsRequest::class;
 
     public static function form(Form $form): Form
     {
@@ -589,14 +609,194 @@ class RijOptionsResource extends Resource
 
     public static function getPages(): array
     {
-        return ['index' => parent::getPages()['index']];
+        return [
+            'index' => parent::getPages()['index'],
+            'create' => parent::getPages()['create'],
+            'edit' => parent::getPages()['edit'],
+        ];
     }
 }
 
-it('hands the options route\'s search closure no record, never an empty model the container made', function (): void {
+it('hands the options route\'s search closure no record on a create page, never an empty model the container made', function (): void {
     RijOptionsResource::routes();
 
     $this->getJson(route('rij-options.options', ['field' => 'owner', 'search' => 'a']))
         ->assertOk()
         ->assertExactJson([['value' => 'rec', 'label' => 'none']]);
+});
+
+it('hands the options route\'s search closure the edit page\'s real record, resolved through the resource', function (): void {
+    RijOptionsResource::routes();
+    $project = RijProject::create(['name' => 'Apollo']);
+
+    $this->getJson(route('rij-options.options', ['field' => 'owner', 'record' => $project->getKey(), 'search' => 'a']))
+        ->assertOk()
+        ->assertExactJson([['value' => 'rec', 'label' => 'record']]);
+});
+
+it('404s the options route on a forged edit-page record, beside a real one that answers', function (): void {
+    RijOptionsResource::routes();
+    $project = RijProject::create(['name' => 'Apollo']);
+
+    $this->getJson(route('rij-options.options', ['field' => 'owner', 'record' => 999999, 'search' => 'a']))->assertNotFound();
+
+    $this->getJson(route('rij-options.options', ['field' => 'owner', 'record' => $project->getKey(), 'search' => 'a']))->assertOk();
+});
+
+it('builds the edit page\'s options url with the record, and the create page\'s without', function (): void {
+    RijOptionsResource::routes();
+    $project = RijProject::create(['name' => 'Apollo']);
+
+    $edit = rijEnvelope($this, RijOptionsResource::getUrl('edit', ['record' => $project]));
+    $create = rijEnvelope($this, RijOptionsResource::getUrl('create'));
+
+    expect(rijFind($edit, 'name', 'owner')['props']['optionsUrl'])->toBe('/rij-options/options/owner/'.$project->getKey())
+        ->and(rijFind($create, 'name', 'owner')['props']['optionsUrl'])->toBe('/rij-options/options/owner');
+});
+
+class RijSoftProject extends Model
+{
+    use SoftDeletes;
+
+    protected $table = 'rij_soft_projects';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+class RijSoftResource extends Resource
+{
+    protected static ?string $model = RijSoftProject::class;
+
+    protected static ?string $slug = 'rij-soft';
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            Select::make('owner')->searchable()->getSearchResultsUsing(fn (string $search, ?RijSoftProject $record): array => ['rec' => $record === null ? 'none' : 'record']),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(RijSoftProject::query())->columns([TextColumn::make('name')]);
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => parent::getPages()['index']];
+    }
+}
+
+it('404s the options route on a soft-deleted record the resource has not opted into resolving, beside a live one that answers', function (): void {
+    Schema::create('rij_soft_projects', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+        $table->softDeletes();
+    });
+
+    RijSoftResource::routes();
+    $live = RijSoftProject::create(['name' => 'Live']);
+    $trashed = RijSoftProject::create(['name' => 'Gone']);
+    $trashed->delete();
+
+    $this->getJson(route('rij-soft.options', ['field' => 'owner', 'record' => $live->getKey(), 'search' => 'a']))
+        ->assertOk()
+        ->assertExactJson([['value' => 'rec', 'label' => 'record']]);
+
+    $this->getJson(route('rij-soft.options', ['field' => 'owner', 'record' => $trashed->getKey(), 'search' => 'a']))
+        ->assertNotFound();
+
+    Schema::dropIfExists('rij_soft_projects');
+});
+
+// ---- a table row action's own async select ----
+
+class RijRowOptionsResource extends Resource
+{
+    protected static ?string $model = RijProject::class;
+
+    protected static ?string $slug = 'rij-row-options';
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('name')]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(RijProject::query())->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Rename')
+                ->key('rename')
+                ->action('/rij-row-options/rename/{key}')
+                ->hiddenForRecord(fn (RijProject $record): bool => $record->getAttribute('code') === 'secret')
+                ->schema([
+                    Select::make('owner')->searchable()->getSearchResultsUsing(fn (string $search, ?RijProject $record): array => ['rec' => $record?->getAttribute('name') ?? 'none']),
+                ]),
+        ]);
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => parent::getPages()['index']];
+    }
+}
+
+it('withholds a row action\'s own async select until its record resolves, as any other record-reading row modal', function (): void {
+    RijRowOptionsResource::routes();
+    RijProject::create(['name' => 'Apollo']);
+
+    $rename = rijFind(rijEnvelope($this, RijRowOptionsResource::getUrl('index')), 'label', 'Rename');
+
+    expect($rename['props']['record'])->toBe('{key}')
+        ->and($rename)->not->toHaveKey('children');
+});
+
+it('builds a row modal\'s options url naming the row and its action, once the page resolves the record', function (): void {
+    RijRowOptionsResource::routes();
+    $apollo = RijProject::create(['name' => 'Apollo']);
+
+    $answer = $this->post('/rij-row-options/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => ['state' => [], 'action' => 'rename', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => '1',
+        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
+
+    expect($answer['children'][0]['props']['optionsUrl'])->toBe('/rij-row-options/options/owner?action=rename&row='.$apollo->getKey());
+});
+
+it('answers a row action\'s search against the row the request names, resolved through the table\'s own query', function (): void {
+    RijRowOptionsResource::routes();
+    $apollo = RijProject::create(['name' => 'Apollo', 'team' => 'a']);
+    $other = RijProject::create(['name' => 'Voyager', 'team' => 'b']);
+
+    // The positive control: the row the table's query can reach answers with its own record.
+    $this->getJson(route('rij-row-options.options', ['field' => 'owner', 'action' => 'rename', 'row' => $apollo->getKey(), 'search' => 'a']))
+        ->assertOk()
+        ->assertExactJson([['value' => 'rec', 'label' => 'Apollo']]);
+
+    // A forged key the table's query cannot reach 404s, never answering record-blind.
+    $this->getJson(route('rij-row-options.options', ['field' => 'owner', 'action' => 'rename', 'row' => 999999, 'search' => 'a']))
+        ->assertNotFound();
+
+    // An unknown row action 404s too.
+    $this->getJson(route('rij-row-options.options', ['field' => 'owner', 'action' => 'bogus', 'row' => $apollo->getKey(), 'search' => 'a']))
+        ->assertNotFound();
+
+    expect($other->exists)->toBeTrue();
+});
+
+it('refuses a row action\'s search on a row the action is hidden for, beside one it is visible for', function (): void {
+    RijRowOptionsResource::routes();
+    $secret = RijProject::create(['name' => 'Classified', 'code' => 'secret']);
+    $open = RijProject::create(['name' => 'Gemini']);
+
+    $this->getJson(route('rij-row-options.options', ['field' => 'owner', 'action' => 'rename', 'row' => $secret->getKey(), 'search' => 'a']))
+        ->assertNotFound();
+
+    $this->getJson(route('rij-row-options.options', ['field' => 'owner', 'action' => 'rename', 'row' => $open->getKey(), 'search' => 'a']))
+        ->assertOk()
+        ->assertExactJson([['value' => 'rec', 'label' => 'Gemini']]);
 });
