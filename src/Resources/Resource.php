@@ -135,7 +135,7 @@ abstract class Resource
     public static function searchOptions(string $field, string $search, ?string $record = null, ?string $rowAction = null, ?string $row = null): ?array
     {
         if ($rowAction !== null) {
-            return self::searchRowOptions($field, $search, $rowAction, $row);
+            return static::getTable()->searchRowOptions($rowAction, $row, $field, $search);
         }
 
         $resolved = $record !== null ? static::resolveRecord($record) : null;
@@ -159,44 +159,6 @@ abstract class Resource
         $model = static::getModel();
 
         return $table->findAsyncFilter($field)?->searchResults(new $model, $search);
-    }
-
-    /**
-     * A row action's own select, its record resolved through the table's query exactly as its
-     * modal is drawn: null for an unknown action, a key the query does not return,
-     * or a row the action is hidden on, so a forged or foreign row 404s like the modal itself
-     * would refuse to open.
-     *
-     * @return list<array{value: mixed, label: mixed}>|null
-     */
-    private static function searchRowOptions(string $field, string $search, string $rowAction, ?string $row): ?array
-    {
-        if ($row === null) {
-            return null;
-        }
-
-        $table = static::getTable();
-        $action = $table->findRecordAction($rowAction);
-
-        if ($action === null) {
-            return null;
-        }
-
-        $record = $table->findRecord($row, request());
-
-        if ($record === null || ($action->hasRecordVisibility() && ! $action->isVisibleForRecord($record))) {
-            return null;
-        }
-
-        $select = $table->findRowAsyncSelect($rowAction, $field);
-
-        if ($select === null) {
-            return null;
-        }
-
-        $select->applyReactiveContext(ReactiveContext::recordOnly($record));
-
-        return $select->searchResults($search);
     }
 
     /**

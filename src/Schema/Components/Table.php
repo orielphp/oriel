@@ -57,6 +57,7 @@ use Oriel\Oriel\Schema\Filters\BaseFilter;
 use Oriel\Oriel\Schema\Filters\Indicator;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
+use Oriel\Oriel\Schema\Support\ReactiveContext;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use UnexpectedValueException;
 use WeakMap;
@@ -212,6 +213,11 @@ final class Table extends Component implements DefersLoading
             foreach ($this->actionSchemaSelects() as $select) {
                 $select->resolveUsingModel($this->query->getModel()::class);
             }
+        }
+
+        // Again at serialization, for actions added after prepareAsyncOptionUrls().
+        if ($this->asyncOptionsUrlFor !== null) {
+            $this->injectAsyncOptionUrls($this->actionSchemaSelects(), $this->asyncOptionsUrlFor);
         }
 
         // Every declared pair: a tiebreaker on an undeclared column would order by something
@@ -2004,6 +2010,58 @@ final class Table extends Component implements DefersLoading
         }
 
         return null;
+    }
+
+    /** Whether a row action carries this key, hidden or not. */
+    public function declaresRecordAction(string $key): bool
+    {
+        $walk = static function (array $actions) use (&$walk, $key): bool {
+            foreach ($actions as $action) {
+                if ($action instanceof ActionGroup && $walk($action->componentChildren())) {
+                    return true;
+                }
+
+                if ($action instanceof Action && $action->keyValue() === $key) {
+                    return true;
+                }
+            }
+
+            return false;
+        };
+
+        return $walk($this->recordActions);
+    }
+
+    /**
+     * A row action's own select searched against the row, resolved through this table's query as
+     * its modal is drawn: null for an unknown action, a key the query does not return, or a row
+     * the action is hidden on, so a forged or foreign row 404s as the modal would refuse to open.
+     *
+     * @return list<array{value: mixed, label: mixed}>|null
+     */
+    public function searchRowOptions(string $actionKey, ?string $row, string $field, string $search): ?array
+    {
+        $action = $row === null ? null : $this->findRecordAction($actionKey);
+
+        if ($action === null) {
+            return null;
+        }
+
+        $record = $this->findRecord($row, request());
+
+        if ($record === null || ($action->hasRecordVisibility() && ! $action->isVisibleForRecord($record))) {
+            return null;
+        }
+
+        $select = $this->findRowAsyncSelect($actionKey, $field);
+
+        if ($select === null) {
+            return null;
+        }
+
+        $select->applyReactiveContext(ReactiveContext::recordOnly($record));
+
+        return $select->searchResults($search);
     }
 
     /** The async select inside a named row action's own schema. Null for an unknown action or field. */
