@@ -67,7 +67,7 @@ class CreateRecord extends Page
         // A container bound to a relation is saved after the record, through the relation, and its
         // state is not the record's own, as v5's create page does it. The declaration the page
         // rendered decides.
-        $form = $resource::form(Form::make(route($resource::getSlug().'.store', absolute: false))->operation(Operation::Create));
+        $form = $resource::form(Form::make(route($resource::getSlug().'.store', absolute: false))->operation(Operation::Create))->model($resource::getModel());
 
         $record = $resource::handleRecordCreation($resource::mutateFormDataBeforeCreate($form->withoutRelationships($data)));
 

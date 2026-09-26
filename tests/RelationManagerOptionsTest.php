@@ -7,8 +7,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
+use Oriel\Oriel\Resources\RelationManagers\RelationManagerController;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
@@ -32,6 +34,17 @@ class RmoProject extends Model
 
     /** @return HasMany<RmoTask, $this> */
     public function tasks(): HasMany
+    {
+        return $this->hasMany(RmoTask::class, 'project_id');
+    }
+
+    /**
+     * The same rows under a manager whose routes exist without its routes() having run, as a
+     * cached route file presents them.
+     *
+     * @return HasMany<RmoTask, $this>
+     */
+    public function errands(): HasMany
     {
         return $this->hasMany(RmoTask::class, 'project_id');
     }
@@ -118,6 +131,16 @@ class RmoTasksRelationManager extends RelationManager
                 ->action('/rmo/audit/{key}')
                 ->hidden()
                 ->schema([$blind()]),
+            Action::make('Vault')
+                ->key('vault')
+                ->action('/rmo/vault/{key}')
+                ->hidden()
+                ->schema([Select::make('secret')->searchable()->getSearchResultsUsing(fn (string $search): array => ['s' => 'SECRET'])]),
+        ])->toolbarActions([
+            Action::make('Hidden tool')
+                ->action('/rmo/tool')
+                ->hidden()
+                ->schema([Select::make('tool_secret')->searchable()->getSearchResultsUsing(fn (string $search): array => ['s' => 'TOOL SECRET'])]),
         ]);
     }
 
@@ -166,6 +189,20 @@ class RmoChoresRelationManager extends RelationManager
     {
         return $table->columns([TextColumn::make('title')])->recordActions([
             Action::make('Rename')->key('rename')->action('/rmo/chores/{key}')->schema([RmoTasksRelationManager::owner()]),
+        ]);
+    }
+}
+
+class RmoErrandsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'errands';
+
+    protected static ?string $recordTitleAttribute = 'title';
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('title')])->toolbarActions([
+            Action::make('New errand')->action('/rmo/errands')->schema([RmoTasksRelationManager::owner()]),
         ]);
     }
 }
@@ -285,4 +322,25 @@ it('searches a row modal declared outside table() through the manager\'s form, a
         ->assertExactJson([['value' => 'rec', 'label' => 'Ours']]);
 
     $this->getJson('/rmo-projects/1/tasks/options/owner?search=a&action=edit-task&row=20')->assertNotFound();
+});
+
+it('404s a select inside a hidden row or toolbar action, with or without an action named', function (): void {
+    $this->getJson('/rmo-projects/1/tasks/options/secret?search=a')->assertNotFound();
+    $this->getJson('/rmo-projects/1/tasks/options/secret?search=a&action=nope&row=10')->assertNotFound();
+    $this->getJson('/rmo-projects/1/tasks/options/tool_secret?search=a')->assertNotFound();
+
+    // The positive control: the form's own field still answers.
+    $this->getJson('/rmo-projects/1/tasks/options/owner?search=a')->assertOk();
+});
+
+it('points the table at its options route when its routes exist without routes() having run, as a route cache presents them', function (): void {
+    Route::get('rmo-projects/{record}/errands/options/{field}', [RelationManagerController::class, 'options'])
+        ->name('rmo-projects.errands.options')
+        ->defaults('relationManager', RmoErrandsRelationManager::class)
+        ->defaults('resource', RmoProjectResource::class);
+    Route::getRoutes()->refreshNameLookups();
+
+    $fields = array_column(RmoErrandsRelationManager::getTable(RmoProject::findOrFail(1))->toNode()['props']['toolbarActions'][0]['children'], 'props');
+
+    expect(array_column($fields, 'optionsUrl', 'name'))->toBe(['owner' => '/rmo-projects/1/errands/options/owner']);
 });

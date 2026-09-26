@@ -96,6 +96,10 @@ final class ModalTableSelect extends Field
             throw new InvalidArgumentException(sprintf('The modal table select "%s" needs a non-empty relationship name, and a title attribute that is either omitted or non-empty.', $this->fieldName()));
         }
 
+        if (str_contains($this->fieldName(), '.')) {
+            throw new InvalidArgumentException(sprintf('The modal table select "%s" has a dotted name, which would store the key where its relationship never reads it. Name it for the relation\'s foreign key or for the relation itself; inside a relation container, name it as the related record\'s own field.', $this->fieldName()));
+        }
+
         if (str_contains($name, '.')) {
             throw new InvalidArgumentException(sprintf('The modal table select "%s" names the nested relationship "%s". A nested relationship has no record to fill from or save to; declare the picker inside a Section or Group with relationship() on the first hop instead.', $this->fieldName(), $name));
         }
@@ -266,16 +270,20 @@ final class ModalTableSelect extends Field
      */
     private function scoped(Builder $query): Builder
     {
-        if ($this->modifyRelationshipQueryUsing === null) {
+        $modify = $this->modifyRelationshipQueryUsing;
+
+        if ($modify === null) {
             return $query;
         }
 
-        return $this->evaluateBuilder(
-            $this->modifyRelationshipQueryUsing,
-            ['query' => $query],
-            $query,
+        // A scope rather than a direct call, so Eloquent groups what it adds apart from the key and
+        // parent constraints: an orWhere in it cannot widen them.
+        return $query->withGlobalScope(self::class, fn (Builder $scoped): Builder => $this->evaluateBuilder(
+            $modify,
+            ['query' => $scoped],
+            $scoped,
             sprintf('modifyQueryUsing() on the modal table select "%s"', $this->fieldName()),
-        );
+        ));
     }
 
     /** The column a picked record is known by: a BelongsTo's owner key, else the related key. */
@@ -345,7 +353,8 @@ final class ModalTableSelect extends Field
 
         $attach = [$relation->getForeignKeyName() => $record->getAttribute($relation->getLocalKeyName())];
 
-        // v5 writes the foreign key alone, which leaves a MorphOne pointing at the old type.
+        // With its type, or a child claimed from another model would still point there. v5 saves no
+        // MorphOne at all.
         if ($relation instanceof MorphOne) {
             $attach[$relation->getMorphType()] = $relation->getMorphClass();
         }
@@ -459,7 +468,8 @@ final class ModalTableSelect extends Field
             ->maxSelectableRecords(1)
             ->deselectAllRecordsWhenFiltered(false)
             ->deferLoading()
-            ->recordLabelUsing(fn (Model $record): ?string => $this->optionLabelFromRecord($record));
+            ->recordLabelUsing(fn (Model $record): ?string => $this->optionLabelFromRecord($record))
+            ->forModalTableSelect($this->fieldName());
     }
 
     /**

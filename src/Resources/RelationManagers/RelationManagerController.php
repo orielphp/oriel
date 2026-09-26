@@ -50,7 +50,7 @@ final class RelationManagerController
 
         // A container bound to a relation is saved after the child, through the child's relation,
         // as v5's CreateAction saves its form's.
-        $form = $manager::relationshipForm(Operation::Create);
+        $form = $manager::relationshipForm(Operation::Create)->model($manager::getRelationship($parent)->getRelated()::class);
 
         $child = $manager::handleRecordCreation($parent, $manager::mutateFormDataBeforeCreate($form->withoutRelationships($data)));
         $form->saveRelationships($child, $data);
@@ -154,7 +154,7 @@ final class RelationManagerController
 
         /** @var array<string, mixed> $validated */
         $validated = $formRequest->validated();
-        $form = $manager::relationshipForm(Operation::Edit);
+        $form = $manager::relationshipForm(Operation::Edit)->model($manager::getRelationship($parent)->getRelated()::class);
         $data = $manager::mutateFormDataBeforeSave($form->withoutRelationships($validated));
 
         // The pivot half first, as v5's EditAction splits it: a pivot column name reaching

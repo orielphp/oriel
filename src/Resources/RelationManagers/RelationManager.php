@@ -99,14 +99,6 @@ abstract class RelationManager
      */
     protected static ?string $recordTitleAttribute = null;
 
-    /**
-     * The resource each manager's routes were registered under, so its table can name its own
-     * options route.
-     *
-     * @var array<class-string<self>, class-string<resource>>
-     */
-    private static array $routedUnder = [];
-
     /** The related model's label, as `Resource::$modelLabel` is to a resource. */
     protected static ?string $recordLabel = null;
 
@@ -393,7 +385,7 @@ abstract class RelationManager
         }
 
         $table = (new static)->table($table);
-        $resource = self::$routedUnder[static::class] ?? null;
+        $resource = static::routedResource();
 
         if ($resource === null) {
             return $table;
@@ -407,6 +399,27 @@ abstract class RelationManager
             ['record' => $parent->getKey(), 'field' => $field],
             absolute: false,
         ));
+    }
+
+    /**
+     * The resource this manager's options route was registered under, read from the route
+     * collection so a cached route file answers as a fresh boot does. The first registration wins.
+     *
+     * @return class-string<resource>|null
+     */
+    protected static function routedResource(): ?string
+    {
+        foreach (Route::getRoutes()->getRoutes() as $route) {
+            if (($route->defaults['relationManager'] ?? null) !== static::class || ! str_ends_with((string) $route->getName(), '.options')) {
+                continue;
+            }
+
+            $resource = $route->defaults['resource'] ?? null;
+
+            return is_string($resource) && is_subclass_of($resource, Resource::class) ? $resource : null;
+        }
+
+        return null;
     }
 
     /**
@@ -779,8 +792,6 @@ abstract class RelationManager
         $relation = static::getSlug();
         $manager = static::class;
         $name = "{$slug}.{$relation}";
-
-        self::$routedUnder[static::class] = $resource;
 
         // Before the CRUD group, which ends with a bare `GET /{child}`: Laravel resolves an
         // ambiguous match in registration order, so a literal `GET /attachable` registered after

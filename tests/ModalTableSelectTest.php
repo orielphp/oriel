@@ -12,18 +12,23 @@ use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
+use Oriel\Oriel\Http\SchemaFormRequest;
 use Oriel\Oriel\Page;
+use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Configurations\SavedView;
+use Oriel\Oriel\Schema\Support\DeferredRegion;
 
 /**
  * v5's ModalTableSelect, single mode: a select whose record is picked from a table in its own
@@ -543,4 +548,127 @@ it('refuses a picker saving through its relation inside a relation container, be
 
     expect($contained(ModalTableSelect::make('post_id')->relationship('post', 'title')->tableConfiguration(MtsFramesTable::class))->withoutRelationships(['cover' => ['post_id' => 1]]))
         ->toBe([]);
+});
+
+// ---- the adversarial review's findings, each pinned red first ----
+
+class MtsPostRequest extends SchemaFormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    protected function schema(): Form
+    {
+        return MtsPostResource::prepareForm(MtsPostResource::form(Form::make()));
+    }
+}
+
+class MtsPostResource extends Resource
+{
+    protected static ?string $model = MtsPost::class;
+
+    protected static ?string $slug = 'mts-posts';
+
+    protected static ?string $storeRequest = MtsPostRequest::class;
+
+    protected static ?string $updateRequest = MtsPostRequest::class;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('title')->required(), mtsCategoryPicker()]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(MtsPost::query())->columns([TextColumn::make('title')]);
+    }
+}
+
+it('saves a resource\'s picker on edit and on create, whose save-side forms carry the model', function (): void {
+    MtsPostResource::routes();
+
+    $this->put('/mts-posts/1', ['title' => 'Hubble', 'category_id' => '2'])->assertRedirect();
+    expect(MtsPost::findOrFail(1)->category_id)->toBe(2);
+
+    $this->post('/mts-posts', ['title' => 'Kepler', 'category_id' => '1'])->assertRedirect();
+    expect(MtsPost::where('title', 'Kepler')->firstOrFail()->category_id)->toBe(1);
+});
+
+it('keeps an orWhere in modifyQueryUsing inside the scope, in validation and in both writes', function (): void {
+    $category = fn (): Form => mtsForm([
+        ModalTableSelect::make('category_id')->relationship('category', 'name', fn (Builder $query): Builder => $query->where('code', 'AST')->orWhere('code', 'BIO'))->tableConfiguration(MtsCategoriesTable::class),
+    ]);
+
+    expect(mtsValidates($category(), ['category_id' => 3]))->toBeFalse()
+        ->and(mtsValidates($category(), ['category_id' => 2]))->toBeTrue();
+
+    $post = MtsPost::findOrFail(1);
+    MtsCover::insert(['id' => 13, 'post_id' => 2, 'name' => 'Spare']);
+
+    mtsForm([ModalTableSelect::make('cover')->relationship('cover', 'name', fn (Builder $query): Builder => $query->where('name', 'Galaxy')->orWhere('name', 'Spare'))->tableConfiguration(MtsCoversTable::class)], $post)
+        ->saveRelationships($post, ['cover' => 11]);
+
+    // Post 2's spare is outside post 1's release and is not the pick, so it stays post 2's.
+    expect(MtsCover::findOrFail(13)->post_id)->toBe(2)
+        ->and(MtsCover::findOrFail(11)->post_id)->toBe(1);
+});
+
+it('writes no picker that is disabled, hidden or dehydrated(false), beside the one that is offered', function (): void {
+    $post = MtsPost::findOrFail(1);
+    $cover = fn (): ModalTableSelect => ModalTableSelect::make('cover')->relationship('cover', 'name')->tableConfiguration(MtsCoversTable::class);
+
+    mtsForm([$cover()->disabled()], $post)->saveRelationships($post, ['cover' => 12]);
+    mtsForm([$cover()->hidden()], $post)->saveRelationships($post, ['cover' => 12]);
+    mtsForm([Section::make('Hidden')->hidden()->schema([$cover()])], $post)->saveRelationships($post, ['cover' => 12]);
+    mtsForm([$cover()->dehydrated(false)], $post)->saveRelationships($post, ['cover' => 12]);
+
+    expect(MtsCover::findOrFail(12)->post_id)->toBe(2)
+        ->and(MtsCover::findOrFail(10)->post_id)->toBe(1);
+
+    mtsForm([$cover()], $post)->saveRelationships($post, ['cover' => 12]);
+
+    expect(MtsCover::findOrFail(12)->post_id)->toBe(1);
+});
+
+it('refuses a dotted name on a relationship picker, whose key would land where the relation never reads', function (): void {
+    expect(fn () => ModalTableSelect::make('meta.category')->relationship('category', 'name'))->toThrow(InvalidArgumentException::class, 'dotted name')
+        ->and(ModalTableSelect::make('category_id')->relationship('category', 'name'))->toBeInstanceOf(ModalTableSelect::class);
+});
+
+it('names the picker when it sits inside a deferred container, whose follow-up it cannot share', function (): void {
+    $page = new class extends Page
+    {
+        protected function content(): array
+        {
+            return [mtsForm([Section::make('Later')->key('later')->deferLoading()->schema([mtsCategoryPicker()])])];
+        }
+    };
+
+    expect(fn () => invokePage($page, tap(Request::create('/', 'GET', server: ['HTTP_X_INERTIA' => 'true']), fn (Request $request) => app()->instance('request', $request))))
+        ->toThrow(LogicException::class, 'modal table select "category_id"');
+});
+
+it('names the picker when it sits inside a deferred region', function (): void {
+    Exceptions::fake();
+
+    $page = new class extends Page
+    {
+        protected function content(): array
+        {
+            return [Region::make('picker')];
+        }
+
+        protected function regions(): array
+        {
+            return ['picker' => DeferredRegion::make(fn (): array => [mtsForm([mtsCategoryPicker()])])];
+        }
+    };
+
+    $request = Request::create('/', 'GET', server: ['HTTP_X_INERTIA' => 'true', 'HTTP_X_INERTIA_PARTIAL_DATA' => 'regions.picker', 'HTTP_X_INERTIA_PARTIAL_COMPONENT' => 'OrielPage']);
+    app()->instance('request', $request);
+
+    expect(invokePage($page, $request)['rescuedProps'])->toBe(['regions.picker']);
+    Exceptions::assertReported(fn (LogicException $e): bool => str_contains($e->getMessage(), 'modal table select "category_id" sits inside a deferred region'));
 });

@@ -819,6 +819,14 @@ it('refuses a row action\'s search on a row the action is hidden for, beside one
         ->assertExactJson([['value' => 'rec', 'label' => 'Gemini']]);
 });
 
+it('404s a hidden action\'s select on the plain options route too, beside a visible one that answers', function (): void {
+    RijRowOptionsResource::routes();
+
+    $this->getJson(route('rij-row-options.options', ['field' => 'auditor', 'search' => 'a']))->assertNotFound();
+    $this->getJson(route('rij-row-options.options', ['field' => 'recipient', 'search' => 'a']))->assertNotFound();
+    $this->getJson(route('rij-row-options.options', ['field' => 'owner', 'search' => 'a']))->assertOk();
+});
+
 it('refuses a row search for an action that is hidden, or sits in a hidden group, as its modal would refuse to open', function (): void {
     RijRowOptionsResource::routes();
     $apollo = RijProject::create(['name' => 'Apollo', 'team' => 'a']);

@@ -83,6 +83,8 @@ final class Table extends Component implements DefersLoading
 
     private ?Closure $recordLabelUsing = null;
 
+    private ?string $modalTableSelectName = null;
+
     use CanBeStriped;
     use CanDeferLoading;
     use CanGroupRecords;
@@ -1926,6 +1928,23 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
+     * Marks this table as a ModalTableSelect's, so a refusal can name the field.
+     *
+     * @internal
+     */
+    public function forModalTableSelect(string $name): static
+    {
+        $this->modalTableSelectName = $name;
+
+        return $this;
+    }
+
+    public function modalTableSelectName(): ?string
+    {
+        return $this->modalTableSelectName;
+    }
+
+    /**
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
      */
@@ -1962,7 +1981,35 @@ final class Table extends Component implements DefersLoading
      */
     private function actionSchemaSelects(): array
     {
-        return $this->selectFieldsIn([...$this->recordActions, ...$this->toolbarActions]);
+        return $this->selectFieldsIn(self::visibleActions([...$this->recordActions, ...$this->toolbarActions]));
+    }
+
+    /**
+     * The actions a reader can reach, through groups, so a hidden action's select is never served:
+     * its modal never opens.
+     *
+     * @param  list<Component>  $actions
+     * @return list<Component>
+     */
+    private static function visibleActions(array $actions): array
+    {
+        $visible = [];
+
+        foreach ($actions as $action) {
+            if (! $action->isVisible()) {
+                continue;
+            }
+
+            if ($action instanceof ActionGroup) {
+                $visible = [...$visible, ...self::visibleActions($action->componentChildren())];
+
+                continue;
+            }
+
+            $visible[] = $action;
+        }
+
+        return $visible;
     }
 
     /**
