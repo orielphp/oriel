@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
@@ -241,6 +242,58 @@ it('hands a relation container\'s fields the related record and its condition th
     $this->put(route('rij-projects.update', ['record' => $bare]), ['name' => 'Gemini', 'brief' => ['summary' => 'Orbit']])->assertRedirect();
 
     expect(RijBrief::query()->where('project_id', $bare->getKey())->value('summary'))->toBe('Orbit');
+});
+
+it('keeps a form\'s own operation and record over the ones a save handler shares', function (): void {
+    $saved = RijProject::create(['name' => 'Saved']);
+    $own = RijProject::create(['name' => 'Own']);
+    $request = Request::create('/x', 'PUT');
+    Form::shareRequestContext($request, Operation::Edit, $saved);
+
+    $kept = Form::make()->operation(Operation::Create)->record($own)->adoptRequestContext($request);
+    $taken = Form::make()->adoptRequestContext($request);
+
+    expect($kept->getOperation())->toBe(Operation::Create)
+        ->and($kept->getRecord()?->is($own))->toBeTrue()
+        ->and($taken->getOperation())->toBe(Operation::Edit)
+        ->and($taken->getRecord()?->is($saved))->toBeTrue();
+});
+
+it('judges a relation container\'s visibility at save time against the saved record', function (): void {
+    $form = fn (): Form => Form::make()->schema([
+        TextInput::make('name'),
+        Section::make('Brief')->relationship('brief')
+            ->visible(fn (?RijProject $record): bool => $record?->getAttribute('name') !== 'Sealed')
+            ->schema([TextInput::make('summary')]),
+    ]);
+
+    $sealed = RijProject::create(['name' => 'Sealed']);
+    $open = RijProject::create(['name' => 'Open']);
+
+    $form()->saveRelationships($sealed, ['name' => 'Sealed', 'brief' => ['summary' => 'x']]);
+    $form()->saveRelationships($open, ['name' => 'Open', 'brief' => ['summary' => 'y']]);
+
+    expect(RijBrief::query()->where('project_id', $sealed->getKey())->exists())->toBeFalse()
+        ->and(RijBrief::query()->where('project_id', $open->getKey())->value('summary'))->toBe('y');
+});
+
+it('still refuses a live field in a modal no page wires when the modal holds a record', function (): void {
+    $action = Action::make('Rename')->record(RijProject::make(['name' => 'x']))->action('/x')->schema([
+        TextInput::make('name')->live()->helperText(fn (?Model $record): ?string => $record?->getAttribute('name')),
+    ]);
+
+    expect(fn () => $action->toNode())->toThrow(LogicException::class, 'cannot be live()');
+});
+
+it('finds a row through the reader\'s search, as v5 resolves a table record', function (): void {
+    $apollo = RijProject::create(['name' => 'Apollo']);
+    $gemini = RijProject::create(['name' => 'Gemini']);
+    $table = Table::make('projects')->query(RijProject::query())->columns([TextColumn::make('name')->searchable()]);
+    $request = Request::create('/x', 'GET', ['search' => 'Gem']);
+
+    expect($table->findRecord((string) $gemini->getKey(), $request)?->is($gemini))->toBeTrue()
+        ->and($table->findRecord((string) $apollo->getKey(), $request))->toBeNull()
+        ->and($table->findRecord((string) $apollo->getKey(), Request::create('/x'))?->is($apollo))->toBeTrue();
 });
 
 it('resolves $record to null outside any record, never to an empty model the container made', function (): void {
