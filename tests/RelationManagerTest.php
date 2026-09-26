@@ -678,6 +678,17 @@ it('draws a manager modal under the operation its route validates with, and any 
         ->and($names(Action::make('Other')->action('/elsewhere')->schema($fields())))->toBe(['title']);
 });
 
+it('excludes Laravel\'s Precognition middleware from every manager write that answers Precognition itself', function (): void {
+    TagsRelationManager::routes(RmProjectResource::class);
+    Route::getRoutes()->refreshNameLookups();
+
+    $excluded = static fn (string $name): bool => in_array(HandlePrecognitiveRequests::class, Route::getRoutes()->getByName($name)?->excludedMiddleware() ?? [], true);
+
+    expect(array_map($excluded, ['rm-projects.tags.store', 'rm-projects.tags.update', 'rm-projects.tags.export', 'rm-projects.tags.attach']))->toBe([true, true, true, true])
+        // The positive control: a route that answers no Precognition keeps the group's middleware.
+        ->and($excluded('rm-projects.tags.destroy'))->toBeFalse();
+});
+
 it('resolves the picker route rather than letting the child wildcard swallow it', function () {
     TagsRelationManager::routes(RmProjectResource::class);
     TasksRelationManager::routes(RmProjectResource::class);
