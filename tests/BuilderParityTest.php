@@ -55,6 +55,7 @@ use Oriel\Oriel\Schema\Components\Fields\FileUpload;
 use Oriel\Oriel\Schema\Components\Fields\Hidden;
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
 use Oriel\Oriel\Schema\Components\Fields\MarkdownEditor;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Components\Fields\MorphToSelect;
 use Oriel\Oriel\Schema\Components\Fields\MorphToSelect\Type as MorphToSelectType;
 use Oriel\Oriel\Schema\Components\Fields\Phone;
@@ -137,6 +138,7 @@ use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
 use Oriel\Oriel\Schema\Support\Countries;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Tests\Fixtures\FixtureProject;
+use Oriel\Oriel\Tests\Fixtures\FixtureProjectsTable;
 use Oriel\Oriel\Tests\Fixtures\FixtureTask;
 use Phiki\Grammar\Grammar;
 
@@ -1244,6 +1246,10 @@ function fixtureBuilders(): array
             ->searchable()
             ->optionsUrl('/oriel-projects/options/owner')
             ->getOptionLabelUsing(fn (int $value): string => 'Amara Okafor'),
+        // The picker as a page first serves it, its table withheld until the modal opens, and
+        // filled with its table loaded, each row carrying the label a pick writes back.
+        'nodes/select-modal-table.json' => fn (): Component => modalTableSelectFixture(filled: false),
+        'nodes/select-modal-table-filled.json' => fn (): Component => modalTableSelectFixture(filled: true),
         // The create-option form rides the named `create-option` slot, and its chrome rides one
         // createOption object. The scoped result prop the flow returns is not a node, so no
         // fixture carries it.
@@ -3064,6 +3070,42 @@ function paginationModeTable(PaginationMode $mode, array $query = []): Table
         ->paginationPageOptions([2, 5])
         ->defaultPaginationPageOption(2)
         ->paginationMode($mode);
+}
+
+/**
+ * A picker over real projects, since its label and rows come from a query.
+ */
+function modalTableSelectFixture(bool $filled): Component
+{
+    Schema::dropIfExists('fixture_projects');
+    Schema::create('fixture_projects', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+
+    FixtureProject::insert([['id' => 1, 'name' => 'Apollo'], ['id' => 2, 'name' => 'Gemini']]);
+
+    app()->instance('request', Request::create('/tasks/1/edit', 'GET'));
+
+    $picker = ModalTableSelect::make('project_id')
+        ->label('Project')
+        ->placeholder('No project')
+        ->relationship('project', 'name')
+        ->tableConfiguration(FixtureProjectsTable::class);
+
+    if ($filled) {
+        $picker->badge()->badgeColor('success');
+    }
+
+    $form = Form::make('/tasks/1')->schema([$picker])->model(FixtureTask::class);
+
+    if ($filled) {
+        $form->fill(['project_id' => 2]);
+    } else {
+        $picker->getTable()->withhold();
+    }
+
+    return $picker;
 }
 
 /**

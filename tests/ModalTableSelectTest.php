@@ -1,0 +1,546 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasOneThrough;
+use Illuminate\Database\Eloquent\Relations\MorphOne;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Configurations\SavedView;
+
+/**
+ * v5's ModalTableSelect, single mode: a select whose record is picked from a table in its own
+ * slide-over, composed as a select node, its action and a table.
+ */
+class MtsCategory extends Model
+{
+    protected $table = 'mts_categories';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+class MtsCover extends Model
+{
+    protected $table = 'mts_covers';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    /** @return HasOne<MtsFrame, $this> */
+    public function frame(): HasOne
+    {
+        return $this->hasOne(MtsFrame::class, 'cover_id');
+    }
+
+    /** @return BelongsTo<MtsPost, $this> */
+    public function post(): BelongsTo
+    {
+        return $this->belongsTo(MtsPost::class, 'post_id');
+    }
+}
+
+class MtsFrame extends Model
+{
+    protected $table = 'mts_frames';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+class MtsBadge extends Model
+{
+    protected $table = 'mts_badges';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+class MtsPost extends Model
+{
+    protected $table = 'mts_posts';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    /** @return BelongsTo<MtsCategory, $this> */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(MtsCategory::class, 'category_id');
+    }
+
+    /** @return BelongsTo<MtsCategory, $this> */
+    public function codedCategory(): BelongsTo
+    {
+        return $this->belongsTo(MtsCategory::class, 'category_code', 'code');
+    }
+
+    /** @return HasOne<MtsCover, $this> */
+    public function cover(): HasOne
+    {
+        return $this->hasOne(MtsCover::class, 'post_id');
+    }
+
+    /** @return MorphOne<MtsBadge, $this> */
+    public function badge(): MorphOne
+    {
+        return $this->morphOne(MtsBadge::class, 'badgeable');
+    }
+
+    /** @return HasOneThrough<MtsFrame, MtsCover, $this> */
+    public function frame(): HasOneThrough
+    {
+        return $this->hasOneThrough(MtsFrame::class, MtsCover::class, 'post_id', 'cover_id');
+    }
+
+    /** @return MorphTo<Model, $this> */
+    public function subject(): MorphTo
+    {
+        return $this->morphTo();
+    }
+
+    /** @return BelongsToMany<MtsCategory, $this> */
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(MtsCategory::class, 'mts_post_tag', 'post_id', 'tag_id');
+    }
+}
+
+/** A shared table class, as a resource's own would be, carrying what a picker strips. */
+class MtsCategoriesTable
+{
+    public static function configure(Table $table): Table
+    {
+        return $table
+            ->columns([
+                TextColumn::make('name')->label($table->getArguments()['label'] ?? 'Name')->searchable(),
+                TextColumn::make('code'),
+            ])
+            ->recordUrl('/categories/{key}')
+            ->recordActions([Action::make('Edit')->url('/categories/{key}/edit')])
+            ->headerActions([Action::make('New')->url('/categories/create')])
+            ->savedViews([SavedView::make('alpha', 'Alpha')->parameters(['search' => 'a'])]);
+    }
+}
+
+class MtsCoversTable
+{
+    public static function configure(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('name')]);
+    }
+}
+
+class MtsFramesTable
+{
+    public static function configure(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('name')]);
+    }
+}
+
+class MtsBadgesTable
+{
+    public static function configure(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('name')]);
+    }
+}
+
+/** A picker without relationship(): the table's own query is what it picks from. */
+class MtsActiveCategoriesTable
+{
+    public static function configure(Table $table): Table
+    {
+        return $table->query(MtsCategory::query()->where('active', true))->columns([TextColumn::make('name')]);
+    }
+}
+
+beforeEach(function (): void {
+    Schema::create('mts_categories', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+        $table->string('code')->unique();
+        $table->boolean('active')->default(true);
+    });
+
+    Schema::create('mts_posts', function (Blueprint $table): void {
+        $table->id();
+        $table->string('title');
+        $table->foreignId('category_id')->nullable();
+        $table->string('category_code')->nullable();
+    });
+
+    Schema::create('mts_covers', function (Blueprint $table): void {
+        $table->id();
+        $table->foreignId('post_id')->nullable();
+        $table->string('name');
+    });
+
+    Schema::create('mts_frames', function (Blueprint $table): void {
+        $table->id();
+        $table->foreignId('cover_id');
+        $table->string('name');
+    });
+
+    Schema::create('mts_badges', function (Blueprint $table): void {
+        $table->id();
+        $table->nullableMorphs('badgeable');
+        $table->string('name');
+    });
+
+    MtsCategory::insert([
+        ['id' => 1, 'name' => 'Astronomy', 'code' => 'AST', 'active' => true],
+        ['id' => 2, 'name' => 'Biology', 'code' => 'BIO', 'active' => true],
+        ['id' => 3, 'name' => 'Chemistry', 'code' => 'CHE', 'active' => false],
+    ]);
+    MtsPost::insert([
+        ['id' => 1, 'title' => 'Hubble', 'category_id' => 1, 'category_code' => 'AST'],
+        ['id' => 2, 'title' => 'Darwin', 'category_id' => null, 'category_code' => null],
+    ]);
+    MtsCover::insert([
+        ['id' => 10, 'post_id' => 1, 'name' => 'Nebula'],
+        ['id' => 11, 'post_id' => null, 'name' => 'Galaxy'],
+        ['id' => 12, 'post_id' => 2, 'name' => 'Finch'],
+    ]);
+    MtsFrame::insert([['id' => 100, 'cover_id' => 10, 'name' => 'Oak']]);
+    MtsBadge::insert([
+        ['id' => 50, 'badgeable_type' => MtsPost::class, 'badgeable_id' => 1, 'name' => 'Gold'],
+        ['id' => 51, 'badgeable_type' => 'other', 'badgeable_id' => 1, 'name' => 'Silver'],
+    ]);
+});
+
+function mtsCategoryPicker(): ModalTableSelect
+{
+    return ModalTableSelect::make('category_id')
+        ->label('Category')
+        ->relationship('category', 'name')
+        ->tableConfiguration(MtsCategoriesTable::class);
+}
+
+/**
+ * @param  list<mixed>  $schema
+ */
+function mtsForm(array $schema, ?MtsPost $record = null): Form
+{
+    $form = Form::make('/mts-posts')->schema($schema);
+
+    if ($record !== null) {
+        $form->record($record);
+    }
+
+    return $form->model(MtsPost::class);
+}
+
+/** @return array<string, mixed> */
+function mtsNode(ModalTableSelect $picker, array $fill = []): array
+{
+    return mtsForm([$picker])->fill($fill)->toNode()['children'][0];
+}
+
+/**
+ * @param  array<string, mixed>  $data
+ */
+function mtsValidates(Form $form, array $data): bool
+{
+    $request = Request::create('/mts-posts', 'POST', $data);
+
+    return Validator::make($data, $form->getValidationRules($request))->passes();
+}
+
+// ---- the wire: a select, its action, the action's table ----
+
+it('serializes as a select carrying its select action, whose modal holds the table', function (): void {
+    $node = mtsNode(mtsCategoryPicker());
+    $action = $node['slots'][ModalTableSelect::SELECT_ACTION_SLOT][0];
+
+    expect($node['type'])->toBe('select')
+        ->and($action['type'])->toBe('action')
+        ->and($action['props']['label'])->toBe('Select')
+        ->and((array) $action['props']['modal'])->toMatchArray(['heading' => 'Category', 'submitLabel' => 'Select', 'slideOver' => true])
+        ->and($action['slots']['modal-content'][0]['type'])->toBe('table');
+});
+
+it('strips the shared table\'s actions, record url and saved views, and caps it at one', function (): void {
+    $table = mtsNode(mtsCategoryPicker())['slots'][ModalTableSelect::SELECT_ACTION_SLOT][0]['slots']['modal-content'][0]['props'];
+
+    expect($table)->not->toHaveKeys(['recordActions', 'headerActions', 'toolbarActions', 'savedViews'])
+        ->and($table['maxSelectableRecords'])->toBe(1)
+        ->and(array_column($table['rows'], '_url'))->toBe([])
+        ->and(array_column($table['rows'], '_label', '_key'))->toBe(['1' => 'Astronomy', '2' => 'Biology', '3' => 'Chemistry']);
+
+    // The positive control: the same class, outside a picker, draws all of them.
+    $plain = MtsCategoriesTable::configure(Table::make('plain')->query(MtsCategory::query()))->toNode()['props'];
+
+    expect($plain)->toHaveKeys(['recordActions', 'headerActions', 'savedViews'])
+        ->and(array_column($plain['rows'], '_url'))->not->toBe([])
+        ->and(array_column($plain['rows'], '_label'))->toBe([]);
+});
+
+it('labels the current value on the server, and omits the label for a value nothing resolves', function (): void {
+    expect(mtsNode(mtsCategoryPicker(), ['category_id' => 2])['props']['selectedOptions'])->toBe([['value' => 2, 'label' => 'Biology']])
+        ->and(mtsNode(mtsCategoryPicker(), ['category_id' => 999])['props'])->not->toHaveKey('selectedOptions');
+});
+
+it('labels the value and every row through getOptionLabelFromRecordUsing()', function (): void {
+    $node = mtsNode(mtsCategoryPicker()->getOptionLabelFromRecordUsing(fn (MtsCategory $record): string => "{$record->name} ({$record->code})"), ['category_id' => 1]);
+    $rows = $node['slots'][ModalTableSelect::SELECT_ACTION_SLOT][0]['slots']['modal-content'][0]['props']['rows'];
+
+    expect($node['props']['selectedOptions'])->toBe([['value' => 1, 'label' => 'Astronomy (AST)']])
+        ->and($rows[1]['_label'])->toBe('Biology (BIO)');
+});
+
+it('keys the rows by a BelongsTo\'s custom owner key, the value the foreign key holds', function (): void {
+    $picker = ModalTableSelect::make('category_code')->relationship('codedCategory', 'name')->tableConfiguration(MtsCategoriesTable::class);
+    $node = mtsNode($picker, ['category_code' => 'BIO']);
+    $rows = $node['slots'][ModalTableSelect::SELECT_ACTION_SLOT][0]['slots']['modal-content'][0]['props']['rows'];
+
+    expect(array_column($rows, '_key'))->toBe(['AST', 'BIO', 'CHE'])
+        ->and($node['props']['selectedOptions'])->toBe([['value' => 'BIO', 'label' => 'Biology']]);
+});
+
+it('hands tableArguments() to the configuration before it runs', function (): void {
+    $table = mtsNode(mtsCategoryPicker()->tableArguments(['label' => 'Field']))['slots'][ModalTableSelect::SELECT_ACTION_SLOT][0]['slots']['modal-content'][0]['props'];
+
+    expect($table['columns'][0]['label'])->toBe('Field');
+});
+
+it('lets selectAction() restyle the action and its modal', function (): void {
+    $action = mtsNode(mtsCategoryPicker()->selectAction(fn (Action $action): Action => $action->label('Choose')->modalHeading('Find a category')->modalSubmitActionLabel('Use it')->slideOver(false)))['slots'][ModalTableSelect::SELECT_ACTION_SLOT][0];
+
+    expect($action['props']['label'])->toBe('Choose')
+        ->and((array) $action['props']['modal'])->toMatchArray(['heading' => 'Find a category', 'submitLabel' => 'Use it'])
+        ->and((array) $action['props']['modal'])->not->toHaveKey('slideOver');
+});
+
+it('draws a badge only when asked, with its colour', function (): void {
+    expect(mtsNode(mtsCategoryPicker())['props'])->not->toHaveKey('badge')
+        ->and(mtsNode(mtsCategoryPicker()->badge()->badgeColor('success'))['props'])->toMatchArray(['badge' => true, 'badgeColor' => 'success']);
+});
+
+it('picks from the table\'s own query without a relationship, and labels through the record', function (): void {
+    $picker = ModalTableSelect::make('category_id')->tableConfiguration(MtsActiveCategoriesTable::class)
+        ->getOptionLabelFromRecordUsing(fn (MtsCategory $record): string => $record->name);
+    $node = mtsForm([$picker])->fill(['category_id' => 2])->toNode()['children'][0];
+
+    expect($node['props']['selectedOptions'])->toBe([['value' => 2, 'label' => 'Biology']])
+        ->and(array_column($node['slots'][ModalTableSelect::SELECT_ACTION_SLOT][0]['slots']['modal-content'][0]['props']['rows'], '_key'))->toBe(['1', '2']);
+});
+
+// ---- validation: the query is the scope ----
+
+it('refuses a forged key and one modifyQueryUsing excludes, beside keys it offers', function (): void {
+    $scoped = fn (): Form => mtsForm([
+        ModalTableSelect::make('category_id')->relationship('category', 'name', fn (Builder $query): Builder => $query->where('active', true))->tableConfiguration(MtsCategoriesTable::class),
+    ]);
+
+    expect(mtsValidates($scoped(), ['category_id' => 2]))->toBeTrue()
+        ->and(mtsValidates($scoped(), ['category_id' => 999]))->toBeFalse()
+        ->and(mtsValidates($scoped(), ['category_id' => 3]))->toBeFalse()
+        ->and(mtsValidates($scoped(), ['category_id' => null]))->toBeTrue()
+        ->and(mtsValidates($scoped(), ['category_id' => ['1']]))->toBeFalse();
+});
+
+it('scopes the table to the same query validation uses', function (): void {
+    $node = mtsNode(ModalTableSelect::make('category_id')->relationship('category', 'name', fn (Builder $query): Builder => $query->where('active', true))->tableConfiguration(MtsCategoriesTable::class));
+
+    expect(array_column($node['slots'][ModalTableSelect::SELECT_ACTION_SLOT][0]['slots']['modal-content'][0]['props']['rows'], '_key'))->toBe(['1', '2']);
+});
+
+it('refuses a key outside the table\'s own query when there is no relationship', function (): void {
+    $form = fn (): Form => mtsForm([ModalTableSelect::make('category_id')->tableConfiguration(MtsActiveCategoriesTable::class)]);
+
+    expect(mtsValidates($form(), ['category_id' => 1]))->toBeTrue()
+        ->and(mtsValidates($form(), ['category_id' => 3]))->toBeFalse();
+});
+
+// ---- the relationship lifecycle, single mode ----
+
+it('leaves a BelongsTo named for its foreign key to the record\'s attributes', function (): void {
+    $form = mtsForm([mtsCategoryPicker()]);
+
+    expect($form->withoutRelationships(['category_id' => 2]))->toBe(['category_id' => 2]);
+});
+
+it('associates a BelongsTo named otherwise after the record saves, and fills it from the relation', function (): void {
+    $picker = fn (): ModalTableSelect => ModalTableSelect::make('category')->relationship('category', 'name')->tableConfiguration(MtsCategoriesTable::class);
+    $post = MtsPost::findOrFail(1);
+
+    expect(mtsForm([$picker()], $post)->fillRelationships($post)->toNode()['children'][0]['props']['default'])->toBe(1);
+
+    $form = mtsForm([$picker()], $post);
+    expect($form->withoutRelationships(['category' => 2, 'title' => 'x']))->toBe(['title' => 'x']);
+
+    $form->saveRelationships($post, ['category' => 2]);
+    expect($post->fresh()?->category_id)->toBe(2);
+
+    mtsForm([$picker()], $post)->saveRelationships($post, ['category' => null]);
+    expect($post->fresh()?->category_id)->toBeNull();
+});
+
+it('keeps a new record\'s foreign key when something else already set it, as v5 does', function (): void {
+    $post = MtsPost::create(['title' => 'New', 'category_id' => 1]);
+
+    mtsForm([ModalTableSelect::make('category')->relationship('category', 'name')->tableConfiguration(MtsCategoriesTable::class)], $post)
+        ->saveRelationships($post, ['category' => 2]);
+
+    expect($post->fresh()?->category_id)->toBe(1);
+});
+
+it('fills a HasOne from its child, and re-parents on save: the old child released, the picked one claimed', function (): void {
+    $picker = fn (): ModalTableSelect => ModalTableSelect::make('cover')->relationship('cover', 'name')->tableConfiguration(MtsCoversTable::class);
+    $post = MtsPost::findOrFail(1);
+
+    expect(mtsForm([$picker()], $post)->fillRelationships($post)->toNode()['children'][0]['props']['default'])->toBe(10);
+
+    mtsForm([$picker()], $post)->saveRelationships($post, ['cover' => 11]);
+
+    expect(MtsCover::findOrFail(10)->post_id)->toBeNull()
+        ->and(MtsCover::findOrFail(11)->post_id)->toBe(1)
+        ->and(MtsCover::findOrFail(12)->post_id)->toBe(2);
+});
+
+it('releases a HasOne\'s child when the picker is cleared, and leaves it when the key is absent', function (): void {
+    $picker = fn (): ModalTableSelect => ModalTableSelect::make('cover')->relationship('cover', 'name')->tableConfiguration(MtsCoversTable::class);
+    $post = MtsPost::findOrFail(1);
+
+    mtsForm([$picker()], $post)->saveRelationships($post, []);
+    expect(MtsCover::findOrFail(10)->post_id)->toBe(1);
+
+    mtsForm([$picker()], $post)->saveRelationships($post, ['cover' => null]);
+    expect(MtsCover::findOrFail(10)->post_id)->toBeNull();
+});
+
+it('re-parents a MorphOne with its morph type, which v5 leaves pointing at the old one', function (): void {
+    $post = MtsPost::findOrFail(1);
+
+    mtsForm([ModalTableSelect::make('badge')->relationship('badge', 'name')->tableConfiguration(MtsBadgesTable::class)], $post)
+        ->saveRelationships($post, ['badge' => 51]);
+
+    $claimed = MtsBadge::findOrFail(51);
+
+    expect(MtsBadge::findOrFail(50)->badgeable_id)->toBeNull()
+        ->and($claimed->badgeable_id)->toBe(1)
+        ->and($claimed->badgeable_type)->toBe(MtsPost::class);
+});
+
+it('fills a HasOneThrough and never writes it, as v5\'s through relations are read-only', function (): void {
+    $picker = fn (): ModalTableSelect => ModalTableSelect::make('frame')->relationship('frame', 'name')->tableConfiguration(MtsFramesTable::class);
+    $post = MtsPost::findOrFail(1);
+
+    expect(mtsForm([$picker()], $post)->fillRelationships($post)->toNode()['children'][0]['props']['default'])->toBe(100);
+
+    mtsForm([$picker()], $post)->saveRelationships($post, ['frame' => null]);
+    expect(MtsFrame::findOrFail(100)->cover_id)->toBe(10);
+});
+
+// ---- the page: the table is withheld until its modal asks ----
+
+it('withholds the picker\'s table on the page and serves it when the renderer names it loaded', function (): void {
+    $page = new class extends Page
+    {
+        protected function content(): array
+        {
+            return [mtsForm([mtsCategoryPicker()])];
+        }
+    };
+
+    $key = 'category-id-table-select';
+    $first = invokePage($page, tap(Request::create('/', 'GET', server: ['HTTP_X_INERTIA' => 'true']), fn (Request $request) => app()->instance('request', $request)));
+    $table = function (array $page) use ($key): array {
+        $walk = function (array $node) use (&$walk, $key): ?array {
+            if (($node['type'] ?? null) === 'table' && ($node['props']['id'] ?? null) === $key) {
+                return $node;
+            }
+
+            foreach ($node as $value) {
+                $found = is_array($value) ? $walk($value) : null;
+
+                if ($found !== null) {
+                    return $found;
+                }
+            }
+
+            return null;
+        };
+
+        return $walk($page['props']['envelope']) ?? throw new RuntimeException('No picker table in the envelope.');
+    };
+
+    expect($table($first)['props']['withheld'] ?? null)->toBe('load')
+        ->and($table($first)['props'])->not->toHaveKey('rows');
+
+    $follow = Request::create('/', 'GET', server: ['HTTP_X_INERTIA' => 'true', 'HTTP_X_INERTIA_PARTIAL_DATA' => 'envelope', 'HTTP_X_INERTIA_PARTIAL_COMPONENT' => 'OrielPage', 'HTTP_X_ORIEL_LOADED' => $key]);
+    app()->instance('request', $follow);
+
+    expect(array_column($table(invokePage($page, $follow))['props']['rows'], '_key'))->toBe(['1', '2', '3']);
+});
+
+// ---- refusals ----
+
+it('refuses multiple(), which is not built yet, beside multiple(false)', function (): void {
+    expect(fn () => mtsCategoryPicker()->multiple())->toThrow(LogicException::class, 'multiple mode is not built yet')
+        ->and(mtsCategoryPicker()->multiple(false))->toBeInstanceOf(ModalTableSelect::class);
+});
+
+it('refuses tableSelect(), MorphTo, a many relation and a nested name', function (): void {
+    expect(fn () => mtsCategoryPicker()->tableSelect(fn () => null))->toThrow(LogicException::class, 'no TableSelect component')
+        ->and(fn () => mtsNode(ModalTableSelect::make('subject')->relationship('subject', 'name')->tableConfiguration(MtsCategoriesTable::class)))->toThrow(InvalidArgumentException::class, 'MorphTo')
+        ->and(fn () => mtsNode(ModalTableSelect::make('tags')->relationship('tags', 'name')->tableConfiguration(MtsCategoriesTable::class)))->toThrow(InvalidArgumentException::class, 'multiple mode is not built yet')
+        ->and(fn () => ModalTableSelect::make('x')->relationship('category.parent', 'name'))->toThrow(InvalidArgumentException::class, 'nested relationship');
+});
+
+it('refuses a picker with no table configuration, and a relationship with no model context', function (): void {
+    expect(fn () => Form::make('/x')->schema([ModalTableSelect::make('category_id')->relationship('category', 'name')])->model(MtsPost::class)->toNode())->toThrow(LogicException::class, 'needs tableConfiguration()')
+        ->and(fn () => Form::make('/x')->schema([mtsCategoryPicker()])->toNode())->toThrow(LogicException::class, 'needs model context');
+});
+
+it('refuses a select action that posts somewhere or sets chrome its slide-over does not draw', function (): void {
+    expect(fn () => mtsNode(mtsCategoryPicker()->selectAction(fn (Action $action): Action => $action->action('/elsewhere'))))->toThrow(LogicException::class, 'posts nowhere')
+        ->and(fn () => mtsNode(mtsCategoryPicker()->selectAction(fn (Action $action): Action => $action->modalClickThrough())))->toThrow(LogicException::class, 'does not draw');
+});
+
+it('refuses a picker inside a modal action schema or a repeater item, beside one on the page form', function (): void {
+    $action = Action::make('Assign')->action('/assign')->schema([mtsCategoryPicker()]);
+    $repeater = mtsForm([Repeater::make('rows')->schema([mtsCategoryPicker()])]);
+
+    expect(fn () => $action->refuseDeferredContainersInSchema())->toThrow(LogicException::class, 'modal action schema')
+        ->and(fn () => $repeater->refuseDeferredItemAndStepContainers())->toThrow(LogicException::class, 'a repeater item');
+
+    mtsForm([mtsCategoryPicker(), TextInput::make('title')])->refuseDeferredItemAndStepContainers();
+    expect(true)->toBeTrue();
+});
+
+it('refuses a picker saving through its relation inside a relation container, beside one riding its attributes', function (): void {
+    $contained = fn (ModalTableSelect $picker): Form => Form::make('/x')->schema([
+        Section::make('Cover')->relationship('cover')->schema([$picker]),
+    ])->model(MtsPost::class);
+
+    expect(fn () => $contained(ModalTableSelect::make('frame')->relationship('frame', 'name')->tableConfiguration(MtsFramesTable::class))->withoutRelationships([]))
+        ->toThrow(LogicException::class, 'relation container');
+
+    expect($contained(ModalTableSelect::make('post_id')->relationship('post', 'title')->tableConfiguration(MtsFramesTable::class))->withoutRelationships(['cover' => ['post_id' => 1]]))
+        ->toBe([]);
+});

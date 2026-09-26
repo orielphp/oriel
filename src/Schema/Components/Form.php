@@ -13,6 +13,7 @@ use LogicException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Form\Concerns\CanBeValidated;
@@ -138,6 +139,14 @@ final class Form extends Component
             $container->fillFromRelationship($container->getRelatedRecord($parent));
         }
 
+        foreach ($this->relationshipPickers() as $picker) {
+            $state = $picker->stateFromRelationship($parent);
+
+            if ($state !== null) {
+                $this->fill([$picker->getName() => $state]);
+            }
+        }
+
         return $this;
     }
 
@@ -152,6 +161,10 @@ final class Form extends Component
 
         foreach ($this->relationshipContainers() as $container) {
             $state = [...$state, ...$container->stateFromRelationship($container->getRelatedRecord($parent))];
+        }
+
+        foreach ($this->relationshipPickers() as $picker) {
+            $state[$picker->getName()] = $picker->stateFromRelationship($parent);
         }
 
         return $state;
@@ -187,6 +200,15 @@ final class Form extends Component
 
             $containers[0]->saveRelationship($parent, $state);
         }
+
+        // A picker validation excluded is absent, and keeps what the record has.
+        foreach ($this->relationshipPickers() as $picker) {
+            $name = $picker->getName();
+
+            if (array_key_exists($name, $validated)) {
+                $picker->saveRelationship($parent, $validated[$name]);
+            }
+        }
     }
 
     /**
@@ -215,7 +237,10 @@ final class Form extends Component
      */
     public function withoutRelationships(array $validated): array
     {
-        $names = array_map(static fn (CanEntangleWithSingularRelationships $container): string => (string) $container->getRelationshipName(), $this->relationshipContainers());
+        $names = [
+            ...array_map(static fn (CanEntangleWithSingularRelationships $container): string => (string) $container->getRelationshipName(), $this->relationshipContainers()),
+            ...array_map(static fn (ModalTableSelect $picker): string => $picker->getName(), $this->relationshipPickers()),
+        ];
 
         return array_diff_key($validated, array_flip($names));
     }
@@ -241,6 +266,48 @@ final class Form extends Component
     private function relationshipContainers(bool $visibleOnly = false): array
     {
         return self::relationshipContainersIn([...$this->componentChildren(), ...$this->slotComponents()], $visibleOnly);
+    }
+
+    /**
+     * The pickers whose value is written through their relation rather than the record's
+     * attributes, outside relation containers. One inside a container is refused: the container
+     * saves the related record's attributes and nothing else.
+     *
+     * @return list<ModalTableSelect>
+     */
+    private function relationshipPickers(): array
+    {
+        $found = [];
+        $walk = function (array $components, bool $contained) use (&$walk, &$found): void {
+            foreach ($components as $component) {
+                if ($component instanceof Form) {
+                    continue;
+                }
+
+                if ($component instanceof ModalTableSelect) {
+                    if (! $component->savesThroughRelationship()) {
+                        continue;
+                    }
+
+                    if ($contained) {
+                        throw new LogicException(sprintf('The modal table select "%s" sits in a relation container and saves through its own relationship("%s"), which the container cannot write. Name it for a BelongsTo foreign key, or move it out of the container.', $component->getName(), (string) $component->getRelationshipName()));
+                    }
+
+                    $found[] = $component;
+
+                    continue;
+                }
+
+                $walk(
+                    [...$component->componentChildren(), ...$component->slotComponents()],
+                    $contained || ($component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null),
+                );
+            }
+        };
+
+        $walk([...$this->componentChildren(), ...$this->slotComponents()], false);
+
+        return $found;
     }
 
     /**
@@ -358,7 +425,7 @@ final class Form extends Component
     private function resolveSelectsUsing(array $components, string $model): void
     {
         foreach ($components as $component) {
-            if ($component instanceof Select) {
+            if ($component instanceof Select || $component instanceof ModalTableSelect) {
                 $component->resolveUsingModel($model);
 
                 continue;
@@ -602,6 +669,10 @@ final class Form extends Component
                 : 'A layout inside a form may defer its content, but deferring inside a repeater item, a builder block or a wizard step is not built yet, because each needs its own addressing and its own answer for a submit sent before it arrives';
 
             foreach (array_slice($component->reactiveComponents(), 1) as $descendant) {
+                if ($descendant instanceof ModalTableSelect && $surface !== 'a wizard step') {
+                    throw new LogicException(sprintf('The modal table select "%s" sits inside %s. Its table loads on the page\'s own requests, which do not redraw a row or a modal, so it is not supported there yet.', $descendant->getName(), $surface));
+                }
+
                 if ($descendant instanceof DefersLoading && ! $descendant instanceof Table && $descendant->declaresLoadingDeferral()) {
                     throw new LogicException(sprintf(
                         'A %s inside %s calls deferLoading(). %s (ADR-0103).',

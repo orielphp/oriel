@@ -7,8 +7,10 @@ namespace Oriel\Oriel\Schema\Components;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use LogicException;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Concerns\CanDeselectRecordsAfterCompletion;
 use Oriel\Oriel\Schema\Concerns\CanOpenModal;
 use Oriel\Oriel\Schema\Concerns\CanReevaluateModal;
@@ -478,6 +480,12 @@ class Action extends Component
     {
         foreach ([...$this->componentChildren(), ...$this->slotComponents()] as $component) {
             $component->refuseDeferredContainers('a modal action schema', includeSelf: true);
+
+            foreach ($component->subtreeComponents() as $descendant) {
+                if ($descendant instanceof ModalTableSelect) {
+                    throw new LogicException(sprintf('The modal table select "%s" sits in a modal action schema. Its table loads on the page\'s own requests, which do not redraw an open modal, so it is supported on a page form only.', $descendant->getName()));
+                }
+            }
         }
     }
 

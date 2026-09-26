@@ -33,9 +33,7 @@ trait HasQuery
     /**
      * Any model: the table reads only declared column attributes.
      *
-     * @template TModel of Model
-     *
-     * @param  Builder<TModel>  $query
+     * @param  Builder<covariant Model>  $query
      */
     public function query(Builder $query): static
     {
@@ -46,6 +44,16 @@ trait HasQuery
         $this->query = $query;
 
         return $this;
+    }
+
+    /**
+     * v5's name. Null for a records() table.
+     *
+     * @return Builder<covariant Model>|null
+     */
+    public function getQuery(): ?Builder
+    {
+        return $this->query;
     }
 
     /**

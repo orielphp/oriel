@@ -25,6 +25,9 @@ return [
     'edit_option_label' => 'Edit',
     'edit_option_heading' => 'Edit',
     'edit_option_submit' => 'Save',
+    // v5's own strings for the modal table select's action and its submit.
+    'modal_table_select_label' => 'Select',
+    'modal_table_select_submit' => 'Select',
     'tag_suggestions' => 'Suggestions',
     'tag_no_suggestions' => 'No matching suggestions',
     'key_value_key' => 'Key',

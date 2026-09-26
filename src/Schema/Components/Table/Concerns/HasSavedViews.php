@@ -86,6 +86,21 @@ trait HasSavedViews
         return $this;
     }
 
+    /**
+     * Drops every saved view and both endpoints, for a ModalTableSelect's table: a picker is not
+     * where a view is applied or saved, and v5's has none.
+     *
+     * @internal
+     */
+    public function withoutSavedViews(): static
+    {
+        $this->registerSavedConfigurations([]);
+        $this->savedViewsSave = null;
+        $this->savedViewsDelete = null;
+
+        return $this;
+    }
+
     /** A table with saveViewUsing() and neither of these refuses to serialize. */
     public function savedViewsWithoutAuthorization(): static
     {
