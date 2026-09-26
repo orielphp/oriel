@@ -726,7 +726,7 @@ class RijRowOptionsResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return $table->query(RijProject::query())->columns([TextColumn::make('name')])->recordActions([
+        return $table->query(RijProject::query()->where('team', 'a'))->columns([TextColumn::make('name')])->recordActions([
             Action::make('Rename')
                 ->key('rename')
                 ->action('/rij-row-options/rename/{key}')
@@ -785,7 +785,10 @@ it('answers a row action\'s search against the row the request names, resolved t
     $this->getJson(route('rij-row-options.options', ['field' => 'owner', 'action' => 'bogus', 'row' => $apollo->getKey(), 'search' => 'a']))
         ->assertNotFound();
 
-    expect($other->exists)->toBeTrue();
+    // A row outside the table's own query (a different team) 404s, never answered through a
+    // bare model find.
+    $this->getJson(route('rij-row-options.options', ['field' => 'owner', 'action' => 'rename', 'row' => $other->getKey(), 'search' => 'a']))
+        ->assertNotFound();
 });
 
 it('refuses a row action\'s search on a row the action is hidden for, beside one it is visible for', function (): void {
