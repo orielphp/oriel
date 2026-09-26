@@ -16,6 +16,7 @@ use Oriel\Oriel\Routing\PageRoutes;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Stack;
@@ -670,6 +671,14 @@ abstract class Page
 
         if (! $node instanceof Table) {
             foreach ($node->withheldSubtree() as $descendant) {
+                if ($descendant instanceof ModalTableSelect) {
+                    throw new LogicException(sprintf(
+                        'The modal table select "%s" sits inside the deferred "%s" container. Its table already loads when its slide-over opens, and would wait for the container\'s follow-up first. Draw the picker outside the deferred container.',
+                        $descendant->getName(),
+                        $key,
+                    ));
+                }
+
                 if ($descendant instanceof Table && $descendant->isLoadingDeferred()) {
                     throw new LogicException(sprintf(
                         'The table "%s" defers its loading inside the deferred "%s" container, which already defers it: the table would wait for a second request after the first. Drop one of the two deferLoading() calls.',
@@ -680,6 +689,13 @@ abstract class Page
             }
 
             return $key;
+        }
+
+        if ($inDeferredRegion && $node->modalTableSelectName() !== null) {
+            throw new LogicException(sprintf(
+                'The modal table select "%s" sits inside a deferred region. Its table already loads when its slide-over opens, and would wait for the region first. Draw the picker in a region that is not deferred.',
+                $node->modalTableSelectName(),
+            ));
         }
 
         if ($inDeferredRegion) {

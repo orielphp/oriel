@@ -201,8 +201,9 @@ final class Form extends Component
             $containers[0]->saveRelationship($parent, $state);
         }
 
-        // A picker validation excluded is absent, and keeps what the record has.
-        foreach ($this->relationshipPickers() as $picker) {
+        // Only a picker the form offers writes, as v5 saves no disabled or hidden field; one
+        // validation excluded is absent and keeps what the record has.
+        foreach ($this->relationshipPickers(offeredOnly: true) as $picker) {
             $name = $picker->getName();
 
             if (array_key_exists($name, $validated)) {
@@ -271,21 +272,22 @@ final class Form extends Component
     /**
      * The pickers whose value is written through their relation rather than the record's
      * attributes, outside relation containers. One inside a container is refused: the container
-     * saves the related record's attributes and nothing else.
+     * saves the related record's attributes and nothing else. Offered only: visible, enabled and
+     * dehydrated, under visible containers.
      *
      * @return list<ModalTableSelect>
      */
-    private function relationshipPickers(): array
+    private function relationshipPickers(bool $offeredOnly = false): array
     {
         $found = [];
-        $walk = function (array $components, bool $contained) use (&$walk, &$found): void {
+        $walk = function (array $components, bool $contained) use (&$walk, &$found, $offeredOnly): void {
             foreach ($components as $component) {
-                if ($component instanceof Form) {
+                if ($component instanceof Form || ($offeredOnly && ! $component->isVisible())) {
                     continue;
                 }
 
                 if ($component instanceof ModalTableSelect) {
-                    if (! $component->savesThroughRelationship()) {
+                    if (! $component->savesThroughRelationship() || ($offeredOnly && ($component->isDisabled() || ! $component->isDehydrated()))) {
                         continue;
                     }
 
