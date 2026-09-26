@@ -25,6 +25,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\CanPaginateRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanReorderRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanSearchRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanSortRecords;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasArguments;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasColumnManager;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasEditableColumns;
@@ -80,6 +81,8 @@ final class Table extends Component implements DefersLoading
     /** @var (Closure(string): string)|null the resolver prepareAsyncOptionUrls() received, kept for bindRowAsyncOptionUrls() */
     private ?Closure $asyncOptionsUrlFor = null;
 
+    private ?Closure $recordLabelUsing = null;
+
     use CanBeStriped;
     use CanDeferLoading;
     use CanGroupRecords;
@@ -90,6 +93,7 @@ final class Table extends Component implements DefersLoading
     use CanSearchRecords;
     use CanSortRecords;
     use FindsSelectFields;
+    use HasArguments;
     use HasColumnManager;
     use HasColumns;
     use HasEditableColumns;
@@ -1222,7 +1226,7 @@ final class Table extends Component implements DefersLoading
 
     /**
      * `_selectable` travels only as `false`; such a row renders no checkbox, as in v5. The
-     * reserved row keys are exactly `_key`, `_url`, `_selectable`, `_class` and `_hiddenActions`.
+     * reserved row keys are exactly `_key`, `_url`, `_selectable`, `_class`, `_hiddenActions` and `_label`.
      * `_class` is author text, bound through Vue's escaping `class` binding, so it is not a markup
      * sink.
      *
@@ -1905,7 +1909,39 @@ final class Table extends Component implements DefersLoading
             $row[$key] = $column->serializeCell($this->resolveRecordState($model, $key), $model);
         }
 
-        return $this->withHiddenActions($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $model, $rowKey), $model), $model), $model);
+        return $this->withRecordLabel($this->withHiddenActions($this->withRecordClasses($this->withSelectable($this->withRecordUrl($row, $model, $rowKey), $model), $model), $model), $model);
+    }
+
+    /**
+     * The label a ModalTableSelect writes into its field on a pick, so the collapsed field reads
+     * right without a round trip. The picker sets it; no other table carries `_label`.
+     *
+     * @internal
+     */
+    public function recordLabelUsing(?Closure $callback): static
+    {
+        $this->recordLabelUsing = $callback;
+
+        return $this;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function withRecordLabel(array $row, Model $record): array
+    {
+        if ($this->recordLabelUsing === null) {
+            return $row;
+        }
+
+        $label = ($this->recordLabelUsing)($record);
+
+        if (is_string($label)) {
+            $row['_label'] = $label;
+        }
+
+        return $row;
     }
 
     /**

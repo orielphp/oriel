@@ -1,0 +1,69 @@
+{
+    "type": "select",
+    "props": {
+        "name": "project_id",
+        "label": "Project",
+        "placeholder": "No project"
+    },
+    "slots": {
+        "select-action": [
+            {
+                "type": "action",
+                "props": {
+                    "label": "Select",
+                    "modal": {
+                        "heading": "Project",
+                        "submitLabel": "Select",
+                        "slideOver": true
+                    }
+                },
+                "slots": {
+                    "modal-content": [
+                        {
+                            "type": "table",
+                            "props": {
+                                "id": "project-id-table-select",
+                                "columns": [
+                                    {
+                                        "key": "name",
+                                        "label": "Name",
+                                        "searchable": true
+                                    }
+                                ],
+                                "queryStringIdentifier": "project_id_table_select",
+                                "search": {
+                                    "enabled": true
+                                },
+                                "selectable": true,
+                                "maxSelectableRecords": 1,
+                                "keepSelectionWhenFiltered": true,
+                                "emptyStateHeading": "No records",
+                                "translations": {
+                                    "perPage": "Rows per page",
+                                    "perPageAll": "All",
+                                    "paginationPrevious": "Previous page",
+                                    "paginationNext": "Next page",
+                                    "paginationMore": "More pages",
+                                    "paginationSummary": "Showing :first to :last of :total results",
+                                    "search": "Search",
+                                    "filteredEmptyHeading": "No records match",
+                                    "filteredEmptyDescription": "No records match your search or filters. Reset them to see every record.",
+                                    "filteredEmptyReset": "Reset",
+                                    "loading": "Loading...",
+                                    "selectedCount": ":count selected",
+                                    "clearSelection": "Clear selection",
+                                    "selectRow": "Select row",
+                                    "selectPage": "Select all on this page",
+                                    "selectAllMatching": "Select all :total",
+                                    "allSelected": "All :total selected",
+                                    "selectionCapReached": "Selection limit reached, :max maximum"
+                                },
+                                "withheld": "load"
+                            }
+                        }
+                    ]
+                }
+            }
+        ]
+    }
+}
