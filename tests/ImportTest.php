@@ -5,9 +5,11 @@ declare(strict_types=1);
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User as AuthUser;
+use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\Notifiable;
@@ -26,6 +28,7 @@ use Oriel\Oriel\Imports\OrielImports;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Form;
@@ -54,6 +57,12 @@ class ImpTeam extends Model
     protected $guarded = [];
 
     public $timestamps = false;
+
+    /** @return HasMany<ImpMember, $this> */
+    public function members(): HasMany
+    {
+        return $this->hasMany(ImpMember::class, 'team_id');
+    }
 }
 
 class ImpTag extends Model
@@ -195,6 +204,85 @@ class ImpMemberResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->query(ImpMember::query())->columns([TextColumn::make('name')])->headerActions([ImportAction::make()->importer(ImpMemberImporter::class)]);
+    }
+}
+
+class ImpTeamMemberImporter extends Importer
+{
+    protected static ?string $model = ImpMember::class;
+
+    public static function getColumns(): array
+    {
+        return [ImportColumn::make('name')->requiredMapping(), ImportColumn::make('email')->requiredMapping()];
+    }
+
+    public function resolveRecord(): ImpMember
+    {
+        return new ImpMember(['team_id' => $this->options['team']]);
+    }
+
+    public static function getCompletedNotificationBody(Import $import): string
+    {
+        return 'done';
+    }
+}
+
+class ImpTeamResource extends Resource
+{
+    protected static ?string $model = ImpTeam::class;
+
+    public static function form(Form $form): Form
+    {
+        return $form;
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(ImpTeam::query())->columns([TextColumn::make('name')]);
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ListRecords::class];
+    }
+}
+
+final class ImpMemberRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return [];
+    }
+}
+
+class ImpTeamMembersRelationManager extends RelationManager
+{
+    protected static string $relationship = 'members';
+
+    protected static ?string $storeRequest = ImpMemberRequest::class;
+
+    protected static ?string $updateRequest = ImpMemberRequest::class;
+
+    public function table(Table $table): Table
+    {
+        $team = request()->route('record');
+
+        return $table->columns([TextColumn::make('name')])->headerActions([
+            ImportAction::make()
+                ->importer(ImpTeamMemberImporter::class)
+                ->action(static::getUrl(ImpTeamResource::class, 'import', ImpTeam::query()->findOrFail($team)))
+                ->options(['team' => $team]),
+        ]);
+    }
+
+    public function form(Form $form): Form
+    {
+        return $form;
     }
 }
 
@@ -687,4 +775,20 @@ it('belongs to the uploader through a MorphTo when the application asks, and sti
     } finally {
         Import::polymorphicUserRelationship(false);
     }
+});
+
+it('imports into a relation manager\'s parent through the manager\'s own routes', function (): void {
+    Route::get('/imp-teams/{record}/edit', fn (): string => '')->name('imp-teams.edit');
+    ImpTeamMembersRelationManager::routes(ImpTeamResource::class);
+    $blue = ImpTeam::query()->where('name', 'Blue')->sole();
+    $this->actingAs($this->uploader);
+
+    $base = ImpTeamMembersRelationManager::getUrl(ImpTeamResource::class, 'import', $blue);
+    $token = $this->post($base.'/upload', ['file' => UploadedFile::fake()->createWithContent('m.csv', "Name,Email\nAda,ada@example.com\n")])->assertOk()->json('value');
+
+    $this->post($base, ['file' => $token])->assertRedirect();
+    $this->actingAs($this->uploader)->get($base.'/example')->assertOk();
+
+    expect($base)->toBe("/imp-teams/{$blue->id}/members/import/import")
+        ->and(ImpMember::query()->sole()->only(['name', 'team_id']))->toBe(['name' => 'Ada', 'team_id' => $blue->id]);
 });

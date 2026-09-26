@@ -581,6 +581,9 @@ it('registers parent-scoped routes with derived names', function () {
         'rm-projects.tasks.store' => 'POST rm-projects/{record}/tasks',
         'rm-projects.tasks.bulkDestroy' => 'POST rm-projects/{record}/tasks/bulk-destroy',
         'rm-projects.tasks.export' => 'POST rm-projects/{record}/tasks/export/{exportAction}',
+        'rm-projects.tasks.import' => 'POST rm-projects/{record}/tasks/import/{importAction}',
+        'rm-projects.tasks.import-upload' => 'POST rm-projects/{record}/tasks/import/{importAction}/upload',
+        'rm-projects.tasks.import-example' => 'GET rm-projects/{record}/tasks/import/{importAction}/example',
         'rm-projects.tasks.show' => 'GET rm-projects/{record}/tasks/{child}',
         'rm-projects.tasks.update' => 'PUT rm-projects/{record}/tasks/{child}',
         'rm-projects.tasks.destroy' => 'DELETE rm-projects/{record}/tasks/{child}',
@@ -603,6 +606,9 @@ it('registers the attach family, and only it, for a pivot relationship', functio
         'rm-projects.tags.store' => 'POST rm-projects/{record}/tags',
         'rm-projects.tags.bulkDestroy' => 'POST rm-projects/{record}/tags/bulk-destroy',
         'rm-projects.tags.export' => 'POST rm-projects/{record}/tags/export/{exportAction}',
+        'rm-projects.tags.import' => 'POST rm-projects/{record}/tags/import/{importAction}',
+        'rm-projects.tags.import-upload' => 'POST rm-projects/{record}/tags/import/{importAction}/upload',
+        'rm-projects.tags.import-example' => 'GET rm-projects/{record}/tags/import/{importAction}/example',
         'rm-projects.tags.show' => 'GET rm-projects/{record}/tags/{child}',
         'rm-projects.tags.update' => 'PUT rm-projects/{record}/tags/{child}',
         'rm-projects.tags.destroy' => 'DELETE rm-projects/{record}/tags/{child}',
@@ -684,7 +690,7 @@ it('excludes Laravel\'s Precognition middleware from every manager write that an
 
     $excluded = static fn (string $name): bool => in_array(HandlePrecognitiveRequests::class, Route::getRoutes()->getByName($name)?->excludedMiddleware() ?? [], true);
 
-    expect(array_map($excluded, ['rm-projects.tags.store', 'rm-projects.tags.update', 'rm-projects.tags.export', 'rm-projects.tags.attach']))->toBe([true, true, true, true])
+    expect(array_map($excluded, ['rm-projects.tags.store', 'rm-projects.tags.update', 'rm-projects.tags.export', 'rm-projects.tags.import', 'rm-projects.tags.attach']))->toBe([true, true, true, true, true])
         // The positive control: a route that answers no Precognition keeps the group's middleware.
         ->and($excluded('rm-projects.tags.destroy'))->toBeFalse();
 });
