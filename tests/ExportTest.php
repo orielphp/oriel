@@ -405,3 +405,16 @@ it('answers a live field\'s Precognition validation without writing an export', 
 
     expect(Export::query()->count())->toBe(1);
 });
+
+it('draws the modal without the round trip where no page wires it, validating the submit the same way', function (): void {
+    $action = ExportAction::make()->exporter(XptMemberExporter::class)->action('/x');
+    $node = $action->toNode();
+    $label = xptFind($node, 'columnMap.name.label') ?? collect($node['children'][0]['children'] ?? [])->flatMap(fn (array $flex): array => $flex['children'])->firstWhere('props.name', 'columnMap.name.label');
+
+    expect(json_encode($node))->not->toContain('"live"')
+        ->and($label['props'])->not->toHaveKeys(['disabled', 'required']);
+
+    // The submit validates the same way: an emptied label on a ticked column is refused.
+    $this->actingAs($this->reader)->post('/xpt/export/export', ['columnMap' => xptColumnMap(['name' => ['label' => '']])])
+        ->assertSessionHasErrors(['columnMap.name.label']);
+});

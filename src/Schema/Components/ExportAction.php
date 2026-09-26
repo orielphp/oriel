@@ -27,6 +27,8 @@ class ExportAction extends Action
     /** @return array<string, mixed> */
     protected function resolveProps(): array
     {
+        $this->composeUnwiredExportSchema();
+
         return [...$this->withExportChrome(parent::resolveProps()), 'carriesTableState' => true];
     }
 }
