@@ -16,6 +16,7 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\Operation;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * The generic handler behind every relation manager's mutation routes, resolving its manager from
@@ -52,7 +53,7 @@ final class RelationManagerController
     }
 
     /** An export action's submit: the parent's own child table starts the export. */
-    public function export(Request $request): RedirectResponse
+    public function export(Request $request): SymfonyResponse
     {
         [$manager, $resource] = $this->context($request);
 
