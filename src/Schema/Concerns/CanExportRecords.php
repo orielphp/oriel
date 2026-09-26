@@ -241,7 +241,7 @@ trait CanExportRecords
         }
 
         if ($keys !== null) {
-            $keys = array_values(array_map(static fn (mixed $key): string => is_scalar($key) ? (string) $key : '', $query->clone()->whereKey($keys)->pluck($query->getModel()->getKeyName())->all()));
+            $keys = array_values(array_unique(array_map(static fn (mixed $key): string => is_scalar($key) ? (string) $key : '', $query->clone()->whereKey($keys)->pluck($query->getModel()->getQualifiedKeyName())->all())));
         }
 
         $totalRows = $keys !== null ? count($keys) : $query->toBase()->getCountForPagination();

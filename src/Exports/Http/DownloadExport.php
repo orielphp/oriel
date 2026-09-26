@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Exports\Http;
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Oriel\Oriel\Exports\Enums\ExportFormat;
@@ -33,7 +34,9 @@ final class DownloadExport
         if (is_object($policy) && method_exists($policy, 'view')) {
             Gate::forUser($user)->authorize('view', $model);
         } else {
-            abort_unless($user !== null && $model->user_id === $user->getAuthIdentifier(), 403);
+            // v5's is(): the owner's model and table as well as its key, so another guard's user
+            // holding the same id is not the owner.
+            abort_unless($user instanceof Model && $model->user()->is($user), 403);
         }
 
         $format = ExportFormat::tryFrom((string) $request->query('format'));

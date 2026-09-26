@@ -27,6 +27,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\ExportAction;
 use Oriel\Oriel\Schema\Components\ExportBulkAction;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Table\Group;
 
 // v5's export: the modal that picks and names the columns, the queued batch that writes the files,
 // and the signed download. The testing queue is synchronous, so a submit runs the whole batch.
@@ -439,4 +440,59 @@ it('honours the link\'s auth guard only when the link is signed', function (): v
     // The positive control: signed, the same guard is honoured.
     $this->get(URL::signedRoute(OrielExports::DOWNLOAD_ROUTE, ['authGuard' => 'staff', 'export' => $export->id, 'format' => 'csv'], absolute: false))
         ->assertOk();
+});
+
+it('exports a selection in the reader\'s sort, as v5 sorts a bulk export', function (): void {
+    $keys = array_map(strval(...), XptMember::query()->pluck('id')->all());
+
+    $this->actingAs($this->reader)->post('/xpt/export/export-selected?sort=-name', ['records' => $keys, 'columnMap' => xptColumnMap(['email' => ['isEnabled' => false], 'team' => ['name' => ['isEnabled' => false]]])])->assertRedirect();
+
+    expect(xptCsv(Export::query()->sole()))->toBe("\u{FEFF}Name\nGrace\nAlan\nAda\n");
+});
+
+it('exports a selection by the table\'s own row key, which a relation manager\'s pivot rows use', function (): void {
+    Route::post('/xpt/keyed/{action}', fn (Request $request, string $action) => xptTable()->recordKey('email', 'email')->export($action, $request));
+
+    $this->actingAs($this->reader)->post('/xpt/keyed/export-selected', ['records' => ['grace@example.com'], 'columnMap' => xptColumnMap()])->assertRedirect();
+
+    expect(xptCsv(Export::query()->sole()))->toBe("\u{FEFF}Name,\"Email address\",Team\nGrace,grace@example.com,Blue\n");
+});
+
+it('exports in the reader\'s sort alone, never led by the table\'s grouping, as v5 does', function (): void {
+    Route::post('/xpt/grouped/{action}', fn (Request $request, string $action) => xptTable()->groups([Group::make('team_id')])->defaultGroup('team_id')->export($action, $request));
+
+    // Grouped by team, the table draws Alan, Ada, then Grace.
+    $this->actingAs($this->reader)->post('/xpt/grouped/export?sort=-name', ['columnMap' => xptColumnMap(['email' => ['isEnabled' => false], 'team' => ['name' => ['isEnabled' => false]]])])->assertRedirect();
+
+    expect(xptCsv(Export::query()->sole()))->toBe("\u{FEFF}Name\nGrace\nAlan\nAda\n");
+});
+
+class XptStaff extends AuthUser
+{
+    protected $table = 'xpt_staff';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+it('refuses a download to another guard\'s user holding the owner\'s id, as v5 compares the model and not the key', function (): void {
+    Schema::create('xpt_staff', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+    config()->set('auth.guards.staff', ['driver' => 'session', 'provider' => 'staff']);
+    config()->set('auth.providers.staff', ['driver' => 'eloquent', 'model' => XptStaff::class]);
+
+    $this->actingAs($this->reader)->post('/xpt/export/export', ['columnMap' => xptColumnMap()]);
+    $export = Export::query()->sole();
+    $staff = XptStaff::create(['id' => $this->reader->id, 'name' => 'Staff']);
+
+    auth()->logout();
+    auth()->guard('staff')->setUser($staff);
+
+    $this->get(URL::signedRoute(OrielExports::DOWNLOAD_ROUTE, ['authGuard' => 'staff', 'export' => $export->id, 'format' => 'csv'], absolute: false))->assertForbidden();
+
+    // The positive control: the owner, on its own guard, downloads.
+    $this->actingAs($this->reader)->get(URL::signedRoute(OrielExports::DOWNLOAD_ROUTE, ['authGuard' => 'web', 'export' => $export->id, 'format' => 'csv'], absolute: false))->assertOk();
 });
