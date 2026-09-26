@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Model;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
@@ -147,4 +148,22 @@ it('lets a caller value win over the bag, as a hook own $state does', function (
     $form->toNode();
 
     expect($seen)->toBe('7');
+});
+
+it('gives a layout component inside a relation container that container\'s state', function (): void {
+    $form = Form::make('/p')->reactive('/p/_oriel/reactive')->schema([
+        TextInput::make('name')->live(),
+        Section::make('Team')->relationship('team')->schema([
+            TextInput::make('name')->live(),
+            Text::make()->content(fn (array $state): string => 'team is '.($state['name'] ?? '?')),
+        ]),
+    ])->state(FormState::make(['name' => 'Ada', 'team.name' => 'Platform'], 'team.name'));
+
+    expect(json_encode($form->toNode(), JSON_THROW_ON_ERROR))->toContain('team is Platform');
+});
+
+it('gives an action\'s closures its record\'s class as $model', function (): void {
+    $action = Action::make('Archive')->url('/archive')->record(new CuProject)->label(fn (?string $model): string => $model ?? 'none');
+
+    expect($action->toNode()['props']['label'])->toBe(CuProject::class);
 });
