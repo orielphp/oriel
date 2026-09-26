@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\Scope;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -719,7 +720,7 @@ abstract class RelationManager
         Route::prefix(($prefix ?? $slug)."/{record}/{$relation}")
             ->group(static function () use ($name, $manager, $resource): void {
                 Route::post('/', [RelationManagerController::class, 'store'])
-                    ->name("{$name}.store")->defaults('relationManager', $manager)->defaults('resource', $resource);
+                    ->name("{$name}.store")->defaults('relationManager', $manager)->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
 
                 // Before {child}, so the literal segment is not swallowed by a child keyed
                 // "bulk-destroy".
@@ -727,7 +728,7 @@ abstract class RelationManager
                     ->name("{$name}.bulkDestroy")->defaults('relationManager', $manager)->defaults('resource', $resource);
 
                 Route::post('/export/{exportAction}', [RelationManagerController::class, 'export'])
-                    ->name("{$name}.export")->defaults('relationManager', $manager)->defaults('resource', $resource);
+                    ->name("{$name}.export")->defaults('relationManager', $manager)->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
 
                 // The prefill target: an edit modal whose prefill() reuses its action url
                 // content-negotiates it to JSON, so the PUT path needs a GET twin. It resolves the
@@ -737,7 +738,7 @@ abstract class RelationManager
                     ->name("{$name}.show")->defaults('relationManager', $manager)->defaults('resource', $resource);
 
                 Route::put('/{child}', [RelationManagerController::class, 'update'])
-                    ->name("{$name}.update")->defaults('relationManager', $manager)->defaults('resource', $resource);
+                    ->name("{$name}.update")->defaults('relationManager', $manager)->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
 
                 Route::delete('/{child}', [RelationManagerController::class, 'destroy'])
                     ->name("{$name}.destroy")->defaults('relationManager', $manager)->defaults('resource', $resource);
@@ -773,7 +774,7 @@ abstract class RelationManager
                     ->defaults('resource', $resource);
 
                 if ($isPivot) {
-                    $bind(Route::post('/attach', [RelationManagerController::class, 'attach']), 'attach');
+                    $bind(Route::post('/attach', [RelationManagerController::class, 'attach']), 'attach')->withoutMiddleware(HandlePrecognitiveRequests::class);
                     $bind(Route::post('/bulk-detach', [RelationManagerController::class, 'bulkDetach']), 'bulkDetach');
                     $bind(Route::get('/attachable', [RelationManagerController::class, 'pickable']), 'attachable');
                     $bind(Route::delete('/{child}/detach', [RelationManagerController::class, 'detach']), 'detach');
