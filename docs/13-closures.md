@@ -18,8 +18,8 @@ A closure's parameters are filled in this order: first by an exact match on the 
 
 | Prop | Class(es) | Available by name |
 | --- | --- | --- |
-| every closure a field takes, `label()`, `placeholder()`, `helperText()`, `prefix()`, `suffix()`, `disabled()`, `default()`, `visible()`, `hidden()`, `required()` and `rules()` among them | every field in a form | `get`, `set`, `operation`, `record` |
-| `options()` | `Select` | `get`, `set`, `operation`, `record` |
+| every closure a field takes, `label()`, `placeholder()`, `helperText()`, `prefix()`, `suffix()`, `disabled()`, `default()`, `visible()`, `hidden()`, `required()` and `rules()` among them | every field in a form | `get`, `set`, `operation`, `context`, `record`, `model`, `state`, `rawState`, `component`, `parentRepeaterItemIndex` |
+| `options()` | `Select` | the same as every field |
 | `submitLabel()` | `Form` | none |
 | `label()`, `url()`, `action()` | `Action` | `record` |
 | `label()` | `ActionGroup` | none |
@@ -49,6 +49,12 @@ TextInput::make('email')
 With no record, `$record` is `null`, never an empty model the container made, so type it nullable where a form serves both create and edit. A typed parameter under another name works too, as `fn (User $user)` does for a table row. Each item of a repeater bound with `relationship()` gets its own related record. The options route that answers a searchable select's search rebuilds the form without a record, so a search closure's `$record` is `null` there.
 
 A table row's action is serialized once for the whole table, so its modal has no record while the page renders. When anything in the modal reads `$record`, its fields, its content or its footer actions, the modal is sent empty, and opening it asks the page for all of it, drawn against that row's record, which is found through the table's own query with the reader's search and filters. A row the action is hidden on is not answered, as Filament refuses to open it. The request travels with the modal's form, so the action needs a `schema()` and a `key()`, the table needs a `query()` (a `records()` table has no way to find a row by key), and the table must be served by a Page; each missing piece is refused when the table serializes.
+
+## The other utilities
+
+Every schema component's closures get the rest of Filament's set too. `$context` is `$operation` under Filament's other name. `$model` is the record's class, or the form's model class when it has no record, and `null` with neither. `$component` is the component itself, and a parameter typed with its class receives it under any name. `$parentRepeaterItemIndex` is the position of the repeater row the component sits in, and `0` outside a repeater.
+
+`$state` is a field's value and `$rawState` the value as the form holds it: on a re-evaluation the posted value, with a numeric field's `$state` cast to the number validation casts it to, and otherwise the value the field renders with, its fill or its default. A layout component gets the state of the container it sits in, an entry its own value. A closure asking for `$state` outside a form that knows its state, such as a text in a plain page, is refused by name.
 
 ## Hiding a component conditionally
 

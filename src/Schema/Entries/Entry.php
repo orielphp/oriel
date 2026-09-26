@@ -136,6 +136,18 @@ abstract class Entry extends Component
         return 'entry';
     }
 
+    /** @return array<string, mixed> */
+    protected function closureState(): array
+    {
+        if (! $this->hasRecord) {
+            return [];
+        }
+
+        $state = $this->resolveState();
+
+        return ['state' => $state, 'rawState' => $state];
+    }
+
     /**
      * The raw value off the record, before formatting or decoration. A missing record is a loud
      * failure naming the entry: resolving null would render a page of blanks that reads as a data

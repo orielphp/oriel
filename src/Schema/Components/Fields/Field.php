@@ -12,6 +12,7 @@ use Oriel\Oriel\Schema\Concerns\HasExtraContent;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\FormState;
+use Oriel\Oriel\Schema\Support\NumberCast;
 
 /**
  * Props every field carries. The name ties the form value, the FormRequest rule key and the
@@ -188,6 +189,27 @@ abstract class Field extends Component
                 'component' => $this,
             ]);
         }
+    }
+
+    /**
+     * The field's own state: the form's value at its name, cast as validation casts it for
+     * `$state`, else the value it renders with, its fill or default.
+     *
+     * @return array<string, mixed>
+     */
+    protected function closureState(): array
+    {
+        $name = $this->propValue('name');
+
+        if (! is_string($name) || $name === '') {
+            return parent::closureState();
+        }
+
+        $state = $this->reactiveContext()?->state;
+        $default = $this->propValue('default');
+        $raw = $state !== null && $state->isAvailable() ? $state->get($name) : ($default instanceof Closure ? null : $default);
+
+        return ['state' => $this->castsStateToNumber() ? NumberCast::cast($raw, $this->castsStateToInteger()) : $raw, 'rawState' => $raw];
     }
 
     /** A hook is a reactive need even with no condition: it only runs on re-evaluation. */

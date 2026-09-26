@@ -77,6 +77,11 @@ final class FormState
         return $state;
     }
 
+    public function isAvailable(): bool
+    {
+        return $this->available;
+    }
+
     public function get(string $path): mixed
     {
         $this->assertAvailable();

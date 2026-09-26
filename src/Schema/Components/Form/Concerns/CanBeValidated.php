@@ -16,6 +16,7 @@ use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\ItemRules;
+use Oriel\Oriel\Schema\Support\NumberCast;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
 use WeakReference;
 
@@ -141,7 +142,7 @@ trait CanBeValidated
             Arr::set($data, $path, $default);
         }
 
-        $this->applyReactiveContext(ReactiveContext::make(FormState::make($data), $this->operation, fn (string $path): ?Field => $this->fieldAt($path), $this->record));
+        $this->applyReactiveContext(ReactiveContext::make(FormState::make($data), $this->operation, fn (string $path): ?Field => $this->fieldAt($path), $this->record, $this->modelClass));
 
         // Row clones copy their template's context at clone time, so they are rebuilt from the
         // re-contexted template.
@@ -279,7 +280,7 @@ trait CanBeValidated
             }
 
             if ($field->castsStateToNumber()) {
-                Arr::set($data, $name, self::number(Arr::get($data, $name), $field->castsStateToInteger()));
+                Arr::set($data, $name, NumberCast::cast(Arr::get($data, $name), $field->castsStateToInteger()));
 
                 continue;
             }
@@ -299,16 +300,6 @@ trait CanBeValidated
     }
 
     /** A range slider's value is a list, so its members are cast one by one. */
-    /** v5's number casts: intval() for an integer field, floatval() otherwise, numbers only. */
-    private static function number(mixed $value, bool $integer): mixed
-    {
-        if (is_int($value) || is_float($value) || (is_string($value) && is_numeric($value))) {
-            return $integer ? (int) $value : (float) $value;
-        }
-
-        return is_array($value) ? array_map(static fn (mixed $item): mixed => self::number($item, $integer), $value) : $value;
-    }
-
     private static function literalDefault(Field $field): mixed
     {
         $default = $field->propValue('default');
