@@ -657,3 +657,34 @@ it('fails a row with the message a hook throws', function (): void {
     expect(FailedImportRow::query()->sole()->validation_error)->toBe('Refused by the importer.')
         ->and(ImpMember::query()->pluck('name')->all())->toBe(['Ada']);
 });
+
+it('belongs to the uploader through a MorphTo when the application asks, and still refuses another model holding the same id', function (): void {
+    Import::polymorphicUserRelationship();
+    Schema::table('imports', function (Blueprint $table): void {
+        $table->string('user_type')->nullable();
+    });
+    config()->set('auth.guards.admin', ['driver' => 'session', 'provider' => 'admins']);
+    config()->set('auth.providers.admins', ['driver' => 'eloquent', 'model' => ImpAdmin::class]);
+    Schema::create('imp_admins', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+        $table->string('password')->nullable();
+    });
+    $admin = ImpAdmin::create(['id' => $this->uploader->id, 'name' => 'Admin']);
+
+    try {
+        $this->actingAs($this->uploader)->post('/imp/import/import', ['file' => impUpload($this, "Name,Email address\nGrace,nope\n")])->assertRedirect();
+
+        $import = Import::query()->sole();
+        $url = static fn (string $guard): string => URL::signedRoute(OrielImports::FAILED_ROWS_ROUTE, ['authGuard' => $guard, 'import' => $import->id], absolute: false);
+
+        expect($import->user_type)->toBe(ImpUser::class)
+            ->and($import->user)->toBeInstanceOf(ImpUser::class);
+
+        $this->actingAs($this->uploader)->get($url('web'))->assertOk();
+        auth()->forgetGuards();
+        $this->actingAs($admin, 'admin')->get($url('admin'))->assertForbidden();
+    } finally {
+        Import::polymorphicUserRelationship(false);
+    }
+});
