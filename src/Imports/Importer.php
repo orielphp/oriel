@@ -394,10 +394,17 @@ abstract class Importer
         }
     }
 
+    /** v5's CanCallHooks: the importer's own hook, then one per trait, named hook plus trait. */
     private function callHook(string $hook): void
     {
         if (method_exists($this, $hook)) {
             $this->{$hook}();
+        }
+
+        foreach (array_unique(array_map(static fn (string $trait): string => $hook.class_basename($trait), class_uses_recursive($this))) as $method) {
+            if (method_exists($this, $method)) {
+                $this->{$method}();
+            }
         }
     }
 }

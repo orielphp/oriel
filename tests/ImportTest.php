@@ -138,8 +138,18 @@ class ImpNeutralizingImporter extends ImpMemberImporter
     protected static bool $shouldPreventFormulaInjection = true;
 }
 
+trait ImpAudits
+{
+    protected function afterSaveImpAudits(): void
+    {
+        ImpHookImporter::$calls[] = 'afterSaveImpAudits';
+    }
+}
+
 class ImpHookImporter extends Importer
 {
+    use ImpAudits;
+
     protected static ?string $model = ImpMember::class;
 
     /** @var list<string> */
@@ -750,7 +760,7 @@ it('runs the importer\'s hooks, skips a row it resolves to nothing, and fails on
         // A blank score is ignored, so Grace keeps hers; the skipped row counts as imported, as in v5.
         ->and(ImpMember::query()->where('name', 'Grace')->value('score'))->toEqual(7)
         ->and($import->successful_rows)->toBe(2)
-        ->and(ImpHookImporter::$calls)->toBe(['beforeValidate:csv', 'afterUpdate']);
+        ->and(ImpHookImporter::$calls)->toBe(['beforeValidate:csv', 'afterSaveImpAudits', 'afterUpdate']);
 });
 
 it('fails a row with the message a hook throws', function (): void {
