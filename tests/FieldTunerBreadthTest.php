@@ -265,17 +265,15 @@ describe('the input-sugar four', function () {
             ->and($off->getValidationRules())->toBe(['nullable']);
     });
 
-    it('refuses numeric() by absence, and says so where an author would look', function () {
-        // A suppression assertion with its positive control beside it: the same
-        // reflection finds the four that DO exist, so "numeric is absent"
-        // cannot pass on a broken lookup.
+    it('builds numeric() and integer() beside the four, now that a number input casts its value', function () {
         $methods = get_class_methods(TextInput::class);
 
         expect($methods)->toContain('email')
             ->and($methods)->toContain('url')
             ->and($methods)->toContain('tel')
             ->and($methods)->toContain('password')
-            ->and($methods)->not->toContain('numeric');
+            ->and($methods)->toContain('numeric')
+            ->and($methods)->toContain('integer');
     });
 });
 

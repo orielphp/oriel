@@ -189,6 +189,8 @@ A slider derives Filament's own rules for its key, and your `FormRequest` compos
 - a [non-linear track](#a-non-linear-track) steps per section, which the server cannot know, so it derives no step rule, where Filament derives one for the whole track that refuses a section's own steps;
 - then whatever you add with `rule()` or `nestedRecursiveRule()`, in the order you declared it.
 
+A posted value reaches `validated()` as a number, one per handle, even when a hand-made request sends it as a string ([Numbers arrive as numbers](07-validation.md#numbers-arrive-as-numbers)).
+
 ## Accessibility
 
 Each handle is a `slider`: it is reached with Tab, moved with the arrow keys, by a larger step with Page Up and Page Down, and to either end with Home and End, and a vertical or right to left track turns the arrows with it. It is named by the field's label, and by its position too when there are several. The helper text and any error describe it, and a refused value marks it invalid. A disabled slider leaves the tab order and says it is disabled. A finger on the track moves the handle rather than scrolling the page.

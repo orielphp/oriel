@@ -154,6 +154,12 @@ trait CanBeValidated
         return $this->evaluate($this->dehydrated, $this->evaluationBag()) === true;
     }
 
+    /** Whether a posted numeric string is validated as the number it spells, as v5's state casts do. */
+    public function castsStateToNumber(): bool
+    {
+        return false;
+    }
+
     /**
      * Visibility and dehydration are decided by the Form's walk, because a hidden container hides
      * everything beneath it.

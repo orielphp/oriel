@@ -31,8 +31,7 @@ final class TextInput extends TextField
      * Bounded where v5 passes any string: an unstyled, unscanned type renders as something nobody
      * designed. Named `inputType()` because `type()` is every Component's node-type hook
      * (TextInputColumn keeps `type()`: a column has no such hook). email(), url(), tel() and
-     * password() each set both the attribute and the rule. `numeric()` is not built: v5's changes
-     * the PHP type through a state cast, which has no Oriel equivalent.
+     * password() each set both the attribute and the rule.
      */
     public function inputType(string|Closure $type): static
     {
@@ -72,6 +71,48 @@ final class TextInput extends TextField
     public function password(bool|Closure $condition = true): static
     {
         return $this->inputTypeSugar('password', null, $condition);
+    }
+
+    /** v5's numeric(): the `number` type, a decimal keyboard, `step="any"` and the `numeric` rule. */
+    public function numeric(bool|Closure $condition = true): static
+    {
+        if ($condition === false) {
+            return $this;
+        }
+
+        $this->inputTypeSugar('number', 'numeric', $condition);
+
+        return $this->propUnlessResolved('inputMode', $this->whenOn($condition, 'decimal'), null)
+            ->propUnlessResolved('step', $this->whenOn($condition, 'any'), null);
+    }
+
+    /** v5's integer(): numeric() with a numeric keyboard, a step of 1 and the `integer` rule. */
+    public function integer(bool|Closure $condition = true): static
+    {
+        if ($condition === false) {
+            return $this;
+        }
+
+        $this->numeric($condition)->rule('integer', $condition);
+
+        return $this->propUnlessResolved('inputMode', $this->whenOn($condition, 'numeric'), null)
+            ->propUnlessResolved('step', $this->whenOn($condition, 1), null);
+    }
+
+    /**
+     * A number input's posted string is validated as a number: the renderer already posts one,
+     * since Vue's v-model casts a `number` input. v5 casts only under numeric().
+     */
+    public function castsStateToNumber(): bool
+    {
+        return $this->evaluate($this->propValue('inputType'), $this->evaluationBag()) === 'number';
+    }
+
+    private function whenOn(bool|Closure $condition, string|int $value): string|int|Closure
+    {
+        return $condition === true
+            ? $value
+            : fn (): string|int|null => $this->evaluate($condition, $this->evaluationBag()) === true ? $value : null;
     }
 
     /**

@@ -87,6 +87,20 @@ trait CanBeValidated
         return $this->validationMeta()['messages'];
     }
 
+    /**
+     * Validated data with each numeric field's posted string converted as PHP converts a numeric
+     * string (`"42"` is `42`, `"1e2"` is `100.0`). Rows are judged by their own item schema, so a
+     * Builder block's field decides for its block alone. Anything that is not a numeric string is
+     * left as posted.
+     *
+     * @param  array<array-key, mixed>  $validated
+     * @return array<array-key, mixed>
+     */
+    public function castNumericState(array $validated): array
+    {
+        return $this->castNumericIn([...$this->componentChildren(), ...$this->slotComponents()], $validated);
+    }
+
     public function isConsumedByValidation(): bool
     {
         return $this->consumedByValidation;
@@ -248,6 +262,50 @@ trait CanBeValidated
         }
 
         return $untrusted;
+    }
+
+    /**
+     * @param  list<Component>  $components
+     * @param  array<array-key, mixed>  $data
+     * @return array<array-key, mixed>
+     */
+    private function castNumericIn(array $components, array $data): array
+    {
+        foreach ($this->formFields($components) as $field) {
+            $name = $field->propValue('name');
+
+            if (! is_string($name) || $name === '' || ! Arr::has($data, $name)) {
+                continue;
+            }
+
+            if ($field->castsStateToNumber()) {
+                Arr::set($data, $name, self::number(Arr::get($data, $name)));
+
+                continue;
+            }
+
+            if (! $field instanceof OwnsSubtreeState) {
+                continue;
+            }
+
+            $rows = Arr::get($data, $name);
+
+            foreach (is_array($rows) ? $rows : [] as $index => $row) {
+                $data = $this->castNumericIn([$this->rowSchema($field, $name, (string) $index, $row)], $data);
+            }
+        }
+
+        return $data;
+    }
+
+    /** A range slider's value is a list, so its members are cast one by one. */
+    private static function number(mixed $value): mixed
+    {
+        if (is_string($value) && is_numeric($value)) {
+            return +$value;
+        }
+
+        return is_array($value) ? array_map(self::number(...), $value) : $value;
     }
 
     private static function literalDefault(Field $field): mixed
