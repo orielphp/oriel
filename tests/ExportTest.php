@@ -1,0 +1,376 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Auth\User as AuthUser;
+use Illuminate\Http\Request;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
+use OpenSpout\Reader\XLSX\Reader as XlsxReader;
+use Oriel\Oriel\Exports\Enums\ExportFormat;
+use Oriel\Oriel\Exports\ExportColumn;
+use Oriel\Oriel\Exports\Exporter;
+use Oriel\Oriel\Exports\Jobs\ExportCompletion;
+use Oriel\Oriel\Exports\Models\Export;
+use Oriel\Oriel\Exports\OrielExports;
+use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\ExportAction;
+use Oriel\Oriel\Schema\Components\ExportBulkAction;
+use Oriel\Oriel\Schema\Components\Table;
+
+// v5's export: the modal that picks and names the columns, the queued batch that writes the files,
+// and the signed download. The testing queue is synchronous, so a submit runs the whole batch.
+
+class XptUser extends AuthUser
+{
+    use Notifiable;
+
+    protected $table = 'xpt_users';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+class XptTeam extends Model
+{
+    protected $table = 'xpt_teams';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+class XptMember extends Model
+{
+    protected $table = 'xpt_members';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    /** @return BelongsTo<XptTeam, $this> */
+    public function team(): BelongsTo
+    {
+        return $this->belongsTo(XptTeam::class, 'team_id');
+    }
+
+    /** @return HasMany<XptMember, $this> */
+    public function mentees(): HasMany
+    {
+        return $this->hasMany(XptMember::class, 'mentor_id');
+    }
+}
+
+class XptMemberExporter extends Exporter
+{
+    protected static ?string $model = XptMember::class;
+
+    public static function getColumns(): array
+    {
+        return [
+            ExportColumn::make('name'),
+            ExportColumn::make('email')->label('Email address'),
+            ExportColumn::make('team.name'),
+            ExportColumn::make('mentees_count')->counts('mentees')->enabledByDefault(false),
+            ExportColumn::make('bio')->limit(5)->preventFormulaInjection()->enabledByDefault(false),
+            ExportColumn::make('initials')->state(fn (XptMember $record): string => strtoupper(substr((string) $record->getAttribute('name'), 0, 2)))->prefix('<')->suffix('>')->enabledByDefault(false),
+            ExportColumn::make('secret')->hidden(),
+        ];
+    }
+
+    public static function getCompletedNotificationBody(Export $export): string
+    {
+        return "{$export->successful_rows} members exported.";
+    }
+}
+
+function xptTable(): Table
+{
+    return Table::make('members')
+        ->query(XptMember::query())
+        ->columns([TextColumn::make('name')->searchable()->sortable(), TextColumn::make('email')->toggledHiddenByDefault()])
+        ->headerActions([ExportAction::make()->exporter(XptMemberExporter::class)->action('/xpt/export/export')->chunkSize(2)])
+        ->toolbarActions([ExportBulkAction::make()->exporter(XptMemberExporter::class)->action('/xpt/export/export-selected')]);
+}
+
+class XptPage extends Page
+{
+    protected function content(): array
+    {
+        return [xptTable()];
+    }
+}
+
+/** @return array<string, mixed> the default column map, every enabled-by-default column ticked */
+function xptColumnMap(array $overrides = []): array
+{
+    return array_replace_recursive([
+        'name' => ['isEnabled' => true, 'label' => 'Name'],
+        'email' => ['isEnabled' => true, 'label' => 'Email address'],
+        'team' => ['name' => ['isEnabled' => true, 'label' => 'Team']],
+        'mentees_count' => ['isEnabled' => false],
+        'bio' => ['isEnabled' => false],
+        'initials' => ['isEnabled' => false],
+    ], $overrides);
+}
+
+/** @return array<string, mixed>|null the first node carrying this key, depth first */
+function xptFind(array $tree, string $key): ?array
+{
+    if (($tree['key'] ?? null) === $key) {
+        return $tree;
+    }
+
+    foreach ($tree as $value) {
+        if (is_array($value) && ($found = xptFind($value, $key)) !== null) {
+            return $found;
+        }
+    }
+
+    return null;
+}
+
+function xptCsv(Export $export): string
+{
+    $disk = $export->getFileDisk();
+    $files = array_filter($disk->files($export->getFileDirectory()), static fn (string $file): bool => str_ends_with($file, '.csv') && ! str_ends_with($file, 'headers.csv'));
+    sort($files);
+
+    return implode('', array_map(static fn (string $file): string => (string) $disk->get($file), [$export->getFileDirectory().'/headers.csv', ...$files]));
+}
+
+beforeEach(function (): void {
+    Storage::fake('local');
+    config()->set('filesystems.default', 'local');
+    config()->set('auth.providers.users.model', XptUser::class);
+    config()->set('queue.batching.database', 'testing');
+
+    Schema::create('xpt_users', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+        $table->string('email');
+        $table->string('password')->nullable();
+    });
+    Schema::create('xpt_teams', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+    Schema::create('xpt_members', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+        $table->string('email');
+        $table->string('bio')->nullable();
+        $table->foreignId('team_id')->nullable();
+        $table->foreignId('mentor_id')->nullable();
+    });
+    Schema::create('exports', function (Blueprint $table): void {
+        $table->id();
+        $table->timestamp('completed_at')->nullable();
+        $table->string('file_disk');
+        $table->string('file_name')->nullable();
+        $table->string('exporter');
+        $table->unsignedInteger('processed_rows')->default(0);
+        $table->unsignedInteger('total_rows');
+        $table->unsignedInteger('successful_rows')->default(0);
+        $table->foreignId('user_id');
+        $table->timestamps();
+    });
+    Schema::create('job_batches', function (Blueprint $table): void {
+        $table->string('id')->primary();
+        $table->string('name');
+        $table->integer('total_jobs');
+        $table->integer('pending_jobs');
+        $table->integer('failed_jobs');
+        $table->longText('failed_job_ids');
+        $table->mediumText('options')->nullable();
+        $table->integer('cancelled_at')->nullable();
+        $table->integer('created_at');
+        $table->integer('finished_at')->nullable();
+    });
+    Schema::create('notifications', function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->string('type');
+        $table->morphs('notifiable');
+        $table->text('data');
+        $table->timestamp('read_at')->nullable();
+        $table->timestamps();
+    });
+
+    $red = XptTeam::create(['name' => 'Red']);
+    $blue = XptTeam::create(['name' => 'Blue']);
+    $ada = XptMember::create(['name' => 'Ada', 'email' => 'ada@example.com', 'bio' => '=HYPERLINK(1)', 'team_id' => $red->id]);
+    XptMember::create(['name' => 'Grace', 'email' => 'grace@example.com', 'team_id' => $blue->id, 'mentor_id' => $ada->id]);
+    XptMember::create(['name' => 'Alan', 'email' => 'alan@example.com', 'team_id' => $red->id, 'mentor_id' => $ada->id]);
+
+    $this->reader = XptUser::create(['name' => 'Reader', 'email' => 'reader@example.com']);
+    $this->other = XptUser::create(['name' => 'Other', 'email' => 'other@example.com']);
+
+    Page::route('xpt', XptPage::class);
+    Route::post('/xpt/export/{action}', fn (Request $request, string $action) => xptTable()->export($action, $request));
+    OrielExports::routes();
+});
+
+it('draws v5\'s modal: a ticked box and a label per visible column, the hidden one left out', function (): void {
+    $envelope = $this->get('/xpt', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
+    $export = xptFind($envelope, ExportAction::KEY);
+
+    $names = [];
+    array_walk_recursive($export, function (mixed $value, string|int $key) use (&$names): void {
+        if ($key === 'name' && is_string($value)) {
+            $names[] = $value;
+        }
+    });
+
+    expect($export['props']['label'])->toBe('Export xpt members')
+        ->and($export['props']['modal']['heading'])->toBe('Export Xpt Members')
+        ->and($export['props']['carriesTableState'])->toBeTrue()
+        ->and($export['props']['reactive'])->toEndWith('/xpt/'.Page::REACTIVE_SEGMENT)
+        ->and($names)->toContain('columnMap.name.isEnabled', 'columnMap.team.name.label', 'columnMap.initials.isEnabled')
+        ->and($names)->not->toContain('columnMap.secret.isEnabled');
+});
+
+it('writes the table\'s rows as the reader sees them, in chunks, as CSV and XLSX, and notifies the reader', function (): void {
+    $this->actingAs($this->reader)
+        ->post('/xpt/export/export?search=a&sort=name', ['columnMap' => xptColumnMap(['name' => ['label' => 'Who']])])
+        ->assertRedirect();
+
+    $export = Export::query()->sole();
+
+    expect($export->total_rows)->toBe(3)
+        ->and($export->successful_rows)->toBe(3)
+        ->and($export->completed_at)->not->toBeNull()
+        ->and($export->user_id)->toBe($this->reader->id)
+        ->and(count($export->getFileDisk()->files($export->getFileDirectory())))->toBe(4)
+        ->and(xptCsv($export))->toBe("\u{FEFF}Who,\"Email address\",Team\nAda,ada@example.com,Red\nAlan,alan@example.com,Red\nGrace,grace@example.com,Blue\n");
+
+    $xlsx = new XlsxReader;
+    $xlsx->open(Storage::disk('local')->path($export->getFileDirectory().'/'.$export->file_name.'.xlsx'));
+    $rows = [];
+
+    foreach ($xlsx->getSheetIterator() as $sheet) {
+        foreach ($sheet->getRowIterator() as $row) {
+            $rows[] = $row->toArray();
+        }
+    }
+
+    $xlsx->close();
+
+    expect($rows)->toBe([['Who', 'Email address', 'Team'], ['Ada', 'ada@example.com', 'Red'], ['Alan', 'alan@example.com', 'Red'], ['Grace', 'grace@example.com', 'Blue']]);
+
+    $flashed = Notification::flashed();
+
+    expect($flashed)->toHaveCount(1)
+        ->and($flashed[0]['title'])->toBe('Export completed')
+        ->and($flashed[0]['body'])->toBe('3 members exported.')
+        ->and($flashed[0]['duration'] ?? null)->toBe(Notification::PERSISTENT)
+        ->and(array_column(array_column($flashed[0]['actions'], 'props'), 'label'))->toBe(['Download .csv', 'Download .xlsx']);
+});
+
+it('narrows to the reader\'s search, and follows the reader\'s sort', function (): void {
+    $this->actingAs($this->reader)->post('/xpt/export/export?search=gr', ['columnMap' => xptColumnMap()])->assertRedirect();
+    $this->actingAs($this->reader)->post('/xpt/export/export?sort=-name', ['columnMap' => xptColumnMap(['email' => ['isEnabled' => false], 'team' => ['name' => ['isEnabled' => false]]])])->assertRedirect();
+
+    [$searched, $sorted] = Export::query()->orderBy('id')->get()->all();
+
+    expect(xptCsv($searched))->toBe("\u{FEFF}Name,\"Email address\",Team\nGrace,grace@example.com,Blue\n")
+        ->and(xptCsv($sorted))->toBe("\u{FEFF}Name\nGrace\nAlan\nAda\n");
+});
+
+it('formats, aggregates, reads a state closure and neutralizes a formula', function (): void {
+    $this->actingAs($this->reader)->post('/xpt/export/export?sort=name', ['columnMap' => xptColumnMap([
+        'email' => ['isEnabled' => false],
+        'team' => ['name' => ['isEnabled' => false]],
+        'mentees_count' => ['isEnabled' => true, 'label' => 'Mentees'],
+        'bio' => ['isEnabled' => true, 'label' => 'Bio'],
+        'initials' => ['isEnabled' => true, 'label' => 'Initials'],
+    ])])->assertRedirect();
+
+    expect(xptCsv(Export::query()->sole()))->toBe("\u{FEFF}Name,Mentees,Bio,Initials\nAda,2,'=HYPE...,<AD>\nAlan,0,,<AL>\nGrace,0,,<GR>\n");
+});
+
+it('exports only the selection for an export bulk action', function (): void {
+    $grace = XptMember::query()->where('name', 'Grace')->value('id');
+
+    $this->actingAs($this->reader)->post('/xpt/export/export-selected', ['records' => [(string) $grace], 'columnMap' => xptColumnMap()])->assertRedirect();
+
+    expect(xptCsv(Export::query()->sole()))->toBe("\u{FEFF}Name,\"Email address\",Team\nGrace,grace@example.com,Blue\n");
+});
+
+it('refuses no columns, a ticked column with no label, and more rows than maxRows, creating no export', function (): void {
+    $none = xptColumnMap(['name' => ['isEnabled' => false], 'email' => ['isEnabled' => false], 'team' => ['name' => ['isEnabled' => false]]]);
+
+    $this->actingAs($this->reader)->post('/xpt/export/export', ['columnMap' => $none])->assertRedirect();
+
+    expect(Notification::flashed()[0]['title'])->toBe('No columns selected');
+
+    $this->actingAs($this->reader)->post('/xpt/export/export', ['columnMap' => xptColumnMap(['name' => ['label' => '']])])
+        ->assertSessionHasErrors(['columnMap.name.label']);
+
+    Route::post('/xpt/capped', fn (Request $request) => (clone xptTable())->headerActions([ExportAction::make()->exporter(XptMemberExporter::class)->action('/xpt/capped')->maxRows(2)])->export('export', $request));
+
+    $this->actingAs($this->reader)->post('/xpt/capped', ['columnMap' => xptColumnMap()])->assertRedirect();
+
+    expect(collect(Notification::flashed())->firstWhere('title', 'Export is too large')['body'] ?? null)->toBe('You may not export more than 2 rows at once.')
+        ->and(Export::query()->count())->toBe(0);
+});
+
+it('downloads for its own reader only, through the signed link, in either format', function (): void {
+    $this->actingAs($this->reader)->post('/xpt/export/export?sort=name', ['columnMap' => xptColumnMap()]);
+    $export = Export::query()->sole();
+    $csv = URL::signedRoute(OrielExports::DOWNLOAD_ROUTE, ['authGuard' => 'web', 'export' => $export->id, 'format' => 'csv'], absolute: false);
+    $xlsx = URL::signedRoute(OrielExports::DOWNLOAD_ROUTE, ['authGuard' => 'web', 'export' => $export->id, 'format' => 'xlsx'], absolute: false);
+
+    $response = $this->actingAs($this->reader)->get($csv)->assertOk();
+
+    expect($response->streamedContent())->toBe(xptCsv($export))
+        ->and($response->headers->get('Content-Disposition'))->toContain($export->file_name.'.csv');
+
+    $this->actingAs($this->reader)->get($xlsx)->assertOk()->assertDownload($export->file_name.'.xlsx');
+    $this->actingAs($this->other)->get($csv)->assertForbidden();
+    $this->actingAs($this->reader)->get(URL::signedRoute(OrielExports::DOWNLOAD_ROUTE, ['authGuard' => 'web', 'export' => $export->id, 'format' => 'pdf'], absolute: false))->assertNotFound();
+
+    auth()->logout();
+
+    $this->get($csv)->assertUnauthorized();
+});
+
+it('notifies a queued export\'s reader through the database, its download links stored as data', function (): void {
+    $this->actingAs($this->reader)->post('/xpt/export/export', ['columnMap' => xptColumnMap()]);
+    $export = Export::query()->sole();
+
+    (new ExportCompletion($export, ['name' => 'Name'], [ExportFormat::Csv], [], 'web'))->onConnection('database')->handle();
+
+    $row = DB::table('notifications')->sole();
+    $data = json_decode((string) $row->data, true);
+
+    expect($row->notifiable_id)->toBe($this->reader->id)
+        ->and($data['title'])->toBe('Export completed')
+        ->and($data)->not->toHaveKey('actions')
+        ->and($data['downloads'][0]['label'])->toBe('Download .csv')
+        ->and($data['downloads'][0]['url'])->toContain('signature=');
+
+    // The stored link downloads.
+    $this->actingAs($this->reader)->get($data['downloads'][0]['url'])->assertOk();
+});
+
+it('refuses an export on a records() table, and a submit from no reader', function (): void {
+    $records = Table::make('rows')->records([['_key' => 'a', 'name' => 'A']])->columns([TextColumn::make('name')])
+        ->headerActions([ExportAction::make()->exporter(XptMemberExporter::class)->action('/x')]);
+
+    expect(fn () => $records->toNode())->toThrow(LogicException::class, 'records()');
+
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->post('/xpt/export/export', ['columnMap' => xptColumnMap()]))->toThrow(LogicException::class, 'no authenticated user');
+});

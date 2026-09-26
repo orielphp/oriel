@@ -56,6 +56,12 @@ trait CanOpenModal
     /** @var list<Action> */
     private array $extraModalFooterActions = [];
 
+    /** Whether the author set this piece of modal chrome, for a preset's default. */
+    protected function hasModalChrome(string $key): bool
+    {
+        return array_key_exists($key, $this->modal);
+    }
+
     public function modalHeading(string $heading): static
     {
         return $this->setModal('heading', $heading);

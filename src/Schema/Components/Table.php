@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Schema\Components;
 
+use Closure;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
@@ -70,6 +72,9 @@ use WeakMap;
  */
 final class Table extends Component implements DefersLoading
 {
+    /** @var (Closure(string): string)|null */
+    private ?Closure $exportUrlUsing = null;
+
     use CanBeStriped;
     use CanDeferLoading;
     use CanGroupRecords;
@@ -215,6 +220,14 @@ final class Table extends Component implements DefersLoading
         $this->assertSelectionSupportsBulkActions();
         $this->assertReorderIsComplete();
         $this->assertSavedViewsAreComplete();
+
+        foreach ($this->exportActions() as $key => $export) {
+            if ($this->query === null) {
+                throw new LogicException(sprintf('The table "%s" carries an export action and is fed by records(): an export reads its rows through a query in a queued job. Feed the table with query().', $this->id));
+            }
+
+            $export->prepareExport($this->exportVisibleColumnKeys(), $this->exportUrlUsing === null ? null : ($this->exportUrlUsing)($key));
+        }
 
         // A row modal reading its record is drawn once the row is found by key, which only a
         // query can do.
@@ -755,6 +768,73 @@ final class Table extends Component implements DefersLoading
         }
 
         return $translations;
+    }
+
+    /**
+     * Where each export action posts, by its key: a resource's or relation manager's export route.
+     * An export action outside such a table names its own action().
+     *
+     * @param  Closure(string): string  $url
+     */
+    public function exportUrlUsing(Closure $url): static
+    {
+        $this->exportUrlUsing = $url;
+
+        return $this;
+    }
+
+    /**
+     * Starts the export the named export action's submit asked for, from the reader's search,
+     * filters and sort, or from the selection for an export bulk action. A resource's and a relation
+     * manager's export routes call this; so does an application's own route for a table on its page.
+     */
+    public function export(string $action, Request $request): RedirectResponse
+    {
+        $export = $this->exportActions()[$action] ?? abort(404);
+
+        if ($this->query === null) {
+            throw new LogicException(sprintf('The table "%s" is fed by records(), and an export reads its rows through a query in a queued job. Feed the table with query().', $this->id));
+        }
+
+        $export->prepareExport($this->exportVisibleColumnKeys(), null);
+
+        if ($export->exportsSelection()) {
+            return $export->startExport($request, clone $this->query, $this->selectedKeys($request));
+        }
+
+        $query = $this->searchedAndFilteredQuery($request) ?? clone $this->query;
+
+        return $export->startExport($request, $this->orderQuery($query, $this->tableState($request)));
+    }
+
+    /**
+     * Every export action among the table's header and toolbar actions, groups included, by key.
+     *
+     * @param  list<Component>|null  $actions
+     * @return array<string, ExportAction|ExportBulkAction>
+     */
+    private function exportActions(?array $actions = null): array
+    {
+        $found = [];
+
+        foreach ($actions ?? [...$this->headerActions, ...$this->toolbarActions] as $action) {
+            if ($action instanceof ActionGroup) {
+                $found = [...$found, ...$this->exportActions($action->componentChildren())];
+            } elseif (($action instanceof ExportAction || $action instanceof ExportBulkAction) && $action->reactiveScopeKey() !== null) {
+                $found[$action->reactiveScopeKey()] = $action;
+            }
+        }
+
+        return $found;
+    }
+
+    /** @return list<string> */
+    private function exportVisibleColumnKeys(): array
+    {
+        return array_values(array_map(
+            static fn (Column $column): string => $column->key,
+            array_filter($this->flatColumns, static fn (Column $column): bool => ! $column->isHidden() && ! $column->isToggledHiddenByDefault()),
+        ));
     }
 
     /**

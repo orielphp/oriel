@@ -61,6 +61,9 @@ final class Notification
     /** @var list<Action> */
     private array $actions = [];
 
+    /** @var list<array{label: string, url: string}> */
+    private array $downloads = [];
+
     private function __construct() {}
 
     /**
@@ -118,6 +121,25 @@ final class Notification
     public function seconds(float $seconds): self
     {
         return $this->duration((int) ($seconds * 1000));
+    }
+
+    /**
+     * Files the reader can download, each a label and a url. Unlike an action, this is stored with
+     * a database notification, for a reader table to draw as links.
+     *
+     * @param  list<array{label: string, url: string}>  $downloads
+     */
+    public function downloads(array $downloads): self
+    {
+        foreach ($downloads as $download) {
+            if ($download['url'] === '') {
+                throw new InvalidArgumentException('A download needs a url.');
+            }
+        }
+
+        $this->downloads = $downloads;
+
+        return $this;
     }
 
     public function persistent(bool $condition = true): self
@@ -317,6 +339,10 @@ final class Notification
 
         if ($this->iconColor !== null) {
             $payload['iconColor'] = $this->iconColor;
+        }
+
+        if ($this->downloads !== []) {
+            $payload['downloads'] = $this->downloads;
         }
 
         if ($this->actions !== []) {

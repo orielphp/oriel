@@ -45,4 +45,12 @@ return [
         'directory' => 'oriel-tmp',
         'ttl' => 60,
     ],
+
+    /*
+     * Where finished exports are written. Null falls back to filesystems.default; the public disk
+     * is replaced by the local one, since files are downloaded through a signed route.
+     */
+    'exports' => [
+        'disk' => null,
+    ],
 ];

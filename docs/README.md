@@ -16,6 +16,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Global search](19-global-search.md)
 - [Widgets](20-widgets.md)
 - [Deferred regions](21-deferred-regions.md)
+- [Exporting records](23-exports.md)
 
 ## Components
 
