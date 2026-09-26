@@ -10,8 +10,9 @@ use Illuminate\Bus\PendingBatch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Bus\PendingChain;
-use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Validator;
@@ -34,6 +35,7 @@ use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Enums\Width;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * v5's CanExportRecords, shared by ExportAction and ExportBulkAction: the modal that picks the
@@ -219,13 +221,20 @@ trait CanExportRecords
      * @param  Builder<covariant Model>|null  $query  null exports every record of the exporter's model
      * @param  list<string>|null  $keys
      */
-    public function startExport(Request $request, ?Builder $query = null, ?array $keys = null): RedirectResponse
+    public function startExport(Request $request, ?Builder $query = null, ?array $keys = null): SymfonyResponse
     {
         $exporter = $this->getExporter();
         $form = Form::make()->schema($this->componentChildren());
+        $rules = $form->getValidationRules($request);
+
+        // A live field's validation posts here with the Precognition header. Answered as Laravel's
+        // middleware answers it, so no route needs the middleware and a validation never writes.
+        if ($request->isAttemptingPrecognition()) {
+            return self::precognition($request, $rules, $form->getValidationMessages($request), $form->getValidationAttributes($request));
+        }
 
         /** @var array<string, mixed> $data */
-        $data = Validator::make($request->all(), $form->getValidationRules($request), $form->getValidationMessages($request), $form->getValidationAttributes($request))->validate();
+        $data = Validator::make($request->all(), $rules, $form->getValidationMessages($request), $form->getValidationAttributes($request))->validate();
 
         $query = $exporter::modifyQuery($query ?? $exporter::getModel()::query());
         $options = [...$this->getOptions(), ...Arr::except($data, ['columnMap'])];
@@ -369,6 +378,23 @@ trait CanExportRecords
         $props['modal'] = (object) $modal;
 
         return $props;
+    }
+
+    /**
+     * @param  array<string, mixed>  $rules
+     * @param  array<string, string>  $messages
+     * @param  array<string, string>  $attributes
+     */
+    private static function precognition(Request $request, array $rules, array $messages, array $attributes): SymfonyResponse
+    {
+        $validator = Validator::make($request->all(), $request->filterPrecognitiveRules($rules), $messages, $attributes);
+        $headers = ['Precognition' => 'true', 'Vary' => 'Precognition'];
+
+        if ($validator->fails()) {
+            return new JsonResponse(['message' => $validator->errors()->first(), 'errors' => $validator->errors()->toArray()], 422, $headers);
+        }
+
+        return new Response(status: 204, headers: [...$headers, 'Precognition-Success' => 'true']);
     }
 
     /** @return array<string, mixed> */

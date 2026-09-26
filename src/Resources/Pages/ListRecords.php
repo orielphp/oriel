@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Resources\Pages;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * The resource list page. The resource's table() is served as-is, with the auto record URL applied
@@ -59,7 +59,7 @@ class ListRecords extends Page
     }
 
     /** An export action's submit: the table the page draws starts the export. */
-    public function export(Request $request, string $action): RedirectResponse
+    public function export(Request $request, string $action): SymfonyResponse
     {
         return $this->resource($request)::getTable()->export($action, $request);
     }
