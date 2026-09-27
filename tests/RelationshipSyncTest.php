@@ -381,7 +381,7 @@ it('detaches only what its scope can see, and attaches only what its scope retur
     expect(rsyTagIds(2))->toBe([]);
 });
 
-it('keeps an orWhere in modifyQueryUsing inside its group, so a trashed record cannot ride it in', function (): void {
+it('cannot attach a trashed record through an orWhere in modifyQueryUsing', function (): void {
     $post = RsyPost::findOrFail(2);
     $widening = fn (): Select => rsyTags()->relationship(titleAttribute: 'name', modifyQueryUsing: fn (Builder $query): Builder => $query->where('team', 'b')->orWhere('name', 'Delta'));
 
@@ -616,9 +616,11 @@ it('rejects a resource save carrying a forged key, and writes nothing', function
 
 it('offers a checkbox list the BelongsToMany\'s records ordered by title, filled from the relation', function (): void {
     $post = RsyPost::findOrFail(1);
+    RsyTag::insert(['id' => 6, 'name' => 'Aardvark', 'team' => 'a']);
     $node = rsyNode(CheckboxList::make('tags')->relationship(titleAttribute: 'name'), $post);
 
-    expect($node['props']['options'])->toBe([['value' => 1, 'label' => 'Alpha'], ['value' => 2, 'label' => 'Beta'], ['value' => 3, 'label' => 'Gamma']])
+    expect($node['props']['options'])->toBe([['value' => 6, 'label' => 'Aardvark'], ['value' => 1, 'label' => 'Alpha'], ['value' => 2, 'label' => 'Beta'], ['value' => 3, 'label' => 'Gamma']])
+        ->and(array_column(rsyNode(CheckboxList::make('tags')->relationship(titleAttribute: 'name', modifyQueryUsing: fn (Builder $query): Builder => $query->orderByDesc('id')))['props']['options'], 'value'))->toBe([6, 3, 2, 1])
         ->and($node['props']['default'])->toBe([1, 3]);
 
     rsyForm([CheckboxList::make('tags')->relationship(titleAttribute: 'name')->pivotData(['weight' => 1])], $post)->saveRelationships($post, ['tags' => [2]]);
