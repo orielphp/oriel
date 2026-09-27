@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Imports;
 
+use BackedEnum;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
@@ -62,7 +64,10 @@ class ImportColumn
 
     private ?Importer $importer = null;
 
-    private mixed $examples = [];
+    /** Null until set, so an empty set can still suppress the enum's cases. */
+    private mixed $examples = null;
+
+    private string|Closure|null $enum = null;
 
     private string|Closure|null $exampleHeader = null;
 
@@ -111,6 +116,19 @@ class ImportColumn
     public function examples(mixed $examples): static
     {
         $this->examples = $examples;
+
+        return $this;
+    }
+
+    /**
+     * v5's enum(): a backed enum's values validate the cell and become its examples. The cell is
+     * written as read; turning it into a case is the model's cast.
+     *
+     * @param  class-string<BackedEnum>|Closure|null  $enum
+     */
+    public function enum(string|Closure|null $enum): static
+    {
+        $this->enum = $enum;
 
         return $this;
     }
@@ -384,31 +402,34 @@ class ImportColumn
         $rules = $this->evaluate($this->dataValidationRules, $this->bag());
         $rules = is_array($rules) ? $rules : [];
 
-        if (! $this->hasRelationship()) {
-            return $rules;
-        }
-
-        $rules[] = function (string $attribute, mixed $state, Closure $fail): void {
-            if (blank($state)) {
-                return;
-            }
-
-            if ($this->isMultiple()) {
-                $state = is_array($state) ? $state : [$state];
-
-                if (($this->resolveRelatedRecords($state)?->count() ?? 0) >= count(array_filter($state, filled(...)))) {
+        if ($this->hasRelationship()) {
+            $rules[] = function (string $attribute, mixed $state, Closure $fail): void {
+                if (blank($state)) {
                     return;
                 }
 
-                $fail('validation.exists')->translate();
+                if ($this->isMultiple()) {
+                    $state = is_array($state) ? $state : [$state];
 
-                return;
-            }
+                    if (($this->resolveRelatedRecords($state)?->count() ?? 0) >= count(array_filter($state, filled(...)))) {
+                        return;
+                    }
 
-            if ($this->resolveRelatedRecord($state) === null) {
-                $fail('validation.exists')->translate();
-            }
-        };
+                    $fail('validation.exists')->translate();
+
+                    return;
+                }
+
+                if ($this->resolveRelatedRecord($state) === null) {
+                    $fail('validation.exists')->translate();
+                }
+            };
+        }
+
+        if (! $this->isMultiple() && ($enum = $this->getBackedEnum()) !== null) {
+            $rules[] = 'nullable';
+            $rules[] = Rule::enum($enum);
+        }
 
         return $rules;
     }
@@ -417,8 +438,13 @@ class ImportColumn
     public function getNestedRecursiveDataValidationRules(): array
     {
         $rules = $this->evaluate($this->nestedRecursiveDataValidationRules, $this->bag());
+        $rules = is_array($rules) ? $rules : [];
 
-        return is_array($rules) ? $rules : [];
+        if ($this->isMultiple() && ($enum = $this->getBackedEnum()) !== null) {
+            $rules[] = Rule::enum($enum);
+        }
+
+        return $rules;
     }
 
     public function resolveRelatedRecord(mixed $state): ?Model
@@ -541,7 +567,34 @@ class ImportColumn
     /** @return array<mixed> */
     public function getExamples(): array
     {
-        return Arr::wrap($this->evaluate($this->examples, $this->bag()));
+        if ($this->examples !== null) {
+            return Arr::wrap($this->evaluate($this->examples, $this->bag()));
+        }
+
+        // A closure may read the row, so its cases are not known up front.
+        if ($this->enum instanceof Closure) {
+            return [];
+        }
+
+        $enum = $this->getBackedEnum();
+
+        return $enum === null ? [] : array_map(static fn (BackedEnum $case): int|string => $case->value, $enum::cases());
+    }
+
+    /** @return class-string<BackedEnum>|null */
+    private function getBackedEnum(): ?string
+    {
+        $enum = $this->evaluate($this->enum, $this->bag());
+
+        if (blank($enum)) {
+            return null;
+        }
+
+        if (! is_string($enum) || ! is_a($enum, BackedEnum::class, allow_string: true)) {
+            throw new InvalidArgumentException(sprintf('ImportColumn [%s]: enum() takes a backed enum, and [%s] is not one.', $this->name, is_string($enum) ? $enum : get_debug_type($enum)));
+        }
+
+        return $enum;
     }
 
     /** @return BelongsTo<Model, Model>|BelongsToMany<Model, Model>|null */

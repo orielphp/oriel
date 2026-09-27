@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Validation\Rules\Enum;
 use Oriel\Oriel\Imports\Exceptions\RowImportFailedException;
 use Oriel\Oriel\Imports\ImportColumn;
 use Oriel\Oriel\Imports\Importer;
@@ -199,6 +200,51 @@ class ImpHookImporter extends Importer
     public static function getCompletedNotificationBody(Import $import): string
     {
         return 'done';
+    }
+}
+
+enum ImpStatus: string
+{
+    case Active = 'active';
+    case Paused = 'paused';
+}
+
+enum ImpShade
+{
+    case Light;
+}
+
+class ImpCastMember extends ImpMember
+{
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['status' => ImpStatus::class, 'roles' => 'array'];
+    }
+}
+
+class ImpStatusImporter extends Importer
+{
+    protected static ?string $model = ImpCastMember::class;
+
+    public static function getColumns(): array
+    {
+        return [
+            ImportColumn::make('name')->requiredMapping()->rules(['required']),
+            ImportColumn::make('email')->requiredMapping()->rules(['required', 'email']),
+            ImportColumn::make('status')->enum(ImpStatus::class),
+            ImportColumn::make('roles')->multiple(',')->enum(ImpStatus::class),
+        ];
+    }
+
+    public function resolveRecord(): ImpCastMember
+    {
+        return ImpCastMember::query()->firstOrNew(['email' => $this->data['email'] ?? null]);
+    }
+
+    public static function getCompletedNotificationBody(Import $import): string
+    {
+        return "{$import->successful_rows} members imported.";
     }
 }
 
@@ -407,6 +453,8 @@ beforeEach(function (): void {
         $table->float('score')->nullable();
         $table->boolean('active')->nullable();
         $table->foreignId('team_id')->nullable();
+        $table->string('status')->nullable();
+        $table->string('roles')->nullable();
         $table->softDeletes();
     });
     Schema::create('imp_member_tag', function (Blueprint $table): void {
@@ -1032,4 +1080,102 @@ it('dispatches through the Bus, which Bus::fake() asserts with no importer runni
 
     Bus::assertBatched(fn (PendingBatch $batch): bool => $batch->jobs->isNotEmpty() && $batch->jobs->every(fn (object $job): bool => $job instanceof ImportCsv));
     expect(ImpMember::query()->count())->toBe(0);
+});
+
+// v5's ImportColumn::enum(): a backed enum validates the cell and supplies its examples, and the
+// cell is written as read, for the model's own cast to turn into a case.
+describe('ImportColumn::enum()', function (): void {
+    it('appends a nullable enum rule to a single column, after its own rules', function (): void {
+        $rules = ImportColumn::make('status')->rules(['required'])->enum(ImpStatus::class)->getDataValidationRules();
+
+        expect($rules[0])->toBe('required')
+            ->and($rules[1])->toBe('nullable')
+            ->and($rules[2])->toBeInstanceOf(Enum::class)
+            ->and(ImportColumn::make('status')->rules(['required'])->getDataValidationRules())->toBe(['required'])
+            ->and(ImportColumn::make('status')->getNestedRecursiveDataValidationRules())->toBe([]);
+    });
+
+    it('moves the rule to each item of a multiple column', function (): void {
+        $column = ImportColumn::make('roles')->multiple(',')->enum(ImpStatus::class);
+
+        expect($column->getDataValidationRules())->toBe([])
+            ->and($column->getNestedRecursiveDataValidationRules())->toHaveCount(1)
+            ->and($column->getNestedRecursiveDataValidationRules()[0])->toBeInstanceOf(Enum::class);
+    });
+
+    it('offers the enum\'s values as examples until examples() says otherwise', function (): void {
+        expect(ImportColumn::make('status')->enum(ImpStatus::class)->getExamples())->toBe(['active', 'paused'])
+            ->and(ImportColumn::make('status')->enum(ImpStatus::class)->examples(['paused'])->getExamples())->toBe(['paused'])
+            ->and(ImportColumn::make('status')->enum(ImpStatus::class)->example('active')->getExample())->toBe('active')
+            ->and(ImportColumn::make('status')->enum(ImpStatus::class)->examples([])->getExamples())->toBe([])
+            ->and(ImportColumn::make('status')->getExamples())->toBe([]);
+    });
+
+    it('evaluates a closure enum but offers no examples from it', function (): void {
+        $column = ImportColumn::make('status')->enum(fn (): string => ImpStatus::class);
+
+        expect($column->getExamples())->toBe([])
+            ->and($column->getDataValidationRules()[1])->toBeInstanceOf(Enum::class);
+    });
+
+    it('refuses an enum without backing values, and a class that is no enum', function (): void {
+        expect(fn () => ImportColumn::make('shade')->enum(ImpShade::class)->getDataValidationRules())
+            ->toThrow(InvalidArgumentException::class, 'ImportColumn [shade]: enum() takes a backed enum, and [ImpShade] is not one.')
+            ->and(fn () => ImportColumn::make('shade')->enum(ImpMember::class)->getExamples())
+            ->toThrow(InvalidArgumentException::class, 'is not one')
+            ->and(ImportColumn::make('shade')->enum(null)->getDataValidationRules())->toBe([]);
+    });
+
+    it('writes a valid case as read and refuses one the enum lacks, before the model\'s cast throws', function (): void {
+        $good = ImpStatusImporter::test()->import(['name' => 'Ada', 'email' => 'ada@example.com', 'status' => 'active', 'roles' => 'active,paused']);
+
+        $good->assertImported();
+
+        $ada = ImpCastMember::query()->where('email', 'ada@example.com')->sole();
+
+        expect($ada->status)->toBe(ImpStatus::Active)
+            ->and($ada->roles)->toBe(['active', 'paused'])
+            ->and(DB::table('imp_members')->where('email', 'ada@example.com')->value('status'))->toBe('active');
+
+        ImpStatusImporter::test()
+            ->import(['name' => 'Grace', 'email' => 'grace@example.com', 'status' => 'archived'])
+            ->assertHasErrors(['status' => Enum::class])
+            ->assertHasErrors(['status' => 'The selected status is invalid.'])
+            ->assertOnlyHasErrors(['status']);
+
+        ImpStatusImporter::test()
+            ->import(['name' => 'Alan', 'email' => 'alan@example.com', 'roles' => 'active,nope'])
+            ->assertOnlyHasErrors(['roles.1']);
+
+        expect(ImpCastMember::query()->pluck('email')->all())->toBe(['ada@example.com']);
+    });
+
+    it('leaves a blank cell alone, as a required rule would not', function (): void {
+        ImpStatusImporter::test()->import(['name' => 'Ada', 'email' => 'ada@example.com', 'status' => ''])->assertImported();
+
+        expect(ImpCastMember::query()->sole()->status)->toBeNull();
+    });
+
+    it('imports the good rows of a file and keeps the refused one with the enum\'s message', function (): void {
+        $this->actingAs($this->uploader);
+        $table = Table::make('members')->query(ImpMember::query())->columns([TextColumn::make('name')])
+            ->headerActions([ImportAction::make()->importer(ImpStatusImporter::class)->action('/imp-status/import/import')]);
+        Route::post('/imp-status/import/{action}', fn (Request $request, string $action) => $table->import($action, $request));
+        Route::post('/imp-status/import/{action}/upload', fn (Request $request, string $action) => $table->receiveImportUpload($action, $request));
+        Route::get('/imp-status/import/{action}/example', fn (string $action) => $table->importExample($action));
+
+        $token = $this->post('/imp-status/import/import/upload', ['file' => UploadedFile::fake()->createWithContent('members.csv', "Name,Email,Status\nAda,ada@example.com,active\nGrace,grace@example.com,archived\nAlan,alan@example.com,\n")])
+            ->assertOk()
+            ->json('value');
+
+        $this->post('/imp-status/import/import', ['file' => $token, 'columnMap' => ['name' => 'Name', 'email' => 'Email', 'status' => 'Status']])->assertRedirect();
+
+        expect(ImpCastMember::query()->orderBy('name')->get()->map(fn (ImpCastMember $member): ?ImpStatus => $member->status)->all())->toBe([ImpStatus::Active, null])
+            ->and(FailedImportRow::query()->sole()->validation_error)->toBe('The selected status is invalid.')
+            ->and(Import::query()->sole()->successful_rows)->toBe(2);
+
+        $example = $this->get('/imp-status/import/import/example')->assertOk()->streamedContent();
+
+        expect(str_replace("\u{FEFF}", '', $example))->toBe("name,email,status,roles\n,,active,active\n,,paused,paused\n");
+    });
 });

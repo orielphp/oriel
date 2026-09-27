@@ -39,7 +39,18 @@ class ProjectImporter extends Importer
 
 A row is remapped from the file's headers to your columns, cast, resolved to a record, validated against each column's `rules()`, filled and saved. `resolveRecord()` decides which record a row writes: return a new model to create, find one to update, or return `null` to skip the row. Declare `beforeValidate()`, `afterValidate()`, `beforeFill()`, `afterFill()`, `beforeSave()`, `afterSave()`, `beforeCreate()`, `afterCreate()`, `beforeUpdate()` or `afterUpdate()` on the importer to run code between the steps. Throw `RowImportFailedException` from any of them to refuse the row with your own message. No step checks a policy, as in Filament, so an importer that must authorize a row does it in `resolveRecord()` or a hook.
 
-A column takes `label()`, `rules()` and `nestedRecursiveRules()`, `numeric()` with optional decimal places, `integer()`, `boolean()`, `multiple()` (or `array()`) with a separator, `castStateUsing()`, `fillRecordUsing()`, `ignoreBlankState()`, `relationship()` for a BelongsTo or a BelongsToMany (matched by key, by the columns you name in `resolveUsing`, or by a closure), `sensitive()` to keep a value out of the failed rows file, `example()` or `examples()` and `exampleHeader()` for the example file, and `helperText()` for the mapper.
+A column takes `label()`, `rules()` and `nestedRecursiveRules()`, `numeric()` with optional decimal places, `integer()`, `boolean()`, `multiple()` (or `array()`) with a separator, `castStateUsing()`, `fillRecordUsing()`, `ignoreBlankState()`, `relationship()` for a BelongsTo or a BelongsToMany (matched by key, by the columns you name in `resolveUsing`, or by a closure), `sensitive()` to keep a value out of the failed rows file, `enum()` for a backed enum, `example()` or `examples()` and `exampleHeader()` for the example file, and `helperText()` for the mapper.
+
+`enum()` refuses a cell that is not one of the enum's values, before the model's cast would throw on it, and lists the values in the example file:
+
+```php
+use App\Enums\ProjectStatus;
+use Oriel\Oriel\Imports\ImportColumn;
+
+ImportColumn::make('status')->enum(ProjectStatus::class);
+```
+
+A blank cell passes, so add a `required` rule to refuse one. Under `multiple()` each value is checked. The cell is written as read, and the model's own cast turns it into a case. `examples()` replaces the listed values, and `examples([])` lists none. An enum given as a closure lists nothing, since it may depend on the row.
 
 A numeric cell is cast as a numeric form field's value is, so `1e2` is `100`. A cell that is not a number keeps Filament's clean up of currency symbols and separators when that leaves a number, so `$1,234.50` is `1234.5`, and otherwise stays as written for the column's rules to refuse.
 
