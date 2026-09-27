@@ -111,6 +111,10 @@ Both now scan, and the scan targets are chosen rather than incidental:
 
 Both files pass with ZERO new exceptions, which is the bar the widened gate sets for a new surface. The count is now 234 sites across 41 files, measured rather than arithmetic: the 228 had already become 230 through the 2026-09-09 red-first fixes, these four scans took it to 234, and the FILE count moves 39 to 41 because these two files had none before, which is the whole point of the hole.
 
+## Amendment 2026-09-27 (ADR-0113 Part 0b): a ledger that lost evidence fails loudly
+
+The verifier's 200-scan floor could not tell a short suite from a ledger that lost its head: a dark ledger once held 240 scans with every record before the 31st test file gone, and the verifier passed it, so lost evidence read as fewer findings. Each test marker now names its test class, and `bin/verify-axe-exceptions.php` refuses a whole run in which any browser test file that calls a scan left no scan behind, naming the files; the floor stays, as the refusal of a single-file run. The loss had a mechanism, reproduced: every Pest process booted `tests/Pest.php`, which deleted the ledger, so a Feature run started beside the browser suite erased it mid-run. The ledger now starts afresh on the first browser test of a process instead. The verifier itself is run against a crafted ledger in `tests/Feature/AxeLedgerEvidenceTest.php`, beside a positive control that clears the check and reaches the next one.
+
 ## Deferred to later records
 
 Shared continuous integration across the three repositories, including which layers run on which trigger and how the built renderer is verified outside the playground.
