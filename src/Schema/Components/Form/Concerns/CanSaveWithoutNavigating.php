@@ -145,9 +145,9 @@ trait CanSaveWithoutNavigating
     }
 
     /**
-     * Named fields that are neither disabled nor dehydrated(false). A subtree-owning field is a
-     * leaf: a Repeater contributes `items` once, as a submit posts it, not its template's
-     * authoring names.
+     * Named fields that are dehydrated, so not disabled unless opted back in. A subtree-owning
+     * field is a leaf: a Repeater contributes `items` once, as a submit posts it, not its
+     * template's authoring names.
      *
      * @return list<string>
      */
@@ -185,7 +185,7 @@ trait CanSaveWithoutNavigating
             }
 
             // Values the form carries that the application must never be handed to write.
-            if ($writableOnly && ($component->isDisabled() || ! $component->isDehydrated())) {
+            if ($writableOnly && ! $component->isDehydrated()) {
                 continue;
             }
 

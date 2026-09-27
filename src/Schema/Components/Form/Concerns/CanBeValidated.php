@@ -27,9 +27,9 @@ use WeakReference;
  *
  * Visibility is judged by the server from the values the validator will validate, through the same
  * FormState/Get machinery as a reactive round trip, never from the browser's claim. A hidden field
- * derives `exclude`, so a 422 never lands on a field with nothing on screen. A disabled or
- * dehydrated(false) field's posted value is replaced by its literal default before any condition
- * reads it.
+ * derives `exclude`, so a 422 never lands on a field with nothing on screen. A field that does not
+ * write (disabled, or dehydrated(false)) derives `exclude` too, and its posted value is replaced by
+ * its literal default before any condition reads it.
  *
  * Item fields compile per row under the owner's wildcard key (`lines.*`) through Laravel's
  * CompilableRules seam, so a per-row condition is answered per row and failures report at
@@ -211,8 +211,8 @@ trait CanBeValidated
     }
 
     /**
-     * Posted paths the reader may not write (disabled or dehydrated(false), in rows too), each
-     * with its replacing default.
+     * Posted paths the reader may not write (not dehydrated, in rows too), each with its replacing
+     * default.
      *
      * @param  array<string, mixed>  $data
      * @param  array<string, mixed>  $defaults
@@ -229,7 +229,7 @@ trait CanBeValidated
                 continue;
             }
 
-            if ($component->isDisabled() || ! $component->isDehydrated()) {
+            if (! $component->isDehydrated()) {
                 $untrusted[$name] = $defaults[$name] ?? null;
 
                 continue;
@@ -249,7 +249,7 @@ trait CanBeValidated
                 }
 
                 foreach ($this->rowSchema($component, $name, (string) $index, $row)->subtreeComponents() as $descendant) {
-                    if (! $descendant instanceof Field || ! ($descendant->isDisabled() || ! $descendant->isDehydrated())) {
+                    if (! $descendant instanceof Field || $descendant->isDehydrated()) {
                         continue;
                     }
 
@@ -357,7 +357,7 @@ trait CanBeValidated
                 continue;
             }
 
-            // Hidden, under a hidden container, or dehydrated(false): the key is excluded.
+            // Hidden, under a hidden container, or not dehydrated: the key is excluded.
             if ($hidden || ! $component->isDehydrated()) {
                 $rules[$name] = ['exclude'];
 

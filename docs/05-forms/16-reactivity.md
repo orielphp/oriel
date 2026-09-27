@@ -58,7 +58,7 @@ Form::make(route('accounts.store'))
     ])
 ```
 
-A disabled field still submits, unlike a hidden one, so its value is still yours to validate.
+A disabled field still submits, unlike a hidden one, but its value is not written: it derives `exclude`, so it never reaches `validated()`. Call `dehydrated()` on it to write it anyway, as Filament does, and its posted value is then validated like any other.
 
 ## Computing one field from another
 
