@@ -110,7 +110,7 @@ trait CanSaveToRelationship
 
         $rows = [];
         $claimed = [];
-        $declared = $this->declaredItemFields($relation, $this->operationFor($parent));
+        $declared = $this->declaredItemFields($this->operationFor($parent));
 
         foreach ($submitted as $index => $row) {
             if (! is_array($row)) {
@@ -348,27 +348,17 @@ trait CanSaveToRelationship
 
     /**
      * The item fields a submitted row may carry on this operation, plus the record key. A field
-     * kept out of the save, or under a hidden container, is left out, and so are the related
-     * record's key and the relation's own foreign key, which a row must never write whatever the
-     * schema declares.
+     * kept out of the save, or under a hidden container, is left out. No declared field is named
+     * after a column the relation writes itself: resolveRelation() refused that already.
      *
-     * @param  HasOneOrMany<Model, Model, Model>  $relation
      * @return array<string, true>
      */
-    private function declaredItemFields(HasOneOrMany $relation, string $operation): array
+    private function declaredItemFields(string $operation): array
     {
-        $fields = [
+        return [
             self::RECORD_KEY => true,
             ...array_fill_keys($this->savedFieldNames($this->itemTemplateComponents(), $operation), true),
         ];
-
-        unset($fields[$relation->getForeignKeyName()], $fields[$relation->getRelated()->getKeyName()]);
-
-        if ($relation instanceof MorphOneOrMany) {
-            unset($fields[$relation->getMorphType()]);
-        }
-
-        return $fields;
     }
 
     /**
@@ -434,6 +424,42 @@ trait CanSaveToRelationship
             throw new LogicException('Repeater::relationship(\''.$name.'\') needs a HasMany or HasOne relation; ['.$parent::class.'::'.$name.'()] returned ['.$relation::class.'].');
         }
 
+        $this->refuseKeyNamedFields($relation);
+
         return $relation;
+    }
+
+    /**
+     * A field named after a column the relation writes itself could never be saved, and was
+     * dropped from the row in silence, the reader's value with it. Refused, as a dotted item name
+     * is.
+     *
+     * @param  HasOneOrMany<Model, Model, Model>  $relation
+     */
+    private function refuseKeyNamedFields(HasOneOrMany $relation): void
+    {
+        $reserved = [
+            $relation->getForeignKeyName() => 'the foreign key its relation writes itself',
+            $relation->getRelated()->getKeyName() => 'the key of each related record, which the item key carries',
+        ];
+
+        if ($relation instanceof MorphOneOrMany) {
+            $reserved[$relation->getMorphType()] = 'the morph type its relation writes itself';
+        }
+
+        foreach ($this->itemTemplateComponents() as $component) {
+            foreach ($component->subtreeComponents() as $descendant) {
+                $name = $descendant instanceof Field ? $descendant->propValue('name') : null;
+
+                if (is_string($name) && isset($reserved[$name])) {
+                    throw new InvalidArgumentException(sprintf(
+                        'Repeater::make(\'%s\') declares a field named [%s], %s, so a row could never save it. Rename the field or drop it.',
+                        $this->fieldName() ?? '',
+                        $name,
+                        $reserved[$name],
+                    ));
+                }
+            }
+        }
     }
 }

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -16,6 +17,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Repeater\TableColumn;
+use Oriel\Oriel\Schema\Enums\Operation;
 
 /**
  * The Repeater's relationship() and orderColumn().
@@ -51,6 +53,23 @@ class RrProject extends Model
     {
         return $this->belongsToMany(RrTag::class, 'rr_project_tag', 'project_id', 'tag_id');
     }
+
+    /**
+     * @return MorphMany<RrComment, $this>
+     */
+    public function comments(): MorphMany
+    {
+        return $this->morphMany(RrComment::class, 'commentable');
+    }
+}
+
+class RrComment extends Model
+{
+    protected $table = 'rr_comments';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
 }
 
 class RrTask extends Model
@@ -95,6 +114,13 @@ beforeEach(function (): void {
     Schema::create('rr_tags', function (Blueprint $table): void {
         $table->id();
         $table->string('name');
+    });
+
+    Schema::create('rr_comments', function (Blueprint $table): void {
+        $table->id();
+        $table->morphs('commentable');
+        $table->string('title');
+        $table->integer('position')->nullable();
     });
 
     Schema::create('rr_project_tag', function (Blueprint $table): void {
@@ -672,14 +698,13 @@ it('gives a flag closure the operation the page gave it', function (): void {
     }
 });
 
-it('drops a field the form plainly never saves, and the relation\'s foreign key, from every row', function (): void {
+it('drops a field the form plainly never saves, and an undeclared foreign key, from every row', function (): void {
     [$ours, $theirs, $a, $b, $c] = rrSeed();
 
     $repeater = Repeater::make('tasks')
         ->schema([
             TextInput::make('title'),
             TextInput::make('position')->disabled(),
-            Hidden::make('project_id'),
         ])
         ->relationship('tasks')
         ->orderColumn('position')
@@ -697,6 +722,57 @@ it('drops a field the form plainly never saves, and the relation\'s foreign key,
 
     expect($a->fresh()->project_id)->toBe($ours->id)
         ->and($ours->tasks()->count())->toBe(3);
+});
+
+/*
+ * The relation writes its own foreign key, its record's key and a morph type, so a row can never
+ * save a field declared under one of those names. It used to be dropped from the row in silence,
+ * and the reader's value with it; it is refused as a dotted item name is.
+ */
+function rrKeyNamedRepeater(string $name, string $relation = 'tasks'): Repeater
+{
+    return Repeater::make($relation)
+        ->schema([TextInput::make('title'), Hidden::make($name)])
+        ->relationship($relation)
+        ->orderColumn('position');
+}
+
+it('refuses a declared field named after the relation\'s foreign key wherever the relation is reached', function (): void {
+    [$ours, , $a] = rrSeed();
+
+    expect(fn () => rrKeyNamedRepeater('project_id')->validateRelationship(rrRequest([[Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha']]), $ours))
+        ->toThrow(InvalidArgumentException::class, 'declares a field named [project_id], the foreign key')
+        ->and(fn () => rrKeyNamedRepeater('project_id')->saveRelationship($ours, [[Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha']]))
+        ->toThrow(InvalidArgumentException::class, 'declares a field named [project_id], the foreign key')
+        ->and(fn () => Form::make('/x')->record($ours)->schema([rrKeyNamedRepeater('project_id')])->toNode())
+        ->toThrow(InvalidArgumentException::class, 'declares a field named [project_id], the foreign key')
+        ->and(fn () => Form::make('/x')->operation(Operation::Create)->model(RrProject::class)->schema([rrKeyNamedRepeater('project_id')])->toNode())
+        ->toThrow(InvalidArgumentException::class, 'declares a field named [project_id], the foreign key');
+});
+
+it('refuses a declared field named after the related primary key', function (): void {
+    [$ours, , $a] = rrSeed();
+
+    expect(fn () => rrKeyNamedRepeater('id')->validateRelationship(rrRequest([[Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha', 'id' => 999]]), $ours))
+        ->toThrow(InvalidArgumentException::class, 'declares a field named [id], the key of each related record');
+});
+
+it('refuses a declared field named after a morph relation\'s type column and foreign key', function (): void {
+    $ours = RrProject::create(['name' => 'Ours']);
+
+    foreach (['commentable_type' => 'the morph type', 'commentable_id' => 'the foreign key'] as $name => $kind) {
+        expect(fn () => rrKeyNamedRepeater($name, 'comments')->validateRelationship(Request::create('/', 'POST', ['comments' => [['title' => 'x']]]), $ours))
+            ->toThrow(InvalidArgumentException::class, "declares a field named [{$name}], {$kind}");
+    }
+});
+
+it('draws a relationship repeater whose fields avoid the key names, the positive control', function (): void {
+    [$ours] = rrSeed();
+
+    expect(Form::make('/x')->operation(Operation::Create)->model(RrProject::class)->schema([rrRepeater()])->toNode()['children'][0]['type'])
+        ->toBe('repeater')
+        ->and(Form::make('/x')->record($ours)->schema([rrRepeater()])->toNode()['children'][0]['type'])
+        ->toBe('repeater');
 });
 
 it('drops a dehydrated(false) and a hidden() field, and keeps one whose condition is a closure', function (): void {
@@ -781,17 +857,4 @@ it('drops every field under a plainly hidden container, and a field kept out on 
 
     // `$ours` exists, so this is an edit: the edit-only locks hold and the create-only one does not.
     expect(array_keys($rows[0]))->toBe([Repeater::RECORD_KEY, 'title', 'fresh']);
-});
-
-it('drops a field named after the related primary key', function (): void {
-    [$ours, , $a] = rrSeed();
-
-    $repeater = Repeater::make('tasks')
-        ->schema([TextInput::make('title'), Hidden::make('id')])
-        ->relationship('tasks')
-        ->orderColumn('position');
-
-    $rows = $repeater->validateRelationship(rrRequest([[Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha', 'id' => 999]]), $ours);
-
-    expect(array_keys($rows[0]))->toBe([Repeater::RECORD_KEY, 'title']);
 });
