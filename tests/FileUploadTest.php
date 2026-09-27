@@ -216,6 +216,25 @@ describe('claiming', function (): void {
             ->and($path)->not->toContain('..');
     });
 
+    it('names the stored file by what its content is, never by the extension the reader sent', function (string $sent): void {
+        // A real upload, since UploadedFile::fake() reads its type off the name. A PNG with markup
+        // appended sniffs as image/png, so a `mimetypes:image/png` rule passes it; stored as `.html`
+        // on a public disk it would be served as a page from the application's own origin.
+        $path = tempnam(sys_get_temp_dir(), 'oriel');
+        file_put_contents($path, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==').'<script>window.__xss=1</script>');
+        $file = new UploadedFile($path, $sent, null, null, true);
+
+        expect(Validator::make(['f' => $file], ['f' => ['file', 'mimetypes:image/png']])->passes())->toBeTrue();
+
+        $stored = Upload::claim(Upload::receive($file, 'avatar')->value, 'avatar', 'public', 'avatars');
+
+        expect($stored)->toStartWith('avatars/')->toEndWith('.png');
+    })->with([
+        'sent as .html' => ['avatar.html'],
+        'sent as .svg' => ['avatar.svg'],
+        'sent as .png, the control' => ['avatar.png'],
+    ]);
+
     it('returns a retained path untouched, so an unchanged submit writes nothing', function (): void {
         Storage::disk('public')->put('avatars/face.png', 'bytes');
         $descriptor = Upload::retain('public', 'avatars/face.png', 'avatar');
