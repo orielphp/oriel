@@ -705,3 +705,12 @@ describe('the refusal policy after the review', function (): void {
             ->and(contentField()->addable(false)->searchable(fn (): bool => false)->toNode()['props'])->not->toHaveKey('searchable');
     });
 });
+
+it('drops a search lever a searchable() closure leaves without a box, and refuses one beside no searchable() at all', function (): void {
+    $props = contentField()->searchable(fn (): bool => false)->searchPrompt('Find')->searchDebounce(200)->toNode()['props'];
+
+    expect($props)->not->toHaveKeys(['searchable', 'searchDebounce'])
+        ->and($props['translations'])->not->toHaveKey('search_prompt');
+
+    expect(fn (): array => contentField()->searchPrompt('Find')->toNode())->toThrow(InvalidArgumentException::class, 'searchPrompt()');
+});

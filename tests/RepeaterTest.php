@@ -1051,3 +1051,23 @@ describe('the refusal policy after the review', function (): void {
         expect(itemsField()->itemHeaders(false)->toNode()['props']['translations'])->not->toHaveKey('remove');
     });
 });
+
+describe('the re-review\'s closure residuals', function (): void {
+    it('refuses a reorder with neither control only when every side is plain', function (): void {
+        expect(itemsField()->reorderable(fn (): bool => true)->reorderableWithDragAndDrop(false)->toNode()['props']['reorderable'])->toBeFalse()
+            ->and(itemsField()->itemHeaders(fn (): bool => true)->reorderableWithDragAndDrop(false)->toNode()['props']['reorderable'])->toBeFalse();
+
+        expect(fn (): array => itemsField()->reorderable()->reorderableWithDragAndDrop(false)->toNode())
+            ->toThrow(InvalidArgumentException::class, 'no way to reorder');
+    });
+
+    it('folds a mode-dead lever a closure turns on, and refuses a plain one', function (): void {
+        $table = fn (): Repeater => itemsField()->table([RepeaterTableColumn::make('Title')]);
+
+        expect($table()->collapsible(fn (): bool => true)->toNode()['props'])->not->toHaveKey('collapsible')
+            ->and($table()->itemHeaders(fn (): bool => false)->toNode()['props'])->not->toHaveKey('itemHeaders')
+            ->and($table()->truncateItemLabel(fn (): bool => false)->toNode()['props'])->not->toHaveKey('truncateLabel');
+
+        expect(fn (): array => $table()->collapsible()->toNode())->toThrow(InvalidArgumentException::class, 'collapsible()');
+    });
+});

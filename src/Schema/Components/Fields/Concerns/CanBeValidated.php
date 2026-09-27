@@ -150,6 +150,17 @@ trait CanBeValidated
         return $this;
     }
 
+    /**
+     * Kept out of every save by a literal disabled(), dehydrated(false) or hidden(). A closure is
+     * not read, since the boundary evaluating it has no row to evaluate it against.
+     */
+    protected function isPlainlyUnsaved(): bool
+    {
+        return $this->dehydrated === false
+            || ($this->dehydrated === null && $this->propValue('disabled') === true)
+            || $this->isPlainlyHidden();
+    }
+
     public function isDehydrated(): bool
     {
         $dehydrated = $this->evaluate($this->dehydrated, $this->evaluationBag());
