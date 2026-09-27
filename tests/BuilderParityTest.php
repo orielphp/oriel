@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\Cursor;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\HtmlString;
 use Oriel\Oriel\Exports\ExportColumn;
 use Oriel\Oriel\Exports\Exporter;
 use Oriel\Oriel\Exports\Models\Export;
@@ -1557,6 +1558,10 @@ function fixtureBuilders(): array
             ->fileAttachmentsUsing('/projects/1/rich/attachments')
             ->fileAttachmentsAcceptedFileTypes(['image/png', 'image/jpeg'])
             ->fileAttachmentsMaxSize(2048),
+        'nodes/rich-editor-merge-tags.json' => fn (): Component => RichEditor::make('body')
+            ->label('Body')
+            ->mergeTags(['name' => 'Full name', 'today' => "Today's date"])
+            ->activePanel('mergeTags'),
         // A security assertion as well as a shape: the record's body carries a <script> and the
         // fixture does not, because html() sanitizes at serialization. A fixture that passed with
         // the script present would be the regression.
@@ -1564,6 +1569,17 @@ function fixtureBuilders(): array
             ->record(['body' => '<h2 class="oriel-align-center">Kickoff</h2><p>Ship <strong>early</strong>.</p><script>alert(1)</script>'])
             ->schema([
                 TextEntry::make('body')->label('Body')->html(),
+            ]),
+        // The trust statement at the wire: a text value arrives escaped, an Htmlable one arrives
+        // through both belts (its script gone, its link severed from the opener), and a tag the
+        // map does not declare arrives as nothing.
+        'nodes/text-entry-html-merge-tags.json' => fn (): Component => Infolist::make()
+            ->record(['name' => 'Ann <Lee>', 'body' => '<p>Dear <span data-type="mergeTag" data-id="name"></span>, see <span data-type="mergeTag" data-id="profile"></span>.<span data-type="mergeTag" data-id="undeclared"></span></p>'])
+            ->schema([
+                TextEntry::make('body')->label('Body')->html()->mergeTags(fn ($record): array => [
+                    'name' => $record['name'],
+                    'profile' => new HtmlString('<a href="/people/1">profile</a><script>alert(1)</script>'),
+                ]),
             ]),
         'nodes/textarea.json' => fn (): Component => Textarea::make('message')
             ->label('Message')

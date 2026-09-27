@@ -96,7 +96,7 @@ it('refuses a button name outside the vocabulary it renders', function () {
     // The names v5 registers but this slice does not build are refused rather than
     // accepted-and-dropped: a name that draws no button is the inert control the
     // doctrine says to refuse.
-    RichEditor::make('body')->toolbarButtons([['mergeTags']]);
+    RichEditor::make('body')->toolbarButtons([['customBlocks']]);
 })->throws(InvalidArgumentException::class, 'which is not one of the toolbar buttons');
 
 it('refuses a flat list where groups are expected', function () {
