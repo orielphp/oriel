@@ -2,13 +2,12 @@
 
 declare(strict_types=1);
 
-use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
-use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 
 /*
@@ -88,6 +87,13 @@ class MasReviewPage extends Page
                     Repeater::make('lines')->schema([
                         TextInput::make('line')->placeholder(fn (?MountedAction $parentAction): string => 'ROW:'.($parentAction?->getRawData()['title'] ?? 'NONE')),
                     ]),
+                ]),
+            ]),
+            // Round three: a toggle the renderer seeds false for its null default.
+            Action::make('Toggle parent')->key('toggle-parent')->action('/mas/tp')->schema([TextInput::make('title')])->extraModalFooterActions([
+                Action::make('Toggle child')->key('toggle-child')->action('/mas/tc')->schema([
+                    Toggle::make('urgent')->default(fn (?MountedAction $parentAction): ?bool => $parentAction === null ? null : ($parentAction->getRawData()['title'] ?? '') === 'Urgent'),
+                    TextInput::make('note')->live(),
                 ]),
             ]),
             Action::make('Counted')
@@ -249,58 +255,6 @@ it('hands a root action null and an empty chain, as v5 injects null into a root 
         ->and(masDefault($scope, 'chain'))->toBe('elsewhere-reader');
 });
 
-/*
- * A re-evaluation answers each field with its posted value, so a default drawn from the parents
- * would never reach a field the form already holds. The open pass (no field changed) is where the
- * server decides it, as a $set does: a field still holding its parentless value takes the one the
- * parents give, and is written back; one the reader changed keeps its value.
- */
-it('writes a parent-drawn default into an untouched field on the open pass', function (?string $firstPaint): void {
-    $scope = masScope($this, '/mas', [
-        'state' => ['prefix' => $firstPaint],
-        'updated' => null,
-        'action' => 'generate-reference',
-        'parents' => [['key' => 'create-invoice', 'state' => ['title' => 'March']]],
-    ]);
-
-    expect(masDefault($scope, 'prefix'))->toBe('MAR')
-        ->and($scope['props']['reactiveWrites'])->toContain('prefix');
-})->with([
-    // The renderer posts what the first paint drew: null here, a literal where the closure falls
-    // back to one without parents (the playground's `TSK`), which the fill would otherwise have
-    // made the field's default before the pass looked.
-    'a null first paint' => [null],
-]);
-
-it('writes over a literal first paint too, the value its default gives without parents', function (): void {
-    $scope = masScope($this, '/mas', [
-        'state' => ['label' => 'NONE'],
-        'updated' => null,
-        'action' => 'labelled-reference',
-        'parents' => [['key' => 'create-invoice', 'state' => ['title' => 'March']]],
-    ]);
-
-    expect(masDefault($scope, 'label'))->toBe('March')
-        ->and($scope['props']['reactiveWrites'])->toContain('label');
-});
-
-it('keeps a value the reader changed, and adopts nothing once a field has changed', function (array $payload): void {
-    $scope = masScope($this, '/mas', [
-        'action' => 'generate-reference',
-        'parents' => [['key' => 'create-invoice', 'state' => ['title' => 'March']]],
-        ...$payload,
-    ]);
-
-    expect($scope['props']['reactiveWrites'] ?? [])->not->toContain('prefix');
-
-    if ($payload['updated'] === null) {
-        expect(masDefault($scope, 'prefix'))->toBe('MINE');
-    }
-})->with([
-    'a changed value on the open pass' => [['state' => ['prefix' => 'MINE'], 'updated' => null]],
-    'a later pass' => [['state' => ['prefix' => null], 'updated' => 'chain']],
-]);
-
 it('re-evaluates a nested modal that reads no parent under a parent with no key', function (): void {
     $scope = masScope($this, '/mas-review', ['state' => ['note' => 'x'], 'updated' => 'note', 'action' => 'zz-plain']);
 
@@ -323,18 +277,6 @@ it('builds the parent\'s schema once however often a pass reads it', function ()
     expect($once)->toBeGreaterThan(0)->toBeLessThanOrEqual(3);
 });
 
-it('counts an empty string or an empty list as untouched on the open pass', function (mixed $firstPaint): void {
-    $scope = masScope($this, '/mas', [
-        'state' => ['prefix' => $firstPaint],
-        'updated' => null,
-        'action' => 'generate-reference',
-        'parents' => [['key' => 'create-invoice', 'state' => ['title' => 'March']]],
-    ]);
-
-    expect(masDefault($scope, 'prefix'))->toBe('MAR')
-        ->and($scope['props']['reactiveWrites'])->toContain('prefix');
-})->with(['an empty string' => [''], 'an empty list' => [[]]]);
-
 it('reads the parent for a closure inside a repeater item, which is where the parent is handed', function (): void {
     $envelope = $this->get('/mas-review', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
     $scope = masScope($this, '/mas-review', ['state' => ['note' => 'x'], 'updated' => 'note', 'action' => 'rows-child', 'parents' => [['key' => 'rows-parent', 'state' => ['title' => 'March']]]]);
@@ -343,15 +285,80 @@ it('reads the parent for a closure inside a repeater item, which is where the pa
         ->and(json_encode($scope))->toContain('ROW:March');
 });
 
-it('keeps whitespace the reader typed, and adopts over a raw empty string, with no input middleware', function (string $posted, bool $adopted): void {
-    $this->withoutMiddleware([TrimStrings::class, ConvertEmptyStringsToNull::class]);
+/*
+ * Only the renderer knows which fields still hold what it seeded at first paint (a toggle's null
+ * default is seeded false), so it names them under `opening` on every pass until one answers, and
+ * the server writes a parent-drawn default into exactly those. A prefilled field is not named.
+ */
+it('writes a parent-drawn default into every field the renderer names as untouched', function (): void {
+    $scope = masScope($this, '/mas-review', [
+        'state' => ['urgent' => false, 'note' => null],
+        'updated' => null,
+        'action' => 'toggle-child',
+        Page::REACTIVE_OPENING_KEY => ['urgent', 'note'],
+        'parents' => [['key' => 'toggle-parent', 'state' => ['title' => 'Urgent']]],
+    ]);
 
+    expect(masDefault($scope, 'urgent'))->toBeTrue()
+        ->and($scope['props']['reactiveWrites'])->toBe(['urgent']);
+});
+
+it('writes nothing into a field the renderer did not name, whatever it holds', function (): void {
     $scope = masScope($this, '/mas', [
-        'state' => ['prefix' => $posted],
+        'state' => ['prefix' => 'INV'],
         'updated' => null,
         'action' => 'generate-reference',
+        Page::REACTIVE_OPENING_KEY => [],
         'parents' => [['key' => 'create-invoice', 'state' => ['title' => 'March']]],
     ]);
 
-    expect(in_array('prefix', $scope['props']['reactiveWrites'] ?? [], true))->toBe($adopted);
-})->with(['a space' => [' ', false], 'an empty string' => ['', true]]);
+    expect($scope['props']['reactiveWrites'] ?? [])->not->toContain('prefix');
+});
+
+it('still writes on a named pass that left before the open pass answered', function (): void {
+    $scope = masScope($this, '/mas-review', [
+        'state' => ['urgent' => false, 'note' => 'typed'],
+        'updated' => 'note',
+        'action' => 'toggle-child',
+        Page::REACTIVE_OPENING_KEY => ['urgent'],
+        'parents' => [['key' => 'toggle-parent', 'state' => ['title' => 'Urgent']]],
+    ]);
+
+    expect($scope['props']['reactiveWrites'])->toContain('urgent');
+});
+
+it('refuses a parent reader the page never hands its parents, by name', function (string $page): void {
+    Page::route('mas-refused', $page);
+
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->get('/mas-refused', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1']))
+        ->toThrow(LogicException::class, 'handed its parents only');
+})->with([
+    'a field in a modal\'s content slot' => [MasContentReaderPage::class],
+    'an action inside a modal\'s form' => [MasFormActionReaderPage::class],
+]);
+
+class MasContentReaderPage extends Page
+{
+    protected function content(): array
+    {
+        return [masInvoiceAction(Action::make('Slot reader')->key('slot-reader')->action('/mas/slot')->schema([TextInput::make('a')])->modalContent([
+            TextInput::make('peek')->placeholder(fn (?MountedAction $parentAction): string => 'SLOT:'.($parentAction?->getKey() ?? 'NONE')),
+        ]))];
+    }
+}
+
+class MasFormActionReaderPage extends Page
+{
+    protected function content(): array
+    {
+        return [masInvoiceAction(Action::make('Form holder')->key('form-holder')->action('/mas/holder')->schema([
+            TextInput::make('code')->afterContent([
+                Action::make('In form')->key('in-form')->action('/mas/in-form')->schema([
+                    TextInput::make('x')->default(fn (?MountedAction $parentAction): string => $parentAction?->getKey() ?? 'NONE'),
+                ]),
+            ]),
+        ]))];
+    }
+}
