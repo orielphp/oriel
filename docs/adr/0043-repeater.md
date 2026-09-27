@@ -302,3 +302,7 @@ Filament 5.x, verified from source on 2026-07-27: `Repeater.php` (`CanGenerateUu
 Laravel v13: `Illuminate\Http\Concerns\CanBePrecognitive::shouldValidatePrecognitiveAttribute()` for the pattern-to-regex conversion, and the validator's wildcard keying behaviour measured directly.
 
 Builds on ADR-0002 (canonical minimisation, and the open `slots` map that made this additive), ADR-0005 (the FormRequest as sole validation authority), ADR-0027 D1/D2 (the compound state contract, and the deferral this closes), ADR-0029 (`fill()`), ADR-0031 D1/D5 (app-owned endpoints and the edit-value guarantee), ADR-0032 T2 (concealed errors), ADR-0036 (RepeatableEntry, whose per-item expansion this follows), ADR-0041 (Precognition rule-key scoping, whose rule of thumb this corrects), and ADR-0042 (the upload field an item may contain).
+
+## Amendment (2026-09-27): reorder is on by default
+
+This record shipped `reorderable()` as an opt-in without saying that v5's is on by default (`Repeater.php:54` at v5.9.0). ADR-0112 D1 elected v5's default as a breaking change: the wire now carries `reorderable: false` when it is off. The grip and its arrow keys are unchanged, and a disabled field no longer reorders through them.

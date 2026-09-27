@@ -143,7 +143,7 @@ Repeater::make('members')
     ->reorderableWithDragAndDrop(false)
 ```
 
-Every flag takes a closure, and that is where the refusals stop: a plain `addable(false)` beside `addActionLabel()` names two things that can never both be true, but `addable(fn () => $user->can('add'))` is a permission check, so the controls it governs simply follow it. On a disabled field no row can be added, duplicated, removed or moved, the reorder controls included.
+Every flag takes a closure, and that is where the refusals stop: a plain `addable(false)` beside `addActionLabel()` names two things that can never both be true, but `addable(fn () => $user->can('add'))` is a permission check, so for a reader it returns false for, the add button is simply not drawn. The same rule holds for every combination this page says is refused: literal values that contradict each other throw while you build the page, and a closure is followed. On a disabled field no row can be added, duplicated, removed or moved, the reorder controls included.
 
 On a relationship-backed repeater these flags also hold at the server; see [what the flags enforce](#what-the-flags-enforce). Elsewhere they are controls: the FormRequest is the authority on what a submitted list may contain, and `minItems()` and `maxItems()` are the flags it can enforce.
 
@@ -379,6 +379,10 @@ A relationship-backed repeater reorders only when it has an `orderColumn()`, as 
 ### What the flags enforce
 
 Here the flags hold at the server as well as on screen. Under `addable(false)`, `validateRelationship()` refuses a submitted row with no record key, because saving it would create a record; under `deletable(false)`, it refuses a submission that leaves out a record the relation holds, because saving it would delete one. Either way the whole submission is refused before anything is written, as a claim on another parent's record is. Filament's save creates and deletes whatever the submitted state says, whatever the flags are. A reorder and an edit of every row still pass.
+
+`saveRelationship()` holds the flags too: under `deletable(false)` it keeps a record created after the request was validated, and under `addable(false)` it refuses any row it cannot match to a record it holds, so a record deleted since validation is not quietly recreated. A flag closure receives the parent record as `$record` and the page's operation as `$operation`, as it did when the page was drawn; one that reads form state through `$get` cannot be evaluated at the boundary, which has no reactive form, and says so.
+
+Two more things the boundary does whether or not the flags are set. A record key must match a member's key exactly: `+5` or `05` for record 5 is refused rather than read as 5, because the save matches keys exactly and would otherwise delete record 5 and create a new one. And each row it returns carries only the fields the item schema declares, plus the key, so a submitted row cannot write a column the form does not draw. A field kept out of the save on this operation is left out too: `disabled()`, `dehydrated(false)` or `hidden()` written as a literal, or as `disabledOn()`, `hiddenOn()` or `visibleOn()`, which the boundary decides from the operation, and every field under a hidden container. So are the related record's own key and the relation's foreign key, even when the schema declares a field by that name. A field hidden by any other closure is kept, because the boundary has no row to evaluate it against; the FormRequest is where a per-row rule belongs. The operation is a create while the parent is being created, including after the app has saved it and before it saves the rows.
 
 ### What is refused
 
