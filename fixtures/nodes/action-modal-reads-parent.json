@@ -1,0 +1,20 @@
+{
+    "type": "action",
+    "key": "generate-reference",
+    "props": {
+        "label": "Generate reference",
+        "action": "/invoices/reference",
+        "reactive": "/invoices/_oriel/reactive",
+        "readsParent": true
+    },
+    "children": [
+        {
+            "type": "text-input",
+            "props": {
+                "name": "prefix",
+                "label": "Prefix",
+                "default": "INV"
+            }
+        }
+    ]
+}

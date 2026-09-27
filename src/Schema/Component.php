@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use LogicException;
+use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
@@ -483,7 +484,8 @@ abstract class Component
 
     /**
      * Whether a closure asks for the state utilities, by the two routes injection resolves them:
-     * the parameter name or its declared type.
+     * the parameter name or its declared type. A nested modal's parents count: they arrive only
+     * through its page's re-evaluation (ADR-0113).
      */
     private static function readsState(Closure $closure): bool
     {
@@ -495,6 +497,38 @@ abstract class Component
             $type = $parameter->getType();
 
             if ($type instanceof ReflectionNamedType && in_array($type->getName(), [Get::class, Set::class], true)) {
+                return true;
+            }
+        }
+
+        return self::asksForParent($closure);
+    }
+
+    /** Whether anything this component holds asks for `$parentAction` or `$mountedActions`. */
+    public function readsParentAction(): bool
+    {
+        return self::holdsParentReader((array) $this);
+    }
+
+    /** @param  array<mixed>  $values */
+    private static function holdsParentReader(array $values): bool
+    {
+        foreach ($values as $value) {
+            if (($value instanceof Closure && self::asksForParent($value)) || (is_array($value) && self::holdsParentReader($value))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function asksForParent(Closure $closure): bool
+    {
+        foreach (new ReflectionFunction($closure)->getParameters() as $parameter) {
+            $type = $parameter->getType();
+
+            if (in_array($parameter->getName(), ['parentAction', 'mountedActions'], true)
+                || ($type instanceof ReflectionNamedType && $type->getName() === MountedAction::class)) {
                 return true;
             }
         }

@@ -11,6 +11,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
+use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\Field;
@@ -46,6 +47,9 @@ final class Form extends Component
 
     /** @var class-string<Model>|null */
     private ?string $modelClass = null;
+
+    /** @var list<MountedAction> */
+    private array $mountedActions = [];
 
     private ?FormState $submittedState = null;
 
@@ -465,6 +469,21 @@ final class Form extends Component
     }
 
     /**
+     * A nested modal's chain, root first, itself last, for its closures' `$parentAction` and
+     * `$mountedActions` (ADR-0113). Set by the action whose fields this form lends.
+     *
+     * @internal
+     *
+     * @param  list<MountedAction>  $mountedActions
+     */
+    public function mountedActions(array $mountedActions): static
+    {
+        $this->mountedActions = $mountedActions;
+
+        return $this;
+    }
+
+    /**
      * The model the form's relationship selects resolve against. Walks the built tree now, so call
      * it after the schema is complete; Resource pages call it.
      *
@@ -813,7 +832,7 @@ final class Form extends Component
 
         $state ??= FormState::make($old);
 
-        $context = ReactiveContext::make($state, $this->operation, fn (string $path): ?Field => $this->fieldAt($path), $this->record, $this->modelClass);
+        $context = ReactiveContext::make($state, $this->operation, fn (string $path): ?Field => $this->fieldAt($path), $this->record, $this->modelClass, $this->mountedActions);
 
         $this->applyReactiveContext($context);
 

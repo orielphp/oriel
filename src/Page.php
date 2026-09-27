@@ -8,10 +8,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Inertia\Support\Header;
 use LogicException;
+use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Routing\PageRoutes;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
@@ -100,6 +102,13 @@ abstract class Page
      * table can show.
      */
     public const string REACTIVE_RECORD_KEY = 'record';
+
+    /**
+     * The payload member carrying a nested modal's chain, nearest first, each `{key, state}`: what
+     * the reader has typed in the modals it is drawn inside. Only state is taken from it; the page
+     * resolves the parents themselves from its own walk (ADR-0113).
+     */
+    public const string REACTIVE_PARENTS_KEY = 'parents';
 
     /**
      * The payload member naming the page form a re-evaluation answers: its key, or its action when
@@ -320,8 +329,17 @@ abstract class Page
 
         $actions = [];
 
-        foreach ($this->reactiveModalActions($content) as [$action]) {
+        foreach ($this->reactiveModalActions($content) as [$action, $ancestors]) {
             $key = $action->requireReactiveScopeKey();
+
+            // A nested modal names its parents by key, so every one it reads must have one.
+            if ($action->modalReadsParent()) {
+                foreach ($ancestors as $ancestor) {
+                    if ($ancestor instanceof Action) {
+                        $ancestor->requireParentScopeKey();
+                    }
+                }
+            }
 
             if (isset($actions[$key])) {
                 throw new LogicException(sprintf(
@@ -459,10 +477,57 @@ abstract class Page
                 }
             }
 
-            return $action->toNode();
+            $chain = $this->mountedChain($action, $ancestors, $payload);
+
+            if ($chain === null) {
+                return null;
+            }
+
+            return $action->mountedActions($chain)->toNode();
         }
 
         return null;
+    }
+
+    /**
+     * A nested modal's chain, root first, itself last: the actions whose modals enclose it on this
+     * page, found by the page's own walk, each over the state the re-evaluation posted for its key.
+     * The client supplies state and nothing else, so a posted key naming any other action is
+     * ignored. Null for a chain that cannot be read.
+     *
+     * @param  list<Component>  $ancestors
+     * @param  array<array-key, mixed>  $payload
+     * @return list<MountedAction>|null
+     */
+    private function mountedChain(Action $action, array $ancestors, array $payload): ?array
+    {
+        try {
+            $posted = MountedAction::entries($payload[self::REACTIVE_PARENTS_KEY] ?? []);
+        } catch (ValidationException) {
+            return null;
+        }
+
+        $states = [];
+
+        foreach ($posted as [$key, $state]) {
+            if (array_key_exists($key, $states)) {
+                return null;
+            }
+
+            $states[$key] = $state;
+        }
+
+        $chain = [];
+
+        foreach ($ancestors as $ancestor) {
+            if ($ancestor instanceof Action) {
+                $chain[] = MountedAction::forScope($ancestor, $states[$ancestor->requireParentScopeKey()] ?? []);
+            }
+        }
+
+        $own = $payload['state'] ?? [];
+
+        return [...$chain, MountedAction::forScope($action, is_array($own) ? $own : [])];
     }
 
     /**
