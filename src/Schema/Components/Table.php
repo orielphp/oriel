@@ -216,8 +216,8 @@ final class Table extends Component implements DefersLoading
         // Action-schema relationship selects resolve against the table's query model; a records()
         // table has none, so such a field fails in its own resolution.
         if ($this->query !== null) {
-            foreach ($this->actionSchemaSelects() as $select) {
-                $select->resolveUsingModel($this->query->getModel()::class);
+            foreach ($this->relationshipFieldsIn(self::visibleActions([...$this->recordActions, ...$this->toolbarActions])) as $field) {
+                $field->resolveUsingModel($this->query->getModel()::class);
             }
         }
 

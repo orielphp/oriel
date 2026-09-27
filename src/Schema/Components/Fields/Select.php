@@ -10,9 +10,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\HasPivotData;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\InteractsWithRelationship;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
 use Oriel\Oriel\Schema\Concerns\HasAffixes;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
+use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
 use Oriel\Oriel\Schema\Enums\Width;
 use Oriel\Oriel\Schema\Support\OptionList;
 use Oriel\Oriel\Schema\Support\OptionSearch;
@@ -20,13 +23,16 @@ use Oriel\Oriel\Schema\Support\OptionSearch;
 /**
  * Options travel as an ordered list of {value, label} so order and value types survive. multiple()
  * switches to array state, searchable() to a combobox, optionsUrl() adds async options, and
- * relationship() loads options from an Eloquent relation through the schema's model context. The
- * current value's pair always rides selectedOptions, so a prefilled form labels it with no fetch.
+ * relationship() loads options from an Eloquent relation through the schema's model context, and
+ * fills from and saves to it. The current value's pair always rides selectedOptions, so a
+ * prefilled form labels it with no fetch.
  */
-final class Select extends Field
+final class Select extends Field implements CanSaveThroughRelationship
 {
     use HasAffixes;
+    use HasPivotData;
     use HasPlaceholder;
+    use InteractsWithRelationship;
     use NormalizesOptions {
         optionValuesForValidation as protected closedOptionValuesForValidation;
     }
@@ -39,11 +45,7 @@ final class Select extends Field
     /** The same token a row action's url uses: the key of the one record the url addresses. */
     public const string OPTION_KEY_PLACEHOLDER = '{key}';
 
-    private ?string $relationshipName = null;
-
-    private ?string $relationshipTitleAttribute = null;
-
-    private ?Closure $modifyRelationshipQueryUsing = null;
+    private bool $ignoresRelationshipRecord = false;
 
     private ?Closure $getSearchResultsUsing = null;
 
@@ -100,9 +102,6 @@ final class Select extends Field
 
     /** @var list<Component> */
     private array $editOptionComponents = [];
-
-    /** @var class-string<Model>|null */
-    private ?string $modelClass = null;
 
     /**
      * One option value, or a list under multiple() (an empty list is omitted).
@@ -368,25 +367,23 @@ final class Select extends Field
     }
 
     /**
-     * Options from an Eloquent relationship: the title attribute keyed by primary key,
-     * modifyQueryUsing applied, capped at optionsLimit. Needs model context: Form::model() on a
-     * page (Resource pages call it), or the owning table's model for action-schema fields.
-     * Searchable on a resource schema, the resource options route serves the search and the field
-     * serializes its optionsUrl.
+     * v5's relationship(): options from an Eloquent relation, modifyQueryUsing applied and capped
+     * at optionsLimit, the value filled from the relation and saved back through it, and every
+     * value validated against the same query. The name defaults to the field's; the title
+     * attribute may be omitted when getOptionLabelFromRecordUsing() labels the record.
+     * `ignoreRecord` leaves the form's own record out, for a relation to its own model. Needs
+     * model context: Form::model() on a page (Resource pages call it), or the owning table's model
+     * for action-schema fields. Searchable on a resource schema, the resource options route serves
+     * the search and the field serializes its optionsUrl.
      */
-    public function relationship(string $name, string $titleAttribute, ?Closure $modifyQueryUsing = null): static
+    public function relationship(?string $name = null, ?string $titleAttribute = null, ?Closure $modifyQueryUsing = null, bool $ignoreRecord = false): static
     {
-        if ($name === '' || $titleAttribute === '') {
-            throw new InvalidArgumentException('A relationship select requires a non-empty relationship name and title attribute.');
-        }
-
         if ($this->hasProp('options')) {
             throw new InvalidArgumentException(sprintf('The select "%s" declares both options() and relationship(); they are mutually exclusive.', $this->fieldName()));
         }
 
-        $this->relationshipName = $name;
-        $this->relationshipTitleAttribute = $titleAttribute;
-        $this->modifyRelationshipQueryUsing = $modifyQueryUsing;
+        $this->setRelationship($name, $titleAttribute, $modifyQueryUsing);
+        $this->ignoresRelationshipRecord = $ignoreRecord;
 
         return $this;
     }
@@ -421,16 +418,6 @@ final class Select extends Field
     }
 
     /**
-     * Called by Form::model() and by the owning table; the first context wins.
-     *
-     * @param  class-string<Model>  $model
-     */
-    public function resolveUsingModel(string $model): void
-    {
-        $this->modelClass ??= $model;
-    }
-
-    /**
      * An explicit getSearchResultsUsing() closure, or the built-in relationship search on a
      * searchable field.
      */
@@ -459,13 +446,13 @@ final class Select extends Field
         }
 
         $query = OptionSearch::apply(
-            $this->relationshipQuery(),
+            $this->optionsQuery(),
             $this->searchColumns() ?? [],
             $search,
             sprintf('search column on the select "%s"', $this->fieldName()),
         );
 
-        return $this->pluckPairs($query->limit($this->resolvedOptionsLimit()));
+        return $this->relatedOptionPairs($query->limit($this->resolvedOptionsLimit()));
     }
 
     protected function type(): string
@@ -491,7 +478,7 @@ final class Select extends Field
             }
 
             if ($this->preloadsOptions($searchable)) {
-                $props['options'] = $this->pluckPairs($this->relationshipQuery()->limit($this->resolvedOptionsLimit()));
+                $props['options'] = $this->relatedOptionPairs($this->optionsQuery()->limit($this->resolvedOptionsLimit()));
             } else {
                 if (! array_key_exists('optionsUrl', $props)) {
                     throw new InvalidArgumentException(sprintf('The select "%s" is a searchable relationship select that does not preload, so its options come from the async endpoint, and it has none. Give it optionsUrl(), put it on a resource-owned schema (which injects the resource options route), or call preload() to embed the options as before.', $this->fieldName()));
@@ -599,6 +586,10 @@ final class Select extends Field
      */
     private function guardSearchColumns(): void
     {
+        if ($this->relationshipName !== null && $this->getSearchResultsUsing === null && $this->searchColumns() === null && $this->hasAsyncSearch()) {
+            throw new InvalidArgumentException(sprintf('The select "%s" labels its records through getOptionLabelFromRecordUsing() with no title attribute, so its search has no column to match. Name the columns with searchable([...]).', $this->fieldName()));
+        }
+
         if ($this->searchColumns === null) {
             return;
         }
@@ -639,9 +630,9 @@ final class Select extends Field
         }
 
         if ($this->relationshipName !== null) {
-            $query = $this->relationshipQuery();
+            $query = $this->optionsQuery();
 
-            return $this->pluckPairs($query->whereIn($query->qualifyColumn($query->getModel()->getKeyName()), $missing));
+            return $this->relatedOptionPairs($query->whereIn($query->qualifyColumn($this->keyColumn()), $missing));
         }
 
         if ($multiple && $this->getOptionLabelsUsing !== null) {
@@ -807,62 +798,21 @@ final class Select extends Field
     }
 
     /**
-     * Shared by the options, the search and the label resolution, with modifyQueryUsing applied.
+     * Shared by the options, the search, the labels and validation: the related query with
+     * modifyQueryUsing applied, less the form's own record under ignoreRecord.
      *
      * @return Builder<covariant Model>
      */
-    private function relationshipQuery(): Builder
+    private function optionsQuery(): Builder
     {
-        if ($this->relationshipName === null) {
-            throw new InvalidArgumentException(sprintf('The select "%s" has no relationship() to resolve.', $this->fieldName()));
-        }
+        $query = $this->relatedQuery();
+        $record = $this->evaluationBag()['record'] ?? null;
 
-        if ($this->modelClass === null) {
-            throw new InvalidArgumentException(sprintf('The relationship select "%s" needs model context: call Form::model() after the schema is complete, or declare it on a resource form or a table action schema.', $this->fieldName()));
-        }
-
-        $model = new $this->modelClass;
-        $name = $this->relationshipName;
-
-        if (! method_exists($model, $name)) {
-            throw new InvalidArgumentException(sprintf('The select "%s" names an unknown relationship "%s" on %s.', $this->fieldName(), $name, $this->modelClass));
-        }
-
-        $relation = $model->{$name}();
-
-        if (! $relation instanceof Relation) {
-            throw new InvalidArgumentException(sprintf('The select "%s" expects "%s" on %s to be an Eloquent relationship.', $this->fieldName(), $name, $this->modelClass));
-        }
-
-        $query = $relation->getRelated()->newQuery();
-
-        if ($this->modifyRelationshipQueryUsing !== null) {
-            $query = $this->evaluateBuilder(
-                $this->modifyRelationshipQueryUsing,
-                ['query' => $query],
-                $query,
-                sprintf('modifyRelationshipQueryUsing() on select "%s"', $this->fieldName()),
-            );
+        if ($this->ignoresRelationshipRecord && $record instanceof Model && $record->exists) {
+            $query->where($record->getQualifiedKeyName(), '!=', $record->getKey());
         }
 
         return $query;
-    }
-
-    /**
-     * The key's native type is preserved: an integer key travels as an integer.
-     *
-     * @param  Builder<covariant Model>  $query
-     * @return list<array{value: mixed, label: mixed}>
-     */
-    private function pluckPairs(Builder $query): array
-    {
-        $pairs = [];
-
-        foreach ($query->pluck($query->qualifyColumn((string) $this->relationshipTitleAttribute), $query->getModel()->getKeyName()) as $value => $label) {
-            $pairs[] = ['value' => $value, 'label' => is_scalar($label) ? (string) $label : ''];
-        }
-
-        return $pairs;
     }
 
     private function resolvedOptionsLimit(): int
@@ -889,6 +839,24 @@ final class Select extends Field
 
     /** Applied per chosen value (`{name}.*`), since the state is a list. */
     protected function validatesOptionsPerItem(): bool
+    {
+        return $this->holdsManyRecords();
+    }
+
+    /**
+     * A relationship select's values must be ones its query returns, as v5 validates them through
+     * its label query.
+     *
+     * @return list<mixed>
+     */
+    public function getValidationRules(): array
+    {
+        $rules = parent::getValidationRules();
+
+        return $this->relationshipName === null ? $rules : [...$rules, $this->relationshipRule(fn (): Builder => $this->optionsQuery())];
+    }
+
+    protected function holdsManyRecords(): bool
     {
         return $this->evaluate($this->propValue('multiple'), $this->evaluationBag()) === true;
     }

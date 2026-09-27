@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Concerns;
 
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
 
 /**
  * The shared select-field walker behind the async options plumbing. A Form walks its schema and a
@@ -41,6 +42,34 @@ trait FindsSelectFields
         }
 
         return $selects;
+    }
+
+    /**
+     * Every field that can resolve against a model (a relationship Select, CheckboxList or modal
+     * table select), for the context an owning table hands down.
+     *
+     * @param  list<Component>  $components
+     * @return list<CanSaveThroughRelationship>
+     */
+    private function relationshipFieldsIn(array $components): array
+    {
+        $fields = [];
+
+        foreach ($components as $component) {
+            if ($component instanceof CanSaveThroughRelationship) {
+                $fields[] = $component;
+
+                continue;
+            }
+
+            $fields = [
+                ...$fields,
+                ...$this->relationshipFieldsIn($component->componentChildren()),
+                ...$this->relationshipFieldsIn($component->slotComponents()),
+            ];
+        }
+
+        return $fields;
     }
 
     /**
