@@ -49,15 +49,45 @@ CheckboxList::make('interests')
 
 ## Laying the options out in columns
 
-`columns()` lays the options out in a responsive grid with the given number of columns, rather than a single stacked list.
+`columns()` lays the options out in the given number of columns rather than a single stacked list. As in Filament, they read down each column and then across, so the first half of the list is the first column. `gridDirection('row')` lays them across each row instead.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
+use Oriel\Oriel\Schema\Enums\GridDirection;
 
 CheckboxList::make('interests')
     ->options(['news' => 'News', 'offers' => 'Offers', 'updates' => 'Updates'])
     ->columns(2)
+    ->gridDirection(GridDirection::Row)
 ```
+
+## Describing each option
+
+`descriptions()` draws a line under an option's label, keyed by option value. The checkbox is described by it, so a screen reader announces it with the label.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
+
+CheckboxList::make('channels')
+    ->options(['mail' => 'Mail', 'sms' => 'SMS'])
+    ->descriptions(['sms' => 'Text messages, charged at your carrier\'s rate'])
+```
+
+## Options from a relationship
+
+`relationship()` offers a BelongsToMany's related records as the options, ordered by the title attribute unless the third argument orders them, ticks the ones the record holds, and syncs the relation when the form saves: the records unticked are detached and the ones ticked attached, `pivotData()` written on every row kept or added. The same query validates each submitted value, and a record it leaves out is neither detached nor attached. `getOptionLabelFromRecordUsing()` and `getOptionDescriptionFromRecordUsing()` read a label and a description off each record.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
+
+CheckboxList::make('technologies')
+    ->relationship(titleAttribute: 'name')
+    ->getOptionDescriptionFromRecordUsing(fn ($record): string => $record->summary)
+    ->pivotData(['source' => 'onboarding'])
+    ->columns(2)
+```
+
+A resource page fills and saves the relationship for you. An application page calls `$form->fillRelationships($record)` when it fills the form, and `$form->withoutRelationships($validated)` and `$form->saveRelationships($record, $validated)` when it saves, as for a [relationship select](04-select.md#saving-through-the-relationship). A disabled or hidden list keeps what the record has. `searchable()` and `bulkToggleable()` work over a relationship's records as over declared options, and draw even while the relation holds no records yet.
 
 ## Setting the initial selections
 
@@ -145,8 +175,8 @@ CheckboxList::make('interests')
 
 **Select-all applies to what the user can currently see.** With a search active it selects the matching options only, and it leaves anything already selected but hidden by the filter alone. Deselect-all works the same way in reverse, and neither touches a disabled option. This is Filament's behaviour too, and it is the behaviour to expect when you read the submitted value: after searching for "PHP" and pressing select-all, only PHP is added.
 
-Both options need `options()`. A search box that filters nothing and a select-all that selects nothing are refused when the field is built, rather than rendered as controls that do not work.
+Both options need `options()` or `relationship()`. A search box that filters nothing and a select-all that selects nothing are refused when the field is built, rather than rendered as controls that do not work.
 
-Design rationale: [ADR-0027 Form field wave](../adr/0027-form-field-wave.md), [ADR-0006 Choice fields](../adr/0006-choice-fields.md), and [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md).
+Design rationale: [ADR-0027 Form field wave](../adr/0027-form-field-wave.md), [ADR-0006 Choice fields](../adr/0006-choice-fields.md), [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md), and [ADR-0109 The relationship sync](../adr/0109-the-relationship-sync.md).
 
 Related pages: [Forms getting started](01-getting-started.md), [Validation](07-validation.md), [Radio](09-radio.md), [Tags input](11-tags-input.md).

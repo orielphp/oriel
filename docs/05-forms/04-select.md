@@ -257,7 +257,9 @@ Outside a resource there is no route to serve the closure, so serialization fail
 
 ## Options from an Eloquent relationship
 
-`relationship(name, titleAttribute)` resolves the options from a relation on the schema's model: the related `titleAttribute` plucked keyed by its primary key, capped at `optionsLimit()` (50 by default). An optional third closure customizes the query. The resolution needs to know which model the relation lives on: a Resource supplies its own model automatically (both on page forms and inside table action schemas), and a standalone form declares it with `model()` after the schema is complete.
+`relationship(name, titleAttribute)` resolves the options from a relation on the schema's model: the related `titleAttribute` plucked keyed by the related record's key, capped at `optionsLimit()` (50 by default). An optional third closure customizes the query. The name defaults to the field's own, and the title attribute may be left out when `getOptionLabelFromRecordUsing()` labels each record. The resolution needs to know which model the relation lives on: a Resource supplies its own model automatically (both on page forms and inside table action schemas), and a standalone form declares it with `model()` after the schema is complete.
+
+The field also fills from the relation and saves back to it, as described under [Saving through the relationship](#saving-through-the-relationship), and every value it is sent is checked against the same query.
 
 ```php
 public static function form(Form $form): Form
@@ -284,6 +286,58 @@ $form = Form::make('/projects')->schema([
 ]);
 
 $form->model(Project::class);
+```
+
+### Saving through the relationship
+
+A select named for a BelongsTo's foreign key (`owner_id` with `relationship('owner', 'name')`) rides the record's attributes, as any field does. Every other relationship select is filled from its relation when the form is filled, and written through it after the record is saved:
+
+- A `multiple()` select over a BelongsToMany (or a MorphToMany) is synced. The records the value dropped are detached and the records it added are attached, and `pivotData()` is written on every row the sync keeps or adds.
+- A `multiple()` select over a HasMany (or a MorphMany) re-parents the children: every child the query can see is released, then the chosen ones are claimed.
+- A single select over a HasOne or a MorphOne claims one child the same way, a BelongsTo named for its relation is associated, and a single select over a BelongsToMany is synced to the one record it holds.
+- A HasManyThrough, a HasOneThrough or a BelongsToThrough is filled and never written, as in Filament.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('tags')
+    ->label('Tags')
+    ->multiple()
+    ->relationship(titleAttribute: 'name')
+    ->pivotData(['source' => 'form'])
+```
+
+The query bounds every write, not only the options. It is the relation's own query without the parent's constraint, so a `where()` the relation method declares narrows the candidates as it narrows what is filled, and `modifyQueryUsing` is applied to it as one group, so an `orWhere` or a raw `OR` inside the closure cannot widen the relation's constraints. A record the query leaves out is never detached, released, attached or claimed, and a trashed related record is outside it, so it stays attached. A BelongsToMany constrained on its pivot by equality, as `wherePivot('role', 'admin')` or `withPivotValue()` constrain it, writes that value onto every row the sync adds, so the next fill sees the row; any other pivot constraint is refused when the field saves, since no row could be written to satisfy it. A closure that reads a disabled field through `$get` reads the record's value on an edit, as the reader saw it. A resource page saves the relationship for you. An application page calls `$form->withoutRelationships($validated)` for the record's own attributes and `$form->saveRelationships($record, $validated)` once the record is saved, and fills the form with `$form->fillRelationships($record)`.
+
+Only a select the form offers writes. One that is hidden, disabled or `dehydrated(false)` keeps what the record has, and a disabled one keeps it even when it calls `dehydrated()`, since Filament saves a disabled field's relationship only under `saveRelationshipsWhenDisabled()`. A select that saves through its relation is refused inside a relationship container, which writes the related record's attributes and nothing else, and relationship selects are not supported inside repeater items or builder blocks, whose rows carry no model to resolve against.
+
+### Every value is checked against the query
+
+Every relationship select derives one rule: each submitted key must be one its query returns, `modifyQueryUsing` included. A forged key, or one the query excludes, fails as an invalid selection. Your request's own rules still win per key through `ownRules()`. Before this rule a relationship select derived no membership check at all, so a request that composed its rules and posted a value outside the relationship's query now gets a validation error.
+
+### Leaving the record out of its own options
+
+`ignoreRecord: true` leaves the form's own record out of the options, the search and the accepted values, for a relation to the record's own model, such as a parent:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('parent_id')
+    ->label('Parent')
+    ->relationship('parent', 'title', ignoreRecord: true)
+```
+
+### Labelling the options from the record
+
+`getOptionLabelFromRecordUsing()` receives each related record and returns its label, for the options, the search results and the current values alike. Without a title attribute there is no column to search, so a searchable select names its columns with `searchable([...])`:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('author_id')
+    ->relationship('author')
+    ->getOptionLabelFromRecordUsing(fn ($record): string => "{$record->first_name} {$record->last_name}")
+    ->searchable(['first_name', 'last_name'])
 ```
 
 ### Preloading, and when the options are fetched instead
@@ -608,9 +662,29 @@ ModalTableSelect::make('category_id')
     ->tableConfiguration(CategoriesTable::class)
 ```
 
-The configuration's own query is replaced by the relationship's, as in Filament. Its record, header, toolbar and empty state actions, its record URL and its saved views are dropped as well, because a row in a picker is picked rather than opened or acted on, and the table is capped at one selection.
+The configuration's own query is replaced by the relationship's, as in Filament. Its record, header, toolbar and empty state actions, its record URL and its saved views are dropped as well, because a row in a picker is picked rather than opened or acted on, and the table is capped at one selection, or at `maxItems()` under `multiple()`.
 
 Without `relationship()`, the configured table's own query is what the field offers and validates against, so the configuration must feed it with `query()`, and `getOptionLabelFromRecordUsing()` labels the record.
+
+### Picking several records
+
+`multiple()` makes the value a list. The slide-over opens with every current record ticked, a tick adds a record rather than replacing one, and "Select" writes the whole ticked set into the field. The collapsed field draws each record as a badge, as in Filament, and `badge(false)` lists the labels as text instead. The trigger stays a "Select" link while the field holds records.
+
+```php
+use App\Tables\UsersTable;
+use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+
+ModalTableSelect::make('collaborators')
+    ->label('Collaborators')
+    ->multiple()
+    ->minItems(1)
+    ->maxItems(6)
+    ->relationship(titleAttribute: 'name')
+    ->pivotData(['role' => 'viewer'])
+    ->tableConfiguration(UsersTable::class)
+```
+
+`maxItems()` caps the table's selection as well as the value, and `minItems()` sets the fewest the value may hold. The table offers its select-page checkbox and its selection count, but not its "Select all" offer for every matching record: that selects a query rather than a list of records, and a field holds a list. `ignoreRelatedRecords()` leaves the records the form's record already holds out of the table, over a BelongsToMany only, so it offers what to add while what is held stays picked. Without `relationship()`, `getOptionLabelsUsing()` receives the values and returns a map of labels. `minItems()`, `maxItems()` and `getOptionLabelsUsing()` are refused on a picker that holds one record.
 
 ### Labels and badges
 
@@ -656,12 +730,13 @@ ModalTableSelect::make('category_id')
 - A BelongsTo named otherwise is associated after the record is saved. A new record whose key something else already set keeps it, as in Filament.
 - A HasOne or a MorphOne is re-parented after the record is saved: its current child is released and the picked record claimed, and a MorphOne's type is written with its key.
 - A HasOneThrough or a BelongsToThrough is shown and filled but never written, as in Filament.
+- Under `multiple()`, a BelongsToMany is synced with its `pivotData()`, a HasMany or a MorphMany is re-parented, and a HasManyThrough is filled and never written, the same lifecycle the [relationship select](#saving-through-the-relationship) saves through.
 
 Only a picker the form offers is written: one that is hidden, disabled or `dehydrated(false)` keeps what the record has. A resource page does this for you. An application page calls `$form->withoutRelationships($validated)` for the record's own attributes and `$form->saveRelationships($record, $validated)` once the record is saved, the same two calls a relationship container needs.
 
 ### Where the field can go, and what is not built
 
-The field works on a page form, inside layout containers and inside relationship containers. It is refused in an action's modal, in a repeater item, in a builder block and in an option form, because its table loads on the page's own requests and those redraw neither a modal nor a row. It is refused inside a deferred container or region too, since its table would wait for that follow-up before its own. A relationship picker's name has no dots: it is the relation's foreign key, or any other name when the value is written through the relation. `multiple()` is not built yet, and `tableSelect()` is refused, since Oriel has no TableSelect component and its settings are this field's own.
+The field works on a page form, inside layout containers and inside relationship containers. It is refused in an action's modal, in a repeater item, in a builder block and in an option form, because its table loads on the page's own requests and those redraw neither a modal nor a row. It is refused inside a deferred container or region too, since its table would wait for that follow-up before its own. A relationship picker's name has no dots: it is the relation's foreign key, or any other name when the value is written through the relation. `tableSelect()` is refused, since Oriel has no TableSelect component and its settings, `ignoreRelatedRecords()` among them, are this field's own.
 
 The table's records load when its slide-over first opens, through the page's deferred loading. Its searches, filters, sorts and pages travel with its own parameters and change neither the address bar nor the browser history, as in Filament.
 
@@ -691,6 +766,6 @@ There is no setter for it, in Oriel or in Filament. It appears on any `multiple(
 
 Your create route is unchanged. Each press is the same POST to the same `createOptionUrl()` with the same body, and the handler cannot tell which button was pressed. What differs is only what the client does with the pair that comes back.
 
-Design rationale: [ADR-0006 Choice fields](../adr/0006-choice-fields.md), [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md), [ADR-0031 Select breadth](../adr/0031-select-breadth.md), and [ADR-0046 The created-option channel](../adr/0046-created-option-channel.md), and [ADR-0108 The modal table select](../adr/0108-the-modal-table-select.md).
+Design rationale: [ADR-0006 Choice fields](../adr/0006-choice-fields.md), [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md), [ADR-0031 Select breadth](../adr/0031-select-breadth.md), [ADR-0046 The created-option channel](../adr/0046-created-option-channel.md), [ADR-0108 The modal table select](../adr/0108-the-modal-table-select.md), and [ADR-0109 The relationship sync](../adr/0109-the-relationship-sync.md).
 
 Related pages: [Forms getting started](01-getting-started.md), [Validation](07-validation.md), [Checkbox](05-checkbox.md), [Toggle](06-toggle.md), [Resources](../16-resources.md), [Searching and filtering](../10-tables/03-searching-and-filtering.md).

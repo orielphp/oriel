@@ -201,3 +201,8 @@ The mutation check: dropping the paired rule from `TextInput::email()` turns the
 Filament v5 verified live at **v5.7.8**, every path in the table above. Laravel verified as installed: `ValidationRuleParser::explodeWildcardRules` (`:159-189`), `NestedRules::compile` (`:35-40`), `Rule::compile` (`:356-375`), `Validator::getPrimaryAttribute` (`:773`), `Validator::addFailure`/`excludeAttribute` (`:1000-1035`), `FormRequest::createDefaultValidator` (`:170-183`).
 
 Builds on ADR-0005 (the authority line, kept), ADR-0033 D2b (the ported column `rules()`, whose asymmetry this closes), ADR-0041 (the Precognition seam the composed rules ride), ADR-0043 (item paths and index identity), ADR-0048 (D1's state machinery, reused ungated; D2, amended; D4's relative paths, which make a per-row condition answerable), ADR-0060 (the length tuners), ADR-0068 (`validateSave()`'s writable set), and ADR-0016 (checkpoint protocol v3 and the anti-ceremony rule the trait was weighed against).
+
+## Amendment 2026-09-27 (ADR-0109 D0): a disabled field is excluded
+
+The research table above records that v5 still validates a disabled field, and that stays true of v5. Oriel's composition no longer does: `dehydrated()` follows `disabled()` unless it is called, as v5's `disabled()` makes a field unsaved, so a disabled field derives `exclude`, leaves `validated()` and skips its own rules. `disabled()->dehydrated()` opts it back in, validated and written. The divergence is the one this record already takes for `dehydrated(false)`: Laravel has no rule for validating a value and then dropping it, and a disabled field's posted value is the browser's.
+

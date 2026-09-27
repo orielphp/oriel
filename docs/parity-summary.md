@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_257 rows: 169 full, 14 partial, 7 missing, 24 rejected, 18 settled, 25 oriel-only._
+_257 rows: 171 full, 12 partial, 7 missing, 24 rejected, 18 settled, 25 oriel-only._
 
 ## How to read the numbers
 
@@ -68,11 +68,11 @@ _25 rows: 17 full, 0 partial, 0 missing, 1 rejected, 6 settled, 1 oriel-only._
 
 ## Forms: fields
 
-_47 rows: 25 full, 8 partial, 1 missing, 1 rejected, 6 settled, 6 oriel-only._
+_47 rows: 27 full, 6 partial, 1 missing, 1 rejected, 6 settled, 6 oriel-only._
 
-**Whole.** Every documented v5 field type but `CodeEditor`, Select breadth (multiple, searchable, async over one options URL contract, create and edit option), one date and time storage contract, Repeater and Builder including relationship persistence and item identity, reactive state through a Precognition round trip, and validation composition: the fields declare rules and the application's FormRequest composes them. The `oriel-only` rows are non-navigating saves with their per-record authorization, the Country, Currency and Phone fields, and the form level notice for an unplaceable error.
+**Whole.** Every documented v5 field type but `CodeEditor`, Select breadth (multiple, searchable, async over one options URL contract, create and edit option), one date and time storage contract, Repeater and Builder including relationship persistence and item identity, relationship saving on Select, CheckboxList and ModalTableSelect through one sync, reactive state through a Precognition round trip, and validation composition: the fields declare rules and the application's FormRequest composes them. The `oriel-only` rows are non-navigating saves with their per-record authorization, the Country, Currency and Phone fields, and the form level notice for an unplaceable error.
 
-**Gap.** Eight `partial` rows, all depth inside fields that already ship: `FileUpload`, `RichEditor`, `Builder`, `MorphToSelect`, `extraAttributes()` passthrough, `ModalTableSelect` (single mode ships, multiple does not), and relationship saving on `Select relationship()` and `CheckboxList`. One `missing`: `CodeEditor`.
+**Gap.** Six `partial` rows, all depth inside fields that already ship: `FileUpload`, `RichEditor`, `Builder`, `MorphToSelect`, `extraAttributes()` passthrough, and `ModalTableSelect` (both modes ship, but not inside a modal, a repeater item or a builder block). One `missing`: `CodeEditor`.
 
 **Refused.** `FileUpload::deleteUploadedFileUsing()`. Six rows are `settled`: `Select searchable/async`, `Select createOptionForm()`, `MarkdownEditor`, `dehydrated()`/`dehydrateStateUsing()` (only `dehydrateStateUsing()` is refused), `ToggleButtons`, and `Slider` (its `RawJs` members refused, because the wire carries no code). The application's FormRequest is the only thing that enforces, composing what the fields declare and overriding it per key.
 

@@ -113,3 +113,8 @@ What held under probing: every forged value shape (arrays, nested arrays, boolea
 ## Consequences
 
 The board gains the ModalTableSelect row at `partial`, the RelationManagers row loses its options-route residue, Select relationship() and CheckboxList move to `partial` on the save they never had, and a `Table::modifyQueryUsing()` row is filed. Multiple mode is the member's remainder, carried at M-L with its verdict.
+
+## Amendment 2026-09-27 (ADR-0109): multiple mode, and a latent edit-page defect
+
+Multiple mode shipped on the relationship sync ADR-0109 builds for three fields, so D4's carried remainder is closed: BelongsToMany with `pivotData()`, HasMany and HasManyThrough, `getOptionLabelsUsing()`, `minItems()`, `maxItems()` and `ignoreRelatedRecords()`, and `multiple()` is no longer refused. A single picker now accepts a BelongsToMany, synced to the one record it holds, as v5's does. Found by execution: the resource edit page read the form's relations before it gave the form its model, so an edit page carrying a relationship picker threw; this record's tests saved through the resource and never rendered its edit page. The page now sets the model first. The review's finding 5 described a disabled field's posted value reaching `validated()`; ADR-0109 D0 fixed it.
+
