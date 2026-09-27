@@ -62,3 +62,7 @@ The unit layer pins the same position assertion, the one-per-gap geometry with a
 - **Drawing a trigger after the last block**, per D2.
 - **Matching v5's single shared label**, per D3.
 - **A Repeater equivalent**, per the consequences: without a type to choose, an insert-here control would be a second add button in a different place.
+
+## Amendment 2026-09-27 (ADR-0111)
+
+The picker is the menu this record describes only while it is unsearchable. Under `searchable()` it is a popover holding reka's listbox filter and a labelled listbox, because a menu may own only menu items and the search box inside the menu failed axe at critical (`aria-required-children`) on every open picker. The between-block pickers are the same component, so they search too.

@@ -74,3 +74,9 @@ The shipped assertion measures the span, with no tolerance, and was verified aga
 - The load-bearing renderer assertions are the two that are about semantics rather than paint: the container's role and the native input type BOTH move with `multiple()`, each the other's positive control.
 - Rule 9: the browser layer asserts the checked inputs after a click rather than the painted state, because a control that paints a selection and posts the default passes a DOM-only check.
 - Axe: both modes on the new surface, plus the open tooltip as its own target per the ADR-0009 non-default-state rule.
+
+## Amendment 2026-09-27 (ADR-0111)
+
+The `gridDirection()` refusal in D3 is withdrawn: its ground, no Oriel precedent, fell when CheckboxList shipped the method, and ToggleButtons now carries it in CheckboxList's form, only `row` on the wire. The checkpoint elected v5's defaults for two renders this record shipped: `columns(n)` now fills down each column, where it filled across, and a grid button is as wide as its word, capped at its track so a long word still truncates, where it filled the track. `fullWidth()` and `size()` shipped beside them.
+
+A claim in "What the visual pass caught" was never true of the page: the joined bar's `w-fit` does not apply, because the field frame's `*:w-full` rule overrides it, so the bar's own box has always spanned the field. Nothing paints that box, and its buttons hug their words, so no reader saw it; the browser layer now measures the buttons against the field instead of the box.
