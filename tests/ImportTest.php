@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Bus\PendingBatch;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -13,6 +14,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -22,6 +24,7 @@ use Oriel\Oriel\Imports\Exceptions\RowImportFailedException;
 use Oriel\Oriel\Imports\ImportColumn;
 use Oriel\Oriel\Imports\Importer;
 use Oriel\Oriel\Imports\Jobs\ImportCompletion;
+use Oriel\Oriel\Imports\Jobs\ImportCsv;
 use Oriel\Oriel\Imports\Models\FailedImportRow;
 use Oriel\Oriel\Imports\Models\Import;
 use Oriel\Oriel\Imports\OrielImports;
@@ -36,6 +39,7 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\ImportAction;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Uploads\Upload;
+use PHPUnit\Framework\AssertionFailedError;
 
 // v5's import: the upload, the mapper over the file's headers, the queued chunk jobs and the failed
 // rows file. The testing queue is synchronous, so a submit runs the whole batch.
@@ -925,4 +929,107 @@ it('leaves a number too large to represent as written, for the rules to judge', 
 
     expect($column->castState('1e999'))->toBe('1e999')
         ->and($column->castState('1e2'))->toBe(100.0);
+});
+
+// v5's Importer::test(): one row through the whole pipeline, hooks and save included. Every
+// assertion is shown failing where it should, since an assertion helper that cannot fail tests
+// nothing.
+describe('Importer::test()', function (): void {
+    it('imports a row for real and says so, where the skip assertion fails', function (): void {
+        $row = ImpHookImporter::test()->import(['name' => 'New', 'email' => 'new@example.com']);
+
+        $row->assertImported()->assertHasNoErrors()->assertHasNoRowFailure();
+
+        expect($row->getRecord())->toBeInstanceOf(ImpMember::class)
+            ->and($row->getRecord()?->exists)->toBeTrue()
+            ->and(ImpMember::query()->where('email', 'new@example.com')->count())->toBe(1)
+            ->and(fn () => $row->assertSkipped())->toThrow(AssertionFailedError::class, 'Expected the row to be skipped, but it was imported.');
+    });
+
+    it('reports a row resolveRecord() skipped, where the import assertion fails', function (): void {
+        $row = ImpHookImporter::test()->import(['name' => 'Skip', 'email' => 'skip@example.com']);
+
+        $row->assertSkipped();
+
+        expect($row->getRecord())->toBeNull()
+            ->and(ImpMember::query()->count())->toBe(0)
+            ->and(fn () => $row->assertImported())->toThrow(AssertionFailedError::class, 'Expected the row to be imported, but it was skipped.');
+    });
+
+    it('reports a row a hook refused, with its message', function (): void {
+        $row = ImpHookImporter::test()->import(['name' => 'Refused', 'email' => 'refused@example.com']);
+
+        $row->assertHasRowFailure()->assertHasRowFailure('Refused by the importer.');
+
+        expect(fn () => $row->assertHasRowFailure('Something else.'))->toThrow(AssertionFailedError::class, 'row failure message does not match')
+            ->and(fn () => $row->assertHasNoRowFailure())->toThrow(AssertionFailedError::class, 'Importer has a row failure: [Refused by the importer.]')
+            ->and(fn () => $row->assertImported())->toThrow(AssertionFailedError::class)
+            ->and(fn () => ImpHookImporter::test()->import(['name' => 'Fine', 'email' => 'fine@example.com'])->assertHasRowFailure())
+            ->toThrow(AssertionFailedError::class, 'Importer has no row failure.');
+    });
+
+    it('reports a row the rules refused, by key, by rule and by message', function (): void {
+        $row = ImpMemberImporter::test()->import(['name' => 'Ada', 'email' => 'not-an-email']);
+
+        $row->assertHasErrors()
+            ->assertHasErrors('email')
+            ->assertHasErrors(['email' => 'email'])
+            ->assertHasErrors(['email' => 'The email address field must be a valid email address.'])
+            ->assertHasErrors(['email' => fn (array $rules, array $messages): bool => $rules === ['email']])
+            ->assertOnlyHasErrors(['email'])
+            ->assertHasNoErrors('name')
+            ->assertHasNoErrors(['email' => 'required']);
+
+        expect($row->errors()->keys())->toBe(['email'])
+            ->and(array_keys($row->failedRules()['email']))->toBe(['Email'])
+            ->and($row->getRecord()?->exists)->toBeFalse()
+            ->and(fn () => $row->assertHasNoErrors())->toThrow(AssertionFailedError::class, 'Importer has validation errors')
+            ->and(fn () => $row->assertHasErrors('name'))->toThrow(AssertionFailedError::class, 'missing a validation error for [name]')
+            ->and(fn () => $row->assertHasErrors(['email' => 'required']))->toThrow(AssertionFailedError::class, 'no failed rule or message [required]')
+            ->and(fn () => $row->assertHasNoErrors(['email' => 'email']))->toThrow(AssertionFailedError::class, 'has a [email] validation error for [email]')
+            ->and(fn () => $row->assertOnlyHasErrors(['name']))->toThrow(AssertionFailedError::class)
+            ->and(fn () => $row->assertImported())->toThrow(AssertionFailedError::class);
+    });
+
+    it('forgets the last row\'s outcome on the next one', function (): void {
+        $importer = ImpMemberImporter::test();
+
+        $importer->import(['name' => 'Ada', 'email' => 'not-an-email'])->assertHasErrors('email');
+        $importer->import(['name' => 'Ada', 'email' => 'ada@example.com'])->assertImported();
+    });
+
+    it('maps columns to the headers a map names, and hands options to the hooks', function (): void {
+        ImpHookImporter::$calls = [];
+        ImpMember::create(['name' => 'Grace', 'email' => 'grace@example.com']);
+
+        ImpHookImporter::test(['name' => 'Full name', 'email' => 'Mail'], ['source' => 'unit'])
+            ->import(['Full name' => 'Grace', 'Mail' => 'grace@example.org'])
+            ->assertImported();
+
+        expect(ImpHookImporter::$calls)->toBe(['beforeValidate:unit', 'afterSaveImpAudits', 'afterUpdate'])
+            ->and(ImpMember::query()->sole()->email)->toBe('grace@example.org');
+    });
+
+    it('builds the importer from the Import it is given', function (): void {
+        $import = new Import(['file_name' => 'members.csv']);
+
+        $row = ImpMemberImporter::test(import: $import)->import(['name' => 'Ada', 'email' => 'ada@example.com']);
+
+        expect($import->importer)->toBe(ImpMemberImporter::class)
+            ->and($import->getColumnMap())->toHaveKeys(['name', 'email', 'score'])
+            ->and($row->getRecord()?->getAttribute('name'))->toBe('Ada');
+    });
+});
+
+// v5's ImportFake swaps an injectable dispatcher. Oriel's action dispatches through Laravel's Bus,
+// so Bus::fake() already asserts it and there is nothing to mirror.
+it('dispatches through the Bus, which Bus::fake() asserts with no importer running', function (): void {
+    Bus::fake();
+    $this->actingAs($this->uploader);
+    $token = impUpload($this, IMP_CSV);
+
+    $this->post('/imp/import/import', ['file' => $token, 'columnMap' => ['name' => 'Name', 'email' => 'Email address']])->assertRedirect();
+
+    Bus::assertBatched(fn (PendingBatch $batch): bool => $batch->jobs->isNotEmpty() && $batch->jobs->every(fn (object $job): bool => $job instanceof ImportCsv));
+    expect(ImpMember::query()->count())->toBe(0);
 });

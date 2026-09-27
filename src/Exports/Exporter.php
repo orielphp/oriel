@@ -18,6 +18,7 @@ use Oriel\Oriel\Exports\Enums\ExportFormat;
 use Oriel\Oriel\Exports\Models\Export;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Testing\TestableExport;
 
 /**
  * v5's Exporter: the columns a file can carry and how the export behaves. An application subclasses
@@ -57,6 +58,15 @@ abstract class Exporter
         protected array $columnMap,
         protected array $options,
     ) {}
+
+    /**
+     * @param  array<string, string>|null  $columnMap
+     * @param  array<string, mixed>  $options
+     */
+    public static function test(?array $columnMap = null, array $options = [], ?Export $export = null): TestableExport
+    {
+        return TestableExport::make(static::class, $columnMap, $options, $export);
+    }
 
     /**
      * One row: each mapped column's value for the record, in the column map's order.

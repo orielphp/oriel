@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Bus\PendingBatch;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,6 +10,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User as AuthUser;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -18,7 +20,9 @@ use OpenSpout\Reader\XLSX\Reader as XlsxReader;
 use Oriel\Oriel\Exports\Enums\ExportFormat;
 use Oriel\Oriel\Exports\ExportColumn;
 use Oriel\Oriel\Exports\Exporter;
+use Oriel\Oriel\Exports\Jobs\CreateXlsxFile;
 use Oriel\Oriel\Exports\Jobs\ExportCompletion;
+use Oriel\Oriel\Exports\Jobs\PrepareCsvExport;
 use Oriel\Oriel\Exports\Models\Export;
 use Oriel\Oriel\Exports\OrielExports;
 use Oriel\Oriel\Notifications\Notification;
@@ -556,4 +560,47 @@ it('refuses an export made under a guard whose user is not the export\'s user mo
 
     expect(fn () => $this->post('/xpt/export/staff-export', ['columnMap' => xptColumnMap()]))->toThrow(LogicException::class, 'polymorphicUserRelationship()');
     expect(Export::query()->count())->toBe(0);
+});
+
+// v5's Exporter::test(): one record formatted as the file writes it, through the real columns.
+describe('Exporter::test()', function (): void {
+    it('formats a record through the columns a reader gets by default', function (): void {
+        $ada = XptMember::query()->where('name', 'Ada')->sole();
+
+        // The hidden column and the three off by default stay out.
+        expect(XptMemberExporter::test()->export($ada))->toBe(['Ada', 'ada@example.com', 'Red']);
+    });
+
+    // The record is formatted as given, so an aggregate column needs its aggregate loaded, which
+    // the export's own query does for the file.
+    it('formats only the columns a map names, in its order', function (): void {
+        $ada = XptMember::query()->withCount('mentees')->where('name', 'Ada')->sole();
+
+        expect(XptMemberExporter::test(['initials' => 'Initials', 'bio' => 'Bio', 'mentees_count' => 'Mentees'])->export($ada))
+            ->toBe(['<AD>', "'=HYPE...", 2]);
+    });
+
+    it('builds the exporter from the Export it is given', function (): void {
+        $export = new Export(['file_disk' => 'local']);
+
+        XptMemberExporter::test(['name' => 'Name'], ['source' => 'unit'], $export);
+
+        expect($export->exporter)->toBe(XptMemberExporter::class)
+            ->and($export->getColumnMap())->toBe(['name' => 'Name'])
+            ->and($export->getOptions())->toBe(['source' => 'unit']);
+    });
+});
+
+// v5's ExportFake swaps an injectable dispatcher; Oriel's action dispatches through Laravel's Bus.
+it('dispatches through the Bus, which Bus::fake() asserts with no file written', function (): void {
+    Bus::fake();
+
+    $this->actingAs($this->reader)->post('/xpt/export/export', ['columnMap' => xptColumnMap()])->assertRedirect();
+
+    Bus::assertChained([
+        Bus::chainedBatch(fn (PendingBatch $batch): bool => $batch->jobs->count() === 1 && $batch->jobs->first() instanceof PrepareCsvExport),
+        ExportCompletion::class,
+        CreateXlsxFile::class,
+    ]);
+    expect(Storage::disk('local')->allFiles())->toBe([]);
 });
