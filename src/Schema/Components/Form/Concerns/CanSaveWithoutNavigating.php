@@ -98,8 +98,8 @@ trait CanSaveWithoutNavigating
      * Authorizes a save and returns what to persist; the application's controller writes it.
      * Authorization first, before the body is read. Then scope, from the server's own schema: a
      * key naming no field refuses the whole write (no honest client sends one); a key naming a
-     * disabled field is dropped (an honest client does send it). Rules are not run here: the
-     * controller's FormRequest has already validated.
+     * disabled field is dropped (an honest client does send it), as is a hidden one and, inside a
+     * row, either. Rules are not run here: the controller's FormRequest has already validated.
      *
      * @return array<string, mixed>
      *
@@ -141,7 +141,7 @@ trait CanSaveWithoutNavigating
             $state[$key] = $value;
         }
 
-        return $state;
+        return $this->withoutUnwritablePaths($request, $state);
     }
 
     /**

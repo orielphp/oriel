@@ -29,7 +29,7 @@ use WeakReference;
  * FormState/Get machinery as a reactive round trip, never from the browser's claim. A hidden field
  * derives `exclude`, so a 422 never lands on a field with nothing on screen. A field that does not
  * write (disabled, or dehydrated(false)) derives `exclude` too, and its posted value is replaced by
- * its literal default before any condition reads it.
+ * the record's value, or its literal default without one, before any condition reads it.
  *
  * Item fields compile per row under the owner's wildcard key (`lines.*`) through Laravel's
  * CompilableRules seam, so a per-row condition is answered per row and failures report at
@@ -102,6 +102,26 @@ trait CanBeValidated
         return $this->castNumericIn([...$this->componentChildren(), ...$this->slotComponents()], $validated);
     }
 
+    /**
+     * The posted state less every path the reader may not write: a hidden field, one under a
+     * hidden container, one that is not dehydrated, and the same inside each row, judged from the
+     * posted values as validation judges them. For the non-navigating save, which hands the
+     * application what was posted.
+     *
+     * @param  array<string, mixed>  $state
+     * @return array<string, mixed>
+     */
+    public function withoutUnwritablePaths(Request $request, array $state): array
+    {
+        $this->prepareValidationState($request);
+
+        foreach ($this->unwritablePaths([...$this->componentChildren(), ...$this->slotComponents()], false, $request->all()) as $path) {
+            Arr::forget($state, $path);
+        }
+
+        return $state;
+    }
+
     public function isConsumedByValidation(): bool
     {
         return $this->consumedByValidation;
@@ -138,8 +158,12 @@ trait CanBeValidated
             return;
         }
 
+        // On an edit the reader was shown the record's value, as v5 keeps a disabled field's state
+        // on the server; a new record has only the default.
+        $attributes = $this->record?->attributesToArray() ?? [];
+
         foreach ($untrusted as $path => $default) {
-            Arr::set($data, $path, $default);
+            Arr::set($data, $path, data_get($attributes, $path) ?? $default);
         }
 
         $this->applyReactiveContext(ReactiveContext::make(FormState::make($data), $this->operation, fn (string $path): ?Field => $this->fieldAt($path), $this->record, $this->modelClass));
@@ -334,6 +358,50 @@ trait CanBeValidated
 
             $seen[$name] = true;
         }
+    }
+
+    /**
+     * @param  list<Component>  $components
+     * @param  array<array-key, mixed>  $data
+     * @return list<string>
+     */
+    private function unwritablePaths(array $components, bool $concealed, array $data): array
+    {
+        $paths = [];
+
+        foreach ($components as $component) {
+            $hidden = $concealed || ! $component->isVisible();
+
+            if (! $component instanceof Field) {
+                $paths = [...$paths, ...$this->unwritablePaths([...$component->componentChildren(), ...$component->slotComponents()], $hidden, $data)];
+
+                continue;
+            }
+
+            $name = $component->propValue('name');
+
+            if (! is_string($name) || $name === '') {
+                continue;
+            }
+
+            if ($hidden || ! $component->isDehydrated()) {
+                $paths[] = $name;
+
+                continue;
+            }
+
+            if (! $component instanceof OwnsSubtreeState) {
+                continue;
+            }
+
+            $rows = Arr::get($data, $name);
+
+            foreach (is_array($rows) ? $rows : [] as $index => $row) {
+                $paths = [...$paths, ...$this->unwritablePaths([$this->rowSchema($component, $name, (string) $index, $row)], false, $data)];
+            }
+        }
+
+        return $paths;
     }
 
     /**

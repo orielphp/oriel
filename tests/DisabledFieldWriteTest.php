@@ -17,6 +17,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Enums\Operation;
 
 // The write boundary for a field the form does not offer. A disabled field is not dehydrated
@@ -199,4 +200,31 @@ it('lets a non-navigating save write a disabled field only when it calls dehydra
 
     expect($form->savableFieldNames())->toBe(['name', 'opted'])
         ->and($form->declaredFieldNames())->toBe(['name', 'locked', 'opted']);
+});
+
+it('hands a non-navigating save no hidden, conditionally hidden or row-level disabled value, beside what it writes', function (): void {
+    $form = Form::make('/x')->saveUsing('/x/save')->saveWithoutAuthorization()->schema([
+        TextInput::make('name')->savesOnChange(),
+        Select::make('role')->options(['user' => 'User', 'admin' => 'Admin']),
+        TextInput::make('discount')->visible(fn (Get $get): bool => $get('role') === 'admin'),
+        TextInput::make('secret')->hidden(),
+        TextInput::make('locked')->disabled(),
+        Repeater::make('lines')->schema([TextInput::make('label'), TextInput::make('price')->disabled()]),
+        Section::make('Inner')->schema([TextInput::make('inner')->disabled()]),
+    ]);
+
+    $state = $form->validateSave(Request::create('/x/save', 'POST', [
+        'name' => 'N', 'role' => 'user', 'discount' => '99', 'secret' => 'forged', 'locked' => 'forged',
+        'lines' => [['label' => 'L', 'price' => '0.01']], 'inner' => 'forged',
+    ]));
+
+    expect($state)->toBe(['name' => 'N', 'role' => 'user', 'lines' => [['label' => 'L']]]);
+
+    $admin = Form::make('/x')->saveUsing('/x/save')->saveWithoutAuthorization()->schema([
+        TextInput::make('name')->savesOnChange(),
+        Select::make('role')->options(['user' => 'User', 'admin' => 'Admin']),
+        TextInput::make('discount')->visible(fn (Get $get): bool => $get('role') === 'admin'),
+    ]);
+
+    expect($admin->validateSave(Request::create('/x/save', 'POST', ['name' => 'N', 'role' => 'admin', 'discount' => '5'])))->toBe(['name' => 'N', 'role' => 'admin', 'discount' => '5']);
 });

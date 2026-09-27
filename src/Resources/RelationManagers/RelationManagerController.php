@@ -116,7 +116,7 @@ final class RelationManagerController
         $parent = $manager::resolveParent($resource, $request);
 
         $record = $manager::resolveRecord($parent, $this->childKey($request));
-        $data = [...$record->attributesToArray(), ...$manager::relationshipForm(Operation::Edit)->relationshipState($record)];
+        $data = [...$record->attributesToArray(), ...$manager::relationshipForm(Operation::Edit)->model($record::class)->relationshipState($record)];
 
         // The pivot's own attributes merged flat, v5's shape and what an edit form's field names
         // must be for the update route to split them back out.
