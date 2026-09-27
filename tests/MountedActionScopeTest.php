@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
+use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 
@@ -77,6 +80,15 @@ class MasReviewPage extends Page
             // F1: a nested live modal that reads no parent, under a parent with no key.
             Action::make('Loose')->action('/mas/loose')->schema([TextInput::make('title')])->extraModalFooterActions([
                 Action::make('Plain')->key('zz-plain')->action('/mas/plain')->schema([TextInput::make('note')->visible(fn (Get $get): bool => $get('note') !== 'hide')]),
+            ]),
+            // N1: the only closure reading the parent sits inside a repeater item.
+            Action::make('Rows parent')->key('rows-parent')->action('/mas/rows')->schema([TextInput::make('title')])->extraModalFooterActions([
+                Action::make('Rows child')->key('rows-child')->action('/mas/rows-child')->schema([
+                    TextInput::make('note')->live(),
+                    Repeater::make('lines')->schema([
+                        TextInput::make('line')->placeholder(fn (?MountedAction $parentAction): string => 'ROW:'.($parentAction?->getRawData()['title'] ?? 'NONE')),
+                    ]),
+                ]),
             ]),
             Action::make('Counted')
                 ->key('counted')
@@ -322,3 +334,24 @@ it('counts an empty string or an empty list as untouched on the open pass', func
     expect(masDefault($scope, 'prefix'))->toBe('MAR')
         ->and($scope['props']['reactiveWrites'])->toContain('prefix');
 })->with(['an empty string' => [''], 'an empty list' => [[]]]);
+
+it('reads the parent for a closure inside a repeater item, which is where the parent is handed', function (): void {
+    $envelope = $this->get('/mas-review', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
+    $scope = masScope($this, '/mas-review', ['state' => ['note' => 'x'], 'updated' => 'note', 'action' => 'rows-child', 'parents' => [['key' => 'rows-parent', 'state' => ['title' => 'March']]]]);
+
+    expect(masFind($envelope, 'rows-child')['props']['readsParent'] ?? false)->toBeTrue()
+        ->and(json_encode($scope))->toContain('ROW:March');
+});
+
+it('keeps whitespace the reader typed, and adopts over a raw empty string, with no input middleware', function (string $posted, bool $adopted): void {
+    $this->withoutMiddleware([TrimStrings::class, ConvertEmptyStringsToNull::class]);
+
+    $scope = masScope($this, '/mas', [
+        'state' => ['prefix' => $posted],
+        'updated' => null,
+        'action' => 'generate-reference',
+        'parents' => [['key' => 'create-invoice', 'state' => ['title' => 'March']]],
+    ]);
+
+    expect(in_array('prefix', $scope['props']['reactiveWrites'] ?? [], true))->toBe($adopted);
+})->with(['a space' => [' ', false], 'an empty string' => ['', true]]);

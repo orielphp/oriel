@@ -89,11 +89,14 @@ trait CanReevaluateModal
         return $this;
     }
 
-    /** Whether a closure in the modal's form asks for `$parentAction` or `$mountedActions`. */
+    /**
+     * Whether a closure in the modal's form asks for `$parentAction` or `$mountedActions`. The
+     * reactive walk, since it reaches item templates and is what hands the parent out.
+     */
     public function modalReadsParent(): bool
     {
         foreach ($this->componentChildren() as $child) {
-            foreach ($child->subtreeComponents() as $component) {
+            foreach ($child->reactiveComponents() as $component) {
                 if ($component->readsParentAction()) {
                     return true;
                 }
