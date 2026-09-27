@@ -3,7 +3,6 @@
     "props": {
         "name": "lines",
         "label": "Budget lines",
-        "reorderable": true,
         "tableColumns": [
             {
                 "label": "Item"

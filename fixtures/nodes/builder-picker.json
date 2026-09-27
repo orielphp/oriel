@@ -15,7 +15,8 @@
             "item_position": "Block :position",
             "removed_item": "Block :position was removed after it failed validation.",
             "picker_label": "Choose a block type",
-            "unknown_block": "This block type (:type) is no longer available, and its content is kept as it was saved."
+            "unknown_block": "This block type (:type) is no longer available, and its content is kept as it was saved.",
+            "reorder": "Reorder block :position"
         }
     },
     "slots": {

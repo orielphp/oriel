@@ -131,9 +131,10 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
         return $this;
     }
 
-    public function reorderable(bool|Closure $condition = true): static
+    /** v5's blockIcons(): each block's icon in its header, beside the heading. */
+    public function blockIcons(bool|Closure $condition = true): static
     {
-        return $this->propUnlessResolved('reorderable', $condition, false);
+        return $this->propUnlessResolved('blockIcons', $condition, false);
     }
 
     /** A Repeater calls this itemHeaders(). */
@@ -242,6 +243,29 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
         if ($inert !== []) {
             throw new InvalidArgumentException(sprintf('Builder::make(\'%s\') declares %s without searchable(); the block picker has no search box for it to change. Add searchable(), or drop the call.', $this->fieldName() ?? '', implode(' and ', $inert)));
         }
+    }
+
+    /**
+     * blockIcons() draws each block's own icon, so with none declared it would draw nothing.
+     *
+     * @param  array<string, mixed>  $props
+     */
+    private function guardBlockIcons(array $props): void
+    {
+        if (($props['blockIcons'] ?? false) !== true) {
+            return;
+        }
+
+        foreach ($this->blocks as $block) {
+            if ($block->propValue('icon') !== null) {
+                return;
+            }
+        }
+
+        throw new InvalidArgumentException(sprintf(
+            'Builder::make(\'%s\') declares blockIcons(), but no block declares icon(), so there is no icon to draw. Give a block an icon(), or drop blockIcons().',
+            $this->fieldName() ?? '',
+        ));
     }
 
     /**
@@ -424,20 +448,39 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
         $props = parent::resolveProps();
 
         $this->guardBounds($props);
-        $this->guardItemHeaders($props);
-
+        $this->guardItemHeaders($props, ['blockIcons()' => ($props['blockIcons'] ?? false) === true]);
         $this->guardSearch($props);
+        $this->guardBlockIcons($props);
 
-        $props['addActionLabel'] ??= $this->chrome('forms.builder_add');
+        $props = $this->resolveItemControls(
+            $props,
+            reorderByDefault: ($props['itemHeaders'] ?? true) !== false,
+            addLevers: [
+                'addActionLabel()' => $this->hasProp('addActionLabel'),
+                'addActionAlignment()' => $this->hasProp('addActionAlignment'),
+                'addBetweenAction()' => $this->hasProp('addBetween'),
+                'searchable()' => $this->hasProp('searchable'),
+                'blockPickerColumns()' => $this->blockPickerColumns !== null,
+                'blockPickerWidth()' => $this->blockPickerWidth !== null,
+                'cloneable()' => $this->hasProp('cloneable'),
+            ],
+        );
 
-        if ($this->blockPickerColumns !== null) {
-            $props['blockPickerColumns'] = $this->blockPickerColumns;
-        }
+        if (($props['addable'] ?? true) === false) {
+            // No picker is drawn, so nothing that describes one rides the wire.
+            unset($props['addBetween'], $props['searchable'], $props['searchDebounce']);
+        } else {
+            $props['addActionLabel'] ??= $this->chrome('forms.builder_add');
 
-        $pickerWidth = $this->resolvedBlockPickerWidth();
+            if ($this->blockPickerColumns !== null) {
+                $props['blockPickerColumns'] = $this->blockPickerColumns;
+            }
 
-        if ($pickerWidth !== null) {
-            $props['blockPickerWidth'] = $pickerWidth;
+            $pickerWidth = $this->resolvedBlockPickerWidth();
+
+            if ($pickerWidth !== null) {
+                $props['blockPickerWidth'] = $pickerWidth;
+            }
         }
 
         $props['translations'] = $this->blockChrome($props);
@@ -527,7 +570,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     {
         return [
             ...$this->itemChrome('builder', $props),
-            'picker_label' => $this->chrome('forms.builder_picker_label'),
+            ...(($props['addable'] ?? true) !== false ? ['picker_label' => $this->chrome('forms.builder_picker_label')] : []),
             'unknown_block' => $this->chrome('forms.builder_unknown_block'),
             // Gated on the affordance, so a builder that never asked for the
             // between pickers carries no word for them and stays byte identical.

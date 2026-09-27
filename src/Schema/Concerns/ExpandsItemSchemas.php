@@ -126,14 +126,20 @@ trait ExpandsItemSchemas
     protected function itemChrome(string $prefix, array $props): array
     {
         $chrome = [
-            'remove' => $this->chrome("forms.{$prefix}_remove"),
+            ...(($props['deletable'] ?? true) !== false ? ['remove' => $this->chrome("forms.{$prefix}_remove")] : []),
             'add_first' => $this->chrome("forms.{$prefix}_add_first"),
             'item_position' => $this->chrome("forms.{$prefix}_item_position"),
             'removed_item' => $this->chrome("forms.{$prefix}_removed_item"),
         ];
 
-        if (($props['reorderable'] ?? false) === true) {
+        // The grip's word goes with the grip; the buttons carry their own.
+        if (($props['reorderable'] ?? true) !== false && ($props['reorderableWithDragAndDrop'] ?? true) !== false) {
             $chrome['reorder'] = $this->chrome("forms.{$prefix}_reorder");
+        }
+
+        if (($props['reorderableWithButtons'] ?? false) === true) {
+            $chrome['move_up'] = $this->chrome("forms.{$prefix}_move_up");
+            $chrome['move_down'] = $this->chrome("forms.{$prefix}_move_down");
         }
 
         if (($props['cloneable'] ?? false) === true) {

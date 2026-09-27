@@ -3,7 +3,6 @@
     "props": {
         "name": "tasks",
         "label": "Tasks",
-        "reorderable": true,
         "addActionLabel": "Add item",
         "translations": {
             "remove": "Remove item :position",

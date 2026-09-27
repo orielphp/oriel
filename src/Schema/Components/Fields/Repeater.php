@@ -163,11 +163,6 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
         return $this;
     }
 
-    public function reorderable(bool|Closure $condition = true): static
-    {
-        return $this->propUnlessResolved('reorderable', $condition, false);
-    }
-
     /**
      * A heading per item, resolved against that item's row. The closure receives `state` and
      * `index` (null for the template), as in v5. A null result carries no label and the renderer
@@ -416,10 +411,23 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
         $tableColumns = $this->resolveTableColumns();
 
         $this->guardModeLegality($props, $tableColumns !== []);
-        $this->guardRelationshipLegality($props);
+        $this->guardRelationshipLegality();
         $this->guardBounds($props);
         $this->guardDefaultItems($props);
         $this->guardItemHeaders($props);
+
+        // v5's relationship() turns reorder off and orderColumn() back on; a header-less item has
+        // nowhere to draw it.
+        $props = $this->resolveItemControls(
+            $props,
+            reorderByDefault: ! ($this->hasRelationship() && $this->getOrderColumn() === null)
+                && ($props['itemHeaders'] ?? true) !== false,
+            addLevers: [
+                'addActionLabel()' => $this->hasProp('addActionLabel'),
+                'addActionAlignment()' => $this->hasProp('addActionAlignment'),
+                'cloneable()' => $this->hasProp('cloneable'),
+            ],
+        );
 
         if ($this->simpleField !== null) {
             $props['simple'] = true;
@@ -429,15 +437,19 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
             $props['tableColumns'] = $tableColumns;
         }
 
-        $props['addActionLabel'] ??= $this->chrome('forms.repeater_add');
+        if (($props['addable'] ?? true) !== false) {
+            $props['addActionLabel'] ??= $this->chrome('forms.repeater_add');
+        }
+
         $props['translations'] = $this->itemChrome('repeater', $props);
 
         if ($tableColumns !== []) {
-            // Table mode only: the actions column always exists, the reorder column when there is
-            // a handle.
-            $props['translations']['actions_column'] = $this->chrome('forms.repeater_actions_column');
+            // Table mode only: each column exists while a row has a control for it.
+            if (($props['deletable'] ?? true) !== false || ($props['cloneable'] ?? false) === true) {
+                $props['translations']['actions_column'] = $this->chrome('forms.repeater_actions_column');
+            }
 
-            if (($props['reorderable'] ?? false) === true) {
+            if (($props['reorderable'] ?? true) !== false) {
                 $props['translations']['reorder_column'] = $this->chrome('forms.repeater_reorder_column');
             }
         }
@@ -505,11 +517,9 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
 
     /**
      * Two guards v5 lacks. simple() with relationship(): a bare value has nowhere for a record key
-     * to ride. reorderable() without an order column: nothing would persist the order.
-     *
-     * @param  array<string, mixed>  $props
+     * to ride. A declared reorder without an order column: nothing would persist the order.
      */
-    private function guardRelationshipLegality(array $props): void
+    private function guardRelationshipLegality(): void
     {
         if (! $this->hasRelationship()) {
             return;
@@ -522,10 +532,14 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
             ));
         }
 
-        if (($props['reorderable'] ?? false) === true && $this->getOrderColumn() === null) {
+        $requested = $this->requestedReorder();
+
+        if ($requested !== [] && $this->getOrderColumn() === null) {
             throw new InvalidArgumentException(sprintf(
-                'Repeater::make(\'%s\') is relationship-backed and reorderable() but declares no orderColumn(), so a reordered list has nowhere to persist its order. Add orderColumn(), or drop reorderable().',
+                'Repeater::make(\'%s\') is relationship-backed and declares %s but no orderColumn(), so a reordered list has nowhere to persist its order. Add orderColumn(), or drop %s.',
                 $this->fieldName() ?? '',
+                implode(' and ', $requested),
+                implode(' and ', $requested),
             ));
         }
     }
