@@ -422,7 +422,8 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
             $props,
             reorderPossible: ! ($this->hasRelationship() && $this->getOrderColumn() === null)
                 && ($props['itemHeaders'] ?? true) !== false,
-            reorderPlain: ! $this->propValue('itemHeaders') instanceof Closure
+            // simple() and table() draw no header, so a headers closure decides nothing there.
+            reorderPlain: ($this->simpleField !== null || $tableColumns !== [] || ! $this->propValue('itemHeaders') instanceof Closure)
                 && ! ($this->hasRelationship() && $this->orderColumn instanceof Closure),
             addLevers: [
                 'addActionLabel()' => $this->hasProp('addActionLabel'),

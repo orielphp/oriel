@@ -14,6 +14,7 @@ use Oriel\Oriel\Schema\Components\Fields\Hidden;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Repeater\TableColumn;
 
 /**
@@ -659,7 +660,8 @@ it('follows a reorder closure on a relationship-backed repeater with no order co
 // ---------------------------------------------------------------------------
 
 it('gives a flag closure the operation the page gave it', function (): void {
-    [$ours] = rrSeed();
+    // Fresh, as a later request holds it: a parent created in this request is still a create.
+    $ours = rrSeed()[0]->fresh();
 
     $createOnly = fn (?string $operation): bool => $operation !== 'edit';
     $typed = fn (string $operation): bool => $operation === 'create';
@@ -739,4 +741,57 @@ it('follows an order-column closure rather than refusing on what it returns', fu
 
     expect($absent['reorderable'])->toBeFalse()
         ->and($present['reorderable'])->toBeFalse();
+});
+
+// ---------------------------------------------------------------------------
+// The third probe's residuals
+// ---------------------------------------------------------------------------
+
+it('tells a flag closure the operation is a create while the parent is being created', function (): void {
+    $parent = new RrProject(['name' => 'Fresh']);
+    $createOnly = fn (string $operation): bool => $operation === 'create';
+    $request = rrRequest([['title' => 'First']]);
+
+    $repeater = rrRepeater()->addable($createOnly);
+    $rows = $repeater->validateRelationship($request, $parent);
+
+    $parent->save();
+    $repeater->saveRelationship($parent, $rows);
+
+    expect($parent->tasks()->pluck('title')->all())->toBe(['First']);
+});
+
+it('drops every field under a plainly hidden container, and a field kept out on this operation', function (): void {
+    [$seeded, , $a] = rrSeed();
+    $ours = $seeded->fresh();
+
+    $rows = Repeater::make('tasks')
+        ->schema([
+            TextInput::make('title'),
+            Grid::make()->hidden()->schema([TextInput::make('buried')]),
+            TextInput::make('locked')->disabledOn('edit'),
+            TextInput::make('secret')->hiddenOn('edit'),
+            TextInput::make('fresh')->disabledOn('create'),
+        ])
+        ->relationship('tasks')
+        ->orderColumn('position')
+        ->validateRelationship(rrRequest([
+            [Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha', 'buried' => 'b', 'locked' => 'l', 'secret' => 's', 'fresh' => 'f'],
+        ]), $ours);
+
+    // `$ours` exists, so this is an edit: the edit-only locks hold and the create-only one does not.
+    expect(array_keys($rows[0]))->toBe([Repeater::RECORD_KEY, 'title', 'fresh']);
+});
+
+it('drops a field named after the related primary key', function (): void {
+    [$ours, , $a] = rrSeed();
+
+    $repeater = Repeater::make('tasks')
+        ->schema([TextInput::make('title'), Hidden::make('id')])
+        ->relationship('tasks')
+        ->orderColumn('position');
+
+    $rows = $repeater->validateRelationship(rrRequest([[Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha', 'id' => 999]]), $ours);
+
+    expect(array_keys($rows[0]))->toBe([Repeater::RECORD_KEY, 'title']);
 });

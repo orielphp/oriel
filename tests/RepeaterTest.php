@@ -1071,3 +1071,11 @@ describe('the re-review\'s closure residuals', function (): void {
         expect(fn (): array => $table()->collapsible()->toNode())->toThrow(InvalidArgumentException::class, 'collapsible()');
     });
 });
+
+it('refuses a table reorder with neither control whatever an itemHeaders() closure says, headers being irrelevant there', function (): void {
+    expect(fn (): array => itemsField()
+        ->table([RepeaterTableColumn::make('Title')])
+        ->itemHeaders(fn (): bool => true)
+        ->reorderableWithDragAndDrop(false)
+        ->toNode())->toThrow(InvalidArgumentException::class, 'no way to reorder');
+});

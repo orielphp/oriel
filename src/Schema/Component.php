@@ -227,10 +227,42 @@ abstract class Component
      * protected member the way Table can on a sibling Action. toNode() and placeholderCandidates()
      * are public for the same callers.
      */
-    /** Hidden by a literal, whatever any closure would say: the save boundary's static read. */
-    protected function isPlainlyHidden(): bool
+    /**
+     * Hidden on this operation, for the save boundary, which has no row to evaluate a condition
+     * against: decided by a literal or an operation-only closure (hiddenOn(), visibleOn()), and
+     * otherwise not hidden.
+     */
+    protected function isHiddenAt(string $operation): bool
     {
-        return $this->hiddenCondition === true || $this->visibleCondition === false;
+        return self::conditionAt($this->hiddenCondition, $operation) === true
+            || self::conditionAt($this->visibleCondition, $operation) === false;
+    }
+
+    /**
+     * A condition decided from the operation alone: a literal, or a closure whose every parameter
+     * is `operation` or `context`. Null when it needs anything more.
+     */
+    protected static function conditionAt(mixed $condition, string $operation): ?bool
+    {
+        if (is_bool($condition)) {
+            return $condition;
+        }
+
+        if (! $condition instanceof Closure) {
+            return null;
+        }
+
+        $arguments = [];
+
+        foreach (new ReflectionFunction($condition)->getParameters() as $parameter) {
+            if (! in_array($parameter->getName(), ['operation', 'context'], true)) {
+                return null;
+            }
+
+            $arguments[$parameter->getName()] = $operation;
+        }
+
+        return (bool) $condition(...$arguments);
     }
 
     public function isVisible(): bool
