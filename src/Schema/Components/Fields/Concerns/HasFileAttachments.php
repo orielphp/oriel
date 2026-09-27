@@ -101,6 +101,25 @@ trait HasFileAttachments
             ]);
         }
 
+        $this->validateAttachedFile($file, $key);
+
+        return $file;
+    }
+
+    /**
+     * The field's declared type and size, checked on the server where the wire copies were only an
+     * affordance.
+     *
+     * @throws ValidationException
+     */
+    protected function validateAttachedFile(UploadedFile $file, string $key = 'file'): void
+    {
+        if (! $this->hasFileAttachments()) {
+            throw ValidationException::withMessages([
+                $key => [__($this->attachmentMessageKey('attachments_unavailable'))],
+            ]);
+        }
+
         // Resolved: either constraint may be a closure.
         $resolvedTypes = $this->evaluate($this->propValue('fileAttachmentsAcceptedFileTypes')) ?? self::DEFAULT_ATTACHMENT_TYPES;
         $maxSize = $this->evaluate($this->propValue('fileAttachmentsMaxSize')) ?? self::DEFAULT_ATTACHMENT_MAX_SIZE;
@@ -121,8 +140,6 @@ trait HasFileAttachments
         }
 
         Validator::validate([$key => $file], [$key => $rules]);
-
-        return $file;
     }
 
     /**

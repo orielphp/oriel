@@ -101,7 +101,8 @@ trait RendersHtmlState
         $callback = $this->getFileAttachmentUrlUsing;
 
         $rendered = (new RichContentRenderer)
-            ->mergeTags($this->mergeTagValues($injections))
+            // Lazy: a map that reads relations costs nothing on a row whose content has no tag.
+            ->mergeTags($this->mergeTags === null ? [] : fn (): array => $this->mergeTagValues($injections))
             ->getFileAttachmentUrlUsing($callback === null ? null : fn (string $file): mixed => $this->evaluate($callback, [...$injections, 'file' => $file]))
             ->render($markup);
 
