@@ -517,11 +517,13 @@ trait InteractsWithRelationship
         $values = [];
 
         foreach (self::pivotWheres($relation) as $where) {
-            if (($where['type'] ?? null) !== 'Basic' || ($where['operator'] ?? null) !== '=' || ! is_scalar($where['value'] ?? null)) {
+            $column = $where['column'] ?? null;
+
+            if (! is_string($column) || ($where['type'] ?? null) !== 'Basic' || ($where['operator'] ?? null) !== '=' || ! is_scalar($where['value'] ?? null)) {
                 throw new LogicException(sprintf('%s names "%s", which constrains its pivot with a where a sync cannot write onto the rows it adds, so they would never be seen again. Constrain the pivot by equality, as wherePivot() or withPivotValue() do.', $this->describeField(), (string) $this->relationshipName));
             }
 
-            $values[Str::after((string) $where['column'], $relation->getTable().'.')] = $where['value'];
+            $values[Str::after($column, $relation->getTable().'.')] = $where['value'];
         }
 
         return $values;
