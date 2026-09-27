@@ -87,6 +87,26 @@ OrielExports::routes();
 
 A queued export tells its reader with a [database notification](07-notifications.md#database-notifications) whose stored `downloads` hold a signed link per file, and a reader table shows them as links. A synchronous export flashes the same notification as a toast with a download button per file. Only the reader who made the export can download it, the same model and not only the same id, unless an `ExportPolicy` with a `view()` method says otherwise.
 
+## Testing an exporter
+
+`Exporter::test()` formats one record as the file writes it, through your columns:
+
+```php
+use App\Exports\UserExporter;
+use App\Models\User;
+
+it('writes a user as the file does', function () {
+    $user = User::query()->withCount('posts')->firstOrFail();
+
+    expect(UserExporter::test()->export($user))->toBe([$user->name, $user->email, $user->team->name]);
+    expect(UserExporter::test(['posts_count' => 'Posts'])->export($user))->toBe([$user->posts_count]);
+});
+```
+
+Without a map it writes the visible columns that are enabled by default, which is what a reader gets without touching the picker. The record is written as you pass it, so load any count or other aggregate a column reads, as the export's own query does for the file.
+
+Asserting that an export was queued needs nothing from Oriel: the action dispatches a chain through Laravel's bus, so `Bus::fake()` and `Bus::assertChained()` see it, a `PrepareCsvExport` batch followed by the completion.
+
 ## Differences from Filament
 
 The modal has no select all and deselect all links: in Filament they are server closures on nested actions, and Oriel's actions post to routes. `enableVisibleTableColumnsByDefault()` reads the columns the table declares visible, since a column the reader hid in the column manager is hidden in the browser only. The action's `csvDelimiter()` is not ported, because Filament's never reaches the file; set the delimiter on the exporter.

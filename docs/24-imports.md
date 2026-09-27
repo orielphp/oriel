@@ -100,6 +100,31 @@ The failed rows file carries each refused row as uploaded, without its sensitive
 
 A row whose record is soft deleted is not found unless `resolveRecord()` asks for `withTrashed()`: resolution runs through the model's own scopes, so the trashed record stays as it was.
 
+## Testing an importer
+
+`Importer::test()` runs one row through your importer the way a job does, from the remap to the save, hooks included, and asserts how it ended:
+
+```php
+use App\Imports\ProjectImporter;
+use App\Models\Project;
+
+it('imports a project and refuses a bad budget', function () {
+    ProjectImporter::test()
+        ->import(['name' => 'Apollo', 'code' => 'AP-1', 'budget' => '1200'])
+        ->assertImported();
+
+    expect(Project::query()->where('code', 'AP-1')->value('budget'))->toBe(1200);
+
+    ProjectImporter::test()
+        ->import(['name' => 'Gemini', 'code' => 'GE-1', 'budget' => 'lots'])
+        ->assertHasErrors(['budget' => 'integer']);
+});
+```
+
+Each column reads the header of its own name unless you pass a map, `test(['name' => 'Project name'])`, and `options` reach every hook as `$options`. `assertImported()` and `assertSkipped()` tell a saved row from one `resolveRecord()` skipped, `assertHasRowFailure()` catches a `RowImportFailedException` with or without its message, and `assertHasErrors()`, `assertOnlyHasErrors()` and `assertHasNoErrors()` read the row's validation by key, by rule or by message. `errors()`, `failedRules()` and `getRecord()` return what the row left. The row is really saved, so the test needs the model's table.
+
+Asserting that an import was queued needs nothing from Oriel: the action dispatches through Laravel's bus, so `Bus::fake()` and `Bus::assertBatched()` see its jobs, `ImportCsv` each.
+
 ## Differences from Filament
 
 Filament casts a numeric cell by stripping every character but digits, points and minus signs, so `1e2` becomes `12` and a word becomes `0`. Oriel casts a number as a numeric field's value is cast, keeps the strip for a cell it turns into a number, and leaves any other cell for the rules to refuse. The upload lands in Oriel's temporary store under a token bound to the importer, so a token another upload field minted is refused, and the file is deleted once its rows are queued. The example file is a route rather than a server closure on a nested action.

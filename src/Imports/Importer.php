@@ -17,6 +17,7 @@ use Oriel\Oriel\Imports\Exceptions\RowImportFailedException;
 use Oriel\Oriel\Imports\Models\Import;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Testing\TestableImport;
 
 /**
  * v5's Importer: the columns a file can fill and how one row becomes one record. A row is remapped
@@ -69,6 +70,15 @@ abstract class Importer
         protected array $columnMap,
         protected array $options,
     ) {}
+
+    /**
+     * @param  array<string, string>|null  $columnMap
+     * @param  array<string, mixed>  $options
+     */
+    public static function test(?array $columnMap = null, array $options = [], ?Import $import = null): TestableImport
+    {
+        return TestableImport::make(static::class, $columnMap, $options, $import);
+    }
 
     /** @param  array<string, mixed>  $data  one file row, keyed by header */
     public function __invoke(array $data): void
