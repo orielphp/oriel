@@ -202,3 +202,12 @@ generated or sanitized, never passed through, and a client-side parser counts as
 second reading of the same stored value. It is now a doctrine line in all three
 `CLAUDE.md` files, where the three parity rows that rested on the falsified "no
 honest wire representation" reason can cite it instead.
+
+## Amendment, 2026-09-27: merge tags, private attachments and a ninth peer
+
+ADR-0110 built two members this record filed. Three of this record's bounds moved with them, recorded here so the record reads true on its own.
+
+- **D1's package set.** `@tiptap/suggestion` joins as a ninth optional peer, at the family pin, dynamically imported only for a field that declares merge tags. The external rule now covers Tiptap subpaths, because the first subpath import (`@tiptap/pm/state`) had been bundled as a second ProseMirror.
+- **D4's attachment contract.** The endpoint may answer `{url, id}` rather than `{url}`. An `id` is an encrypted attachment id from `saveUploadedFileAttachment()`, which the editor stores on the image as `data-id`; a private attachment's URL is then re-signed on every fill and render. `{url}` alone behaves as before.
+- **D5's display door.** `html()` resolves merge tags and attachment ids before both belts. The belts themselves are unchanged, and every resolved value passes them.
+

@@ -111,6 +111,99 @@ Attachments follow the endpoint: declaring `fileAttachmentsUsing()` turns them o
 
 That URL has to outlive the form, exactly as a markdown attachment's does: it lives inside the stored HTML and resolves wherever that HTML is later displayed, so an attachment is stored the moment it uploads rather than when the form is submitted, and abandoning a draft leaves the file behind. Sweeping unreferenced attachments is your application's decision, and worth making deliberately.
 
+### Keeping attachments private
+
+By default an attachment's URL is public and permanent, which is right for a public disk and wrong for a private one: a private file has no permanent URL, only temporary signed ones, and a temporary URL baked into stored HTML is dead within the hour.
+
+Declare the storage on the field and let it save the file. `fileAttachmentsVisibility('private')` makes the field store an encrypted id on the image beside its URL, and every time the content is displayed through `html()` or loaded back into the editor, that id is turned into a fresh temporary URL:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
+
+RichEditor::make('body')
+    ->fileAttachmentsUsing('/projects/1/rich/attachments')
+    ->fileAttachmentsDisk('s3')
+    ->fileAttachmentsDirectory('rich-attachments')
+    ->fileAttachmentsVisibility('private')
+```
+
+Your endpoint hands the file to the field, which validates it against the declared types and size, stores it (named by its content, with the type its content was detected as) and answers the JSON the editor expects, a URL to show now and the id to keep:
+
+```php
+use Illuminate\Http\Request;
+
+public function attach(Request $request)
+{
+    $editor = ProjectResource::bodyEditor();
+
+    return response()->json($editor->saveUploadedFileAttachment($editor->validateFileAttachment($request)));
+}
+```
+
+The disk must be able to sign temporary URLs: S3 and its relatives can, and so can Laravel's `local` disk with `'serve' => true`, which is its default. As in Filament v5, a public attachment on the `local` disk is moved to the `public` disk, since `local` is private.
+
+The id is ciphertext under your application key, so it cannot be forged: an image whose id your application did not issue is never signed, and keeps whatever URL it was stored with. A reader can copy an id out of content they can already see, which gives them nothing they did not have. Rotating your application key without listing the old one in `APP_PREVIOUS_KEYS` makes stored ids unreadable, and their images stop loading.
+
+To deliver the file some other way (through a CDN, or after a check of your own), pass `getFileAttachmentUrlUsing()` to the field and to the entry that displays it. It receives the verified path and the record, and a null answer removes the image's URL:
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('body')
+    ->html()
+    ->getFileAttachmentUrlUsing(fn (string $file, $record): ?string => str_starts_with($file, "rich-attachments/{$record->getKey()}/") ? "https://cdn.example.com/{$file}" : null)
+```
+
+Anything that reads the stored HTML without going through `html()` or the editor sees the URL the image was saved with, expired for a private one.
+
+## Merge tags
+
+Merge tags are placeholders a reader places in the content, like `{{ name }}`, that are replaced with real values where the content is displayed. Declare the tags on the editor, as a list or with labels:
+
+<!-- oriel:parity nodes/rich-editor-merge-tags.json -->
+```php
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
+
+RichEditor::make('body')
+    ->label('Body')
+    ->mergeTags(['name' => 'Full name', 'today' => "Today's date"])
+    ->activePanel('mergeTags')
+```
+
+A reader inserts one three ways: the toolbar's merge tags button opens a panel listing them, where a click or a drag inserts one at the caret; typing `{{` after a space opens a list that filters as they type and inserts with Enter; and backspacing into a tag turns it back into `{{`. `activePanel('mergeTags')` opens the panel on arrival, and `noMergeTagSearchResultsMessage()` words the empty list. The toolbar gains the button by itself once tags are declared; a toolbar you declare yourself can place `mergeTags` anywhere.
+
+The label is only for the editor. What is stored is an empty `<span data-type="mergeTag" data-id="name"></span>`, exactly as Filament v5 stores it, so relabelling a tag changes nothing already written. An id made only of digits cannot be declared, as in v5, because PHP turns the key `'123'` into an integer.
+
+Supply the values where the content is displayed. On an entry or a column, `mergeTags()` beside `html()` takes the values, or a closure receiving the record:
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('body')
+    ->html()
+    ->mergeTags(fn ($record): array => [
+        'name' => $record->name,
+        'today' => fn (): string => now()->toFormattedDateString(),
+    ])
+```
+
+A value that is a closure runs once, and only if its tag appears, and a map given as a closure runs only when the content carries a tag. A string or number is shown as text, escaped, and a boolean as PHP casts it. A value implementing `Htmlable` is shown as markup. A tag the content carries and the map does not declare shows as nothing; with no map at all, tags are left as they are. A value of any other type is reported to your exception handler and shows as nothing, so a tag a reader placed can never take the page down.
+
+For content you render yourself, in a mail or a PDF, the renderer takes the same map:
+
+```php
+use Oriel\Oriel\RichContent\RichContentRenderer;
+
+public function render(Project $project): string
+{
+    return (new RichContentRenderer)->mergeTags(['name' => $project->name])->render($project->body);
+}
+```
+
+**Every value passes the sanitizer.** Tags are resolved before the two belts under [Security](#security) run, so an `Htmlable` value is held to the same allow-list as the stored content: a link survives, a script does not, and a class outside the four alignment tokens is removed.
+
+**A reader can place any tag, not only the ones the editor offered.** The vocabulary is a convenience, never a boundary: whoever writes the content can reference every key in the map you display it with. So a map must hold only values that the people who can write the content and see its rendering may read.
+
 ## Filling from a record
 
 `Form::fill()` seeds the editor from a record like any other text field:
@@ -163,6 +256,8 @@ Neither belt is load-bearing on its own, and neither is configurable. This confi
 
 Blank content renders as blank rather than as an empty tag, so an untouched editor produces no stray markup at all.
 
+The renderer reads the first 20,000 bytes of the stored HTML, as Filament v5's does, and cuts at a character boundary; a longer document displays its opening part. The limit is what keeps a hostile document from costing the server a slow parse, and it covers merge tag values too, which are resolved within it.
+
 ### An image with no alt text is your page's problem to solve
 
 The belts above decide what markup may appear. They do not, and cannot, decide whether that markup is accessible. An `<img>` is a safe element, so an `<img src="/a.png">` carrying no `alt` passes both belts untouched and renders on your page as written, where it is a real, reachable axe `image-alt` violation on any page displaying that record.
@@ -178,5 +273,6 @@ So the remedy belongs to the application, and there are three honest ones. Const
 - **`json()`.** v5's opt-in ProseMirror-document storage mode. Oriel does not offer it: taking it would make the field compound (a nested document tree does not fit a single string of form state), it would put a document model in front of your `FormRequest`, and it would need a PHP-side document model this field exists specifically without.
 - **`linkProtocols()`.** v5 lets you widen the schemes a link may carry, and ships `ftp`, `tel`, `sms`, `cid`, and `xmpp` among its own defaults. Here the scheme allow-list is itself the security boundary and it lives in the renderer, so the only interesting thing a setter could do is widen it, which is refused for the same reason MarkdownEditor refuses `commonMarkOptions()`.
 - **`length()`, `minLength()`, `maxLength()`.** Oriel fields carry no validation rules on the wire at all; see [Validation](#validation) above for the plain-text-versus-HTML character count difference worth knowing about instead.
-- **`customBlocks()`, `mergeTags()`, `mentions()`, `plugins()`, `tools()`, `floatingToolbars()`, `activePanel()`, `textColors()`, `customTextColors()`, `resizableImages()`, `runCommands()`, `uploadingFileMessage()`, and `preventFileAttachmentPathTampering()`.** Filed rather than built, because each needs machinery this field does not carry; the largest of them rests on nine separate framework primitives in v5.
+- **`customBlocks()` and its block controls, `mentions()`, `plugins()`, `tools()`, `floatingToolbars()`, `textColors()`, `customTextColors()`, `resizableImages()`, `stickyToolbar()`, `stickyPanels()`, `runCommands()` and `uploadingFileMessage()`.** Filed rather than built, because each needs machinery this field does not carry; the largest of them rests on nine separate framework primitives in v5.
+- **`preventFileAttachmentPathTampering()`.** Not needed: an attachment id cannot be forged, so there is no path to tamper with.
 - **The dropdown toolbar group.** Not reproduced, because v5's own version of it is not fully keyboard accessible: it renders as a menu whose items are all removed from the tab order with no arrow key to move between them, promising a keyboard model that is not actually there. Reproducing the group would mean reproducing that gap too.
