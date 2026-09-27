@@ -7,9 +7,11 @@ namespace Oriel\Oriel\RichContent;
 use Closure;
 use Dom\Element;
 use Dom\HTMLDocument;
+use Dom\Node;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
+use RuntimeException;
 use Stringable;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
@@ -48,14 +50,20 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
  */
 final readonly class RichContentRenderer
 {
+    /** Symfony's own default and v5's, set explicitly so the resolution pass can share it. */
+    private const int MAX_INPUT_LENGTH = 20_000;
+
+    /** Above this, the edit surface keeps stored URLs: the parse is quadratic in nesting depth. */
+    private const int EDIT_SURFACE_LIMIT = 100_000;
+
     private HtmlSanitizer $sanitizer;
 
     /**
-     * @param  array<array-key, mixed>  $mergeTags  see mergeTags()
+     * @param  array<array-key, mixed>|Closure  $mergeTags  see mergeTags()
      * @param  ?Closure  $fileAttachmentUrl  see getFileAttachmentUrlUsing()
      */
     public function __construct(
-        private array $mergeTags = [],
+        private array|Closure $mergeTags = [],
         private ?Closure $fileAttachmentUrl = null,
     ) {
         $this->sanitizer = new HtmlSanitizer($this->allowList());
@@ -65,11 +73,11 @@ final readonly class RichContentRenderer
      * v5's name and values: a string or number renders as text, an `Htmlable` as markup (which the
      * belts then sanitize), and a Closure is called once, when its tag first appears. A tag the
      * content carries and the map does not renders as nothing, as in v5; with no map at all, tags
-     * are left alone.
+     * are left alone. A Closure map is evaluated only when the content carries a tag.
      *
-     * @param  array<array-key, mixed>  $tags
+     * @param  array<array-key, mixed>|Closure  $tags
      */
-    public function mergeTags(array $tags): static
+    public function mergeTags(array|Closure $tags): static
     {
         return clone ($this, ['mergeTags' => $tags]);
     }
@@ -95,7 +103,12 @@ final readonly class RichContentRenderer
             return '';
         }
 
-        return $this->sanitizer->sanitize($this->resolve($html, resolvesMergeTags: true));
+        // Cut at a character boundary twice: before resolving, so the parse is bounded as the
+        // sanitizer's is, and after, so the sanitizer's byte cut never splits a character, which
+        // blanks the whole document.
+        $resolved = $this->resolve(mb_strcut($html, 0, self::MAX_INPUT_LENGTH, 'UTF-8'), resolvesMergeTags: true);
+
+        return $this->sanitizer->sanitize(mb_strcut($resolved, 0, self::MAX_INPUT_LENGTH, 'UTF-8'));
     }
 
     /**
@@ -104,7 +117,7 @@ final readonly class RichContentRenderer
      */
     public function resolveFileAttachmentUrls(string $html): string
     {
-        return $this->resolve($html, resolvesMergeTags: false);
+        return strlen($html) > self::EDIT_SURFACE_LIMIT ? $html : $this->resolve($html, resolvesMergeTags: false);
     }
 
     /** The URL a verified attachment id resolves to without a callback. */
@@ -156,44 +169,80 @@ final readonly class RichContentRenderer
      */
     private function resolveMergeTags(HTMLDocument $document, Element $body): void
     {
+        $spans = $body->querySelectorAll('span[data-type="mergeTag"]');
+
+        if ($spans->length === 0) {
+            return;
+        }
+
+        $map = $this->mergeTags instanceof Closure ? ($this->mergeTags)() : $this->mergeTags;
+
+        if (! is_array($map)) {
+            throw new InvalidArgumentException(sprintf('A merge tag map must resolve to an array, not %s.', get_debug_type($map)));
+        }
+
+        if ($map === []) {
+            return;
+        }
+
+        /** @var array<string, string|Element> $values text, or a parsed holder whose children are cloned per tag */
         $values = [];
 
-        foreach ($body->querySelectorAll('span[data-type="mergeTag"]') as $span) {
+        foreach ($spans as $span) {
             $id = $span->getAttribute('data-id');
 
-            if ($id === null || $id === '') {
+            // A tag inside a tag already replaced is gone, so its value is never asked for.
+            if ($id === null || $id === '' || ! $span->isConnected) {
                 continue;
             }
 
-            $value = $values[$id] ??= $this->mergeTagValue($id);
+            if (! array_key_exists($id, $values)) {
+                $value = self::mergeTagValue($id, $map);
 
-            if (! $value instanceof Htmlable) {
-                $span->replaceWith($value);
+                if ($value instanceof Htmlable) {
+                    $holder = $document->createElement('div');
+                    $holder->innerHTML = $value->toHtml();
+                    $value = $holder;
+                }
 
-                continue;
+                $values[$id] = $value;
             }
 
-            $holder = $document->createElement('div');
-            $holder->innerHTML = $value->toHtml();
-            $span->replaceWith(...iterator_to_array($holder->childNodes));
+            $value = $values[$id];
+
+            $span->replaceWith(...(is_string($value) ? [$value] : array_map(
+                fn (Node $child): Node => $child->cloneNode(true),
+                iterator_to_array($value->childNodes),
+            )));
         }
     }
 
-    private function mergeTagValue(string $id): string|Htmlable
+    /**
+     * A value it cannot render is reported and renders as nothing: a reader places tags, so a
+     * throw here would let any writer break the page for every viewer.
+     *
+     * @param  array<array-key, mixed>  $map
+     */
+    private static function mergeTagValue(string $id, array $map): string|Htmlable
     {
-        if (! array_key_exists($id, $this->mergeTags)) {
+        if (! array_key_exists($id, $map)) {
             return '';
         }
 
-        $value = $this->mergeTags[$id];
-        $value = $value instanceof Closure ? $value() : $value;
+        $value = $map[$id] instanceof Closure ? $map[$id]() : $map[$id];
 
-        return match (true) {
-            $value instanceof Htmlable => $value,
-            $value === null => '',
-            is_string($value), is_int($value), is_float($value), $value instanceof Stringable => (string) $value,
-            default => throw new InvalidArgumentException(sprintf('Merge tag [%s] resolved to %s; a value is a string, a number, an Htmlable or null.', $id, get_debug_type($value))),
-        };
+        if ($value instanceof Htmlable) {
+            return $value;
+        }
+
+        if ($value === null || is_scalar($value) || $value instanceof Stringable) {
+            // The HTML parser would end a text node at a NUL; the replacement character keeps the rest.
+            return str_replace("\0", "\u{FFFD}", (string) $value);
+        }
+
+        report(new InvalidArgumentException(sprintf('Merge tag [%s] resolved to %s; a value is a string, a number, an Htmlable or null.', $id, get_debug_type($value))));
+
+        return '';
     }
 
     /**
@@ -209,9 +258,17 @@ final readonly class RichContentRenderer
                 continue;
             }
 
-            $url = $this->fileAttachmentUrl === null
-                ? self::fileAttachmentUrl($attachment['disk'], $attachment['path'], $attachment['visibility'])
-                : ($this->fileAttachmentUrl)($attachment['path']);
+            try {
+                $url = $this->fileAttachmentUrl === null
+                    ? self::fileAttachmentUrl($attachment['disk'], $attachment['path'], $attachment['visibility'])
+                    : ($this->fileAttachmentUrl)($attachment['path']);
+            } catch (InvalidArgumentException|RuntimeException $exception) {
+                // A disk gone from the config, or one that cannot sign: the page stays up with the
+                // stored URL, and the failure goes to the log rather than to every viewer.
+                report($exception);
+
+                continue;
+            }
 
             if (is_string($url) && $url !== '') {
                 $image->setAttribute('src', $url);
@@ -229,7 +286,12 @@ final readonly class RichContentRenderer
     private function allowList(): HtmlSanitizerConfig
     {
         return (new HtmlSanitizerConfig)
+            ->withMaxInputLength(self::MAX_INPUT_LENGTH)
             ->allowSafeElements()
+            // Symfony's safe set allows both; the toolbar writes neither, and a browser prefers
+            // `srcset` to the `src` the media schemes check and a private attachment re-signs.
+            ->dropAttribute('srcset', '*')
+            ->dropElement('source')
             ->allowLinkSchemes(['http', 'https', 'mailto'])
             ->allowMediaSchemes(['http', 'https'])
             // A relative URL carries no scheme, so it cannot be `javascript:`, and Symfony checks

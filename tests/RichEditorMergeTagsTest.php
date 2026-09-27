@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 use Dom\Element;
 use Dom\HTMLDocument;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
+use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\RichContent\FileAttachmentId;
 use Oriel\Oriel\RichContent\RichContentRenderer;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -170,16 +173,13 @@ it('discards whatever a resolved span held', function () {
         ->toBe('<p>Ann</p>');
 });
 
-it('accepts numbers, Stringables and null, and refuses anything else by name', function () {
+it('accepts numbers, Stringables and null', function () {
     expect(renderTags('<p>'.tag('a').'|'.tag('b').'|'.tag('c').'|'.tag('d').'</p>', [
         'a' => 3,
         'b' => 2.5,
         'c' => str('Ann'),
         'd' => null,
     ]))->toBe('<p>3|2.5|Ann|</p>');
-
-    expect(fn () => renderTags('<p>'.tag('a').'</p>', ['a' => ['x']]))
-        ->toThrow(InvalidArgumentException::class, 'Merge tag [a] resolved to array');
 });
 
 it('keeps multibyte text intact through the resolution pass', function () {
@@ -297,6 +297,7 @@ it('stores an attachment by its content with the sniffed type, and answers a URL
     $png = new UploadedFile($path, 'shot.html', null, null, true);
 
     $answer = RichEditor::make('body')
+        ->fileAttachmentsUsing('/attach')
         ->fileAttachmentsDisk('local')
         ->fileAttachmentsDirectory('rich')
         ->fileAttachmentsVisibility('private')
@@ -319,4 +320,119 @@ it('moves a public attachment off the private local disk, as v5 does', function 
         ->and(RichEditor::make('body')->fileAttachmentsVisibility('private')->getFileAttachmentsDiskName())->toBe('local')
         ->and(fn () => RichEditor::make('body')->fileAttachmentsVisibility('world')->getFileAttachmentsVisibility())
         ->toThrow(InvalidArgumentException::class, 'must be "public" or "private"');
+});
+
+// ---------------------------------------------------------------------------
+// The adversarial review's findings, each first reproduced red
+// ---------------------------------------------------------------------------
+
+it('resolves only within the sanitizer own input cap, so deep nesting cannot cost a parse', function () {
+    $deep = '<p>data-id</p>'.str_repeat('<div>', 100000).'x'.str_repeat('</div>', 100000);
+
+    $started = hrtime(true);
+    (new RichContentRenderer)->mergeTags(['a' => 'b'])->render($deep);
+    mergeTagProps(RichEditor::make('body')->default($deep));
+
+    expect((hrtime(true) - $started) / 1e6)->toBeLessThan(1500);
+});
+
+it('never blanks a document by cutting a character in half at the cap', function (int $length) {
+    $html = tag('n').'<p>'.str_repeat('é', 9973).'</p>';
+
+    expect(strlen($html))->toBeLessThan(20000)
+        ->and(renderTags($html, ['n' => str_repeat('a', $length)]))->not->toBe('');
+})->with([51, 52, 53]);
+
+it('renders an Htmlable value once however often its tag appears', function () {
+    $renders = 0;
+    $value = new class($renders) implements Htmlable
+    {
+        public function __construct(private int &$renders) {}
+
+        public function toHtml(): string
+        {
+            $this->renders++;
+
+            return '<em>x</em>';
+        }
+    };
+
+    expect(renderTags('<p>'.tag('v').tag('v').tag('v').'</p>', ['v' => $value]))->toBe('<p><em>x</em><em>x</em><em>x</em></p>')
+        ->and($renders)->toBe(1);
+});
+
+it('does not decode an id made with the application key directly, only with its purpose key', function () {
+    $plain = Crypt::encryptString(json_encode(['o' => 'oriel-rich-attachment', 'd' => 'local', 'p' => 'x.png', 'v' => 'private']));
+
+    expect(FileAttachmentId::decode($plain))->toBeNull();
+});
+
+it('decodes an id issued under a previous application key', function () {
+    $id = FileAttachmentId::encode('local', 'x.png', 'private');
+    $old = config('app.key');
+
+    config(['app.key' => 'base64:'.base64_encode(random_bytes(32)), 'app.previous_keys' => [$old]]);
+    app()->forgetInstance('encrypter');
+
+    expect(FileAttachmentId::decode($id))->toBe(['disk' => 'local', 'path' => 'x.png', 'visibility' => 'private']);
+});
+
+it('keeps the stored src, and reports, when an issued id can no longer be signed', function () {
+    Exceptions::fake();
+    $html = '<p><img src="/kept.png" data-id="'.FileAttachmentId::encode('nosuchdisk', 'a.png', 'private').'" alt="a"></p>';
+
+    expect(imageSources((new RichContentRenderer)->render($html)))->toBe(['/kept.png'])
+        ->and(imageSources(mergeTagProps(RichEditor::make('body')->default($html))['default']))->toBe(['/kept.png']);
+
+    Exceptions::assertReported(InvalidArgumentException::class);
+});
+
+it('validates what it saves, so an unvalidated page cannot be stored as an attachment', function () {
+    signedTestUrls('local');
+    $path = tempnam(sys_get_temp_dir(), 'oriel');
+    file_put_contents($path, '<!doctype html><html><body><script>alert(1)</script></body></html>');
+
+    RichEditor::make('body')
+        ->fileAttachmentsUsing('/attach')
+        ->fileAttachmentsVisibility('private')
+        ->saveUploadedFileAttachment(new UploadedFile($path, 'cat.png', null, null, true));
+})->throws(ValidationException::class);
+
+it('keeps a text value whole across a NUL', function () {
+    expect(renderTags('<p>'.tag('a').'</p>', ['a' => "a\0b"]))->toBe("<p>a\u{FFFD}b</p>");
+});
+
+it('evaluates neither a nested tag nor a map with no tag to resolve', function () {
+    $calls = 0;
+    $count = function () use (&$calls): string {
+        $calls++;
+
+        return 'x';
+    };
+
+    renderTags('<p><span data-type="mergeTag" data-id="outer"><span data-type="mergeTag" data-id="inner"></span></span></p>', ['outer' => 'A', 'inner' => $count]);
+
+    $entry = TextEntry::make('body')->html()->mergeTags(function () use (&$calls): array {
+        $calls++;
+
+        return [];
+    });
+    $entry->serializeCell('<p>plain</p>', []);
+
+    expect($calls)->toBe(0);
+});
+
+it('renders a boolean as PHP casts it, and reports rather than throws on a value it cannot render', function () {
+    Exceptions::fake();
+
+    expect(renderTags('<p>'.tag('t').'|'.tag('f').'|'.tag('a').'</p>', ['t' => true, 'f' => false, 'a' => ['x']]))->toBe('<p>1||</p>');
+
+    Exceptions::assertReported(fn (InvalidArgumentException $e): bool => str_contains($e->getMessage(), 'Merge tag [a]'));
+});
+
+it('drops srcset and source, which the toolbar never writes and the media belt never checked', function () {
+    $html = (new RichContentRenderer)->render('<img src="https://ok.test/a.png" srcset="data:image/png;base64,AAAA 1x" alt="a"><picture><source srcset="data:image/png;base64,AAAA"><img src="https://ok.test/b.png" alt="b"></picture>');
+
+    expect($html)->not->toContain('srcset')->not->toContain('<source')->not->toContain('data:')
+        ->and(imageSources($html))->toBe(['https://ok.test/a.png', 'https://ok.test/b.png']);
 });

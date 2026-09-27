@@ -110,6 +110,8 @@ final class RichEditor extends TextField
 
         $normalized = [];
 
+        // An integer key is a list entry, so an id made only of digits cannot be declared: PHP
+        // turns the key '123' into 123 and renumbers after it, which no rule can undo. v5 alike.
         foreach ($tags as $id => $label) {
             if (! is_string($label) || $label === '') {
                 throw new InvalidArgumentException(sprintf('Every merge tag label on rich editor "%s" must be a non-empty string.', $this->stateKey()));
@@ -211,14 +213,17 @@ final class RichEditor extends TextField
     }
 
     /**
-     * Stores a validated attachment and answers the endpoint's JSON: the URL the editor shows now,
-     * and the id it stores on the image. Named by content, as `store()` names it, with the type
-     * the content was sniffed as.
+     * Validates and stores an attachment and answers the endpoint's JSON: the URL the editor shows
+     * now, and the id it stores on the image. Named by content, as `store()` names it, with the type
+     * the content was sniffed as. It validates itself, so skipping `validateFileAttachment()` cannot
+     * store a page as an image.
      *
      * @return array{url: string, id: string}
      */
     public function saveUploadedFileAttachment(UploadedFile $file): array
     {
+        $this->validateAttachedFile($file);
+
         $disk = $this->getFileAttachmentsDiskName();
         $visibility = $this->getFileAttachmentsVisibility();
         $directory = $this->evaluate($this->fileAttachmentsDirectory);
