@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Tests\Fixtures;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -30,5 +31,16 @@ class FixtureProject extends Model
     public function tasks(): HasMany
     {
         return $this->hasMany(FixtureTask::class, 'project_id');
+    }
+
+    /**
+     * The projects this one links to, which the `nodes/select-modal-table-multiple.json` picker and
+     * the `nodes/checkbox-list-relationship.json` list sync.
+     *
+     * @return BelongsToMany<FixtureProject, $this>
+     */
+    public function related(): BelongsToMany
+    {
+        return $this->belongsToMany(FixtureProject::class, 'fixture_project_links', 'project_id', 'related_id');
     }
 }

@@ -1,0 +1,113 @@
+{
+    "type": "select",
+    "props": {
+        "name": "related",
+        "label": "Related projects",
+        "default": [
+            2,
+            3
+        ],
+        "multiple": true,
+        "selectedOptions": [
+            {
+                "value": 2,
+                "label": "Gemini"
+            },
+            {
+                "value": 3,
+                "label": "Mercury"
+            }
+        ],
+        "badge": true
+    },
+    "slots": {
+        "select-action": [
+            {
+                "type": "action",
+                "props": {
+                    "label": "Select",
+                    "modal": {
+                        "width": "4xl",
+                        "heading": "Related projects",
+                        "submitLabel": "Select",
+                        "cancelLabel": "Cancel",
+                        "slideOver": true
+                    }
+                },
+                "slots": {
+                    "modal-content": [
+                        {
+                            "type": "table",
+                            "props": {
+                                "id": "related-table-select",
+                                "columns": [
+                                    {
+                                        "key": "name",
+                                        "label": "Name",
+                                        "searchable": true
+                                    }
+                                ],
+                                "queryStringIdentifier": "related_table_select",
+                                "search": {
+                                    "enabled": true
+                                },
+                                "selectable": true,
+                                "maxSelectableRecords": 2,
+                                "keepSelectionWhenFiltered": true,
+                                "rows": [
+                                    {
+                                        "_key": "1",
+                                        "name": "Apollo",
+                                        "_label": "Apollo"
+                                    },
+                                    {
+                                        "_key": "2",
+                                        "name": "Gemini",
+                                        "_label": "Gemini"
+                                    },
+                                    {
+                                        "_key": "3",
+                                        "name": "Mercury",
+                                        "_label": "Mercury"
+                                    }
+                                ],
+                                "pagination": {
+                                    "page": 1,
+                                    "perPage": 10,
+                                    "total": 3,
+                                    "lastPage": 1,
+                                    "pageOptions": [
+                                        5,
+                                        10,
+                                        25,
+                                        50
+                                    ]
+                                },
+                                "emptyStateHeading": "No records",
+                                "translations": {
+                                    "perPage": "Rows per page",
+                                    "perPageAll": "All",
+                                    "paginationPrevious": "Previous page",
+                                    "paginationNext": "Next page",
+                                    "paginationMore": "More pages",
+                                    "paginationSummary": "Showing :first to :last of :total results",
+                                    "search": "Search",
+                                    "filteredEmptyHeading": "No records match",
+                                    "filteredEmptyDescription": "No records match your search or filters. Reset them to see every record.",
+                                    "filteredEmptyReset": "Reset",
+                                    "selectedCount": ":count selected",
+                                    "clearSelection": "Clear selection",
+                                    "selectRow": "Select row",
+                                    "selectPage": "Select all on this page",
+                                    "selectAllMatching": "Select all :total",
+                                    "allSelected": "All :total selected",
+                                    "selectionCapReached": "Selection limit reached, :max maximum"
+                                }
+                            }
+                        }
+                    ]
+                }
+            }
+        ]
+    }
+}

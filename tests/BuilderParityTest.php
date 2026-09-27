@@ -112,6 +112,7 @@ use Oriel\Oriel\Schema\Entries\KeyValueEntry;
 use Oriel\Oriel\Schema\Entries\RepeatableEntry;
 use Oriel\Oriel\Schema\Entries\RepeatableEntry\TableColumn;
 use Oriel\Oriel\Schema\Entries\TextEntry;
+use Oriel\Oriel\Schema\Enums\GridDirection;
 use Oriel\Oriel\Schema\Enums\Alignment;
 use Oriel\Oriel\Schema\Enums\DeferTrigger;
 use Oriel\Oriel\Schema\Enums\FiltersLayout;
@@ -1250,6 +1251,12 @@ function fixtureBuilders(): array
         // filled with its table loaded, each row carrying the label a pick writes back.
         'nodes/select-modal-table.json' => fn (): Component => modalTableSelectFixture(filled: false),
         'nodes/select-modal-table-filled.json' => fn (): Component => modalTableSelectFixture(filled: true),
+        // Multiple: a list value labelled on the server, badged by default, its table capped at
+        // maxItems().
+        'nodes/select-modal-table-multiple.json' => fn (): Component => modalTableSelectMultipleFixture(),
+        // A BelongsToMany's records as the options, ordered by title, each described from its
+        // record, flowing across rows rather than v5's default down columns.
+        'nodes/checkbox-list-relationship.json' => fn (): Component => checkboxListRelationshipFixture(),
         // The create-option form rides the named `create-option` slot, and its chrome rides one
         // createOption object. The scoped result prop the flow returns is not a node, so no
         // fixture carries it.
@@ -3106,6 +3113,57 @@ function modalTableSelectFixture(bool $filled): Component
     }
 
     return $picker;
+}
+
+/** The projects the relationship fixtures pick from and describe, and the links they sync. */
+function relatedProjectsFixture(): void
+{
+    Schema::dropIfExists('fixture_project_links');
+    Schema::dropIfExists('fixture_projects');
+    Schema::create('fixture_projects', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+    Schema::create('fixture_project_links', function (Blueprint $table): void {
+        $table->foreignId('project_id');
+        $table->foreignId('related_id');
+    });
+
+    FixtureProject::insert([['id' => 1, 'name' => 'Apollo'], ['id' => 2, 'name' => 'Gemini'], ['id' => 3, 'name' => 'Mercury']]);
+
+    app()->instance('request', Request::create('/projects/1/edit', 'GET'));
+}
+
+function modalTableSelectMultipleFixture(): Component
+{
+    relatedProjectsFixture();
+
+    $picker = ModalTableSelect::make('related')
+        ->label('Related projects')
+        ->multiple()
+        ->maxItems(2)
+        ->relationship(titleAttribute: 'name')
+        ->tableConfiguration(FixtureProjectsTable::class);
+
+    Form::make('/projects/1')->schema([$picker])->model(FixtureProject::class)->fill(['related' => [2, 3]]);
+
+    return $picker;
+}
+
+function checkboxListRelationshipFixture(): Component
+{
+    relatedProjectsFixture();
+
+    $list = CheckboxList::make('related')
+        ->label('Related projects')
+        ->relationship(titleAttribute: 'name')
+        ->getOptionDescriptionFromRecordUsing(fn (FixtureProject $record): string => "Project #{$record->getKey()}")
+        ->columns(2)
+        ->gridDirection(GridDirection::Row);
+
+    Form::make('/projects/1')->schema([$list])->model(FixtureProject::class)->fill(['related' => [2]]);
+
+    return $list;
 }
 
 /**
