@@ -93,3 +93,7 @@ The Repeater parity row stays `partial`, and that is the honest reading: `vertic
 ## References
 
 - ADR-0043 (the item model and its index keys), ADR-0055 (the validate/apply shape and posture seven), ADR-0054 and ADR-0047 (the claim postures), ADR-0063 (the decided shape re-verified above), ADR-0064 (the modes), ADR-0066 (every regression test traverses the real join).
+
+## Amendment (2026-09-27): the default reorder and the flags at the boundary
+
+With reorder on by default (ADR-0112 D1), a relationship-backed repeater defaults it off without an order column and on with one, v5's net effect (`relationship()` calls `reorderable(false)`, `orderColumn()` calls `reorderable($column)`, `Repeater.php:997, 956` at v5.9.0). The D4b guard now refuses a DECLARED reorder without an order column, the buttons included. ADR-0112 D2 adds two refusals to `validateRelationship()`: a keyless row under `addable(false)` and an unclaimed existing record under `deletable(false)`, each refusing the whole request before anything is written, where v5's save ignores both flags.
