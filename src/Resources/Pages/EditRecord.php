@@ -50,7 +50,7 @@ class EditRecord extends Page
         );
 
         $form->fill($resource::mutateFormDataBeforeFill($record->attributesToArray()));
-        $form->fillRelationships($record);
+        $form->model($resource::getModel())->fillRelationships($record);
 
         // Model context and async option URLs, after fill so the filled value takes part in
         // resolving the edit value.

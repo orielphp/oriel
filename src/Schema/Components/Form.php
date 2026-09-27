@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Component;
@@ -20,6 +21,7 @@ use Oriel\Oriel\Schema\Components\Form\Concerns\CanBeValidated;
 use Oriel\Oriel\Schema\Components\Form\Concerns\CanSaveWithoutNavigating;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
 use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
+use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 use Oriel\Oriel\Schema\Enums\Operation;
@@ -135,15 +137,17 @@ final class Form extends Component
      */
     public function fillRelationships(Model $parent): static
     {
+        $this->applyRelationshipContext($parent);
+
         foreach ($this->relationshipContainers() as $container) {
             $container->fillFromRelationship($container->getRelatedRecord($parent));
         }
 
-        foreach ($this->relationshipPickers() as $picker) {
-            $state = $picker->stateFromRelationship($parent);
+        foreach ($this->relationshipFields() as $field) {
+            $state = $field->stateFromRelationship($parent);
 
             if ($state !== null) {
-                $this->fill([$picker->getName() => $state]);
+                $this->fill([$field->getName() => $state]);
             }
         }
 
@@ -157,14 +161,16 @@ final class Form extends Component
      */
     public function relationshipState(Model $parent): array
     {
+        $this->applyRelationshipContext($parent);
+
         $state = [];
 
         foreach ($this->relationshipContainers() as $container) {
             $state = [...$state, ...$container->stateFromRelationship($container->getRelatedRecord($parent))];
         }
 
-        foreach ($this->relationshipPickers() as $picker) {
-            $state[$picker->getName()] = $picker->stateFromRelationship($parent);
+        foreach ($this->relationshipFields() as $field) {
+            $state[$field->getName()] = $field->stateFromRelationship($parent);
         }
 
         return $state;
@@ -201,15 +207,21 @@ final class Form extends Component
             $containers[0]->saveRelationship($parent, $state);
         }
 
-        // Only a picker the form offers writes, as v5 saves no disabled or hidden field; one
-        // validation excluded is absent and keeps what the record has.
-        foreach ($this->relationshipPickers(offeredOnly: true) as $picker) {
-            $name = $picker->getName();
+        // Only a field the form offers writes, as v5 saves no disabled or hidden field's
+        // relationship; one validation excluded is absent and keeps what the record has.
+        foreach ($this->relationshipFields(offeredOnly: true) as $field) {
+            $name = $field->getName();
 
             if (array_key_exists($name, $validated)) {
-                $picker->saveRelationship($parent, $validated[$name]);
+                $field->saveRelationship($parent, $validated[$name]);
             }
         }
+    }
+
+    /** A fill's closures see the record being read, and the state filled so far. */
+    private function applyRelationshipContext(Model $parent): void
+    {
+        $this->applyReactiveContext(ReactiveContext::make(FormState::make($this->seedState()), $this->operation, fn (string $path): ?Field => $this->fieldAt($path), $parent, $this->modelClass));
     }
 
     /**
@@ -240,7 +252,7 @@ final class Form extends Component
     {
         $names = [
             ...array_map(static fn (CanEntangleWithSingularRelationships $container): string => (string) $container->getRelationshipName(), $this->relationshipContainers()),
-            ...array_map(static fn (ModalTableSelect $picker): string => $picker->getName(), $this->relationshipPickers()),
+            ...array_map(static fn (CanSaveThroughRelationship $field): string => $field->getName(), $this->relationshipFields()),
         ];
 
         return array_diff_key($validated, array_flip($names));
@@ -270,14 +282,15 @@ final class Form extends Component
     }
 
     /**
-     * The pickers whose value is written through their relation rather than the record's
+     * The fields whose value is written through their relation rather than the record's
      * attributes, outside relation containers. One inside a container is refused: the container
      * saves the related record's attributes and nothing else. Offered only: visible, enabled and
-     * dehydrated, under visible containers.
+     * dehydrated, under visible containers; a disabled field's relation is not saved even when it
+     * calls dehydrated(), as v5 saves it only under saveRelationshipsWhenDisabled().
      *
-     * @return list<ModalTableSelect>
+     * @return list<CanSaveThroughRelationship&Field>
      */
-    private function relationshipPickers(bool $offeredOnly = false): array
+    private function relationshipFields(bool $offeredOnly = false): array
     {
         $found = [];
         $walk = function (array $components, bool $contained) use (&$walk, &$found, $offeredOnly): void {
@@ -286,13 +299,13 @@ final class Form extends Component
                     continue;
                 }
 
-                if ($component instanceof ModalTableSelect) {
+                if ($component instanceof CanSaveThroughRelationship && $component instanceof Field) {
                     if (! $component->savesThroughRelationship() || ($offeredOnly && ($component->isDisabled() || ! $component->isDehydrated()))) {
                         continue;
                     }
 
                     if ($contained) {
-                        throw new LogicException(sprintf('The modal table select "%s" sits in a relation container and saves through its own relationship("%s"), which the container cannot write. Name it for a BelongsTo foreign key, or move it out of the container.', $component->getName(), (string) $component->getRelationshipName()));
+                        throw new LogicException(sprintf('The %s "%s" sits in a relation container and saves through its own relationship("%s"), which the container cannot write. Name it for a BelongsTo foreign key, or move it out of the container.', Str::of(class_basename($component))->headline()->lower(), $component->getName(), (string) $component->getRelationshipName()));
                     }
 
                     $found[] = $component;
@@ -427,7 +440,7 @@ final class Form extends Component
     private function resolveSelectsUsing(array $components, string $model): void
     {
         foreach ($components as $component) {
-            if ($component instanceof Select || $component instanceof ModalTableSelect) {
+            if ($component instanceof CanSaveThroughRelationship) {
                 $component->resolveUsingModel($model);
 
                 continue;

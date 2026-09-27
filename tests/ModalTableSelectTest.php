@@ -505,15 +505,10 @@ it('withholds the picker\'s table on the page and serves it when the renderer na
 
 // ---- refusals ----
 
-it('refuses multiple(), which is not built yet, beside multiple(false)', function (): void {
-    expect(fn () => mtsCategoryPicker()->multiple())->toThrow(LogicException::class, 'multiple mode is not built yet')
-        ->and(mtsCategoryPicker()->multiple(false))->toBeInstanceOf(ModalTableSelect::class);
-});
-
-it('refuses tableSelect(), MorphTo, a many relation and a nested name', function (): void {
+it('refuses tableSelect(), MorphTo, a one relation under multiple(), and a nested name', function (): void {
     expect(fn () => mtsCategoryPicker()->tableSelect(fn () => null))->toThrow(LogicException::class, 'no TableSelect component')
         ->and(fn () => mtsNode(ModalTableSelect::make('subject')->relationship('subject', 'name')->tableConfiguration(MtsCategoriesTable::class)))->toThrow(InvalidArgumentException::class, 'MorphTo')
-        ->and(fn () => mtsNode(ModalTableSelect::make('tags')->relationship('tags', 'name')->tableConfiguration(MtsCategoriesTable::class)))->toThrow(InvalidArgumentException::class, 'multiple mode is not built yet')
+        ->and(fn () => mtsNode(mtsCategoryPicker()->multiple()))->toThrow(InvalidArgumentException::class, 'holds one record')
         ->and(fn () => ModalTableSelect::make('x')->relationship('category.parent', 'name'))->toThrow(InvalidArgumentException::class, 'nested relationship');
 });
 
@@ -585,6 +580,14 @@ class MtsPostResource extends Resource
         return $table->query(MtsPost::query())->columns([TextColumn::make('title')]);
     }
 }
+
+it('renders a resource\'s edit page with a relationship picker, which reads the relation before model context arrived', function (): void {
+    MtsPostResource::routes();
+
+    $field = $this->get('/mts-posts/1/edit', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope.schema.children.1.children.1.props');
+
+    expect($field)->toMatchArray(['name' => 'category_id', 'default' => 1]);
+});
 
 it('saves a resource\'s picker on edit and on create, whose save-side forms carry the model', function (): void {
     MtsPostResource::routes();

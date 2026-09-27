@@ -5,16 +5,31 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\HasPivotData;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\InteractsWithRelationship;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
+use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
+use Oriel\Oriel\Schema\Enums\GridDirection;
 
 /**
  * A multi-choice list; the wire value is the selected values, and columns() lays the options out
- * in a grid.
+ * in a grid, column by column unless gridDirection() says otherwise, as in v5. relationship()
+ * offers a BelongsToMany's records and syncs it.
  */
-final class CheckboxList extends Field
+final class CheckboxList extends Field implements CanSaveThroughRelationship
 {
-    use NormalizesOptions;
+    use HasPivotData;
+    use InteractsWithRelationship;
+    use NormalizesOptions {
+        optionValuesForValidation as protected closedOptionValuesForValidation;
+    }
+
+    private ?Closure $getOptionDescriptionFromRecordUsing = null;
 
     /**
      * An empty selection is omitted; the renderer seeds [].
@@ -39,6 +54,35 @@ final class CheckboxList extends Field
         return $this->propUnlessResolved('columns', $columns, 1);
     }
 
+    /** v5's default is Column: the options read down each column, then across. */
+    public function gridDirection(GridDirection|string|Closure|null $direction): static
+    {
+        if (is_string($direction)) {
+            $direction = GridDirection::tryFrom($direction)
+                ?? throw new InvalidArgumentException(sprintf('A grid direction is "row" or "column", not "%s".', $direction));
+        }
+
+        return $this->prop('gridDirection', $direction);
+    }
+
+    /**
+     * A line under each option, keyed by option value.
+     *
+     * @param  array<array-key, mixed>|Closure  $descriptions
+     */
+    public function descriptions(array|Closure $descriptions): static
+    {
+        return $this->prop('descriptions', $descriptions);
+    }
+
+    /** Under relationship(): each option's description, read off its record. */
+    public function getOptionDescriptionFromRecordUsing(?Closure $callback): static
+    {
+        $this->getOptionDescriptionFromRecordUsing = $callback;
+
+        return $this;
+    }
+
     /** Client side, as in v5: the options are already on the wire, so there is no round trip. */
     public function searchable(bool|Closure $condition = true): static
     {
@@ -54,6 +98,31 @@ final class CheckboxList extends Field
         return $this->propUnlessResolved('bulkToggleable', $condition, false);
     }
 
+    /**
+     * v5's relationship(): a BelongsToMany's records as the options, ordered by the title attribute
+     * unless modifyQueryUsing orders them, the list filled from the relation and synced to it.
+     */
+    public function relationship(?string $name = null, ?string $titleAttribute = null, ?Closure $modifyQueryUsing = null): static
+    {
+        if ($this->hasProp('options')) {
+            throw new InvalidArgumentException(sprintf('The checkbox list "%s" declares both options() and relationship(); they are mutually exclusive.', $this->relationshipFieldName()));
+        }
+
+        $this->setRelationship($name, $titleAttribute, $modifyQueryUsing);
+
+        return $this;
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    public function getValidationRules(): array
+    {
+        $rules = parent::getValidationRules();
+
+        return $this->relationshipName === null ? $rules : [...$rules, $this->relationshipRule(fn (): Builder => $this->relatedQuery())];
+    }
+
     protected function type(): string
     {
         return 'checkbox-list';
@@ -66,7 +135,31 @@ final class CheckboxList extends Field
      */
     protected function resolveProps(): array
     {
-        $props = $this->withNormalizedOptions(parent::resolveProps());
+        $props = parent::resolveProps();
+
+        if ($this->relationshipName !== null) {
+            $props = $this->withRelationshipOptions($props);
+        } elseif ($this->getOptionDescriptionFromRecordUsing !== null) {
+            throw new InvalidArgumentException(sprintf('The checkbox list "%s" declares getOptionDescriptionFromRecordUsing() without relationship(), so there is no record to describe. Use descriptions().', $this->relationshipFieldName()));
+        }
+
+        $props = $this->withNormalizedOptions($props);
+
+        $direction = $props['gridDirection'] ?? null;
+        $direction = is_string($direction) ? GridDirection::tryFrom($direction) : $direction;
+        unset($props['gridDirection']);
+
+        if ($direction === GridDirection::Row) {
+            $props['gridDirection'] = GridDirection::Row->value;
+        }
+
+        if (isset($props['descriptions'])) {
+            $props['descriptions'] = is_array($props['descriptions']) && $props['descriptions'] !== [] ? (object) $props['descriptions'] : null;
+
+            if ($props['descriptions'] === null) {
+                unset($props['descriptions']);
+            }
+        }
 
         // Either affordance on a list with no options is an authoring mistake (v5 draws both
         // regardless).
@@ -74,7 +167,7 @@ final class CheckboxList extends Field
             if (($props[$affordance] ?? false) === true && ($props['options'] ?? []) === []) {
                 throw new InvalidArgumentException(sprintf(
                     'CheckboxList "%s" declares %s() but has no options() to %s.',
-                    is_string($name = $this->propValue('name')) ? $name : '',
+                    $this->relationshipFieldName(),
                     $affordance,
                     $affordance === 'searchable' ? 'search' : 'toggle',
                 ));
@@ -105,5 +198,76 @@ final class CheckboxList extends Field
     protected function validatesOptionsPerItem(): bool
     {
         return true;
+    }
+
+    /**
+     * A relationship's option set is its query, which the relationship rule checks whole.
+     *
+     * @return list<mixed>|null
+     */
+    protected function optionValuesForValidation(): ?array
+    {
+        return $this->relationshipName === null ? $this->closedOptionValuesForValidation() : null;
+    }
+
+    protected function holdsManyRecords(): bool
+    {
+        return true;
+    }
+
+    /**
+     * A BelongsToMany only, as in v5.
+     *
+     * @param  Relation<covariant Model, covariant Model, *>  $relation
+     */
+    protected function assertHoldsRelationship(Relation $relation): void
+    {
+        if (! $relation instanceof BelongsToMany) {
+            throw new InvalidArgumentException(sprintf('%s names "%s", a %s; a checkbox list syncs a BelongsToMany.', $this->describeField(), (string) $this->relationshipName, class_basename($relation)));
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $props
+     * @return array<string, mixed>
+     */
+    private function withRelationshipOptions(array $props): array
+    {
+        $query = $this->relatedQuery();
+        $title = $this->relationshipTitleAttribute();
+
+        if ($title !== null && $query->getQuery()->orders === null && ! str_contains($title, '->')) {
+            $query->orderBy($query->qualifyColumn($title));
+        }
+
+        if ($this->getOptionDescriptionFromRecordUsing === null) {
+            $props['options'] = $this->relatedOptionPairs($query);
+
+            return $props;
+        }
+
+        $options = [];
+        $descriptions = [];
+
+        foreach ($query->get() as $record) {
+            $key = $record->getAttribute($this->keyColumn());
+
+            if (! is_string($key) && ! is_int($key)) {
+                continue;
+            }
+
+            $options[] = ['value' => $key, 'label' => $this->optionLabelFromRecord($record) ?? ''];
+
+            $description = $this->evaluate($this->getOptionDescriptionFromRecordUsing, ['record' => $record]);
+
+            if (is_scalar($description) && (string) $description !== '') {
+                $descriptions[$key] = (string) $description;
+            }
+        }
+
+        $props['options'] = $options;
+        $props['descriptions'] = array_replace(is_array($props['descriptions'] ?? null) ? $props['descriptions'] : [], $descriptions);
+
+        return $props;
     }
 }

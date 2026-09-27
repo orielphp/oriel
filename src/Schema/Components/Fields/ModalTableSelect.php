@@ -7,46 +7,37 @@ namespace Oriel\Oriel\Schema\Components\Fields;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasOne;
-use Illuminate\Database\Eloquent\Relations\HasOneThrough;
-use Illuminate\Database\Eloquent\Relations\MorphOne;
-use Illuminate\Database\Eloquent\Relations\MorphTo;
-use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
-use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect\Rules\InQuery;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\HasPivotData;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\InteractsWithRelationship;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Text;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
+use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
 use Oriel\Oriel\Schema\Enums\Width;
 
 /**
  * v5's ModalTableSelect: a select whose value is picked from a Table in the field's own slide-over.
  * It serializes as a `select` node carrying its select action in a slot, the action's modal
  * holding the table, so the renderer composes Select, the modal and Table rather than a new type.
- * Single mode only.
  */
-final class ModalTableSelect extends Field
+final class ModalTableSelect extends Field implements CanSaveThroughRelationship
 {
+    use HasPivotData;
     use HasPlaceholder;
+    use InteractsWithRelationship {
+        keyColumn as private relationshipKeyColumn;
+    }
 
     public const string SELECT_ACTION_SLOT = 'select-action';
 
-    /** staudenmeir/belongs-to-through's class, which v5 imports but does not require. */
-    private const string BELONGS_TO_THROUGH = 'Znck\Eloquent\Relations\BelongsToThrough';
-
     /** The modal chrome the picker's slide-over draws; anything else on the action is refused. */
     private const array MODAL_KEYS = ['heading', 'description', 'submitLabel', 'cancelLabel', 'width', 'slideOver', 'closeByClickingAway', 'closeByEscaping', 'closeButton', 'stickyHeader', 'stickyFooter'];
-
-    private ?string $relationshipName = null;
-
-    private ?string $relationshipTitleAttribute = null;
-
-    private ?Closure $modifyRelationshipQueryUsing = null;
 
     private string|Closure|null $tableConfiguration = null;
 
@@ -57,31 +48,64 @@ final class ModalTableSelect extends Field
 
     private ?Closure $getOptionLabelUsing = null;
 
-    private ?Closure $getOptionLabelFromRecordUsing = null;
+    private ?Closure $getOptionLabelsUsing = null;
 
     private ?Closure $getSelectedRecordUsing = null;
 
-    private bool|Closure $hasBadge = false;
+    private bool|Closure $isMultiple = false;
+
+    private int|Closure|null $minItems = null;
+
+    private int|Closure|null $maxItems = null;
+
+    private bool|Closure $ignoresRelatedRecords = false;
+
+    private bool|Closure|null $hasBadge = null;
 
     private string|Closure|null $badgeColor = null;
-
-    /** @var class-string<Model>|null */
-    private ?string $modelClass = null;
 
     private ?Action $selectAction = null;
 
     private ?Table $table = null;
 
-    /**
-     * Refused past false: multiple mode is not built yet.
-     */
+    /** A list of records, v5's multiple(): the table caps at maxItems(), and badges by default. */
     public function multiple(bool|Closure $condition = true): static
     {
-        if ($condition === false) {
-            return $this;
-        }
+        $this->isMultiple = $condition;
 
-        throw new LogicException(sprintf('The modal table select "%s" declares multiple(), and multiple mode is not built yet: it needs the BelongsToMany, HasMany and HasManyThrough saves. Use a single picker, or a multiple Select.', $this->fieldName()));
+        return $this;
+    }
+
+    public function isMultiple(): bool
+    {
+        return $this->evaluate($this->isMultiple) === true;
+    }
+
+    /** Under multiple(): the fewest records the value may hold. */
+    public function minItems(int|Closure|null $count): static
+    {
+        $this->minItems = $count;
+
+        return $this;
+    }
+
+    /** Under multiple(): the most records the value may hold, and the table's selection cap. */
+    public function maxItems(int|Closure|null $count): static
+    {
+        $this->maxItems = $count;
+
+        return $this;
+    }
+
+    /**
+     * Under multiple() on a BelongsToMany: the table leaves out the records the form's record
+     * already holds, so it offers only what to add. What it holds stays picked.
+     */
+    public function ignoreRelatedRecords(bool|Closure $condition = true): static
+    {
+        $this->ignoresRelatedRecords = $condition;
+
+        return $this;
     }
 
     /**
@@ -90,23 +114,11 @@ final class ModalTableSelect extends Field
      */
     public function relationship(?string $name = null, ?string $titleAttribute = null, ?Closure $modifyQueryUsing = null): static
     {
-        $name ??= $this->fieldName();
-
-        if ($name === '' || $titleAttribute === '') {
-            throw new InvalidArgumentException(sprintf('The modal table select "%s" needs a non-empty relationship name, and a title attribute that is either omitted or non-empty.', $this->fieldName()));
-        }
-
         if (str_contains($this->fieldName(), '.')) {
             throw new InvalidArgumentException(sprintf('The modal table select "%s" has a dotted name, which would store the key where its relationship never reads it. Name it for the relation\'s foreign key or for the relation itself; inside a relation container, name it as the related record\'s own field.', $this->fieldName()));
         }
 
-        if (str_contains($name, '.')) {
-            throw new InvalidArgumentException(sprintf('The modal table select "%s" names the nested relationship "%s". A nested relationship has no record to fill from or save to; declare the picker inside a Section or Group with relationship() on the first hop instead.', $this->fieldName(), $name));
-        }
-
-        $this->relationshipName = $name;
-        $this->relationshipTitleAttribute = $titleAttribute;
-        $this->modifyRelationshipQueryUsing = $modifyQueryUsing;
+        $this->setRelationship($name, $titleAttribute, $modifyQueryUsing);
 
         return $this;
     }
@@ -156,10 +168,10 @@ final class ModalTableSelect extends Field
         return $this;
     }
 
-    /** Labels the selected record and every row the table offers. */
-    public function getOptionLabelFromRecordUsing(?Closure $callback): static
+    /** The multiple() twin, with `values` injected, returning a value-to-label map. */
+    public function getOptionLabelsUsing(?Closure $callback): static
     {
-        $this->getOptionLabelFromRecordUsing = $callback;
+        $this->getOptionLabelsUsing = $callback;
 
         return $this;
     }
@@ -172,7 +184,8 @@ final class ModalTableSelect extends Field
         return $this;
     }
 
-    public function badge(bool|Closure $condition = true): static
+    /** v5's default: badges under multiple(), plain text otherwise. */
+    public function badge(bool|Closure|null $condition = true): static
     {
         $this->hasBadge = $condition;
 
@@ -186,62 +199,25 @@ final class ModalTableSelect extends Field
         return $this;
     }
 
-    public function default(string|int|Closure $default): static
+    /**
+     * One key, or a list under multiple() (an empty list is omitted).
+     *
+     * @param  string|int|array<array-key, string|int>|Closure  $default
+     */
+    public function default(string|int|array|Closure $default): static
     {
+        if (is_array($default)) {
+            return $this->propUnlessResolved('default', $default, []);
+        }
+
         return $this->prop('default', $default);
     }
 
     protected function fillDefault(mixed $value): void
     {
-        if (is_string($value) || is_int($value)) {
+        if (is_string($value) || is_int($value) || (is_array($value) && array_is_list($value))) {
             $this->default($value);
         }
-    }
-
-    /**
-     * Called by Form::model() and a relation container, as for a Select; the first context wins.
-     *
-     * @param  class-string<Model>  $model
-     */
-    public function resolveUsingModel(string $model): void
-    {
-        $this->modelClass ??= $model;
-    }
-
-    public function getRelationshipName(): ?string
-    {
-        return $this->relationshipName;
-    }
-
-    /** The state path, as the form's lifecycle keys it. */
-    public function getName(): string
-    {
-        return $this->fieldName();
-    }
-
-    /**
-     * The single-mode relation on a model of the form's class; refused for any other type.
-     *
-     * @return Relation<covariant Model, covariant Model, *>|null
-     */
-    public function getRelationship(?Model $record = null): ?Relation
-    {
-        if ($this->relationshipName === null) {
-            return null;
-        }
-
-        $model = $record ?? $this->newModel();
-        $name = $this->relationshipName;
-
-        if (! method_exists($model, $name) || ! ($relation = $model->{$name}()) instanceof Relation) {
-            throw new InvalidArgumentException(sprintf('The modal table select "%s" names "%s", which is not an Eloquent relationship on %s.', $this->fieldName(), $name, $model::class));
-        }
-
-        return match (true) {
-            $relation instanceof MorphTo => throw new InvalidArgumentException(sprintf('The modal table select "%s" names the MorphTo "%s": its related model differs per record, so there is no one table to pick from.', $this->fieldName(), $name)),
-            $relation instanceof BelongsTo, $relation instanceof HasOne, $relation instanceof MorphOne, $relation instanceof HasOneThrough, $relation::class === self::BELONGS_TO_THROUGH => $relation,
-            default => throw new InvalidArgumentException(sprintf('The modal table select "%s" names "%s", a %s, which holds many records: multiple mode is not built yet. A single picker takes a BelongsTo, a HasOne, a MorphOne, a HasOneThrough or a BelongsToThrough.', $this->fieldName(), $name, class_basename($relation))),
-        };
     }
 
     /**
@@ -252,121 +228,20 @@ final class ModalTableSelect extends Field
      */
     public function baseQuery(): Builder
     {
-        $relation = $this->getRelationship();
-
-        if ($relation === null) {
-            $query = $this->getTable()->getQuery()
-                ?? throw new LogicException(sprintf('The modal table select "%s" has no relationship(), so its table\'s query() is what it picks from and validates against, and the configured table has none. Feed it with query(), or add relationship().', $this->fieldName()));
-
-            return $query->clone();
+        if ($this->getRelationshipName() !== null) {
+            return $this->relatedQuery();
         }
 
-        return $this->scoped($relation->getRelated()->newQuery());
+        $query = $this->getTable()->getQuery()
+            ?? throw new LogicException(sprintf('The modal table select "%s" has no relationship(), so its table\'s query() is what it picks from and validates against, and the configured table has none. Feed it with query(), or add relationship().', $this->fieldName()));
+
+        return $query->clone();
     }
 
-    /**
-     * @param  Builder<covariant Model>  $query
-     * @return Builder<covariant Model>
-     */
-    private function scoped(Builder $query): Builder
-    {
-        $modify = $this->modifyRelationshipQueryUsing;
-
-        if ($modify === null) {
-            return $query;
-        }
-
-        // A scope rather than a direct call, so Eloquent groups what it adds apart from the key and
-        // parent constraints: an orWhere in it cannot widen them.
-        return $query->withGlobalScope(self::class, fn (Builder $scoped): Builder => $this->evaluateBuilder(
-            $modify,
-            ['query' => $scoped],
-            $scoped,
-            sprintf('modifyQueryUsing() on the modal table select "%s"', $this->fieldName()),
-        ));
-    }
-
-    /** The column a picked record is known by: a BelongsTo's owner key, else the related key. */
+    /** The column a picked record is known by, the table's model key without a relationship. */
     public function keyColumn(): string
     {
-        $relation = $this->getRelationship();
-
-        if ($relation instanceof BelongsTo) {
-            return $relation->getOwnerKeyName();
-        }
-
-        return ($relation?->getRelated() ?? $this->baseQuery()->getModel())->getKeyName();
-    }
-
-    /** Whether the value is written through the relation rather than riding the record's attributes. */
-    public function savesThroughRelationship(): bool
-    {
-        $relation = $this->getRelationship();
-
-        if ($relation instanceof BelongsTo) {
-            return $relation->getForeignKeyName() !== Str::afterLast($this->fieldName(), '.');
-        }
-
-        return $relation !== null;
-    }
-
-    /** The value a record holds for this picker. */
-    public function stateFromRelationship(Model $record): mixed
-    {
-        $relation = $this->getRelationship($record);
-
-        if ($relation instanceof BelongsTo) {
-            return $record->getAttribute($relation->getForeignKeyName());
-        }
-
-        $related = $relation?->getResults();
-
-        return $related instanceof Model ? $related->getAttribute($this->keyColumn()) : null;
-    }
-
-    /**
-     * Writes the picked value through the relation, after the record is saved. A BelongsTo whose
-     * name is its foreign key rode the record's attributes already; a through relation is read-only
-     * as in v5. Any key reaching here passed validation against baseQuery(), and the writes are
-     * scoped by it again.
-     */
-    public function saveRelationship(Model $record, mixed $state): void
-    {
-        $relation = $this->getRelationship($record);
-
-        if ($relation instanceof BelongsTo) {
-            // v5's guard: a new record whose key something else already set keeps it.
-            if ($record->wasRecentlyCreated && filled($record->getAttribute($relation->getForeignKeyName()))) {
-                return;
-            }
-
-            $related = $state === null ? null : $this->baseQuery()->where($this->qualifiedKeyColumn(), $state)->first();
-            $related === null ? $relation->dissociate() : $relation->associate($related);
-            $record->save();
-
-            return;
-        }
-
-        if (! $relation instanceof HasOne && ! $relation instanceof MorphOne) {
-            return;
-        }
-
-        $attach = [$relation->getForeignKeyName() => $record->getAttribute($relation->getLocalKeyName())];
-
-        // With its type, or a child claimed from another model would still point there. v5 saves no
-        // MorphOne at all.
-        if ($relation instanceof MorphOne) {
-            $attach[$relation->getMorphType()] = $relation->getMorphClass();
-        }
-
-        // v5's order: release every in-scope child, then claim the picked one.
-        $this->scoped($relation->getQuery())->update([$relation->getForeignKeyName() => null]);
-
-        if ($state !== null) {
-            $this->baseQuery()->where($this->qualifiedKeyColumn(), $state)->update($attach);
-        }
-
-        $record->unsetRelation((string) $this->relationshipName);
+        return $this->getRelationshipName() !== null ? $this->relationshipKeyColumn() : $this->baseQuery()->getModel()->getKeyName();
     }
 
     /**
@@ -374,21 +249,34 @@ final class ModalTableSelect extends Field
      */
     public function getValidationRules(): array
     {
-        return [...parent::getValidationRules(), new InQuery(fn (): Builder => $this->baseQuery(), $this->qualifiedKeyColumn())];
+        return [...parent::getValidationRules(), $this->relationshipRule(fn (): Builder => $this->baseQuery())];
     }
 
-    /** The label of one record, as the collapsed field and the table's rows show it. */
-    public function optionLabelFromRecord(Model $record): ?string
+    /**
+     * An array under multiple(), bounded by minItems() and maxItems().
+     *
+     * @return list<string>
+     */
+    protected function derivedShapeRules(): array
     {
-        if ($this->getOptionLabelFromRecordUsing !== null) {
-            $label = $this->evaluate($this->getOptionLabelFromRecordUsing, ['record' => $record]);
-        } elseif ($this->relationshipTitleAttribute !== null) {
-            $label = data_get($record, str_replace('->', '.', $this->relationshipTitleAttribute));
-        } else {
-            $label = $record->getAttribute($this->keyColumn());
+        if (! $this->isMultiple()) {
+            return [];
         }
 
-        return is_scalar($label) ? (string) $label : null;
+        $rules = ['array'];
+
+        foreach (['min' => $this->evaluate($this->minItems), 'max' => $this->evaluate($this->maxItems)] as $rule => $count) {
+            if (is_int($count)) {
+                $rules[] = $rule.':'.$count;
+            }
+        }
+
+        return $rules;
+    }
+
+    protected function holdsManyRecords(): bool
+    {
+        return $this->isMultiple();
     }
 
     /** The select action, built with its table once model context is known. */
@@ -449,13 +337,15 @@ final class ModalTableSelect extends Field
         $relation = $this->getRelationship();
 
         if ($relation !== null) {
-            $table->query($this->baseQuery());
+            $table->query($this->withoutRelatedRecords($this->baseQuery()));
 
             // A BelongsTo to a custom owner key picks that key; v5 writes the primary key instead.
             if ($this->keyColumn() !== $relation->getRelated()->getKeyName()) {
                 $table->recordKey($this->keyColumn(), $this->qualifiedKeyColumn());
             }
         }
+
+        $cap = $this->isMultiple() ? $this->evaluate($this->maxItems) : 1;
 
         return $table
             ->headerActions([])
@@ -465,7 +355,7 @@ final class ModalTableSelect extends Field
             ->recordUrl(null)
             ->withoutSavedViews()
             ->selectable()
-            ->maxSelectableRecords(1)
+            ->maxSelectableRecords(is_int($cap) ? $cap : null)
             ->deselectAllRecordsWhenFiltered(false)
             ->deferLoading()
             ->recordLabelUsing(fn (Model $record): ?string => $this->optionLabelFromRecord($record))
@@ -502,21 +392,30 @@ final class ModalTableSelect extends Field
         }
 
         if ($this->relationshipName !== null && $this->modelClass === null) {
-            throw new LogicException(sprintf('The modal table select "%s" needs model context for relationship("%s"): call Form::model() after the schema is complete, or declare it on a resource form.', $this->fieldName(), $this->relationshipName));
+            $this->newRelationshipModel();
         }
+
+        $this->assertMultipleMembersAreDeclaredWithMultiple();
 
         $this->slot(self::SELECT_ACTION_SLOT, [$this->getSelectAction()]);
         $this->assertSelectActionIsDrawable();
 
         $props = parent::resolveProps();
+        $multiple = $this->isMultiple();
 
-        $selected = $this->selectedOption($props['default'] ?? null);
-
-        if ($selected !== null) {
-            $props['selectedOptions'] = [$selected];
+        if ($multiple) {
+            $props['multiple'] = true;
         }
 
-        if ((bool) $this->evaluate($this->hasBadge)) {
+        $this->guardDefaultShape($props['default'] ?? null, $multiple);
+
+        $selected = $this->selectedOptions($props['default'] ?? null, $multiple);
+
+        if ($selected !== []) {
+            $props['selectedOptions'] = $selected;
+        }
+
+        if ((bool) ($this->evaluate($this->hasBadge) ?? $multiple)) {
             $props['badge'] = true;
 
             $color = $this->evaluate($this->badgeColor);
@@ -529,26 +428,132 @@ final class ModalTableSelect extends Field
         return $props;
     }
 
-    /** @return array{value: mixed, label: string}|null */
-    private function selectedOption(mixed $value): ?array
+    /**
+     * Each current key with its label; a key nothing resolves is left unlabelled.
+     *
+     * @return list<array{value: mixed, label: string}>
+     */
+    private function selectedOptions(mixed $default, bool $multiple): array
     {
-        if (! is_string($value) && ! is_int($value)) {
-            return null;
+        $values = array_values(array_filter(
+            $multiple ? (is_array($default) ? $default : []) : [$default],
+            static fn (mixed $value): bool => is_string($value) || is_int($value),
+        ));
+
+        if ($values === []) {
+            return [];
         }
 
-        if ($this->getOptionLabelUsing !== null) {
-            $label = $this->evaluate($this->getOptionLabelUsing, ['value' => $value]);
+        if ($multiple ? $this->getOptionLabelsUsing !== null : $this->getOptionLabelUsing !== null) {
+            $labels = $multiple
+                ? $this->evaluate($this->getOptionLabelsUsing, ['values' => $values])
+                : [$values[0] => $this->evaluate($this->getOptionLabelUsing, ['value' => $values[0]])];
 
-            return is_scalar($label) ? ['value' => $value, 'label' => (string) $label] : null;
+            return $this->pairsFromLabels($values, is_array($labels) ? $labels : []);
         }
 
-        $record = $this->getSelectedRecordUsing !== null
-            ? $this->evaluate($this->getSelectedRecordUsing, ['state' => $value])
-            : $this->baseQuery()->where($this->qualifiedKeyColumn(), $value)->first();
+        if (! $multiple && $this->getSelectedRecordUsing !== null) {
+            $record = $this->evaluate($this->getSelectedRecordUsing, ['state' => $values[0]]);
+            $label = $record instanceof Model ? $this->optionLabelFromRecord($record) : null;
 
-        $label = $record instanceof Model ? $this->optionLabelFromRecord($record) : null;
+            return $label === null ? [] : [['value' => $values[0], 'label' => $label]];
+        }
 
-        return $label === null ? null : ['value' => $value, 'label' => $label];
+        $labels = [];
+
+        foreach ($this->baseQuery()->whereIn($this->qualifiedKeyColumn(), $values)->get() as $record) {
+            $key = $record->getAttribute($this->keyColumn());
+
+            if (is_string($key) || is_int($key)) {
+                $labels[(string) $key] = $this->optionLabelFromRecord($record);
+            }
+        }
+
+        return $this->pairsFromLabels($values, $labels);
+    }
+
+    /**
+     * @param  list<string|int>  $values
+     * @param  array<array-key, mixed>  $labels
+     * @return list<array{value: mixed, label: string}>
+     */
+    private function pairsFromLabels(array $values, array $labels): array
+    {
+        $pairs = [];
+
+        foreach ($values as $value) {
+            $label = $labels[(string) $value] ?? null;
+
+            if (is_scalar($label)) {
+                $pairs[] = ['value' => $value, 'label' => (string) $label];
+            }
+        }
+
+        return $pairs;
+    }
+
+    /** A list needs multiple(), and multiple() refuses a scalar; checked here since either may be a closure. */
+    private function guardDefaultShape(mixed $default, bool $multiple): void
+    {
+        if ($default === null || $multiple === is_array($default)) {
+            return;
+        }
+
+        throw new InvalidArgumentException(sprintf(
+            $multiple
+                ? 'The modal table select "%s" is multiple(), so its value is a list of keys, and it was given one key.'
+                : 'The modal table select "%s" holds one key, and it was given a list; declare multiple() for a list.',
+            $this->fieldName(),
+        ));
+    }
+
+    /**
+     * A member only a multiple picker reads is refused on a single one rather than ignored, as is
+     * ignoreRelatedRecords() on anything but a BelongsToMany, where v5 ignores it.
+     */
+    private function assertMultipleMembersAreDeclaredWithMultiple(): void
+    {
+        if (! $this->isMultiple()) {
+            foreach (['minItems()' => $this->minItems, 'maxItems()' => $this->maxItems, 'getOptionLabelsUsing()' => $this->getOptionLabelsUsing] as $member => $value) {
+                if ($value !== null) {
+                    throw new LogicException(sprintf('The modal table select "%s" declares %s, which counts or labels the records of a multiple() picker, and this one holds one.', $this->fieldName(), $member));
+                }
+            }
+        }
+
+        if ($this->ignoresRelatedRecords !== false && ! $this->getRelationship() instanceof BelongsToMany) {
+            throw new LogicException(sprintf('The modal table select "%s" declares ignoreRelatedRecords(), which leaves a BelongsToMany\'s attached records out of the table, and it has no BelongsToMany relationship.', $this->fieldName()));
+        }
+    }
+
+    /**
+     * Resolved when the table's query runs, which is when the form's record is known: a record not
+     * yet saved holds nothing to leave out.
+     *
+     * @param  Builder<covariant Model>  $query
+     * @return Builder<covariant Model>
+     */
+    private function withoutRelatedRecords(Builder $query): Builder
+    {
+        if ($this->ignoresRelatedRecords === false) {
+            return $query;
+        }
+
+        return $query->withGlobalScope(self::class.'@ignoreRelatedRecords', function (Builder $query): void {
+            $record = $this->evaluationBag()['record'] ?? null;
+
+            if (! $this->evaluate($this->ignoresRelatedRecords) || ! $record instanceof Model || ! $record->exists) {
+                return;
+            }
+
+            $relation = $this->getRelationship($record);
+
+            if ($relation instanceof BelongsToMany) {
+                // A subquery over the relation itself, as the relation manager's attach picker
+                // excludes: morph-safe and legal for a self-referencing relation.
+                $query->whereNotIn($relation->getQualifiedRelatedKeyName(), $relation->getQuery()->select($relation->getQualifiedRelatedKeyName())->getQuery());
+            }
+        });
     }
 
     /**
@@ -595,15 +600,6 @@ final class ModalTableSelect extends Field
         }
 
         return Str::of($this->relationshipName ?? $this->fieldName())->kebab()->replace(['-', '_'], ' ')->ucfirst()->toString();
-    }
-
-    private function newModel(): Model
-    {
-        if ($this->modelClass === null) {
-            throw new LogicException(sprintf('The modal table select "%s" needs model context for relationship("%s"): call Form::model() after the schema is complete, or declare it on a resource form.', $this->fieldName(), (string) $this->relationshipName));
-        }
-
-        return new $this->modelClass;
     }
 
     /** Non-null: every caller interpolates it into a message. */
