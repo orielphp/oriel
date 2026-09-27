@@ -533,6 +533,14 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
             return;
         }
 
+        // The relation's own columns are known once the form names its record or model.
+        $context = $this->reactiveContext();
+        $parent = $context->record ?? ($context?->model !== null ? new ($context->model) : null);
+
+        if ($parent !== null) {
+            $this->resolveRelation($parent);
+        }
+
         if ($this->simpleField !== null) {
             throw new InvalidArgumentException(sprintf(
                 'Repeater::make(\'%s\') cannot be both simple() and relationship(): a simple row is a bare value, so it has nowhere to carry the record key that matches it to a row of the relation.',
