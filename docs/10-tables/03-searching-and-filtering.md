@@ -549,7 +549,7 @@ Table::make('users')
 
 ### Renaming the buttons
 
-`filtersApplyAction()` and `filtersRemoveAllAction()` each hand you the word they would otherwise use and take the replacement back:
+`filtersApplyAction()`, `filtersResetAction()` and `filtersRemoveAllAction()` each hand you the word they would otherwise use and take the replacement back:
 
 ```php
 use App\Models\User;
@@ -562,10 +562,11 @@ Table::make('users')
     ->columns([TextColumn::make('name')->label('Name')])
     ->filters([SelectFilter::make('role')->options(['admin' => 'Admin'])])
     ->filtersApplyAction(fn (string $default): string => 'Save filters to table')
+    ->filtersResetAction(fn (string $default): string => 'Clear the form')
     ->filtersRemoveAllAction(fn (string $default): string => 'Start over')
 ```
 
-A replaced word takes the place of the localized one rather than sitting beside it, so nothing else on the table has to know you changed it. Clearing still clears filters only and leaves a running search alone, whatever you call the control.
+A replaced word takes the place of the localized one rather than sitting beside it, so nothing else on the table has to know you changed it. The reset's word follows it wherever `filtersResetActionPosition()` puts it, the modal's footer included. In Filament each closure receives the whole action and can also change its icon, colour or visibility; here the three are text controls the filter form draws, so a word is all they take. Clearing still clears filters only and leaves a running search alone, whatever you call the control.
 
 ## Seeing and removing active filters
 
