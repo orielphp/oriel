@@ -23,6 +23,9 @@ final class MountedAction
     /** Where the nested action's request carries the chain, nearest first. */
     public const string REQUEST_KEY = '_oriel_parents';
 
+    /** @var list<string>|null */
+    private ?array $fieldNames = null;
+
     /**
      * @param  array<array-key, mixed>  $state
      */
@@ -206,10 +209,14 @@ final class MountedAction
      */
     private function fieldNames(): array
     {
+        if ($this->fieldNames !== null) {
+            return $this->fieldNames;
+        }
+
         $request = Request::create('/', 'POST', $this->state);
         $names = array_keys($this->action->modalSchemaForm()->getValidationRules($request));
 
-        return array_values(array_filter($names, static fn (string $name): bool => ! str_contains($name, '*')));
+        return $this->fieldNames = array_values(array_filter($names, static fn (string $name): bool => ! str_contains($name, '*')));
     }
 
     private static function keyOf(Action $action): string
