@@ -151,14 +151,19 @@ trait CanBeValidated
     }
 
     /**
-     * Kept out of every save by a literal disabled(), dehydrated(false) or hidden(). A closure is
-     * not read, since the boundary evaluating it has no row to evaluate it against.
+     * Kept out of a save on this operation by disabled(), dehydrated(false) or hidden(), each
+     * decided as isHiddenAt() decides it: a closure needing more than the operation is not read,
+     * since the boundary has no row to evaluate it against.
      */
-    protected function isPlainlyUnsaved(): bool
+    protected function isUnsavedAt(string $operation): bool
     {
-        return $this->dehydrated === false
-            || ($this->dehydrated === null && $this->propValue('disabled') === true)
-            || $this->isPlainlyHidden();
+        if ($this->isHiddenAt($operation)) {
+            return true;
+        }
+
+        return $this->dehydrated !== null
+            ? self::conditionAt($this->dehydrated, $operation) === false
+            : self::conditionAt($this->propValue('disabled'), $operation) === true;
     }
 
     public function isDehydrated(): bool

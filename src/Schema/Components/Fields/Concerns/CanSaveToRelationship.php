@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use LogicException;
+use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
 
 /**
@@ -109,7 +110,7 @@ trait CanSaveToRelationship
 
         $rows = [];
         $claimed = [];
-        $declared = $this->declaredItemFields($relation);
+        $declared = $this->declaredItemFields($relation, $this->operationFor($parent));
 
         foreach ($submitted as $index => $row) {
             if (! is_array($row)) {
@@ -331,44 +332,71 @@ trait CanSaveToRelationship
      */
     private function flagContext(Model $parent): array
     {
-        $operation = $parent->exists ? 'edit' : 'create';
+        $operation = $this->operationFor($parent);
 
         return ['record' => $parent, 'operation' => $operation, 'context' => $operation];
     }
 
     /**
-     * The item fields a submitted row may carry, plus the record key. A field a literal keeps out
-     * of every save is left out, and so is the relation's own foreign key, which a row must never
-     * write whatever the schema declares.
+     * A create saves its parent before its children, so a parent saved in this request is still
+     * being created.
+     */
+    private function operationFor(Model $parent): string
+    {
+        return ! $parent->exists || $parent->wasRecentlyCreated ? 'create' : 'edit';
+    }
+
+    /**
+     * The item fields a submitted row may carry on this operation, plus the record key. A field
+     * kept out of the save, or under a hidden container, is left out, and so are the related
+     * record's key and the relation's own foreign key, which a row must never write whatever the
+     * schema declares.
      *
      * @param  HasOneOrMany<Model, Model, Model>  $relation
      * @return array<string, true>
      */
-    private function declaredItemFields(HasOneOrMany $relation): array
+    private function declaredItemFields(HasOneOrMany $relation, string $operation): array
     {
-        $fields = [self::RECORD_KEY => true];
+        $fields = [
+            self::RECORD_KEY => true,
+            ...array_fill_keys($this->savedFieldNames($this->itemTemplateComponents(), $operation), true),
+        ];
 
-        foreach ($this->itemTemplateComponents() as $component) {
-            foreach ($component->subtreeComponents() as $descendant) {
-                if (! $descendant instanceof Field || $descendant->isPlainlyUnsaved()) {
-                    continue;
-                }
-
-                $name = $descendant->propValue('name');
-
-                if (is_string($name) && $name !== '') {
-                    $fields[$name] = true;
-                }
-            }
-        }
-
-        unset($fields[$relation->getForeignKeyName()]);
+        unset($fields[$relation->getForeignKeyName()], $fields[$relation->getRelated()->getKeyName()]);
 
         if ($relation instanceof MorphOneOrMany) {
             unset($fields[$relation->getMorphType()]);
         }
 
         return $fields;
+    }
+
+    /**
+     * @param  array<Component>  $components
+     * @return list<string>
+     */
+    private function savedFieldNames(array $components, string $operation): array
+    {
+        $names = [];
+
+        foreach ($components as $component) {
+            if ($component->isHiddenAt($operation)) {
+                continue;
+            }
+
+            $name = $component instanceof Field && ! $component->isUnsavedAt($operation) ? $component->propValue('name') : null;
+
+            if (is_string($name) && $name !== '') {
+                $names[] = $name;
+            }
+
+            $names = [
+                ...$names,
+                ...$this->savedFieldNames([...$component->componentChildren(), ...$component->slotComponents()], $operation),
+            ];
+        }
+
+        return $names;
     }
 
     /**
