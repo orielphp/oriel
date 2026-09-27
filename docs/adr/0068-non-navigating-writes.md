@@ -111,3 +111,8 @@ Both Pest layers sit inside Laravel's CSRF exemption, and the ADR-0033 cell edit
 
 - ADR-0033 (the first non-visit write, its endpoint shape, and the CSRF amendment this owes its live verification to), ADR-0055 D4 (the second), ADR-0035 Part B (the failure classification, amended here), ADR-0048 (the posted-state model this composes with, and the `reactiveWrites` patch rule), ADR-0005 (the FormRequest as sole validation authority), ADR-0059 D2 (the timer discipline the filed autosave inherits), the security audit's M1 and M2.
 - `docs/force-audit.md` cluster A (the four consumers), `docs/parity-reexamination.md:118` (the POLICY CHOICE bin and its falsifier, which this arrival confirms).
+
+## Amendment 2026-09-27 (ADR-0109 D0): the writable set reads one predicate
+
+The second tier still drops a key naming a disabled field. It now reads `isDehydrated()` alone, which follows `disabled()` unless `dehydrated()` is called, so a disabled field that calls `dehydrated()` is writable here as it is on the submit, v5's own opt-in.
+
