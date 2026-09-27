@@ -1,0 +1,31 @@
+{
+    "type": "checkbox-list",
+    "props": {
+        "name": "related",
+        "label": "Related projects",
+        "columns": 2,
+        "default": [
+            2
+        ],
+        "options": [
+            {
+                "value": 1,
+                "label": "Apollo"
+            },
+            {
+                "value": 2,
+                "label": "Gemini"
+            },
+            {
+                "value": 3,
+                "label": "Mercury"
+            }
+        ],
+        "descriptions": {
+            "1": "Project #1",
+            "2": "Project #2",
+            "3": "Project #3"
+        },
+        "gridDirection": "row"
+    }
+}
