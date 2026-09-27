@@ -410,7 +410,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
 
         $tableColumns = $this->resolveTableColumns();
 
-        $this->guardModeLegality($props, $tableColumns !== []);
+        $props = $this->guardModeLegality($props, $tableColumns !== []);
         $this->guardRelationshipLegality();
         $this->guardBounds($props);
         $this->guardDefaultItems($props);
@@ -422,6 +422,8 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
             $props,
             reorderPossible: ! ($this->hasRelationship() && $this->getOrderColumn() === null)
                 && ($props['itemHeaders'] ?? true) !== false,
+            reorderPlain: ! $this->propValue('itemHeaders') instanceof Closure
+                && ! ($this->hasRelationship() && $this->orderColumn instanceof Closure),
             addLevers: [
                 'addActionLabel()' => $this->hasProp('addActionLabel'),
                 'addActionAlignment()' => $this->hasProp('addActionAlignment'),
@@ -476,12 +478,14 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
     }
 
     /**
-     * Refuses levers neither simple nor table mode can draw (v5 renders nothing for them), checked
-     * on resolved props. reorderable() and cloneable() stay legal.
+     * Refuses levers neither simple nor table mode can draw (v5 renders nothing for them) when
+     * plainly declared, and folds them off the wire when a closure turned them on. The reorder,
+     * duplicate, add and delete flags stay legal.
      *
      * @param  array<string, mixed>  $props
+     * @return array<string, mixed>
      */
-    private function guardModeLegality(array $props, bool $isTable): void
+    private function guardModeLegality(array $props, bool $isTable): array
     {
         $mode = match (true) {
             $this->simpleField !== null => 'simple()',
@@ -490,20 +494,23 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
         };
 
         if ($mode === null) {
-            return;
+            return $props;
         }
 
+        // A plain declaration is refused; a lever a closure turns on is folded off the wire.
         $dead = match (true) {
-            ($props['collapsed'] ?? false) === true => ['collapsed()', 'a header to collapse into'],
-            ($props['collapsible'] ?? false) === true => ['collapsible()', 'a header to draw its toggle in'],
+            $this->propValue('collapsed') === true => ['collapsed()', 'a header to collapse into'],
+            $this->propValue('collapsible') === true => ['collapsible()', 'a header to draw its toggle in'],
             $this->itemLabel !== null => ['itemLabel()', 'a heading to render'],
-            ($props['itemHeaders'] ?? true) === false => ['itemHeaders(false)', 'a header row to remove'],
-            ($props['truncateLabel'] ?? true) === false => ['truncateItemLabel(false)', 'a heading to stop truncating'],
+            $this->propValue('itemHeaders') === false => ['itemHeaders(false)', 'a header row to remove'],
+            $this->propValue('truncateLabel') === false => ['truncateItemLabel(false)', 'a heading to stop truncating'],
             default => null,
         };
 
         if ($dead === null) {
-            return;
+            unset($props['collapsed'], $props['collapsible'], $props['itemHeaders'], $props['truncateLabel']);
+
+            return $props;
         }
 
         throw new InvalidArgumentException(sprintf(
@@ -534,7 +541,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
 
         $requested = $this->requestedReorder();
 
-        if ($requested !== [] && $this->getOrderColumn() === null) {
+        if ($requested !== [] && $this->orderColumn === null) {
             throw new InvalidArgumentException(sprintf(
                 'Repeater::make(\'%s\') is relationship-backed and declares %s but no orderColumn(), so a reordered list has nowhere to persist its order. Add orderColumn(), or drop %s.',
                 $this->fieldName() ?? '',

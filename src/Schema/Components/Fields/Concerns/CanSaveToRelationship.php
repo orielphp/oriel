@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Components\Fields\Concerns;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
+use Illuminate\Database\Eloquent\Relations\MorphOneOrMany;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -108,7 +109,7 @@ trait CanSaveToRelationship
 
         $rows = [];
         $claimed = [];
-        $declared = $this->declaredItemFields();
+        $declared = $this->declaredItemFields($relation);
 
         foreach ($submitted as $index => $row) {
             if (! is_array($row)) {
@@ -150,13 +151,13 @@ trait CanSaveToRelationship
 
         // The flags hide controls, and here they also hold at the server, where v5's save creates
         // and deletes whatever the state says. Evaluated against the parent, as the page was.
-        if (count($claimed) !== count($rows) && ! $this->isAddable(['record' => $parent])) {
+        if (count($claimed) !== count($rows) && ! $this->isAddable($this->flagContext($parent))) {
             throw ValidationException::withMessages([
                 $field => [__('oriel::forms.relationship_not_addable')],
             ]);
         }
 
-        if (! $this->isDeletable(['record' => $parent]) && $this->someMemberIsUnclaimed($relation, $claimed)) {
+        if (! $this->isDeletable($this->flagContext($parent)) && $this->someMemberIsUnclaimed($relation, $claimed)) {
             throw ValidationException::withMessages([
                 $field => [__('oriel::forms.relationship_not_deletable')],
             ]);
@@ -177,20 +178,11 @@ trait CanSaveToRelationship
         $relation = $this->resolveRelation($parent);
         $keyName = $relation->getRelated()->getKeyName();
         $orderColumn = $this->getOrderColumn();
-        $deletable = $this->isDeletable(['record' => $parent]);
+        $deletable = $this->isDeletable($this->flagContext($parent));
+        $addable = $this->isAddable($this->flagContext($parent));
+        $field = $this->fieldName() ?? '';
 
-        if (! $this->isAddable(['record' => $parent])) {
-            foreach ($rows as $row) {
-                if (($row[self::RECORD_KEY] ?? null) === null) {
-                    throw new InvalidArgumentException(sprintf(
-                        'saveRelationship() was handed a new row for Repeater::make(\'%s\'), which is addable(false). Pass the rows validateRelationship() returned.',
-                        $this->fieldName() ?? '',
-                    ));
-                }
-            }
-        }
-
-        DB::connection($relation->getRelated()->getConnectionName())->transaction(function () use ($relation, $rows, $keyName, $orderColumn, $deletable): void {
+        DB::connection($relation->getRelated()->getConnectionName())->transaction(function () use ($relation, $rows, $keyName, $orderColumn, $deletable, $addable, $field): void {
             /** @var array<string, Model> $existing */
             $existing = [];
 
@@ -211,6 +203,16 @@ trait CanSaveToRelationship
 
                 if ($key !== null && is_scalar($key)) {
                     $claimed[(string) $key] = true;
+                }
+
+                // Anything the save cannot match to a record it holds would be created, so under
+                // addable(false) it is refused before any write, a record deleted since
+                // validation included.
+                if (! $addable && ! (is_scalar($key) && isset($existing[(string) $key]))) {
+                    throw new InvalidArgumentException(sprintf(
+                        'saveRelationship() was handed a row matching no record for Repeater::make(\'%s\'), which is addable(false), so saving it would create one. Pass the rows validateRelationship() returned.',
+                        $field,
+                    ));
                 }
             }
 
@@ -322,22 +324,48 @@ trait CanSaveToRelationship
     }
 
     /**
-     * The item fields a submitted row may carry, plus the record key.
+     * What a flag closure receives at the boundary: the parent as `$record`, and the operation
+     * the page drew it for, told apart as the resource pages tell them apart.
      *
+     * @return array<string, mixed>
+     */
+    private function flagContext(Model $parent): array
+    {
+        $operation = $parent->exists ? 'edit' : 'create';
+
+        return ['record' => $parent, 'operation' => $operation, 'context' => $operation];
+    }
+
+    /**
+     * The item fields a submitted row may carry, plus the record key. A field a literal keeps out
+     * of every save is left out, and so is the relation's own foreign key, which a row must never
+     * write whatever the schema declares.
+     *
+     * @param  HasOneOrMany<Model, Model, Model>  $relation
      * @return array<string, true>
      */
-    private function declaredItemFields(): array
+    private function declaredItemFields(HasOneOrMany $relation): array
     {
         $fields = [self::RECORD_KEY => true];
 
         foreach ($this->itemTemplateComponents() as $component) {
             foreach ($component->subtreeComponents() as $descendant) {
-                $name = $descendant instanceof Field ? $descendant->propValue('name') : null;
+                if (! $descendant instanceof Field || $descendant->isPlainlyUnsaved()) {
+                    continue;
+                }
+
+                $name = $descendant->propValue('name');
 
                 if (is_string($name) && $name !== '') {
                     $fields[$name] = true;
                 }
             }
+        }
+
+        unset($fields[$relation->getForeignKeyName()]);
+
+        if ($relation instanceof MorphOneOrMany) {
+            unset($fields[$relation->getMorphType()]);
         }
 
         return $fields;

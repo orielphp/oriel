@@ -10,6 +10,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
+use Oriel\Oriel\Schema\Components\Fields\Hidden;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
@@ -651,4 +652,91 @@ it('follows a reorder closure on a relationship-backed repeater with no order co
         ->toNode()['props'];
 
     expect($props['reorderable'])->toBeFalse();
+});
+
+// ---------------------------------------------------------------------------
+// The re-review's residuals
+// ---------------------------------------------------------------------------
+
+it('gives a flag closure the operation the page gave it', function (): void {
+    [$ours] = rrSeed();
+
+    $createOnly = fn (?string $operation): bool => $operation !== 'edit';
+    $typed = fn (string $operation): bool => $operation === 'create';
+
+    foreach ([$createOnly, $typed] as $flag) {
+        expect(fn () => rrRepeater()->addable($flag)->validateRelationship(rrRequest([['title' => 'Smuggled']]), $ours))
+            ->toThrow(ValidationException::class, 'cannot be added');
+    }
+});
+
+it('drops a field the form plainly never saves, and the relation\'s foreign key, from every row', function (): void {
+    [$ours, $theirs, $a, $b, $c] = rrSeed();
+
+    $repeater = Repeater::make('tasks')
+        ->schema([
+            TextInput::make('title'),
+            TextInput::make('position')->disabled(),
+            Hidden::make('project_id'),
+        ])
+        ->relationship('tasks')
+        ->orderColumn('position')
+        ->deletable(false);
+
+    $rows = $repeater->validateRelationship(rrRequest([
+        [Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha', 'position' => 999, 'project_id' => $theirs->id],
+        [Repeater::RECORD_KEY => $b->id, 'title' => 'Beta'],
+        [Repeater::RECORD_KEY => $c->id, 'title' => 'Gamma'],
+    ]), $ours);
+
+    expect(array_keys($rows[0]))->toBe([Repeater::RECORD_KEY, 'title']);
+
+    $repeater->saveRelationship($ours, $rows);
+
+    expect($a->fresh()->project_id)->toBe($ours->id)
+        ->and($ours->tasks()->count())->toBe(3);
+});
+
+it('drops a dehydrated(false) and a hidden() field, and keeps one whose condition is a closure', function (): void {
+    [$ours, , $a] = rrSeed();
+
+    $rows = Repeater::make('tasks')
+        ->schema([
+            TextInput::make('title'),
+            TextInput::make('secret')->dehydrated(false),
+            TextInput::make('ghost')->hidden(),
+            TextInput::make('maybe')->hidden(fn (): bool => false),
+        ])
+        ->relationship('tasks')
+        ->orderColumn('position')
+        ->validateRelationship(rrRequest([
+            [Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha', 'secret' => 's', 'ghost' => 'g', 'maybe' => 'm'],
+            ['title' => 'New'],
+        ]), $ours);
+
+    expect(array_keys($rows[0]))->toBe([Repeater::RECORD_KEY, 'title', 'maybe']);
+});
+
+it('refuses, under addable(false), a row the save cannot match to a record it holds', function (): void {
+    [$ours, , $a, $b, $c] = rrSeed();
+
+    foreach ([99999, '', false, '+'.$a->id] as $unmatched) {
+        expect(fn () => rrRepeater()->addable(false)->saveRelationship($ours, [
+            [Repeater::RECORD_KEY => $unmatched, 'title' => 'Forged'],
+            [Repeater::RECORD_KEY => $b->id, 'title' => 'Beta'],
+            [Repeater::RECORD_KEY => $c->id, 'title' => 'Gamma'],
+        ]))->toThrow(InvalidArgumentException::class, 'addable(false)');
+    }
+
+    expect($ours->tasks()->pluck('title')->sort()->values()->all())->toBe(['Alpha', 'Beta', 'Gamma']);
+});
+
+it('follows an order-column closure rather than refusing on what it returns', function (): void {
+    $absent = Repeater::make('tasks')->schema([TextInput::make('title')])->relationship('tasks')
+        ->orderColumn(fn (): ?string => null)->reorderable()->toNode()['props'];
+    $present = Repeater::make('tasks')->schema([TextInput::make('title')])->relationship('tasks')
+        ->orderColumn(fn (): string => 'position')->reorderableWithDragAndDrop(false)->toNode()['props'];
+
+    expect($absent['reorderable'])->toBeFalse()
+        ->and($present['reorderable'])->toBeFalse();
 });

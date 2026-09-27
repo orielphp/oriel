@@ -114,7 +114,7 @@ trait HasItemChrome
      * @param  array<string, bool>  $addLevers  each add-control lever, by name, and whether it was plainly declared
      * @return array<string, mixed>
      */
-    protected function resolveItemControls(array $props, bool $reorderPossible, array $addLevers): array
+    protected function resolveItemControls(array $props, bool $reorderPossible, bool $reorderPlain, array $addLevers): array
     {
         if ($this->reorderable === false && $this->reorderableWithButtons === true) {
             throw new InvalidArgumentException('reorderableWithButtons() beside reorderable(false) has no reorder to draw its buttons for. Drop one of the two.');
@@ -129,7 +129,10 @@ trait HasItemChrome
         $drag = $reorder && (bool) $this->evaluate($this->reorderableWithDragAndDrop);
 
         if ($reorder && ! $buttons && ! $drag) {
-            if ($this->reorderableWithButtons === false && $this->reorderableWithDragAndDrop === false) {
+            // Refused only when nothing a closure decides is involved; otherwise the reorder folds.
+            $plain = $reorderPlain && ($this->reorderable === null || $this->reorderable === true);
+
+            if ($plain && $this->reorderableWithButtons === false && $this->reorderableWithDragAndDrop === false) {
                 throw new InvalidArgumentException('reorderableWithDragAndDrop(false) leaves no way to reorder: the grip is the only other reorder control. Add reorderableWithButtons(), or turn the reorder off with reorderable(false).');
             }
 

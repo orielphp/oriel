@@ -227,6 +227,12 @@ abstract class Component
      * protected member the way Table can on a sibling Action. toNode() and placeholderCandidates()
      * are public for the same callers.
      */
+    /** Hidden by a literal, whatever any closure would say: the save boundary's static read. */
+    protected function isPlainlyHidden(): bool
+    {
+        return $this->hiddenCondition === true || $this->visibleCondition === false;
+    }
+
     public function isVisible(): bool
     {
         $bag = $this->evaluationBag();

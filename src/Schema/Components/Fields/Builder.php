@@ -224,14 +224,22 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
 
     /**
      * The three search levers do nothing on a picker with no search box, so one without
-     * searchable() is refused rather than ignored.
+     * searchable() is refused rather than ignored. Beside a searchable() closure that turned the
+     * box off they are dropped instead.
      *
      * @param  array<string, mixed>  $props
+     * @return array<string, mixed>
      */
-    private function guardSearch(array $props): void
+    private function guardSearch(array $props): array
     {
         if (($props['searchable'] ?? false) === true) {
-            return;
+            return $props;
+        }
+
+        if ($this->propValue('searchable') instanceof Closure) {
+            unset($props['searchDebounce']);
+
+            return $props;
         }
 
         $inert = array_keys(array_filter([
@@ -243,6 +251,8 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
         if ($inert !== []) {
             throw new InvalidArgumentException(sprintf('Builder::make(\'%s\') declares %s without searchable(); the block picker has no search box for it to change. Add searchable(), or drop the call.', $this->fieldName() ?? '', implode(' and ', $inert)));
         }
+
+        return $props;
     }
 
     /**
@@ -461,12 +471,13 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
 
         $this->guardBounds($props);
         $this->guardItemHeaders(['blockIcons()' => $this->propValue('blockIcons') === true]);
-        $this->guardSearch($props);
+        $props = $this->guardSearch($props);
         $props = $this->resolveBlockIcons($props);
 
         $props = $this->resolveItemControls(
             $props,
             reorderPossible: ($props['itemHeaders'] ?? true) !== false,
+            reorderPlain: ! $this->propValue('itemHeaders') instanceof Closure,
             addLevers: [
                 'addActionLabel()' => $this->hasProp('addActionLabel'),
                 'addActionAlignment()' => $this->hasProp('addActionAlignment'),
