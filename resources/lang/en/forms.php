@@ -64,6 +64,8 @@ return [
     'builder_collapse' => 'Collapse block :position',
     'builder_expand' => 'Expand block :position',
     'builder_picker_label' => 'Choose a block type',
+    'builder_search_prompt' => 'Search blocks',
+    'builder_no_search_results' => 'No blocks match your search.',
     'builder_unknown_block' => 'This block type (:type) is no longer available, and its content is kept as it was saved.',
 
     // The relationship repeater's boundary refusals. Each names what the submission was wrong

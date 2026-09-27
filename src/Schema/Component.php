@@ -775,6 +775,20 @@ abstract class Component
         return $this->prop($name, $value);
     }
 
+    /** An author's replacement for a chrome string, or the localized default. */
+    protected function overriddenChrome(string|Closure|null $override, string $key): string
+    {
+        if ($override !== null) {
+            $resolved = $this->evaluate($override);
+
+            if (is_string($resolved)) {
+                return $resolved;
+            }
+        }
+
+        return $this->chrome($key);
+    }
+
     /**
      * The props to serialize. A component with static props stores them through prop() and
      * inherits this; one whose props are computed at serialization overrides it, so the same

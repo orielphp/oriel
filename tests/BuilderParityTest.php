@@ -517,6 +517,17 @@ function fixtureBuilders(): array
         },
         // The between-item pickers. The affordance gates its own word, so a builder without it
         // carries no `add_between` string.
+        // The picker's search: the flag, a debounce and the two words, the prompt replaced and the
+        // empty-result message left at its default. No block rows, so only the templates travel.
+        'nodes/builder-search.json' => fn (): Component => OrielBuilder::make('sections')
+            ->label('Landing sections')
+            ->blocks([
+                Block::make('hero')->label('Hero banner')->schema([TextInput::make('headline')->label('Headline')]),
+                Block::make('pull-quote')->label('Pull quote')->schema([Textarea::make('quote')->label('Quote')]),
+            ])
+            ->searchable()
+            ->searchPrompt('Find a block')
+            ->searchDebounce(250),
         'nodes/builder-add-between.json' => function (): Component {
             $field = OrielBuilder::make('sections')
                 ->label('Landing sections')
