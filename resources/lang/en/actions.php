@@ -16,4 +16,8 @@ return [
     'delete' => 'Delete',
     'replicate' => 'Replicate',
     'delete_selected' => 'Delete selected',
+    // ADR-0113: a nested action's request judged its parent invalid, and the errors are painted
+    // on the parent's own fields behind it.
+    'parent_needs_attention' => 'The form behind this one needs attention.',
+    'parent_chain_malformed' => 'This request described its open forms in a shape that could not be read.',
 ];

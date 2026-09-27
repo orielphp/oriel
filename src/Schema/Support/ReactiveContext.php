@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Support;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
@@ -27,6 +28,7 @@ final readonly class ReactiveContext
     /**
      * @param  Closure(string): ?Field  $fieldAt
      * @param  class-string<Model>|null  $model
+     * @param  list<MountedAction>  $mountedActions
      */
     private function __construct(
         public FormState $state,
@@ -35,15 +37,17 @@ final readonly class ReactiveContext
         public ?Model $record = null,
         public bool $reacts = true,
         public ?string $model = null,
+        public array $mountedActions = [],
     ) {}
 
     /**
      * @param  Closure(string): ?Field  $fieldAt
      * @param  class-string<Model>|null  $model  the form's model, for `$model` when it has no record
+     * @param  list<MountedAction>  $mountedActions  a nested modal's chain, root first, itself last
      */
-    public static function make(FormState $state, ?Operation $operation, Closure $fieldAt, ?Model $record = null, ?string $model = null): self
+    public static function make(FormState $state, ?Operation $operation, Closure $fieldAt, ?Model $record = null, ?string $model = null, array $mountedActions = []): self
     {
-        return new self($state, $operation, $fieldAt, $record, model: $model);
+        return new self($state, $operation, $fieldAt, $record, model: $model, mountedActions: $mountedActions);
     }
 
     /**
@@ -62,7 +66,7 @@ final readonly class ReactiveContext
      */
     public function withRecord(?Model $record, ?string $model = null): self
     {
-        return new self($this->state, $this->operation, $this->fieldAt, $record, $this->reacts, $model ?? $this->model);
+        return new self($this->state, $this->operation, $this->fieldAt, $record, $this->reacts, $model ?? $this->model, $this->mountedActions);
     }
 
     /**
@@ -90,6 +94,10 @@ final readonly class ReactiveContext
      *
      * `model` is v5's class string: the record's class, or the form's model when it has none.
      *
+     * `parentAction` and `mountedActions` are v5's: the nearest parent, null at a root action, and
+     * the chain, root first, the current action last. Only a nested modal's re-evaluation carries
+     * them (ADR-0113), so a first paint sees null and an empty chain.
+     *
      * @return array<string, mixed>
      */
     public function namedBag(string $prefix = ''): array
@@ -101,6 +109,8 @@ final readonly class ReactiveContext
             'context' => $this->operation?->value,
             'record' => $this->record,
             'model' => $this->record !== null ? $this->record::class : $this->model,
+            'parentAction' => $this->mountedActions[count($this->mountedActions) - 2] ?? null,
+            'mountedActions' => $this->mountedActions,
         ];
     }
 }

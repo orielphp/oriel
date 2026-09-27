@@ -10,6 +10,7 @@ use Illuminate\Pagination\Cursor;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\HtmlString;
+use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Exports\ExportColumn;
 use Oriel\Oriel\Exports\Exporter;
 use Oriel\Oriel\Exports\Models\Export;
@@ -691,6 +692,18 @@ function fixtureBuilders(): array
                     ->visible(fn (Get $get): bool => $get('method') === 'express'),
             ])
             ->reactive('/orders/_oriel/reactive'),
+        // A nested modal whose field reads its parent (ADR-0113): `readsParent` is the wire
+        // addition, so the renderer re-evaluates it as it opens, carrying the chain. The page's
+        // first paint has no parent, so the default falls back to its literal.
+        'nodes/action-modal-reads-parent.json' => fn (): Component => Action::make('Generate reference')
+            ->key('generate-reference')
+            ->action('/invoices/reference')
+            ->schema([
+                TextInput::make('prefix')
+                    ->label('Prefix')
+                    ->default(fn (?MountedAction $parentAction): string => strtoupper(substr((string) ($parentAction?->getRawData()['title'] ?? 'INV'), 0, 3))),
+            ])
+            ->reactive('/invoices/_oriel/reactive'),
         // v5's export modal: a ticked box and a label per column, the label required while ticked.
         // `carriesTableState` is the wire addition, so the submit reads the reader's search and
         // sort; the page's endpoint is on it because the fields read state.

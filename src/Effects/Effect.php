@@ -102,6 +102,21 @@ final class Effect
         return new self('close-notification', ['target' => $id]);
     }
 
+    /**
+     * Fills the open modal of the action keyed `$target` with values by field name, as v5's
+     * fillData() hydrates a mounted parent (ADR-0113). Sent by MountedAction::fillData(), which
+     * cuts the values to the fields that action declares; the renderer writes only fields the
+     * modal draws, and no-ops when no modal with that key is open.
+     *
+     * @internal
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public static function fillModal(string $target, array $values): self
+    {
+        return new self('fill-modal', ['target' => $target, 'values' => $values]);
+    }
+
     public function id(string $id): self
     {
         $this->id = $id;

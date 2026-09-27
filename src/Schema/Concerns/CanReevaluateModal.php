@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
+use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Enums\Operation;
@@ -42,6 +43,9 @@ trait CanReevaluateModal
 {
     private ?FormState $modalState = null;
 
+    /** @var list<MountedAction> */
+    private array $mountedActions = [];
+
     /**
      * Where this modal's state posts to be re-evaluated. The Page calls this for a keyed action
      * whose modal schema reads state, as it calls Form::reactive() for a page form.
@@ -68,6 +72,35 @@ trait CanReevaluateModal
         $this->modalState = $state;
 
         return $this;
+    }
+
+    /**
+     * This modal's chain for a re-evaluation, root first, itself last, set by the Page from its
+     * own walk and the posted state (ADR-0113).
+     *
+     * @internal
+     *
+     * @param  list<MountedAction>  $mountedActions
+     */
+    public function mountedActions(array $mountedActions): static
+    {
+        $this->mountedActions = $mountedActions;
+
+        return $this;
+    }
+
+    /** Whether a closure in the modal's form asks for `$parentAction` or `$mountedActions`. */
+    public function modalReadsParent(): bool
+    {
+        foreach ($this->componentChildren() as $child) {
+            foreach ($child->subtreeComponents() as $component) {
+                if ($component->readsParentAction()) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -188,6 +221,28 @@ trait CanReevaluateModal
     }
 
     /**
+     * The key a nested action names this action by when it reads it as a parent (ADR-0113),
+     * refusing an action without one.
+     */
+    public function requireParentScopeKey(): string
+    {
+        return $this->keyValue() ?? throw new LogicException(sprintf(
+            'The action "%s" is read as a parent and has no key(). A nested action names its parents by key, so give it one: ->key(\'%s\').',
+            $this->reactiveScopeLabel(),
+            Str::slug($this->reactiveScopeLabel()),
+        ));
+    }
+
+    /**
+     * This modal's fields lent to a Form that is never serialized, so a nested action can read
+     * this action's posted state against its own schema (ADR-0113).
+     */
+    public function modalSchemaForm(): Form
+    {
+        return Form::make()->record($this->getRecord())->schema($this->componentChildren());
+    }
+
+    /**
      * Refuses this action inside a form, by name rather than through the field's generic "no
      * endpoint" refusal, which would point at the wrong fix. The page re-evaluates a modal by
      * rebuilding its action alone, with no form state to evaluate the form around it.
@@ -226,7 +281,8 @@ trait CanReevaluateModal
             return [];
         }
 
-        $written = Form::make()->record($record)->operation($operation)->schema($this->componentChildren())->evaluateReactiveScope($this->modalState);
+        $readsParent = $this->modalReadsParent();
+        $written = Form::make()->record($record)->operation($operation)->mountedActions($this->mountedActions)->schema($this->componentChildren())->evaluateReactiveScope($this->modalState);
 
         // The slots draw above, below and beside the form, so their fields are never posted and
         // cannot be live.
@@ -235,7 +291,9 @@ trait CanReevaluateModal
             $this->lendRecord($slotted, $record, $operation);
         }
 
-        return $written === [] ? [] : ['reactiveWrites' => $written];
+        // A modal reading its parents re-evaluates as it opens, so a value drawn from them is
+        // right at first paint (ADR-0113 D5).
+        return [...($written === [] ? [] : ['reactiveWrites' => $written]), ...($readsParent ? ['readsParent' => true] : [])];
     }
 
     private function modalRecord(): ?Model
