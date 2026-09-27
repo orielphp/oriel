@@ -248,6 +248,39 @@ class ImpStatusImporter extends Importer
     }
 }
 
+enum ImpLevel: int
+{
+    case One = 1;
+    case Two = 2;
+}
+
+class ImpCheckedImporter extends Importer
+{
+    protected static ?string $model = ImpMember::class;
+
+    public static function getColumns(): array
+    {
+        return [
+            ImportColumn::make('name')->rules(['required']),
+            ImportColumn::make('email')->rules(fn (): string => 'required|email'),
+            ImportColumn::make('joined')->rules(['nullable', 'date'])->fillRecordUsing(fn (): null => null),
+            ImportColumn::make('upload')->rules(['nullable', 'file'])->fillRecordUsing(fn (): null => null),
+            ImportColumn::make('level')->enum(ImpLevel::class),
+            ImportColumn::make('status')->multiple(' ')->nestedRecursiveRules(['in:active,paused']),
+        ];
+    }
+
+    public function resolveRecord(): ImpMember
+    {
+        return new ImpMember;
+    }
+
+    public static function getCompletedNotificationBody(Import $import): string
+    {
+        return 'done';
+    }
+}
+
 class ImpMemberResource extends Resource
 {
     protected static ?string $model = ImpMember::class;
@@ -455,6 +488,7 @@ beforeEach(function (): void {
         $table->foreignId('team_id')->nullable();
         $table->string('status')->nullable();
         $table->string('roles')->nullable();
+        $table->string('level')->nullable();
         $table->softDeletes();
     });
     Schema::create('imp_member_tag', function (Blueprint $table): void {
@@ -1177,5 +1211,60 @@ describe('ImportColumn::enum()', function (): void {
         $example = $this->get('/imp-status/import/import/example')->assertOk()->streamedContent();
 
         expect(str_replace("\u{FEFF}", '', $example))->toBe("name,email,status,roles\n,,active,active\n,,paused,paused\n");
+    });
+});
+
+// The adversarial review's findings on the import write path, each pinned red first.
+describe('the import review', function (): void {
+    it('matches a rule whose name is also a facade alias, date and file among them', function (): void {
+        ImpCheckedImporter::test()
+            ->import(['name' => 'Ada', 'email' => 'ada@example.com', 'joined' => 'not-a-date'])
+            ->assertHasErrors(['joined' => 'date'])
+            ->assertHasNoErrors(['joined' => 'required']);
+
+        ImpCheckedImporter::test()
+            ->import(['name' => 'Ada', 'email' => 'ada@example.com', 'upload' => 'not-a-file'])
+            ->assertHasErrors(['upload' => 'file']);
+    });
+
+    it('refuses an int-backed case written any way but its own digits, which v5 lets land', function (): void {
+        foreach (['1.5', '2.9', '1.0', '01', '+1', '1e0'] as $cell) {
+            ImpCheckedImporter::test()
+                ->import(['name' => 'Ada', 'email' => 'ada@example.com', 'level' => $cell])
+                ->assertHasErrors(['level' => 'The selected level is invalid.']);
+        }
+
+        $refused = ImpCheckedImporter::test()->import(['name' => 'Ada', 'email' => 'ada@example.com', 'level' => 'abc']);
+
+        expect($refused->errors()->get('level'))->toBe(['The selected level is invalid.']);
+
+        ImpCheckedImporter::test()->import(['name' => 'Ada', 'email' => 'ada@example.com', 'level' => '2'])->assertImported();
+
+        expect(ImpMember::query()->sole()->getAttribute('level'))->toBe('2');
+    });
+
+    it('splits on a whitespace separator and validates every item, rather than skipping the rules', function (): void {
+        expect(ImportColumn::make('status')->multiple(' ')->isMultiple())->toBeTrue()
+            ->and(ImportColumn::make('status')->multiple(' ')->castState('active paused'))->toBe(['active', 'paused'])
+            ->and(ImportColumn::make('status')->multiple('')->isMultiple())->toBeFalse();
+
+        ImpCheckedImporter::test()
+            ->import(['name' => 'Ada', 'email' => 'ada@example.com', 'status' => 'active nope'])
+            ->assertOnlyHasErrors(['status.1']);
+    });
+
+    it('validates a rules() closure that returns a rule string', function (): void {
+        ImpCheckedImporter::test()
+            ->import(['name' => 'Ada', 'email' => 'not-an-email'])
+            ->assertHasErrors(['email' => 'email']);
+
+        expect(fn () => ImportColumn::make('email')->rules(fn (): int => 1)->getDataValidationRules())
+            ->toThrow(InvalidArgumentException::class, 'ImportColumn [email]: rules() resolves to a list of rules or a rule string');
+    });
+
+    it('lets example(null) and examples(null) suppress an enum\'s values, as v5 does', function (): void {
+        expect(ImportColumn::make('status')->enum(ImpStatus::class)->example(null)->getExamples())->toBe([])
+            ->and(ImportColumn::make('status')->enum(ImpStatus::class)->examples(null)->getExamples())->toBe([])
+            ->and(ImportColumn::make('status')->example('x')->getExamples())->toBe(['x']);
     });
 });

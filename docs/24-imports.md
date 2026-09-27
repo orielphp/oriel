@@ -50,7 +50,7 @@ use Oriel\Oriel\Imports\ImportColumn;
 ImportColumn::make('status')->enum(ProjectStatus::class);
 ```
 
-A blank cell passes, so add a `required` rule to refuse one. Under `multiple()` each value is checked. The cell is written as read, and the model's own cast turns it into a case. `examples()` replaces the listed values, and `examples([])` lists none. An enum given as a closure lists nothing, since it may depend on the row.
+A blank cell passes, so add a `required` rule to refuse one. Under `multiple()` each value is checked. The cell is written as read, and the model's own cast turns it into a case. An int-backed case must be written as its own digits, so `1.5`, `01` and `+1` are refused. `examples()` replaces the listed values, and `examples([])` or `example(null)` lists none. An enum given as a closure lists nothing, since it may depend on the row.
 
 A numeric cell is cast as a numeric form field's value is, so `1e2` is `100`. A cell that is not a number keeps Filament's clean up of currency symbols and separators when that leaves a number, so `$1,234.50` is `1234.5`, and otherwise stays as written for the column's rules to refuse.
 
@@ -132,10 +132,10 @@ it('imports a project and refuses a bad budget', function () {
 });
 ```
 
-Each column reads the header of its own name unless you pass a map, `test(['name' => 'Project name'])`, and `options` reach every hook as `$options`. `assertImported()` and `assertSkipped()` tell a saved row from one `resolveRecord()` skipped, `assertHasRowFailure()` catches a `RowImportFailedException` with or without its message, and `assertHasErrors()`, `assertOnlyHasErrors()` and `assertHasNoErrors()` read the row's validation by key, by rule or by message. `errors()`, `failedRules()` and `getRecord()` return what the row left. The row is really saved, so the test needs the model's table.
+Each column reads the header of its own name unless you pass a map, `test(['name' => 'Project name'])`, and `options` reach every hook as `$options`. `assertImported()` and `assertSkipped()` tell a saved row from one `resolveRecord()` skipped, `assertHasRowFailure()` catches a `RowImportFailedException` with or without its message, and `assertHasErrors()`, `assertOnlyHasErrors()` and `assertHasNoErrors()` read the row's validation by key, by rule or by message. A rule object is named by its class, so an `enum()` failure is `assertHasErrors(['status' => Enum::class])` with `Illuminate\Validation\Rules\Enum`. `errors()`, `failedRules()` and `getRecord()` return what the row left. The row is really saved, so the test needs the model's table.
 
 Asserting that an import was queued needs nothing from Oriel: the action dispatches through Laravel's bus, so `Bus::fake()` and `Bus::assertBatched()` see its jobs, `ImportCsv` each.
 
 ## Differences from Filament
 
-Filament casts a numeric cell by stripping every character but digits, points and minus signs, so `1e2` becomes `12` and a word becomes `0`. Oriel casts a number as a numeric field's value is cast, keeps the strip for a cell it turns into a number, and leaves any other cell for the rules to refuse. The upload lands in Oriel's temporary store under a token bound to the importer, so a token another upload field minted is refused, and the file is deleted once its rows are queued. The example file is a route rather than a server closure on a nested action.
+Filament casts a numeric cell by stripping every character but digits, points and minus signs, so `1e2` becomes `12` and a word becomes `0`. Oriel casts a number as a numeric field's value is cast, keeps the strip for a cell it turns into a number, and leaves any other cell for the rules to refuse. The upload lands in Oriel's temporary store under a token bound to the importer, so a token another upload field minted is refused, and the file is deleted once its rows are queued. The example file is a route rather than a server closure on a nested action. `multiple()` splits on any separator but an empty one, a space included, where Filament treats a blank separator as none. Filament lets an int-backed `enum()` accept `1.5` or `01` as its first case and writes the cell as read; Oriel refuses both.

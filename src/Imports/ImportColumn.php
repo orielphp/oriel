@@ -108,14 +108,13 @@ class ImportColumn
 
     public function example(mixed $example): static
     {
-        $this->examples = $example;
-
-        return $this;
+        return $this->examples($example);
     }
 
+    /** A lone value is wrapped, null included, so example(null) lists nothing, as in v5. */
     public function examples(mixed $examples): static
     {
-        $this->examples = $examples;
+        $this->examples = is_array($examples) || $examples instanceof Closure ? $examples : Arr::wrap($examples);
 
         return $this;
     }
@@ -399,8 +398,7 @@ class ImportColumn
     /** @return array<mixed> */
     public function getDataValidationRules(): array
     {
-        $rules = $this->evaluate($this->dataValidationRules, $this->bag());
-        $rules = is_array($rules) ? $rules : [];
+        $rules = $this->resolvedRules($this->dataValidationRules);
 
         if ($this->hasRelationship()) {
             $rules[] = function (string $attribute, mixed $state, Closure $fail): void {
@@ -428,7 +426,7 @@ class ImportColumn
 
         if (! $this->isMultiple() && ($enum = $this->getBackedEnum()) !== null) {
             $rules[] = 'nullable';
-            $rules[] = Rule::enum($enum);
+            $rules = [...$rules, ...self::enumRules($enum)];
         }
 
         return $rules;
@@ -437,14 +435,57 @@ class ImportColumn
     /** @return array<mixed> */
     public function getNestedRecursiveDataValidationRules(): array
     {
-        $rules = $this->evaluate($this->nestedRecursiveDataValidationRules, $this->bag());
-        $rules = is_array($rules) ? $rules : [];
+        $rules = $this->resolvedRules($this->nestedRecursiveDataValidationRules);
 
         if ($this->isMultiple() && ($enum = $this->getBackedEnum()) !== null) {
-            $rules[] = Rule::enum($enum);
+            $rules = [...$rules, ...self::enumRules($enum)];
         }
 
         return $rules;
+    }
+
+    /**
+     * A rule string splits as the validator splits one; anything else is refused rather than
+     * dropping every rule.
+     *
+     * @param  array<mixed>|Closure  $rules
+     * @return array<mixed>
+     */
+    private function resolvedRules(array|Closure $rules): array
+    {
+        $rules = $this->evaluate($rules, $this->bag());
+
+        return match (true) {
+            is_array($rules) => $rules,
+            is_string($rules) => $rules === '' ? [] : explode('|', $rules),
+            $rules === null => [],
+            default => throw new InvalidArgumentException(sprintf('ImportColumn [%s]: rules() resolves to a list of rules or a rule string, not %s.', $this->name, get_debug_type($rules))),
+        };
+    }
+
+    /**
+     * Rule::enum() casts an int case's cell loosely, so `1.5` and `01` pass as 1 and land as
+     * written, in v5 too. An int-backed enum therefore also wants the case's own digits.
+     *
+     * @param  class-string<BackedEnum>  $enum
+     * @return list<mixed>
+     */
+    private static function enumRules(string $enum): array
+    {
+        $values = array_map(static fn (BackedEnum $case): int|string => $case->value, $enum::cases());
+
+        if (! is_int($values[0] ?? null)) {
+            return [Rule::enum($enum)];
+        }
+
+        return [
+            static function (string $attribute, mixed $state, Closure $fail): void {
+                if (is_string($state) && is_numeric($state) && (string) (int) $state !== $state) {
+                    $fail('validation.enum')->translate();
+                }
+            },
+            Rule::enum($enum),
+        ];
     }
 
     public function resolveRelatedRecord(mixed $state): ?Model
@@ -549,9 +590,10 @@ class ImportColumn
         return is_string($separator) ? $separator : null;
     }
 
+    /** Any separator but an empty one, a space included, where v5 ignores a blank one. */
     public function isMultiple(): bool
     {
-        return filled($this->getArraySeparator());
+        return ! in_array($this->getArraySeparator(), [null, ''], true);
     }
 
     public function getImporter(): ?Importer
