@@ -393,6 +393,16 @@ it('keeps an orWhere in modifyQueryUsing inside its group, so a trashed record c
     expect(rsyTagIds(2))->toBe([2, 3]);
 });
 
+it('attaches no record an orWhere would add beside the ones asked for', function (): void {
+    $post = RsyPost::findOrFail(2);
+    RsyTag::insert(['id' => 5, 'name' => 'Epsilon', 'team' => 'b']);
+
+    rsyForm([rsyTags()->relationship(titleAttribute: 'name', modifyQueryUsing: fn (Builder $query): Builder => $query->where('team', 'b')->orWhere('name', 'Alpha'))], $post)
+        ->saveRelationships($post, ['tags' => [3]]);
+
+    expect(rsyTagIds(2))->toBe([2, 3]);
+});
+
 it('keeps a trashed record attached, neither filled nor detached, as v5 does', function (): void {
     $post = RsyPost::findOrFail(1);
 
@@ -446,6 +456,16 @@ it('re-parents a HasMany: every in-scope child released, the picked ones claimed
     rsyForm([$comments()], $post)->saveRelationships($post, ['comments' => [11, 12]]);
 
     expect(RsyComment::query()->orderBy('id')->pluck('post_id', 'id')->all())->toBe([10 => null, 11 => 1, 12 => 1, 13 => 1]);
+});
+
+it('keeps an orWhere inside the HasMany scope: another record\'s child is neither released nor claimed', function (): void {
+    $post = RsyPost::findOrFail(1);
+    RsyComment::insert(['id' => 14, 'post_id' => null, 'body' => 'Stray', 'team' => 'b']);
+    $comments = Select::make('comments')->multiple()->relationship(titleAttribute: 'body', modifyQueryUsing: fn (Builder $query): Builder => $query->where('team', 'a')->orWhere('body', 'Other'));
+
+    rsyForm([$comments], $post)->saveRelationships($post, ['comments' => [10, 14]]);
+
+    expect(RsyComment::query()->orderBy('id')->pluck('post_id', 'id')->all())->toBe([10 => 1, 11 => null, 12 => 2, 13 => 1, 14 => null]);
 });
 
 it('claims a MorphMany child with its morph type, an extension v5 never saves', function (): void {
