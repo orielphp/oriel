@@ -177,4 +177,7 @@ return [
     'rich_tableToggleHeaderRow' => 'Toggle header row',
     'rich_tableToggleHeaderCell' => 'Toggle header cell',
     'rich_tableDelete' => 'Delete table',
+    'rich_mergeTags' => 'Merge tags',
+    'rich_closePanel' => 'Close panel',
+    'rich_noMergeTagSearchResults' => 'No merge tag results.',
 ];

@@ -1,0 +1,14 @@
+{
+    "type": "infolist",
+    "children": [
+        {
+            "type": "text-entry",
+            "props": {
+                "label": "Body",
+                "value": {
+                    "html": "<p>Dear Ann &lt;Lee&gt;, see <a href=\"/people/1\" rel=\"noopener noreferrer\">profile</a>.</p>"
+                }
+            }
+        }
+    ]
+}

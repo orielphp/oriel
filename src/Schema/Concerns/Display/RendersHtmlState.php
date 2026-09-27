@@ -21,10 +21,18 @@ use Oriel\Oriel\RichContent\RichContentRenderer;
  *
  * The cell is `{html: ...}`. A cell carrying `html` is markup and one carrying `value` is data and
  * is escaped. The two keys never appear together, so the renderer never has to choose.
+ *
+ * `mergeTags()` and `getFileAttachmentUrlUsing()` are v5's model-attribute settings, landed here
+ * for the same reason: the builder says what v5 reads off the model.
  */
 trait RendersHtmlState
 {
     protected bool|Closure $isHtml = false;
+
+    /** @var array<array-key, mixed>|Closure|null */
+    protected array|Closure|null $mergeTags = null;
+
+    protected ?Closure $getFileAttachmentUrlUsing = null;
 
     /**
      * Renders the value as rich content: the stored markup is sanitized on the server and reaches
@@ -33,6 +41,32 @@ trait RendersHtmlState
     public function html(bool|Closure $condition = true): static
     {
         $this->isHtml = $condition;
+
+        return $this;
+    }
+
+    /**
+     * The values stored merge tags resolve to, keyed by tag id: text, an `Htmlable` (sanitized with
+     * the rest), or a Closure called once, when its tag first appears. The map or any value may take
+     * `$record` and `$state`. A reader can place any tag id, so every value here is readable by
+     * whoever writes the content and can view it.
+     *
+     * @param  array<array-key, mixed>|Closure|null  $tags
+     */
+    public function mergeTags(array|Closure|null $tags): static
+    {
+        $this->mergeTags = $tags;
+
+        return $this;
+    }
+
+    /**
+     * Replaces the URL a stored attachment resolves to, `fn (string $file, Model $record): ?string`,
+     * for a disk or a check of your own; a null answer removes the image's `src`.
+     */
+    public function getFileAttachmentUrlUsing(?Closure $callback): static
+    {
+        $this->getFileAttachmentUrlUsing = $callback;
 
         return $this;
     }
@@ -63,7 +97,13 @@ trait RendersHtmlState
             default => '',
         };
 
-        $rendered = (new RichContentRenderer)->render($markup);
+        $injections = $this->displayInjections($value, $record);
+        $callback = $this->getFileAttachmentUrlUsing;
+
+        $rendered = (new RichContentRenderer)
+            ->mergeTags($this->mergeTagValues($injections))
+            ->getFileAttachmentUrlUsing($callback === null ? null : fn (string $file): mixed => $this->evaluate($callback, [...$injections, 'file' => $file]))
+            ->render($markup);
 
         if ($rendered === '') {
             return null;
@@ -77,6 +117,27 @@ trait RendersHtmlState
     }
 
     /**
+     * Each value stays lazy: a Closure is evaluated with this cell's injections only if its tag
+     * appears.
+     *
+     * @param  array<string, mixed>  $injections
+     * @return array<array-key, mixed>
+     */
+    private function mergeTagValues(array $injections): array
+    {
+        $tags = $this->evaluate($this->mergeTags, $injections) ?? [];
+
+        if (! is_array($tags)) {
+            throw new InvalidArgumentException(sprintf('mergeTags() on "%s" must resolve to an array.', $this->stateKey()));
+        }
+
+        return array_map(
+            fn (mixed $value): mixed => $value instanceof Closure ? fn (): mixed => $this->evaluate($value, $injections) : $value,
+            $tags,
+        );
+    }
+
+    /**
      * Refuses the combinations whose output would be wrong: markup cut at a character or word
      * count is a broken tag, and a badge is a scalar chip with no room for a document. v5 guards
      * neither and produces the broken output.
@@ -84,6 +145,10 @@ trait RendersHtmlState
     protected function guardHtmlCombinations(): void
     {
         if (! $this->isHtml()) {
+            if ($this->mergeTags !== null || $this->getFileAttachmentUrlUsing !== null) {
+                throw new InvalidArgumentException(sprintf('mergeTags() and getFileAttachmentUrlUsing() on "%s" act on rich content, so they need html().', $this->stateKey()));
+            }
+
             return;
         }
 
