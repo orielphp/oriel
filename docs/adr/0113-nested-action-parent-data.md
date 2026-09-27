@@ -46,7 +46,7 @@ The renderer adds the chain to the nested action's request body under `_oriel_pa
 
 The handler names the parent itself: `MountedAction::fromRequest($request, $parentAction)`, where `$parentAction` is the action built as the page builds it, as `ComposesSchemaValidation` names the form it validates. The posted chain supplies state and never a schema. It returns null when the request carries no state for that action, which is what a v5 root action is injected (`null`), and it refuses an action with no key, which no request can name.
 
-- `getRawData()` is the posted state cut to the fields the declared parent's schema names. A key the parent does not declare never reaches the handler.
+- `getRawData()` is the posted state cut to the fields the declared parent's schema names: a top-level key the parent does not declare never reaches the handler. Within a declared field the value is as posted (a repeater's rows included), because raw data is unvalidated by definition; a handler reading it checks its type.
 - `getValidatedData()` validates that state with the rules, messages and attributes the parent's schema composes (ADR-0073), as the parent's own submit would, with its not dehydrated fields replaced by their defaults, and casts numbers as `validated()` does. It throws a `ValidationException` keyed `_oriel_parents.{i}.{field}`, `i` being the parent's place in the chain, which the renderer paints on that parent's own fields, plus one message under `_oriel_parents` for the nested form to show. Its request level `ownRules()` are not applied, because v5's schema validation does not know of them either.
 - `fillData(array $data)` sends an effect that fills the parent's open modal with the keys that name its fields. Nothing is written on the server; the parent validates what was filled at its own submit.
 
@@ -58,7 +58,7 @@ A nested modal whose closures ask for either is wired for re-evaluation even wit
 
 ### What a nested action CAN see
 
-- Through `MountedAction::fromRequest()` in its handler: the state of any action in its chain that has a key, raw (cut to that action's declared fields) or validated with that action's schema rules.
+- Through `MountedAction::fromRequest()` in its handler: the state of any action in its chain that has a key, raw (cut to that action's declared top-level fields) or validated with that action's schema rules.
 - Through `$parentAction` and `$mountedActions` in its modal's closures: the same chain's raw state, the parents resolved from the page's own schema.
 - Write back, from its handler only, into a parent's open modal, through `fillData()`, into that parent's declared fields.
 
@@ -66,7 +66,7 @@ A nested modal whose closures ask for either is wired for re-evaluation even wit
 
 - A modal it is not drawn inside, including one opened beside it through a click-through modal; a page form; a table's selection.
 - A parent with no `key()`, on either path.
-- A key the parent does not declare, and the parent's request level `ownRules()`.
+- A top-level key the parent does not declare, and the parent's request level `ownRules()`.
 - The parent's record: a `MountedAction` carries no record, as no Oriel form closure's `$record` is the parent's.
 - Arguments: Oriel actions carry none, so there is no `getArguments()`.
 - Validated parent data inside the nested modal's closures: a reactive pass is not where a parent is judged, so `getValidatedData()` there is refused by name, and v5's "validate in `mountUsing()` so the errors show before the modal opens" is FILED below. The request path validates before any write.
@@ -76,3 +76,42 @@ A nested modal whose closures ask for either is wired for re-evaluation even wit
 ### Trust
 
 Parent state is the reader's own typed input, the same trust as any form body, so the two paths grant nothing by carrying it. What keeps it from becoming more than that: the server never takes a schema from the client (the handler names the parent, the page resolves the scope path's parents from its own walk); raw state is cut to declared fields; validated state passes the parent's own rules; the write back is a client fill the parent validates again at its own submit. Both paths are existing CSRF-bearing POSTs (the nested action's submit or click, the page's re-evaluation twin); neither adds a route. The request path does not judge the parent's visibility, because the handler's route is the application's own and authorizes as it authorizes any request; the scope path inherits ADR-0102's gate, which asks the nested action and every component around it, its parents included.
+
+## What was built
+
+**Core.** `Oriel\Oriel\Actions\MountedAction` (`fromRequest()`, `getKey()`, `getAction()`, `getRawData()`, `getValidatedData()`, `fillData()`), over a transient `Form` the action lends its fields to (`modalSchemaForm()`), so the parent's rules are the ones its own submit composes. `Effect::fillModal()`, sent by `fillData()`. The page's re-evaluation resolves a nested modal's chain from its own walk (`Page::mountedChain()`, `Page::REACTIVE_PARENTS_KEY`), and `ReactiveContext` carries it into the bag as `$parentAction` and `$mountedActions`; a closure asking for either, by name or typed `MountedAction`, wires its modal and flags it `readsParent`. A parent with no key is refused at build when a nested modal reads it.
+
+**The open pass (D5).** A re-evaluation answers each field with its posted value, and the fill that seeds a pass replaces a closure default with that value before the pass looks, so a default drawn from the parents would never reach a field the form already holds. On the pass a nested modal sends as it opens (no field changed), the server takes the closure defaults that read the parents before the fill, and a field still blank, or still holding the value its default gives without parents, takes the one the parents give, written back as a `$set` is. The renderer keeps a prefilled field out of those writes, since a prefill is data. The first build missed this: the unit layer posted a null that the fill skipped, and the live browser run showed the prefix stuck at its parentless first paint.
+
+**Renderer.** Each open modal provides a link pointing at the modal its opener was drawn inside, so the chain follows the opener and never the stack. `_oriel_parents` rides a nested action's POST click and a nested modal's POST submit, never a GET; the re-evaluation carries it as `parents`. Failures keyed `_oriel_parents.{i}.{field}` are handed to the i-th keyed link's form; the summary stays with the nested form's notice. The fill effect fills the open modal with its key in the chain the last request carried.
+
+**Playground.** `/oriel-parent-data`: "Suggest a code" opens with a prefix drawn from the parent's title and fills the parent's code back; "Save as draft" validates the parent before writing a task and paints a failure on the parent's title.
+
+## Found in passing
+
+- **A modal's footer action submitted its parent form, pre-existing.** An action's button had no `type`, and a modal's footer renders inside its form, so a footer click also submitted the parent, whose visit cancelled the action's own. No test had ever clicked one inside a form modal. Actions are `type="button"`.
+- **A reactive modal dropped every answer after a failed visit, pre-existing since ADR-0102.** The answer was read in `onSuccess`, and under `preserveErrors` Inertia keeps errors an earlier visit left and then calls `onError` (`@inertiajs/core` `dist/index.js:2482-2486`, `:2759`), so after any validation failure on the page, the modal's own included, every re-evaluation answer was discarded. Found in the rule 6 live pass. It is read in `onBeforeUpdate`, as a page form's already was.
+- **A closure default resolving to null ships `"default": null`**, against canonical minimisation, on every field (`TextInput::make('x')->default(fn () => null)`). Pre-existing, filed.
+- **A default repeater row reaches `itemLabel()` as an empty map**, where v5 fills the row's field keys with their defaults, so `$state['label']` raises "Undefined array key" on every default row. The repeater docs example did exactly that; the example is fixed and the core difference is filed.
+
+## Rider outcomes (Part 0b)
+
+- **The axe verifier's floor.** The brief asked for a 200-scan floor; one already existed (`bin/verify-axe-exceptions.php`) and was exactly what let the 240-scan partial ledger through, so the rider built what ADR-0112 filed instead: every browser test file that scans must have left a scan, attributed through the class each test marker now names, or the verifier refuses the run as lost evidence. The loss had a mechanism, found and fixed: every Pest process booted `tests/Pest.php`, which deleted the ledger, so a Feature run started beside the browser suite erased it mid-run; the ledger now starts on the first browser test of a process. Recorded as the ADR-0009 amendment below.
+- **Closure counts.** ADR-0112 D5 carried to `minItems()`, `maxItems()` and `defaultItems()`: a contradiction a closure decides is no longer refused at build. The verdict's premise that validation already enforced such a count was false at source: `derivedShapeRules()` compiled `min:`/`max:` only for literal ints, so a closure count was never enforced, and a closure `maxItems()` did not cap the rows compiled. Both now evaluate through `getMinItems()` and `getMaxItems()`, v5's names. Recorded as an ADR-0112 amendment.
+- **Foreign-key-named fields.** A declared item field named after the relation's foreign key is refused where the relation is first resolved and at build once the form names its record or model. The same silent drop applied to the related record's key and a morph type, so the refusal covers all three (an extension of the verdict, reported). The row strip it replaced became unreachable and is removed. Recorded as an ADR-0112 amendment.
+- **The docs snippet check serializing what it builds: carried NAMED**, with a measurement. Serializing every executable snippet: 404 serialize, 73 refuse, nearly all for missing context (no data source, no record, no model, no reactive page), one a documented "throws" example, and one a real defect (the `itemLabel()` example above). The rider's real cost is classifying context refusals, so it is re-sized S-M.
+
+## Divergences from v5
+
+- Parent state rides requests: a handler names the parent it reads, and the page resolves a nested modal's parents from its own schema.
+- Raw data is cut to the parent's declared top-level fields; v5 returns the whole mounted state.
+- `getValidatedData()` is offered on the request path only; v5's "validate in `mountUsing()`" is filed.
+- A failure is reported under the parent's place in the chain and painted on the parent's fields; the nested form shows one summary.
+- No `getArguments()`: Oriel actions carry no arguments.
+
+## Filed, with sizes
+
+- **Validating a parent as its nested modal opens (S-M).** The row's residue: a declaration that the nested action needs a valid parent, the open pass validating it, and the renderer declining to open on an answer carrying parent errors.
+- **Editor content fakers (S-M), carried NAMED a third time**, with the contract derived at the clone this session. v5.9.0 adds `FakerProvider` (`filamentRichContent()`, `filamentMarkdown()`), an abstract `ContentFaker` (96 lines), `RichContentFaker` (968, macroable, a TipTap document with `toArray()`, `toValue()`, `toHtml()` unsanitized and `toRenderedHtml()` through the renderer) and `MarkdownFaker` (242, `toString()`), with no request, Livewire or HTTP import in any of the four. None generates hostile content: links default to `$faker->url()` or the attribute's protocols, images to picsum. Oriel's port would read the RichEditor field (its merge tags; there is no attribute object), emit the HTML string the editor stores plus a rendered companion through `RichContentRenderer`, and refuse the members built on concepts Oriel lacks (custom blocks, mentions, text colours, grid, details, raw node escape hatches). Its D1 is the sanitizer posture: v5 parity generates only well-formed content and exercises no belt, and an Oriel extension could add an opt-in hostile generator so faked content reaches the belts. `fakerphp/faker` would enter `require-dev`.
+- **The docs snippet check serializing what it builds (S-M)**, above.
+- **Canonical null defaults (XS)** and **default repeater rows without their keys (S)**, above.
