@@ -64,7 +64,7 @@ The consequence that matters most to an author: because a block's fields sit nes
 
 ## The picker
 
-The add control is a menu listing every declared block type by its label and icon, reachable by pointer and by keyboard, exactly like every other Oriel menu. There is no add-between affordance in this version: a new block is always appended, never inserted between two existing ones. That is deferred, along with the rest of the [defer list](#not-shipped-yet) below. The empty state, before any block has been added, is a line of text rather than a placeholder row.
+The add control is a menu listing every declared block type by its label and icon, reachable by pointer and by keyboard, exactly like every other Oriel menu. A new block is appended, or inserted into a gap with [`addBetweenAction()`](#inserting-a-block-between-two-others). The empty state, before any block has been added, is a line of text rather than a placeholder row.
 
 A builder with many block types can lay the menu's entries out in columns, and give the menu the width those columns need:
 
@@ -85,6 +85,30 @@ Builder::make('sections')
 ```
 
 `blockPickerColumns()` speaks the same layout vocabulary as every container `columns()`: a bare integer applies from the `lg` breakpoint upward (Filament's own semantics), and a breakpoint-keyed array such as `['default' => 2, 'lg' => 3]` maps each tier explicitly. `blockPickerWidth()` takes the same bounded `Width` enum a modal's width takes. When you declare columns and no width, the width derives from the largest declared count exactly as Filament's does (2 columns imply `md`, 3 imply `2xl`, 4 imply `4xl`, 5 imply `6xl`, 6 imply `7xl`), because a multi-column menu still sized for one column clips its own entries. A single-column count, or one above six, derives nothing and keeps the menu's own default width. The picker's label always spans the menu above the entry grid, whatever the column count.
+
+### Searching the picker
+
+`searchable()` puts a search box above the entries, which narrows them by label as the reader types:
+
+```php
+use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\Fields\Builder;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Builder::make('sections')
+    ->blocks([
+        Block::make('hero')->label('Hero banner')->schema([TextInput::make('headline')]),
+        Block::make('gallery')->label('Image gallery')->schema([TextInput::make('caption')]),
+    ])
+    ->searchable()
+    ->searchPrompt('Find a section')
+    ->noSearchResultsMessage('Nothing matches that.')
+    ->searchDebounce(200)
+```
+
+The match is Filament's: the label, ignoring case, anywhere in it. The box takes focus when the picker opens and every open starts unfiltered. The arrow keys move through what is left and Enter adds the highlighted block. A first Escape clears the search and the next one closes the picker. `searchPrompt()` and `noSearchResultsMessage()` replace the two localized words, "Search blocks" and "No blocks match your search.", and `searchDebounce()` waits that many milliseconds before filtering, none by default. Any of the three without `searchable()` is refused, since there is no search box for it to change. The between-block pickers search too.
+
+A menu can hold only menu items, so a searchable picker is a popover holding the search box and a list of the block types rather than a menu. The no-results message sits in a live region, so a screen reader hears it.
 
 ## The validation pattern
 

@@ -64,16 +64,22 @@ ToggleButtons::make('status')
     ->grouped()
 ```
 
-`grouped()` joins the buttons into one segmented bar with shared edges. `inline()` lays them out as a wrapping row of separate buttons. Neither uses `columns()`, which lays the buttons out in a grid of that many tracks and is the default shape.
+`grouped()` joins the buttons into one segmented bar with shared edges. `inline()` lays them out as a wrapping row of separate buttons. Neither uses `columns()`, which lays the buttons out in that many columns and is the default shape. The buttons fill down each column before the next, as in Filament; `gridDirection('row')` fills across each row instead.
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
+use Oriel\Oriel\Schema\Enums\GridDirection;
 
 ToggleButtons::make('channels')
     ->options(['email' => 'Email', 'sms' => 'SMS', 'push' => 'Push'])
     ->multiple()
     ->columns(3)
+    ->gridDirection(GridDirection::Row)
+    ->fullWidth()
+    ->size('lg')
 ```
+
+A button is as wide as its word, and a word longer than its column is cut to fit. `fullWidth()` stretches each button to its column, the inline row's buttons to fill the row, and a joined bar to the field's width. `size()` takes Filament's five sizes, `xs`, `sm`, `md` (the default), `lg` and `xl`, and the icon shrinks at `xs` and `sm`, as in Filament. A size outside the five is refused, where Filament would paint it as a CSS class.
 
 `hiddenButtonLabels()` drops the visible word and leaves the icon to carry the button. The word is still the button's accessible name, so this is a visual suppression rather than a removal; pair it with `icons()` or the buttons will be blank.
 
@@ -107,8 +113,6 @@ ToggleButtons::make('status')
 ## What is not here
 
 `disableOptionWhen()` is absent. Filament shares it across four option fields and Oriel implements it on none, so it belongs to one change across all of them rather than to this field alone.
-
-`gridDirection()` is absent. It has no equivalent anywhere in Oriel, and Filament itself ignores it under both `inline()` and `grouped()`.
 
 `fixIndistinctState()` and `disableOptionsWhenSelectedInSiblingRepeaterItems()` are absent. Both begin by calling a `distinct()` that Oriel does not have, so they are blocked on a missing piece rather than expensive in themselves.
 
