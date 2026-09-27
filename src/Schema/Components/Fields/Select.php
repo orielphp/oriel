@@ -798,8 +798,16 @@ final class Select extends Field implements CanSaveThroughRelationship
     }
 
     /**
-     * Shared by the options, the search, the labels and validation: the related query with
-     * modifyQueryUsing applied, less the form's own record under ignoreRecord.
+     * @return Builder<covariant Model>
+     */
+    protected function boundQuery(): Builder
+    {
+        return $this->optionsQuery();
+    }
+
+    /**
+     * Shared by the options, the search, the labels, validation and the writes: the related query
+     * with modifyQueryUsing applied, less the form's own record under ignoreRecord.
      *
      * @return Builder<covariant Model>
      */

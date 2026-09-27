@@ -533,6 +533,7 @@ class Action extends Component
                 $props['action'],
                 is_string($method) ? $method : 'post',
                 Form::relationshipFieldNamesIn([...$this->componentChildren(), ...$this->slotComponents()]),
+                Form::relationshipSaveFieldsIn([...$this->componentChildren(), ...$this->slotComponents()]),
             );
         }
 

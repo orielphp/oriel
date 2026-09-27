@@ -32,6 +32,7 @@ use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\ImportAction;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
+use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\OptionSearch;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
@@ -150,22 +151,42 @@ abstract class RelationManager
      * app-called seam.
      *
      * @param  list<string>  $drawn  the relation fields the modal draws, by full name
+     * @param  list<CanSaveThroughRelationship>  $fields  the modal's relationship fields
      */
-    public static function refuseRelationFieldsItCannotSave(string $url, string $method, array $drawn): void
+    public static function refuseRelationFieldsItCannotSave(string $url, string $method, array $drawn, array $fields = []): void
     {
-        if ($drawn === []) {
+        if ($drawn === [] && $fields === []) {
             return;
         }
 
-        [$manager, $write] = self::managerWrite($url, $method) ?? [null, null];
+        [$manager, $write, $resource] = self::managerWrite($url, $method) ?? [null, null, null];
 
         if ($manager === null) {
             return;
         }
 
+        // A field that saves through its own relation is saved only when form() declares it too.
+        $related = is_string($resource) && is_subclass_of($resource, Resource::class)
+            ? (new ($resource::getModel()))->{$manager::getRelationshipName()}()->getRelated()::class
+            : null;
+
+        foreach ($related === null ? [] : $fields as $field) {
+            $field->resolveUsingModel($related);
+
+            if ($field->savesThroughRelationship()) {
+                $drawn[] = $field->getName();
+            }
+        }
+
         $saved = match ($write) {
-            'store' => $manager::relationshipForm(Operation::Create)->relationshipFieldNamesUnderOperation(),
-            'update' => $manager::relationshipForm(Operation::Edit)->relationshipFieldNamesUnderOperation(),
+            'store' => [
+                ...$manager::relationshipForm(Operation::Create)->relationshipFieldNamesUnderOperation(),
+                ...($related === null ? [] : $manager::relationshipForm(Operation::Create)->model($related)->relationshipSyncFieldNames()),
+            ],
+            'update' => [
+                ...$manager::relationshipForm(Operation::Edit)->relationshipFieldNamesUnderOperation(),
+                ...($related === null ? [] : $manager::relationshipForm(Operation::Edit)->model($related)->relationshipSyncFieldNames()),
+            ],
             default => [],
         };
         $undeclared = array_values(array_diff($drawn, $saved));
@@ -193,7 +214,7 @@ abstract class RelationManager
         };
     }
 
-    /** @return array{class-string<self>, string}|null the manager whose route answers, and its handler */
+    /** @return array{class-string<self>, string, mixed}|null the manager whose route answers, its handler, and its resource */
     private static function managerWrite(string $url, string $method): ?array
     {
         try {
@@ -204,7 +225,7 @@ abstract class RelationManager
 
         $manager = $route->defaults['relationManager'] ?? null;
 
-        return is_string($manager) && is_subclass_of($manager, self::class) ? [$manager, $route->getActionMethod()] : null;
+        return is_string($manager) && is_subclass_of($manager, self::class) ? [$manager, $route->getActionMethod(), $route->defaults['resource'] ?? null] : null;
     }
 
     public static function getRelationshipName(): string

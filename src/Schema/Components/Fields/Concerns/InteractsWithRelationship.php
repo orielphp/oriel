@@ -19,6 +19,9 @@ use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphOneOrMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\Query\Expression;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
@@ -225,9 +228,110 @@ trait InteractsWithRelationship
      */
     protected function relatedQuery(): Builder
     {
-        $relation = $this->getRelationship() ?? throw new LogicException(sprintf('%s has no relationship().', $this->describeField()));
+        $this->getRelationship() ?? throw new LogicException(sprintf('%s has no relationship().', $this->describeField()));
 
-        return $this->scoped($relation->getRelated()->newQuery());
+        // The relation's own query without the parent's constraint, as v5 reads it, so what the
+        // relation declares narrows the candidates as it narrows the fill.
+        $model = $this->newRelationshipModel();
+        $relation = Relation::noConstraints(fn (): mixed => $model->{(string) $this->relationshipName}());
+        assert($relation instanceof Relation);
+        $query = $relation->getQuery();
+
+        if ($relation instanceof BelongsToMany) {
+            $this->withoutPivotJoin($relation, $query);
+        }
+
+        // A through relation joins its middle table, whose columns would overwrite the record's.
+        if (($query->getQuery()->joins ?? []) !== [] && $query->getQuery()->columns === null) {
+            $query->select($query->getModel()->getTable().'.*');
+        }
+
+        return $this->scoped($query);
+    }
+
+    /**
+     * Every write is bounded by this query again, whatever validation said. Select narrows it by
+     * ignoreRecord.
+     *
+     * @return Builder<covariant Model>
+     */
+    protected function boundQuery(): Builder
+    {
+        return $this->relatedQuery();
+    }
+
+    /**
+     * A candidate need not be attached, so the pivot join goes, and with it the wheres that read
+     * the pivot table; their bindings are sliced out with them. A where whose bindings cannot be
+     * counted beside a pivot where is refused rather than guessed.
+     *
+     * @param  BelongsToMany<Model, Model>  $relation
+     * @param  Builder<covariant Model>  $query
+     */
+    private function withoutPivotJoin(BelongsToMany $relation, Builder $query): void
+    {
+        $base = $query->getQuery();
+        $pivot = $relation->getTable();
+
+        $base->joins = array_values(array_filter($base->joins ?? [], static fn (mixed $join): bool => ! ($join instanceof JoinClause && $join->table === $pivot))) ?: null;
+
+        if (self::pivotWheres($relation) === []) {
+            return;
+        }
+
+        $wheres = [];
+        $bindings = [];
+        $offset = 0;
+
+        foreach ($base->wheres as $where) {
+            $count = self::bindingCount($where) ?? throw new LogicException(sprintf('%s names "%s", which constrains its pivot beside a where whose bindings cannot be counted, so its candidates cannot be read apart from its attached rows. Constrain the pivot through withPivotValue() alone.', $this->describeField(), (string) $this->relationshipName));
+
+            if (! self::readsPivot($where, $pivot)) {
+                $wheres[] = $where;
+                $bindings = [...$bindings, ...array_slice($base->bindings['where'], $offset, $count)];
+            }
+
+            $offset += $count;
+        }
+
+        $base->wheres = $wheres;
+        $base->bindings['where'] = $bindings;
+    }
+
+    /**
+     * The relation's own wheres on its pivot table, read without its parent constraint.
+     *
+     * @param  BelongsToMany<Model, Model>  $relation
+     * @return list<array<string, mixed>>
+     */
+    private static function pivotWheres(BelongsToMany $relation): array
+    {
+        $unconstrained = Relation::noConstraints(fn (): BelongsToMany => $relation->getParent()->newInstance()->{$relation->getRelationName()}());
+
+        return array_values(array_filter(
+            $unconstrained->getQuery()->getQuery()->wheres,
+            static fn (array $where): bool => self::readsPivot($where, $relation->getTable()),
+        ));
+    }
+
+    /** @param array<string, mixed> $where */
+    private static function readsPivot(array $where, string $pivot): bool
+    {
+        return is_string($where['column'] ?? null) && str_starts_with($where['column'], $pivot.'.');
+    }
+
+    /** @param array<string, mixed> $where */
+    private static function bindingCount(array $where): ?int
+    {
+        $values = static fn (mixed $list): int => count(array_filter(is_array($list) ? $list : [], static fn (mixed $value): bool => ! $value instanceof Expression));
+
+        return match ($where['type'] ?? null) {
+            'Basic' => ($where['value'] ?? null) instanceof Expression ? 0 : 1,
+            'In', 'NotIn', 'between', 'Between' => $values($where['values'] ?? []),
+            'Null', 'NotNull', 'Column', 'InRaw', 'NotInRaw' => 0,
+            'Nested', 'Exists', 'NotExists' => ($where['query'] ?? null) instanceof QueryBuilder ? count($where['query']->getBindings()) : null,
+            default => null,
+        };
     }
 
     /**
@@ -242,12 +346,26 @@ trait InteractsWithRelationship
             return $query;
         }
 
-        return $query->withGlobalScope(self::class, fn (Builder $scoped): Builder => $this->evaluateBuilder(
-            $modify,
-            ['query' => $scoped],
-            $scoped,
-            sprintf('modifyQueryUsing() on %s', lcfirst($this->describeField())),
-        ));
+        // Eloquent groups a scope's wheres only when they hold an OR, and gives the group the
+        // first where's boolean, so a leading orWhere or a raw OR would widen the constraints
+        // around it. The scope's wheres become one AND group whatever their shape; their bindings
+        // stay in order.
+        return $query->withGlobalScope(self::class, function (Builder $scoped) use ($modify): void {
+            $base = $scoped->getQuery();
+            $before = count($base->wheres);
+
+            $this->evaluateBuilder($modify, ['query' => $scoped], $scoped, sprintf('modifyQueryUsing() on %s', lcfirst($this->describeField())));
+
+            $added = array_slice($base->wheres, $before);
+
+            if ($added === []) {
+                return;
+            }
+
+            $group = $base->forNestedWhere();
+            $group->wheres = $added;
+            $base->wheres = [...array_slice($base->wheres, 0, $before), ['type' => 'Nested', 'query' => $group, 'boolean' => 'and']];
+        });
     }
 
     /**
@@ -280,7 +398,7 @@ trait InteractsWithRelationship
             return $pairs;
         }
 
-        foreach ($query->pluck($query->qualifyColumn($title), $key) as $value => $label) {
+        foreach ($query->pluck($query->qualifyColumn($title), $query->qualifyColumn($key)) as $value => $label) {
             $pairs[] = ['value' => $value, 'label' => is_scalar($label) ? (string) $label : ''];
         }
 
@@ -356,7 +474,7 @@ trait InteractsWithRelationship
         }
 
         $related = is_string($state) || is_int($state)
-            ? $this->relatedQuery()->where($this->relatedQuery()->qualifyColumn($this->keyColumn()), $state)->first()
+            ? $this->boundQuery()->where($this->boundQuery()->qualifyColumn($this->keyColumn()), $state)->first()
             : null;
 
         $related === null ? $relation->dissociate() : $relation->associate($related);
@@ -381,11 +499,32 @@ trait InteractsWithRelationship
             $relation->detach($detach);
         }
 
-        $pivot = $this->getPivotData();
+        // A row the sync adds must satisfy the relation's own pivot wheres, or the next fill never
+        // sees it and the next save adds it again.
+        $pivot = [...$this->pivotEqualities($relation), ...$this->getPivotData()];
 
         $pivot === [] ? $relation->sync($keys, false) : $relation->syncWithPivotValues($keys, $pivot, false);
 
         $record->unsetRelation((string) $this->relationshipName);
+    }
+
+    /**
+     * @param  BelongsToMany<Model, Model>  $relation
+     * @return array<string, mixed>
+     */
+    private function pivotEqualities(BelongsToMany $relation): array
+    {
+        $values = [];
+
+        foreach (self::pivotWheres($relation) as $where) {
+            if (($where['type'] ?? null) !== 'Basic' || ($where['operator'] ?? null) !== '=' || ! is_scalar($where['value'] ?? null)) {
+                throw new LogicException(sprintf('%s names "%s", which constrains its pivot with a where a sync cannot write onto the rows it adds, so they would never be seen again. Constrain the pivot by equality, as wherePivot() or withPivotValue() do.', $this->describeField(), (string) $this->relationshipName));
+            }
+
+            $values[Str::after((string) $where['column'], $relation->getTable().'.')] = $where['value'];
+        }
+
+        return $values;
     }
 
     /**
@@ -407,7 +546,7 @@ trait InteractsWithRelationship
         $keys = $this->holdsManyRecords() ? $this->submittedKeys($state) : array_slice($this->submittedKeys($state), 0, 1);
 
         foreach (array_chunk($keys, 500) as $chunk) {
-            $this->relatedQuery()->whereIn($this->relatedQuery()->qualifyColumn($this->keyColumn()), $chunk)->update($attach);
+            $this->boundQuery()->whereIn($this->boundQuery()->qualifyColumn($this->keyColumn()), $chunk)->update($attach);
         }
 
         $record->unsetRelation((string) $this->relationshipName);
@@ -423,7 +562,7 @@ trait InteractsWithRelationship
         $keys = [];
 
         foreach (array_chunk($this->submittedKeys($state), 500) as $chunk) {
-            $query = $this->relatedQuery();
+            $query = $this->boundQuery();
 
             foreach ($query->whereIn($query->qualifyColumn($this->keyColumn()), $chunk)->pluck($query->qualifyColumn($this->keyColumn())) as $key) {
                 $keys[self::keyString($key)] = $key;

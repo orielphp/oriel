@@ -190,7 +190,8 @@ final class Form extends Component
         // rendered.
         $this->consumedByValidation = true;
         $this->record = $parent;
-        $this->pushState(FormState::make($validated));
+        // Over the saved record, so a field validation excluded reads what the record holds.
+        $this->pushState(FormState::make(array_replace($parent->attributesToArray(), $validated)));
 
         $sharing = [];
 
@@ -308,6 +309,10 @@ final class Form extends Component
                         throw new LogicException(sprintf('The %s "%s" sits in a relation container and saves through its own relationship("%s"), which the container cannot write. Name it for a BelongsTo foreign key, or move it out of the container.', Str::of(class_basename($component))->headline()->lower(), $component->getName(), (string) $component->getRelationshipName()));
                     }
 
+                    if (str_contains($component->getName(), '.')) {
+                        throw new LogicException(sprintf('The %s "%s" has a dotted name and saves through its relationship("%s"), so its value would land in an attribute the relation never reads. Name it without dots.', Str::of(class_basename($component))->headline()->lower(), $component->getName(), (string) $component->getRelationshipName()));
+                    }
+
                     $found[] = $component;
 
                     continue;
@@ -387,6 +392,48 @@ final class Form extends Component
             static fn (CanEntangleWithSingularRelationships $container): array => $container->fieldNames(),
             self::relationshipContainersIn($components),
         ));
+    }
+
+    /**
+     * The names of the fields this form saves through their own relations.
+     *
+     * @return list<string>
+     */
+    public function relationshipSyncFieldNames(): array
+    {
+        return array_map(static fn (CanSaveThroughRelationship $field): string => $field->getName(), $this->relationshipFields());
+    }
+
+    /**
+     * The relationship fields a modal draws outside relation containers, for the same check.
+     *
+     * @param  list<Component>  $components
+     * @return list<CanSaveThroughRelationship>
+     */
+    public static function relationshipSaveFieldsIn(array $components): array
+    {
+        $found = [];
+        $walk = function (array $components) use (&$walk, &$found): void {
+            foreach ($components as $component) {
+                if ($component instanceof Form || ($component instanceof CanEntangleWithSingularRelationships && $component->getRelationshipName() !== null)) {
+                    continue;
+                }
+
+                if ($component instanceof CanSaveThroughRelationship) {
+                    if ($component->getRelationshipName() !== null) {
+                        $found[] = $component;
+                    }
+
+                    continue;
+                }
+
+                $walk([...$component->componentChildren(), ...$component->slotComponents()]);
+            }
+        };
+
+        $walk($components);
+
+        return $found;
     }
 
     /**

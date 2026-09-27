@@ -19,8 +19,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Oriel\Oriel\Http\Concerns\ComposesSchemaValidation;
+use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -28,6 +30,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Enums\GridDirection;
 
 // The relationship lifecycle a relationship Select, a CheckboxList and a multiple modal table
@@ -88,6 +91,30 @@ class RsyPost extends Model
     {
         return $this->belongsTo(RsyPost::class, 'parent_id');
     }
+
+    /** @return BelongsToMany<RsyTag, $this> */
+    public function teamATags(): BelongsToMany
+    {
+        return $this->belongsToMany(RsyTag::class, 'rsy_post_tag', 'post_id', 'tag_id')->where('rsy_tags.team', 'a');
+    }
+
+    /** @return BelongsToMany<RsyTag, $this> */
+    public function featuredTags(): BelongsToMany
+    {
+        return $this->belongsToMany(RsyTag::class, 'rsy_post_tag', 'post_id', 'tag_id')->wherePivot('note', 'featured');
+    }
+
+    /** @return BelongsToMany<RsyTag, $this> */
+    public function weightedTags(): BelongsToMany
+    {
+        return $this->belongsToMany(RsyTag::class, 'rsy_post_tag', 'post_id', 'tag_id')->wherePivotIn('weight', [1, 2]);
+    }
+
+    /** @return HasMany<RsyComment, $this> */
+    public function teamAComments(): HasMany
+    {
+        return $this->hasMany(RsyComment::class, 'post_id')->where('team', 'a');
+    }
 }
 
 class RsyTag extends Model
@@ -108,6 +135,18 @@ class RsyComment extends Model
     protected $guarded = [];
 
     public $timestamps = false;
+
+    /** @return BelongsTo<RsyPost, $this> */
+    public function post(): BelongsTo
+    {
+        return $this->belongsTo(RsyPost::class, 'post_id');
+    }
+
+    /** @return MorphToMany<RsyTag, $this> */
+    public function labels(): MorphToMany
+    {
+        return $this->morphToMany(RsyTag::class, 'taggable', 'rsy_taggables', 'taggable_id', 'tag_id');
+    }
 }
 
 class RsyNote extends Model
@@ -218,6 +257,7 @@ beforeEach(function (): void {
         $table->string('title');
         $table->foreignId('author_id')->nullable();
         $table->foreignId('parent_id')->nullable();
+        $table->string('team')->nullable();
     });
     Schema::create('rsy_tags', function (Blueprint $table): void {
         $table->id();
@@ -258,7 +298,7 @@ beforeEach(function (): void {
     });
 
     RsyAuthor::insert([['id' => 1, 'name' => 'Ada', 'team' => 'a'], ['id' => 2, 'name' => 'Grace', 'team' => 'b']]);
-    RsyPost::insert([['id' => 1, 'title' => 'One', 'author_id' => 1, 'parent_id' => null], ['id' => 2, 'title' => 'Two', 'author_id' => null, 'parent_id' => null]]);
+    RsyPost::insert([['id' => 1, 'title' => 'One', 'author_id' => 1, 'parent_id' => null, 'team' => 'a'], ['id' => 2, 'title' => 'Two', 'author_id' => null, 'parent_id' => null, 'team' => null]]);
     RsyTag::insert([
         ['id' => 1, 'name' => 'Alpha', 'team' => 'a', 'deleted_at' => null],
         ['id' => 2, 'name' => 'Beta', 'team' => 'a', 'deleted_at' => null],
@@ -730,4 +770,233 @@ it('refuses the multiple picker\'s members on a single one, and ignoreRelatedRec
         ->and(fn () => rsyNode($single()->getOptionLabelsUsing(fn (): array => [])))->toThrow(LogicException::class, 'getOptionLabelsUsing()')
         ->and(fn () => rsyNode(ModalTableSelect::make('comments')->multiple()->relationship(titleAttribute: 'body')->tableConfiguration(RsyCommentsTable::class)->ignoreRelatedRecords()))->toThrow(LogicException::class, 'ignoreRelatedRecords()')
         ->and(fn () => rsyNode(rsyPicker()->default(1)))->toThrow(InvalidArgumentException::class, 'list of keys');
+});
+
+// ---- the adversarial review's findings, each red first ----
+
+it('keeps a leading orWhere and a raw OR in modifyQueryUsing inside their group, in the fill, the release, the claim and the attach', function (): void {
+    $post = RsyPost::findOrFail(1);
+    RsyComment::insert(['id' => 14, 'post_id' => null, 'body' => 'Stray', 'team' => 'b']);
+
+    // A lone orWhere is one group, so it narrows like a where: the fill is team b's alone. Ungrouped,
+    // it would OR the parent's constraint away and fill every team b comment of every post.
+    foreach ([[fn (Builder $query): Builder => $query->orWhere('team', 'b'), [13]], [fn (Builder $query): Builder => $query->whereRaw("team = 'a' or team = 'b'"), [10, 13]]] as [$scope, $filled]) {
+        $comments = fn (): Select => Select::make('comments')->multiple()->relationship(titleAttribute: 'body', modifyQueryUsing: $scope);
+
+        expect(rsyNode($comments(), $post)['props']['default'])->toBe($filled);
+
+        rsyForm([$comments()], $post)->saveRelationships($post, ['comments' => [10]]);
+
+        expect(RsyComment::query()->orderBy('id')->pluck('post_id', 'id')->all())->toBe([10 => 1, 11 => null, 12 => 2, 13 => null, 14 => null]);
+
+        RsyComment::query()->whereKey(13)->update(['post_id' => 1]);
+    }
+
+    $fresh = RsyPost::findOrFail(2);
+    rsyForm([rsyTags()->relationship(titleAttribute: 'name', modifyQueryUsing: fn (Builder $query): Builder => $query->orWhere('team', 'b'))], $fresh)->saveRelationships($fresh, ['tags' => [1]]);
+
+    // Alpha is team a, outside the group, and team b's Gamma was not asked for.
+    expect(rsyTagIds(2))->toBe([2]);
+});
+
+it('honours constraints the relation itself declares, in the options, validation, the attach and the claim', function (): void {
+    $post = RsyPost::findOrFail(2);
+
+    expect(array_column(rsyNode(CheckboxList::make('teamATags')->relationship(titleAttribute: 'name'))['props']['options'], 'value'))->toBe([1, 2])
+        ->and(rsyValidates(rsyForm([Select::make('teamATags')->multiple()->relationship(titleAttribute: 'name')]), ['teamATags' => [3]]))->toBeFalse();
+
+    rsyForm([Select::make('teamATags')->multiple()->relationship(titleAttribute: 'name')], $post)->saveRelationships($post, ['teamATags' => [1, 3]]);
+    rsyForm([Select::make('teamAComments')->multiple()->relationship(titleAttribute: 'body')], $post)->saveRelationships($post, ['teamAComments' => [11, 13]]);
+
+    expect(rsyTagIds(2))->toBe([1])
+        ->and(RsyComment::findOrFail(11)->post_id)->toBe(2)
+        ->and(RsyComment::findOrFail(13)->post_id)->toBe(1);
+});
+
+it('bounds a save by ignoreRecord too, whatever validation said', function (): void {
+    $post = RsyPost::findOrFail(1);
+
+    rsyForm([Select::make('parent')->relationship('parent', 'title', ignoreRecord: true)], $post)->saveRelationships($post, ['parent' => 1]);
+
+    expect($post->fresh()->parent_id)->toBeNull();
+
+    rsyForm([Select::make('parent')->relationship('parent', 'title', ignoreRecord: true)], $post)->saveRelationships($post, ['parent' => 2]);
+
+    expect($post->fresh()->parent_id)->toBe(2);
+});
+
+it('refuses a dotted name on a field that saves through its relation, beside a dotted foreign-key select', function (): void {
+    expect(fn () => rsyForm([Select::make('meta.tags')->multiple()->relationship('tags', 'name')])->withoutRelationships([]))->toThrow(LogicException::class, 'dotted name')
+        ->and(fn () => rsyForm([CheckboxList::make('meta.tags')->relationship('tags', 'name')])->withoutRelationships([]))->toThrow(LogicException::class, 'dotted name')
+        ->and(rsyForm([Select::make('meta.author_id')->relationship('author', 'name')])->withoutRelationships(['title' => 'x']))->toBe(['title' => 'x']);
+});
+
+class RsyCommentsManager extends RelationManager
+{
+    protected static string $relationship = 'comments';
+
+    protected static ?string $recordTitleAttribute = 'body';
+
+    protected static ?string $storeRequest = RsyPostRequest::class;
+
+    protected static ?string $updateRequest = RsyPostRequest::class;
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([TextColumn::make('body')]);
+    }
+
+    public function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('body'), Select::make('post_id')->relationship('post', 'title')]);
+    }
+}
+
+it('prefills a relation manager\'s edit modal whose form carries a relationship select', function (): void {
+    RsyPostResource::routes();
+    RsyCommentsManager::routes(RsyPostResource::class);
+
+    $this->getJson('/rsy-posts/1/comments/10')->assertOk()->assertJsonFragment(['body' => 'First', 'post_id' => 1]);
+});
+
+final class RsyScopedPostRequest extends FormRequest
+{
+    use ComposesSchemaValidation;
+
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    protected function schema(): Form
+    {
+        return RsyScopedPostResource::prepareForm(RsyScopedPostResource::form(Form::make()));
+    }
+}
+
+/** A sync field whose scope reads a disabled sibling, which the reader sees filled from the record. */
+class RsyScopedPostResource extends Resource
+{
+    protected static ?string $model = RsyPost::class;
+
+    protected static ?string $slug = 'rsy-scoped-posts';
+
+    protected static ?string $storeRequest = RsyScopedPostRequest::class;
+
+    protected static ?string $updateRequest = RsyScopedPostRequest::class;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            Select::make('team')->options(['a' => 'A', 'b' => 'B'])->disabled(),
+            Select::make('tags')->multiple()->relationship(titleAttribute: 'name', modifyQueryUsing: fn (Builder $query, Get $get): Builder => $query->when($get('team'), fn (Builder $query, string $team): Builder => $query->where('team', $team))),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(RsyPost::query())->columns([TextColumn::make('title')]);
+    }
+}
+
+it('judges a sync field\'s scope by the record\'s value of a disabled sibling, on the page, in validation and on the save', function (): void {
+    RsyScopedPostResource::routes();
+
+    $options = $this->get('/rsy-scoped-posts/1/edit', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope.schema.children.1.children.1.props.options');
+
+    expect(array_column($options, 'value'))->toBe([1, 2]);
+
+    $this->from('/back')->put('/rsy-scoped-posts/1', ['team' => 'b', 'tags' => [3]])->assertSessionHasErrors(['tags']);
+
+    expect(rsyTagIds(1))->toBe([1, 3, 4]);
+
+    // The refusal's flashed errors would otherwise still be in the session.
+    $this->flushSession();
+    $this->put('/rsy-scoped-posts/1', ['team' => 'b', 'tags' => [2]])->assertSessionHasNoErrors();
+
+    expect(rsyTagIds(1))->toBe([2, 3, 4])
+        ->and(RsyPost::findOrFail(1)->team)->toBe('a');
+});
+
+final class RsyCommentRequest extends FormRequest
+{
+    use ComposesSchemaValidation;
+
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    protected function schema(): Form
+    {
+        return RsyLabelledCommentsManager::relationshipForm()->model(RsyComment::class);
+    }
+}
+
+class RsyLabelledCommentsManager extends RsyCommentsManager
+{
+    protected static ?string $storeRequest = RsyCommentRequest::class;
+
+    protected static ?string $updateRequest = RsyCommentRequest::class;
+
+    public function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('body'), CheckboxList::make('labels')->relationship(titleAttribute: 'name')]);
+    }
+}
+
+it('refuses a manager modal drawing a sync field its form() does not declare, beside one whose form() does', function (): void {
+    RsyPostResource::routes();
+    RsyCommentsManager::routes(RsyPostResource::class);
+    RsyLabelledCommentsManager::routes(RsyPostResource::class, 'labelled');
+    $post = RsyPost::findOrFail(1);
+    $fields = fn (): array => [TextInput::make('body'), CheckboxList::make('labels')->relationship(titleAttribute: 'name')];
+
+    expect(fn () => Action::make('New comment')->action(RsyCommentsManager::getUrl(RsyPostResource::class, 'store', $post))->schema($fields())->toNode())
+        ->toThrow(LogicException::class, 'This modal posts labels to RsyCommentsManager\'s store route, which does not save it')
+        ->and(Action::make('New comment')->action('/labelled/1/comments')->schema($fields())->toNode()['type'])->toBe('action');
+});
+
+it('syncs a relation manager child\'s relationship checkbox list on store and update, and prefills it', function (): void {
+    RsyPostResource::routes();
+    RsyLabelledCommentsManager::routes(RsyPostResource::class);
+
+    $this->post('/rsy-posts/1/comments', ['body' => 'New', 'labels' => [2]])->assertRedirect()->assertSessionHasNoErrors();
+    $comment = RsyComment::query()->where('body', 'New')->sole();
+
+    expect($comment->labels()->pluck('rsy_tags.id')->all())->toBe([2]);
+
+    $this->put("/rsy-posts/1/comments/{$comment->id}", ['body' => 'New', 'labels' => [1, 3]])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($comment->labels()->orderBy('rsy_tags.id')->pluck('rsy_tags.id')->all())->toBe([1, 3])
+        ->and($this->getJson("/rsy-posts/1/comments/{$comment->id}")->assertOk()->json('labels'))->toBe([1, 3]);
+});
+
+it('offers every candidate past the relation\'s pivot constraint, and writes the constraint on every row it adds', function (): void {
+    $post = RsyPost::findOrFail(2);
+    DB::table('rsy_post_tag')->insert(['post_id' => 2, 'tag_id' => 1, 'weight' => null, 'note' => 'featured']);
+    $featured = fn (): Select => Select::make('featuredTags')->multiple()->relationship(titleAttribute: 'name');
+
+    expect(array_column(rsyNode($featured(), $post)['props']['options'], 'value'))->toBe([1, 2, 3])
+        ->and(rsyNode($featured(), $post)['props']['default'])->toBe([1]);
+
+    rsyForm([$featured()], $post)->saveRelationships($post, ['featuredTags' => [1, 3]]);
+    rsyForm([$featured()], $post)->saveRelationships($post, ['featuredTags' => [1, 3]]);
+
+    // Beta's plain row is outside the relation, so it is neither detached nor duplicated.
+    expect(DB::table('rsy_post_tag')->where('post_id', 2)->orderBy('tag_id')->get(['tag_id', 'note'])->map(fn (object $row): array => [(int) $row->tag_id, $row->note])->all())
+        ->toBe([[1, 'featured'], [2, null], [3, 'featured']]);
+});
+
+it('refuses to sync a relation whose pivot constraint a row cannot be written to satisfy', function (): void {
+    $post = RsyPost::findOrFail(2);
+
+    expect(fn () => rsyForm([Select::make('weightedTags')->multiple()->relationship(titleAttribute: 'name')], $post)->saveRelationships($post, ['weightedTags' => [1]]))
+        ->toThrow(LogicException::class, 'constrains its pivot with a where a sync cannot write');
+});
+
+it('keys a through relation\'s options by the far record, whose middle table shares its column names', function (): void {
+    $node = rsyNode(Select::make('replies')->multiple()->preload()->relationship()->getOptionLabelFromRecordUsing(fn (RsyReply $record): string => "#{$record->getKey()} {$record->body}")->searchable(['body']), RsyPost::findOrFail(1));
+
+    expect($node['props']['options'])->toBe([['value' => 30, 'label' => '#30 Reply']]);
 });
