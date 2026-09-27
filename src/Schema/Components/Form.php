@@ -820,6 +820,7 @@ final class Form extends Component
     {
         // Captured before the fill, which makes the new value current.
         $old = $this->seedState();
+        $parentDefaults = $state?->updatedPath() === null ? $this->parentReadingDefaults() : [];
 
         if ($state !== null) {
             // The posted state is the truth, and subtree-owning fields need it before any
@@ -839,6 +840,8 @@ final class Form extends Component
         $updated = $state->updatedPath();
 
         if ($updated === null) {
+            $this->adoptParentDefaults($state, $parentDefaults);
+
             return;
         }
 
@@ -852,6 +855,57 @@ final class Form extends Component
         $field->callAfterStateUpdated($state);
 
         $this->applyWrittenState($state);
+    }
+
+    /**
+     * The open pass of a nested modal (ADR-0113 D5). A re-evaluation answers a field with its
+     * posted value, so a default drawn from the parents would never reach one the form already
+     * holds. Here the server decides it, as a `$set` does: a field still holding the value its
+     * default gives without parents takes the one the parents give, and is written back. A value
+     * the reader changed is kept.
+     */
+    /**
+     * @param  array<string, array{0: Field, 1: Closure}>  $defaults  by field name, read before the fill
+     */
+    private function adoptParentDefaults(FormState $state, array $defaults): void
+    {
+        foreach ($defaults as $name => [$field, $default]) {
+            $posted = $state->get($name);
+            $parentless = $field->evaluate($default, ['parentAction' => null, 'mountedActions' => []]);
+            $drawn = $field->evaluate($default);
+
+            if (($posted === null || $posted === $parentless) && $drawn !== $posted) {
+                $state->set($name, $drawn);
+            }
+        }
+
+        $this->applyWrittenState($state);
+    }
+
+    /**
+     * The closure defaults that read a nested modal's parents, taken before a fill replaces them
+     * with the posted values. None outside a nested modal's re-evaluation.
+     *
+     * @return array<string, array{0: Field, 1: Closure}>
+     */
+    private function parentReadingDefaults(): array
+    {
+        if ($this->mountedActions === []) {
+            return [];
+        }
+
+        $defaults = [];
+
+        foreach ($this->formFields([...$this->componentChildren(), ...$this->slotComponents()]) as $field) {
+            $name = $field->propValue('name');
+            $default = $field->propValue('default');
+
+            if (is_string($name) && $default instanceof Closure && $field->readsParentAction()) {
+                $defaults[$name] = [$field, $default];
+            }
+        }
+
+        return $defaults;
     }
 
     /**

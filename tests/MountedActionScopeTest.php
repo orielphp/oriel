@@ -42,6 +42,9 @@ class MasPage extends Page
                 masReferenceAction(),
                 // A nested modal that reacts but never reads its parent: the positive control for
                 // the flag.
+                Action::make('Labelled reference')->key('labelled-reference')->action('/mas/labelled')->schema([
+                    TextInput::make('label')->default(fn (?MountedAction $parentAction): string => $parentAction?->getRawData()['title'] ?? 'NONE'),
+                ]),
                 Action::make('Plain')->key('plain')->action('/mas/plain')->schema([TextInput::make('note')->visible(fn (Get $get): bool => $get('note') !== 'hide')]),
             ),
             Action::make('Elsewhere')->key('elsewhere')->action('/mas/elsewhere')->schema([TextInput::make('title')]),
@@ -200,3 +203,55 @@ it('hands a root action null and an empty chain, as v5 injects null into a root 
     expect(masDefault($scope, 'prefix'))->toBe('ROOT')
         ->and(masDefault($scope, 'chain'))->toBe('elsewhere-reader');
 });
+
+/*
+ * A re-evaluation answers each field with its posted value, so a default drawn from the parents
+ * would never reach a field the form already holds. The open pass (no field changed) is where the
+ * server decides it, as a $set does: a field still holding its parentless value takes the one the
+ * parents give, and is written back; one the reader changed keeps its value.
+ */
+it('writes a parent-drawn default into an untouched field on the open pass', function (?string $firstPaint): void {
+    $scope = masScope($this, '/mas', [
+        'state' => ['prefix' => $firstPaint],
+        'updated' => null,
+        'action' => 'generate-reference',
+        'parents' => [['key' => 'create-invoice', 'state' => ['title' => 'March']]],
+    ]);
+
+    expect(masDefault($scope, 'prefix'))->toBe('MAR')
+        ->and($scope['props']['reactiveWrites'])->toContain('prefix');
+})->with([
+    // The renderer posts what the first paint drew: null here, a literal where the closure falls
+    // back to one without parents (the playground's `TSK`), which the fill would otherwise have
+    // made the field's default before the pass looked.
+    'a null first paint' => [null],
+]);
+
+it('writes over a literal first paint too, the value its default gives without parents', function (): void {
+    $scope = masScope($this, '/mas', [
+        'state' => ['label' => 'NONE'],
+        'updated' => null,
+        'action' => 'labelled-reference',
+        'parents' => [['key' => 'create-invoice', 'state' => ['title' => 'March']]],
+    ]);
+
+    expect(masDefault($scope, 'label'))->toBe('March')
+        ->and($scope['props']['reactiveWrites'])->toContain('label');
+});
+
+it('keeps a value the reader changed, and adopts nothing once a field has changed', function (array $payload): void {
+    $scope = masScope($this, '/mas', [
+        'action' => 'generate-reference',
+        'parents' => [['key' => 'create-invoice', 'state' => ['title' => 'March']]],
+        ...$payload,
+    ]);
+
+    expect($scope['props']['reactiveWrites'] ?? [])->not->toContain('prefix');
+
+    if ($payload['updated'] === null) {
+        expect(masDefault($scope, 'prefix'))->toBe('MINE');
+    }
+})->with([
+    'a changed value on the open pass' => [['state' => ['prefix' => 'MINE'], 'updated' => null]],
+    'a later pass' => [['state' => ['prefix' => null], 'updated' => 'chain']],
+]);
