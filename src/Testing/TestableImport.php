@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Testing;
 
 use Closure;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
@@ -230,7 +231,16 @@ final class TestableImport
     {
         $rules = array_map(strval(...), array_keys($this->failedRules()[$key] ?? []));
 
-        return $snake ? array_map(static fn (string $rule): string => class_exists($rule) ? $rule : Str::snake($rule), $rules) : $rules;
+        return $snake ? array_map(static fn (string $rule): string => self::isRuleObject($rule) ? $rule : Str::snake($rule), $rules) : $rules;
+    }
+
+    /**
+     * A rule object is reported by its class name, a string rule by a bare studly word. Not
+     * class_exists(): `Date` and `File` are facade aliases.
+     */
+    private static function isRuleObject(string $rule): bool
+    {
+        return str_contains($rule, '\\') || is_a($rule, ValidationRule::class, true);
     }
 
     /**
