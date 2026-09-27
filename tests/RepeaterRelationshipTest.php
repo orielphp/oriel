@@ -432,7 +432,7 @@ it('refuses a relationship-backed reorderable() with no order column', function 
         ->relationship('tasks')
         ->orderColumn('position')
         ->reorderable()
-        ->toNode()['props']['reorderable'])->toBeTrue();
+        ->toNode()['props'])->not->toHaveKey('reorderable');
 });
 
 it('refuses a relation that does not exist on the parent', function (): void {
@@ -479,4 +479,75 @@ it('allows table() beside relationship(), presentation being orthogonal to persi
 
     expect($node['props']['tableColumns'])->toHaveCount(1)
         ->and($node['children'][0]['props']['recordKey'])->toBe(1);
+});
+
+// ---------------------------------------------------------------------------
+// The item-container flags on the relationship path
+// ---------------------------------------------------------------------------
+
+it('turns the default reorder off without an order column, as v5\'s relationship() does, and on with one', function (): void {
+    $without = Repeater::make('tasks')->schema([TextInput::make('title')])->relationship('tasks')->toNode()['props'];
+
+    expect($without['reorderable'])->toBeFalse()
+        ->and(rrRepeater()->toNode()['props'])->not->toHaveKey('reorderable');
+});
+
+it('refuses the buttons on a relationship-backed repeater with no order column', function (): void {
+    expect(fn (): array => Repeater::make('tasks')
+        ->schema([TextInput::make('title')])
+        ->relationship('tasks')
+        ->reorderableWithButtons()
+        ->toNode())->toThrow(InvalidArgumentException::class, 'nowhere to persist its order');
+});
+
+it('refuses WHOLE a keyless row under addable(false), and writes nothing', function (): void {
+    [$ours, , $a, $b, $c] = rrSeed();
+
+    $request = rrRequest([
+        [Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha'],
+        [Repeater::RECORD_KEY => $b->id, 'title' => 'Beta'],
+        [Repeater::RECORD_KEY => $c->id, 'title' => 'Gamma'],
+        ['title' => 'Smuggled in'],
+    ]);
+
+    foreach ([false, fn (): bool => false] as $condition) {
+        expect(fn () => rrRepeater()->addable($condition)->validateRelationship($request, $ours))
+            ->toThrow(ValidationException::class, 'cannot be added');
+    }
+
+    expect($ours->tasks()->count())->toBe(3);
+
+    // Positive control: the same request passes while adding is allowed.
+    expect(rrRepeater()->validateRelationship($request, $ours))->toHaveCount(4);
+});
+
+it('refuses WHOLE a missing record under deletable(false), and deletes nothing', function (): void {
+    [$ours, , $a, $b] = rrSeed();
+
+    $request = rrRequest([
+        [Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha'],
+        [Repeater::RECORD_KEY => $b->id, 'title' => 'Beta'],
+    ]);
+
+    foreach ([false, fn (): bool => false] as $condition) {
+        expect(fn () => rrRepeater()->deletable($condition)->validateRelationship($request, $ours))
+            ->toThrow(ValidationException::class, 'cannot be removed');
+    }
+
+    expect($ours->tasks()->count())->toBe(3);
+
+    // Positive control: the same request passes while deleting is allowed.
+    expect(rrRepeater()->validateRelationship($request, $ours))->toHaveCount(2);
+});
+
+it('lets deletable(false) and addable(false) through a reorder and an edit of every record', function (): void {
+    [$ours, , $a, $b, $c] = rrSeed();
+
+    $rows = rrRepeater()->addable(false)->deletable(false)->validateRelationship(rrRequest([
+        [Repeater::RECORD_KEY => $c->id, 'title' => 'Gamma, first now'],
+        [Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha'],
+        [Repeater::RECORD_KEY => $b->id, 'title' => 'Beta'],
+    ]), $ours);
+
+    expect($rows)->toHaveCount(3);
 });

@@ -360,7 +360,8 @@ describe('the wire props', function (): void {
             ->maxItems(9)
             ->toNode()['props'];
 
-        expect($props['reorderable'])->toBeTrue()
+        // reorderable() asks for the default, so it stays off the wire.
+        expect($props)->not->toHaveKey('reorderable')
             ->and($props['collapsible'])->toBeTrue()
             ->and($props['collapsed'])->toBeTrue()
             ->and($props['cloneable'])->toBeTrue()
@@ -377,7 +378,7 @@ describe('the wire props', function (): void {
 
         expect($props['addActionLabel'])->toBeString()
             ->and($props['translations'])->toHaveKeys(['remove', 'add_first'])
-            ->and($props['translations'])->not->toHaveKey('reorder');
+            ->and($props['translations'])->not->toHaveKey('clone');
     });
 
     it('adds the reorder and clone chrome only when those are on', function (): void {
@@ -712,10 +713,13 @@ describe('the mode legality guards (ADR-0064 D3)', function (): void {
     ]);
 
     it('keeps reorderable and cloneable legal in both modes: both are drawn', function (): void {
-        expect(simpleField()->reorderable()->cloneable()->toNode()['props'])
-            ->toHaveKeys(['reorderable', 'cloneable'])
-            ->and(tableField()->reorderable()->cloneable()->toNode()['props'])
-            ->toHaveKeys(['reorderable', 'cloneable']);
+        // Reorder is on by default, so only the duplicate reaches the wire.
+        foreach ([simpleField(), tableField()] as $field) {
+            $props = $field->reorderable()->cloneable()->toNode()['props'];
+
+            expect($props)->toHaveKey('cloneable')->not->toHaveKey('reorderable')
+                ->and($props['translations'])->toHaveKeys(['reorder', 'clone']);
+        }
     });
 });
 
@@ -753,8 +757,8 @@ describe('table mode (ADR-0064 D2)', function (): void {
     });
 
     it('carries the two chrome keys only a table can reach, and the reorder one only with a handle', function (): void {
-        $plain = tableField()->toNode();
-        $reorderable = tableField()->reorderable()->toNode();
+        $plain = tableField()->reorderable(false)->toNode();
+        $reorderable = tableField()->toNode();
         $stacked = itemsField()->toNode();
 
         expect($plain['props']['translations'])->toHaveKey('actions_column')
@@ -897,5 +901,137 @@ describe('repeater table column vertical alignment', function (): void {
             ->toBe(['label' => 'Notes', 'verticalAlignment' => 'end'])
             ->and(RepeaterTableColumn::make('Notes')->verticalAlignment('left')->toArray())
             ->toBe(['label' => 'Notes']);
+    });
+});
+
+describe('the item-container flags', function (): void {
+    it('reorders by default, as v5 does, with the grip and no buttons', function (): void {
+        $props = itemsField()->toNode()['props'];
+
+        expect($props)->not->toHaveKey('reorderable')
+            ->and($props)->not->toHaveKey('reorderableWithButtons')
+            ->and($props)->not->toHaveKey('reorderableWithDragAndDrop')
+            ->and($props['translations'])->toHaveKey('reorder')
+            ->and($props['translations'])->not->toHaveKeys(['move_up', 'move_down']);
+    });
+
+    it('emits reorderable: false when turned off, with none of its chrome', function (): void {
+        $props = itemsField()->reorderable(false)->toNode()['props'];
+
+        expect($props['reorderable'])->toBeFalse()
+            ->and($props['translations'])->not->toHaveKey('reorder');
+    });
+
+    it('adds the button pair beside the grip under reorderableWithButtons()', function (): void {
+        $props = itemsField()->reorderableWithButtons()->toNode()['props'];
+
+        expect($props['reorderableWithButtons'])->toBeTrue()
+            ->and($props)->not->toHaveKey('reorderableWithDragAndDrop')
+            ->and($props['translations'])->toHaveKeys(['reorder', 'move_up', 'move_down']);
+    });
+
+    it('drops the grip and its word under reorderableWithDragAndDrop(false), keeping the buttons', function (): void {
+        $props = itemsField()->reorderableWithButtons()->reorderableWithDragAndDrop(false)->toNode()['props'];
+
+        expect($props['reorderableWithDragAndDrop'])->toBeFalse()
+            ->and($props['reorderableWithButtons'])->toBeTrue()
+            ->and($props['translations'])->not->toHaveKey('reorder')
+            ->and($props['translations'])->toHaveKeys(['move_up', 'move_down']);
+    });
+
+    it('refuses a reorder left with neither control, which v5 draws as nothing', function (): void {
+        expect(fn (): array => itemsField()->reorderableWithDragAndDrop(false)->toNode())
+            ->toThrow(InvalidArgumentException::class, 'no way to reorder');
+    });
+
+    it('follows a closure that leaves neither control on rather than refusing it', function (): void {
+        $props = itemsField()->reorderableWithDragAndDrop(fn (): bool => false)->toNode()['props'];
+
+        expect($props['reorderable'])->toBeFalse()
+            ->and($props)->not->toHaveKey('reorderableWithDragAndDrop');
+    });
+
+    it('refuses the buttons beside a reorder that is plainly off', function (): void {
+        expect(fn (): array => itemsField()->reorderable(false)->reorderableWithButtons()->toNode())
+            ->toThrow(InvalidArgumentException::class, 'reorderableWithButtons()');
+    });
+
+    it('lets the buttons follow a reorder closure, the permission pattern, without refusing', function (): void {
+        $off = itemsField()->reorderable(fn (): bool => false)->reorderableWithButtons()->toNode()['props'];
+        $on = itemsField()->reorderable(fn (): bool => true)->reorderableWithButtons()->toNode()['props'];
+
+        expect($off['reorderable'])->toBeFalse()
+            ->and($off)->not->toHaveKey('reorderableWithButtons')
+            ->and($on)->not->toHaveKey('reorderable')
+            ->and($on['reorderableWithButtons'])->toBeTrue();
+    });
+
+    it('emits addable: false and drops the add control\'s chrome, literal or closure', function (): void {
+        foreach ([false, fn (): bool => false] as $condition) {
+            $props = itemsField()->addable($condition)->toNode()['props'];
+
+            expect($props['addable'])->toBeFalse()
+                ->and($props)->not->toHaveKey('addActionLabel');
+        }
+
+        expect(itemsField()->toNode()['props'])->not->toHaveKey('addable')
+            ->and(itemsField()->toNode()['props'])->toHaveKey('addActionLabel');
+    });
+
+    it('refuses add chrome beside a plain addable(false)', function (string $lever, Closure $build): void {
+        expect(fn (): array => $build(itemsField()->addable(false))->toNode())
+            ->toThrow(InvalidArgumentException::class, $lever);
+    })->with([
+        'label' => ['addActionLabel()', fn (Repeater $field): Repeater => $field->addActionLabel('Add a line')],
+        'alignment' => ['addActionAlignment()', fn (Repeater $field): Repeater => $field->addActionAlignment('center')],
+        'duplicate' => ['cloneable()', fn (Repeater $field): Repeater => $field->cloneable()],
+    ]);
+
+    it('counts a duplicate as an add, so a closure turning adding off takes the duplicate too', function (): void {
+        $off = itemsField()->addable(fn (): bool => false)->cloneable()->toNode()['props'];
+        $on = itemsField()->addable(fn (): bool => true)->cloneable()->toNode()['props'];
+
+        expect($off)->not->toHaveKey('cloneable')
+            ->and($off['translations'])->not->toHaveKey('clone')
+            ->and($on['cloneable'])->toBeTrue()
+            ->and($on['translations'])->toHaveKey('clone');
+    });
+
+    it('emits deletable: false and drops the remove word', function (): void {
+        $props = itemsField()->deletable(false)->toNode()['props'];
+
+        expect($props['deletable'])->toBeFalse()
+            ->and($props['translations'])->not->toHaveKey('remove')
+            ->and(itemsField()->toNode()['props']['translations'])->toHaveKey('remove');
+    });
+
+    it('lets the default reorder yield to itemHeaders(false), and refuses a declared one', function (): void {
+        expect(itemsField()->itemHeaders(false)->toNode()['props']['reorderable'])->toBeFalse();
+
+        expect(fn (): array => itemsField()->itemHeaders(false)->reorderable()->toNode())
+            ->toThrow(InvalidArgumentException::class, 'reorderable()');
+        expect(fn (): array => itemsField()->itemHeaders(false)->reorderableWithButtons()->toNode())
+            ->toThrow(InvalidArgumentException::class, 'reorderableWithButtons()');
+    });
+
+    it('keeps the default reorder in simple and table modes, whose controls need no header', function (): void {
+        $simple = Repeater::make('tags')->simple(TextInput::make('tag')->label('Tag'))->reorderableWithButtons()->toNode()['props'];
+        $table = itemsField()->table([RepeaterTableColumn::make('Title')])->toNode()['props'];
+
+        expect($simple)->not->toHaveKey('reorderable')
+            ->and($simple['reorderableWithButtons'])->toBeTrue()
+            ->and($table)->not->toHaveKey('reorderable')
+            ->and($table['translations'])->toHaveKeys(['reorder', 'reorder_column', 'actions_column']);
+    });
+
+    it('drops the table\'s actions column word when no row control would fill it', function (): void {
+        $props = itemsField()->table([RepeaterTableColumn::make('Title')])->deletable(false)->toNode()['props'];
+
+        expect($props['translations'])->not->toHaveKey('actions_column');
+    });
+
+    it('offers no inset(), which v5.9.0 keeps only as a deprecated no-op', function (): void {
+        expect(method_exists(Repeater::class, 'inset'))->toBeFalse()
+            ->and(method_exists(Repeater::class, 'addable'))->toBeTrue();
     });
 });

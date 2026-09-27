@@ -14,7 +14,8 @@
             "picker_label": "Choose a block type",
             "unknown_block": "This block type (:type) is no longer available, and its content is kept as it was saved.",
             "search_prompt": "Find a block",
-            "no_search_results": "No blocks match your search."
+            "no_search_results": "No blocks match your search.",
+            "reorder": "Reorder block :position"
         }
     },
     "slots": {

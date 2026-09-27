@@ -27,7 +27,6 @@ Builder::make('content')
             ->maxItems(1)
             ->schema([Textarea::make('quote')->label('Quote')]),
     ])
-    ->reorderable()
     ->collapsible()
 ```
 
@@ -158,7 +157,7 @@ This is deliberately better than Filament v5, which filters an item whose type i
 
 ## What a Builder shares with a Repeater
 
-Reordering (by pointer and by keyboard), collapsing, per-block duplication, `minItems()`/`maxItems()`, and index-stable error routing that keeps a message on its own block through a reorder or a removal all work exactly as they do on a [Repeater](14-repeater.md#the-controls), because both fields are built on the same underlying machinery and only the block typing sits on top. Read the repeater page for the full detail on any of these; it is not repeated here.
+Reordering (by pointer and by keyboard, on by default), the add, delete and reorder flags, collapsing, per-block duplication, `minItems()`/`maxItems()`, and index-stable error routing that keeps a message on its own block through a reorder or a removal all work exactly as they do on a [Repeater](14-repeater.md#the-controls), because both fields are built on the same underlying machinery and only the block typing sits on top. Read the repeater page for the full detail on any of these; it is not repeated here.
 
 ```php
 use Oriel\Oriel\Schema\Components\Builder\Block;
@@ -173,18 +172,35 @@ Builder::make('sections')
     ->addActionLabel('Add section')
     ->minItems(1)
     ->maxItems(6)
-    ->reorderable()
+    ->reorderableWithButtons()
     ->collapsible()
     ->collapsed()
     ->cloneable()
     ->truncateBlockLabel(false)
-    ->blockHeaders(false)
-    ->blockLabels(false)
     ->blockNumbers(false)
     ->addActionAlignment('end')
 ```
 
-`truncateBlockLabel()`, `blockHeaders()` and `addActionAlignment()` are the shared block chrome, the same three the repeater page documents under [the controls](14-repeater.md#where-the-add-button-sits), with Filament's own naming difference preserved: a Repeater says `truncateItemLabel()` and `itemHeaders()`, a Builder says `truncateBlockLabel()` and `blockHeaders()`. `blockHeaders(false)` carries the same refusal: it will not combine with `reorderable()`, `collapsible()` or `cloneable()`, because those controls are drawn in the header and nowhere else.
+`truncateBlockLabel()`, `blockHeaders()` and `addActionAlignment()` are the shared block chrome, the same three the repeater page documents under [the controls](14-repeater.md#where-the-add-button-sits), with Filament's own naming difference preserved: a Repeater says `truncateItemLabel()` and `itemHeaders()`, a Builder says `truncateBlockLabel()` and `blockHeaders()`. `blockHeaders(false)` carries the same refusal: it will not combine with `reorderable()`, `reorderableWithButtons()`, `collapsible()`, `cloneable()` or `blockIcons()`, because those are drawn in the header and nowhere else.
+
+On a Builder, `addable(false)` removes the block picker itself: the add button, every between-block picker, and the duplicate button. The picker's own levers (`addBetweenAction()`, `searchable()`, `blockPickerColumns()`, `blockPickerWidth()`, the add label and alignment) are refused beside a plain `addable(false)`, since there is no picker for them to change; beside a closure they follow it. A header with nothing left in it, after `blockLabels(false)` with every control off, is not drawn, as in Filament.
+
+`blockIcons()` draws each block's own `icon()` in its header, before the heading. The icon is decoration beside the words, so it is hidden from assistive technology; a builder where no block declares an icon is refused, because the flag would draw nothing. The picker shows icons whether or not this is on, as Filament's does.
+
+```php
+use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\Fields\Builder;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Builder::make('sections')
+    ->blocks([
+        Block::make('hero')->icon('image')->schema([TextInput::make('headline')]),
+        Block::make('pull-quote')->icon('quote')->schema([TextInput::make('quote')]),
+    ])
+    ->blockIcons()
+```
+
+Filament's `inset()` is not offered. In v5.9.0 it is deprecated and does nothing.
 
 `blockLabels()` and `blockNumbers()` are the Builder's own, and they are about the WORDS rather than the row. `blockHeaders(false)` removes the header outright and takes every control in it; `blockLabels(false)` keeps the row and its controls and removes only the heading. `blockNumbers(false)` keeps the heading and drops the position from it. The two nest the way Filament nests them: the number lives inside the heading, so turning labels off takes the number with it whatever `blockNumbers()` says.
 

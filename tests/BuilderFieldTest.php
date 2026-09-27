@@ -73,7 +73,7 @@ describe('wire shape and minimisation (B1)', function (): void {
             ->and($node['slots']['template'])->toHaveCount(2);
     });
 
-    it('emits no chrome props and exactly the six unconditional translation keys with no chrome opted in', function (): void {
+    it('emits no chrome props and exactly the seven default translation keys with no chrome opted in', function (): void {
         $node = contentField()->toNode();
 
         expect($node['props'])->not->toHaveKey('reorderable')
@@ -83,27 +83,26 @@ describe('wire shape and minimisation (B1)', function (): void {
             ->and($node['props'])->not->toHaveKey('minItems')
             ->and($node['props'])->not->toHaveKey('maxItems')
             ->and($node['props']['translations'])->toHaveKeys([
-                'remove', 'add_first', 'item_position', 'removed_item', 'picker_label', 'unknown_block',
+                'remove', 'add_first', 'item_position', 'removed_item', 'picker_label', 'unknown_block', 'reorder',
             ])
-            ->and($node['props']['translations'])->toHaveCount(6);
+            ->and($node['props']['translations'])->toHaveCount(7);
     });
 
-    it('adds only the reorder key when reorderable is opted in', function (): void {
-        $translations = contentField()->reorderable()->toNode()['props']['translations'];
-
-        expect($translations)->toHaveCount(7)->toHaveKey('reorder');
+    it('carries the reorder key by default and drops it under reorderable(false)', function (): void {
+        expect(contentField()->reorderable()->toNode()['props']['translations'])->toHaveCount(7)->toHaveKey('reorder')
+            ->and(contentField()->reorderable(false)->toNode()['props']['translations'])->toHaveCount(6)->not->toHaveKey('reorder');
     });
 
     it('adds only the clone key when cloneable is opted in', function (): void {
         $translations = contentField()->cloneable()->toNode()['props']['translations'];
 
-        expect($translations)->toHaveCount(7)->toHaveKey('clone');
+        expect($translations)->toHaveCount(8)->toHaveKey('clone');
     });
 
     it('adds both the collapse and expand keys when collapsible is opted in', function (): void {
         $translations = contentField()->collapsible()->toNode()['props']['translations'];
 
-        expect($translations)->toHaveCount(8)->toHaveKeys(['collapse', 'expand']);
+        expect($translations)->toHaveCount(9)->toHaveKeys(['collapse', 'expand']);
     });
 
     it('makes collapsed imply collapsible, as v5 does', function (): void {
@@ -631,5 +630,68 @@ describe('the block picker search', function (): void {
             ->toThrow(InvalidArgumentException::class, 'searchDebounce() without searchable()')
             // Positive control: a zero debounce is v5's default, so it asks for nothing.
             ->and(contentField()->searchDebounce(0)->toNode()['props'])->not->toHaveKey('searchDebounce');
+    });
+});
+
+describe('the item-container flags', function (): void {
+    it('shares the Repeater\'s reorder pair and delete flag', function (): void {
+        $props = contentField()->reorderableWithButtons()->reorderableWithDragAndDrop(false)->deletable(false)->toNode()['props'];
+
+        expect($props['reorderableWithButtons'])->toBeTrue()
+            ->and($props['reorderableWithDragAndDrop'])->toBeFalse()
+            ->and($props['deletable'])->toBeFalse()
+            ->and($props['translations'])->toHaveKeys(['move_up', 'move_down'])
+            ->and($props['translations'])->not->toHaveKeys(['reorder', 'remove']);
+    });
+
+    it('drops the whole picker\'s chrome under addable(false), add-between and search included', function (): void {
+        $props = contentField()
+            ->addable(fn (): bool => false)
+            ->addBetweenAction()
+            ->searchable()
+            ->blockPickerColumns(2)
+            ->toNode()['props'];
+
+        expect($props['addable'])->toBeFalse()
+            ->and($props)->not->toHaveKeys(['addActionLabel', 'addBetween', 'searchable', 'blockPickerColumns', 'blockPickerWidth'])
+            ->and($props['translations'])->not->toHaveKeys(['picker_label', 'add_between', 'search_prompt', 'no_search_results']);
+    });
+
+    it('refuses picker levers beside a plain addable(false)', function (string $lever, Closure $build): void {
+        expect(fn (): array => $build(contentField()->addable(false))->toNode())
+            ->toThrow(InvalidArgumentException::class, $lever);
+    })->with([
+        'add between' => ['addBetweenAction()', fn (Builder $field): Builder => $field->addBetweenAction()],
+        'search' => ['searchable()', fn (Builder $field): Builder => $field->searchable()],
+        'columns' => ['blockPickerColumns()', fn (Builder $field): Builder => $field->blockPickerColumns(3)],
+        'width' => ['blockPickerWidth()', fn (Builder $field): Builder => $field->blockPickerWidth(Width::Large)],
+        'duplicate' => ['cloneable()', fn (Builder $field): Builder => $field->cloneable()],
+    ]);
+
+    it('emits blockIcons only when asked for', function (): void {
+        $iconic = Builder::make('content')->blocks([
+            Block::make('heading')->icon('type')->schema([TextInput::make('text')]),
+            Block::make('paragraph')->schema([Textarea::make('body')]),
+        ]);
+
+        expect($iconic->blockIcons()->toNode()['props']['blockIcons'])->toBeTrue()
+            ->and(contentField()->toNode()['props'])->not->toHaveKey('blockIcons');
+    });
+
+    it('refuses blockIcons() when no block declares an icon, since it would draw nothing', function (): void {
+        expect(fn (): array => contentField()->blockIcons()->toNode())
+            ->toThrow(InvalidArgumentException::class, 'blockIcons()');
+    });
+
+    it('refuses blockIcons() beside blockHeaders(false), the icon being drawn in the header', function (): void {
+        expect(fn (): array => Builder::make('content')->blocks([
+            Block::make('heading')->icon('type')->schema([TextInput::make('text')]),
+        ])->blockHeaders(false)->reorderable(false)->blockIcons()->toNode())
+            ->toThrow(InvalidArgumentException::class, 'blockIcons()');
+    });
+
+    it('offers no inset(), which v5.9.0 keeps only as a deprecated no-op', function (): void {
+        expect(method_exists(Builder::class, 'inset'))->toBeFalse()
+            ->and(method_exists(Builder::class, 'blockIcons'))->toBeTrue();
     });
 });

@@ -608,6 +608,31 @@ function fixtureBuilders(): array
                     ->schema([Textarea::make('quote')->label('Quote')]),
             ])
             ->blockPickerColumns(['default' => 2, 'lg' => 3]),
+        // blockIcons() beside a builder that cannot add: the picker's chrome leaves the wire whole
+        // (no add label, no picker word) while the header's icon flag and the button pair ride it.
+        'nodes/builder-flags.json' => function (): Component {
+            $field = OrielBuilder::make('sections')
+                ->label('Landing sections')
+                ->blocks([
+                    // Two of the renderer's built-in icons, since the header resolves its icon on
+                    // render where the picker resolves its own only when opened.
+                    Block::make('hero')->label('Hero banner')->icon('type')->schema([TextInput::make('headline')->label('Headline')]),
+                    Block::make('pull-quote')->icon('hash')->schema([Textarea::make('quote')->label('Quote')]),
+                ])
+                ->blockIcons()
+                ->reorderableWithButtons()
+                ->addable(false)
+                ->deletable(false);
+
+            Form::make('/p')->schema([$field])->fill([
+                'sections' => [
+                    ['type' => 'hero', 'data' => ['headline' => 'Ship server-driven UI']],
+                    ['type' => 'pull-quote', 'data' => ['quote' => 'It reads like the framework it mirrors.']],
+                ],
+            ]);
+
+            return $field;
+        },
         'nodes/builder-unknown-type.json' => function (): Component {
             $field = OrielBuilder::make('content')
                 ->label('Page content')
@@ -758,6 +783,22 @@ function fixtureBuilders(): array
             $builder->bindModel(new FixtureProject);
 
             return $builder;
+        },
+        // The item-container flags off together: a fixed list moved with the buttons alone, so the
+        // wire carries the four flags and the button pair's two words, and neither the add label,
+        // the grip's word nor the remove word.
+        'nodes/repeater-flags.json' => function (): Component {
+            $field = Repeater::make('roster')
+                ->label('Roster')
+                ->schema([TextInput::make('name')->label('Name')])
+                ->reorderableWithButtons()
+                ->reorderableWithDragAndDrop(false)
+                ->addable(false)
+                ->deletable(false);
+
+            Form::make('/p')->schema([$field])->fill(['roster' => [['name' => 'Ada'], ['name' => 'Grace']]]);
+
+            return $field;
         },
         'nodes/repeater.json' => function (): Component {
             $field = Repeater::make('items')

@@ -144,6 +144,20 @@ trait CanSaveToRelationship
             ]);
         }
 
+        // The flags hide controls, and here they also hold at the server, where v5's save creates
+        // and deletes whatever the state says.
+        if (count($claimed) !== count($rows) && ! $this->isAddable()) {
+            throw ValidationException::withMessages([
+                $field => [__('oriel::forms.relationship_not_addable')],
+            ]);
+        }
+
+        if (! $this->isDeletable() && $this->someMemberIsUnclaimed($relation, $claimed)) {
+            throw ValidationException::withMessages([
+                $field => [__('oriel::forms.relationship_not_deletable')],
+            ]);
+        }
+
         return $rows;
     }
 
@@ -281,6 +295,16 @@ trait CanSaveToRelationship
         // Cloned: getQuery() returns the relation's own builder, so constraining it would narrow
         // every later read.
         return (clone $relation->getQuery())->whereKey($unique)->count() === count($unique);
+    }
+
+    /**
+     * @param  HasOneOrMany<Model, Model, Model>  $relation
+     * @param  list<string>  $claimed
+     */
+    private function someMemberIsUnclaimed(HasOneOrMany $relation, array $claimed): bool
+    {
+        // Cloned for the reason everyClaimIsAMember() gives.
+        return (clone $relation->getQuery())->whereKeyNot(array_values(array_unique($claimed)))->exists();
     }
 
     /**

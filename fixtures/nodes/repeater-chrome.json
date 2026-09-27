@@ -3,7 +3,6 @@
     "props": {
         "name": "steps",
         "label": "Checklist steps",
-        "reorderable": true,
         "collapsible": true,
         "cloneable": true,
         "minItems": 1,

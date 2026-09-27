@@ -60,6 +60,8 @@ return [
     'builder_removed_item' => 'Block :position was removed after it failed validation.',
     'builder_remove' => 'Remove block :position',
     'builder_reorder' => 'Reorder block :position',
+    'builder_move_up' => 'Move block :position up',
+    'builder_move_down' => 'Move block :position down',
     'builder_clone' => 'Duplicate block :position',
     'builder_collapse' => 'Collapse block :position',
     'builder_expand' => 'Expand block :position',
@@ -76,6 +78,8 @@ return [
     'relationship_item_key' => 'This item claims a record in a form the server cannot read.',
     'relationship_duplicate_claim' => 'Two items claim the same record.',
     'relationship_out_of_scope' => 'An item claims a record this list does not hold.',
+    'relationship_not_addable' => 'Items cannot be added to this list.',
+    'relationship_not_deletable' => 'Items cannot be removed from this list.',
 
     // The form level notice for an error the renderer can place on no field. It names the failure
     // and says where the reader should stop looking, because the messages beneath it are the
@@ -89,6 +93,8 @@ return [
     'repeater_removed_item' => 'Row :position was removed after it failed validation.',
     'repeater_remove' => 'Remove item :position',
     'repeater_reorder' => 'Reorder item :position',
+    'repeater_move_up' => 'Move item :position up',
+    'repeater_move_down' => 'Move item :position down',
     'repeater_clone' => 'Duplicate item :position',
     'repeater_collapse' => 'Collapse item :position',
     'repeater_expand' => 'Expand item :position',

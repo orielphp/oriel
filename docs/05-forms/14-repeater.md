@@ -107,11 +107,47 @@ Repeater::make('steps')
     ->defaultItems(2)
     ->minItems(1)
     ->maxItems(6)
-    ->reorderable()
     ->collapsible()
     ->collapsed()
     ->cloneable()
 ```
+
+### Adding, removing and reordering
+
+A repeater can be reordered by default, as Filament's can: each row has a drag handle, and the handle takes the arrow keys, so reordering never needs a mouse. Focus stays on the handle of the row that moved, so a second arrow press continues the move. The other controls are on by default too, and each flag turns one off:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('members')
+    ->schema([TextInput::make('name')])
+    ->addable(false)
+    ->deletable(false)
+    ->reorderable(false)
+```
+
+- `addable(false)` removes every control that adds a row. That includes the duplicate button: a duplicate is an added row, so `cloneable()` beside a plain `addable(false)` is refused, where Filament keeps it.
+- `deletable(false)` removes the remove button from every row.
+- `reorderable(false)` removes the drag handle.
+- `reorderableWithButtons()` adds a move up and a move down button to each row, beside the handle. The first row's up button and the last row's down button are disabled, and focus follows the row you moved; when a move takes a row to the end of the list, focus passes to the button that still works.
+- `reorderableWithDragAndDrop(false)` removes the handle and keeps the buttons. The handle is the other keyboard path, so turning it off without `reorderableWithButtons()` would leave no way to reorder at all, and that is refused.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('members')
+    ->schema([TextInput::make('name')])
+    ->reorderableWithButtons()
+    ->reorderableWithDragAndDrop(false)
+```
+
+Every flag takes a closure, and that is where the refusals stop: a plain `addable(false)` beside `addActionLabel()` names two things that can never both be true, but `addable(fn () => $user->can('add'))` is a permission check, so the controls it governs simply follow it. On a disabled field no row can be added, duplicated, removed or moved, the reorder controls included.
+
+On a relationship-backed repeater these flags also hold at the server; see [what the flags enforce](#what-the-flags-enforce). Elsewhere they are controls: the FormRequest is the authority on what a submitted list may contain, and `minItems()` and `maxItems()` are the flags it can enforce.
+
+Filament's `inset()` is not offered. In v5.9.0 it is deprecated and does nothing.
 
 ### Where the add button sits
 
@@ -140,9 +176,9 @@ Repeater::make('steps')->schema([TextInput::make('label')])->truncateItemLabel(f
 
 ### Rows with no header at all
 
-`itemHeaders(false)` removes the header row from every item. **Everything the header carried goes with it**: the heading, the reorder handle, the collapse toggle, the clone button, and the remove button. Filament does the same and relocates nothing, so this is a port rather than a divergence.
+`itemHeaders(false)` removes the header row from every item. **Everything the header carried goes with it**: the heading, the reorder controls, the collapse toggle, the clone button, and the remove button. Filament does the same and relocates nothing, so this is a port rather than a divergence.
 
-What is different here is that Oriel **refuses** the combination Filament merely permits. Turning the header off beside `reorderable()`, `collapsible()` or `cloneable()` throws at build time, because those controls are drawn in the header and nowhere else, so Filament leaves them existing in state and unreachable on screen:
+What is different here is that Oriel **refuses** the combination Filament merely permits. Turning the header off beside `reorderable()`, `reorderableWithButtons()`, `collapsible()` or `cloneable()` throws at build time, because those controls are drawn in the header and nowhere else, so Filament leaves them existing in state and unreachable on screen:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -152,7 +188,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 Repeater::make('steps')->schema([TextInput::make('label')])->itemHeaders(false)->reorderable()
 ```
 
-Removal is the one control that goes quietly, because there is no `deletable()` here to turn it off with. That makes the coherent use a **fixed-length** list, where there is nothing to add and nothing to remove anyway:
+The default reorder and the remove button go quietly, as they do in Filament, because asking for no header is asking for neither. Say `deletable(false)` as well if you want the list's length fixed on purpose rather than by accident; the coherent use is a **fixed-length** list, where there is nothing to add and nothing to remove anyway:
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
@@ -184,7 +220,7 @@ If you want a positional heading explicitly rather than as a fallback, ask for o
 
 `defaultItems()` is how many blank rows an **unfilled** field starts with, defaulting to 1. It is a default, so it does not apply once there is state to show: a record whose collection is empty renders an empty field and the reader adds the first row. A create form, which has no record, gets its blank rows. Filament behaves the same way, for the same reason.
 
-`reorderable()` adds a drag handle and an arrow-key path on that handle, so reordering never needs a mouse. Focus stays on the handle of the row that moved, so a second arrow press continues the move rather than going nowhere. `collapsible()` adds a per-row toggle; a collapsed row keeps its fields in the page, so its values still submit and an error inside it is still found. `collapsed()` starts every row collapsed and implies `collapsible()`, since a row nobody can open is an inert control.
+`collapsible()` adds a per-row toggle; a collapsed row keeps its fields in the page, so its values still submit and an error inside it is still found. `collapsed()` starts every row collapsed and implies `collapsible()`, since a row nobody can open is an inert control.
 
 `live()` on a field inside a row validates the array's rules rather than that one row's, which is the same contract every compound field follows: a Precognition check is scoped to the key it asks about, so asking about one row's field would leave the array rules unrun.
 
@@ -213,7 +249,7 @@ $rules = [
 
 That wildcard is also the wire: each expanded field is named by the row's own bare path (`attendee_emails.0`), and the template's is `attendee_emails.*` — the node name, the rule key you write, and the Precognition pattern a wizard step sends are one string, the same doctrine every repeater name follows. A validation error comes back keyed `attendee_emails.1` and lands on the row that occupied index 1 when the request left, wherever it has moved since.
 
-The field's own label is required and renders **visually hidden**: it is each row's accessible name. Filament hides the label too, but drops the accessible name with it. There is no item header in simple mode — no heading, no collapse — so `collapsible()`, `collapsed()`, `itemLabel()`, `itemHeaders(false)` and `truncateItemLabel(false)` are all refused at build time, where Filament accepts each and silently renders nothing. `reorderable()` and `cloneable()` stay available: their controls sit inline beside each value.
+The field's own label is required and renders **visually hidden**: it is each row's accessible name. Filament hides the label too, but drops the accessible name with it. There is no item header in simple mode (no heading, no collapse), so `collapsible()`, `collapsed()`, `itemLabel()`, `itemHeaders(false)` and `truncateItemLabel(false)` are all refused at build time, where Filament accepts each and silently renders nothing. `reorderable()`, `reorderableWithButtons()`, `cloneable()` and the add and delete flags stay available: their controls sit inline beside each value.
 
 A blank row takes the field's **own** default (or its type's empty value). Filament is inconsistent here — its Add button applies the inner field's default while its `defaultItems()` seeds `null` over it — and Oriel resolves both the same way, which is recorded as a divergence.
 
@@ -246,7 +282,7 @@ A column takes `alignment()` (applied to the heading **and** its cells, where Fi
 
 Each cell's field renders with its label visually hidden and keeps it as the control's accessible name. Filament suppresses nothing — a cell shows the column heading **and** the field's label — and its documented `hiddenLabel()` workaround erases the mobile view's only visible labels, because Filament reshapes the table into stacked cards below its `xl` breakpoint. Oriel keeps the table at every viewport and lets a squeezed one scroll **inside its own box**, never the page.
 
-Table mode draws no item header, so the same levers simple mode refuses are refused here too, and `simple()` and `table()` refuse each other — Filament accepts the pair and renders the table over `simple()`'s reshaped state. `reorderable()` puts a drag handle in the leading cell; clone and remove sit in the trailing one; the add button stays below the table. A field hidden per row by a condition keeps its column heading and empties exactly its own cell.
+Table mode draws no item header, so the same levers simple mode refuses are refused here too, and `simple()` and `table()` refuse each other — Filament accepts the pair and renders the table over `simple()`'s reshaped state. The reorder controls sit in the leading cell, on by default; clone and remove sit in the trailing one, and that column goes when no row has either; the add button stays below the table. A field hidden per row by a condition keeps its column heading and empties exactly its own cell.
 
 ## Rows that are database records: relationship()
 
@@ -260,7 +296,6 @@ Repeater::make('tasks')
     ->schema([TextInput::make('title')->required()])
     ->relationship('tasks')
     ->orderColumn('position')
-    ->reorderable()
 ```
 
 Then hand it the existing children, wherever you build the page:
@@ -275,7 +310,6 @@ protected function content(): array
             ->schema([TextInput::make('title')->required()])
             ->relationship('tasks')
             ->orderColumn('position')
-            ->reorderable()
             ->fillFromRelationship($project->tasks()->orderBy('position')->get()),
     ];
 }
@@ -340,7 +374,11 @@ Records are never deleted and recreated. A row that claims a record is updated i
 
 That matters when something else writes the same column. A table's own drag reorder ([record reordering](../10-tables/10-record-reordering.md)) uses the same permutation, so a repeater and a table can order the same rows without one flattening what the other arranged.
 
-`reorderable()` needs `orderColumn()` when the field is relationship-backed, and is refused at construction without it, because a drag whose result nothing persists is a control that lies.
+A relationship-backed repeater reorders only when it has an `orderColumn()`, as in Filament. Without one the reorder is off by default, and asking for it with `reorderable()` or `reorderableWithButtons()` is refused at construction, because a drag whose result nothing persists is a control that lies.
+
+### What the flags enforce
+
+Here the flags hold at the server as well as on screen. Under `addable(false)`, `validateRelationship()` refuses a submitted row with no record key, because saving it would create a record; under `deletable(false)`, it refuses a submission that leaves out a record the relation holds, because saving it would delete one. Either way the whole submission is refused before anything is written, as a claim on another parent's record is. Filament's save creates and deletes whatever the submitted state says, whatever the flags are. A reorder and an edit of every row still pass.
 
 ### What is refused
 

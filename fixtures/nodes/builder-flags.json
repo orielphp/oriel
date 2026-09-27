@@ -1,0 +1,96 @@
+{
+    "type": "builder",
+    "props": {
+        "name": "sections",
+        "label": "Landing sections",
+        "blockIcons": true,
+        "reorderableWithButtons": true,
+        "addable": false,
+        "deletable": false,
+        "translations": {
+            "add_first": "No blocks yet.",
+            "item_position": "Block :position",
+            "removed_item": "Block :position was removed after it failed validation.",
+            "reorder": "Reorder block :position",
+            "move_up": "Move block :position up",
+            "move_down": "Move block :position down",
+            "unknown_block": "This block type (:type) is no longer available, and its content is kept as it was saved."
+        }
+    },
+    "slots": {
+        "template": [
+            {
+                "type": "builder-item",
+                "props": {
+                    "blockType": "hero",
+                    "label": "Hero banner",
+                    "icon": "type"
+                },
+                "children": [
+                    {
+                        "type": "text-input",
+                        "props": {
+                            "name": "sections.*.data.headline",
+                            "label": "Headline"
+                        }
+                    }
+                ]
+            },
+            {
+                "type": "builder-item",
+                "props": {
+                    "blockType": "pull-quote",
+                    "icon": "hash",
+                    "label": "Pull Quote"
+                },
+                "children": [
+                    {
+                        "type": "textarea",
+                        "props": {
+                            "name": "sections.*.data.quote",
+                            "label": "Quote"
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "children": [
+        {
+            "type": "builder-item",
+            "props": {
+                "blockType": "hero",
+                "label": "Hero banner",
+                "icon": "type"
+            },
+            "children": [
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "sections.0.data.headline",
+                        "label": "Headline",
+                        "default": "Ship server-driven UI"
+                    }
+                }
+            ]
+        },
+        {
+            "type": "builder-item",
+            "props": {
+                "blockType": "pull-quote",
+                "icon": "hash",
+                "label": "Pull Quote"
+            },
+            "children": [
+                {
+                    "type": "textarea",
+                    "props": {
+                        "name": "sections.1.data.quote",
+                        "label": "Quote",
+                        "default": "It reads like the framework it mirrors."
+                    }
+                }
+            ]
+        }
+    ]
+}

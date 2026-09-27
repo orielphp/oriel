@@ -1,0 +1,62 @@
+{
+    "type": "repeater",
+    "props": {
+        "name": "roster",
+        "label": "Roster",
+        "reorderableWithDragAndDrop": false,
+        "reorderableWithButtons": true,
+        "addable": false,
+        "deletable": false,
+        "translations": {
+            "add_first": "No items yet.",
+            "item_position": "Item :position",
+            "removed_item": "Row :position was removed after it failed validation.",
+            "move_up": "Move item :position up",
+            "move_down": "Move item :position down"
+        }
+    },
+    "slots": {
+        "template": [
+            {
+                "type": "repeater-item",
+                "children": [
+                    {
+                        "type": "text-input",
+                        "props": {
+                            "name": "roster.*.name",
+                            "label": "Name"
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "children": [
+        {
+            "type": "repeater-item",
+            "children": [
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "roster.0.name",
+                        "label": "Name",
+                        "default": "Ada"
+                    }
+                }
+            ]
+        },
+        {
+            "type": "repeater-item",
+            "children": [
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "roster.1.name",
+                        "label": "Name",
+                        "default": "Grace"
+                    }
+                }
+            ]
+        }
+    ]
+}
