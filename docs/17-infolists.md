@@ -102,6 +102,8 @@ TextEntry::make('body')
 
 The value is sanitized on the server through `Oriel\Oriel\RichContent\RichContentRenderer`, the same renderer and the same trust statement the rich editor's own [Security](05-forms/22-rich-editor.md#security) section documents in full. The sanitized cell then travels under an `html` key instead of the ordinary `value` key, so the renderer never has to guess which one it is holding, and a `TextColumn` carries the identical method for the same reason: see [Columns](10-tables/02-columns.md#displaying-rich-content).
 
+Beside `html()`, `mergeTags()` supplies the values a rich editor's merge tags resolve to, and `getFileAttachmentUrlUsing()` replaces the URL a private attachment resolves to; both take the record, and the rich editor's [Merge tags](05-forms/22-rich-editor.md#merge-tags) and [private attachments](05-forms/22-rich-editor.md#keeping-attachments-private) sections cover them. Either one without `html()` is refused, since it would do nothing.
+
 `html()` cannot be combined with `limit()`, `words()`, or `badge()`, whichever order they were declared in. Truncating markup at a character or a word count cuts a tag in half rather than shortening prose, and a badge is a scalar chip with no room for a document; both combinations are refused when the schema serializes, naming the conflicting call.
 
 ### CodeEntry
