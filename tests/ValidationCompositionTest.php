@@ -469,7 +469,7 @@ it('refuses two fields sharing one name, at validation and at serialization', fu
         ->and(fn () => $form()->toNode())->toThrow(LogicException::class);
 });
 
-it('still validates a disabled field, as v5 does, and reads a field placed in a named slot', function (): void {
+it('excludes a disabled field, which v5 validates without saving, and reads a field placed in a named slot', function (): void {
     $form = Form::make('/x')->schema([
         TextInput::make('code')->required()->disabled(),
         Section::make('S')->footer([TextInput::make('note')->required()]),
@@ -477,7 +477,7 @@ it('still validates a disabled field, as v5 does, and reads a field placed in a 
 
     $rules = $form->getValidationRules(composedRequest([]));
 
-    expect($rules['code'])->toBe(['required'])->and($rules['note'])->toBe(['required']);
+    expect($rules['code'])->toBe(['exclude'])->and($rules['note'])->toBe(['required']);
 });
 
 it('keys a simple repeater\'s attribute under its wildcard and derives min from minItems', function (): void {

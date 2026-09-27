@@ -29,7 +29,7 @@ trait CanBeValidated
 
     private string|Closure|null $validationAttribute = null;
 
-    private bool|Closure $dehydrated = true;
+    private bool|Closure|null $dehydrated = null;
 
     /**
      * The asterisk, and the source of the `required` rule under composition. A closure resolves
@@ -136,11 +136,12 @@ trait CanBeValidated
     }
 
     /**
-     * `dehydrated(false)` derives `exclude` (dropped from validated data, its own rules skipped)
-     * and removes the field from a non-navigating save's writable set; a sibling rule such as
-     * `confirmed` still reads it. Divergence: v5 keeps validating unless
-     * validatedWhenNotDehydrated(false) is also called; Laravel has no rule for "validate, then
-     * drop".
+     * Whether the field writes. Unset, it follows disabled(), as v5's disabled() makes saved()
+     * false; dehydrated() opts a disabled field back in, its posted value validated and trusted.
+     * A field that does not write derives `exclude` (dropped from validated data, its own rules
+     * skipped) and leaves a non-navigating save's writable set; a sibling rule such as `confirmed`
+     * still reads it. Divergence: v5 keeps validating unless validatedWhenNotDehydrated(false) is
+     * also called; Laravel has no rule for "validate, then drop".
      */
     public function dehydrated(bool|Closure $condition = true): static
     {
@@ -151,7 +152,9 @@ trait CanBeValidated
 
     public function isDehydrated(): bool
     {
-        return $this->evaluate($this->dehydrated, $this->evaluationBag()) === true;
+        $dehydrated = $this->evaluate($this->dehydrated, $this->evaluationBag());
+
+        return $dehydrated === null ? ! $this->isDisabled() : $dehydrated === true;
     }
 
     /** Whether a posted numeric string is validated as the number it spells, as v5's state casts do. */

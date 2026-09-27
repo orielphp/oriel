@@ -222,10 +222,10 @@ final class MorphToSelect extends Component
             ->options(fn (Get $get): array|Closure => ($byAlias[$chosen($get($typeColumn))] ?? null)?->resolvedOptions() ?? [])
             ->required(fn (Get $get): bool => $this->evaluate($this->required) === true && ($byAlias[$chosen($get($typeColumn))] ?? null) !== null)
             ->searchable(fn (): bool => $this->evaluate($this->searchable) === true)
-            // Disabled rather than hidden (v5 hides it and adds dehydratedWhenHidden()): a hidden
-            // field is absent from the submitted body, so an edit could clear the type while
-            // leaving a stale foreign key.
-            ->disabled(fn (Get $get): bool => ($byAlias[$chosen($get($typeColumn))] ?? null) === null);
+            // Disabled rather than hidden (v5 hides it and adds dehydratedWhenHidden()), and still
+            // written: clearing the type must clear the key, and with no options only null passes.
+            ->disabled(fn (Get $get): bool => ($byAlias[$chosen($get($typeColumn))] ?? null) === null)
+            ->dehydrated();
 
         return [$typeSelect, $keySelect];
     }

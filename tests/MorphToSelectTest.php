@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Schema\Components\Fields\MorphToSelect;
 use Oriel\Oriel\Schema\Components\Fields\MorphToSelect\Type;
 use Oriel\Oriel\Schema\Components\Form;
@@ -103,6 +106,20 @@ it('enables the key selector and fills it once a type is chosen', function () {
     expect($key['props'])->not->toHaveKey('disabled')
         ->and($key['props']['options'])->toBe([['value' => 7, 'label' => 'Ship it']])
         ->and($key['props']['label'])->toBe('Task');
+});
+
+// The key is disabled with no type, yet still written, so clearing the type clears the key; with
+// no options only null passes, so a forged key cannot ride the cleared type.
+it('writes the cleared key when the type is cleared, and refuses a forged one', function () {
+    $validate = function (array $body): array {
+        $form = Form::make('/tasks')->schema([morphField()]);
+        $request = Request::create('/tasks', 'POST', $body);
+
+        return Validator::make($body, $form->getValidationRules($request))->validate();
+    };
+
+    expect($validate(['assignable_type' => null, 'assignable_id' => null]))->toBe(['assignable_type' => null, 'assignable_id' => null])
+        ->and(fn () => $validate(['assignable_type' => null, 'assignable_id' => 7]))->toThrow(ValidationException::class);
 });
 
 it('refuses a picker with no candidates', function () {

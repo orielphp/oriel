@@ -62,6 +62,7 @@ Build the form in `schema()` exactly as the page or the resource builds it; the 
 - `validationAttribute()` names the field in Laravel's messages. It defaults to the label with its first character lowercased, as Filament does, so "The company name field is required." reads as a sentence.
 - `validationMessages()` takes custom messages keyed by RULE name (`['required' => 'Say who to bill.']`) and replaces the whole map.
 - `dehydrated(false)` takes the field out of the submission altogether. See the exclusion below.
+- `disabled()` does the same unless `dehydrated()` is also called, as in Filament, where `disabled()` stops the save.
 
 ### The order the rules are assembled in
 
@@ -102,7 +103,7 @@ Form::make('/account')->schema([
 
 ### What is excluded rather than validated
 
-Three things derive an `exclude` rule instead of rules of their own: a field a condition has hidden, every field beneath a hidden container, and a field marked `dehydrated(false)`. An excluded key is dropped from `validated()` and every other rule on it is skipped, so a derived `required` can never land on a field with nothing on screen to draw it, which is how the contract in [Errors in hidden tabs](#errors-in-hidden-tabs) survives `required()` becoming a rule.
+Four things derive an `exclude` rule instead of rules of their own: a field a condition has hidden, every field beneath a hidden container, a field marked `dehydrated(false)`, and a `disabled()` field that does not call `dehydrated()`. An excluded key is dropped from `validated()` and every other rule on it is skipped, so a derived `required` can never land on a field with nothing on screen to draw it, which is how the contract in [Errors in hidden tabs](#errors-in-hidden-tabs) survives `required()` becoming a rule.
 
 The verdict is the SERVER'S. Visibility is evaluated from the values that were POSTED (exactly the data the validator validates, so a request that overrides `validationData()` is read the same way), through the same machinery a reactive round trip uses, never from any claim the browser makes about what the reader could see. A sibling rule still reads an excluded field's posted value, which is what makes `confirmed` work against the `password_confirmation` above.
 
@@ -325,6 +326,7 @@ Both are worth finding. Without the notice the first shows up as a save button t
 
 Three deliberate departures, one capability Filament has no counterpart for, and one place the two agree that is worth stating because it looks like a departure.
 
+- A disabled field is EXCLUDED rather than validated, where Filament validates it and then does not save it. Its posted value is the browser's, never the record's, so a rule on it would judge a value that is thrown away.
 - `dehydrated(false)` EXCLUDES the key rather than validating it and then dropping the value. Filament keeps validating a non-dehydrated field unless `validatedWhenNotDehydrated(false)` is called as well, and Laravel has no rule for "validate, then drop", so there is one lever here where Filament has two. `dehydrateStateUsing()` is not ported: there is no dehydration step to hook, the form posting its values verbatim, so a value transform belongs to the code that owns the write.
 - Item keys are INDEXES, not UUIDs. Filament registers one child schema per item keyed by a uuid, so its keys read `line_items.<uuid>.description`; Oriel's read `line_items.1.description`, which is what the wire already carries and what the renderer already routes errors by.
 - The form level notice above has NO Filament counterpart. Every error v5 draws is drawn inside a field wrapper (`packages/forms/src/Components/Field.php`, verified at v5.7.8), and v5 renders no form level error surface at all: `$errors->all()` and `$errors->any()` appear nowhere in its packages. So a v5 form refused on a key it does not render is refused silently too. This is one of the few places Oriel goes past parity rather than toward it, and it is here because the contract at the top of this page is one Oriel chose to keep.

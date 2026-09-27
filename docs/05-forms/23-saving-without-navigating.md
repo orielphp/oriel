@@ -165,7 +165,7 @@ The body is bounded to the fields the form declares, read from your schema and n
 
 A key naming **no field at all** refuses the whole write. No honest client sends one, because the client builds its body from the same schema, so such a key is stale or forged and half-succeeding silently would be worse than failing.
 
-A key naming a **declared but disabled** field is dropped. An honest client does send one, because a disabled field's value is part of the form's state, so refusing would break the ordinary case. The value simply never reaches your record.
+A key naming a **declared but disabled** field is dropped. An honest client does send one, because a disabled field's value is part of the form's state, so refusing would break the ordinary case. The value simply never reaches your record. A disabled field that calls `dehydrated()` is written like any other.
 
 Rules are not checked here. Validation is your `FormRequest`'s job, as it is for every Oriel form.
 
