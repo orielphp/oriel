@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Illuminate\Validation\Rules\In;
 use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
+use Oriel\Oriel\Schema\Enums\GridDirection;
+use Oriel\Oriel\Schema\Enums\Size;
 
 /**
  * The segmented choice field.
@@ -165,4 +167,29 @@ it('derives the option whitelist per item under multiple and whole otherwise', f
 it('drops the derived whitelist on boolean(), the way Radio does', function () {
     expect(collect(ToggleButtons::make('active')->boolean()->getValidationRules())->filter(fn ($r) => $r instanceof In))
         ->toHaveCount(0);
+});
+
+// v5.9.0's layout members. Each travels only off its default: Column flow, natural width, `md`.
+it('carries gridDirection as row only, fullWidth when on, and a size off md', function () {
+    $props = ToggleButtons::make('priority')->options(toggleOptions())->columns(2)
+        ->gridDirection('row')->fullWidth()->size(Size::Large)->toNode()['props'];
+
+    expect($props['gridDirection'])->toBe('row')
+        ->and($props['fullWidth'])->toBeTrue()
+        ->and($props['size'])->toBe('lg');
+
+    $defaults = ToggleButtons::make('priority')->options(toggleOptions())->columns(2)
+        ->gridDirection(GridDirection::Column)->fullWidth(false)->size('md')->toNode()['props'];
+
+    expect($defaults)->not->toHaveKeys(['gridDirection', 'fullWidth', 'size'])
+        ->and(ToggleButtons::make('p')->options(toggleOptions())->gridDirection(fn (): GridDirection => GridDirection::Row)->toNode()['props']['gridDirection'])->toBe('row')
+        ->and(ToggleButtons::make('p')->options(toggleOptions())->fullWidth(fn (): bool => true)->toNode()['props']['fullWidth'])->toBeTrue()
+        ->and(ToggleButtons::make('p')->options(toggleOptions())->size('xl')->toNode()['props']['size'])->toBe('xl');
+});
+
+it('refuses a grid direction or a size outside v5\'s vocabularies', function () {
+    expect(fn () => ToggleButtons::make('p')->gridDirection('diagonal'))
+        ->toThrow(InvalidArgumentException::class, 'A grid direction is "row" or "column", not "diagonal".')
+        ->and(fn () => ToggleButtons::make('p')->size('huge'))
+        ->toThrow(InvalidArgumentException::class, 'A toggle button size is one of xs, sm, md, lg, xl, not "huge".');
 });

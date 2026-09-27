@@ -7,6 +7,8 @@ namespace Oriel\Oriel\Schema\Components\Fields;
 use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
+use Oriel\Oriel\Schema\Enums\GridDirection;
+use Oriel\Oriel\Schema\Enums\Size;
 
 /**
  * A segmented single or multi-choice control. Per-option colours and icons are parallel maps keyed
@@ -14,9 +16,9 @@ use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
  * radio-group and checkbox primitives, `role="radiogroup"` single or `role="group"` multiple as in
  * v5, rather than toggle-group's `aria-pressed` buttons.
  *
- * Refused: `disableOptionWhen()` (implemented on no Oriel field), `gridDirection()`,
- * `fixIndistinctState()` and `disableOptionsWhenSelectedInSiblingRepeaterItems()` (both need
- * `distinct()`), the custom shade form of `colors()`, and v5's enum-interface fallbacks.
+ * Refused: `disableOptionWhen()` (implemented on no Oriel field), `fixIndistinctState()` and
+ * `disableOptionsWhenSelectedInSiblingRepeaterItems()` (both need `distinct()`), the custom shade
+ * form of `colors()`, and v5's enum-interface fallbacks.
  */
 final class ToggleButtons extends Field
 {
@@ -73,6 +75,34 @@ final class ToggleButtons extends Field
     public function columns(int|Closure $columns): static
     {
         return $this->propUnlessResolved('columns', $columns, 1);
+    }
+
+    /** v5's default is Column, down each column then across; neither inline() nor grouped() reads it. */
+    public function gridDirection(GridDirection|string|Closure|null $direction): static
+    {
+        if (is_string($direction)) {
+            $direction = GridDirection::tryFrom($direction)
+                ?? throw new InvalidArgumentException(sprintf('A grid direction is "row" or "column", not "%s".', $direction));
+        }
+
+        return $this->prop('gridDirection', $direction);
+    }
+
+    /** Each button fills its column, the inline row or the joined bar. */
+    public function fullWidth(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('fullWidth', $condition, false);
+    }
+
+    /** v5's five button sizes; `md` is the default and is omitted. */
+    public function size(Size|string $size): static
+    {
+        if (is_string($size)) {
+            $size = Size::tryFrom($size)
+                ?? throw new InvalidArgumentException(sprintf('A toggle button size is one of %s, not "%s".', implode(', ', array_column(Size::cases(), 'value')), $size));
+        }
+
+        return $this->propUnless('size', $size->value, Size::Medium->value);
     }
 
     /**
@@ -135,6 +165,15 @@ final class ToggleButtons extends Field
     protected function resolveProps(): array
     {
         $props = $this->withNormalizedOptions(parent::resolveProps());
+
+        // Column is the default, so only Row travels, as on CheckboxList.
+        $direction = $props['gridDirection'] ?? null;
+        $direction = is_string($direction) ? GridDirection::tryFrom($direction) : $direction;
+        unset($props['gridDirection']);
+
+        if ($direction === GridDirection::Row) {
+            $props['gridDirection'] = GridDirection::Row->value;
+        }
 
         // multiple() over boolean() would offer "both yes and no"; v5 draws it regardless.
         if (($props['multiple'] ?? false) === true && $this->hasBooleanOptions($props)) {
