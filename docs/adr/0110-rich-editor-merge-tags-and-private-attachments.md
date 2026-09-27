@@ -120,6 +120,14 @@ Each fix was mutation-checked against committed work, one mutant at a time, rest
 - **A causal claim of mine was wrong, and a surviving mutant showed it.** A renderer commit said the merge tag needed v5's `priority: 101` for Backspace to reach it before the core keymap. With the priority removed, the Backspace test passed on every run, served build included: the core keymap only acts at the start of a textblock. What had failed was the test's caret placement. The priority was removed and the commit that followed says so.
 - **A flaky test, chased.** The Backspace test failed two file runs in four: a click followed by End races ProseMirror's read of the selection, and Chrome cannot put a caret after a trailing non-editable tag. The tests now place the caret with Tiptap's own `focus("end")`; eight consecutive runs passed.
 
+## Verification
+
+- Core: 4,270 tests (4,214 at session start), PHPStan level 9 clean, Pint clean. Renderer: 1,970 passing and 1 skipped (1,958), typecheck, lint and all three build guards. Playground: 591 (587), Pint, Prettier, PHPStan, vue-tsc and ESLint clean.
+- Browser suite, whole, both modes: 864 passing and 6 skipped of 870 (854 of 860 before the first UI change), and the axe verifier found its 7 documented exceptions all still matching over 405 scans in each mode.
+- Mutation, against committed work, restored from backups and verified by hash: the core mutants (a text value inserted as markup, the purpose check removed, an undeclared tag left in place, the no-`html()` guard removed, a file stored under the reader's name, the claim's extension restored) and the renderer mutants (a label written into the span, a drop of an undeclared id, `aria-autocomplete` never set) all went red. The last was a browser-layer mutant, proven in the served build by its literal counting 1, then 0, then 1 in the renderer's dist and in the playground's bundle alike. The priority mutant survived, as recorded above.
+- Rule 6, live on the running site: the attachment upload is a CSRF-bearing write, so it was clicked through a real browser. The request carried `X-XSRF-TOKEN` and answered 200, the image loaded through Laravel's signed local route, and the same request without the session's token answered 419. Nothing was saved; the uploaded file was deleted and the directory and the project's `updated_at` re-read unchanged.
+- Visual, light and dark at 1280 and at 390: the panel docked above the surface, the list below the trigger, and the chip.
+
 ## Filed, with sizes
 
 - Text colours and resizable images (S/M each), alt-text editing (S), and v5.9.0's sticky toolbar and panels (S).
