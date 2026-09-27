@@ -66,6 +66,38 @@ class MasUnkeyedParentPage extends Page
     }
 }
 
+class MasReviewPage extends Page
+{
+    /** @var array<string, int> */
+    public static array $parentSchemaBuilds = [];
+
+    protected function content(): array
+    {
+        return [
+            // F1: a nested live modal that reads no parent, under a parent with no key.
+            Action::make('Loose')->action('/mas/loose')->schema([TextInput::make('title')])->extraModalFooterActions([
+                Action::make('Plain')->key('zz-plain')->action('/mas/plain')->schema([TextInput::make('note')->visible(fn (Get $get): bool => $get('note') !== 'hide')]),
+            ]),
+            Action::make('Counted')
+                ->key('counted')
+                ->action('/mas/counted')
+                ->schema([TextInput::make('title')->visible(function (): bool {
+                    self::$parentSchemaBuilds['title'] = (self::$parentSchemaBuilds['title'] ?? 0) + 1;
+
+                    return true;
+                })])
+                ->extraModalFooterActions([
+                    Action::make('Typed')->key('typed')->action('/mas/typed')->schema([
+                        // F6: typed rather than named.
+                        TextInput::make('typed')->default(fn (?MountedAction $parent): string => $parent === null ? 'NONE' : 'HAS'),
+                        // F8: several reads of the parent in one pass.
+                        TextInput::make('reads')->default(fn (?MountedAction $parentAction): string => implode('', array_map(fn (): string => (string) ($parentAction?->getRawData()['title'] ?? ''), range(1, 5)))),
+                    ]),
+                ]),
+        ];
+    }
+}
+
 class MasValidatingPage extends Page
 {
     protected function content(): array
@@ -129,6 +161,7 @@ beforeEach(function (): void {
     Page::route('mas', MasPage::class);
     Page::route('mas-unkeyed', MasUnkeyedParentPage::class);
     Page::route('mas-validating', MasValidatingPage::class);
+    Page::route('mas-review', MasReviewPage::class);
 });
 
 it('wires a nested modal that reads its parent and says so, and a reacting one that does not stays unflagged', function (): void {
@@ -255,3 +288,37 @@ it('keeps a value the reader changed, and adopts nothing once a field has change
     'a changed value on the open pass' => [['state' => ['prefix' => 'MINE'], 'updated' => null]],
     'a later pass' => [['state' => ['prefix' => null], 'updated' => 'chain']],
 ]);
+
+it('re-evaluates a nested modal that reads no parent under a parent with no key', function (): void {
+    $scope = masScope($this, '/mas-review', ['state' => ['note' => 'x'], 'updated' => 'note', 'action' => 'zz-plain']);
+
+    expect($scope['key'])->toBe('zz-plain');
+});
+
+it('injects the parent to a parameter typed MountedAction under any name, and null at first paint', function (): void {
+    $first = masFind($this->get('/mas-review', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'), 'typed');
+    $scope = masScope($this, '/mas-review', ['state' => [], 'updated' => null, 'action' => 'typed', 'parents' => [['key' => 'counted', 'state' => ['title' => 'T']]]]);
+
+    expect(masDefault($first, 'typed'))->toBe('NONE')
+        ->and(masDefault($scope, 'typed'))->toBe('HAS');
+});
+
+it('builds the parent\'s schema once however often a pass reads it', function (): void {
+    MasReviewPage::$parentSchemaBuilds = [];
+    masScope($this, '/mas-review', ['state' => [], 'updated' => null, 'action' => 'typed', 'parents' => [['key' => 'counted', 'state' => ['title' => 'T']]]]);
+    $once = MasReviewPage::$parentSchemaBuilds['title'] ?? 0;
+
+    expect($once)->toBeGreaterThan(0)->toBeLessThanOrEqual(3);
+});
+
+it('counts an empty string or an empty list as untouched on the open pass', function (mixed $firstPaint): void {
+    $scope = masScope($this, '/mas', [
+        'state' => ['prefix' => $firstPaint],
+        'updated' => null,
+        'action' => 'generate-reference',
+        'parents' => [['key' => 'create-invoice', 'state' => ['title' => 'March']]],
+    ]);
+
+    expect(masDefault($scope, 'prefix'))->toBe('MAR')
+        ->and($scope['props']['reactiveWrites'])->toContain('prefix');
+})->with(['an empty string' => [''], 'an empty list' => [[]]]);

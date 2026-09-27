@@ -501,6 +501,11 @@ abstract class Page
      */
     private function mountedChain(Action $action, array $ancestors, array $payload): ?array
     {
+        // A modal reading no parent needs no chain, and its parents need no key.
+        if (! $action->modalReadsParent()) {
+            return [];
+        }
+
         try {
             $posted = MountedAction::entries($payload[self::REACTIVE_PARENTS_KEY] ?? []);
         } catch (ValidationException) {

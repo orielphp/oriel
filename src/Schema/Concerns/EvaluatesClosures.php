@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use Oriel\Oriel\Actions\MountedAction;
 use ReflectionFunction;
 use ReflectionNamedType;
 
@@ -56,6 +57,13 @@ trait EvaluatesClosures
                 }
 
                 if ($matched) {
+                    continue;
+                }
+
+                // Typed rather than named: the nearest parent, null at a root action or a first paint.
+                if ($className === MountedAction::class && array_key_exists('parentAction', $named)) {
+                    $arguments[] = $named['parentAction'];
+
                     continue;
                 }
 

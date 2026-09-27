@@ -874,7 +874,8 @@ final class Form extends Component
             $parentless = $field->evaluate($default, ['parentAction' => null, 'mountedActions' => []]);
             $drawn = $field->evaluate($default);
 
-            if (($posted === null || $posted === $parentless) && $drawn !== $posted) {
+            // A blank field is untouched whatever blank arrived as: null, '' or an empty list.
+            if ((blank($posted) || $posted === $parentless) && $drawn !== $posted) {
                 $state->set($name, $drawn);
             }
         }
