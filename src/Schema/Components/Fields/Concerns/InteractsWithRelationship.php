@@ -398,7 +398,7 @@ trait InteractsWithRelationship
             return $pairs;
         }
 
-        foreach ($query->pluck($query->qualifyColumn($title), $query->qualifyColumn($key)) as $value => $label) {
+        foreach ($query->pluck($query->qualifyColumn($title), $key) as $value => $label) {
             $pairs[] = ['value' => $value, 'label' => is_scalar($label) ? (string) $label : ''];
         }
 
