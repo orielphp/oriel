@@ -121,7 +121,7 @@ final class Upload
             throw new InvalidArgumentException('The uploaded file for ['.$field.'] is no longer in the temporary store.');
         }
 
-        $target = trim(trim($directory, '/').'/'.self::storageName($payload['n']), '/');
+        $target = trim(trim($directory, '/').'/'.self::storageName($payload['p']), '/');
 
         // Same disk is the common case, and a rename beats a read and write, as in v5's
         // moveFiles().
@@ -207,13 +207,13 @@ final class Upload
     }
 
     /**
-     * A stored file keeps its extension and loses its name. The original name travels in the
-     * descriptor for display; reaching the filesystem would give a path separator or a double
-     * extension a second chance.
+     * A new random name with the temporary copy's extension, which `store()` derived from the
+     * file's content. The reader's own name travels in the descriptor for display only: its
+     * extension is theirs to choose, and a sniffed PNG stored as `.html` is a page on a public disk.
      */
-    private static function storageName(string $originalName): string
+    private static function storageName(string $temporaryPath): string
     {
-        $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+        $extension = strtolower(pathinfo($temporaryPath, PATHINFO_EXTENSION));
 
         return Str::random(40).($extension === '' ? '' : '.'.$extension);
     }
