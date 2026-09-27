@@ -80,9 +80,15 @@ describe('the item header pair', function (): void {
             ->toThrow(InvalidArgumentException::class, 'reorderable() and cloneable()');
     });
 
-    it('refuses a control a CLOSURE turns on, which is why the guard runs at resolve time', function (): void {
-        expect(fn (): array => chromeRepeater()->itemHeaders(false)->reorderable(fn (): bool => true)->toNode())
-            ->toThrow(InvalidArgumentException::class, 'unreachable');
+    // A closure is often a permission check, so refusing on its result would throw only for the
+    // readers it enables. It is followed instead: the control it turns on is not drawn.
+    it('hides a control a CLOSURE turns on, where a plain one is refused', function (): void {
+        $props = chromeRepeater()->itemHeaders(false)->reorderable(fn (): bool => true)->cloneable(fn (): bool => true)->toNode()['props'];
+
+        expect($props['reorderable'])->toBeFalse()
+            ->and($props)->not->toHaveKey('cloneable');
+
+        expect(fn (): array => chromeRepeater()->itemHeaders(fn (): bool => false)->reorderable()->toNode())->not->toThrow(InvalidArgumentException::class);
     });
 
     it('allows a header-less item whose controls are all off, including one a closure turned off', function (): void {

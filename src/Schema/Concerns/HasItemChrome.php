@@ -74,53 +74,57 @@ trait HasItemChrome
         return $this;
     }
 
-    protected function isAddable(): bool
+    /** @param  array<string, mixed>  $named */
+    protected function isAddable(array $named = []): bool
     {
-        return (bool) $this->evaluate($this->addable);
+        return (bool) $this->evaluate($this->addable, $named);
     }
 
-    protected function isDeletable(): bool
+    /** @param  array<string, mixed>  $named */
+    protected function isDeletable(array $named = []): bool
     {
-        return (bool) $this->evaluate($this->deletable);
+        return (bool) $this->evaluate($this->deletable, $named);
     }
 
     /**
-     * The reorder controls an author asked for, by the name they asked with. A reorder that is off
-     * (plainly or through its closure) asks for nothing, so its buttons follow it.
+     * The reorder controls an author asked for with a plain `true`, by the name they asked with.
+     * A closure is not a request the guards can refuse: it is followed instead.
      *
      * @return list<string>
      */
     protected function requestedReorder(): array
     {
-        $master = $this->reorderable === null ? null : (bool) $this->evaluate($this->reorderable);
-
-        if ($master === false) {
+        if ($this->reorderable === false) {
             return [];
         }
 
         return array_keys(array_filter([
-            'reorderable()' => $master === true,
-            'reorderableWithButtons()' => (bool) $this->evaluate($this->reorderableWithButtons),
+            'reorderable()' => $this->reorderable === true,
+            'reorderableWithButtons()' => $this->reorderableWithButtons === true,
         ]));
     }
 
     /**
-     * Folds the flags into resolved props. `$reorderByDefault` is false where an undeclared
-     * reorder could be neither drawn nor kept; a declared one there is refused by the caller.
+     * Folds the flags into resolved props. `$reorderPossible` is false where a reorder could be
+     * neither drawn nor kept; a plainly declared one there is refused by the caller's guards.
      * Only plain values are refused as contradictions: a closure is often a permission check, so
-     * the controls follow it instead.
+     * the controls follow it instead, and a header-less item folds away what only a header draws.
      *
      * @param  array<string, mixed>  $props
-     * @param  array<string, bool>  $addLevers  each add-control lever, by name, and whether it was declared
+     * @param  array<string, bool>  $addLevers  each add-control lever, by name, and whether it was plainly declared
      * @return array<string, mixed>
      */
-    protected function resolveItemControls(array $props, bool $reorderByDefault, array $addLevers): array
+    protected function resolveItemControls(array $props, bool $reorderPossible, array $addLevers): array
     {
-        if ($this->reorderable === false && $this->reorderableWithButtons !== false) {
+        if ($this->reorderable === false && $this->reorderableWithButtons === true) {
             throw new InvalidArgumentException('reorderableWithButtons() beside reorderable(false) has no reorder to draw its buttons for. Drop one of the two.');
         }
 
-        $reorder = $this->reorderable === null ? $reorderByDefault : (bool) $this->evaluate($this->reorderable);
+        if (($props['itemHeaders'] ?? true) === false) {
+            unset($props['cloneable'], $props['collapsible'], $props['collapsed']);
+        }
+
+        $reorder = $reorderPossible && ($this->reorderable === null || (bool) $this->evaluate($this->reorderable));
         $buttons = $reorder && (bool) $this->evaluate($this->reorderableWithButtons);
         $drag = $reorder && (bool) $this->evaluate($this->reorderableWithDragAndDrop);
 
@@ -244,16 +248,15 @@ trait HasItemChrome
     }
 
     /**
-     * Refuses a header-less item that still declares a control only the header can draw. Checked
-     * against resolved props from resolveProps(), since any of these may be a closure and the
-     * calls may arrive in either order.
+     * Refuses a header-less item that plainly declares a control only the header can draw. A
+     * closure on either side is followed instead (resolveItemControls() folds the control away),
+     * and the calls may arrive in either order.
      *
-     * @param  array<string, mixed>  $props
-     * @param  array<string, bool>  $headerOnly  a field's own header-only controls, by name
+     * @param  array<string, bool>  $headerOnly  a field's own header-only controls, by name, plainly declared
      */
-    protected function guardItemHeaders(array $props, array $headerOnly = []): void
+    protected function guardItemHeaders(array $headerOnly = []): void
     {
-        if (($props['itemHeaders'] ?? true) !== false) {
+        if ($this->propValue('itemHeaders') !== false) {
             return;
         }
 
@@ -261,8 +264,8 @@ trait HasItemChrome
             ...$this->requestedReorder(),
             ...array_keys(array_filter(
                 [
-                    'collapsible()' => ($props['collapsible'] ?? false) === true,
-                    'cloneable()' => ($props['cloneable'] ?? false) === true,
+                    'collapsible()' => $this->propValue('collapsible') === true,
+                    'cloneable()' => $this->propValue('cloneable') === true,
                     ...$headerOnly,
                 ],
                 static fn (bool $isOn): bool => $isOn,

@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use LogicException;
+use Oriel\Oriel\Schema\Components\Fields\Field;
 
 /**
  * A Repeater whose items are rows of a relation. v5 saves them inside its Livewire lifecycle;
@@ -107,6 +108,7 @@ trait CanSaveToRelationship
 
         $rows = [];
         $claimed = [];
+        $declared = $this->declaredItemFields();
 
         foreach ($submitted as $index => $row) {
             if (! is_array($row)) {
@@ -129,7 +131,9 @@ trait CanSaveToRelationship
                 $claimed[] = (string) $key;
             }
 
-            $rows[] = $row;
+            // Only the declared fields and the key travel on, so a row cannot write a column the
+            // form does not draw, the relation's own foreign key among them.
+            $rows[] = array_intersect_key($row, $declared);
         }
 
         if (count(array_unique($claimed)) !== count($claimed)) {
@@ -145,14 +149,14 @@ trait CanSaveToRelationship
         }
 
         // The flags hide controls, and here they also hold at the server, where v5's save creates
-        // and deletes whatever the state says.
-        if (count($claimed) !== count($rows) && ! $this->isAddable()) {
+        // and deletes whatever the state says. Evaluated against the parent, as the page was.
+        if (count($claimed) !== count($rows) && ! $this->isAddable(['record' => $parent])) {
             throw ValidationException::withMessages([
                 $field => [__('oriel::forms.relationship_not_addable')],
             ]);
         }
 
-        if (! $this->isDeletable() && $this->someMemberIsUnclaimed($relation, $claimed)) {
+        if (! $this->isDeletable(['record' => $parent]) && $this->someMemberIsUnclaimed($relation, $claimed)) {
             throw ValidationException::withMessages([
                 $field => [__('oriel::forms.relationship_not_deletable')],
             ]);
@@ -173,8 +177,20 @@ trait CanSaveToRelationship
         $relation = $this->resolveRelation($parent);
         $keyName = $relation->getRelated()->getKeyName();
         $orderColumn = $this->getOrderColumn();
+        $deletable = $this->isDeletable(['record' => $parent]);
 
-        DB::connection($relation->getRelated()->getConnectionName())->transaction(function () use ($relation, $rows, $keyName, $orderColumn): void {
+        if (! $this->isAddable(['record' => $parent])) {
+            foreach ($rows as $row) {
+                if (($row[self::RECORD_KEY] ?? null) === null) {
+                    throw new InvalidArgumentException(sprintf(
+                        'saveRelationship() was handed a new row for Repeater::make(\'%s\'), which is addable(false). Pass the rows validateRelationship() returned.',
+                        $this->fieldName() ?? '',
+                    ));
+                }
+            }
+        }
+
+        DB::connection($relation->getRelated()->getConnectionName())->transaction(function () use ($relation, $rows, $keyName, $orderColumn, $deletable): void {
             /** @var array<string, Model> $existing */
             $existing = [];
 
@@ -198,8 +214,9 @@ trait CanSaveToRelationship
                 }
             }
 
+            // Under deletable(false) a record created since validation is kept, not deleted.
             foreach ($existing as $key => $record) {
-                if (isset($claimed[$key])) {
+                if (isset($claimed[$key]) || ! $deletable) {
                     continue;
                 }
 
@@ -292,9 +309,38 @@ trait CanSaveToRelationship
     {
         $unique = array_values(array_unique($claimed));
 
-        // Cloned: getQuery() returns the relation's own builder, so constraining it would narrow
-        // every later read.
-        return (clone $relation->getQuery())->whereKey($unique)->count() === count($unique);
+        // Compared as the save compares them, by the key's exact string: whereKey() casts an
+        // integer key, so `+5` or `05` would pass as a member here and then miss it in the save,
+        // deleting the record and creating a new one. Cloned: getQuery() returns the relation's
+        // own builder, so constraining it would narrow every later read.
+        $members = array_map(
+            static fn (mixed $key): string => is_scalar($key) ? (string) $key : '',
+            (clone $relation->getQuery())->whereKey($unique)->pluck($relation->getRelated()->getQualifiedKeyName())->all(),
+        );
+
+        return array_diff($unique, $members) === [];
+    }
+
+    /**
+     * The item fields a submitted row may carry, plus the record key.
+     *
+     * @return array<string, true>
+     */
+    private function declaredItemFields(): array
+    {
+        $fields = [self::RECORD_KEY => true];
+
+        foreach ($this->itemTemplateComponents() as $component) {
+            foreach ($component->subtreeComponents() as $descendant) {
+                $name = $descendant instanceof Field ? $descendant->propValue('name') : null;
+
+                if (is_string($name) && $name !== '') {
+                    $fields[$name] = true;
+                }
+            }
+        }
+
+        return $fields;
     }
 
     /**

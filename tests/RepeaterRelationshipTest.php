@@ -551,3 +551,104 @@ it('lets deletable(false) and addable(false) through a reorder and an edit of ev
 
     expect($rows)->toHaveCount(3);
 });
+
+// ---------------------------------------------------------------------------
+// The adversarial review's findings at the boundary
+// ---------------------------------------------------------------------------
+
+it('refuses a key that names a member only after a cast, so validation and save agree on identity', function (): void {
+    [$ours, , $a, $b, $c] = rrSeed();
+
+    foreach (['0'.$a->id, $a->id.'.0', ' '.$a->id, $a->id.' ', '+'.$a->id, $a->id.'e0', $a->id.'abc'] as $forged) {
+        $request = rrRequest([
+            [Repeater::RECORD_KEY => $forged, 'title' => 'Alpha'],
+            [Repeater::RECORD_KEY => $b->id, 'title' => 'Beta'],
+            [Repeater::RECORD_KEY => $c->id, 'title' => 'Gamma'],
+        ]);
+
+        expect(fn () => rrRepeater()->validateRelationship($request, $ours))
+            ->toThrow(ValidationException::class, 'does not hold');
+    }
+
+    // The record was never deleted and recreated: its key is the one it was seeded with.
+    expect($ours->tasks()->orderBy('position')->pluck('id')->all())->toBe([$a->id, $b->id, $c->id]);
+
+    // Positive control: the integer and its canonical string both pass.
+    foreach ([$a->id, (string) $a->id] as $canonical) {
+        expect(rrRepeater()->validateRelationship(rrRequest([
+            [Repeater::RECORD_KEY => $canonical, 'title' => 'Alpha'],
+            [Repeater::RECORD_KEY => $b->id, 'title' => 'Beta'],
+            [Repeater::RECORD_KEY => $c->id, 'title' => 'Gamma'],
+        ]), $ours))->toHaveCount(3);
+    }
+});
+
+it('evaluates the flags against the parent record at the boundary, as the page did', function (): void {
+    [$ours] = rrSeed();
+    $ours->update(['name' => 'locked']);
+
+    $lockedOnly = fn (?Model $record): bool => $record?->getAttribute('name') !== 'locked';
+    $typed = fn (RrProject $record): bool => $record->name !== 'locked';
+
+    foreach ([$lockedOnly, $typed] as $flag) {
+        expect(fn () => rrRepeater()->addable($flag)->validateRelationship(rrRequest([['title' => 'Smuggled']]), $ours))
+            ->toThrow(ValidationException::class, 'cannot be added');
+    }
+
+    expect($ours->tasks()->count())->toBe(3);
+});
+
+it('keeps only the declared fields and the record key in each row it returns', function (): void {
+    [$ours, $theirs, $a, $b, $c] = rrSeed();
+
+    $repeater = rrRepeater();
+    $rows = $repeater->validateRelationship(rrRequest([
+        [Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha', 'project_id' => $theirs->id, 'position' => 999],
+        [Repeater::RECORD_KEY => $b->id, 'title' => 'Beta'],
+        [Repeater::RECORD_KEY => $c->id, 'title' => 'Gamma'],
+    ]), $ours);
+
+    expect(array_keys($rows[0]))->toBe([Repeater::RECORD_KEY, 'title']);
+
+    $repeater->saveRelationship($ours, $rows);
+
+    // Alpha stayed with its own parent, where the raw row would have moved it to another.
+    expect($a->fresh()->project_id)->toBe($ours->id)
+        ->and($theirs->tasks()->count())->toBe(1);
+});
+
+it('holds deletable(false) in the save too, so a record created after validation survives', function (): void {
+    [$ours, , $a, $b, $c] = rrSeed();
+
+    $repeater = rrRepeater()->deletable(false);
+    $rows = $repeater->validateRelationship(rrRequest([
+        [Repeater::RECORD_KEY => $a->id, 'title' => 'Alpha'],
+        [Repeater::RECORD_KEY => $b->id, 'title' => 'Beta'],
+        [Repeater::RECORD_KEY => $c->id, 'title' => 'Gamma'],
+    ]), $ours);
+
+    RrTask::create(['project_id' => $ours->id, 'title' => 'Concurrent', 'position' => 40]);
+
+    $repeater->saveRelationship($ours, $rows);
+
+    expect($ours->tasks()->pluck('title')->sort()->values()->all())->toBe(['Alpha', 'Beta', 'Concurrent', 'Gamma']);
+});
+
+it('refuses a new row handed straight to the save under addable(false), writing nothing', function (): void {
+    [$ours] = rrSeed();
+
+    expect(fn () => rrRepeater()->addable(false)->saveRelationship($ours, [['title' => 'New']]))
+        ->toThrow(InvalidArgumentException::class, 'addable(false)');
+
+    expect($ours->tasks()->count())->toBe(3);
+});
+
+it('follows a reorder closure on a relationship-backed repeater with no order column rather than refusing it', function (): void {
+    $props = Repeater::make('tasks')
+        ->schema([TextInput::make('title')])
+        ->relationship('tasks')
+        ->reorderable(fn (): bool => true)
+        ->toNode()['props'];
+
+    expect($props['reorderable'])->toBeFalse();
+});

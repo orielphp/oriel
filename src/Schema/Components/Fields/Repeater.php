@@ -414,18 +414,18 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
         $this->guardRelationshipLegality();
         $this->guardBounds($props);
         $this->guardDefaultItems($props);
-        $this->guardItemHeaders($props);
+        $this->guardItemHeaders();
 
         // v5's relationship() turns reorder off and orderColumn() back on; a header-less item has
         // nowhere to draw it.
         $props = $this->resolveItemControls(
             $props,
-            reorderByDefault: ! ($this->hasRelationship() && $this->getOrderColumn() === null)
+            reorderPossible: ! ($this->hasRelationship() && $this->getOrderColumn() === null)
                 && ($props['itemHeaders'] ?? true) !== false,
             addLevers: [
                 'addActionLabel()' => $this->hasProp('addActionLabel'),
                 'addActionAlignment()' => $this->hasProp('addActionAlignment'),
-                'cloneable()' => $this->hasProp('cloneable'),
+                'cloneable()' => $this->propValue('cloneable') === true,
             ],
         );
 
