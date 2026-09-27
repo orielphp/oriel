@@ -36,6 +36,8 @@ trait HasFilters
 
     private ?Closure $modifyFiltersApplyUsing = null;
 
+    private ?Closure $modifyFiltersResetUsing = null;
+
     private ?Closure $modifyFiltersRemoveAllUsing = null;
 
     private bool|Closure $hiddenFilterIndicators = false;
@@ -94,6 +96,14 @@ trait HasFilters
         return $this;
     }
 
+    /** Label only, as filtersApplyAction(): v5's other levers are Action variants. */
+    public function filtersResetAction(?Closure $callback): static
+    {
+        $this->modifyFiltersResetUsing = $callback;
+
+        return $this;
+    }
+
     /**
      * Renames the control only: v5's also clears the search terms, which Oriel's clear-all
      * deliberately does not.
@@ -148,7 +158,7 @@ trait HasFilters
             }
         }
 
-        foreach (['filtersApply' => $this->modifyFiltersApplyUsing, 'clearFilters' => $this->modifyFiltersRemoveAllUsing] as $key => $callback) {
+        foreach (['filtersApply' => $this->modifyFiltersApplyUsing, 'filtersReset' => $this->modifyFiltersResetUsing, 'clearFilters' => $this->modifyFiltersRemoveAllUsing] as $key => $callback) {
             if ($callback === null) {
                 continue;
             }
@@ -200,13 +210,18 @@ trait HasFilters
      */
     private function resolvedChromeLabel(Closure $callback, string $key): string
     {
-        $default = $this->chrome($key === 'filtersApply' ? 'tables.filters_apply' : 'tables.clear_filters');
-        $resolved = $callback($default);
+        [$chromeKey, $setter] = match ($key) {
+            'filtersApply' => ['tables.filters_apply', 'filtersApplyAction'],
+            'filtersReset' => ['tables.filters_reset', 'filtersResetAction'],
+            default => ['tables.clear_filters', 'filtersRemoveAllAction'],
+        };
+
+        $resolved = $callback($this->chrome($chromeKey));
 
         if (! is_string($resolved) || $resolved === '') {
             throw new InvalidArgumentException(sprintf(
                 'A %s() closure returns the replacement label as a string; it returned %s. The control can honour a label and nothing else, so there is nothing else to return.',
-                $key === 'filtersApply' ? 'filtersApplyAction' : 'filtersRemoveAllAction',
+                $setter,
                 get_debug_type($resolved),
             ));
         }

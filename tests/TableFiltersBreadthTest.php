@@ -597,7 +597,7 @@ describe('the filters chrome (ADR-0094)', function (): void {
             ->toThrow(InvalidArgumentException::class, 'returns the trigger it was given');
     });
 
-    it('replaces the two label-only words, each handed its own resolved default', function () {
+    it('replaces the three label-only words, each handed its own resolved default', function () {
         app()->instance('request', Request::create('/users'));
 
         $seen = [];
@@ -608,6 +608,11 @@ describe('the filters chrome (ADR-0094)', function (): void {
 
                 return 'Save filters to table';
             })
+            ->filtersResetAction(function (string $default) use (&$seen): string {
+                $seen['reset'] = $default;
+
+                return 'Clear the form';
+            })
             ->filtersRemoveAllAction(function (string $default) use (&$seen): string {
                 $seen['removeAll'] = $default;
 
@@ -615,9 +620,18 @@ describe('the filters chrome (ADR-0094)', function (): void {
             })
             ->toNode()['props'];
 
-        expect($seen)->toBe(['apply' => 'Apply', 'removeAll' => 'Clear filters'])
+        expect($seen)->toBe(['apply' => 'Apply', 'reset' => 'Reset filters', 'removeAll' => 'Clear filters'])
             ->and($props['translations']['filtersApply'])->toBe('Save filters to table')
+            ->and($props['translations']['filtersReset'])->toBe('Clear the form')
             ->and($props['translations']['clearFilters'])->toBe('Start over');
+    });
+
+    it('leaves the reset word localized until a closure replaces it', function () {
+        app()->instance('request', Request::create('/users'));
+
+        expect(filterChromeTable()->toNode()['props']['translations']['filtersReset'])->toBe('Reset filters')
+            ->and(filterChromeTable()->filtersResetAction(null)->toNode()['props']['translations']['filtersReset'])->toBe('Reset filters')
+            ->and(filterChromeTable()->filtersLayout(FiltersLayout::Modal)->filtersResetAction(fn (string $default): string => 'Clear the form')->toNode()['props']['translations']['filtersReset'])->toBe('Clear the form');
     });
 
     it('refuses a label closure that returns something that is not a word', function () {
@@ -625,6 +639,9 @@ describe('the filters chrome (ADR-0094)', function (): void {
 
         expect(fn () => filterChromeTable()->filtersApplyAction(fn (): array => ['Save'])->toNode())
             ->toThrow(InvalidArgumentException::class, 'returns the replacement label as a string');
+
+        expect(fn () => filterChromeTable()->filtersResetAction(fn (): ?string => null)->toNode())
+            ->toThrow(InvalidArgumentException::class, 'A filtersResetAction() closure returns the replacement label as a string');
 
         expect(fn () => filterChromeTable()->filtersRemoveAllAction(fn (): string => '')->toNode())
             ->toThrow(InvalidArgumentException::class, 'returns the replacement label as a string');
