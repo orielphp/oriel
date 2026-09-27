@@ -236,7 +236,8 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
         $query = $this->relatedQuery();
         $title = $this->relationshipTitleAttribute();
 
-        if ($title !== null && $query->getQuery()->orders === null && ! str_contains($title, '->')) {
+        // The scope is applied when the query runs, so its own ordering is read off a scoped copy.
+        if ($title !== null && $query->clone()->applyScopes()->getQuery()->orders === null && ! str_contains($title, '->')) {
             $query->orderBy($query->qualifyColumn($title));
         }
 
