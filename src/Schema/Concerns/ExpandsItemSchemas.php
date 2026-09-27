@@ -126,7 +126,10 @@ trait ExpandsItemSchemas
     protected function itemChrome(string $prefix, array $props): array
     {
         $chrome = [
-            ...(($props['deletable'] ?? true) !== false ? ['remove' => $this->chrome("forms.{$prefix}_remove")] : []),
+            // A header-less item draws no remove control either.
+            ...(($props['deletable'] ?? true) !== false && ($props['itemHeaders'] ?? true) !== false
+                ? ['remove' => $this->chrome("forms.{$prefix}_remove")]
+                : []),
             'add_first' => $this->chrome("forms.{$prefix}_add_first"),
             'item_position' => $this->chrome("forms.{$prefix}_item_position"),
             'removed_item' => $this->chrome("forms.{$prefix}_removed_item"),

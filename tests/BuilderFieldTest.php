@@ -695,3 +695,13 @@ describe('the item-container flags', function (): void {
             ->and(method_exists(Builder::class, 'blockIcons'))->toBeTrue();
     });
 });
+
+describe('the refusal policy after the review', function (): void {
+    it('follows a blockIcons() closure rather than refusing it', function (): void {
+        expect(contentField()->blockIcons(fn (): bool => true)->toNode()['props'])->not->toHaveKey('blockIcons')
+            ->and(Builder::make('content')->blocks([
+                Block::make('heading')->icon('type')->schema([TextInput::make('text')]),
+            ])->blockHeaders(false)->reorderable(false)->blockIcons(fn (): bool => true)->toNode()['props'])->not->toHaveKey('blockIcons')
+            ->and(contentField()->addable(false)->searchable(fn (): bool => false)->toNode()['props'])->not->toHaveKey('searchable');
+    });
+});

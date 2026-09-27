@@ -246,26 +246,38 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     }
 
     /**
-     * blockIcons() draws each block's own icon, so with none declared it would draw nothing.
+     * blockIcons() draws each block's own icon in the header. With no icon declared, or no header,
+     * a plain `true` is refused and a closure's `true` is dropped, since either would draw nothing.
      *
      * @param  array<string, mixed>  $props
+     * @return array<string, mixed>
      */
-    private function guardBlockIcons(array $props): void
+    private function resolveBlockIcons(array $props): array
     {
         if (($props['blockIcons'] ?? false) !== true) {
-            return;
+            return $props;
         }
 
         foreach ($this->blocks as $block) {
             if ($block->propValue('icon') !== null) {
-                return;
+                if (($props['itemHeaders'] ?? true) === false) {
+                    unset($props['blockIcons']);
+                }
+
+                return $props;
             }
         }
 
-        throw new InvalidArgumentException(sprintf(
-            'Builder::make(\'%s\') declares blockIcons(), but no block declares icon(), so there is no icon to draw. Give a block an icon(), or drop blockIcons().',
-            $this->fieldName() ?? '',
-        ));
+        if ($this->propValue('blockIcons') === true) {
+            throw new InvalidArgumentException(sprintf(
+                'Builder::make(\'%s\') declares blockIcons(), but no block declares icon(), so there is no icon to draw. Give a block an icon(), or drop blockIcons().',
+                $this->fieldName() ?? '',
+            ));
+        }
+
+        unset($props['blockIcons']);
+
+        return $props;
     }
 
     /**
@@ -448,21 +460,21 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
         $props = parent::resolveProps();
 
         $this->guardBounds($props);
-        $this->guardItemHeaders($props, ['blockIcons()' => ($props['blockIcons'] ?? false) === true]);
+        $this->guardItemHeaders(['blockIcons()' => $this->propValue('blockIcons') === true]);
         $this->guardSearch($props);
-        $this->guardBlockIcons($props);
+        $props = $this->resolveBlockIcons($props);
 
         $props = $this->resolveItemControls(
             $props,
-            reorderByDefault: ($props['itemHeaders'] ?? true) !== false,
+            reorderPossible: ($props['itemHeaders'] ?? true) !== false,
             addLevers: [
                 'addActionLabel()' => $this->hasProp('addActionLabel'),
                 'addActionAlignment()' => $this->hasProp('addActionAlignment'),
-                'addBetweenAction()' => $this->hasProp('addBetween'),
-                'searchable()' => $this->hasProp('searchable'),
+                'addBetweenAction()' => $this->propValue('addBetween') === true,
+                'searchable()' => $this->propValue('searchable') === true,
                 'blockPickerColumns()' => $this->blockPickerColumns !== null,
                 'blockPickerWidth()' => $this->blockPickerWidth !== null,
-                'cloneable()' => $this->hasProp('cloneable'),
+                'cloneable()' => $this->propValue('cloneable') === true,
             ],
         );
 

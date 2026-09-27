@@ -1035,3 +1035,19 @@ describe('the item-container flags', function (): void {
             ->and(method_exists(Repeater::class, 'addable'))->toBeTrue();
     });
 });
+
+describe('the refusal policy after the review', function (): void {
+    it('follows a closure on either side of a guard rather than refusing it', function (): void {
+        $headerless = itemsField()->itemHeaders(fn (): bool => false)->reorderable()->cloneable()->collapsible()->toNode()['props'];
+
+        expect($headerless['reorderable'])->toBeFalse()
+            ->and($headerless)->not->toHaveKeys(['cloneable', 'collapsible'])
+            ->and(itemsField()->itemHeaders(false)->reorderableWithButtons(fn (): bool => true)->toNode()['props']['reorderable'])->toBeFalse()
+            ->and(itemsField()->addable(false)->cloneable(fn (): bool => false)->toNode()['props'])->not->toHaveKey('cloneable')
+            ->and(itemsField()->reorderable(false)->reorderableWithButtons(fn (): bool => false)->toNode()['props']['reorderable'])->toBeFalse();
+    });
+
+    it('drops the remove word where no header draws the remove control', function (): void {
+        expect(itemsField()->itemHeaders(false)->toNode()['props']['translations'])->not->toHaveKey('remove');
+    });
+});
