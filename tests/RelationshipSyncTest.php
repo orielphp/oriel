@@ -105,6 +105,12 @@ class RsyPost extends Model
     }
 
     /** @return BelongsToMany<RsyTag, $this> */
+    public function featuredTeamATags(): BelongsToMany
+    {
+        return $this->belongsToMany(RsyTag::class, 'rsy_post_tag', 'post_id', 'tag_id')->wherePivot('note', 'featured')->where('rsy_tags.team', 'a');
+    }
+
+    /** @return BelongsToMany<RsyTag, $this> */
     public function weightedTags(): BelongsToMany
     {
         return $this->belongsToMany(RsyTag::class, 'rsy_post_tag', 'post_id', 'tag_id')->wherePivotIn('weight', [1, 2]);
@@ -999,4 +1005,8 @@ it('keys a through relation\'s options by the far record, whose middle table sha
     $node = rsyNode(Select::make('replies')->multiple()->preload()->relationship()->getOptionLabelFromRecordUsing(fn (RsyReply $record): string => "#{$record->getKey()} {$record->body}")->searchable(['body']), RsyPost::findOrFail(1));
 
     expect($node['props']['options'])->toBe([['value' => 30, 'label' => '#30 Reply']]);
+});
+
+it('keeps the bindings of the relation\'s own wheres when its pivot wheres are sliced out before them', function (): void {
+    expect(array_column(rsyNode(CheckboxList::make('featuredTeamATags')->relationship(titleAttribute: 'name'))['props']['options'], 'value'))->toBe([1, 2]);
 });
