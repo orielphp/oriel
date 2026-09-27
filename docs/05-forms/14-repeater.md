@@ -102,7 +102,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
 Repeater::make('steps')
     ->schema([TextInput::make('label')])
-    ->itemLabel(fn (array $state): ?string => $state['label'] ?: null)
+    ->itemLabel(fn (array $state): ?string => ($state['label'] ?? '') ?: null)
     ->addActionLabel('Add step')
     ->defaultItems(2)
     ->minItems(1)

@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_262 rows: 173 full, 11 partial, 9 missing, 26 rejected, 18 settled, 25 oriel-only._
+_262 rows: 173 full, 12 partial, 8 missing, 26 rejected, 18 settled, 25 oriel-only._
 
 ## How to read the numbers
 
@@ -58,11 +58,11 @@ _20 rows: 17 full, 0 partial, 0 missing, 2 rejected, 0 settled, 1 oriel-only._
 
 ## Actions and modals
 
-_27 rows: 18 full, 0 partial, 1 missing, 1 rejected, 6 settled, 1 oriel-only._
+_27 rows: 18 full, 1 partial, 0 missing, 1 rejected, 6 settled, 1 oriel-only._
 
-**Whole.** The common path is near drop in. Closures become POST endpoints and prefill is inline or a GET; slideOver, modal content as schema, extra footer actions, multi-step modals, reactive modal forms, the Effect channel, the soft delete presets, and v5's queued export and import with the column picker and the column mapper.
+**Whole.** The common path is near drop in. Closures become POST endpoints and prefill is inline or a GET; slideOver, modal content as schema, extra footer actions, nested actions reading their parent modal, multi-step modals, reactive modal forms, the Effect channel, the soft delete presets, and v5's queued export and import with the column picker and the column mapper.
 
-**Gap.** One `missing` row, nested action parent data. No `partial` rows.
+**Gap.** One `partial` row, nested action parent data: a nested action reads, validates and fills its parent modal, and what is left is validating the parent as the nested modal opens.
 
 **Refused.** Action lifecycle hooks. Six rows are `settled`: the automatic success or failure notification (`BulkProcessingReport` ships the arithmetic, and the moment of sending is the application's), ReplicateAction, trigger chrome, the modal chrome tail, `Actions::make()` (covered by `Flex`), and Import/Export (the export picker's select-all links are server closures).
 

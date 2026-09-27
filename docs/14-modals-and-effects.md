@@ -476,6 +476,67 @@ Action::make('Discard the draft')
 
 A nested modal already draws over the one beneath it, which stays visible behind it, so there is nothing to opt into for that.
 
+## Reading the modal a nested action sits in
+
+An action drawn inside another action's open modal (in its footer, its content or its form) can read what the reader has typed there, as Filament's `$parentAction` does. Give the parent a `key()`: that is how the nested action's request names it.
+
+```php
+use Oriel\Oriel\Actions\MountedAction;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Action::make('Create invoice')
+    ->key('create-invoice')
+    ->action(route('invoices.store'))
+    ->schema([
+        TextInput::make('title')->label('Title')->required(),
+        TextInput::make('reference')->label('Reference'),
+    ])
+    ->extraModalFooterActions([
+        Action::make('Generate reference')
+            ->key('generate-reference')
+            ->action(route('invoices.reference'))
+            ->schema([
+                TextInput::make('prefix')
+                    ->label('Prefix')
+                    ->default(fn (?MountedAction $parentAction): string => strtoupper(substr((string) ($parentAction?->getRawData()['title'] ?? 'INV'), 0, 3))),
+            ]),
+        Action::make('Save as draft')->key('save-draft')->action(route('invoices.draft')),
+    ])
+```
+
+The nested action's request carries the parent's current values, and its handler reads them through the parent it builds itself, as the page builds it. The request supplies state, never a schema:
+
+```php
+use App\Pages\InvoicesPage;
+use Illuminate\Http\Request;
+use Oriel\Oriel\Actions\MountedAction;
+
+public function draft(Request $request)
+{
+    $parent = MountedAction::fromRequest($request, InvoicesPage::createInvoiceAction());
+
+    abort_if($parent === null, 409);
+
+    $data = $parent->getValidatedData();
+
+    // ...
+
+    return back();
+}
+```
+
+- `getRawData()` is what the reader typed, unvalidated, cut to the fields the parent declares.
+- `getValidatedData()` validates it with the rules the parent's fields declare, as the parent's own submit would. When it fails, the errors are painted on the parent modal's own fields, and a nested modal whose submit failed stays open and says the form behind it needs attention. A form request's `ownRules()` are not applied, because they belong to the parent's request, not its fields.
+- `fillData()` writes values back into the parent's open modal, only into fields it draws. Nothing is saved: the parent validates them at its own submit.
+- `fromRequest()` returns null when the request carries nothing for that parent (it was not open), and refuses a parent with no key.
+
+Any action in the chain can be named, not only the direct parent: pass the grandparent to `fromRequest()` and you get its values.
+
+Inside the nested modal, a closure can ask for `$parentAction` (the nearest parent, or null) or `$mountedActions` (the chain, root first, the nested action itself last), as in Filament. Such a modal re-evaluates as it opens, so a default drawn from the parent is right when the reader first sees it, and a field the reader has changed keeps its value. The page answers that re-evaluation from its own schema: it finds the parents itself, and takes nothing from the request but their values. Type the parameter as nullable (`?MountedAction`), because the page draws the nested modal once before any parent is open. Only raw data is offered there; validating a parent belongs to the nested action's own request.
+
+What a nested action cannot see: a modal it is not drawn inside (one opened beside it through a click-through modal, for instance), a page form, a table's selection, the parent's record, or a field the parent does not declare. A nested action dispatched as a GET carries nothing, since a URL is logged and shared.
+
 ## Pinning the heading or the footer while the body scrolls
 
 `stickyModalHeader()` keeps the heading block in place as the body scrolls, and `stickyModalFooter()` does the same for the row the submit sits in. Both earn their place on a long form, where the heading is the only thing saying what the fields belong to and the submit is otherwise a scroll away.
