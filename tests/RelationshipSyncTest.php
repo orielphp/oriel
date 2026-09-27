@@ -647,6 +647,16 @@ it('flows columns down each column by default, as v5 does, and says so on the wi
         ->and(fn () => $list()->gridDirection('diagonal'))->toThrow(InvalidArgumentException::class, 'row" or "column');
 });
 
+it('draws a relationship checkbox list\'s affordances over a relation with no records yet, which a static list without options refuses', function (): void {
+    RsyTag::query()->forceDelete();
+
+    $node = rsyNode(CheckboxList::make('tags')->relationship(titleAttribute: 'name')->bulkToggleable()->searchable());
+
+    expect($node['props'])->toMatchArray(['bulkToggleable' => true, 'searchable' => true])
+        ->and($node['props'])->not->toHaveKey('options')
+        ->and(fn () => CheckboxList::make('tags')->bulkToggleable()->toNode())->toThrow(InvalidArgumentException::class, 'no options() to toggle');
+});
+
 it('refuses a checkbox list over anything but a BelongsToMany, beside options, and a description closure with no records', function (): void {
     expect(fn () => rsyNode(CheckboxList::make('comments')->relationship(titleAttribute: 'body')))->toThrow(InvalidArgumentException::class, 'syncs a BelongsToMany')
         ->and(fn () => CheckboxList::make('tags')->options(['a' => 'A'])->relationship(titleAttribute: 'name'))->toThrow(InvalidArgumentException::class, 'mutually exclusive')
