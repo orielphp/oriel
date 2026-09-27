@@ -85,3 +85,28 @@ it('compiles no rules for a row past a closure maxItems, as for a plain one', fu
     expect($plain)->toHaveKey('items')->not->toHaveKey('items.2.title')
         ->and($closure)->toHaveKey('items')->not->toHaveKey('items.2.title');
 });
+
+it('walks no row past maxItems when judging undehydrated values, so forged rows buy no work', function (Closure|int $max): void {
+    $walks = function (int $rows) use ($max): int {
+        $counter = new stdClass;
+        $counter->n = 0;
+        $form = Form::make('/x')->schema([
+            Repeater::make('items')->schema([
+                TextInput::make('title'),
+                TextInput::make('note')->dehydrated(function () use ($counter): bool {
+                    $counter->n++;
+
+                    return false;
+                }),
+            ])->maxItems($max),
+        ]);
+        $body = ['items' => array_fill(0, $rows, ['title' => 't', 'note' => 'n'])];
+
+        $form->getValidationRules(Request::create('/x', 'POST', $body));
+
+        return $counter->n;
+    };
+
+    expect($walks(3))->toBeGreaterThan(0)
+        ->and($walks(50))->toBe($walks(3));
+})->with(['a plain cap' => [2], 'a closure cap' => [fn (): int => 2]]);
