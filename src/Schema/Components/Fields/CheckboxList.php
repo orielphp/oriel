@@ -161,10 +161,10 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
             }
         }
 
-        // Either affordance on a list with no options is an authoring mistake (v5 draws both
-        // regardless).
+        // Either affordance on a list with no options() is an authoring mistake (v5 draws both
+        // regardless); a relationship with no records yet is not.
         foreach (['searchable', 'bulkToggleable'] as $affordance) {
-            if (($props[$affordance] ?? false) === true && ($props['options'] ?? []) === []) {
+            if ($this->relationshipName === null && ($props[$affordance] ?? false) === true && ($props['options'] ?? []) === []) {
                 throw new InvalidArgumentException(sprintf(
                     'CheckboxList "%s" declares %s() but has no options() to %s.',
                     $this->relationshipFieldName(),
@@ -244,7 +244,7 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
         if ($this->getOptionDescriptionFromRecordUsing === null) {
             $props['options'] = $this->relatedOptionPairs($query);
 
-            return $props;
+            return array_filter($props, static fn (mixed $value): bool => $value !== []);
         }
 
         $options = [];
@@ -269,6 +269,6 @@ final class CheckboxList extends Field implements CanSaveThroughRelationship
         $props['options'] = $options;
         $props['descriptions'] = array_replace(is_array($props['descriptions'] ?? null) ? $props['descriptions'] : [], $descriptions);
 
-        return $props;
+        return array_filter($props, static fn (mixed $value): bool => $value !== []);
     }
 }
