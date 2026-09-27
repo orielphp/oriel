@@ -10,6 +10,7 @@ use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\FormState;
@@ -46,6 +47,9 @@ trait CanReevaluateModal
     /** @var list<MountedAction> */
     private array $mountedActions = [];
 
+    /** @var list<string> */
+    private array $openingFields = [];
+
     /**
      * Where this modal's state posts to be re-evaluated. The Page calls this for a keyed action
      * whose modal schema reads state, as it calls Form::reactive() for a page form.
@@ -81,10 +85,12 @@ trait CanReevaluateModal
      * @internal
      *
      * @param  list<MountedAction>  $mountedActions
+     * @param  list<string>  $openingFields  the fields the renderer still holds at their first-paint seed
      */
-    public function mountedActions(array $mountedActions): static
+    public function mountedActions(array $mountedActions, array $openingFields = []): static
     {
         $this->mountedActions = $mountedActions;
+        $this->openingFields = $openingFields;
 
         return $this;
     }
@@ -275,7 +281,16 @@ trait CanReevaluateModal
     {
         $record = $this->modalRecord();
 
+        $this->refuseParentReadersInSlots();
+
         if (! $this->hasProp('reactive')) {
+            if ($this->modalReadsParent()) {
+                throw new LogicException(sprintf(
+                    'The action "%s" reads $parentAction or $mountedActions, and a modal is handed its parents only when its page re-evaluates it: put the action in a modal\'s footer or content, inside a Page\'s content(), not in a form field\'s slot.',
+                    $this->reactiveScopeLabel(),
+                ));
+            }
+
             foreach ([...$this->componentChildren(), ...$this->slotComponents()] as $component) {
                 $component->markReactivityUnavailable('a modal action schema');
                 $this->lendRecord($component, $record, $operation);
@@ -285,7 +300,7 @@ trait CanReevaluateModal
         }
 
         $readsParent = $this->modalReadsParent();
-        $written = Form::make()->record($record)->operation($operation)->mountedActions($this->mountedActions)->schema($this->componentChildren())->evaluateReactiveScope($this->modalState);
+        $written = Form::make()->record($record)->operation($operation)->mountedActions($this->mountedActions, $this->openingFields)->schema($this->componentChildren())->evaluateReactiveScope($this->modalState);
 
         // The slots draw above, below and beside the form, so their fields are never posted and
         // cannot be live.
@@ -297,6 +312,21 @@ trait CanReevaluateModal
         // A modal reading its parents re-evaluates as it opens, so a value drawn from them is
         // right at first paint (ADR-0113 D5).
         return [...($written === [] ? [] : ['reactiveWrites' => $written]), ...($readsParent ? ['readsParent' => true] : [])];
+    }
+
+    /** The slots draw beside the form and are never re-evaluated, so nothing in them has parents. */
+    private function refuseParentReadersInSlots(): void
+    {
+        foreach ($this->slotComponents() as $slotted) {
+            foreach ($slotted->reactiveComponents() as $component) {
+                if (! $component instanceof Action && $component->readsParentAction()) {
+                    throw new LogicException(sprintf(
+                        'A component in the content of the action "%s" reads $parentAction or $mountedActions, and a modal is handed its parents only in its form: the content draws beside the form and is never re-evaluated.',
+                        $this->reactiveScopeLabel(),
+                    ));
+                }
+            }
+        }
     }
 
     private function modalRecord(): ?Model

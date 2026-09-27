@@ -51,6 +51,9 @@ final class Form extends Component
     /** @var list<MountedAction> */
     private array $mountedActions = [];
 
+    /** @var list<string> */
+    private array $openingFields = [];
+
     private ?FormState $submittedState = null;
 
     public static function make(?string $action = null): static
@@ -475,10 +478,12 @@ final class Form extends Component
      * @internal
      *
      * @param  list<MountedAction>  $mountedActions
+     * @param  list<string>  $openingFields  the fields the renderer still holds at their first-paint seed
      */
-    public function mountedActions(array $mountedActions): static
+    public function mountedActions(array $mountedActions, array $openingFields = []): static
     {
         $this->mountedActions = $mountedActions;
+        $this->openingFields = $openingFields;
 
         return $this;
     }
@@ -820,7 +825,7 @@ final class Form extends Component
     {
         // Captured before the fill, which makes the new value current.
         $old = $this->seedState();
-        $parentDefaults = $state?->updatedPath() === null ? $this->parentReadingDefaults() : [];
+        $parentDefaults = $this->parentReadingDefaults();
 
         if ($state !== null) {
             // The posted state is the truth, and subtree-owning fields need it before any
@@ -839,9 +844,9 @@ final class Form extends Component
 
         $updated = $state->updatedPath();
 
-        if ($updated === null) {
-            $this->adoptParentDefaults($state, $parentDefaults);
+        $this->adoptParentDefaults($state, $parentDefaults);
 
+        if ($updated === null) {
             return;
         }
 
@@ -858,24 +863,23 @@ final class Form extends Component
     }
 
     /**
-     * The open pass of a nested modal (ADR-0113 D5). A re-evaluation answers a field with its
-     * posted value, so a default drawn from the parents would never reach one the form already
-     * holds. Here the server decides it, as a `$set` does: a field still holding the value its
-     * default gives without parents takes the one the parents give, and is written back. A value
-     * the reader changed is kept.
-     */
-    /**
+     * A nested modal's parent-drawn defaults (ADR-0113 D5). A re-evaluation answers a field with its
+     * posted value, so a default drawn from the parents would never reach a field the form already
+     * holds; the renderer names the fields still at their first-paint seed until an answer lands,
+     * and those take the parent-drawn value, written back as a `$set` is.
+     *
      * @param  array<string, array{0: Field, 1: Closure}>  $defaults  by field name, read before the fill
      */
     private function adoptParentDefaults(FormState $state, array $defaults): void
     {
+        if ($defaults === []) {
+            return;
+        }
+
         foreach ($defaults as $name => [$field, $default]) {
-            $posted = $state->get($name);
-            $parentless = $field->evaluate($default, ['parentAction' => null, 'mountedActions' => []]);
             $drawn = $field->evaluate($default);
 
-            // Untouched whatever blank arrived as: null, '' or an empty list. Whitespace is typed.
-            if (($posted === null || $posted === '' || $posted === [] || $posted === $parentless) && $drawn !== $posted) {
+            if ($drawn !== $state->get($name)) {
                 $state->set($name, $drawn);
             }
         }
@@ -884,14 +888,14 @@ final class Form extends Component
     }
 
     /**
-     * The closure defaults that read a nested modal's parents, taken before a fill replaces them
-     * with the posted values. None outside a nested modal's re-evaluation.
+     * The closure defaults that read the parents, of the fields the renderer named as untouched,
+     * taken before a fill replaces them with the posted values.
      *
      * @return array<string, array{0: Field, 1: Closure}>
      */
     private function parentReadingDefaults(): array
     {
-        if ($this->mountedActions === []) {
+        if ($this->mountedActions === [] || $this->openingFields === []) {
             return [];
         }
 
@@ -901,7 +905,7 @@ final class Form extends Component
             $name = $field->propValue('name');
             $default = $field->propValue('default');
 
-            if (is_string($name) && $default instanceof Closure && $field->readsParentAction()) {
+            if (is_string($name) && in_array($name, $this->openingFields, true) && $default instanceof Closure && $field->readsParentAction()) {
                 $defaults[$name] = [$field, $default];
             }
         }

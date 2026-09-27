@@ -111,6 +111,13 @@ abstract class Page
     public const string REACTIVE_PARENTS_KEY = 'parents';
 
     /**
+     * The payload member naming, until a nested modal's first answer lands, the fields that still
+     * hold what the renderer seeded at first paint. A default drawn from the parents is written
+     * into exactly those (ADR-0113 D5): only the renderer knows its own seeds.
+     */
+    public const string REACTIVE_OPENING_KEY = 'opening';
+
+    /**
      * The payload member naming the page form a re-evaluation answers: its key, or its action when
      * it has none. The posted state belongs to that form alone, so a payload naming no form
      * reaches none, and two reactive forms one name would address are refused.
@@ -483,7 +490,9 @@ abstract class Page
                 return null;
             }
 
-            return $action->mountedActions($chain)->toNode();
+            $opening = $payload[self::REACTIVE_OPENING_KEY] ?? [];
+
+            return $action->mountedActions($chain, is_array($opening) ? array_values(array_filter($opening, 'is_string')) : [])->toNode();
         }
 
         return null;
