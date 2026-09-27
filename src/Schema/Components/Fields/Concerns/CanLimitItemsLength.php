@@ -24,8 +24,19 @@ trait CanLimitItemsLength
         return $this->prop('maxItems', $count);
     }
 
+    public function getMinItems(): ?int
+    {
+        return $this->itemCount('minItems');
+    }
+
+    public function getMaxItems(): ?int
+    {
+        return $this->itemCount('maxItems');
+    }
+
     /**
-     * An item owner's key is an array, bounded by minItems()/maxItems() where declared.
+     * An item owner's key is an array, bounded by minItems()/maxItems() where declared. A closure's
+     * count is compiled here too: validation is where it holds (ADR-0112 D5).
      *
      * @return list<string>
      */
@@ -33,14 +44,31 @@ trait CanLimitItemsLength
     {
         $rules = ['array'];
 
-        foreach (['minItems' => 'min', 'maxItems' => 'max'] as $prop => $rule) {
-            $count = $this->propValue($prop);
-
-            if (is_int($count)) {
+        foreach (['min' => $this->getMinItems(), 'max' => $this->getMaxItems()] as $rule => $count) {
+            if ($count !== null) {
                 $rules[] = $rule.':'.$count;
             }
         }
 
         return $rules;
+    }
+
+    /** Whether a closure decides either bound, so a build-time contradiction is not yet one. */
+    protected function countIsDecidedLater(string ...$props): bool
+    {
+        foreach ($props as $prop) {
+            if ($this->propValue($prop) instanceof Closure) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function itemCount(string $prop): ?int
+    {
+        $count = $this->evaluate($this->propValue($prop), $this->evaluationBag());
+
+        return is_int($count) ? $count : null;
     }
 }

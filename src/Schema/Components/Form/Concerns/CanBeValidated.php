@@ -264,11 +264,11 @@ trait CanBeValidated
             }
 
             $rows = $data[$name] ?? [];
-            $max = $component->propValue('maxItems');
+            $max = $component->getMaxItems();
 
             foreach (is_array($rows) ? $rows : [] as $index => $row) {
                 // A row past maxItems() is never compiled, so it decides nothing.
-                if (is_int($max) && (int) $index >= $max) {
+                if ($max !== null && (int) $index >= $max) {
                     break;
                 }
 
@@ -435,10 +435,10 @@ trait CanBeValidated
             $rules[$name] = $component->getValidationRules();
 
             if ($component instanceof OwnsSubtreeState) {
-                $max = $component->propValue('maxItems');
+                $max = $component->getMaxItems();
 
                 $rules[$name.'.*'] = new ItemRules(
-                    fn (mixed $row, string $attribute): array => $this->itemRulesFor($component, $name, $row, $attribute, is_int($max) ? $max : null),
+                    fn (mixed $row, string $attribute): array => $this->itemRulesFor($component, $name, $row, $attribute, $max),
                 );
 
                 continue;
