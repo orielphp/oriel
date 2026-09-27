@@ -1,0 +1,29 @@
+{
+    "type": "toggle-buttons",
+    "props": {
+        "name": "priority",
+        "label": "Priority",
+        "options": [
+            {
+                "value": "low",
+                "label": "Low"
+            },
+            {
+                "value": "normal",
+                "label": "Normal"
+            },
+            {
+                "value": "high",
+                "label": "High"
+            },
+            {
+                "value": "urgent",
+                "label": "Urgent"
+            }
+        ],
+        "columns": 2,
+        "fullWidth": true,
+        "size": "lg",
+        "gridDirection": "row"
+    }
+}

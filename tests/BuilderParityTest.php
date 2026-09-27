@@ -430,6 +430,15 @@ function fixtureBuilders(): array
             ->multiple()
             ->columns(3)
             ->default(['email']),
+        // The three layout members together: across each row, every button its track's width, and
+        // the large size. Each travels only off its default.
+        'nodes/toggle-buttons-sizing.json' => fn (): Component => ToggleButtons::make('priority')
+            ->label('Priority')
+            ->options(['low' => 'Low', 'normal' => 'Normal', 'high' => 'High', 'urgent' => 'Urgent'])
+            ->columns(2)
+            ->gridDirection(GridDirection::Row)
+            ->fullWidth()
+            ->size('lg'),
         'nodes/checkbox-list.json' => fn (): Component => CheckboxList::make('interests')
             ->label('Interests')
             ->options(['news' => 'News', 'offers' => 'Offers', 'updates' => 'Updates'])
