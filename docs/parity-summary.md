@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_262 rows: 170 full, 15 partial, 10 missing, 26 rejected, 16 settled, 25 oriel-only._
+_262 rows: 171 full, 13 partial, 9 missing, 26 rejected, 18 settled, 25 oriel-only._
 
 ## How to read the numbers
 
@@ -36,11 +36,11 @@ _42 rows: 31 full, 1 partial, 3 missing, 3 rejected, 2 settled, 2 oriel-only._
 
 ## Tables: query (filters, sort, search, pagination)
 
-_32 rows: 21 full, 2 partial, 0 missing, 3 rejected, 2 settled, 4 oriel-only._
+_32 rows: 22 full, 1 partial, 0 missing, 3 rejected, 2 settled, 4 oriel-only._
 
 **Whole.** All four of v5's filter families including the QueryBuilder, deferred by default Apply, filter forms in all nine placements with filter chrome and indicators, sort with composite defaults and expression ordering, global and per column search, every pagination mode, grouping with per-group summaries, record reordering, deferred loading and polling.
 
-**Gap.** Two `partial` rows: filter form layout, on `filtersFormSchema(fn)`, and filter chrome, on `filtersResetAction()`. No `missing` rows.
+**Gap.** One `partial` row, filter form layout, on `filtersFormSchema(fn)`. No `missing` rows.
 
 **Refused.** Grouping inside columns layout mode (v5's markup breaks the list's ARIA structure), persisting state in the session (the URL is the state, and a saved view's `default()` serves the arrival case), and the filter query seams (unnecessary, because Oriel applies filters flat onto the author's own builder). Search chrome and custom constraint authoring are `settled`.
 
@@ -58,23 +58,23 @@ _20 rows: 17 full, 0 partial, 0 missing, 2 rejected, 0 settled, 1 oriel-only._
 
 ## Actions and modals
 
-_27 rows: 17 full, 1 partial, 2 missing, 1 rejected, 5 settled, 1 oriel-only._
+_27 rows: 18 full, 0 partial, 1 missing, 1 rejected, 6 settled, 1 oriel-only._
 
 **Whole.** The common path is near drop in. Closures become POST endpoints and prefill is inline or a GET; slideOver, modal content as schema, extra footer actions, multi-step modals, reactive modal forms, the Effect channel, the soft delete presets, and v5's queued export and import with the column picker and the column mapper.
 
-**Gap.** One `partial` row, Import/Export, on `ImportColumn::enum()`. Two `missing`: nested action parent data, and the import and export testing helpers.
+**Gap.** One `missing` row, nested action parent data. No `partial` rows.
 
-**Refused.** Action lifecycle hooks. Five rows are `settled`: the automatic success or failure notification (`BulkProcessingReport` ships the arithmetic, and the moment of sending is the application's), ReplicateAction, trigger chrome, the modal chrome tail, and `Actions::make()` (covered by `Flex`).
+**Refused.** Action lifecycle hooks. Six rows are `settled`: the automatic success or failure notification (`BulkProcessingReport` ships the arithmetic, and the moment of sending is the application's), ReplicateAction, trigger chrome, the modal chrome tail, `Actions::make()` (covered by `Flex`), and Import/Export (the export picker's select-all links are server closures).
 
 ## Forms: fields
 
-_48 rows: 27 full, 7 partial, 2 missing, 1 rejected, 5 settled, 6 oriel-only._
+_48 rows: 26 full, 7 partial, 2 missing, 1 rejected, 6 settled, 6 oriel-only._
 
 **Whole.** Every documented v5 field type but `CodeEditor`, Select breadth (multiple, searchable, async over one options URL contract, create and edit option), one date and time storage contract, Repeater and Builder including relationship persistence and item identity, relationship saving on Select, CheckboxList and ModalTableSelect through one sync, reactive state through a Precognition round trip, and validation composition: the fields declare rules and the application's FormRequest composes them. The `oriel-only` rows are non-navigating saves with their per-record authorization, the Country, Currency and Phone fields, and the form level notice for an unplaceable error.
 
-**Gap.** Seven `partial` rows, all depth inside fields that already ship: `FileUpload`, `RichEditor`, `Builder`, `MorphToSelect`, `ToggleButtons`, `extraAttributes()` passthrough, and `ModalTableSelect` (both modes ship, but not inside a modal, a repeater item or a builder block). Two `missing`: `CodeEditor` and the editor content fakers.
+**Gap.** Seven `partial` rows, all depth inside fields that already ship: `FileUpload`, `RichEditor`, `Repeater` and `Builder` (both on `addable()`, `deletable()` and the reorder and inset flags), `MorphToSelect`, `extraAttributes()` passthrough, and `ModalTableSelect` (both modes ship, but not inside a modal, a repeater item or a builder block). Two `missing`: `CodeEditor` and the editor content fakers.
 
-**Refused.** `FileUpload::deleteUploadedFileUsing()`. Five rows are `settled`: `Select searchable/async`, `Select createOptionForm()`, `MarkdownEditor`, `dehydrated()`/`dehydrateStateUsing()` (only `dehydrateStateUsing()` is refused), and `Slider` (its `RawJs` members refused, because the wire carries no code). The application's FormRequest is the only thing that enforces, composing what the fields declare and overriding it per key.
+**Refused.** `FileUpload::deleteUploadedFileUsing()`. Six rows are `settled`: `Select searchable/async`, `Select createOptionForm()`, `MarkdownEditor`, `dehydrated()`/`dehydrateStateUsing()` (only `dehydrateStateUsing()` is refused), `ToggleButtons`, and `Slider` (its `RawJs` members refused, because the wire carries no code). The application's FormRequest is the only thing that enforces, composing what the fields declare and overriding it per key.
 
 ## Notifications
 
