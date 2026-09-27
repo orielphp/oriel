@@ -50,4 +50,7 @@ interface OwnsSubtreeState
      * @return array<string, list<mixed>>
      */
     public function itemRules(): array;
+
+    /** The item cap for this request, a closure's evaluated; null when undeclared. */
+    public function getMaxItems(): ?int;
 }

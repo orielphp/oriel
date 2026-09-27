@@ -159,8 +159,8 @@ trait ExpandsItemSchemas
 
     /**
      * Contradictory bounds are author misuse and fail at serialization rather than render a
-     * control the reader cannot satisfy, checked against the resolved props since either bound may
-     * be a closure.
+     * control the reader cannot satisfy. A bound a closure decides is followed instead, and
+     * validation holds it (ADR-0112 D5).
      *
      * Only min against max is shared. The Repeater's other two checks concern `defaultItems()`,
      * which a Builder lacks: a Builder starts with no blocks, since no answer says which type a
@@ -173,7 +173,7 @@ trait ExpandsItemSchemas
         $min = is_int($props['minItems'] ?? null) ? $props['minItems'] : null;
         $max = is_int($props['maxItems'] ?? null) ? $props['maxItems'] : null;
 
-        if ($min !== null && $max !== null && $max < $min) {
+        if ($min !== null && $max !== null && $max < $min && ! $this->countIsDecidedLater('minItems', 'maxItems')) {
             throw new InvalidArgumentException('maxItems('.$max.') is below minItems('.$min.'), so no number of items would satisfy both.');
         }
     }

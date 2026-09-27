@@ -677,11 +677,11 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
         $min = is_int($props['minItems'] ?? null) ? $props['minItems'] : null;
         $max = is_int($props['maxItems'] ?? null) ? $props['maxItems'] : null;
 
-        if ($max !== null && $this->itemState === null && $this->defaultItems > $max) {
+        if ($max !== null && $this->itemState === null && $this->defaultItems > $max && ! $this->countIsDecidedLater('maxItems')) {
             throw new InvalidArgumentException('defaultItems('.$this->defaultItems.') is above maxItems('.$max.'), so the field would render over its own limit.');
         }
 
-        if ($min !== null && $this->itemState === null && $this->defaultItems < $min) {
+        if ($min !== null && $this->itemState === null && $this->defaultItems < $min && ! $this->countIsDecidedLater('minItems')) {
             throw new InvalidArgumentException('defaultItems('.$this->defaultItems.') is below minItems('.$min.'), so the field would render under its own limit.');
         }
     }
