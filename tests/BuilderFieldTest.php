@@ -587,3 +587,49 @@ describe('the block picker levers (ADR-0063 V2)', function (): void {
             ->toThrow(InvalidArgumentException::class);
     });
 });
+
+// v5.9.0's block picker search. The flag and a non-zero debounce travel as props, and the two words
+// ride the translations block only when there is a search box to say them.
+describe('the block picker search', function (): void {
+    it('carries the flag and the two localized words, and nothing while it is off', function () {
+        $on = contentField()->searchable()->toNode()['props'];
+        $off = contentField()->toNode()['props'];
+
+        expect($on['searchable'])->toBeTrue()
+            ->and($on)->not->toHaveKey('searchDebounce')
+            ->and($on['translations']['search_prompt'])->toBe('Search blocks')
+            ->and($on['translations']['no_search_results'])->toBe('No blocks match your search.')
+            ->and($off)->not->toHaveKey('searchable')
+            ->and($off['translations'])->not->toHaveKeys(['search_prompt', 'no_search_results'])
+            ->and(contentField()->searchable(false)->toNode()['props'])->not->toHaveKey('searchable')
+            ->and(contentField()->searchable(fn (): bool => true)->toNode()['props']['searchable'])->toBeTrue();
+    });
+
+    it('replaces either word in place, from a string or a closure', function () {
+        $translations = contentField()
+            ->searchable()
+            ->searchPrompt('Find a block')
+            ->noSearchResultsMessage(fn (): string => 'Nothing here')
+            ->toNode()['props']['translations'];
+
+        expect($translations['search_prompt'])->toBe('Find a block')
+            ->and($translations['no_search_results'])->toBe('Nothing here');
+    });
+
+    it('carries a debounce only off v5\'s default of none', function () {
+        expect(contentField()->searchable()->searchDebounce(300)->toNode()['props']['searchDebounce'])->toBe(300)
+            ->and(contentField()->searchable()->searchDebounce(0)->toNode()['props'])->not->toHaveKey('searchDebounce')
+            ->and(contentField()->searchable()->searchDebounce(fn (): int => 150)->toNode()['props']['searchDebounce'])->toBe(150);
+    });
+
+    it('refuses a search lever on a picker with no search box', function () {
+        expect(fn () => contentField()->searchPrompt('Find a block')->toNode())
+            ->toThrow(InvalidArgumentException::class, "Builder::make('content') declares searchPrompt() without searchable()")
+            ->and(fn () => contentField()->noSearchResultsMessage('Nothing')->searchDebounce(200)->toNode())
+            ->toThrow(InvalidArgumentException::class, 'declares noSearchResultsMessage() and searchDebounce() without searchable()')
+            ->and(fn () => contentField()->searchable(false)->searchDebounce(200)->toNode())
+            ->toThrow(InvalidArgumentException::class, 'searchDebounce() without searchable()')
+            // Positive control: a zero debounce is v5's default, so it asks for nothing.
+            ->and(contentField()->searchDebounce(0)->toNode()['props'])->not->toHaveKey('searchDebounce');
+    });
+});

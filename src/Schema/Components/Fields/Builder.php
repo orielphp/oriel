@@ -69,6 +69,10 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     /** The picker menu's declared width, or null to derive it (see below). */
     private ?Width $blockPickerWidth = null;
 
+    private string|Closure|null $searchPrompt = null;
+
+    private string|Closure|null $noSearchResultsMessage = null;
+
     /**
      * Refuses a duplicate discriminator (an ambiguous stored type) and a nested subtree-owning
      * field here, so the trace names the call. Typed as Component because PHP does not enforce
@@ -189,6 +193,55 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
         $this->blockPickerWidth = $width;
 
         return $this;
+    }
+
+    /** v5's block picker search: filters the entries by label in the browser, as v5's Alpine does. */
+    public function searchable(bool|Closure $condition = true): static
+    {
+        return $this->propUnlessResolved('searchable', $condition, false);
+    }
+
+    public function searchPrompt(string|Closure $message): static
+    {
+        $this->searchPrompt = $message;
+
+        return $this;
+    }
+
+    public function noSearchResultsMessage(string|Closure $message): static
+    {
+        $this->noSearchResultsMessage = $message;
+
+        return $this;
+    }
+
+    /** Milliseconds; v5's default of 0 filters on every keystroke. */
+    public function searchDebounce(int|Closure $debounce): static
+    {
+        return $this->propUnlessResolved('searchDebounce', $debounce, 0);
+    }
+
+    /**
+     * The three search levers do nothing on a picker with no search box, so one without
+     * searchable() is refused rather than ignored.
+     *
+     * @param  array<string, mixed>  $props
+     */
+    private function guardSearch(array $props): void
+    {
+        if (($props['searchable'] ?? false) === true) {
+            return;
+        }
+
+        $inert = array_keys(array_filter([
+            'searchPrompt()' => $this->searchPrompt !== null,
+            'noSearchResultsMessage()' => $this->noSearchResultsMessage !== null,
+            'searchDebounce()' => array_key_exists('searchDebounce', $props),
+        ]));
+
+        if ($inert !== []) {
+            throw new InvalidArgumentException(sprintf('Builder::make(\'%s\') declares %s without searchable(); the block picker has no search box for it to change. Add searchable(), or drop the call.', $this->fieldName() ?? '', implode(' and ', $inert)));
+        }
     }
 
     /**
@@ -373,6 +426,8 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
         $this->guardBounds($props);
         $this->guardItemHeaders($props);
 
+        $this->guardSearch($props);
+
         $props['addActionLabel'] ??= $this->chrome('forms.builder_add');
 
         if ($this->blockPickerColumns !== null) {
@@ -478,6 +533,12 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
             // between pickers carries no word for them and stays byte identical.
             ...(($props['addBetween'] ?? false) === true
                 ? ['add_between' => $this->chrome('forms.builder_add_between')]
+                : []),
+            ...(($props['searchable'] ?? false) === true
+                ? [
+                    'search_prompt' => $this->overriddenChrome($this->searchPrompt, 'forms.builder_search_prompt'),
+                    'no_search_results' => $this->overriddenChrome($this->noSearchResultsMessage, 'forms.builder_no_search_results'),
+                ]
                 : []),
         ];
     }

@@ -784,19 +784,6 @@ final class Select extends Field implements CanSaveThroughRelationship
         ]);
     }
 
-    private function overriddenChrome(string|Closure|null $override, string $key): string
-    {
-        if ($override !== null) {
-            $resolved = $this->evaluate($override);
-
-            if (is_string($resolved)) {
-                return $resolved;
-            }
-        }
-
-        return $this->chrome($key);
-    }
-
     /**
      * @return Builder<covariant Model>
      */
