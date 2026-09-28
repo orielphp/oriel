@@ -334,6 +334,16 @@ it('strips an unsafe protocol from a link or image', function (string $source) {
         ->and($html)->not->toContain('data:text/html');
 })->with('unsafe link protocols');
 
+// Found by ADR-0115's mutation pass: every hostile case above is also stripped by the sanitizer or by
+// GFM's tag filter, so the parser's own escaping could be switched off with the suite green. Markup
+// the sanitizer allows tells the two apart: escaped, it is text; parsed, it would be an element.
+it('escapes raw markup into text rather than parsing it, the parser\'s own belt', function () {
+    $html = (new MarkdownRenderer)->render('<b>bold</b> and <kbd>K</kbd>');
+
+    expect($html)->toContain('&lt;b&gt;bold&lt;/b&gt;')
+        ->and(renderedDom($html)->getElementsByTagName('b')->length)->toBe(0);
+});
+
 it('leaves an already-escaped payload as inert text', function () {
     $html = (new MarkdownRenderer)->render('&lt;script&gt;alert(1)&lt;/script&gt;');
 
