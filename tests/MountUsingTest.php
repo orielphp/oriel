@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
@@ -289,8 +291,22 @@ it('refuses mountUsing() where no mount pass can run it, by name', function (Clo
     'asking for a Set by type' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (Set $write): null => null)->schema([TextInput::make('x')]), 'writes and reads no form state'],
     'asking for a Get by type' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (Get $read): null => null)->schema([TextInput::make('x')]), 'writes and reads no form state'],
     'asking for $state' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn ($state): null => null)->schema([TextInput::make('x')]), 'writes and reads no form state'],
+    'asking for a union of Set and Get' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (Set|Get $w): null => null)->schema([TextInput::make('x')]), 'writes and reads no form state'],
+    'asking for $data' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (array $data): null => null)->schema([TextInput::make('x')]), 'which a mount cannot supply'],
+    'asking for $arguments' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn ($arguments): null => null)->schema([TextInput::make('x')]), 'which a mount cannot supply'],
+    'asking for $livewire' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn ($livewire): null => null)->schema([TextInput::make('x')]), 'which a mount cannot supply'],
+    'asking for an intersection type' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (Form&Countable $w): null => null)->schema([TextInput::make('x')]), 'which a mount cannot supply'],
     'no page to answer it' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (): null => null)->schema([TextInput::make('x')]), 'only a modal its page draws'],
 ]);
+
+it('takes what a mount can supply, by name or by type, the positive control for the refusals', function (): void {
+    $action = Action::make('A')->key('a')->action('/a')
+        ->mountUsing(fn (?MountedAction $parentAction, array $mountedActions, ?Model $record, Action $action, Component $component, ?string $model, ?string $operation, ?MountedAction $nearest = null): null => null)
+        ->schema([TextInput::make('x')])
+        ->reactive('/_oriel/reactive');
+
+    expect($action->toNode()['props']['opensAfterMount'])->toBeTrue();
+});
 
 it('refuses mountUsing() on a root action, whose mount is its prefill()', function (): void {
     $this->withoutExceptionHandling();

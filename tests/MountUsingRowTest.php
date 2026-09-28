@@ -43,12 +43,30 @@ class MurPage extends Page
                 ->action('/mur/rename/{key}')
                 ->hiddenForRecord(fn (MurProject $record): bool => $record->getAttribute('code') === 'secret')
                 ->schema([TextInput::make('name')])
+                ->modalContent([
+                    Action::make('Inspect')->key('inspect')->action('/mur/inspect')->mountUsing(function (?Model $record): void {
+                        MurSpy::$mounted[] = 'inspect:'.$record?->getAttribute('name');
+                    })->schema([TextInput::make('finding')]),
+                ])
                 ->extraModalFooterActions([
                     Action::make('Audit')->key('audit')->action('/mur/audit')->mountUsing(function (?Model $record, ?MountedAction $parentAction): void {
                         MurSpy::$mounted[] = $record?->getAttribute('name');
                     })->schema([TextInput::make('note')]),
                 ]),
+            Action::make('Tag')
+                ->key('tag')
+                ->action('/mur/tag/{key}')
+                ->schema([TextInput::make('label')])
+                ->extraModalFooterActions([self::sharedReader()]),
         ])];
+    }
+
+    // Review round two, N5: one closure instance both drawn and mounted.
+    private static function sharedReader(): Action
+    {
+        $reads = fn (?Model $record): bool => $record?->getAttribute('code') !== 'hide';
+
+        return Action::make('Shared')->key('shared')->action('/mur/shared')->visible($reads)->mountUsing($reads)->schema([TextInput::make('x')]);
     }
 }
 
@@ -104,7 +122,28 @@ it('draws the row modal whole when only a nested mountUsing() reads the record, 
 
     expect($rename['props'])->not->toHaveKey('record')
         ->and($rename['children'])->not->toBeEmpty()
-        ->and(murFind($rename, 'audit')['props']['record'])->toBe('{key}');
+        ->and(murFind($rename, 'audit')['props']['record'])->toBe('{key}')
+        // Review round two, N1: withheld until its row is named, it still opens only on its mount pass.
+        ->and(murFind($rename, 'audit')['props']['opensAfterMount'] ?? false)->toBeTrue();
+});
+
+it('treats a nested action in the row modal\'s content as the row\'s too', function (): void {
+    $apollo = MurProject::create(['name' => 'Apollo']);
+
+    $envelope = $this->get('/mur', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
+    murScope($this, ['state' => ['finding' => ''], 'updated' => null, 'action' => 'inspect', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey(), Page::REACTIVE_OPENING_KEY => ['finding'], Page::REACTIVE_MOUNTING_KEY => true]);
+
+    expect(murFind($envelope, 'inspect')['props']['record'] ?? null)->toBe('{key}')
+        ->and(murFind($envelope, 'inspect')['props']['opensAfterMount'] ?? false)->toBeTrue()
+        ->and(MurSpy::$mounted)->toBe(['inspect:Apollo']);
+});
+
+it('still withholds the row modal for a closure it draws, when the same closure is also the mount', function (): void {
+    MurProject::create(['name' => 'Apollo']);
+
+    $tag = murFind($this->get('/mur', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'), 'tag');
+
+    expect($tag['props']['record'] ?? null)->toBe('{key}');
 });
 
 it('hands mountUsing() the row\'s record on a mount pass naming it', function (): void {

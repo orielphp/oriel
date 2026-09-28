@@ -398,9 +398,10 @@ class Action extends Component
             $candidates[] = $this->prefill;
         }
 
-        // A modal footer action carries its own url/action, so the scan must reach it too
-        foreach ($this->modalFooterActionComponents() as $footerAction) {
-            $candidates = [...$candidates, ...$footerAction->placeholderCandidates()];
+        // An action in the modal's footer or content carries its own url/action, so the scan must
+        // reach it too
+        foreach ($this->slotActions() as $slotted) {
+            $candidates = [...$candidates, ...$slotted->placeholderCandidates()];
         }
 
         return $candidates;
@@ -447,12 +448,19 @@ class Action extends Component
     {
         $this->placeholderScope = $scope;
 
-        // Forwarded to the modal's footer actions: they serialize in this action's context
-        foreach ($this->modalFooterActionComponents() as $footerAction) {
-            $footerAction->placeholderScope($scope);
+        // Forwarded to the actions in the modal's footer and content: they serialize in this
+        // action's context
+        foreach ($this->slotActions() as $slotted) {
+            $slotted->placeholderScope($scope);
         }
 
         return $this;
+    }
+
+    /** @return list<Action> */
+    private function slotActions(): array
+    {
+        return array_values(array_filter($this->slotComponents(), static fn (Component $component): bool => $component instanceof Action));
     }
 
     /**
@@ -521,7 +529,7 @@ class Action extends Component
         // is resolved here. A row's modal reading its record is drawn only once the row names it.
         $this->refuseRecordItCannotFetch();
         $this->refuseMountItCannotRun();
-        $props = [...$props, ...($this->withholdsChildren() ? ['record' => PlaceholderScope::KEY_PLACEHOLDER] : $this->prepareModalScope($this->modalOperation($props)))];
+        $props = [...$props, ...($this->withholdsChildren() ? ['record' => PlaceholderScope::KEY_PLACEHOLDER, ...($this->hasMountUsing() ? ['opensAfterMount' => true] : [])] : $this->prepareModalScope($this->modalOperation($props)))];
 
         $this->refuseDeferredContainersInSchema();
 
