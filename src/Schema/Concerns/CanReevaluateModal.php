@@ -159,12 +159,6 @@ trait CanReevaluateModal
         return $this->hasForm || $this->mountUsing !== null ? $this->mountReadsRecord() || $this->modalDrawsRecord() : false;
     }
 
-    /** @internal Whether a table stamped this action, or its opener, as a row's. */
-    public function inTableRow(): bool
-    {
-        return $this->placeholderScope === PlaceholderScope::Row;
-    }
-
     private function mountReadsRecord(): bool
     {
         return $this->mountUsing !== null && self::asksForRecord($this->mountUsing);
@@ -201,7 +195,7 @@ trait CanReevaluateModal
         // A content modal with no form arrives, once it names its row, in the shape of a withheld
         // form, and the renderer cannot tell the two apart (ADR-0114 amendment, filed).
         if (! $this->hasForm && ! $this->requiresConfirmation && $this->rowModalReadsRecord()) {
-            throw new LogicException(sprintf('The action "%s" opens a content modal with no form inside a table row\'s modal, and its mountUsing() or its content needs the row\'s record on its mount pass, which such a modal cannot name. Give it a schema(), make it a confirmation, or read the row in the row action\'s own mountUsing().', $this->reactiveScopeLabel()));
+            throw new LogicException(sprintf('The action "%s" opens a content modal with no form inside a table row\'s modal, and its mountUsing() or its content needs the row\'s record on its mount pass, which such a modal cannot name. Give it a schema(), make it a confirmation, or validate the row in its handler.', $this->reactiveScopeLabel()));
         }
 
         // Read the record its opener lends it first: only a modal nothing lends one is refused.
@@ -210,7 +204,7 @@ trait CanReevaluateModal
         }
 
         if ($this->rowModalReadsRecord() && ! $this->hasProp('reactive')) {
-            throw new LogicException(sprintf('The row action "%s" draws a modal that reads $record, which is fetched from the Page that serves its table, and only for the table\'s own row actions and what their modals draw. Serialize the table inside a Page\'s content() and declare the action in recordActions(): a column\'s or an entry\'s action is not answered by its page, so read the row\'s values there through prefill().', $this->reactiveScopeLabel()));
+            throw new LogicException(sprintf('The row action "%s" draws a modal that reads $record, which is fetched from the Page that serves its table, and only for the table\'s own row actions and what their modals draw. Serialize the table inside a Page\'s content(), declare the action in its recordActions(), and keep the table out of a column\'s or an entry\'s action modal: the page answers only what its walk reaches, and it does not walk into those, so read the row\'s values there through prefill().', $this->reactiveScopeLabel()));
         }
     }
 
