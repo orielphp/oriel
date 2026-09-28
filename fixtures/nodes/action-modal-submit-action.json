@@ -1,0 +1,33 @@
+{
+    "type": "action",
+    "key": "new-task",
+    "props": {
+        "label": "New task",
+        "action": "/tasks",
+        "arguments": "eyJzb3VyY2UiOiJ0b29sYmFyIn0.vhMnW2YQk6A2JwEhKrOK4r6O6SxE0k2gfb_hAgcDbY4"
+    },
+    "slots": {
+        "modal-footer-actions": [
+            {
+                "type": "action",
+                "key": "createAnother",
+                "props": {
+                    "label": "Create another",
+                    "color": "gray",
+                    "submitsModal": true,
+                    "arguments": "eyJzb3VyY2UiOiJ0b29sYmFyIiwiYW5vdGhlciI6dHJ1ZX0.s9OnxWglScKnVmhFKzwz2sYef_KQRUYV9jI6daPrwfY",
+                    "keepsModalOpen": true,
+                    "variant": "button"
+                }
+            }
+        ]
+    },
+    "children": [
+        {
+            "type": "text-input",
+            "props": {
+                "name": "title"
+            }
+        }
+    ]
+}

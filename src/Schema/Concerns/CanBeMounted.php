@@ -112,7 +112,7 @@ trait CanBeMounted
      */
     private function mountResolves(ReflectionParameter $parameter): bool
     {
-        if (in_array($parameter->getName(), ['parentAction', 'mountedActions', 'record', 'component', 'model', 'operation', 'context', 'parentRepeaterItemIndex'], true)) {
+        if (in_array($parameter->getName(), ['parentAction', 'mountedActions', 'record', 'component', 'model', 'operation', 'context', 'parentRepeaterItemIndex', 'arguments'], true)) {
             return true;
         }
 

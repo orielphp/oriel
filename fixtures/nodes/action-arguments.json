@@ -1,0 +1,15 @@
+{
+    "type": "action",
+    "key": "delete-post",
+    "props": {
+        "label": "Delete post",
+        "action": "/posts/delete",
+        "arguments": "eyJwb3N0Ijo3fQ.6An2DB1lEEmC2vu2yAw_vwIluNgoazWhccYAKB9-8yU",
+        "modal": {
+            "heading": "Are you sure?",
+            "submitLabel": "Confirm",
+            "cancelLabel": "Cancel"
+        },
+        "confirm": true
+    }
+}

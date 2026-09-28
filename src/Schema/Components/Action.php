@@ -6,8 +6,10 @@ namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
+use Oriel\Oriel\Actions\SealedArguments;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Field;
@@ -16,6 +18,7 @@ use Oriel\Oriel\Schema\Concerns\CanBeMounted;
 use Oriel\Oriel\Schema\Concerns\CanDeselectRecordsAfterCompletion;
 use Oriel\Oriel\Schema\Concerns\CanOpenModal;
 use Oriel\Oriel\Schema\Concerns\CanReevaluateModal;
+use Oriel\Oriel\Schema\Concerns\HasArguments;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Concerns\HasParentActions;
 use Oriel\Oriel\Schema\Concerns\HasWizard;
@@ -34,6 +37,7 @@ class Action extends Component
     use CanDeselectRecordsAfterCompletion;
     use CanOpenModal;
     use CanReevaluateModal;
+    use HasArguments;
     use HasLabel;
     use HasParentActions;
     use HasWizard;
@@ -67,6 +71,12 @@ class Action extends Component
     private ?Closure $visibleForRecord = null;
 
     private ?Closure $hiddenForRecord = null;
+
+    /** The action whose modal form this one submits, set by makeModalSubmitAction(). */
+    private ?self $submitsModalOf = null;
+
+    /** Set by that action as it serializes, so a second submit drawn anywhere else is refused. */
+    private bool $claimedBySubmitParent = false;
 
     public static function make(?string $label = null): static
     {
@@ -437,7 +447,95 @@ class Action extends Component
     {
         $bag = parent::evaluationBag();
 
+        $bag = [...$bag, 'arguments' => $this->getArguments()];
+
         return $this->record === null ? $bag : [...$bag, 'record' => $this->record, 'model' => $this->record::class];
+    }
+
+    /**
+     * Makes this the second submit of `$parent`'s modal form (v5's `makeModalSubmitAction()`).
+     *
+     * @internal
+     */
+    public function submitsModalOf(self $parent): static
+    {
+        $this->submitsModalOf = $parent;
+
+        return $this;
+    }
+
+    /**
+     * The key an action's arguments are sealed to and its handler reads them back through.
+     *
+     * @internal
+     */
+    public function requireArgumentsKey(): string
+    {
+        return $this->keyValue() ?? throw new LogicException(sprintf('The action "%s" carries arguments(), which are sealed to its key() on the wire and read back through it in its handler, and it has no key(). Give it one: ->key(\'%s\').', $this->reactiveScopeLabel(), Str::slug($this->reactiveScopeLabel())));
+    }
+
+    /**
+     * What an action's request carries of its arguments: its own seal where it posts, or, for a
+     * second submit, the seal of its parent's arguments with its own merged over them, since the
+     * parent's handler reads them. A GET carries nothing, as a query string is logged.
+     *
+     * @param  array<string, mixed>  $props
+     * @return array<string, mixed>
+     */
+    private function argumentProps(array $props): array
+    {
+        foreach ($this->modalFooterActionComponents() as $footer) {
+            if ($footer->submitsModalOf === $this) {
+                $footer->claimedBySubmitParent = true;
+            }
+        }
+
+        if ($this->submitsModalOf !== null) {
+            return $this->modalSubmitProps();
+        }
+
+        if ($this->getArguments() === [] || ! is_string($props['action'] ?? null) || ($props['method'] ?? 'post') === 'get') {
+            return [];
+        }
+
+        return ['arguments' => SealedArguments::seal($this->requireArgumentsKey(), $this->getArguments())];
+    }
+
+    /** @return array<string, mixed> */
+    private function modalSubmitProps(): array
+    {
+        $parent = $this->submitsModalOf;
+        $label = $this->reactiveScopeLabel();
+
+        if ($parent === null) {
+            return [];
+        }
+
+        if (! $this->claimedBySubmitParent) {
+            throw new LogicException(sprintf('The action "%s" was made by makeModalSubmitAction() and is drawn outside the modal footer of the action that made it. It submits that modal\'s form, so give it to that action\'s extraModalFooterActions().', $label));
+        }
+
+        if (! $parent->opensFormModal()) {
+            throw new LogicException(sprintf('The action "%s" was made by makeModalSubmitAction() on an action with no schema(). It submits its modal\'s form, and a confirmation or a content modal has none.', $label));
+        }
+
+        foreach (['url', 'action', 'savesForm'] as $conflicting) {
+            if ($this->hasProp($conflicting)) {
+                throw new LogicException(sprintf('The action "%s" was made by makeModalSubmitAction(), so it submits its modal\'s form to that action\'s own action(); it declares no %s() of its own.', $label, $conflicting));
+            }
+        }
+
+        if ($this->hasForm || $this->requiresConfirmation) {
+            throw new LogicException(sprintf('The action "%s" was made by makeModalSubmitAction(), so it submits its modal\'s form and opens no modal of its own.', $label));
+        }
+
+        $arguments = [...$parent->getArguments(), ...$this->getArguments()];
+
+        return [
+            'submitsModal' => true,
+            ...($arguments === [] ? [] : ['arguments' => SealedArguments::seal($parent->requireArgumentsKey(), $arguments)]),
+            ...($this->keepOpen ? ['keepsModalOpen' => true] : []),
+        ];
     }
 
     /**
@@ -616,9 +714,11 @@ class Action extends Component
             );
         }
 
-        if (($this->prefill !== null || $this->keepOpen) && ! $this->hasForm) {
+        if (($this->prefill !== null || ($this->keepOpen && $this->submitsModalOf === null)) && ! $this->hasForm) {
             throw new InvalidArgumentException('prefill() and keepOpen() apply only to a form modal, so declare a schema().');
         }
+
+        $props = [...$props, ...$this->argumentProps($props)];
 
         /** @var array<string, mixed> $chrome */
         $chrome = $this->modal;
@@ -643,7 +743,8 @@ class Action extends Component
             }
         }
 
-        if ($this->keepOpen) {
+        // A second submit keeps its parent's modal open with `keepsModalOpen`; it has none of its own.
+        if ($this->keepOpen && $this->submitsModalOf === null) {
             $chrome['keepOpen'] = true;
         }
 

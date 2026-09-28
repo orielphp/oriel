@@ -727,6 +727,23 @@ function fixtureBuilders(): array
             ->modalContent([Text::make('What the plan will look like.')])
             ->mountUsing(fn (?MountedAction $parentAction): ?array => $parentAction?->getValidatedData())
             ->reactive('/plans/_oriel/reactive'),
+        // v5's arguments (ADR-0117): the node carries them sealed to its key, an HMAC under the app
+        // key, which the renderer posts back on the action's own request. The key is fixed here so
+        // the seal is too.
+        'nodes/action-arguments.json' => function (): Component {
+            config()->set('app.key', 'base64:'.base64_encode(str_repeat('o', 32)));
+
+            return Action::make('Delete post')->key('delete-post')->action('/posts/delete')->requiresConfirmation()->arguments(['post' => 7]);
+        },
+        // v5's second submit: its own arguments merged over its parent's and sealed to the parent,
+        // whose handler reads them; `keepsModalOpen` is the create-another half.
+        'nodes/action-modal-submit-action.json' => function (): Component {
+            config()->set('app.key', 'base64:'.base64_encode(str_repeat('o', 32)));
+
+            $create = Action::make('New task')->key('new-task')->action('/tasks')->arguments(['source' => 'toolbar'])->schema([TextInput::make('title')]);
+
+            return $create->extraModalFooterActions([$create->makeModalSubmitAction('createAnother', arguments: ['another' => true])->keepOpen()]);
+        },
         // A content modal with no form in a table row's modal whose mount reads the row: `record`
         // names the row on its mount pass, and `formless` tells it from a withheld form, which
         // carries a record and no fields too (ADR-0116).

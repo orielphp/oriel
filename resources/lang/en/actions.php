@@ -20,4 +20,5 @@ return [
     // on the parent's own fields behind it.
     'parent_needs_attention' => 'The form behind this one needs attention.',
     'parent_chain_malformed' => 'This request described its open forms in a shape that could not be read.',
+    'arguments_refused' => 'This request carried arguments the page did not issue for this action.',
 ];

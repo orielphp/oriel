@@ -297,7 +297,6 @@ it('refuses mountUsing() where no mount pass can run it, by name', function (Clo
     'asking for $state' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn ($state): null => null)->schema([TextInput::make('x')]), 'writes and reads no form state'],
     'asking for a union of Set and Get' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (Set|Get $w): null => null)->schema([TextInput::make('x')]), 'writes and reads no form state'],
     'asking for $data' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (array $data): null => null)->schema([TextInput::make('x')]), 'which a mount cannot supply'],
-    'asking for $arguments' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn ($arguments): null => null)->schema([TextInput::make('x')]), 'which a mount cannot supply'],
     'asking for $livewire' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn ($livewire): null => null)->schema([TextInput::make('x')]), 'which a mount cannot supply'],
     'asking for an intersection type' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (Form&Countable $w): null => null)->schema([TextInput::make('x')]), 'which a mount cannot supply'],
     'a Model under another name' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (?Model $subject): null => null)->schema([TextInput::make('x')]), 'goes by the name $record'],
