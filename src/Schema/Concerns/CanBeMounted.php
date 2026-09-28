@@ -12,6 +12,7 @@ use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
+use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use ReflectionClass;
 use ReflectionFunction;
 use ReflectionNamedType;
@@ -169,6 +170,10 @@ trait CanBeMounted
 
             if (in_array($name, ['get', 'set', 'state', 'rawState'], true) || array_intersect($classes, [Get::class, Set::class]) !== []) {
                 throw new LogicException(sprintf('The mountUsing() of the action "%s" asks for $%s, and a mount writes and reads no form state: it runs before the form exists. Read parents through $parentAction or $mountedActions.', $label, $name));
+            }
+
+            if ($name === 'record' && $type !== null && ! $type->allowsNull() && ! $parameter->isDefaultValueAvailable() && $this->placeholderScope !== PlaceholderScope::Row) {
+                throw new LogicException(sprintf('The mountUsing() of the action "%s" asks for a $record that cannot be null, and outside a table row there may be none: type it ?%s.', $label, $type instanceof ReflectionNamedType ? $type->getName() : 'Model'));
             }
 
             if (! $this->mountResolves($parameter)) {

@@ -19,6 +19,8 @@ use Oriel\Oriel\Schema\Components\Utilities\Set;
  * one place on the scope path a parent's getValidatedData() is offered. A failure declines the open.
  */
 
+final class MuProjectModel extends Model {}
+
 final class MuSpy
 {
     /** @var list<mixed> */
@@ -299,6 +301,9 @@ it('refuses mountUsing() where no mount pass can run it, by name', function (Clo
     'asking for an intersection type' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (Form&Countable $w): null => null)->schema([TextInput::make('x')]), 'which a mount cannot supply'],
     'a Model under another name' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (?Model $subject): null => null)->schema([TextInput::make('x')]), 'goes by the name $record'],
     'an abstract class the container cannot build' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (Component $other, ?Countable $thing): null => null)->schema([TextInput::make('x')]), 'which a mount cannot supply'],
+    // Round four: a concrete model the container could build, so only the name check refuses it.
+    'a concrete Model under another name' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (?MuProjectModel $project): null => null)->schema([TextInput::make('x')]), 'goes by the name $record'],
+    'a record that cannot be null outside a row' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (Model $record): null => null)->schema([TextInput::make('x')]), 'outside a table row there may be none'],
     'a variadic' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (...$rest): null => null)->schema([TextInput::make('x')]), 'which a mount cannot supply'],
     'no page to answer it' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (): null => null)->schema([TextInput::make('x')]), 'only a modal its page draws'],
 ]);
