@@ -118,6 +118,13 @@ abstract class Page
     public const string REACTIVE_OPENING_KEY = 'opening';
 
     /**
+     * The payload member, a literal true, marking a nested action's mount pass: sent on its click
+     * before its modal opens, it runs the action's `mountUsing()`, whose failure declines the open
+     * (ADR-0114).
+     */
+    public const string REACTIVE_MOUNTING_KEY = 'mounting';
+
+    /**
      * The payload member naming the page form a re-evaluation answers: its key, or its action when
      * it has none. The posted state belongs to that form alone, so a payload naming no form
      * reaches none, and two reactive forms one name would address are refused.
@@ -339,6 +346,13 @@ abstract class Page
         foreach ($this->reactiveModalActions($content) as [$action, $ancestors]) {
             $key = $action->requireReactiveScopeKey();
 
+            if ($action->hasMountUsing() && ! self::holdsAction($ancestors)) {
+                throw new LogicException(sprintf(
+                    'The action "%s" declares mountUsing() and is not drawn inside another action\'s modal. It runs as a nested action\'s modal opens; a root action\'s mount is its fill, which is prefill().',
+                    $key,
+                ));
+            }
+
             // A nested modal names its parents by key, so every one it reads must have one.
             if ($action->modalReadsParent()) {
                 foreach ($ancestors as $ancestor) {
@@ -490,6 +504,16 @@ abstract class Page
                 return null;
             }
 
+            // A mount pass runs mountUsing() before the modal's pass, over a chain whose parents
+            // it may judge (ADR-0114).
+            if (($payload[self::REACTIVE_MOUNTING_KEY] ?? null) === true && $action->hasMountUsing()) {
+                $errors = $action->mountErrors($this->mountedChain($action, $ancestors, $payload, mounting: true) ?? []);
+
+                if ($errors !== null) {
+                    return $action->declinedMountNode($errors);
+                }
+            }
+
             $opening = $payload[self::REACTIVE_OPENING_KEY] ?? [];
 
             return $action->mountedActions($chain, is_array($opening) ? array_values(array_filter($opening, 'is_string')) : [])->toNode();
@@ -504,11 +528,13 @@ abstract class Page
      * The client supplies state and nothing else, so a posted key naming any other action is
      * ignored. Null for a chain that cannot be read.
      *
+     * On a mount pass each parent may be judged, at its place in the chain nearest first.
+     *
      * @param  list<Component>  $ancestors
      * @param  array<array-key, mixed>  $payload
      * @return list<MountedAction>|null
      */
-    private function mountedChain(Action $action, array $ancestors, array $payload): ?array
+    private function mountedChain(Action $action, array $ancestors, array $payload, bool $mounting = false): ?array
     {
         // A modal reading no parent needs no chain, and its parents need no key.
         if (! $action->modalReadsParent()) {
@@ -531,17 +557,38 @@ abstract class Page
             $states[$key] = $state;
         }
 
-        $chain = [];
+        $parents = [];
 
         foreach ($ancestors as $ancestor) {
             if ($ancestor instanceof Action) {
-                $chain[] = MountedAction::forScope($ancestor, $states[$ancestor->requireParentScopeKey()] ?? []);
+                $parents[] = $ancestor;
             }
+        }
+
+        $chain = [];
+
+        foreach ($parents as $index => $parent) {
+            $state = $states[$parent->requireParentScopeKey()] ?? [];
+
+            // The renderer indexes a parent's errors nearest first, the reverse of this walk.
+            $chain[] = $mounting ? MountedAction::forMount($parent, $state, count($parents) - 1 - $index) : MountedAction::forScope($parent, $state);
         }
 
         $own = $payload['state'] ?? [];
 
         return [...$chain, MountedAction::forScope($action, is_array($own) ? $own : [])];
+    }
+
+    /** @param  list<Component>  $ancestors */
+    private static function holdsAction(array $ancestors): bool
+    {
+        foreach ($ancestors as $ancestor) {
+            if ($ancestor instanceof Action) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

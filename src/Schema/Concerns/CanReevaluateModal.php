@@ -101,6 +101,10 @@ trait CanReevaluateModal
      */
     public function modalReadsParent(): bool
     {
+        if ($this->mountUsing !== null && self::asksForParent($this->mountUsing)) {
+            return true;
+        }
+
         foreach ($this->componentChildren() as $child) {
             foreach ($child->reactiveComponents() as $component) {
                 if ($component->readsParentAction()) {
@@ -122,7 +126,8 @@ trait CanReevaluateModal
             return false;
         }
 
-        if ($this->rowModalReadsRecord()) {
+        // Its mount runs on the modal form's re-evaluation (ADR-0114).
+        if ($this->rowModalReadsRecord() || $this->mountUsing !== null) {
             return true;
         }
 
@@ -284,6 +289,13 @@ trait CanReevaluateModal
         $this->refuseParentReadersInSlots();
 
         if (! $this->hasProp('reactive')) {
+            if ($this->mountUsing !== null) {
+                throw new LogicException(sprintf(
+                    'The action "%s" declares mountUsing(), which runs as a nested action\'s modal opens, on a pass its page answers: put the action in a modal\'s footer or content, inside a Page\'s content(), not in a form field\'s slot.',
+                    $this->reactiveScopeLabel(),
+                ));
+            }
+
             if ($this->modalReadsParent()) {
                 throw new LogicException(sprintf(
                     'The action "%s" reads $parentAction or $mountedActions, and a modal is handed its parents only when its page re-evaluates it: put the action in a modal\'s footer or content, inside a Page\'s content(), not in a form field\'s slot.',
@@ -310,8 +322,13 @@ trait CanReevaluateModal
         }
 
         // A modal reading its parents re-evaluates as it opens, so a value drawn from them is
-        // right at first paint (ADR-0113 D5).
-        return [...($written === [] ? [] : ['reactiveWrites' => $written]), ...($readsParent ? ['readsParent' => true] : [])];
+        // right at first paint (ADR-0113 D5); one that mounts opens only on its mount pass's
+        // answer (ADR-0114).
+        return [
+            ...($written === [] ? [] : ['reactiveWrites' => $written]),
+            ...($readsParent ? ['readsParent' => true] : []),
+            ...($this->mountUsing !== null ? ['opensAfterMount' => true] : []),
+        ];
     }
 
     /** The slots draw beside the form and are never re-evaluated, so nothing in them has parents. */

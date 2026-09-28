@@ -11,6 +11,7 @@ use LogicException;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
+use Oriel\Oriel\Schema\Concerns\CanBeMounted;
 use Oriel\Oriel\Schema\Concerns\CanDeselectRecordsAfterCompletion;
 use Oriel\Oriel\Schema\Concerns\CanOpenModal;
 use Oriel\Oriel\Schema\Concerns\CanReevaluateModal;
@@ -28,6 +29,7 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
  */
 class Action extends Component
 {
+    use CanBeMounted;
     use CanDeselectRecordsAfterCompletion;
     use CanOpenModal;
     use CanReevaluateModal;
@@ -518,6 +520,7 @@ class Action extends Component
         // The page may wire an endpoint onto this schema after schema() runs, so the modal scope
         // is resolved here. A row's modal reading its record is drawn only once the row names it.
         $this->refuseRecordItCannotFetch();
+        $this->refuseMountItCannotRun();
         $props = [...$props, ...($this->withholdsChildren() ? ['record' => PlaceholderScope::KEY_PLACEHOLDER] : $this->prepareModalScope($this->modalOperation($props)))];
 
         $this->refuseDeferredContainersInSchema();

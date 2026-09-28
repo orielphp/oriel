@@ -34,6 +34,7 @@ final class MountedAction
         private readonly array $state,
         private readonly int $position,
         private readonly bool $validates,
+        private readonly bool $writes = false,
     ) {}
 
     /**
@@ -62,7 +63,7 @@ final class MountedAction
                 throw self::malformed();
             }
 
-            $found = new self($action, $state, $position, validates: true);
+            $found = new self($action, $state, $position, validates: true, writes: true);
         }
 
         return $found;
@@ -79,6 +80,19 @@ final class MountedAction
     public static function forScope(Action $action, array $state): self
     {
         return new self($action, $state, 0, validates: false);
+    }
+
+    /**
+     * For a nested action's mount pass (ADR-0114), the one place on the scope path a parent is
+     * judged: validated at `$position`, its place in the chain nearest first, and never written.
+     *
+     * @internal
+     *
+     * @param  array<array-key, mixed>  $state
+     */
+    public static function forMount(Action $action, array $state, int $position): self
+    {
+        return new self($action, $state, $position, validates: true);
     }
 
     /**
@@ -143,7 +157,7 @@ final class MountedAction
     public function getValidatedData(): array
     {
         if (! $this->validates) {
-            throw new LogicException(sprintf('The parent "%s" was read inside a nested modal\'s re-evaluation, where getValidatedData() is not offered: a reactive pass is not where a parent is judged. Read it in the nested action\'s handler through MountedAction::fromRequest().', $this->getKey()));
+            throw new LogicException(sprintf('The action "%s" was read inside a nested modal\'s re-evaluation, where getValidatedData() is not offered: a reactive pass is not where a parent is judged. Read it in the nested action\'s mountUsing(), or in its handler through MountedAction::fromRequest().', $this->getKey()));
         }
 
         $form = $this->action->modalSchemaForm();
@@ -174,6 +188,10 @@ final class MountedAction
      */
     public function fillData(array $data): void
     {
+        if (! $this->writes) {
+            throw new LogicException(sprintf('fillData() writes back only from the nested action\'s handler, through MountedAction::fromRequest(); "%s" was read on a re-evaluation or a mount pass, which write nothing.', $this->getKey()));
+        }
+
         $values = [];
 
         foreach ($this->fieldNames() as $name) {
