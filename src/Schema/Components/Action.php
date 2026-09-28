@@ -26,6 +26,7 @@ use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\KeyBinding;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use ReflectionFunction;
+use ReflectionNamedType;
 use ReflectionParameter;
 
 /**
@@ -464,7 +465,7 @@ class Action extends Component
         return [
             'record' => PlaceholderScope::KEY_PLACEHOLDER,
             ...($this->hasMountUsing() ? ['opensAfterMount' => true] : []),
-            ...($this->hasForm ? [] : ['formless' => true]),
+            ...($this->hasForm || $this->requiresConfirmation ? [] : ['formless' => true]),
         ];
     }
 
@@ -534,11 +535,20 @@ class Action extends Component
 
         $url = $this->propValue('action');
 
-        if ($url instanceof Closure && in_array('arguments', array_map(static fn (ReflectionParameter $parameter): string => $parameter->getName(), new ReflectionFunction($url)->getParameters()), true)) {
+        if ($url instanceof Closure && array_filter(new ReflectionFunction($url)->getParameters(), $this->readsArguments(...)) !== []) {
             throw new LogicException(sprintf('The action "%s" draws its action() url from $arguments, and its arguments are sealed to that url, which its handler rebuilds without them. Keep the url independent of the arguments.', $this->reactiveScopeLabel()));
         }
 
         return ['arguments' => SealedArguments::seal($target, $this->getArguments(), $this->reactiveScopeLabel())];
+    }
+
+    /** A parameter that hands the closure the arguments, or the action holding them. */
+    private function readsArguments(ReflectionParameter $parameter): bool
+    {
+        $type = $parameter->getType();
+
+        return in_array($parameter->getName(), ['arguments', 'component'], true)
+            || ($type instanceof ReflectionNamedType && ! $type->isBuiltin() && $this instanceof ($type->getName()));
     }
 
     /** @return array<string, mixed> */

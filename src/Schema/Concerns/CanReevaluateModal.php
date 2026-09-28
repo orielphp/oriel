@@ -203,13 +203,13 @@ trait CanReevaluateModal
     }
 
     /**
-     * Until the page resolves the row's record, the modal's fields are not drawn, and neither is a
-     * formless mounter's content that names its row: its mount pass draws it. A confirmation draws
-     * no content (ADR-0116 review).
+     * Until the page resolves the row's record, nothing a modal naming its row draws is drawn: a
+     * form's fields and content arrive on its round trip, a formless mounter's on its mount pass,
+     * and a confirmation draws none (ADR-0116 review).
      */
     protected function withholdsChildren(): bool
     {
-        return $this->record === null && ! $this->requiresConfirmation && $this->rowModalReadsRecord();
+        return $this->record === null && $this->rowModalReadsRecord();
     }
 
     /**
@@ -359,9 +359,6 @@ trait CanReevaluateModal
             ...($written === [] ? [] : ['reactiveWrites' => $written]),
             ...($readsParent ? ['readsParent' => true] : []),
             ...($this->mountUsing !== null ? ['opensAfterMount' => true] : []),
-            // A confirmation whose mount reads its row names it on the mount pass, as a withheld
-            // modal does.
-            ...(! $this->hasForm && $this->record === null && $this->rowModalReadsRecord() ? ['record' => PlaceholderScope::KEY_PLACEHOLDER] : []),
         ];
     }
 
