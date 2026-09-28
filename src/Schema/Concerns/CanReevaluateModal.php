@@ -203,12 +203,13 @@ trait CanReevaluateModal
     }
 
     /**
-     * Until the page resolves the row's record, the modal's fields are not drawn. A modal with no
-     * form has none to withhold: its content draws against the record its opener lends.
+     * Until the page resolves the row's record, the modal's fields are not drawn, and neither is a
+     * formless mounter's content that names its row: its mount pass draws it. A confirmation draws
+     * no content (ADR-0116 review).
      */
     protected function withholdsChildren(): bool
     {
-        return $this->record === null && $this->hasForm && $this->rowModalReadsRecord();
+        return $this->record === null && ! $this->requiresConfirmation && $this->rowModalReadsRecord();
     }
 
     /**
@@ -358,10 +359,9 @@ trait CanReevaluateModal
             ...($written === [] ? [] : ['reactiveWrites' => $written]),
             ...($readsParent ? ['readsParent' => true] : []),
             ...($this->mountUsing !== null ? ['opensAfterMount' => true] : []),
-            // A mount reading its row names it on the mount pass, as a withheld form does. A content
-            // modal says it has no form, since a record and no fields is also a withheld form's
-            // shape, one the client cannot tell apart (ADR-0116); a confirmation says so by `confirm`.
-            ...(! $this->hasForm && $this->record === null && $this->rowModalReadsRecord() ? ['record' => PlaceholderScope::KEY_PLACEHOLDER, ...($this->requiresConfirmation ? [] : ['formless' => true])] : []),
+            // A confirmation whose mount reads its row names it on the mount pass, as a withheld
+            // modal does.
+            ...(! $this->hasForm && $this->record === null && $this->rowModalReadsRecord() ? ['record' => PlaceholderScope::KEY_PLACEHOLDER] : []),
         ];
     }
 
