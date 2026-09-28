@@ -120,6 +120,23 @@ class RmcAnnotatePage extends Page
     }
 }
 
+// The row modal itself reads the record, so it is fetched, and lends that record to its content.
+class RmcLentPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Rename')
+                ->key('rename')
+                ->action('/rmc/rename/{key}')
+                ->schema([TextInput::make('name')->default(fn (?RmcProject $record): ?string => $record?->getAttribute('name'))])
+                ->modalContent([
+                    Action::make('Inspect')->key('inspect')->action('/rmc/inspect')->mountUsing(rmcMounts('inspect'))->schema([TextInput::make('note')]),
+                ]),
+        ])];
+    }
+}
+
 // An author's own record wins over the row, as v5's `! $action->hasRecord()` keeps it.
 class RmcPinnedPage extends Page
 {
@@ -211,6 +228,7 @@ beforeEach(function (): void {
     Page::route('rmc-glance', RmcGlancePage::class);
     Page::route('rmc-annotate', RmcAnnotatePage::class);
     Page::route('rmc-pinned', RmcPinnedPage::class);
+    Page::route('rmc-lent', RmcLentPage::class);
     Page::route('rmc-records', RmcRecordsPage::class);
 });
 
@@ -240,6 +258,20 @@ it('hands a content action\'s mountUsing() the row\'s record on a mount pass nam
     }
 
     expect(RmcSpy::$mounted)->toBe(['inspect:Apollo', 'deep:Apollo', 'grouped:Apollo', 'archive:Apollo']);
+});
+
+// Withholding reads the action's OWN record: the record its row modal lends draws it, but its own
+// round trips still have to name the row, which only the placeholder on its node can carry.
+it('still has a content action name its row inside the row modal\'s own answer, lent record and all', function (): void {
+    $apollo = RmcProject::create(['name' => 'Apollo']);
+
+    $scope = rmcScope($this, '/rmc-lent', ['state' => ['name' => ''], 'updated' => null, 'action' => 'rename', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
+    $inspect = rmcFind($scope, 'inspect');
+
+    expect($scope['children'][0]['props']['default'])->toBe('Apollo')
+        ->and($inspect['props']['record'] ?? null)->toBe('{key}')
+        ->and($inspect['props']['opensAfterMount'] ?? null)->toBeTrue()
+        ->and($inspect)->not->toHaveKey('children');
 });
 
 it('runs no content action\'s mountUsing() for a row whose modal around it is hidden for that record', function (): void {
