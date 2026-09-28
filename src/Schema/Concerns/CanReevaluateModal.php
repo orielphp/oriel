@@ -192,12 +192,6 @@ trait CanReevaluateModal
             return;
         }
 
-        // A content modal with no form arrives, once it names its row, in the shape of a withheld
-        // form, and the renderer cannot tell the two apart (ADR-0114 amendment, filed).
-        if (! $this->hasForm && ! $this->requiresConfirmation && $this->rowModalReadsRecord()) {
-            throw new LogicException(sprintf('The action "%s" opens a content modal with no form inside a table row\'s modal, and its mountUsing() or its content needs the row\'s record on its mount pass, which such a modal cannot name. Give it a schema(), make it a confirmation, or validate the row in its handler.', $this->reactiveScopeLabel()));
-        }
-
         // Read the record its opener lends it first: only a modal nothing lends one is refused.
         if (! $this->hasForm && $this->modalDrawsRecord() && $this->modalRecord() === null && ! $this->rowModalReadsRecord()) {
             throw new LogicException(sprintf('The row action "%s" draws a modal that reads $record, and a row\'s record is fetched with its modal\'s form. Declare the fields it shows in schema().', $this->reactiveScopeLabel()));
@@ -364,8 +358,10 @@ trait CanReevaluateModal
             ...($written === [] ? [] : ['reactiveWrites' => $written]),
             ...($readsParent ? ['readsParent' => true] : []),
             ...($this->mountUsing !== null ? ['opensAfterMount' => true] : []),
-            // A mount reading its row names it on the mount pass, as a withheld form does.
-            ...(! $this->hasForm && $this->record === null && $this->rowModalReadsRecord() ? ['record' => PlaceholderScope::KEY_PLACEHOLDER] : []),
+            // A mount reading its row names it on the mount pass, as a withheld form does. A content
+            // modal says it has no form, since a record and no fields is also a withheld form's
+            // shape, one the client cannot tell apart (ADR-0116); a confirmation says so by `confirm`.
+            ...(! $this->hasForm && $this->record === null && $this->rowModalReadsRecord() ? ['record' => PlaceholderScope::KEY_PLACEHOLDER, ...($this->requiresConfirmation ? [] : ['formless' => true])] : []),
         ];
     }
 
