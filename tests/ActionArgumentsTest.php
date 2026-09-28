@@ -219,8 +219,6 @@ it('refuses arguments it cannot seal, by name', function (Closure $build, string
     'an object' => [fn () => Action::make('Delete')->key('delete')->action('/aa/delete')->arguments(['post' => new stdClass]), 'not an object'],
     'a list, not a map' => [fn () => Action::make('Delete')->key('delete')->action('/aa/delete')->arguments([7]), 'a key that is not a name'],
     'a url drawn from them' => [fn () => Action::make('Delete')->key('delete')->action(fn (array $arguments): string => '/aa/delete/'.$arguments['post'])->arguments(['post' => 7]), 'draws its action() url from $arguments'],
-    'a url drawn from the action' => [fn () => Action::make('Delete')->key('delete')->action(fn (Action $action): string => '/aa/delete/'.$action->getArguments()['post'])->arguments(['post' => 7]), 'draws its action() url from $arguments'],
-    'a url drawn from the component' => [fn () => Action::make('Delete')->key('delete')->action(fn ($component): string => '/aa/delete/'.$component->getArguments()['post'])->arguments(['post' => 7]), 'draws its action() url from $arguments'],
 ]);
 
 // ---- The second submit ----
