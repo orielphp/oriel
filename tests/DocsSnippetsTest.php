@@ -151,7 +151,7 @@ function docSnippetSkipExpectations(): array
         'missing-context:table-no-datasource' => ['class' => InvalidArgumentException::class, 'contains' => 'needs a data source'],
         'missing-context:page' => ['class' => LogicException::class, 'contains' => [
             'reads $parentAction or $mountedActions',
-            "declares mountUsing(), which runs as a nested action's modal opens, on a pass its page answers",
+            'declares mountUsing(), which runs on a mount pass',
         ]],
         'missing-context:constraint-unbound' => ['class' => LogicException::class, 'contains' => 'before it was bound to a model'],
     ];

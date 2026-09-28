@@ -8,7 +8,11 @@ use Closure;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 use Oriel\Oriel\Actions\MountedAction;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
+use Oriel\Oriel\Schema\Components\Utilities\Set;
 use ReflectionFunction;
+use ReflectionNamedType;
 
 /**
  * v5's mount seam, for a nested action (ADR-0114). `mountUsing()` runs on the page when the action
@@ -28,6 +32,15 @@ trait CanBeMounted
         $this->mountUsing = $callback;
 
         return $this;
+    }
+
+    /**
+     * Read where the action is drawn, so the mount is left out: it runs on the action's own mount
+     * pass, which fetches the record itself, never where its opener's modal draws it.
+     */
+    public function readsRecord(): bool
+    {
+        return self::holdsRecordReader(array_filter((array) $this, fn (mixed $value): bool => $value !== $this->mountUsing));
     }
 
     /** @internal */
@@ -98,9 +111,17 @@ trait CanBeMounted
             throw new LogicException(sprintf('The action "%s" declares both mountUsing() and prefill(). v5\'s fillForm() is itself a mountUsing(), so one replaces the other; keep one.', $label));
         }
 
+        // By name and by type: a typed parameter would otherwise reach the container on every click.
         foreach (new ReflectionFunction($this->mountUsing)->getParameters() as $parameter) {
-            if (in_array($parameter->getName(), ['schema', 'form'], true)) {
+            $type = $parameter->getType();
+            $class = $type instanceof ReflectionNamedType ? $type->getName() : null;
+
+            if (in_array($parameter->getName(), ['schema', 'form'], true) || $class === Form::class) {
                 throw new LogicException(sprintf('The mountUsing() of the action "%s" asks for $%s, and here the mount does not own the fill: field defaults and prefill() do.', $label, $parameter->getName()));
+            }
+
+            if (in_array($parameter->getName(), ['get', 'set', 'state', 'rawState'], true) || in_array($class, [Get::class, Set::class], true)) {
+                throw new LogicException(sprintf('The mountUsing() of the action "%s" asks for $%s, and a mount writes and reads no form state: it runs before the form exists. Read parents through $parentAction or $mountedActions.', $label, $parameter->getName()));
             }
         }
     }

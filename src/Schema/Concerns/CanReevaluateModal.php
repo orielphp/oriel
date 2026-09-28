@@ -148,9 +148,13 @@ trait CanReevaluateModal
         return $this->hasForm && $this->placeholderScope === PlaceholderScope::Row && $this->modalReadsRecord();
     }
 
-    /** Its fields, its content and its footer actions: everything the modal draws. */
+    /** Its fields, its content and its footer actions: everything the modal draws, and its mount. */
     private function modalReadsRecord(): bool
     {
+        if ($this->mountUsing !== null && self::asksForRecord($this->mountUsing)) {
+            return true;
+        }
+
         foreach ([...$this->componentChildren(), ...$this->slotComponents()] as $child) {
             foreach ($child->reactiveComponents() as $component) {
                 if ($component->readsRecord()) {
@@ -291,7 +295,7 @@ trait CanReevaluateModal
         if (! $this->hasProp('reactive')) {
             if ($this->mountUsing !== null) {
                 throw new LogicException(sprintf(
-                    'The action "%s" declares mountUsing(), which runs as a nested action\'s modal opens, on a pass its page answers: put the action in a modal\'s footer or content, inside a Page\'s content(), not in a form field\'s slot.',
+                    'The action "%s" declares mountUsing(), which runs on a mount pass, and only a modal its page draws can answer one: put the action in a modal\'s footer or content inside a Page\'s content(), not in a form field\'s slot or a modal a server effect opens.',
                     $this->reactiveScopeLabel(),
                 ));
             }

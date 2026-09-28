@@ -454,7 +454,7 @@ abstract class Component
     }
 
     /** @param  array<mixed>  $values */
-    private static function holdsRecordReader(array $values): bool
+    protected static function holdsRecordReader(array $values): bool
     {
         foreach ($values as $value) {
             if (($value instanceof Closure && self::asksForRecord($value)) || (is_array($value) && self::holdsRecordReader($value))) {
@@ -465,7 +465,7 @@ abstract class Component
         return false;
     }
 
-    private static function asksForRecord(Closure $closure): bool
+    protected static function asksForRecord(Closure $closure): bool
     {
         foreach (new ReflectionFunction($closure)->getParameters() as $parameter) {
             if ($parameter->getName() === 'record') {

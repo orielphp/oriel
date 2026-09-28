@@ -7,7 +7,9 @@ use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
+use Oriel\Oriel\Schema\Components\Utilities\Set;
 
 /*
  * ADR-0114: a nested action's mountUsing() runs on a mount pass sent before its modal opens, the
@@ -85,7 +87,8 @@ class MuDeepPage extends Page
         return [
             Action::make('Project')->key('project')->action('/mu/project')->schema([TextInput::make('name')->required()])->extraModalFooterActions([
                 Action::make('Milestone')->key('milestone')->action('/mu/milestone')->schema([TextInput::make('due')->required()])->extraModalFooterActions([
-                    Action::make('Task')->key('task')->action('/mu/task')->mountUsing(function (array $mountedActions): void {
+                    Action::make('Task')->key('task')->action('/mu/task')->mountUsing(function (array $mountedActions, MountedAction $parentAction): void {
+                        MuSpy::$mounted[] = $parentAction->getKey();
                         $mountedActions[0]->getValidatedData();
                         $mountedActions[1]->getValidatedData();
                     })->schema([TextInput::make('label')->visible(fn (Get $get): bool => $get('label') !== 'x')]),
@@ -220,7 +223,9 @@ it('keys each parent by its place in the chain, nearest first, as the request pa
         Page::REACTIVE_MOUNTING_KEY => true,
     ]);
 
-    expect(array_keys($scope['props']['mountErrors']))->toBe(['_oriel_parents.1.name', '_oriel_parents']);
+    expect(array_keys($scope['props']['mountErrors']))->toBe(['_oriel_parents.1.name', '_oriel_parents'])
+        // Review round one: $parentAction is the nearest parent, not the root.
+        ->and(MuSpy::$mounted)->toBe(['milestone']);
 
     $scope = muScope($this, '/mu-deep', [
         'state' => ['label' => ''],
@@ -279,7 +284,12 @@ it('refuses mountUsing() where no mount pass can run it, by name', function (Clo
     'no schema' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (): null => null), 'declares no schema()'],
     'beside prefill()' => [fn () => Action::make('A')->key('a')->action('/a')->prefill(['x' => 'y'])->mountUsing(fn (): null => null)->schema([TextInput::make('x')]), 'one replaces the other'],
     'asking for $schema' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn ($schema): null => null)->schema([TextInput::make('x')]), 'does not own the fill'],
-    'no page to answer it' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (): null => null)->schema([TextInput::make('x')]), 'on a pass its page answers'],
+    'asking for a Form by type' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (Form $f): null => null)->schema([TextInput::make('x')]), 'does not own the fill'],
+    'asking for $set' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn ($set): null => null)->schema([TextInput::make('x')]), 'writes and reads no form state'],
+    'asking for a Set by type' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (Set $write): null => null)->schema([TextInput::make('x')]), 'writes and reads no form state'],
+    'asking for a Get by type' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (Get $read): null => null)->schema([TextInput::make('x')]), 'writes and reads no form state'],
+    'asking for $state' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn ($state): null => null)->schema([TextInput::make('x')]), 'writes and reads no form state'],
+    'no page to answer it' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (): null => null)->schema([TextInput::make('x')]), 'only a modal its page draws'],
 ]);
 
 it('refuses mountUsing() on a root action, whose mount is its prefill()', function (): void {
