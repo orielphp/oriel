@@ -144,8 +144,8 @@ trait CanBeMounted
         $label = $this->propValue('label');
         $label = is_string($label) ? $label : 'action';
 
-        if (! $this->hasForm) {
-            throw new LogicException(sprintf('The action "%s" declares mountUsing() and declares no schema(). Its mount runs on the modal form\'s re-evaluation; a nested action without a form validates its parent in its handler through MountedAction::fromRequest().', $label));
+        if (! $this->opensModal()) {
+            throw new LogicException(sprintf('The action "%s" declares mountUsing() and opens no modal. Its mount runs before its modal opens; a nested action without one validates its parent in its handler through MountedAction::fromRequest().', $label));
         }
 
         if ($this->prefill !== null) {

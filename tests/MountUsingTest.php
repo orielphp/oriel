@@ -286,7 +286,8 @@ it('mounts an action that reads no parent with none, and a live one still answer
 it('refuses mountUsing() where no mount pass can run it, by name', function (Closure $build, string $message): void {
     expect(fn () => $build()->toNode())->toThrow(LogicException::class, $message);
 })->with([
-    'no schema' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (): null => null), 'declares no schema()'],
+    // ADR-0114 amendment: a confirmation or content modal mounts too; only an action with no modal cannot.
+    'no modal' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (): null => null), 'opens no modal'],
     'beside prefill()' => [fn () => Action::make('A')->key('a')->action('/a')->prefill(['x' => 'y'])->mountUsing(fn (): null => null)->schema([TextInput::make('x')]), 'one replaces the other'],
     'asking for $schema' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn ($schema): null => null)->schema([TextInput::make('x')]), 'does not own the fill'],
     'asking for a Form by type' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (Form $f): null => null)->schema([TextInput::make('x')]), 'does not own the fill'],

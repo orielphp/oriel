@@ -714,6 +714,19 @@ function fixtureBuilders(): array
                 TextInput::make('owner')->label('Owner'),
             ])
             ->reactive('/invoices/_oriel/reactive'),
+        // A confirmation or a content modal mounts too (ADR-0114 amendment): the same flag and
+        // endpoint, and no form to seed.
+        'nodes/action-confirm-opens-after-mount.json' => fn (): Component => Action::make('Archive plan')
+            ->key('archive-plan')
+            ->action('/plans/archive')
+            ->requiresConfirmation()
+            ->mountUsing(fn (?MountedAction $parentAction): ?array => $parentAction?->getValidatedData())
+            ->reactive('/plans/_oriel/reactive'),
+        'nodes/action-modal-content-opens-after-mount.json' => fn (): Component => Action::make('Preview plan')
+            ->key('preview-plan')
+            ->modalContent([Text::make('What the plan will look like.')])
+            ->mountUsing(fn (?MountedAction $parentAction): ?array => $parentAction?->getValidatedData())
+            ->reactive('/plans/_oriel/reactive'),
         // v5's export modal: a ticked box and a label per column, the label required while ticked.
         // `carriesTableState` is the wire addition, so the submit reads the reader's search and
         // sort; the page's endpoint is on it because the fields read state.
