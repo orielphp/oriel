@@ -493,13 +493,15 @@ class Action extends Component
      */
     public function rowRecordFetchers(): array
     {
-        $found = $this->rowModalReadsRecord() ? [$this] : [];
+        // An action holding its own record fetches nothing: the page keeps it.
+        $found = $this->record === null && $this->rowModalReadsRecord() ? [$this] : [];
+        $pending = $this->slotActions();
 
-        foreach ($this->slotActions() as $drawn) {
-            foreach ($drawn instanceof ActionGroup ? $drawn->componentChildren() : [$drawn] as $action) {
-                if ($action instanceof self) {
-                    $found = [...$found, ...$action->rowRecordFetchers()];
-                }
+        while (($drawn = array_shift($pending)) !== null) {
+            if ($drawn instanceof ActionGroup) {
+                array_push($pending, ...$drawn->componentChildren());
+            } elseif ($drawn instanceof self) {
+                $found = [...$found, ...$drawn->rowRecordFetchers()];
             }
         }
 

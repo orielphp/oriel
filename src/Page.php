@@ -479,8 +479,9 @@ abstract class Page
                     return null;
                 }
 
-                // v5 refuses to mount an action hidden for its record.
-                foreach ([...$ancestors, $action] as $component) {
+                // v5 refuses to mount an action hidden for its record, asked of the row actions of
+                // the table the row belongs to, never of an outer table's around it.
+                foreach ([...self::afterNearestTable($ancestors), $action] as $component) {
                     if (($component instanceof Action || $component instanceof ActionGroup) && ! $component->isVisibleForRecord($record)) {
                         return null;
                     }
@@ -493,6 +494,22 @@ abstract class Page
                 foreach (array_reverse($ancestors) as $ancestor) {
                     if ($ancestor instanceof Table) {
                         $ancestor->bindRowAsyncOptionUrls($action, $record);
+
+                        break;
+                    }
+                }
+            }
+
+            // v5 hands a nested action its parent's record unless it holds one
+            // (CanOpenModal.php:464-476); a row's is fetched above, never lent from outside it.
+            if ($action->getRecord() === null) {
+                foreach (array_reverse($ancestors) as $ancestor) {
+                    if ($ancestor instanceof Table) {
+                        break;
+                    }
+
+                    if ($ancestor instanceof Action && $ancestor->getRecord() !== null) {
+                        $action->record($ancestor->getRecord());
 
                         break;
                     }
@@ -578,6 +595,21 @@ abstract class Page
         $own = $payload['state'] ?? [];
 
         return [...$chain, MountedAction::forScope($action, is_array($own) ? $own : [])];
+    }
+
+    /**
+     * @param  list<Component>  $ancestors
+     * @return list<Component>
+     */
+    private static function afterNearestTable(array $ancestors): array
+    {
+        foreach (array_reverse($ancestors, preserve_keys: true) as $index => $ancestor) {
+            if ($ancestor instanceof Table) {
+                return array_slice($ancestors, $index + 1);
+            }
+        }
+
+        return $ancestors;
     }
 
     /** @param  list<Component>  $ancestors */
