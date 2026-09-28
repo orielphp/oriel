@@ -10,6 +10,7 @@ use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\ModalTableSelect;
 use Oriel\Oriel\Schema\Concerns\CanBeMounted;
 use Oriel\Oriel\Schema\Concerns\CanDeselectRecordsAfterCompletion;
@@ -545,6 +546,27 @@ class Action extends Component
     }
 
     /**
+     * A modal draws outside the form around its action, so a save trigger in it would save
+     * nothing; a form inside the modal answers for its own.
+     */
+    private function refuseSaveTriggersInModal(): void
+    {
+        $pending = [...$this->componentChildren(), ...$this->slotComponents()];
+
+        while (($component = array_shift($pending)) !== null) {
+            if ($component instanceof Form) {
+                continue;
+            }
+
+            if (($component instanceof self && $component->savesEnclosingForm()) || ($component instanceof Field && $component->triggersSave())) {
+                throw new LogicException(sprintf('The action "%s" draws a save trigger in its modal (savesForm() on an action, or savesOnChange() on a field), and a modal draws outside the form around its action, so the trigger would save nothing. Put the trigger in the form itself.', $this->reactiveScopeLabel()));
+            }
+
+            array_push($pending, ...$component->componentChildren(), ...$component->slotComponents());
+        }
+    }
+
+    /**
      * A modal posting to a relation manager's store or update route is drawn under the operation
      * that route validates with, as v5 draws a create or edit action's form.
      *
@@ -577,6 +599,7 @@ class Action extends Component
         $props = [...$props, ...($this->withholdsChildren() ? ['record' => PlaceholderScope::KEY_PLACEHOLDER, ...($this->hasMountUsing() ? ['opensAfterMount' => true] : [])] : $this->prepareModalScope($this->modalOperation($props)))];
 
         $this->refuseDeferredContainersInSchema();
+        $this->refuseSaveTriggersInModal();
 
         if ($this->hasForm && ! array_key_exists('action', $props)) {
             throw new InvalidArgumentException('An action with a modal form declares the action() it submits to.');

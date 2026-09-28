@@ -6,6 +6,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -151,6 +152,45 @@ it('refuses an endpoint nothing triggers', function (): void {
 
     expect(fn (): array => $form->toNode())
         ->toThrow(InvalidArgumentException::class, 'nothing triggers it');
+});
+
+it('refuses a save trigger drawn in a modal, which renders outside the form around it', function (Closure $modal): void {
+    $form = Form::make('/settings')
+        ->saveUsing('/settings/save')
+        ->saveWithoutAuthorization()
+        ->schema([Toggle::make('notifications_enabled')->savesOnChange(), $modal()]);
+
+    expect(fn (): array => $form->toNode())
+        ->toThrow(LogicException::class, 'draws a save trigger in its modal');
+})->with([
+    'a content modal' => [fn (): Action => Action::make('Open')->modalContent([Action::make('Save')->savesForm()])],
+    'a form modal footer' => [fn (): Action => Action::make('Open')->action('/x')->schema([TextInput::make('m')])->extraModalFooterActions([Action::make('Save')->savesForm()])],
+    'a form modal schema' => [fn (): Action => Action::make('Open')->action('/x')->schema([TextInput::make('m'), Action::make('Save')->savesForm()])],
+    'a group in a content modal' => [fn (): Action => Action::make('Open')->modalContent([ActionGroup::make([Action::make('Save')->savesForm()])])],
+    'a confirmation footer' => [fn (): Action => Action::make('Open')->action('/x')->requiresConfirmation()->extraModalFooterActions([Action::make('Save')->savesForm()])],
+    'a field saving on change in a form modal' => [fn (): Action => Action::make('Open')->action('/x')->schema([TextInput::make('m')->savesOnChange()])],
+]);
+
+it('refuses a save trigger in a modal with no form around it too', function (): void {
+    expect(fn (): array => Action::make('Open')->modalContent([Action::make('Save')->savesForm()])->toNode())
+        ->toThrow(LogicException::class, 'draws a save trigger in its modal');
+});
+
+it('counts a trigger in the form itself and in a group there, as its own', function (): void {
+    $direct = Form::make('/settings')->saveUsing('/settings/save')->saveWithoutAuthorization()->schema([TextInput::make('name'), Action::make('Save')->savesForm()]);
+    $grouped = Form::make('/settings')->saveUsing('/settings/save')->saveWithoutAuthorization()->schema([TextInput::make('name'), ActionGroup::make([Action::make('Save')->savesForm()])]);
+
+    expect($direct->toNode()['props'])->toHaveKey('save')
+        ->and($grouped->toNode()['props'])->toHaveKey('save');
+});
+
+it('leaves a nested form\'s triggers to the nested form', function (): void {
+    $inner = Form::make('/inner')->saveUsing('/inner/save')->saveWithoutAuthorization()->schema([TextInput::make('m'), Action::make('Save')->savesForm()]);
+    $outer = Form::make('/settings')->saveUsing('/settings/save')->saveWithoutAuthorization()->schema([TextInput::make('name'), $inner]);
+
+    expect(fn (): array => $outer->toNode())
+        ->toThrow(InvalidArgumentException::class, 'nothing triggers it')
+        ->and($inner->toNode()['props'])->toHaveKey('save');
 });
 
 it('refuses a save that states no authorization decision at all', function (): void {
