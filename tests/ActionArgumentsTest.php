@@ -252,6 +252,14 @@ it('reads a parent\'s arguments off its entry in the chain in the handler, opene
         ->and(fn () => $borrowed?->getArguments())->toThrow(ValidationException::class);
 });
 
+it('reads no arguments for a parent that posts nothing and whose entry carries no seal', function (): void {
+    $preview = Action::make('Preview')->key('preview')->modalContent([Text::make('A look.')]);
+
+    $mounted = MountedAction::fromRequest(aaRequest([MountedAction::REQUEST_KEY => [['key' => 'preview', 'state' => []]]]), $preview);
+
+    expect($mounted?->getArguments())->toBe([]);
+});
+
 it('hands a nested modal\'s closures its parents\' declared arguments on the page, whatever the chain posts', function (): void {
     $scope = aaScope($this, [
         'state' => ['parents' => ''],
