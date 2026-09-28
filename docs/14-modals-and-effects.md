@@ -533,7 +533,40 @@ public function draft(Request $request)
 
 Any action in the chain can be named, not only the direct parent: pass the grandparent to `fromRequest()` and you get its values.
 
-Inside the nested modal, a closure can ask for `$parentAction` (the nearest parent, or null) or `$mountedActions` (the chain, root first, the nested action itself last), as in Filament. Such a modal re-evaluates as it opens, so a default drawn from the parent is right when the reader first sees it, and a field the reader has changed keeps its value. The page answers that re-evaluation from its own schema: it finds the parents itself, and takes nothing from the request but their values. Type the parameter as nullable (`?MountedAction`), because the page draws the nested modal once before any parent is open. Only raw data is offered there; validating a parent belongs to the nested action's own request.
+Inside the nested modal, a closure can ask for `$parentAction` (the nearest parent, or null) or `$mountedActions` (the chain, root first, the nested action itself last), as in Filament. Such a modal re-evaluates as it opens, so a default drawn from the parent is right when the reader first sees it, and a field the reader has changed keeps its value. The page answers that re-evaluation from its own schema: it finds the parents itself, and takes nothing from the request but their values. Type the parameter as nullable (`?MountedAction`), because the page draws the nested modal once before any parent is open. Only raw data is offered there: a closure on a field is not where a parent is judged. Validating a parent belongs to the nested action's own request, or to its `mountUsing()`, below.
+
+### Checking the parent before the nested modal opens
+
+When the nested modal only makes sense for a valid parent, declare `mountUsing()` and call `getValidatedData()` in it, as in Filament. The nested action then opens its modal only once its page has checked the parent: its click sends that check first, the button shows it is busy, and then either the modal opens or it does not and the parent's own fields show what is wrong.
+
+```php
+use Oriel\Oriel\Actions\MountedAction;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Action::make('Create invoice')
+    ->key('create-invoice')
+    ->action(route('invoices.store'))
+    ->schema([
+        TextInput::make('title')->label('Title')->required(),
+    ])
+    ->extraModalFooterActions([
+        Action::make('Request a review')
+            ->key('request-review')
+            ->action(route('invoices.review'))
+            ->mountUsing(fn (MountedAction $parentAction): array => $parentAction->getValidatedData())
+            ->schema([
+                TextInput::make('reviewer')->label('Reviewer')->required(),
+                TextInput::make('subject')
+                    ->label('Subject')
+                    ->default(fn (?MountedAction $parentAction): string => 'Review: '.($parentAction?->getRawData()['title'] ?? '')),
+            ]),
+    ])
+```
+
+`mountUsing()` is handed `$parentAction` and `$mountedActions` as the nested modal's closures are, and `$record`. It is the one place inside a nested modal where a parent's `getValidatedData()` is offered, and any validation failure it throws keeps the modal closed. What it returns is ignored, and it writes nothing: `fillData()` stays with the handler. Because the check runs before the modal opens, a default drawn from the parent, like the subject above, is already right the first time the reader sees the modal. The handler should still validate the parent when the nested form is submitted: a request can reach it with no mount before it.
+
+It runs only for an action drawn inside another action's modal that has a form of its own, and the page refuses it anywhere else by name. A root action's mount is its fill, which is `prefill()`, and the two replace each other, as Filament's `fillForm()` is itself a `mountUsing()`. It takes no `$schema`, because field defaults and `prefill()` own the fill here.
 
 What a nested action cannot see: a modal it is not drawn inside (one opened beside it through a click-through modal, for instance), a page form, a table's selection, the parent's record, or a field the parent does not declare. A nested action dispatched as a GET carries nothing, since a URL is logged and shared.
 
