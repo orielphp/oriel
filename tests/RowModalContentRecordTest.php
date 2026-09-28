@@ -600,6 +600,8 @@ it('refuses a formless content modal in a row modal that would have to name its 
 
     expect(fn () => rmcEnvelope($this, '/rmc-peek-mount'))->toThrow(LogicException::class, 'a content modal with no form');
     expect(fn () => rmcEnvelope($this, '/rmc-content-mount'))->toThrow(LogicException::class, 'a content modal with no form');
+    // Review round three, R3-3: a root row action cannot mount, so the advice names the handler.
+    expect(fn () => rmcEnvelope($this, '/rmc-content-mount'))->toThrow(LogicException::class, 'or validate the row in its handler.');
 });
 
 it('refuses a row fetcher in a submenu of a records() table\'s row modal', function (): void {
@@ -631,14 +633,16 @@ it('hands the mounts inside an opener holding a record that record, as v5 hands 
         ->and(json_encode($look))->toContain('Look at [Apollo]');
 });
 
-// Review round two, R2-6, superseding round one's F7: a row fetcher of a table inside another table
-// row's modal names only its own row, so the outer row's visibility cannot be asked on its round trip.
-// It is refused by name rather than answered past a hidden outer action (filed).
-it('refuses a row fetcher of a table inside another table row\'s modal', function (): void {
+// Review round one, F7. Round two's R2-6 refused this construct instead, and round three found that
+// refusal took whole pages down; by the N2 precedent it was reverted rather than patched a third time,
+// and the outer row's visibility, which this round trip cannot name, is filed.
+it('asks a table inside a row modal about its own row, not the outer row action about it', function (): void {
     RmcProject::create(['name' => 'Apollo']);
-    $this->withoutExceptionHandling();
+    $task = RmcTask::create(['title' => 'Brief']);
 
-    expect(fn () => rmcEnvelope($this, '/rmc-inner-table'))->toThrow(LogicException::class, 'cannot name the outer row');
+    $scope = rmcScope($this, '/rmc-inner-table', ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey()]);
+
+    expect($scope['children'][0]['props']['default'] ?? null)->toBe('Brief');
 });
 
 it('asks an unkeyed row fetcher for a key in the words of its record, not of state', function (): void {
@@ -651,7 +655,7 @@ it('points a column\'s record-reading action at recordActions() and prefill(), s
     RmcProject::create(['name' => 'Apollo']);
     $this->withoutExceptionHandling();
 
-    expect(fn () => $this->get('/rmc-column-action', ['X-Inertia' => 'true']))->toThrow(LogicException::class, 'declare the action in recordActions()');
+    expect(fn () => $this->get('/rmc-column-action', ['X-Inertia' => 'true']))->toThrow(LogicException::class, 'keep the table out of a column\'s or an entry\'s action modal');
 });
 
 it('asks a nested action\'s own visibility once its record is bound, from its opener or its row', function (): void {
