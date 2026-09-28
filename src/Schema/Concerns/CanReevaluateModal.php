@@ -159,6 +159,12 @@ trait CanReevaluateModal
         return $this->hasForm || $this->mountUsing !== null ? $this->mountReadsRecord() || $this->modalDrawsRecord() : false;
     }
 
+    /** @internal Whether a table stamped this action, or its opener, as a row's. */
+    public function inTableRow(): bool
+    {
+        return $this->placeholderScope === PlaceholderScope::Row;
+    }
+
     private function mountReadsRecord(): bool
     {
         return $this->mountUsing !== null && self::asksForRecord($this->mountUsing);
@@ -173,7 +179,7 @@ trait CanReevaluateModal
     {
         foreach ([...$this->componentChildren(), ...$this->slotComponents()] as $child) {
             foreach ($child->reactiveComponents() as $component) {
-                if ($component->readsRecord() || ($component instanceof Action && ! $component->opensFormModal() && $component->getRecord() === null && $component->modalDrawsRecord())) {
+                if ($component->readsRecord() || ($component instanceof Action && ! $component->opensFormModal() && ! $component->hasMountUsing() && $component->getRecord() === null && $component->modalDrawsRecord())) {
                     return true;
                 }
             }
@@ -192,8 +198,14 @@ trait CanReevaluateModal
             return;
         }
 
+        // A content modal with no form arrives, once it names its row, in the shape of a withheld
+        // form, and the renderer cannot tell the two apart (ADR-0114 amendment, filed).
+        if (! $this->hasForm && ! $this->requiresConfirmation && $this->rowModalReadsRecord()) {
+            throw new LogicException(sprintf('The action "%s" opens a content modal with no form inside a table row\'s modal, and its mountUsing() or its content needs the row\'s record on its mount pass, which such a modal cannot name. Give it a schema(), make it a confirmation, or read the row in the row action\'s own mountUsing().', $this->reactiveScopeLabel()));
+        }
+
         // Read the record its opener lends it first: only a modal nothing lends one is refused.
-        if (! $this->hasForm && $this->modalDrawsRecord() && $this->modalRecord() === null) {
+        if (! $this->hasForm && $this->modalDrawsRecord() && $this->modalRecord() === null && ! $this->rowModalReadsRecord()) {
             throw new LogicException(sprintf('The row action "%s" draws a modal that reads $record, and a row\'s record is fetched with its modal\'s form. Declare the fields it shows in schema().', $this->reactiveScopeLabel()));
         }
 
@@ -254,9 +266,11 @@ trait CanReevaluateModal
         return $this->keyValue() ?? throw new LogicException(sprintf(
             'The action "%s" %s, and it has no key(). A re-evaluation names the action it answers, so give it one: ->key(\'%s\').',
             $this->reactiveScopeLabel(),
-            $this->record === null && $this->rowModalReadsRecord()
-                ? 'fetches its row\'s record on its own round trip'
-                : 'opens a modal whose schema reads state (a live() field, a hook, or a closure asking for $get or $set)',
+            match (true) {
+                $this->record === null && $this->rowModalReadsRecord() => 'fetches its row\'s record on its own round trip',
+                ! $this->hasForm && $this->mountUsing !== null => 'runs mountUsing() on a mount pass',
+                default => 'opens a modal whose schema reads state (a live() field, a hook, or a closure asking for $get or $set)',
+            },
             Str::slug($this->reactiveScopeLabel()),
         ));
     }

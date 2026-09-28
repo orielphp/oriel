@@ -353,6 +353,15 @@ abstract class Page
                 ));
             }
 
+            // A row of a table inside another table row's modal names only its own row, so the
+            // outer row's visibility could not be asked on its round trip (ADR-0114 amendment).
+            if ($action->rowModalReadsRecord() && self::insideAnOuterRow($ancestors)) {
+                throw new LogicException(sprintf(
+                    'The row action "%s" fetches its row from a table inside another table row\'s modal, and its round trip cannot name the outer row, so that row\'s visibility could not be asked. Read the row\'s values through prefill() instead.',
+                    $key,
+                ));
+            }
+
             // A nested modal names its parents by key, so every one it reads must have one.
             if ($action->modalReadsParent()) {
                 foreach ($ancestors as $ancestor) {
@@ -465,7 +474,7 @@ abstract class Page
                 continue;
             }
 
-            foreach ([...$ancestors, $action] as $component) {
+            foreach ($ancestors as $component) {
                 if (! $component->isVisible()) {
                     return null;
                 }
@@ -514,6 +523,12 @@ abstract class Page
                         break;
                     }
                 }
+            }
+
+            // Asked once its record is bound: a nested action's visible() reads the record its
+            // opener lends it, as it did where it was drawn.
+            if (! $action->isVisible()) {
+                return null;
             }
 
             $chain = $this->mountedChain($action, $ancestors, $payload);
@@ -610,6 +625,24 @@ abstract class Page
         }
 
         return $ancestors;
+    }
+
+    /** @param  list<Component>  $ancestors */
+    private static function insideAnOuterRow(array $ancestors): bool
+    {
+        $inside = self::afterNearestTable($ancestors);
+
+        if (count($inside) === count($ancestors)) {
+            return false;
+        }
+
+        foreach (array_slice($ancestors, 0, count($ancestors) - count($inside) - 1) as $ancestor) {
+            if ($ancestor instanceof Action && $ancestor->inTableRow()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @param  list<Component>  $ancestors */
