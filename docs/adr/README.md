@@ -992,6 +992,10 @@ The bounded position readout keeps its checkpoint and its five-driver `CASE`-ope
 
 - **A confirmation's modal content and footer actions (S, ADR-0114 second amendment, F5, filed 2026-09-28)**: core serializes both on a `requiresConfirmation()` action and `OrielConfirmDialog` draws neither. Either refuse them on a confirmation or draw them in the dialog; v5 draws them.
 
+- **A withheld modal's static refusals (XS-S, ADR-0116 review R4-1, filed 2026-09-28)**: a modal withheld until its row is named skips `prepareModalScope()`, so the refusal of a parent reader in its content fires on its mount pass instead of as the page loads. Run the record-free refusals before the withheld branch.
+
+- **An `action()` url read off the action (XS, ADR-0117 review R3-3, filed 2026-09-28)**: a url closure asking for the action itself or `$component` can read its arguments and seal a url its handler, which builds the action without them, cannot rebuild. Only a parameter named `$arguments` is refused; the docs say to keep the url independent of the arguments.
+
 - **Key bindings on an action group item (S, ADR-0114 second amendment, F6, filed 2026-09-28)**: `OrielActionGroup` registers no bindings, so an item's `keyBindings()` does nothing. Register them through the group's own select path, or refuse the setter on an item.
 
 ### Other planned records

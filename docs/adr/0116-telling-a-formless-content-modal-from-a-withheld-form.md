@@ -26,7 +26,7 @@ Before the answer both shapes are a record and no fields, and the content slot c
 
 ## Decision
 
-A formless content modal naming its row carries `formless: true` beside `record: '{key}'`. The renderer reads a modal as a withheld form only when it names a row and does not say it is formless: it waits for fields and draws a form with a submit for a withheld form, and opens content for a formless one, whatever its answer draws. A confirmation naming its row carries no bit, since `confirm` already says what it is and never reaches the modal host. The bit rides only where `record` does, so every other node is unchanged, and the withheld form's own shape (`nodes/action-modal-record.json`) is untouched.
+A formless content modal naming its row carries `formless: true` beside `record: '{key}'`, and is withheld whole on the page as a withheld form is: its mount pass draws its content against the row it names, so nothing in it is drawn with no record. The renderer reads a modal as a withheld form only when it names a row and does not say it is formless: it waits for fields and draws a form with a submit for a withheld form, and opens content for a formless one, whatever its answer draws. A confirmation naming its row carries no bit, since `confirm` already says what it is and never reaches the modal host. The bit rides only where `record` does, so every other node is unchanged, and the withheld form's own shape (`nodes/action-modal-record.json`) is untouched.
 
 The bit is additive both ways. An older renderer reading a new server sees the shape it could not tell apart before, and a newer renderer reading an older server never meets it, because that server refused it.
 
@@ -34,15 +34,30 @@ The bit is additive both ways. An older renderer reading a new server sees the s
 
 ## What was built
 
-**Core.** `CanReevaluateModal::prepareModalScope()` adds `formless: true` where it adds the row placeholder to a modal with no form that is not a confirmation. The refusal in `refuseRecordItCannotFetch()` ("opens a content modal with no form inside a table row's modal") is deleted with its test, replaced by pins that the shape names its row in the content and in the footer, that its mount pass is answered drawn against the row it names, and, as positive controls, that neither a withheld form nor a confirmation naming its row carries the bit. One fixture added, pre-flagged: `nodes/action-modal-content-names-row.json`, dumped from the builder's own output.
+**Core.** `withholdsChildren()` withholds every modal that names its row, and `Action::withheldProps()` adds `formless: true` to one with no form that is not a confirmation. The refusal in `refuseRecordItCannotFetch()` ("opens a content modal with no form inside a table row's modal") is deleted with its test, replaced by pins that the shape names its row in the content and in the footer, that its mount pass is answered drawn against the row it names, and, as positive controls, that neither a withheld form nor a confirmation naming its row carries the bit. One fixture added, pre-flagged: `nodes/action-modal-content-names-row.json`, dumped from the builder's own output; it lost its content within the session, before any push, when the review's A-F1 withheld it.
 
 **Renderer.** `OrielModal` derives `withheldForm` from `record` and the bit, and both "awaiting the row's fields" and "has a form" read it. The pins say why each guess could never work: a formless modal naming its row opens as content with no submit whether its answer draws content or none, and a withheld form whose fields are all hidden for its row still offers its submit.
 
 **Playground.** "Preview the reminder", beside "Schedule a reminder" in the task Edit modal's content on `/oriel-projects/{id}/edit`: a content modal whose mount reads the row's stored task, declining onto the modal's own Due date field when none is saved, and whose content draws the task. It writes nothing. The visual review found both content actions stretched over half the row each, so they take `grow(false)` and a pin measures them adjacent.
 
+## Adversarial review
+
+The Opus reviewer probed the build by execution, told to refute it. The renderer's reading held on every shape tried: inside a section, a group, a footer, two formless levels deep, a formless modal with a `{key}` footer action, a withheld form with a mount, and `opensModal()` on a formless node with no content, and nothing else in the renderer reads `record` as having a form. Two findings on the core side, both introduced by this record's first commit and fixed red first:
+
+- **A-F1 (medium).** The formless mounter's content was still drawn into the page payload, with no record, though the mount answer replaces it. A content closure typed with a non-nullable record took the whole page down with a `TypeError`. It is withheld whole now.
+- **A-F2 (low).** A formless action drawing the lent record inside such a mounter was refused on the page, with advice that did not apply, though the mount pass served it. Withholding the mounter cleared it: the child is drawn on the mounter's own answer.
+
+Round three, on those fixes, found them holding: nothing was drawn with a null record on the page (a footer action's `visible()` typed with a non-nullable record, two levels deep, a mounter inside a group, a mounter under a withheld form), the withheld node kept its label, colour, badge, key bindings, attributes and heading, and every mount answer drew against its row. One finding, pre-existing since the ADR-0114 amendment:
+
+- **R3-2 (low).** A confirmation naming its row still drew its content on the page with no record, and a content closure typed with a non-nullable record took the page down, though no confirmation draws its content. Every modal naming its row is withheld now; a confirmation carries `record` and no `formless`, and `Action::withheldProps()` is the one place both are emitted.
+
+Round four found the round-three fix holding (a withheld confirmation keeps `confirm`, its heading and labels, its key bindings, `record` and `opensAfterMount`, in a group too, and one whose mount reads nothing is not withheld), and one finding:
+
+- **R4-1 (low, pre-existing for a withheld form, widened by withholding a formless mounter and a confirmation), filed.** A withheld modal skips `prepareModalScope()`, and with it the static refusal of a parent reader in its content, so that refusal fires on the mount pass rather than as the page loads. Moving the check before the withheld branch would be the third patch at the withholding seam this session, so by the N2 precedent it is filed rather than made.
+
 ## Mutation checks
 
-Against committed work, each restored from a file backup: the renderer ignoring the bit (two unit pins red; in the browser, with both bundles rebuilt, the preview drew a form, served literal `formless` in `dist/index.js` 0 under the mutant and 1 after the restore), core no longer emitting it (three red, the fixture among them), and core emitting it on a confirmation too (the positive control red).
+Against committed work, each restored from a file backup: the renderer ignoring the bit (two unit pins red; in the browser, with both bundles rebuilt, the preview drew a form, served literal `formless` in `dist/index.js` 0 under the mutant and 1 after the restore), core no longer emitting it (three red, the fixture among them), and core emitting it on a confirmation too (the positive control red). After the review, withholding reverted to forms only took the page down again (four red), withholding everything but a confirmation took it down on the confirmation (three red), and a confirmation saying `formless` failed its control (two red).
 
 ## Rule 6
 
