@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel;
 
+use Faker\Generator;
 use Inertia\Inertia;
 use Oriel\Oriel\Effects\Effect;
 use Oriel\Oriel\Notifications\Notification;
@@ -15,6 +16,47 @@ use Spatie\LaravelPackageTools\PackageServiceProvider;
 
 class OrielServiceProvider extends PackageServiceProvider
 {
+    /**
+     * v5's own `FormsServiceProvider::packageRegistered()`, ported whole: `fakerphp/faker` is a
+     * suggested dev dependency here too (`composer.json`), so a consumer without it still boots.
+     * Idempotent against every already-resolved `Generator` binding, then `afterResolving` for
+     * every one resolved later, so the provider lands whichever `fake()` a consumer already has.
+     */
+    public function packageRegistered(): void
+    {
+        if (! class_exists(Generator::class)) {
+            return;
+        }
+
+        $registerFakerProvider = static function (Generator $faker): void {
+            foreach ($faker->getProviders() as $provider) {
+                if ($provider instanceof FakerProvider) {
+                    return;
+                }
+            }
+
+            $faker->addProvider(new FakerProvider($faker));
+        };
+
+        $fakerBindings = [
+            Generator::class,
+            ...array_filter(
+                array_keys($this->app->getBindings()),
+                static fn (string $binding): bool => str_starts_with($binding, Generator::class.':'),
+            ),
+        ];
+
+        foreach ($fakerBindings as $fakerBinding) {
+            if (! $this->app->resolved($fakerBinding)) {
+                continue;
+            }
+
+            $registerFakerProvider($this->app->make($fakerBinding));
+        }
+
+        $this->app->afterResolving(Generator::class, $registerFakerProvider);
+    }
+
     public function configurePackage(Package $package): void
     {
         $package
