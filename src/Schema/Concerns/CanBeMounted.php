@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Concerns;
 
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 use Oriel\Oriel\Actions\MountedAction;
@@ -13,6 +14,8 @@ use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
 use ReflectionFunction;
 use ReflectionNamedType;
+use ReflectionType;
+use ReflectionUnionType;
 
 /**
  * v5's mount seam, for a nested action (ADR-0114). `mountUsing()` runs on the page when the action
@@ -40,7 +43,12 @@ trait CanBeMounted
      */
     public function readsRecord(): bool
     {
-        return self::holdsRecordReader(array_filter((array) $this, fn (mixed $value): bool => $value !== $this->mountUsing));
+        $values = (array) $this;
+
+        // By the property, not the value: the same closure may also be drawn.
+        unset($values["\0".self::class."\0mountUsing"]);
+
+        return self::holdsRecordReader($values);
     }
 
     /** @internal */
@@ -94,6 +102,18 @@ trait CanBeMounted
         return ['type' => $this->type(), 'key' => $this->keyValue(), 'props' => ['mountErrors' => $errors]];
     }
 
+    /** A single class type the mount hands over: a parent, the record, or this action itself. */
+    private function mountSuppliesType(?ReflectionType $type): bool
+    {
+        if (! $type instanceof ReflectionNamedType || $type->isBuiltin()) {
+            return false;
+        }
+
+        $class = $type->getName();
+
+        return $class === MountedAction::class || is_a($class, Model::class, true) || $this instanceof $class;
+    }
+
     private function refuseMountItCannotRun(): void
     {
         if ($this->mountUsing === null) {
@@ -111,17 +131,28 @@ trait CanBeMounted
             throw new LogicException(sprintf('The action "%s" declares both mountUsing() and prefill(). v5\'s fillForm() is itself a mountUsing(), so one replaces the other; keep one.', $label));
         }
 
-        // By name and by type: a typed parameter would otherwise reach the container on every click.
+        // Checked against what a mount supplies, by name or by type: anything else would reach the
+        // container, or fail to resolve, on every click.
         foreach (new ReflectionFunction($this->mountUsing)->getParameters() as $parameter) {
+            $name = $parameter->getName();
             $type = $parameter->getType();
-            $class = $type instanceof ReflectionNamedType ? $type->getName() : null;
+            $parts = match (true) {
+                $type instanceof ReflectionNamedType => [$type],
+                $type instanceof ReflectionUnionType => $type->getTypes(),
+                default => [],
+            };
+            $classes = array_map(static fn (ReflectionType $part): string => $part instanceof ReflectionNamedType ? $part->getName() : '', $parts);
 
-            if (in_array($parameter->getName(), ['schema', 'form'], true) || $class === Form::class) {
-                throw new LogicException(sprintf('The mountUsing() of the action "%s" asks for $%s, and here the mount does not own the fill: field defaults and prefill() do.', $label, $parameter->getName()));
+            if (in_array($name, ['schema', 'form'], true) || in_array(Form::class, $classes, true)) {
+                throw new LogicException(sprintf('The mountUsing() of the action "%s" asks for $%s, and here the mount does not own the fill: field defaults and prefill() do.', $label, $name));
             }
 
-            if (in_array($parameter->getName(), ['get', 'set', 'state', 'rawState'], true) || in_array($class, [Get::class, Set::class], true)) {
-                throw new LogicException(sprintf('The mountUsing() of the action "%s" asks for $%s, and a mount writes and reads no form state: it runs before the form exists. Read parents through $parentAction or $mountedActions.', $label, $parameter->getName()));
+            if (in_array($name, ['get', 'set', 'state', 'rawState'], true) || array_intersect($classes, [Get::class, Set::class]) !== []) {
+                throw new LogicException(sprintf('The mountUsing() of the action "%s" asks for $%s, and a mount writes and reads no form state: it runs before the form exists. Read parents through $parentAction or $mountedActions.', $label, $name));
+            }
+
+            if (! in_array($name, ['parentAction', 'mountedActions', 'record', 'component', 'model', 'operation', 'context'], true) && ! $this->mountSuppliesType($type)) {
+                throw new LogicException(sprintf('The mountUsing() of the action "%s" asks for $%s, which a mount cannot supply: it is handed $parentAction, $mountedActions, $record and the action itself.', $label, $name));
             }
         }
     }
