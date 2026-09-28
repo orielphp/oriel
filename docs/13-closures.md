@@ -23,7 +23,7 @@ An interface or a parent class the record also satisfies is the container's to a
 | every closure a field takes, `label()`, `placeholder()`, `helperText()`, `prefix()`, `suffix()`, `disabled()`, `default()`, `visible()`, `hidden()`, `required()` and `rules()` among them | every field in a form | `get`, `set`, `operation`, `context`, `record`, `model`, `state`, `rawState`, `component`, `parentRepeaterItemIndex` |
 | `options()` | `Select` | the same as every field |
 | `submitLabel()` | `Form` | none |
-| `label()`, `url()`, `action()` | `Action` | `record` |
+| `label()`, `url()`, `action()`, and every other closure an action takes | `Action` | `record`, `arguments` |
 | `label()` | `ActionGroup` | none |
 | `emptyStateHeading()`, `emptyStateDescription()` | `Table` | none |
 | `content()` | `Heading`, `Text` | none |

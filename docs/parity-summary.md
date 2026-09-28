@@ -1,10 +1,10 @@
 # Oriel vs Filament v5: the short version
 
-A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 263 rows.
+A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 264 rows.
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_263 rows: 173 full, 12 partial, 8 missing, 25 rejected, 20 settled, 25 oriel-only._
+_264 rows: 174 full, 12 partial, 8 missing, 25 rejected, 20 settled, 25 oriel-only._
 
 ## How to read the numbers
 
@@ -58,21 +58,21 @@ _20 rows: 17 full, 0 partial, 0 missing, 2 rejected, 0 settled, 1 oriel-only._
 
 ## Actions and modals
 
-_28 rows: 18 full, 1 partial, 1 missing, 1 rejected, 6 settled, 1 oriel-only._
+_28 rows: 19 full, 1 partial, 0 missing, 1 rejected, 6 settled, 1 oriel-only._
 
-**Whole.** The common path is near drop in. Closures become POST endpoints and prefill is inline or a GET; slideOver, modal content as schema, extra footer actions, nested actions reading their parent modal, multi-step modals, reactive modal forms, the Effect channel, the soft delete presets, and v5's queued export and import with the column picker and the column mapper.
+**Whole.** The common path is near drop in. Closures become POST endpoints and prefill is inline or a GET; slideOver, modal content as schema, extra footer actions, action arguments with the second submit, nested actions reading their parent modal, multi-step modals, reactive modal forms, the Effect channel, the soft delete presets, and v5's queued export and import with the column picker and the column mapper.
 
-**Gap.** One `partial` row, nested action parent data: a nested action reads, validates and fills its parent modal, checks it before a form, a confirmation or a content modal opens, and takes its record as v5 hands it, the row's in a table row's modal; what is left is a formless content modal that would name its row, an opener holding its own record inside a row modal, and an intermediate opener whose visibility reads the lent record. One `missing`: action arguments, an open question.
+**Gap.** One `partial` row, nested action parent data: a nested action reads, validates and fills its parent modal, checks it before a form, a confirmation or a content modal opens, and takes its record as v5 hands it, the row's in a table row's modal; what is left, all inside a table row's modal, is an opener holding its own record, an intermediate opener whose visibility reads the lent record, and a table naming the outer row. No `missing` rows.
 
 **Refused.** Action lifecycle hooks. Six rows are `settled`: the automatic success or failure notification (`BulkProcessingReport` ships the arithmetic, and the moment of sending is the application's), ReplicateAction, trigger chrome, the modal chrome tail, `Actions::make()` (covered by `Flex`), and Import/Export (the export picker's select-all links are server closures).
 
 ## Forms: fields
 
-_48 rows: 28 full, 5 partial, 1 missing, 1 rejected, 7 settled, 6 oriel-only._
+_49 rows: 28 full, 5 partial, 2 missing, 1 rejected, 7 settled, 6 oriel-only._
 
 **Whole.** Every documented v5 field type but `CodeEditor`, Select breadth (multiple, searchable, async over one options URL contract, create and edit option), one date and time storage contract, Repeater and Builder including relationship persistence, item identity and v5's add, delete and reorder flags, relationship saving on Select, CheckboxList and ModalTableSelect through one sync, reactive state through a Precognition round trip, and validation composition: the fields declare rules and the application's FormRequest composes them. The `oriel-only` rows are non-navigating saves with their per-record authorization, the Country, Currency and Phone fields, and the form level notice for an unplaceable error.
 
-**Gap.** Five `partial` rows, all depth inside fields that already ship: `FileUpload`, `RichEditor`, `MorphToSelect`, `extraAttributes()` passthrough, and `ModalTableSelect` (both modes ship, but not inside a modal, a repeater item or a builder block). One `missing`: `CodeEditor`.
+**Gap.** Five `partial` rows, all depth inside fields that already ship: `FileUpload`, `RichEditor`, `MorphToSelect`, `extraAttributes()` passthrough, and `ModalTableSelect` (both modes ship, but not inside a modal, a repeater item or a builder block). Two `missing`: `CodeEditor`, and item actions in a Repeater's or a Builder's item header.
 
 **Refused.** `FileUpload::deleteUploadedFileUsing()`. Seven rows are `settled`: `Select searchable/async`, `Select createOptionForm()`, `MarkdownEditor`, `dehydrated()`/`dehydrateStateUsing()` (only `dehydrateStateUsing()` is refused), `ToggleButtons`, `Slider` (its `RawJs` members refused, because the wire carries no code), and the editor content fakers (`RichContentFaker`/`MarkdownFaker`, with every member built on a concept an editor lacks refused by name). The application's FormRequest is the only thing that enforces, composing what the fields declare and overriding it per key.
 
