@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as AuthUser;
+use Illuminate\Support\Collection;
 use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Field;
@@ -44,6 +46,9 @@ final class EvoLabelledRow extends Model implements EvoLabelled
 }
 
 final class EvoLabeller implements EvoLabelled {}
+
+/** @extends Builder<EvoChild> */
+final class EvoBuilder extends Builder {}
 
 /** Evaluates one closure as a field's default, the field drawn against the record. */
 function evoDefault(?Model $record, Closure $default): mixed
@@ -102,8 +107,9 @@ it('keeps the named injections and the typed utilities', function (): void {
     expect(evoDefault(new EvoChild(['name' => 'Apollo']), fn (Get $read, ?Model $record): string => $read::class.'|'.$record?->getAttribute('name')))->toBe(Get::class.'|Apollo');
 });
 
-it('hands a query to its base type', function (): void {
-    $query = EvoChild::query();
+it('hands a query and a collection to their base types, as v5\'s typed injections do', function (): void {
+    $query = new EvoBuilder(EvoChild::query()->getQuery());
+    $records = new EloquentCollection([new EvoChild]);
     $evaluator = new class
     {
         use EvaluatesClosures;
@@ -114,7 +120,8 @@ it('hands a query to its base type', function (): void {
         }
     };
 
-    expect($evaluator->run(fn (Builder $q): bool => $q === $query, ['query' => $query]))->toBeTrue();
+    expect($evaluator->run(fn (Builder $q): bool => $q === $query, ['query' => $query]))->toBeTrue()
+        ->and($evaluator->run(fn (Collection $rows): bool => $rows === $records, ['records' => $records]))->toBeTrue();
 });
 
 it('hands a mount the signed-in user for Authenticatable, and the record by name', function (): void {
