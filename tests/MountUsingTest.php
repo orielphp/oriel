@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Page;
@@ -296,12 +297,26 @@ it('refuses mountUsing() where no mount pass can run it, by name', function (Clo
     'asking for $arguments' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn ($arguments): null => null)->schema([TextInput::make('x')]), 'which a mount cannot supply'],
     'asking for $livewire' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn ($livewire): null => null)->schema([TextInput::make('x')]), 'which a mount cannot supply'],
     'asking for an intersection type' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (Form&Countable $w): null => null)->schema([TextInput::make('x')]), 'which a mount cannot supply'],
+    'a Model under another name' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (?Model $subject): null => null)->schema([TextInput::make('x')]), 'goes by the name $record'],
+    'an abstract class the container cannot build' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (Component $other, ?Countable $thing): null => null)->schema([TextInput::make('x')]), 'which a mount cannot supply'],
+    'a variadic' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (...$rest): null => null)->schema([TextInput::make('x')]), 'which a mount cannot supply'],
     'no page to answer it' => [fn () => Action::make('A')->key('a')->action('/a')->mountUsing(fn (): null => null)->schema([TextInput::make('x')]), 'only a modal its page draws'],
 ]);
 
 it('takes what a mount can supply, by name or by type, the positive control for the refusals', function (): void {
     $action = Action::make('A')->key('a')->action('/a')
         ->mountUsing(fn (?MountedAction $parentAction, array $mountedActions, ?Model $record, Action $action, Component $component, ?string $model, ?string $operation, ?MountedAction $nearest = null): null => null)
+        ->schema([TextInput::make('x')])
+        ->reactive('/_oriel/reactive');
+
+    expect($action->toNode()['props']['opensAfterMount'])->toBeTrue();
+});
+
+// Review round three, R3: what the evaluator already resolves stays legal: a default, a nullable
+// builtin, a class the container builds.
+it('takes a default, a nullable value and a service the container builds', function (): void {
+    $action = Action::make('A')->key('a')->action('/a')
+        ->mountUsing(fn (Request $request, ?string $note, $flag = null): null => null)
         ->schema([TextInput::make('x')])
         ->reactive('/_oriel/reactive');
 

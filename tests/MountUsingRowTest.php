@@ -11,6 +11,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Text;
 
 /*
  * ADR-0114 inside a table row's modal (review round one, F2): a nested action whose only record
@@ -43,11 +44,6 @@ class MurPage extends Page
                 ->action('/mur/rename/{key}')
                 ->hiddenForRecord(fn (MurProject $record): bool => $record->getAttribute('code') === 'secret')
                 ->schema([TextInput::make('name')])
-                ->modalContent([
-                    Action::make('Inspect')->key('inspect')->action('/mur/inspect')->mountUsing(function (?Model $record): void {
-                        MurSpy::$mounted[] = 'inspect:'.$record?->getAttribute('name');
-                    })->schema([TextInput::make('finding')]),
-                ])
                 ->extraModalFooterActions([
                     Action::make('Audit')->key('audit')->action('/mur/audit')->mountUsing(function (?Model $record, ?MountedAction $parentAction): void {
                         MurSpy::$mounted[] = $record?->getAttribute('name');
@@ -127,17 +123,6 @@ it('draws the row modal whole when only a nested mountUsing() reads the record, 
         ->and(murFind($rename, 'audit')['props']['opensAfterMount'] ?? false)->toBeTrue();
 });
 
-it('treats a nested action in the row modal\'s content as the row\'s too', function (): void {
-    $apollo = MurProject::create(['name' => 'Apollo']);
-
-    $envelope = $this->get('/mur', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
-    murScope($this, ['state' => ['finding' => ''], 'updated' => null, 'action' => 'inspect', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey(), Page::REACTIVE_OPENING_KEY => ['finding'], Page::REACTIVE_MOUNTING_KEY => true]);
-
-    expect(murFind($envelope, 'inspect')['props']['record'] ?? null)->toBe('{key}')
-        ->and(murFind($envelope, 'inspect')['props']['opensAfterMount'] ?? false)->toBeTrue()
-        ->and(MurSpy::$mounted)->toBe(['inspect:Apollo']);
-});
-
 it('still withholds the row modal for a closure it draws, when the same closure is also the mount', function (): void {
     MurProject::create(['name' => 'Apollo']);
 
@@ -159,4 +144,37 @@ it('runs no mountUsing() for a row whose modal around it is hidden for that reco
 
     expect(murScope($this, ['state' => ['note' => ''], 'updated' => null, 'action' => 'audit', Page::REACTIVE_RECORD_KEY => (string) $secret->getKey(), Page::REACTIVE_OPENING_KEY => ['note'], Page::REACTIVE_MOUNTING_KEY => true]))->toBeNull()
         ->and(MurSpy::$mounted)->toBe([]);
+});
+
+// Review round three, R1: forwarding the row's scope to the modal's content made a formless content
+// action reading $record refuse, so the row modal itself failed to open. The content keeps the
+// record its row modal lends it.
+class MurPeekPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->query(MurProject::query())->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Rename')
+                ->key('rename')
+                ->action('/mur/rename/{key}')
+                ->schema([TextInput::make('name')->default(fn (?MurProject $record): ?string => $record?->getAttribute('name'))])
+                ->modalContent([
+                    Action::make('Peek')->key('peek')->modalContent([Text::make()->content(fn (?Model $record): string => 'Peek at '.$record?->getAttribute('name'))]),
+                ]),
+        ])];
+    }
+}
+
+it('opens a row modal whose content holds a formless action reading the lent record', function (): void {
+    Page::route('mur-peek', MurPeekPage::class);
+    $apollo = MurProject::create(['name' => 'Apollo']);
+
+    $scope = $this->post('/mur-peek/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => ['state' => [], 'updated' => null, 'action' => 'rename', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]], [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => '1',
+        'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
+        'X-Inertia-Partial-Component' => 'OrielPage',
+    ])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
+
+    expect(json_encode($scope))->toContain('Peek at Apollo');
 });

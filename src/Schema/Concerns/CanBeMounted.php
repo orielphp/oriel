@@ -12,8 +12,10 @@ use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
+use ReflectionClass;
 use ReflectionFunction;
 use ReflectionNamedType;
+use ReflectionParameter;
 use ReflectionType;
 use ReflectionUnionType;
 
@@ -102,16 +104,34 @@ trait CanBeMounted
         return ['type' => $this->type(), 'key' => $this->keyValue(), 'props' => ['mountErrors' => $errors]];
     }
 
-    /** A single class type the mount hands over: a parent, the record, or this action itself. */
-    private function mountSuppliesType(?ReflectionType $type): bool
+    /**
+     * Whether the evaluator can resolve the parameter on a mount pass. A class type is tried
+     * against the bag and then the container before any default or null, so a Model not named
+     * $record would be built fresh, or fail, rather than be the row's.
+     */
+    private function mountResolves(ReflectionParameter $parameter): bool
     {
-        if (! $type instanceof ReflectionNamedType || $type->isBuiltin()) {
-            return false;
+        if (in_array($parameter->getName(), ['parentAction', 'mountedActions', 'record', 'component', 'model', 'operation', 'context', 'parentRepeaterItemIndex'], true)) {
+            return true;
         }
 
-        $class = $type->getName();
+        $type = $parameter->getType();
 
-        return $class === MountedAction::class || is_a($class, Model::class, true) || $this instanceof $class;
+        if ($type instanceof ReflectionNamedType && ! $type->isBuiltin()) {
+            $class = $type->getName();
+
+            if ($class === MountedAction::class || $this instanceof $class) {
+                return true;
+            }
+
+            if (is_a($class, Model::class, true)) {
+                return false;
+            }
+
+            return app()->bound($class) || (class_exists($class) && new ReflectionClass($class)->isInstantiable());
+        }
+
+        return ! $parameter->isVariadic() && ($parameter->isDefaultValueAvailable() || ($type !== null && $type->allowsNull()));
     }
 
     private function refuseMountItCannotRun(): void
@@ -131,8 +151,8 @@ trait CanBeMounted
             throw new LogicException(sprintf('The action "%s" declares both mountUsing() and prefill(). v5\'s fillForm() is itself a mountUsing(), so one replaces the other; keep one.', $label));
         }
 
-        // Checked against what a mount supplies, by name or by type: anything else would reach the
-        // container, or fail to resolve, on every click.
+        // Checked the way the evaluator resolves a parameter, so a closure that builds runs: by
+        // name from the mount's bag, by type from the bag or the container, else a default or null.
         foreach (new ReflectionFunction($this->mountUsing)->getParameters() as $parameter) {
             $name = $parameter->getName();
             $type = $parameter->getType();
@@ -151,8 +171,8 @@ trait CanBeMounted
                 throw new LogicException(sprintf('The mountUsing() of the action "%s" asks for $%s, and a mount writes and reads no form state: it runs before the form exists. Read parents through $parentAction or $mountedActions.', $label, $name));
             }
 
-            if (! in_array($name, ['parentAction', 'mountedActions', 'record', 'component', 'model', 'operation', 'context'], true) && ! $this->mountSuppliesType($type)) {
-                throw new LogicException(sprintf('The mountUsing() of the action "%s" asks for $%s, which a mount cannot supply: it is handed $parentAction, $mountedActions, $record and the action itself.', $label, $name));
+            if (! $this->mountResolves($parameter)) {
+                throw new LogicException(sprintf('The mountUsing() of the action "%s" asks for $%s, which a mount cannot supply: it is handed $parentAction, $mountedActions, $record and the action itself, a service the container builds, or a default. A record goes by the name $record.', $label, $name));
             }
         }
     }
