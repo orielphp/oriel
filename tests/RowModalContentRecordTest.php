@@ -99,6 +99,10 @@ class RmcStrictMountPage extends Page
                     Action::make('Outer')->key('outer')->mountUsing(fn (): null => null)->modalContent([
                         Action::make('Lent')->key('lent')->modalContent([Text::make()->content(fn (?Model $record): string => 'Lent at ['.$record?->getAttribute('name').']')]),
                     ]),
+                    // Round three, R3-2: a confirmation draws no content, and serialized it read no record.
+                    Action::make('Confirm strict')->key('confirm-strict')->action('/rmc/confirm')->requiresConfirmation()->mountUsing(fn (): null => null)->modalContent([
+                        Text::make()->content(fn (Model $record): string => 'Confirm at ['.$record->getAttribute('name').']'),
+                    ]),
                 ]),
         ])];
     }
@@ -658,6 +662,9 @@ it('withholds what a formless mounter naming its row draws, so the page never dr
     expect($strict['props'] ?? [])->toMatchArray(['record' => '{key}', 'formless' => true, 'opensAfterMount' => true])
         ->and($strict)->not->toHaveKey('slots')
         ->and($outer)->not->toHaveKey('slots')
+        ->and(rmcFind($envelope, 'confirm-strict'))->not->toHaveKey('slots')
+        ->and(rmcFind($envelope, 'confirm-strict')['props'] ?? [])->toMatchArray(['confirm' => true, 'record' => '{key}', 'opensAfterMount' => true])
+        ->and(rmcFind($envelope, 'confirm-strict')['props'] ?? [])->not->toHaveKey('formless')
         ->and(json_encode(rmcScope($this, '/rmc-strict-mount', rmcMountPass('strict', $apollo))))->toContain('Strict at [Apollo]')
         // A formless action drawing the lent record inside it is drawn on the mounter's own answer.
         ->and(json_encode(rmcScope($this, '/rmc-strict-mount', rmcMountPass('outer', $apollo))))->toContain('Lent at [Apollo]');
