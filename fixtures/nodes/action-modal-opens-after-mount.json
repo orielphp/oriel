@@ -1,0 +1,20 @@
+{
+    "type": "action",
+    "key": "assign-owner",
+    "props": {
+        "label": "Assign owner",
+        "action": "/invoices/assign",
+        "reactive": "/invoices/_oriel/reactive",
+        "readsParent": true,
+        "opensAfterMount": true
+    },
+    "children": [
+        {
+            "type": "text-input",
+            "props": {
+                "name": "owner",
+                "label": "Owner"
+            }
+        }
+    ]
+}

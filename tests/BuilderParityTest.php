@@ -704,6 +704,16 @@ function fixtureBuilders(): array
                     ->default(fn (?MountedAction $parentAction): string => strtoupper(substr((string) ($parentAction?->getRawData()['title'] ?? 'INV'), 0, 3))),
             ])
             ->reactive('/invoices/_oriel/reactive'),
+        // A nested action whose mountUsing() judges its parent opens only on its mount pass's
+        // answer (ADR-0114).
+        'nodes/action-modal-opens-after-mount.json' => fn (): Component => Action::make('Assign owner')
+            ->key('assign-owner')
+            ->action('/invoices/assign')
+            ->mountUsing(fn (?MountedAction $parentAction): ?array => $parentAction?->getValidatedData())
+            ->schema([
+                TextInput::make('owner')->label('Owner'),
+            ])
+            ->reactive('/invoices/_oriel/reactive'),
         // v5's export modal: a ticked box and a label per column, the label required while ticked.
         // `carriesTableState` is the wire addition, so the submit reads the reader's search and
         // sort; the page's endpoint is on it because the fields read state.

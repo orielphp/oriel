@@ -522,7 +522,7 @@ abstract class Component
         return false;
     }
 
-    private static function asksForParent(Closure $closure): bool
+    protected static function asksForParent(Closure $closure): bool
     {
         foreach (new ReflectionFunction($closure)->getParameters() as $parameter) {
             $type = $parameter->getType();
