@@ -172,7 +172,8 @@ trait CanBeMounted
                 throw new LogicException(sprintf('The mountUsing() of the action "%s" asks for $%s, and a mount writes and reads no form state: it runs before the form exists. Read parents through $parentAction or $mountedActions.', $label, $name));
             }
 
-            if ($name === 'record' && $type !== null && ! $type->allowsNull() && ! $parameter->isDefaultValueAvailable() && $this->placeholderScope !== PlaceholderScope::Row) {
+            // Under an opener that holds a record, the page lends it on the mount pass.
+            if ($name === 'record' && $type !== null && ! $type->allowsNull() && ! $parameter->isDefaultValueAvailable() && $this->placeholderScope !== PlaceholderScope::Row && $this->modalRecord() === null) {
                 throw new LogicException(sprintf('The mountUsing() of the action "%s" asks for a $record that cannot be null, and outside a table row there may be none: type it ?%s.', $label, $type instanceof ReflectionNamedType ? $type->getName() : 'Model'));
             }
 

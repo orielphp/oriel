@@ -62,7 +62,6 @@ class RmcPage extends Page
                         Action::make('Grouped')->key('grouped')->action('/rmc/grouped')->mountUsing(rmcMounts('grouped'))->schema([TextInput::make('note')]),
                     ]),
                     Action::make('Archive')->key('archive')->action('/rmc/archive')->requiresConfirmation()->mountUsing(rmcMounts('archive')),
-                    Action::make('Peek')->key('peek')->mountUsing(rmcMounts('peek'))->modalContent([Text::make('What the row holds.')]),
                 ]),
         ])];
     }
@@ -318,6 +317,85 @@ class RmcColumnActionPage extends Page
     }
 }
 
+// Review round two, R2-1 and R2-4: a content mounter reading the row, under a formless row action.
+class RmcContentMountPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
+            Action::make('View')->key('view')->modalContent([
+                Action::make('Peek')->key('peek')->mountUsing(rmcMounts('peek'))->modalContent([Text::make('What the row holds.')]),
+            ]),
+        ])];
+    }
+}
+
+// Review round two, R2-2: a nested action whose visible() reads its record.
+class RmcVisiblePage extends Page
+{
+    protected function content(): array
+    {
+        $apollo = RmcProject::query()->where('name', 'Apollo')->first();
+
+        return [
+            Action::make('Edit')->key('edit')->action('/rmc/edit')->record($apollo)->schema([TextInput::make('name')])->modalContent([
+                Action::make('Seen')->key('seen')->action('/rmc/seen')->requiresConfirmation()->visible(fn (?Model $record): bool => $record !== null)->mountUsing(rmcMounts('seen')),
+            ]),
+            Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
+                Action::make('Rename')->key('rename')->action('/rmc/rename/{key}')->schema([TextInput::make('name')])->modalContent([
+                    Action::make('Annotate')->key('annotate')->action('/rmc/annotate')->visible(fn (?Model $record): bool => $record !== null)->schema([
+                        TextInput::make('body')->default(fn (?Model $record): string => 'rec:'.($record?->getAttribute('name') ?? 'NULL')),
+                    ]),
+                ]),
+            ]),
+        ];
+    }
+}
+
+// Review round two, R2-7 and R2-8.
+class RmcOpenerNonNullablePage extends Page
+{
+    protected function content(): array
+    {
+        $apollo = RmcProject::query()->where('name', 'Apollo')->first();
+
+        return [
+            Action::make('Edit')->key('edit')->action('/rmc/edit')->record($apollo)->schema([TextInput::make('name')])->extraModalFooterActions([
+                Action::make('Check')->key('check')->action('/rmc/check')->requiresConfirmation()->mountUsing(function (RmcProject $record): void {
+                    RmcSpy::$mounted[] = 'check:'.$record->getAttribute('name');
+                }),
+            ]),
+        ];
+    }
+}
+
+class RmcUnkeyedMountPage extends Page
+{
+    protected function content(): array
+    {
+        return [
+            Action::make('Plan')->key('plan')->action('/rmc/plan')->schema([TextInput::make('title')])->extraModalFooterActions([
+                Action::make('Share')->action('/rmc/share')->requiresConfirmation()->mountUsing(fn (): null => null),
+            ]),
+        ];
+    }
+}
+
+// Review round one, F7, where it stays reachable: a table inside a modal no table row opens.
+class RmcOpenerInnerTablePage extends Page
+{
+    protected function content(): array
+    {
+        return [
+            Action::make('Browse')->key('browse')->hiddenForRecord(fn (RmcProject $record): bool => $record->getAttribute('code') === 'secret')->modalContent([
+                Table::make('tasks')->query(RmcTask::query())->columns([TextColumn::make('title')])->recordActions([
+                    Action::make('Retitle')->key('retitle')->action('/rmc/retitle/{key}')->schema([TextInput::make('title')->default(fn (?RmcTask $record): ?string => $record?->getAttribute('title'))]),
+                ]),
+            ]),
+        ];
+    }
+}
+
 /** @return array<string, mixed> */
 function rmcEnvelope(mixed $test, string $uri): array
 {
@@ -384,6 +462,11 @@ beforeEach(function (): void {
     Page::route('rmc-inner-table', RmcInnerTablePage::class);
     Page::route('rmc-unkeyed', RmcUnkeyedPage::class);
     Page::route('rmc-column-action', RmcColumnActionPage::class);
+    Page::route('rmc-content-mount', RmcContentMountPage::class);
+    Page::route('rmc-visible', RmcVisiblePage::class);
+    Page::route('rmc-opener-non-nullable', RmcOpenerNonNullablePage::class);
+    Page::route('rmc-unkeyed-mount', RmcUnkeyedMountPage::class);
+    Page::route('rmc-opener-inner-table', RmcOpenerInnerTablePage::class);
     Schema::create('rmc_tasks', function (Blueprint $table): void {
         $table->id();
         $table->string('title');
@@ -410,25 +493,14 @@ it('has every action in a row modal\'s content name its row, directly, in a layo
     }
 });
 
-// A modal with no form has nothing to withhold: its content draws against the lent record, and the
-// row's key rides beside it only for the mount pass.
-it('keeps a formless content modal\'s content while it names its row', function (): void {
-    RmcProject::create(['name' => 'Apollo']);
-
-    $peek = rmcFind(rmcFind(rmcEnvelope($this, '/rmc'), 'rename'), 'peek');
-
-    expect($peek['props']['record'] ?? null)->toBe('{key}')
-        ->and(json_encode($peek['slots'] ?? []))->toContain('What the row holds.');
-});
-
 it('hands a content action\'s mountUsing() the row\'s record on a mount pass naming it', function (): void {
     $apollo = RmcProject::create(['name' => 'Apollo']);
 
-    foreach (['inspect' => ['note' => ''], 'deep' => ['note' => ''], 'grouped' => ['note' => ''], 'archive' => [], 'peek' => []] as $key => $state) {
+    foreach (['inspect' => ['note' => ''], 'deep' => ['note' => ''], 'grouped' => ['note' => ''], 'archive' => []] as $key => $state) {
         rmcScope($this, '/rmc', rmcMountPass($key, $apollo, $state));
     }
 
-    expect(RmcSpy::$mounted)->toBe(['inspect:Apollo', 'deep:Apollo', 'grouped:Apollo', 'archive:Apollo', 'peek:Apollo']);
+    expect(RmcSpy::$mounted)->toBe(['inspect:Apollo', 'deep:Apollo', 'grouped:Apollo', 'archive:Apollo']);
 });
 
 // Withholding reads the action's OWN record: the record its row modal lends draws it, but its own
@@ -519,18 +591,15 @@ it('validates a content link\'s placeholders by its opener\'s rules, as a footer
         ->and($rowKey)->toBeInstanceOf(Table::class);
 });
 
-it('has a formless mounter whose content reads the lent record name its row, and draws against it on its mount pass', function (): void {
-    $apollo = RmcProject::create(['name' => 'Apollo']);
+// Review round two, R2-1: a content modal with no form that must name its row arrives in the shape
+// of a withheld form, which the renderer cannot tell apart, so it is refused by name (filed), in the
+// content and in the footer, whether its mount or its content needs the row.
+it('refuses a formless content modal in a row modal that would have to name its row', function (): void {
+    RmcProject::create(['name' => 'Apollo']);
+    $this->withoutExceptionHandling();
 
-    foreach (['peek' => 'Peek at [Apollo]', 'foot-peek' => 'Foot peek at [Apollo]'] as $key => $drawn) {
-        // The row modal is withheld, its content drawing the record, so the action is read off its answer.
-        $node = rmcFind(rmcScope($this, '/rmc-peek-mount', ['state' => ['name' => ''], 'updated' => null, 'action' => 'rename', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]), $key);
-        $scope = rmcScope($this, '/rmc-peek-mount', rmcMountPass($key, $apollo));
-
-        expect($node['props']['record'] ?? null)->toBe('{key}', $key)
-            ->and($scope)->not->toBeNull()
-            ->and(json_encode($scope))->toContain($drawn);
-    }
+    expect(fn () => rmcEnvelope($this, '/rmc-peek-mount'))->toThrow(LogicException::class, 'a content modal with no form');
+    expect(fn () => rmcEnvelope($this, '/rmc-content-mount'))->toThrow(LogicException::class, 'a content modal with no form');
 });
 
 it('refuses a row fetcher in a submenu of a records() table\'s row modal', function (): void {
@@ -562,13 +631,14 @@ it('hands the mounts inside an opener holding a record that record, as v5 hands 
         ->and(json_encode($look))->toContain('Look at [Apollo]');
 });
 
-it('asks a table inside a row modal about its own row, not the outer row action about it', function (): void {
+// Review round two, R2-6, superseding round one's F7: a row fetcher of a table inside another table
+// row's modal names only its own row, so the outer row's visibility cannot be asked on its round trip.
+// It is refused by name rather than answered past a hidden outer action (filed).
+it('refuses a row fetcher of a table inside another table row\'s modal', function (): void {
     RmcProject::create(['name' => 'Apollo']);
-    $task = RmcTask::create(['title' => 'Brief']);
+    $this->withoutExceptionHandling();
 
-    $scope = rmcScope($this, '/rmc-inner-table', ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey()]);
-
-    expect($scope['children'][0]['props']['default'] ?? null)->toBe('Brief');
+    expect(fn () => rmcEnvelope($this, '/rmc-inner-table'))->toThrow(LogicException::class, 'cannot name the outer row');
 });
 
 it('asks an unkeyed row fetcher for a key in the words of its record, not of state', function (): void {
@@ -582,4 +652,45 @@ it('points a column\'s record-reading action at recordActions() and prefill(), s
     $this->withoutExceptionHandling();
 
     expect(fn () => $this->get('/rmc-column-action', ['X-Inertia' => 'true']))->toThrow(LogicException::class, 'declare the action in recordActions()');
+});
+
+it('asks a nested action\'s own visibility once its record is bound, from its opener or its row', function (): void {
+    $apollo = RmcProject::create(['name' => 'Apollo']);
+
+    $seen = rmcScope($this, '/rmc-visible', ['state' => [], 'updated' => null, 'action' => 'seen', Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true]);
+    $annotate = rmcScope($this, '/rmc-visible', ['state' => ['body' => ''], 'updated' => null, 'action' => 'annotate', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
+
+    expect($seen)->not->toBeNull()
+        ->and(RmcSpy::$mounted)->toBe(['seen:Apollo'])
+        ->and($annotate['children'][0]['props']['default'] ?? null)->toBe('rec:Apollo');
+});
+
+it('takes a non-nullable $record in a mount under an opener that holds one', function (): void {
+    RmcProject::create(['name' => 'Apollo']);
+
+    rmcScope($this, '/rmc-opener-non-nullable', ['state' => [], 'updated' => null, 'action' => 'check', Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true]);
+
+    expect(RmcSpy::$mounted)->toBe(['check:Apollo']);
+});
+
+it('asks an unkeyed mounter for a key in the words of its mount, not of state', function (): void {
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->get('/rmc-unkeyed-mount', ['X-Inertia' => 'true']))->toThrow(LogicException::class, 'runs mountUsing() on a mount pass');
+});
+
+it('lets a formless row action hold a content mounter without counting what the mounter draws', function (): void {
+    RmcProject::create(['name' => 'Apollo']);
+    $this->withoutExceptionHandling();
+
+    // The row action is not refused for its mounter's reader; the mounter itself is, by name.
+    expect(fn () => rmcEnvelope($this, '/rmc-content-mount'))->toThrow(LogicException::class, 'The action "Peek" opens a content modal with no form');
+});
+
+it('asks a table\'s own row visibility of its own row actions only, not of the opener around the table', function (): void {
+    $task = RmcTask::create(['title' => 'Brief']);
+
+    $scope = rmcScope($this, '/rmc-opener-inner-table', ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey()]);
+
+    expect($scope['children'][0]['props']['default'] ?? null)->toBe('Brief');
 });
