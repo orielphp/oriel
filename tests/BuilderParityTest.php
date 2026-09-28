@@ -732,6 +732,7 @@ function fixtureBuilders(): array
         // the seal is too.
         'nodes/action-arguments.json' => function (): Component {
             config()->set('app.key', 'base64:'.base64_encode(str_repeat('o', 32)));
+            app()->forgetInstance('encrypter');
 
             return Action::make('Delete post')->key('delete-post')->action('/posts/delete')->requiresConfirmation()->arguments(['post' => 7]);
         },
@@ -739,14 +740,15 @@ function fixtureBuilders(): array
         // whose handler reads them; `keepsModalOpen` is the create-another half.
         'nodes/action-modal-submit-action.json' => function (): Component {
             config()->set('app.key', 'base64:'.base64_encode(str_repeat('o', 32)));
+            app()->forgetInstance('encrypter');
 
             $create = Action::make('New task')->key('new-task')->action('/tasks')->arguments(['source' => 'toolbar'])->schema([TextInput::make('title')]);
 
             return $create->extraModalFooterActions([$create->makeModalSubmitAction('createAnother', arguments: ['another' => true])->keepOpen()]);
         },
-        // A content modal with no form in a table row's modal whose mount reads the row: `record`
-        // names the row on its mount pass, and `formless` tells it from a withheld form, which
-        // carries a record and no fields too (ADR-0116).
+        // A content modal with no form in a table row's modal whose mount reads the row: withheld
+        // whole, its content drawn on its mount pass, `record` naming the row there and `formless`
+        // telling it from a withheld form, which carries a record and no fields too (ADR-0116).
         'nodes/action-modal-content-names-row.json' => fn (): Component => Action::make('Peek')
             ->key('peek')
             ->modalContent([Text::make('What the row holds.')])

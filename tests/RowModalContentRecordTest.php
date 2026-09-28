@@ -84,6 +84,26 @@ class RmcFootPeekPage extends Page
     }
 }
 
+// Review round two of the close-out, A-F1 and A-F2: a formless mounter naming its row withholds what
+// it draws, as a withheld form does, so nothing in it is drawn with no record on the page.
+class RmcStrictMountPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Rename')->key('rename')->action('/rmc/rename/{key}')->schema([TextInput::make('name')])
+                ->modalContent([
+                    Action::make('Strict')->key('strict')->mountUsing(fn (): null => null)->modalContent([
+                        Text::make()->content(fn (Model $record): string => 'Strict at ['.$record->getAttribute('name').']'),
+                    ]),
+                    Action::make('Outer')->key('outer')->mountUsing(fn (): null => null)->modalContent([
+                        Action::make('Lent')->key('lent')->modalContent([Text::make()->content(fn (?Model $record): string => 'Lent at ['.$record?->getAttribute('name').']')]),
+                    ]),
+                ]),
+        ])];
+    }
+}
+
 // The row modal's own form reads nothing; only a formless action in its content draws the record.
 class RmcGlancePage extends Page
 {
@@ -467,6 +487,7 @@ beforeEach(function (): void {
     Page::route('rmc-opener-non-nullable', RmcOpenerNonNullablePage::class);
     Page::route('rmc-unkeyed-mount', RmcUnkeyedMountPage::class);
     Page::route('rmc-opener-inner-table', RmcOpenerInnerTablePage::class);
+    Page::route('rmc-strict-mount', RmcStrictMountPage::class);
     Schema::create('rmc_tasks', function (Blueprint $table): void {
         $table->id();
         $table->string('title');
@@ -624,6 +645,22 @@ it('answers a formless content modal\'s mount pass drawn against the row it name
     expect(json_encode($peek))->toContain('Peek at [Apollo]')
         ->and(json_encode($foot))->toContain('Foot peek at [Apollo]')
         ->and(RmcSpy::$mounted)->toBe(['peek:Apollo']);
+});
+
+it('withholds what a formless mounter naming its row draws, so the page never draws it with no record', function (): void {
+    $apollo = RmcProject::create(['name' => 'Apollo']);
+    $this->withoutExceptionHandling();
+
+    $envelope = rmcEnvelope($this, '/rmc-strict-mount');
+    $strict = rmcFind($envelope, 'strict');
+    $outer = rmcFind($envelope, 'outer');
+
+    expect($strict['props'] ?? [])->toMatchArray(['record' => '{key}', 'formless' => true, 'opensAfterMount' => true])
+        ->and($strict)->not->toHaveKey('slots')
+        ->and($outer)->not->toHaveKey('slots')
+        ->and(json_encode(rmcScope($this, '/rmc-strict-mount', rmcMountPass('strict', $apollo))))->toContain('Strict at [Apollo]')
+        // A formless action drawing the lent record inside it is drawn on the mounter's own answer.
+        ->and(json_encode(rmcScope($this, '/rmc-strict-mount', rmcMountPass('outer', $apollo))))->toContain('Lent at [Apollo]');
 });
 
 it('keeps a withheld form free of the formless bit, all its fields hidden for the row or not', function (): void {

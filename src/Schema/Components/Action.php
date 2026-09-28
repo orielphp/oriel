@@ -25,6 +25,8 @@ use Oriel\Oriel\Schema\Concerns\InteractsWithSelectedRecords;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\KeyBinding;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
+use ReflectionFunction;
+use ReflectionParameter;
 
 /**
  * Navigates with url() or posts with action(). A confirmation or a schema() form opens a modal;
@@ -452,6 +454,21 @@ class Action extends Component
     }
 
     /**
+     * A withheld modal names its row. A formless one says so, since a record and no fields is also
+     * a withheld form's shape and nothing the client holds tells the two apart (ADR-0116).
+     *
+     * @return array<string, mixed>
+     */
+    private function withheldProps(): array
+    {
+        return [
+            'record' => PlaceholderScope::KEY_PLACEHOLDER,
+            ...($this->hasMountUsing() ? ['opensAfterMount' => true] : []),
+            ...($this->hasForm ? [] : ['formless' => true]),
+        ];
+    }
+
+    /**
      * Makes this the second submit of `$parent`'s modal form (v5's `makeModalSubmitAction()`).
      *
      * @internal
@@ -471,15 +488,21 @@ class Action extends Component
      */
     public function requireArgumentsTarget(): string
     {
+        return $this->argumentsTarget() ?? throw new LogicException(sprintf('The action "%s" makes no POST of its own, so its request carries no arguments: they ride only an action() that posts, since a query string is logged. Put a value a GET needs in its url.', $this->reactiveScopeLabel()));
+    }
+
+    /**
+     * The request an action's arguments are sealed to, or null for one that makes no POST.
+     *
+     * @internal
+     */
+    public function argumentsTarget(): ?string
+    {
         $url = $this->evaluate($this->propValue('action'));
         $method = $this->propValue('method');
-        $method = is_string($method) ? $method : 'post';
+        $method = is_string($method) ? strtolower($method) : 'post';
 
-        if (! is_string($url) || $url === '' || $method === 'get') {
-            throw new LogicException(sprintf('The action "%s" makes no POST of its own, so its request carries no arguments: they ride only an action() that posts, since a query string is logged. Put a value a GET needs in its url.', $this->reactiveScopeLabel()));
-        }
-
-        return $method.' '.$url;
+        return is_string($url) && $url !== '' && ! in_array($method, ['get', 'head'], true) ? $method.' '.$url : null;
     }
 
     /**
@@ -503,11 +526,19 @@ class Action extends Component
             return $this->modalSubmitProps();
         }
 
-        if ($this->getArguments() === [] || ! is_string($props['action'] ?? null) || ($props['method'] ?? 'post') === 'get') {
+        $target = $this->argumentsTarget();
+
+        if ($this->getArguments() === [] || $target === null) {
             return [];
         }
 
-        return ['arguments' => SealedArguments::seal($this->requireArgumentsTarget(), $this->getArguments(), $this->reactiveScopeLabel())];
+        $url = $this->propValue('action');
+
+        if ($url instanceof Closure && in_array('arguments', array_map(static fn (ReflectionParameter $parameter): string => $parameter->getName(), new ReflectionFunction($url)->getParameters()), true)) {
+            throw new LogicException(sprintf('The action "%s" draws its action() url from $arguments, and its arguments are sealed to that url, which its handler rebuilds without them. Keep the url independent of the arguments.', $this->reactiveScopeLabel()));
+        }
+
+        return ['arguments' => SealedArguments::seal($target, $this->getArguments(), $this->reactiveScopeLabel())];
     }
 
     /** @return array<string, mixed> */
@@ -703,7 +734,7 @@ class Action extends Component
         // is resolved here. A row's modal reading its record is drawn only once the row names it.
         $this->refuseRecordItCannotFetch();
         $this->refuseMountItCannotRun();
-        $props = [...$props, ...($this->withholdsChildren() ? ['record' => PlaceholderScope::KEY_PLACEHOLDER, ...($this->hasMountUsing() ? ['opensAfterMount' => true] : [])] : $this->prepareModalScope($this->modalOperation($props)))];
+        $props = [...$props, ...($this->withholdsChildren() ? $this->withheldProps() : $this->prepareModalScope($this->modalOperation($props)))];
 
         $this->refuseDeferredContainersInSchema();
         $this->refuseSaveTriggersInModal();
