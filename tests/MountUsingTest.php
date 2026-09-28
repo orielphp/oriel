@@ -64,6 +64,9 @@ class MuPage extends Page
                 Action::make('Own rules')->key('own-rules')->action('/mu/own')->mountUsing(function (): void {
                     throw ValidationException::withMessages(['elsewhere' => ['Not today.', 'Nor tomorrow.']]);
                 })->schema([TextInput::make('x')]),
+                Action::make('Bare failure')->key('bare-failure')->action('/mu/bare')->mountUsing(function (): void {
+                    throw ValidationException::withMessages([]);
+                })->schema([TextInput::make('x')]),
                 Action::make('Hidden')->key('hidden-mount')->action('/mu/hidden')->visible(false)->mountUsing(function (): void {
                     MuSpy::$mounted[] = 'hidden';
                 })->schema([TextInput::make('x')]),
@@ -249,6 +252,12 @@ it('declines on any validation failure, carrying each message under the key it w
     $scope = muScope($this, '/mu', muMountPass('own-rules', ['title' => 'March']));
 
     expect($scope['props']['mountErrors'])->toBe(['elsewhere' => 'Not today.']);
+});
+
+it('declines on a failure that carries no message, rather than opening', function (): void {
+    $scope = muScope($this, '/mu', muMountPass('bare-failure', ['title' => 'March']));
+
+    expect($scope['props']['mountErrors'])->toBe(['_oriel_parents' => __('oriel::actions.parent_needs_attention')]);
 });
 
 it('runs no mountUsing() for an action the reader cannot see', function (): void {
