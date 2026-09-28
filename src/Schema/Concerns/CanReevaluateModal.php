@@ -143,22 +143,35 @@ trait CanReevaluateModal
         return false;
     }
 
-    /** A row action whose modal draws from its record, whatever record it holds now. */
+    /**
+     * An action in a table row, or drawn inside a row action's modal, that fetches the row on its
+     * own round trip, whatever record it holds now: its form draws from the record, or its mount
+     * reads it. A modal with no form draws only what its opener lends it.
+     */
     public function rowModalReadsRecord(): bool
     {
-        return $this->hasForm && $this->placeholderScope === PlaceholderScope::Row && $this->modalReadsRecord();
-    }
-
-    /** Its fields, its content and its footer actions: everything the modal draws, and its mount. */
-    private function modalReadsRecord(): bool
-    {
-        if ($this->mountUsing !== null && self::asksForRecord($this->mountUsing)) {
-            return true;
+        if ($this->placeholderScope !== PlaceholderScope::Row) {
+            return false;
         }
 
+        return $this->hasForm ? $this->mountReadsRecord() || $this->modalDrawsRecord() : $this->mountReadsRecord();
+    }
+
+    private function mountReadsRecord(): bool
+    {
+        return $this->mountUsing !== null && self::asksForRecord($this->mountUsing);
+    }
+
+    /**
+     * Its fields, its content and its footer actions: everything the modal draws. A nested action
+     * with a form fetches its own row, so it counts only by its own closures; one without a form
+     * draws against the record this modal lends it, so what its modal draws counts here.
+     */
+    private function modalDrawsRecord(): bool
+    {
         foreach ([...$this->componentChildren(), ...$this->slotComponents()] as $child) {
             foreach ($child->reactiveComponents() as $component) {
-                if ($component->readsRecord()) {
+                if ($component->readsRecord() || ($component instanceof Action && ! $component->opensFormModal() && $component->modalDrawsRecord())) {
                     return true;
                 }
             }
@@ -177,7 +190,8 @@ trait CanReevaluateModal
             return;
         }
 
-        if (! $this->hasForm && $this->modalReadsRecord()) {
+        // Read the record its opener lends it first: only a modal nothing lends one is refused.
+        if (! $this->hasForm && $this->modalDrawsRecord() && $this->modalRecord() === null) {
             throw new LogicException(sprintf('The row action "%s" draws a modal that reads $record, and a row\'s record is fetched with its modal\'s form. Declare the fields it shows in schema().', $this->reactiveScopeLabel()));
         }
 
@@ -186,10 +200,13 @@ trait CanReevaluateModal
         }
     }
 
-    /** Until the page resolves the row's record, the modal's fields are not drawn. */
+    /**
+     * Until the page resolves the row's record, the modal's fields are not drawn. A modal with no
+     * form has none to withhold: its content draws against the record its opener lends.
+     */
     protected function withholdsChildren(): bool
     {
-        return $this->record === null && $this->rowModalReadsRecord();
+        return $this->record === null && $this->hasForm && $this->rowModalReadsRecord();
     }
 
     /**
@@ -334,6 +351,8 @@ trait CanReevaluateModal
             ...($written === [] ? [] : ['reactiveWrites' => $written]),
             ...($readsParent ? ['readsParent' => true] : []),
             ...($this->mountUsing !== null ? ['opensAfterMount' => true] : []),
+            // A mount reading its row names it on the mount pass, as a withheld form does.
+            ...(! $this->hasForm && $this->record === null && $this->rowModalReadsRecord() ? ['record' => PlaceholderScope::KEY_PLACEHOLDER] : []),
         ];
     }
 
