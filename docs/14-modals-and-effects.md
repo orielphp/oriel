@@ -425,6 +425,26 @@ Action::make('Publish')
 
 Only plain actions are accepted. An action group would open a second floating menu inside the dialog, and a bulk action belongs in the toolbar, so both are refused as you build.
 
+### A second submit
+
+`makeModalSubmitAction()` makes a footer button that submits the same form to the same handler with arguments of its own, merged over the action's, so the handler can tell which button was pressed. Its `keepOpen()` keeps the modal open and resets it after its own submit, which is Filament's create-another:
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+$create = Action::make('New task')
+    ->key('new-task')
+    ->action('/tasks')
+    ->schema([TextInput::make('title')->required()]);
+
+$create->extraModalFooterActions([
+    $create->makeModalSubmitAction('createAnother', arguments: ['another' => true])->keepOpen(),
+]);
+```
+
+The handler reads `$create->argumentsFromRequest($request)['another'] ?? false` (see [Passing arguments to an action](06-actions.md#passing-arguments-to-an-action)). The button is drawn gray and labelled from its name ("Create another"), and `label()` changes it. It belongs in the footer of the action that made it and submits that action's form, so it is refused anywhere else, on an action with no `schema()`, and beside a url, an `action()` or a modal of its own. Filament's handler keeps the modal open by halting, which a handler here cannot do to a modal in the reader's browser, hence `keepOpen()` on the button.
+
 ## Keeping a modal from being dismissed
 
 Both dismissal gestures can be turned off:
@@ -529,6 +549,7 @@ public function draft(Request $request)
 - `getRawData()` is what the reader typed, unvalidated, cut to the fields the parent declares.
 - `getValidatedData()` validates it with the rules the parent's fields declare, as the parent's own submit would. When it fails, the errors are painted on the parent modal's own fields, and a nested modal whose submit failed stays open and says the form behind it needs attention. A form request's `ownRules()` are not applied, because they belong to the parent's request, not its fields.
 - `fillData()` writes values back into the parent's open modal, only into fields it draws. Nothing is saved: the parent validates them at its own submit.
+- `getArguments()` is the parent's arguments (see [Passing arguments to an action](06-actions.md#passing-arguments-to-an-action)). In the handler they are the ones its entry in the chain carries, sealed to the parent's own request, so a changed seal is refused; inside the nested modal they are the ones the page declared the parent with.
 - `fromRequest()` returns null when the request carries nothing for that parent (it was not open), and refuses a parent with no key.
 
 Any action in the chain can be named, not only the direct parent: pass the grandparent to `fromRequest()` and you get its values.

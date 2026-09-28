@@ -414,6 +414,38 @@ Action::make('Send test notification')
 
 A `recordActions()` entry keeps `url()` and `action()` as plain strings carrying the `{key}` placeholder; see [Row actions](10-tables/04-row-actions.md) for that vocabulary, and [Making the whole row navigate](10-tables/04-row-actions.md#making-the-whole-row-navigate) for a record aware destination.
 
+## Passing arguments to an action
+
+An action can carry arguments, as in Filament: a map of values its closures read as `$arguments` and its handler reads back from the request. The page builds each action node itself, so the usual case is one action built once per record or per choice, all posting to one route, each carrying what tells them apart.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Delete post')
+    ->key('delete-post-7')
+    ->action('/posts/delete')
+    ->requiresConfirmation()
+    ->arguments(['post' => 7])
+```
+
+`arguments()` replaces what the action holds and `mergeArguments()` adds to it; `getArguments()`, `hasArguments()` and `resetArguments()` complete Filament's set. Every closure on the action, `label()` and `visible()` among them, receives `$arguments` from what it was declared with.
+
+The handler builds the action the way the page does, with the same `action()` and `method()`, and asks it for the arguments its request carries:
+
+```php
+public function destroy(Request $request): RedirectResponse
+{
+    $post = Post::findOrFail(PostActions::delete()->argumentsFromRequest($request)['post'] ?? null);
+
+    $this->authorize('delete', $post);
+    $post->delete();
+
+    return back();
+}
+```
+
+Unlike Filament, the arguments do not travel in the clear. The node carries them sealed by the server to the request the action makes, its method and its url, and the renderer posts the seal back with every POST the action makes: its click, its confirmed visit, its modal's submit and a bulk action's selection. `argumentsFromRequest()` refuses a seal the reader changed or one issued for another route, so a reader cannot point `post` at a record the page never offered, and any instance on the route opens in its one handler whatever key it carries. The seal does not authorize the reader: the handler still decides whether this reader may delete this post, as it would for any request. A GET carries no arguments, since a query string is logged, so put what a GET needs in its url. Values are plain JSON: pass a model's key, not the model.
+
 ## Hiding an action conditionally
 
 `visible()` and `hidden()` each accept a closure that decides, once as the tree serializes, whether the action appears at all. An action whose `visible()` closure resolves false, or whose `hidden()` closure resolves true, is left out of the wire entirely, not merely disabled.
