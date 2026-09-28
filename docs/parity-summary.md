@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_262 rows: 173 full, 12 partial, 8 missing, 26 rejected, 18 settled, 25 oriel-only._
+_262 rows: 173 full, 12 partial, 7 missing, 25 rejected, 20 settled, 25 oriel-only._
 
 ## How to read the numbers
 
@@ -62,19 +62,19 @@ _27 rows: 18 full, 1 partial, 0 missing, 1 rejected, 6 settled, 1 oriel-only._
 
 **Whole.** The common path is near drop in. Closures become POST endpoints and prefill is inline or a GET; slideOver, modal content as schema, extra footer actions, nested actions reading their parent modal, multi-step modals, reactive modal forms, the Effect channel, the soft delete presets, and v5's queued export and import with the column picker and the column mapper.
 
-**Gap.** One `partial` row, nested action parent data: a nested action reads, validates and fills its parent modal, and what is left is validating the parent as the nested modal opens.
+**Gap.** One `partial` row, nested action parent data: a nested action reads, validates and fills its parent modal, and checks it before the nested modal opens; what is left is that check before a nested modal without a form opens, and the row's record for a mount in a row modal's content.
 
 **Refused.** Action lifecycle hooks. Six rows are `settled`: the automatic success or failure notification (`BulkProcessingReport` ships the arithmetic, and the moment of sending is the application's), ReplicateAction, trigger chrome, the modal chrome tail, `Actions::make()` (covered by `Flex`), and Import/Export (the export picker's select-all links are server closures).
 
 ## Forms: fields
 
-_48 rows: 28 full, 5 partial, 2 missing, 1 rejected, 6 settled, 6 oriel-only._
+_48 rows: 28 full, 5 partial, 1 missing, 1 rejected, 7 settled, 6 oriel-only._
 
 **Whole.** Every documented v5 field type but `CodeEditor`, Select breadth (multiple, searchable, async over one options URL contract, create and edit option), one date and time storage contract, Repeater and Builder including relationship persistence, item identity and v5's add, delete and reorder flags, relationship saving on Select, CheckboxList and ModalTableSelect through one sync, reactive state through a Precognition round trip, and validation composition: the fields declare rules and the application's FormRequest composes them. The `oriel-only` rows are non-navigating saves with their per-record authorization, the Country, Currency and Phone fields, and the form level notice for an unplaceable error.
 
-**Gap.** Five `partial` rows, all depth inside fields that already ship: `FileUpload`, `RichEditor`, `MorphToSelect`, `extraAttributes()` passthrough, and `ModalTableSelect` (both modes ship, but not inside a modal, a repeater item or a builder block). Two `missing`: `CodeEditor` and the editor content fakers.
+**Gap.** Five `partial` rows, all depth inside fields that already ship: `FileUpload`, `RichEditor`, `MorphToSelect`, `extraAttributes()` passthrough, and `ModalTableSelect` (both modes ship, but not inside a modal, a repeater item or a builder block). One `missing`: `CodeEditor`.
 
-**Refused.** `FileUpload::deleteUploadedFileUsing()`. Six rows are `settled`: `Select searchable/async`, `Select createOptionForm()`, `MarkdownEditor`, `dehydrated()`/`dehydrateStateUsing()` (only `dehydrateStateUsing()` is refused), `ToggleButtons`, and `Slider` (its `RawJs` members refused, because the wire carries no code). The application's FormRequest is the only thing that enforces, composing what the fields declare and overriding it per key.
+**Refused.** `FileUpload::deleteUploadedFileUsing()`. Seven rows are `settled`: `Select searchable/async`, `Select createOptionForm()`, `MarkdownEditor`, `dehydrated()`/`dehydrateStateUsing()` (only `dehydrateStateUsing()` is refused), `ToggleButtons`, `Slider` (its `RawJs` members refused, because the wire carries no code), and the editor content fakers (`RichContentFaker`/`MarkdownFaker`, with every member built on a concept an editor lacks refused by name). The application's FormRequest is the only thing that enforces, composing what the fields declare and overriding it per key.
 
 ## Notifications
 
@@ -108,13 +108,13 @@ _27 rows: 12 full, 2 partial, 1 missing, 7 rejected, 1 settled, 4 oriel-only._
 
 ## API idioms (make / configureUsing / closures)
 
-_12 rows: 10 full, 0 partial, 0 missing, 2 rejected, 0 settled, 0 oriel-only._
+_12 rows: 10 full, 0 partial, 0 missing, 1 rejected, 1 settled, 0 oriel-only._
 
 **Whole.** Fluent conventions ported closely: `make()`, `configureUsing()`, closure visibility with the Operation enum, reflection-based utility injection with v5's whole set (`$get`, `$set`, `$record`, `$state` and the rest), and serialization-time evaluation.
 
 **Gap.** None on the rows.
 
-**Refused.** `$livewire` component injection, and `mountUsing` with the before/after lifecycle hooks.
+**Refused.** `$livewire` component injection, and the before/after lifecycle hooks. One row is `settled`: `mountUsing()`, which ships as a nested action's check before its modal opens, its fill use being `prefill()`.
 
 ## Where the work is
 
