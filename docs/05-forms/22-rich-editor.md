@@ -268,6 +268,102 @@ The renderer deliberately does not repair it, and both repairs are worse than th
 
 So the remedy belongs to the application, and there are three honest ones. Constrain who may write raw HTML into the column in the first place, which is the real boundary. Audit stored values on the way in, at import or migration time, where a human can supply the missing text. Or, if the content is genuinely untrusted and unfixable, render it somewhere its accessibility is scoped and stated rather than in the middle of an otherwise conforming page. Whichever you pick, pick it deliberately: a page displaying rich content is only as accessible as the content it was given.
 
+## Generating fake content
+
+You can generate rich content in database factories using Faker's `orielRichContent()` method. Build the document by chaining methods, then store it as HTML with `toHtml()`:
+
+```php
+$content = fake()->orielRichContent()
+    ->heading()
+    ->paragraphs(3)
+    ->bulletList()
+    ->toHtml();
+```
+
+You can generate a complete article using `article()`. An article starts with an introductory paragraph followed by sections with level-two headings, and the `depth` argument recursively adds nested sections at the next heading level:
+
+```php
+$content = fake()->orielRichContent()->article(depth: 2)->toHtml();
+```
+
+The editor's own StarterKit is configured for heading levels 1 to 3, so a `depth` that would need a level past 3 throws rather than silently produce a heading the editor cannot show; `heading()` carries the same 1-to-3 ceiling on its own `$level` argument. This is narrower than Filament v5, whose document model goes to level 6.
+
+You can generate the following block content: `heading()`, `paragraphs()`, `bulletList()`, `orderedList()`, `blockquote()`, `codeBlock()`, `horizontalRule()`, `table()`, `image()` for an image with a URL, and `fileAttachment()` for an existing attachment's disk, path and visibility.
+
+`paragraphs()` can generate links and the `bold`, `italic`, `underline`, `strike`, `subscript`, `superscript`, and `code` marks, every one the toolbar carries:
+
+```php
+$content = fake()->orielRichContent()
+    ->paragraphs(count: 3, links: true, bold: true, italic: true)
+    ->toHtml();
+```
+
+`textAlignment()` applies one of the four alignment classes to a random heading or paragraph, and `hardBreak()` inserts a line break into one.
+
+`fileAttachment()` takes the disk, path and visibility of a file your application already stored, and encodes the same `data-id` `saveUploadedFileAttachment()` would have written, so the generated image re-signs and renders exactly as a real upload's does:
+
+```php
+$content = fake()->orielRichContent()
+    ->fileAttachment(disk: 'public', path: 'attachments/cover.png', visibility: 'private')
+    ->toHtml();
+```
+
+### Using a field's own merge tags
+
+Passing the field to `orielRichContent()` lets `mergeTag()` and `mergeTags()` draw from the vocabulary it declares, instead of a tag id you supply yourself:
+
+```php
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
+
+class ProjectFactory extends Factory
+{
+    public function definition(): array
+    {
+        $field = RichEditor::make('body')->mergeTags(['name' => 'Full name']);
+
+        return [
+            'body' => fake()->orielRichContent($field)->article()->mergeTag()->toHtml(),
+        ];
+    }
+}
+```
+
+Without a field, or with one that declares no tags, `mergeTag()` throws rather than insert a tag id nothing can resolve.
+
+### Rendering the generated content
+
+`toHtml()` is the unsanitized value the field itself would store; `toRenderedHtml()` renders it the way a `TextEntry` or `TextColumn` displays it, through `RichContentRenderer`, both belts under [Security](#security) included. Pass a configured renderer, mergeTag values included, with `renderUsing()`:
+
+```php
+use Oriel\Oriel\RichContent\RichContentRenderer;
+
+$faker = fake()->orielRichContent()->mergeTag('name');
+$rendered = $faker->renderUsing((new RichContentRenderer)->mergeTags(['name' => 'Ada']))->toRenderedHtml();
+```
+
+All random values, including which alignment, which words, and which merge tag, come from the same Faker generator, so seeded Faker output remains reproducible. `RichContentFaker` is macroable, so an application can register its own fluent methods too.
+
+### Hostile mode
+
+By default the faker generates only well-formed content, exactly what Filament v5's faker generates, so it never reaches either belt under [Security](#security) on its own. `hostile()` mixes the whole belt-stripped catalogue into the generated value instead, a `<script>`, an `on*` handler, a `javascript:` link, a disallowed `style` or `class`, `srcset`, a `data:` or `javascript:` image, an `<iframe>`, and an `<svg onload>` among them, so a test asserting the belts actually strip something has real hostile content to assert against:
+
+```php
+$faker = fake()->orielRichContent()->hostile()->paragraphs(1);
+
+// Carries the catalogue, unsanitized.
+$stored = $faker->toHtml();
+
+// The catalogue is gone.
+$rendered = $faker->toRenderedHtml();
+```
+
+This is a deliberate divergence from Filament v5, whose faker has no hostile mode at all.
+
+### What the faker refuses
+
+Every `RichContentFaker` member built on a concept this editor does not have throws a `LogicException` naming what is missing, rather than silently generating markup the editor could never produce: `lead()` (no lead paragraph style; an article's introduction is a plain paragraph instead), `textColor()`, `mention()` and `mentions()`, `customBlock()`, `grid()`, `details()`, the raw `block()` and `inline()` node escape hatches (there is no document tree to splice a node into), `toArray()` and `toValue()` (no JSON storage mode, see [above](#the-state-is-html-stored-verbatim)), and `toText()` (`RichContentRenderer` has no plain-text extraction). `paragraphs()` also drops Filament v5's `small` and `highlight` marks, which the toolbar does not carry.
+
 ## What Filament v5 has that this does not
 
 - **`json()`.** v5's opt-in ProseMirror-document storage mode. Oriel does not offer it: taking it would make the field compound (a nested document tree does not fit a single string of form state), it would put a document model in front of your `FormRequest`, and it would need a PHP-side document model this field exists specifically without.

@@ -188,3 +188,59 @@ public function rules(): array
     ];
 }
 ```
+
+## Generating fake content
+
+You can generate Markdown in database factories using Faker's `orielMarkdown()` method. Build the content by chaining methods, then store it with `toString()`:
+
+```php
+$content = fake()->orielMarkdown()
+    ->heading()
+    ->paragraphs(3)
+    ->bulletList()
+    ->toString();
+```
+
+You can generate a complete article using `article()`. An article starts with an introductory paragraph followed by sections with level-two headings, and the `depth` argument recursively adds nested sections at the next heading level, up to level six:
+
+```php
+$content = fake()->orielMarkdown()->article(depth: 2)->toString();
+```
+
+You can generate the following block content: `heading()`, `paragraphs()`, `bulletList()`, `orderedList()`, `blockquote()`, `codeBlock()`, `horizontalRule()`, `hardBreak()`, `table()`, and `image()`.
+
+`paragraphs()` can generate links and the `bold`, `italic`, `strike`, and inline `code` marks:
+
+```php
+$content = fake()->orielMarkdown()
+    ->paragraphs(count: 3, links: true, bold: true, italic: true)
+    ->toString();
+```
+
+Every concept `MarkdownFaker` generates is plain CommonMark or GitHub-flavoured Markdown, so nothing here is refused: everything Filament v5's own `filamentMarkdown()` offers is portable as-is.
+
+### Rendering the generated content
+
+`toString()` is the raw Markdown the field itself would store; `toRenderedHtml()` renders it through `MarkdownRenderer`, the same door a preview endpoint uses, parser escaping and the sanitizer belt both included:
+
+```php
+$rendered = fake()->orielMarkdown()->paragraphs(2)->toRenderedHtml();
+```
+
+All random values come from the same Faker generator, so seeded Faker output remains reproducible. `MarkdownFaker` is macroable, so an application can register its own fluent methods too.
+
+### Hostile mode
+
+By default the faker generates only well-formed content, so it never reaches the belt on its own. `hostile()` mixes markdown's own hostile shapes into the generated value instead: a raw HTML block, raw inline HTML, and a `javascript:` link and image target, so a test asserting the belt actually strips something has real hostile content to assert against:
+
+```php
+$faker = fake()->orielMarkdown()->hostile()->paragraphs(1);
+
+// Carries the raw HTML and javascript: targets, unrendered.
+$stored = $faker->toString();
+
+// The parser escaped the HTML and dropped the unsafe links.
+$rendered = $faker->toRenderedHtml();
+```
+
+This is a deliberate divergence from Filament v5, whose faker has no hostile mode and never renders its own output at all.
