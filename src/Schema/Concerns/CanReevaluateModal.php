@@ -154,7 +154,9 @@ trait CanReevaluateModal
             return false;
         }
 
-        return $this->hasForm ? $this->mountReadsRecord() || $this->modalDrawsRecord() : $this->mountReadsRecord();
+        // A formless one that mounts is answered alone on its mount pass, with nothing lent, so
+        // what it draws reads the row it fetches there.
+        return $this->hasForm || $this->mountUsing !== null ? $this->mountReadsRecord() || $this->modalDrawsRecord() : false;
     }
 
     private function mountReadsRecord(): bool
@@ -171,7 +173,7 @@ trait CanReevaluateModal
     {
         foreach ([...$this->componentChildren(), ...$this->slotComponents()] as $child) {
             foreach ($child->reactiveComponents() as $component) {
-                if ($component->readsRecord() || ($component instanceof Action && ! $component->opensFormModal() && $component->modalDrawsRecord())) {
+                if ($component->readsRecord() || ($component instanceof Action && ! $component->opensFormModal() && $component->getRecord() === null && $component->modalDrawsRecord())) {
                     return true;
                 }
             }
@@ -196,7 +198,7 @@ trait CanReevaluateModal
         }
 
         if ($this->rowModalReadsRecord() && ! $this->hasProp('reactive')) {
-            throw new LogicException(sprintf('The row action "%s" draws a modal that reads $record, which is fetched from the Page that serves its table. Serialize the table inside a Page\'s content().', $this->reactiveScopeLabel()));
+            throw new LogicException(sprintf('The row action "%s" draws a modal that reads $record, which is fetched from the Page that serves its table, and only for the table\'s own row actions and what their modals draw. Serialize the table inside a Page\'s content() and declare the action in recordActions(): a column\'s or an entry\'s action is not answered by its page, so read the row\'s values there through prefill().', $this->reactiveScopeLabel()));
         }
     }
 
@@ -250,8 +252,11 @@ trait CanReevaluateModal
     public function requireReactiveScopeKey(): string
     {
         return $this->keyValue() ?? throw new LogicException(sprintf(
-            'The action "%s" opens a modal whose schema reads state (a live() field, a hook, or a closure asking for $get or $set), and it has no key(). A re-evaluation names the action it answers, so give it one: ->key(\'%s\').',
+            'The action "%s" %s, and it has no key(). A re-evaluation names the action it answers, so give it one: ->key(\'%s\').',
             $this->reactiveScopeLabel(),
+            $this->record === null && $this->rowModalReadsRecord()
+                ? 'fetches its row\'s record on its own round trip'
+                : 'opens a modal whose schema reads state (a live() field, a hook, or a closure asking for $get or $set)',
             Str::slug($this->reactiveScopeLabel()),
         ));
     }

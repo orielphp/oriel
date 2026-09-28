@@ -172,6 +172,152 @@ class RmcRecordsPage extends Page
     }
 }
 
+// Review round one, F1: a formless mounter whose content reads the record its row modal lends.
+class RmcPeekMountPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Rename')
+                ->key('rename')
+                ->action('/rmc/rename/{key}')
+                ->schema([TextInput::make('name')])
+                ->modalContent([
+                    Action::make('Peek')->key('peek')->mountUsing(fn (): null => null)->modalContent([Text::make()->content(fn (?Model $record): string => 'Peek at ['.$record?->getAttribute('name').']')]),
+                ])
+                ->extraModalFooterActions([
+                    Action::make('Foot peek')->key('foot-peek')->mountUsing(fn (): null => null)->modalContent([Text::make()->content(fn (?Model $record): string => 'Foot peek at ['.$record?->getAttribute('name').']')]),
+                ]),
+        ])];
+    }
+}
+
+// Review round one, F3 and F4c: records() tables and their nested fetchers.
+class RmcRecordsSubmenuPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->records([['id' => 1, 'name' => 'Apollo']])->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Rename')
+                ->key('rename')
+                ->action('/rmc/rename/{key}')
+                ->schema([TextInput::make('name')])
+                ->modalContent([
+                    ActionGroup::make([
+                        ActionGroup::make([
+                            Action::make('Deep')->key('deep')->action('/rmc/deep')->schema([TextInput::make('note')->default(fn (?Model $record): string => 'deep:'.$record?->getAttribute('name'))]),
+                        ])->label('Sub'),
+                    ]),
+                ]),
+        ])];
+    }
+}
+
+class RmcRecordsPinnedPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->records([['id' => 1, 'name' => 'Apollo']])->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Rename')
+                ->key('rename')
+                ->action('/rmc/rename/{key}')
+                ->schema([TextInput::make('name')])
+                ->modalContent([
+                    Action::make('Pinned')->key('pinned')->action('/rmc/pinned')->record(new RmcProject(['name' => 'Pinned']))->mountUsing(rmcMounts('pinned'))->schema([TextInput::make('note')]),
+                ]),
+        ])];
+    }
+}
+
+// Review round one, F5: a formless nested action drawing its own record withholds nothing.
+class RmcOwnRecordPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Rename')
+                ->key('rename')
+                ->action('/rmc/rename/{key}')
+                ->schema([TextInput::make('name')])
+                ->modalContent([
+                    Action::make('About')->key('about')->record(new RmcProject(['name' => 'Fixed']))->modalContent([Text::make()->content(fn (?Model $record): string => 'About '.$record?->getAttribute('name'))]),
+                ]),
+        ])];
+    }
+}
+
+// Review round one, F6: an opener holding a record that is not a row lends it to the mounts inside.
+class RmcRecordOpenerPage extends Page
+{
+    protected function content(): array
+    {
+        $apollo = RmcProject::query()->where('name', 'Apollo')->first();
+
+        return [
+            Action::make('Edit')
+                ->key('edit')
+                ->action('/rmc/edit')
+                ->record($apollo)
+                ->schema([TextInput::make('name')])
+                ->modalContent([
+                    Action::make('Check')->key('check')->action('/rmc/check')->requiresConfirmation()->mountUsing(rmcMounts('check')),
+                    Action::make('Look')->key('look')->mountUsing(rmcMounts('look'))->modalContent([Text::make()->content(fn (?Model $record): string => 'Look at ['.$record?->getAttribute('name').']')]),
+                ]),
+        ];
+    }
+}
+
+// Review round one, F7: a table inside a row modal's content asks visibility of its own rows only.
+final class RmcTask extends Model
+{
+    protected $table = 'rmc_tasks';
+
+    public $timestamps = false;
+
+    protected $guarded = [];
+}
+
+class RmcInnerTablePage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Open')
+                ->key('open')
+                ->hiddenForRecord(fn (RmcProject $record): bool => $record->getAttribute('code') === 'secret')
+                ->modalContent([
+                    Table::make('tasks')->query(RmcTask::query())->columns([TextColumn::make('title')])->recordActions([
+                        Action::make('Retitle')->key('retitle')->action('/rmc/retitle/{key}')->schema([TextInput::make('title')->default(fn (?RmcTask $record): ?string => $record?->getAttribute('title'))]),
+                    ]),
+                ]),
+        ])];
+    }
+}
+
+// Review round one, F4a: an unkeyed content action that fetches its row.
+class RmcUnkeyedPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Rename')->key('rename')->action('/rmc/rename/{key}')->schema([TextInput::make('name')])->modalContent([
+                Action::make('Annotate')->action('/rmc/annotate')->schema([TextInput::make('body')->default(fn (?Model $record): string => 'x')]),
+            ]),
+        ])];
+    }
+}
+
+// Review round one, F4b: a column's action is never answered by its page, so the advice says so.
+class RmcColumnActionPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->query(RmcProject::query())->columns([
+            TextColumn::make('name')->action(Action::make('Inner')->key('inner')->action('/rmc/inner/{key}')->schema([TextInput::make('note')->default(fn (?Model $record): string => 'inner:'.$record?->getAttribute('name'))])),
+        ])];
+    }
+}
+
 /** @return array<string, mixed> */
 function rmcEnvelope(mixed $test, string $uri): array
 {
@@ -230,11 +376,24 @@ beforeEach(function (): void {
     Page::route('rmc-annotate', RmcAnnotatePage::class);
     Page::route('rmc-pinned', RmcPinnedPage::class);
     Page::route('rmc-lent', RmcLentPage::class);
+    Page::route('rmc-peek-mount', RmcPeekMountPage::class);
+    Page::route('rmc-records-submenu', RmcRecordsSubmenuPage::class);
+    Page::route('rmc-records-pinned', RmcRecordsPinnedPage::class);
+    Page::route('rmc-own-record', RmcOwnRecordPage::class);
+    Page::route('rmc-record-opener', RmcRecordOpenerPage::class);
+    Page::route('rmc-inner-table', RmcInnerTablePage::class);
+    Page::route('rmc-unkeyed', RmcUnkeyedPage::class);
+    Page::route('rmc-column-action', RmcColumnActionPage::class);
+    Schema::create('rmc_tasks', function (Blueprint $table): void {
+        $table->id();
+        $table->string('title');
+    });
     Page::route('rmc-records', RmcRecordsPage::class);
 });
 
 afterEach(function (): void {
     Schema::dropIfExists('rmc_projects');
+    Schema::dropIfExists('rmc_tasks');
 });
 
 it('has every action in a row modal\'s content name its row, directly, in a layout and in a group', function (): void {
@@ -358,4 +517,69 @@ it('validates a content link\'s placeholders by its opener\'s rules, as a footer
     expect($toolbar)->toThrow(InvalidArgumentException::class, '{key}')
         ->and($row)->toThrow(InvalidArgumentException::class, '{slug}')
         ->and($rowKey)->toBeInstanceOf(Table::class);
+});
+
+it('has a formless mounter whose content reads the lent record name its row, and draws against it on its mount pass', function (): void {
+    $apollo = RmcProject::create(['name' => 'Apollo']);
+
+    foreach (['peek' => 'Peek at [Apollo]', 'foot-peek' => 'Foot peek at [Apollo]'] as $key => $drawn) {
+        // The row modal is withheld, its content drawing the record, so the action is read off its answer.
+        $node = rmcFind(rmcScope($this, '/rmc-peek-mount', ['state' => ['name' => ''], 'updated' => null, 'action' => 'rename', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]), $key);
+        $scope = rmcScope($this, '/rmc-peek-mount', rmcMountPass($key, $apollo));
+
+        expect($node['props']['record'] ?? null)->toBe('{key}', $key)
+            ->and($scope)->not->toBeNull()
+            ->and(json_encode($scope))->toContain($drawn);
+    }
+});
+
+it('refuses a row fetcher in a submenu of a records() table\'s row modal', function (): void {
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->get('/rmc-records-submenu', ['X-Inertia' => 'true']))->toThrow(LogicException::class, '"deep"');
+});
+
+it('leaves a nested action with its own record alone in a records() table, since it fetches nothing', function (): void {
+    $this->get('/rmc-records-pinned', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk();
+});
+
+it('withholds no row modal for a formless nested action drawing its own record', function (): void {
+    RmcProject::create(['name' => 'Apollo']);
+
+    $rename = rmcFind(rmcEnvelope($this, '/rmc-own-record'), 'rename');
+
+    expect($rename['props'])->not->toHaveKey('record')
+        ->and(json_encode($rename))->toContain('About Fixed');
+});
+
+it('hands the mounts inside an opener holding a record that record, as v5 hands a nested action its parent\'s', function (): void {
+    RmcProject::create(['name' => 'Apollo']);
+
+    rmcScope($this, '/rmc-record-opener', ['state' => [], 'updated' => null, 'action' => 'check', Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true]);
+    $look = rmcScope($this, '/rmc-record-opener', ['state' => [], 'updated' => null, 'action' => 'look', Page::REACTIVE_OPENING_KEY => [], Page::REACTIVE_MOUNTING_KEY => true]);
+
+    expect(RmcSpy::$mounted)->toBe(['check:Apollo', 'look:Apollo'])
+        ->and(json_encode($look))->toContain('Look at [Apollo]');
+});
+
+it('asks a table inside a row modal about its own row, not the outer row action about it', function (): void {
+    RmcProject::create(['name' => 'Apollo']);
+    $task = RmcTask::create(['title' => 'Brief']);
+
+    $scope = rmcScope($this, '/rmc-inner-table', ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey()]);
+
+    expect($scope['children'][0]['props']['default'] ?? null)->toBe('Brief');
+});
+
+it('asks an unkeyed row fetcher for a key in the words of its record, not of state', function (): void {
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->get('/rmc-unkeyed', ['X-Inertia' => 'true']))->toThrow(LogicException::class, 'fetches its row\'s record');
+});
+
+it('points a column\'s record-reading action at recordActions() and prefill(), since its page never answers it', function (): void {
+    RmcProject::create(['name' => 'Apollo']);
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->get('/rmc-column-action', ['X-Inertia' => 'true']))->toThrow(LogicException::class, 'declare the action in recordActions()');
 });
