@@ -161,3 +161,7 @@ Three Opus rounds probed the transport by execution, each told to refute and to 
 - **Public surface.** `MountedAction` and its six methods; `Page::REACTIVE_PARENTS_KEY` and `Page::REACTIVE_OPENING_KEY`, public constants on a class applications extend, named so no playground subclass collides (the ADR-0102 lesson); the internal `Effect::fillModal()`, `Action::modalSchemaForm()`, `Action::requireParentScopeKey()` and `Action::modalReadsParent()`.
 - **Translations.** `actions.parent_needs_attention` and `actions.parent_chain_malformed`.
 - **Behaviour changed for every application.** An action's button is `type="button"`, so a footer action that opens a modal or navigates no longer also submits the form modal it sits in, and a reactive modal applies its answers after a failed visit.
+
+## Amendment 2026-09-28: the filed items, closed
+
+The three items filed above with sizes were built the next session. Validating a parent as its nested modal opens is ADR-0114; it grew from S-M to M on the maintainer's election of v5's exact feel, and a nested modal without a form remains, sized S. The editor content fakers are ADR-0115, with D1 elected Both. The docs snippet check now serializes what it builds (ADR-0009 amendment of 2026-09-28); it found no docs defect beyond the `itemLabel()` example fixed here. ADR-0114's review also found that `fillData()`, which this record's contract said existed only on the request path, was never refused on the scope path; it is now.
