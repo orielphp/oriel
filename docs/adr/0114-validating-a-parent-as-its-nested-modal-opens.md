@@ -130,3 +130,100 @@ An Opus reviewer probed the build by execution, told to refute, each finding con
 **Round four, on the round-three fixes: two low findings and a test gap.** The revert was exact (`git diff 1538d6c a4886bd` on `Action.php` shows only the withheld flag), and `mountResolves()` agreed with the evaluator on every probe but these. A non-nullable `$record` on a mount outside a table row built and failed on every click with a `TypeError`; it is refused, naming the nullable type. The rule that a model goes by the name `$record` survived its mutant, since the abstract `Model` in its test was refused by the container check anyway; a concrete model pins it. A variadic whose type allows null is refused although the evaluator would pass it null: left refused, as the safe side of a nit. One finding is older than this record and applies to every Oriel closure, so it is filed rather than patched here: the evaluator matches a parameter's type against the values it already holds before asking the container, so in a row's modal `Authenticatable $user` resolves to the row's record when the record's model is a user.
 
 **What held**, each with its probe: forged chain entries and a sibling root's key were ignored; repeater rows and dotted field names keyed their errors correctly and are never rendered as markup; `mounting: true` on an action without `mountUsing()` ran the ordinary pass; a hidden parent answered null with the mount unrun; positions held through action groups, content slots and three-deep chains; the CANNOT list held (a field's validated read and a field's `fillData()` both refused on a mount pass); a GET to the endpoint is 405; a key binding and a double click send one mount pass; another visit started mid-flight aborts the mount pass and frees the trigger.
+
+## Amendment 2026-09-28: the two residues, built
+
+Both residues this record filed at S were built the same day, together with the gap the N2 revert filed. The parity row stays `partial`, on three smaller members the review found (filed below), and its `getArguments()` member moved to a new row, `Action arguments`, since it rested on a v5 capability no row inventoried. The carried whole-run browser bar was claimed first; its one failure was a race in this record's own browser pin, not in the build (below).
+
+### Research decay, re-verified
+
+v5.9.0 (`222ece3`) is still the latest stable tag by `git ls-remote` on 2026-09-28, read from a fresh clone. The window has not moved since the record, so no per-path diff was owed.
+
+- **v5 mounts every action before its modal opens, form or not.** `InteractsWithActions::mountAction()` runs `$action->mount([...])` for any mounted action (`packages/actions/src/Concerns/InteractsWithActions.php:196-199`), unmounts it on a `ValidationException` (`:212-216`), and syncs the modal open only after the mount returns (`:242`). Whether a modal opens at all is `shouldOpenModal()`, separate from whether it has a schema (`packages/actions/src/Concerns/CanOpenModal.php:700-712`); a bare `requiresConfirmation()` opens one through its default description (`:665-674`). An action with no modal is called straight after its mount (`InteractsWithActions.php:221-240`), so its mount has nothing to gate.
+- **v5 hands a nested action its parent's record unless it holds one.** Footer, extra footer and registered modal actions all pass through `prepareModalAction()`, which records the parent and, `when(! $action->hasRecord())`, hands it the parent's record (`CanOpenModal.php:464-476`); groups get the same (`:478-500`). Footer and content are not treated differently. A table row action's own record is resolved once, at the root of the chain, from the row key through the table's query (`InteractsWithActions.php:715-722`), and every nested action resolves through its parent, never the table (`:598-640`).
+
+### Member 1: a confirmation or content modal judges its parent too
+
+The contract's first refusal ("on an action with no `schema()`") narrows to an action with no modal at all: a nested action whose modal is a confirmation or content only may declare `mountUsing()`, and it runs the same mount pass with no form to seed (`state` empty, `opening` empty). The page wires it for the pass alone (`needsReactiveEvaluation()` answers its mount, `reactive()` accepts it), answers the declined errors or the node to open, and tells it nothing about reading its parents, since only a form sends an open pass. In the renderer the confirmation became controlled: the trigger's own toggle, its key binding and a mount pass's answer all open it through one gate, so none can skip the check, and a group item asks the same shared question a button does (`opensModal()` in `composables/orielModals.ts`). Two fixtures pin the new shapes, pre-flagged additions: `nodes/action-confirm-opens-after-mount.json` and `nodes/action-modal-content-opens-after-mount.json`. The playground's "Share the plan" on `/oriel-parent-data` asks for a confirmation and checks the plan's title first.
+
+Still refused, by name: `mountUsing()` on a nested action that opens no modal, which validates its parent in its handler, as v5's docs say of an action with no modal of its own (`packages/actions/docs/02-modals.md:694-731`).
+
+### Member 2: the row's record for every action a row modal draws
+
+N2 handed a row modal's content its row by widening the forwarding of the placeholder scope, and R1 broke on it. This is the record's path designed from v5's rule rather than a third patch on that shape. The row action owns the row, and every action its modal draws, in the footer, the content or the content footer, through layouts and groups, takes its record in v5's order:
+
+1. its own record, set by the author or bound by the page;
+2. the record its opener lends it, for drawing;
+3. the row fetched by key on its own round trip.
+
+What changed against N2, point by point:
+
+- **Lineage.** The scope is forwarded to every action the modal's slots draw, found exactly as the page's own walk finds them (`Action::slotActions()`: through layouts and groups, never into a form or a table), where N2 forwarded to direct actions only. Content links therefore obey their opener's placeholder rules, as footer links always have; the new refusals are links nothing could substitute.
+- **Refusal reads the lent record first.** A modal with no form is refused only when nothing lends it a record (`refuseRecordItCannotFetch()`), which is what R1 needed; the root case, a row's own formless modal reading the record, is still refused.
+- **Census crossing.** A formless nested action draws what its opener lends it, so what its modal draws counts toward the row modal around it (`modalDrawsRecord()`), and that modal is withheld and lends the row, where it used to draw a null record silently. A nested action with a form fetches its own row, so it counts only by its own closures.
+- **A formless confirmation names its row.** A formless action has nothing to withhold, so it is never withheld; a confirmation whose mount reads the row carries `record: '{key}'` so its mount pass names it. A content modal with no form in the same position is refused by name (below).
+- **An own record wins at the page**, as v5's `hasRecord()` keeps it, and a `records()` table refuses any nested action that would fetch its row, at every group level.
+- **Outside a table row, the opener lends its record on the round trip too.** A nested action with no record of its own takes the nearest opener's on its own pass, stopping at a table, which the page's drawing already did; every record page's header action is such an opener.
+
+The playground's "Schedule a reminder", a confirmation in the task Edit modal's content on `/oriel-projects/{id}/edit`, reads the row's task in `mountUsing()`: no saved due date declines onto the modal's own Due date field, a due date asks and posts to the row's own url. It writes nothing.
+
+### The carried bar
+
+Playwright's browser cache had vanished at 11:16-11:34 on 2026-09-28 and did not recur; it was restored at the maintainer's word (Chromium 149, revision 1228). The whole browser suite at the session-start heads ran 901 tests, 894 passed and 6 skipped in both modes, with the verifier holding its 7 exceptions over 421 scans. The one failure was this record's own pin "opens the review modal only once the page mounted it", in both modes and alone: the click returns as the mount answer paints, inside one 40ms sampler tick, so the recording was read before any sample saw the open modal. The pin now waits on the recording itself, bounded, and asserts an open sample exists before reading it.
+
+### Found in passing
+
+- **A confirming action's key binding skipped its confirmation** (pre-existing since ADR-0015). The binding called the click handler, which had no confirmation branch, so the shortcut fired the action unconfirmed. It goes through the confirmation's gate now.
+- **A group item opened a modal only for field children** (pre-existing). A row's form withheld until its row is named, and a content modal, fired their action as a visit instead of opening. The item asks the button's question now.
+- **A bare action in a modal's content stretched full width** (the visual review). The demo lays it out in a `Flex`, as v5's `Actions::make()` does.
+
+### Adversarial review
+
+An Opus reviewer probed both members by execution, told to refute, every finding confirmed by a probe it then deleted, and each re-run red first here before it was fixed.
+
+**Round one: nine findings, two medium.**
+
+- **F1 (medium, introduced).** A formless mounter whose content drew the lent record answered its own mount pass with a 500: the pass serializes the action alone, with nothing lent, and the refusal fired after the mount ran. It named its row there, until round two found that a content modal naming its row cannot reach the renderer unambiguously, and it is refused by name now (R2-1).
+- **F2 (low, introduced).** A formless content modal whose content was all hidden for its row arrived in the shape of a withheld form and opened with a submit. The fix judged the modal by its answer, and round two found that guess broke a withheld form, so it was reverted with the first (R2-1).
+- **F3 (low, introduced).** The `records()` refusal missed a fetcher in a submenu.
+- **F4 (low, introduced).** An own-record action was refused in a `records()` table though it fetches nothing; an unkeyed fetcher was told it reads state; a column's record-reading action was told to serve its table from a Page, which never answers a column's action.
+- **F5 (nit, introduced).** A formless nested action drawing its own record withheld the row modal around it.
+- **F6 (medium, pre-existing since this record's mount).** A nested action under an opener holding a record that is not a row, every record page's header action included, mounted with a null `$record`, against this record's contract and v5's `prepareModalAction()`. The page hands it the nearest opener's record, stopping at a table.
+- **F7 (pre-existing).** A table inside a row modal asked the outer row action about its own row's record, a `TypeError` on a typed closure. Record visibility is asked only of the actions after the nearest table.
+- **F8 (low, pre-existing since ADR-0015).** A group item's confirmation, hoisted out of the menu with no trigger of its own, dropped focus on the page body when it closed. It returns to the group's trigger.
+- **F9 (nit, demo).** The reminder judged the saved due date under a message asking for a date; it asks for a saved one.
+
+**Round two, on the round-one fixes: eight findings, one introduced by a fix at a seam already patched twice.**
+
+- **R2-1 (from F2).** A row's form whose fields are all hidden for its row opened with no submit. The wire cannot tell a withheld form from a formless content modal naming its row, both a record and no fields, and each renderer guess broke the other case. By the N2 precedent the seam got no third patch: both guesses were reverted, restoring the modal host's pre-session reading, and core refuses the one shape that reading cannot serve (filed).
+- **R2-2 (pre-existing).** An action's own visibility was asked before its record was bound, so a nested `visible()` reading the record answered null on its own round trip. It is asked once the record is bound.
+- **R2-4.** A formless mounter no longer counts toward the row modal around it.
+- **R2-5 (pre-existing).** A confirmed action's trigger is disabled while its visit is in flight, so focus fell to the page body; a shared helper returns it once the visit frees the trigger, only if focus was lost meanwhile. Where the visit re-renders the page and replaces the trigger, there is nothing to return to.
+- **R2-6 (from F7).** A fetcher of a table inside another table row's modal answered past a hidden outer row; it was refused by name, and round three reverted that (below).
+- **R2-7, R2-8 (nits).** A non-nullable mount `$record` under a record-holding opener builds; an unkeyed mounter is told it mounts.
+- **R2-3 (low, pre-existing):** filed.
+
+**Round three, on the round-two fixes: six findings.**
+
+- **R3-1 (from R2-6).** The nested-table refusal ran on every render, so it took whole pages down, including where no outer row action asks anything of its row. It would have been a third patch at the seam F7 opened, so R2-6 was reverted rather than narrowed, and what it guarded is filed. F7's scoping, which replaced a `TypeError`, stays.
+- **R3-3, R3-6.** Two refusals gave advice that could not work; both are reworded.
+- **R3-4 (medium, pre-existing).** A `savesForm()` action that requires confirmation dispatched through the visit path, which sends nothing for an action with no url, so the confirmation closed and nothing saved. The click and the confirmation share one act now.
+- **R3-5 (nit).** A statically hidden fetcher runs its table query before answering null. v5 does the same, resolving the mounted action's record before `isDisabled()` asks `isHidden()` (`InteractsWithActions.php:151-165`, `CanBeDisabled.php:18-26`), so it is recorded rather than changed.
+- **R3-2 (pre-existing):** filed.
+
+**Round four, on the round-three changes: the revert exact, and one finding.** `git diff 6c588e4 9dfb7f6` on the two files shows only R2-6's hunks gone and the two messages reworded, and the shared act held on every path probed (a click, a key binding, a confirmed save with focus returning after it, `dispatched` once per act).
+
+- **R4-1 (low, pre-existing).** A `savesForm()` item in an action group went through the visit path and never saved, plain or confirmed, R3-4's twin. The group takes the form's save through one act now. It was fixed red first and mutation-checked after the last round, so no review round has probed that fix.
+
+**What held**, each with its probe: lent records through a Section, Tabs and a Grid, an action group, and two formless levels deep; a row hidden for its record, a row outside the table's query, an unknown key and an array key all answered null with no mount run; orphaned answers on the new confirmation path, from a button and from a group item, opened nothing once the parent was dismissed mid-flight; a button's mounted confirmation returns focus to its trigger; a key binding sends one mount pass and opens on the answer; the group's trigger is busy while an item mounts; a confirmation's answer never routes through the modal host.
+
+### Filed, with sizes
+
+- **A content modal with no form, in a table row's modal, naming its row on its mount pass (S).** Refused by name. It arrives as a record and no fields, the shape of a withheld form, and the renderer's two guesses at telling them apart each broke the other case. The fix is a wire discriminator on one of the two shapes, a fixture addition.
+- **An opener holding its own record inside a row modal (S, R2-3).** A nested action under it fetches the row rather than taking that record, as v5's `prepareModalAction()` would, and in a `records()` table it is refused as a fetcher though it needs none. Handing it the opener's record needs the lineage at serialization, not only at the page.
+- **An intermediate opener whose `visible()` reads the lent record (S, R3-2).** It is asked before any record is bound, so everything nested under it answers null on its own round trip. Lending it a record means lending exactly the one it was drawn with, and a wrong lend would answer an action its drawing hid.
+- **The outer row for a table inside a row modal (S-M).** A fetcher of such a table names only its own row, so an outer row action hidden for every row does not stop its round trip; the rows it reaches are the inner table's own. Naming the outer row needs a second key on the wire.
+
+### Rule 6
+
+The mount pass is a CSRF-bearing POST, which neither Pest layer can prove, so both demos were clicked live on `https://oriel-playground.test/` through agent-browser. "Share the plan": an empty title declined (the mount pass 200, no confirmation, the error on Title); a titled plan asked, and the confirmed share posted the chain (200) with the parent still open. "Schedule a reminder": a task with no due date declined (the row fetched, then the mount pass naming the row, both 200); a dated one asked and posted to its row's own url (200), one request each by resource timing. Nothing persisted: the live database's task rows were read before and after and did not change; the only writes were Laravel's session and cache rows.

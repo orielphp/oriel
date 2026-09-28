@@ -1,10 +1,10 @@
 # Oriel vs Filament v5: the short version
 
-A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 262 rows.
+A one screen view of [the parity inventory](filament-parity.md), for a reader who wants the shape of Oriel's coverage without scanning 263 rows.
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_262 rows: 173 full, 12 partial, 7 missing, 25 rejected, 20 settled, 25 oriel-only._
+_263 rows: 173 full, 12 partial, 8 missing, 25 rejected, 20 settled, 25 oriel-only._
 
 ## How to read the numbers
 
@@ -58,11 +58,11 @@ _20 rows: 17 full, 0 partial, 0 missing, 2 rejected, 0 settled, 1 oriel-only._
 
 ## Actions and modals
 
-_27 rows: 18 full, 1 partial, 0 missing, 1 rejected, 6 settled, 1 oriel-only._
+_28 rows: 18 full, 1 partial, 1 missing, 1 rejected, 6 settled, 1 oriel-only._
 
 **Whole.** The common path is near drop in. Closures become POST endpoints and prefill is inline or a GET; slideOver, modal content as schema, extra footer actions, nested actions reading their parent modal, multi-step modals, reactive modal forms, the Effect channel, the soft delete presets, and v5's queued export and import with the column picker and the column mapper.
 
-**Gap.** One `partial` row, nested action parent data: a nested action reads, validates and fills its parent modal, and checks it before the nested modal opens; what is left is that check before a nested modal without a form opens, and the row's record for a mount in a row modal's content.
+**Gap.** One `partial` row, nested action parent data: a nested action reads, validates and fills its parent modal, checks it before a form, a confirmation or a content modal opens, and takes its record as v5 hands it, the row's in a table row's modal; what is left is a formless content modal that would name its row, an opener holding its own record inside a row modal, and an intermediate opener whose visibility reads the lent record. One `missing`: action arguments, an open question.
 
 **Refused.** Action lifecycle hooks. Six rows are `settled`: the automatic success or failure notification (`BulkProcessingReport` ships the arithmetic, and the moment of sending is the application's), ReplicateAction, trigger chrome, the modal chrome tail, `Actions::make()` (covered by `Flex`), and Import/Export (the export picker's select-all links are server closures).
 
