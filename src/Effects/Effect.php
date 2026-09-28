@@ -103,10 +103,8 @@ final class Effect
     }
 
     /**
-     * Fills the open modal of the action keyed `$target` with values by field name, as v5's
-     * fillData() hydrates a mounted parent (ADR-0113). Sent by MountedAction::fillData(), which
-     * cuts the values to the fields that action declares; the renderer writes only fields the
-     * modal draws, and no-ops when no modal with that key is open.
+     * v5's fillData() into the open modal of the action keyed `$target` (ADR-0113). Sent by
+     * MountedAction::fillData(), which cuts the values to that action's fields.
      *
      * @internal
      *
