@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as AuthUser;
 use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
@@ -88,7 +89,7 @@ it('refuses a non-nullable model it cannot supply, naming the parameter', functi
 it('hands the evaluating component to a type it satisfies, as v5\'s self step does', function (): void {
     $field = TextInput::make('x');
     $seen = null;
-    Form::make()->schema([$field->default(function (TextInput $input) use (&$seen): string {
+    Form::make()->schema([$field->default(function (Field $input) use (&$seen): string {
         $seen = $input;
 
         return 'x';
