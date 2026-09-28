@@ -665,7 +665,8 @@ function assertDocSnippetSerializes(string $name, string $identity, string $code
 
         $thrown = firstSerializationFailure($components);
 
-        expect($thrown)->toBeInstanceOf($expectation['class'])
+        // The exact class: an instanceof check would accept any subclass a different guard throws.
+        expect($thrown === null ? null : $thrown::class)->toBe($expectation['class'])
             ->and($thrown?->getMessage())->toContain($expectation['contains']);
 
         return;
@@ -713,7 +714,7 @@ function assertDocSnippetSerializes(string $name, string $identity, string $code
             "Reason class {$skipReason} (from docSnippetSkips(), snippet {$name}) has no entry in docSnippetSkipExpectations()."
         );
 
-        expect($thrown)->toBeInstanceOf($expectation['class']);
+        expect($thrown === null ? null : $thrown::class)->toBe($expectation['class']);
 
         $fragments = (array) $expectation['contains'];
         $matched = array_any($fragments, static fn (string $fragment): bool => str_contains($thrown->getMessage(), $fragment));
