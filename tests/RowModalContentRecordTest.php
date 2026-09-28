@@ -62,6 +62,7 @@ class RmcPage extends Page
                         Action::make('Grouped')->key('grouped')->action('/rmc/grouped')->mountUsing(rmcMounts('grouped'))->schema([TextInput::make('note')]),
                     ]),
                     Action::make('Archive')->key('archive')->action('/rmc/archive')->requiresConfirmation()->mountUsing(rmcMounts('archive')),
+                    Action::make('Peek')->key('peek')->mountUsing(rmcMounts('peek'))->modalContent([Text::make('What the row holds.')]),
                 ]),
         ])];
     }
@@ -250,14 +251,25 @@ it('has every action in a row modal\'s content name its row, directly, in a layo
     }
 });
 
+// A modal with no form has nothing to withhold: its content draws against the lent record, and the
+// row's key rides beside it only for the mount pass.
+it('keeps a formless content modal\'s content while it names its row', function (): void {
+    RmcProject::create(['name' => 'Apollo']);
+
+    $peek = rmcFind(rmcFind(rmcEnvelope($this, '/rmc'), 'rename'), 'peek');
+
+    expect($peek['props']['record'] ?? null)->toBe('{key}')
+        ->and(json_encode($peek['slots'] ?? []))->toContain('What the row holds.');
+});
+
 it('hands a content action\'s mountUsing() the row\'s record on a mount pass naming it', function (): void {
     $apollo = RmcProject::create(['name' => 'Apollo']);
 
-    foreach (['inspect' => ['note' => ''], 'deep' => ['note' => ''], 'grouped' => ['note' => ''], 'archive' => []] as $key => $state) {
+    foreach (['inspect' => ['note' => ''], 'deep' => ['note' => ''], 'grouped' => ['note' => ''], 'archive' => [], 'peek' => []] as $key => $state) {
         rmcScope($this, '/rmc', rmcMountPass($key, $apollo, $state));
     }
 
-    expect(RmcSpy::$mounted)->toBe(['inspect:Apollo', 'deep:Apollo', 'grouped:Apollo', 'archive:Apollo']);
+    expect(RmcSpy::$mounted)->toBe(['inspect:Apollo', 'deep:Apollo', 'grouped:Apollo', 'archive:Apollo', 'peek:Apollo']);
 });
 
 // Withholding reads the action's OWN record: the record its row modal lends draws it, but its own
