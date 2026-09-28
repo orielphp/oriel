@@ -305,14 +305,23 @@ it('writes a parent-drawn default into every field the renderer names as untouch
 
 it('writes nothing into a field the renderer did not name, whatever it holds', function (): void {
     $scope = masScope($this, '/mas', [
-        'state' => ['prefix' => 'INV'],
+        'state' => ['prefix' => 'INV', 'chain' => ''],
         'updated' => null,
         'action' => 'generate-reference',
-        Page::REACTIVE_OPENING_KEY => [],
+        Page::REACTIVE_OPENING_KEY => ['chain'],
         'parents' => [['key' => 'create-invoice', 'state' => ['title' => 'March']]],
     ]);
 
-    expect($scope['props']['reactiveWrites'] ?? [])->not->toContain('prefix');
+    expect($scope['props']['reactiveWrites'])->toBe(['chain']);
+});
+
+it('answers nothing for a chain naming one parent twice', function (): void {
+    expect(masScope($this, '/mas', [
+        'state' => [],
+        'updated' => null,
+        'action' => 'generate-reference',
+        'parents' => [['key' => 'create-invoice', 'state' => ['title' => 'A']], ['key' => 'create-invoice', 'state' => ['title' => 'B']]],
+    ]))->toBeNull();
 });
 
 it('still writes on a named pass that left before the open pass answered', function (): void {

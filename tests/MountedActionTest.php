@@ -70,8 +70,11 @@ it('validates the parent state with the parent schema\'s rules and casts its num
         'state' => ['title' => 'March', 'reference' => 'INV-1', 'amount' => '12', 'internal' => 'z', 'smuggled' => 'y'],
     ]]), invoiceAction());
 
-    expect($parent->getValidatedData())->toMatchArray(['title' => 'March', 'reference' => 'INV-1', 'amount' => 12])
-        ->not->toHaveKeys(['internal', 'smuggled']);
+    $validated = $parent->getValidatedData();
+
+    expect($validated)->toMatchArray(['title' => 'March', 'reference' => 'INV-1'])
+        ->not->toHaveKeys(['internal', 'smuggled'])
+        ->and($validated['amount'])->toBe(12.0);
 });
 
 it('reports an invalid parent under its place in the chain, with one message for the nested form', function (): void {
