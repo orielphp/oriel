@@ -169,12 +169,39 @@ it('opens a seal issued under a key the application has since rotated out', func
 
     config()->set('app.key', 'base64:'.base64_encode(random_bytes(32)));
     config()->set('app.previous_keys', [$old]);
+    app()->forgetInstance('encrypter');
 
     expect(aaDelete(0)->argumentsFromRequest(aaRequest([SealedArguments::REQUEST_KEY => $seal])))->toBe(['post' => 7]);
 
     config()->set('app.previous_keys', []);
+    app()->forgetInstance('encrypter');
 
     expect(fn () => aaDelete(0)->argumentsFromRequest(aaRequest([SealedArguments::REQUEST_KEY => $seal])))->toThrow(ValidationException::class);
+});
+
+// Review round two of the close-out, B-F1: the key is the encrypter's own, so a key the
+// application parses loosely and strict base64 rejects cannot leave the MAC keyed by nothing.
+it('seals under the key the application parsed, never an empty one', function (): void {
+    $encoded = base64_encode(random_bytes(32));
+    config()->set('app.key', 'base64:'.substr($encoded, 0, 10).'!'.substr($encoded, 10));
+    app()->forgetInstance('encrypter');
+
+    $body = rtrim(strtr(base64_encode('{"post":999}'), '+/', '-_'), '=');
+    $mac = hash_hmac('sha256', 'post /aa/delete'."\0".$body, hash_hmac('sha256', 'oriel.action-arguments', '', true), true);
+    $forged = $body.'.'.rtrim(strtr(base64_encode($mac), '+/', '-_'), '=');
+
+    expect(aaDelete(0)->argumentsFromRequest(aaRequest([SealedArguments::REQUEST_KEY => aaSealOf(aaDelete(7))])))->toBe(['post' => 7])
+        ->and(fn () => aaDelete(0)->argumentsFromRequest(aaRequest([SealedArguments::REQUEST_KEY => $forged])))->toThrow(ValidationException::class);
+});
+
+it('treats a GET or a HEAD in any case as posting nothing, and keeps a float a float', function (): void {
+    foreach (['GET', 'Get', 'head'] as $method) {
+        expect(aaProps(Action::make('A')->key('a')->action('/aa/look')->method($method)->arguments(['x' => 1])))->not->toHaveKey('arguments');
+    }
+
+    $seal = aaSealOf(Action::make('Rate')->key('rate')->action('/aa/rate')->arguments(['rate' => 1.0]));
+
+    expect(Action::make('Rate')->action('/aa/rate')->argumentsFromRequest(aaRequest([SealedArguments::REQUEST_KEY => $seal]))['rate'])->toBe(1.0);
 });
 
 it('puts no seal on an action that posts nothing, and none for arguments it was not given', function (): void {
@@ -191,6 +218,7 @@ it('refuses arguments it cannot seal, by name', function (Closure $build, string
 })->with([
     'an object' => [fn () => Action::make('Delete')->key('delete')->action('/aa/delete')->arguments(['post' => new stdClass]), 'not an object'],
     'a list, not a map' => [fn () => Action::make('Delete')->key('delete')->action('/aa/delete')->arguments([7]), 'a key that is not a name'],
+    'a url drawn from them' => [fn () => Action::make('Delete')->key('delete')->action(fn (array $arguments): string => '/aa/delete/'.$arguments['post'])->arguments(['post' => 7]), 'draws its action() url from $arguments'],
 ]);
 
 // ---- The second submit ----
@@ -258,6 +286,16 @@ it('reads no arguments for a parent that posts nothing and whose entry carries n
     $mounted = MountedAction::fromRequest(aaRequest([MountedAction::REQUEST_KEY => [['key' => 'preview', 'state' => []]]]), $preview);
 
     expect($mounted?->getArguments())->toBe([]);
+});
+
+// Review round two of the close-out, B-F2: a reader adding a seal to such a parent's entry is
+// refused, not answered with a 500.
+it('refuses a seal a reader added to the entry of a parent that posts nothing', function (): void {
+    $preview = Action::make('Preview')->key('preview')->modalContent([Text::make('A look.')]);
+
+    $mounted = MountedAction::fromRequest(aaRequest([MountedAction::REQUEST_KEY => [['key' => 'preview', 'state' => [], SealedArguments::CHAIN_KEY => 'x.y']]]), $preview);
+
+    expect(fn () => $mounted?->getArguments())->toThrow(ValidationException::class, 'did not issue for this action');
 });
 
 it('hands a nested modal\'s closures its parents\' declared arguments on the page, whatever the chain posts', function (): void {
