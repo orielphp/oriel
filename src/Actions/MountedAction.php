@@ -28,6 +28,7 @@ final class MountedAction
 
     /**
      * @param  array<array-key, mixed>  $state
+     * @param  mixed  $seal  the parent's sealed arguments as its entry carried them, on the request path
      */
     private function __construct(
         private readonly Action $action,
@@ -35,6 +36,8 @@ final class MountedAction
         private readonly int $position,
         private readonly bool $validates,
         private readonly bool $writes = false,
+        private readonly mixed $seal = null,
+        private readonly bool $posted = false,
     ) {}
 
     /**
@@ -54,7 +57,7 @@ final class MountedAction
 
         $found = null;
 
-        foreach (self::entries($chain) as $position => [$entryKey, $state]) {
+        foreach (self::entries($chain) as $position => [$entryKey, $state, $seal]) {
             if ($entryKey !== $key) {
                 continue;
             }
@@ -63,7 +66,7 @@ final class MountedAction
                 throw self::malformed();
             }
 
-            $found = new self($action, $state, $position, validates: true, writes: true);
+            $found = new self($action, $state, $position, validates: true, writes: true, seal: $seal, posted: true);
         }
 
         return $found;
@@ -96,11 +99,12 @@ final class MountedAction
     }
 
     /**
-     * The posted chain as `[key, state]` pairs, refusing any entry that is not one.
+     * The posted chain as `[key, state, seal]` entries, refusing any that is not one. The seal is
+     * the parent's sealed arguments as posted, opened only when read (ADR-0117).
      *
      * @internal
      *
-     * @return list<array{0: string, 1: array<array-key, mixed>}>
+     * @return list<array{0: string, 1: array<array-key, mixed>, 2: mixed}>
      *
      * @throws ValidationException
      */
@@ -119,7 +123,7 @@ final class MountedAction
                 throw self::malformed();
             }
 
-            $entries[] = [$entry['key'], $state];
+            $entries[] = [$entry['key'], $state, $entry[SealedArguments::CHAIN_KEY] ?? null];
         }
 
         return $entries;
@@ -128,6 +132,20 @@ final class MountedAction
     public function getKey(): string
     {
         return self::keyOf($this->action);
+    }
+
+    /**
+     * v5's `getArguments()` on a mounted parent (ADR-0117). In the handler, the arguments its entry
+     * in the chain carries, opened against its key; on the page, the arguments it was declared with,
+     * since the page resolved it from its own schema.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws ValidationException when a posted seal was changed or issued for another action
+     */
+    public function getArguments(): array
+    {
+        return $this->posted ? SealedArguments::open($this->getKey(), $this->seal) : $this->action->getArguments();
     }
 
     public function getAction(): Action

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Concerns;
 
 use Closure;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
@@ -298,6 +299,24 @@ trait CanOpenModal
         $this->extraModalFooterActions = array_values($actions);
 
         return $this->setModalSlot('modal-footer-actions', 'extraModalFooterActions', $actions);
+    }
+
+    /**
+     * v5's second submit (`CanOpenModal.php:760-766`): a footer button submitting this modal's form
+     * with its own arguments merged over this action's, which the handler reads to tell the two
+     * apart, as v5's create-another does. Its `keepOpen()` keeps the modal open for the next entry
+     * after its own submit, since here the handler cannot hold a modal open.
+     *
+     * @param  array<string, mixed>|null  $arguments
+     */
+    public function makeModalSubmitAction(string $name, ?array $arguments = null): Action
+    {
+        return Action::make(Str::ucfirst(str_replace(['-', '_'], ' ', Str::kebab(Str::before($name, '.')))))
+            ->key($name)
+            ->button()
+            ->color('gray')
+            ->arguments($arguments)
+            ->submitsModalOf($this);
     }
 
     /**
