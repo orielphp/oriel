@@ -196,6 +196,13 @@ it('makes v5\'s second submit: a gray button drawing its own arguments over its 
         ->and($create->argumentsFromRequest(aaRequest([SealedArguments::REQUEST_KEY => $node['props']['arguments']])))->toBe(['source' => 'toolbar']);
 });
 
+it('lets the second submit\'s own arguments win over its parent\'s, as v5 merges them at the call', function (): void {
+    $create = Action::make('Create')->key('create')->action('/aa/create')->arguments(['another' => false, 'source' => 'toolbar'])->schema([TextInput::make('title')]);
+    $node = $create->extraModalFooterActions([$create->makeModalSubmitAction('createAnother', arguments: ['another' => true])])->toNode();
+
+    expect($create->argumentsFromRequest(aaRequest([SealedArguments::REQUEST_KEY => $node['slots']['modal-footer-actions'][0]['props']['arguments']])))->toBe(['another' => true, 'source' => 'toolbar']);
+});
+
 it('refuses a second submit drawn where it cannot submit its modal, by name', function (Closure $build, string $message): void {
     expect(fn () => $build()->toNode())->toThrow(LogicException::class, $message);
 })->with([
