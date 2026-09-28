@@ -120,7 +120,7 @@ function docSnippetSkips(): array
         '10-tables/13-soft-deletes.md#c7c3d9baee' => 'missing-context:table-no-datasource', // 10-tables/13-soft-deletes.md:120
         '14-modals-and-effects.md#e7b0e00ae8' => 'missing-context:reactive-form', // 14-modals-and-effects.md:30
         '14-modals-and-effects.md#c20bb6bcac' => 'missing-context:page', // 14-modals-and-effects.md:483
-        '14-modals-and-effects.md#27bd6ebf21' => 'missing-context:page', // 14-modals-and-effects.md:542 (ADR-0114 mountUsing())
+        '14-modals-and-effects.md#3fc0aa5052' => 'missing-context:page', // 14-modals-and-effects.md:542 (ADR-0114 mountUsing(), a confirmation beside the form since its amendment)
         '16-resources.md#79b520256d' => 'missing-context:table-no-columns', // 16-resources.md:171
         '16-resources.md#088abc9cb4' => 'missing-context:table-no-columns', // 16-resources.md:221
         '18-relation-managers.md#49277600a9' => 'missing-context:table-no-datasource', // 18-relation-managers.md:186
