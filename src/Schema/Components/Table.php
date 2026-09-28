@@ -908,8 +908,9 @@ final class Table extends Component implements DefersLoading
         foreach ($actions ?? $this->recordActions as $action) {
             if ($action instanceof ActionGroup) {
                 $found = [...$found, ...$this->recordActionsWithRecordModals($action->componentChildren())];
-            } elseif ($action instanceof Action && $action->rowModalReadsRecord()) {
-                $found[] = $action;
+            } elseif ($action instanceof Action) {
+                // A nested action fetching its row is found through the same table query.
+                $found = [...$found, ...$action->rowRecordFetchers()];
             }
         }
 

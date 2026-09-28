@@ -398,9 +398,9 @@ class Action extends Component
             $candidates[] = $this->prefill;
         }
 
-        // A modal footer action carries its own url/action, so the scan must reach it too
-        foreach ($this->modalFooterActionComponents() as $footerAction) {
-            $candidates = [...$candidates, ...$footerAction->placeholderCandidates()];
+        // An action the modal draws carries its own url/action, so the scan must reach it too
+        foreach ($this->slotActions() as $drawn) {
+            $candidates = [...$candidates, ...$drawn->placeholderCandidates()];
         }
 
         return $candidates;
@@ -447,12 +447,63 @@ class Action extends Component
     {
         $this->placeholderScope = $scope;
 
-        // Forwarded to the modal's footer actions: they serialize in this action's context
-        foreach ($this->modalFooterActionComponents() as $footerAction) {
-            $footerAction->placeholderScope($scope);
+        // Forwarded to every action the modal draws: they serialize in this action's context, and
+        // in a row that context is the row, whose record they fetch on their own round trips
+        foreach ($this->slotActions() as $drawn) {
+            $drawn->placeholderScope($scope);
         }
 
         return $this;
+    }
+
+    /**
+     * Every action this modal's footer and content draw, found as the page's walk finds them:
+     * through layouts and groups, never into a form or a table, whose actions answer to their own
+     * scope. A group forwards to its own entries, and a nested action to its own modal.
+     *
+     * @return list<Action|ActionGroup>
+     */
+    private function slotActions(): array
+    {
+        $found = [];
+        $pending = $this->slotComponents();
+
+        while (($component = array_shift($pending)) !== null) {
+            if ($component instanceof self || $component instanceof ActionGroup) {
+                $found[] = $component;
+
+                continue;
+            }
+
+            if (! $component instanceof Table) {
+                array_push($pending, ...$component->actionSearchChildren());
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * This action and every action its modal draws that fetches its row on its own round trip, so
+     * a table that cannot find a row by key refuses them all.
+     *
+     * @internal
+     *
+     * @return list<Action>
+     */
+    public function rowRecordFetchers(): array
+    {
+        $found = $this->rowModalReadsRecord() ? [$this] : [];
+
+        foreach ($this->slotActions() as $drawn) {
+            foreach ($drawn instanceof ActionGroup ? $drawn->componentChildren() : [$drawn] as $action) {
+                if ($action instanceof self) {
+                    $found = [...$found, ...$action->rowRecordFetchers()];
+                }
+            }
+        }
+
+        return $found;
     }
 
     /**

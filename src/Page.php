@@ -471,7 +471,8 @@ abstract class Page
                 }
             }
 
-            if ($action->rowModalReadsRecord()) {
+            // An action's own record wins over the row, as v5's `! $action->hasRecord()` keeps it.
+            if ($action->getRecord() === null && $action->rowModalReadsRecord()) {
                 $record = $this->rowRecord($ancestors, $payload[self::REACTIVE_RECORD_KEY] ?? null);
 
                 if ($record === null) {
