@@ -6,21 +6,28 @@ namespace Oriel\Oriel\Schema\Concerns;
 
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use InvalidArgumentException;
 use Oriel\Oriel\Actions\MountedAction;
 use ReflectionFunction;
 use ReflectionNamedType;
 
 /**
- * Serialization-time closure evaluation. A non-Closure passes through. A Closure is resolved
- * parameter by parameter: an exact name match in $named, then a value in $named that is an
- * instance of the parameter's class type (so `User $user` receives the value keyed `record`), then
- * the container for a class-hinted parameter, then the declared default, then null if allowed,
- * else an exception naming the parameter.
+ * Serialization-time closure evaluation, in v5's order (ADR-0017 amendment). A non-Closure passes
+ * through. A Closure is resolved parameter by parameter: an exact name match in $named; then a
+ * value in $named by type as v5's typed injections hand one over, which is its own class, or the
+ * record, a query or a collection by its base type (so `User $user` and `Model $m` receive the
+ * value keyed `record`); then the evaluating component for a type it satisfies; then the container
+ * for a class-hinted parameter, which never builds a model it has no binding for; then the declared
+ * default, then null if allowed, else an exception naming the parameter.
  */
 trait EvaluatesClosures
 {
+    /** The base types v5 hands a held value to beside its own class (actions/src/Action.php:592-601). */
+    private const array BASE_TYPED_INJECTIONS = [Model::class, Builder::class, EloquentCollection::class, Collection::class];
+
     /**
      * @param  array<string, mixed>  $named
      */
@@ -47,8 +54,11 @@ trait EvaluatesClosures
                 $className = $type->getName();
                 $matched = false;
 
+                // An interface or a parent class a held value also satisfies is the container's to
+                // answer, as in v5, so `Authenticatable $user` is the signed-in user rather than a
+                // row that happens to be one.
                 foreach ($named as $namedValue) {
-                    if ($namedValue instanceof $className) {
+                    if (is_object($namedValue) && (strcasecmp($namedValue::class, $className) === 0 || (in_array($className, self::BASE_TYPED_INJECTIONS, true) && $namedValue instanceof $className))) {
                         $arguments[] = $namedValue;
                         $matched = true;
 
@@ -67,7 +77,15 @@ trait EvaluatesClosures
                     continue;
                 }
 
-                if (class_exists($className) || interface_exists($className) || app()->bound($className)) {
+                // v5's self step: the evaluating component answers a type it satisfies.
+                if ($this instanceof $className) {
+                    $arguments[] = $this;
+
+                    continue;
+                }
+
+                // A record the bag does not hold is no record: v5 never builds a fresh model.
+                if ((class_exists($className) || interface_exists($className) || app()->bound($className)) && (! is_subclass_of($className, Model::class) || app()->bound($className))) {
                     $arguments[] = app()->make($className);
 
                     continue;
