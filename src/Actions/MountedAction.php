@@ -149,7 +149,12 @@ final class MountedAction
             return $this->action->getArguments();
         }
 
-        return $this->seal === null ? [] : SealedArguments::open($this->action->requireArgumentsTarget(), $this->seal);
+        if ($this->seal === null) {
+            return [];
+        }
+
+        // A parent that posts nothing was never issued a seal, so one in its entry is refused.
+        return SealedArguments::open($this->action->argumentsTarget(), $this->seal);
     }
 
     public function getAction(): Action

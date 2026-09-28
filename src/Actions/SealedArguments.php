@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Actions;
 
-use Illuminate\Support\Str;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use JsonException;
@@ -41,7 +41,7 @@ final class SealedArguments
         self::refuseNonJson($arguments, $label);
 
         try {
-            $body = self::encode(json_encode($arguments, JSON_THROW_ON_ERROR));
+            $body = self::encode(json_encode($arguments, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
         } catch (JsonException $exception) {
             throw new InvalidArgumentException(sprintf('The arguments of the action "%s" cannot ride the wire: %s', $label, $exception->getMessage()), previous: $exception);
         }
@@ -51,19 +51,19 @@ final class SealedArguments
 
     /**
      * The arguments a seal carries for `$target`, or an empty map when there is no seal: a v5
-     * action given none reads none.
+     * action given none reads none. A null target, an action that makes no POST, opens no seal.
      *
      * @return array<string, mixed>
      *
      * @throws ValidationException when the seal was changed or issued for another action
      */
-    public static function open(string $target, mixed $seal): array
+    public static function open(?string $target, mixed $seal): array
     {
         if ($seal === null) {
             return [];
         }
 
-        if (! is_string($seal) || substr_count($seal, '.') !== 1) {
+        if ($target === null || ! is_string($seal) || substr_count($seal, '.') !== 1) {
             throw self::refused();
         }
 
@@ -115,23 +115,17 @@ final class SealedArguments
 
     /**
      * The application's key, then its previous keys, so a seal issued before a rotation still
-     * opens. Read from the configuration the encrypter is built from.
+     * opens: the encrypter's own, as the application parsed them, never a second reading of the
+     * configuration that could decode to something else.
      *
      * @return non-empty-list<string>
      */
     private static function keys(): array
     {
-        $current = config('app.key');
-        $previous = config('app.previous_keys', []);
-        $keys = [];
+        /** @var Encrypter $encrypter */
+        $encrypter = app('encrypter');
 
-        foreach ([$current, ...(is_array($previous) ? $previous : [])] as $key) {
-            if (is_string($key) && $key !== '') {
-                $keys[] = Str::startsWith($key, 'base64:') ? (string) base64_decode(substr($key, 7), true) : $key;
-            }
-        }
-
-        return $keys === [] ? throw new InvalidArgumentException('An action\'s arguments are sealed with the application key, and app.key is not set.') : $keys;
+        return [$encrypter->getKey(), ...array_values($encrypter->getPreviousKeys())];
     }
 
     /**
