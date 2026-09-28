@@ -4,7 +4,7 @@
     "props": {
         "label": "New task",
         "action": "/tasks",
-        "arguments": "eyJzb3VyY2UiOiJ0b29sYmFyIn0.vhMnW2YQk6A2JwEhKrOK4r6O6SxE0k2gfb_hAgcDbY4"
+        "arguments": "eyJzb3VyY2UiOiJ0b29sYmFyIn0.oS-52kkzrr80Xz3lIoPmQaMzwFk9DZpv7MfocoqCjdM"
     },
     "slots": {
         "modal-footer-actions": [
@@ -15,7 +15,7 @@
                     "label": "Create another",
                     "color": "gray",
                     "submitsModal": true,
-                    "arguments": "eyJzb3VyY2UiOiJ0b29sYmFyIiwiYW5vdGhlciI6dHJ1ZX0.s9OnxWglScKnVmhFKzwz2sYef_KQRUYV9jI6daPrwfY",
+                    "arguments": "eyJzb3VyY2UiOiJ0b29sYmFyIiwiYW5vdGhlciI6dHJ1ZX0.uyORsGGMO_FJQ-NIY73jV7wQSQpYeiQap8u6Zcfyuo8",
                     "keepsModalOpen": true,
                     "variant": "button"
                 }

@@ -6,7 +6,6 @@ namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Actions\SealedArguments;
@@ -465,19 +464,29 @@ class Action extends Component
     }
 
     /**
-     * The key an action's arguments are sealed to and its handler reads them back through.
+     * What an action's arguments are sealed to and its handler reads them back against: the request
+     * it makes, its method and its declared url, which the page and the handler build alike.
      *
      * @internal
      */
-    public function requireArgumentsKey(): string
+    public function requireArgumentsTarget(): string
     {
-        return $this->keyValue() ?? throw new LogicException(sprintf('The action "%s" carries arguments(), which are sealed to its key() on the wire and read back through it in its handler, and it has no key(). Give it one: ->key(\'%s\').', $this->reactiveScopeLabel(), Str::slug($this->reactiveScopeLabel())));
+        $url = $this->evaluate($this->propValue('action'));
+        $method = $this->propValue('method');
+        $method = is_string($method) ? $method : 'post';
+
+        if (! is_string($url) || $url === '' || $method === 'get') {
+            throw new LogicException(sprintf('The action "%s" makes no POST of its own, so its request carries no arguments: they ride only an action() that posts, since a query string is logged. Put a value a GET needs in its url.', $this->reactiveScopeLabel()));
+        }
+
+        return $method.' '.$url;
     }
 
     /**
      * What an action's request carries of its arguments: its own seal where it posts, or, for a
      * second submit, the seal of its parent's arguments with its own merged over them, since the
-     * parent's handler reads them. A GET carries nothing, as a query string is logged.
+     * parent's handler reads them. A GET carries nothing, as a query string is logged; its closures
+     * still read them.
      *
      * @param  array<string, mixed>  $props
      * @return array<string, mixed>
@@ -498,7 +507,7 @@ class Action extends Component
             return [];
         }
 
-        return ['arguments' => SealedArguments::seal($this->requireArgumentsKey(), $this->getArguments())];
+        return ['arguments' => SealedArguments::seal($this->requireArgumentsTarget(), $this->getArguments(), $this->reactiveScopeLabel())];
     }
 
     /** @return array<string, mixed> */
@@ -533,7 +542,7 @@ class Action extends Component
 
         return [
             'submitsModal' => true,
-            ...($arguments === [] ? [] : ['arguments' => SealedArguments::seal($parent->requireArgumentsKey(), $arguments)]),
+            ...($arguments === [] ? [] : ['arguments' => SealedArguments::seal($parent->requireArgumentsTarget(), $arguments, $label)]),
             ...($this->keepOpen ? ['keepsModalOpen' => true] : []),
         ];
     }

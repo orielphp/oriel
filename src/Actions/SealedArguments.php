@@ -11,9 +11,11 @@ use JsonException;
 
 /**
  * An action's arguments as they ride the wire and come back on its request (ADR-0117): the JSON of
- * the values and an HMAC binding them to the action's key under the application's key, so a
- * reader can send only arguments the server issued for that action. Tamper-evident, not secret:
- * the values are readable, since the page already shows what they name.
+ * the values and an HMAC binding them to the request the action makes, its method and its
+ * declared url, under the application's key. The handler builds the action as the page builds it,
+ * so it names the same target, and a reader can send only arguments the server issued for that
+ * route. Tamper-evident, not secret: the values are readable, since the page already shows what
+ * they name. Not the key: per-instance actions on one route carry keys of their own.
  *
  * @internal
  */
@@ -30,32 +32,32 @@ final class SealedArguments
     /**
      * @param  array<string, mixed>  $arguments
      */
-    public static function seal(string $key, array $arguments): string
+    public static function seal(string $target, array $arguments, string $label): string
     {
         if (self::named($arguments) === null) {
-            throw new InvalidArgumentException(sprintf('The action "%s" carries arguments with a key that is not a name. v5\'s arguments are a map of names to values, such as [\'post\' => 7].', $key));
+            throw new InvalidArgumentException(sprintf('The action "%s" carries arguments with a key that is not a name. v5\'s arguments are a map of names to values, such as [\'post\' => 7].', $label));
         }
 
-        self::refuseNonJson($arguments, $key);
+        self::refuseNonJson($arguments, $label);
 
         try {
             $body = self::encode(json_encode($arguments, JSON_THROW_ON_ERROR));
         } catch (JsonException $exception) {
-            throw new InvalidArgumentException(sprintf('The arguments of the action "%s" cannot ride the wire: %s', $key, $exception->getMessage()), previous: $exception);
+            throw new InvalidArgumentException(sprintf('The arguments of the action "%s" cannot ride the wire: %s', $label, $exception->getMessage()), previous: $exception);
         }
 
-        return $body.'.'.self::encode(self::mac($key, $body, self::keys()[0]));
+        return $body.'.'.self::encode(self::mac($target, $body, self::keys()[0]));
     }
 
     /**
-     * The arguments a seal carries for `$key`, or an empty map when there is no seal: a v5 action
-     * given none reads none.
+     * The arguments a seal carries for `$target`, or an empty map when there is no seal: a v5
+     * action given none reads none.
      *
      * @return array<string, mixed>
      *
      * @throws ValidationException when the seal was changed or issued for another action
      */
-    public static function open(string $key, mixed $seal): array
+    public static function open(string $target, mixed $seal): array
     {
         if ($seal === null) {
             return [];
@@ -69,7 +71,7 @@ final class SealedArguments
         $given = self::decode($mac);
 
         foreach (self::keys() as $applicationKey) {
-            if ($given !== null && hash_equals(self::mac($key, $body, $applicationKey), $given)) {
+            if ($given !== null && hash_equals(self::mac($target, $body, $applicationKey), $given)) {
                 $json = self::decode($body);
                 $arguments = $json === null ? null : self::named(json_decode($json, true));
 
@@ -104,11 +106,11 @@ final class SealedArguments
         return $named;
     }
 
-    private static function mac(string $key, string $body, string $applicationKey): string
+    private static function mac(string $target, string $body, string $applicationKey): string
     {
         $derived = hash_hmac('sha256', self::PURPOSE, $applicationKey, true);
 
-        return hash_hmac('sha256', $key."\0".$body, $derived, true);
+        return hash_hmac('sha256', $target."\0".$body, $derived, true);
     }
 
     /**
@@ -136,18 +138,18 @@ final class SealedArguments
      * JSON values only: the handler reads back exactly what the page declared, so a model or any
      * other object has no honest round trip. Pass its key instead.
      */
-    private static function refuseNonJson(mixed $value, string $key): void
+    private static function refuseNonJson(mixed $value, string $label): void
     {
         if (is_array($value)) {
             foreach ($value as $item) {
-                self::refuseNonJson($item, $key);
+                self::refuseNonJson($item, $label);
             }
 
             return;
         }
 
         if ($value !== null && ! is_scalar($value)) {
-            throw new InvalidArgumentException(sprintf('The action "%s" carries an argument of type %s. Arguments ride the wire and come back as JSON, so pass a key or another plain value, not an object.', $key, get_debug_type($value)));
+            throw new InvalidArgumentException(sprintf('The action "%s" carries an argument of type %s. Arguments ride the wire and come back as JSON, so pass a key or another plain value, not an object.', $label, get_debug_type($value)));
         }
     }
 

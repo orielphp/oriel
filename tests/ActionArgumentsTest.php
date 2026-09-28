@@ -135,6 +135,20 @@ it('reads no arguments off a request that carries none, as v5 hands an action gi
     expect(aaDelete(0)->argumentsFromRequest(aaRequest([])))->toBe([]);
 });
 
+it('opens a seal from any instance on the route in one handler, whatever key each instance carries', function (): void {
+    $seven = aaSealOf(Action::make('Delete')->key('delete-post-7')->action('/aa/delete')->arguments(['post' => 7]));
+    $eight = aaSealOf(Action::make('Delete')->key('delete-post-8')->action('/aa/delete')->arguments(['post' => 8]));
+    $handler = Action::make('Delete')->action('/aa/delete');
+
+    expect($handler->argumentsFromRequest(aaRequest([SealedArguments::REQUEST_KEY => $seven])))->toBe(['post' => 7])
+        ->and($handler->argumentsFromRequest(aaRequest([SealedArguments::REQUEST_KEY => $eight])))->toBe(['post' => 8]);
+});
+
+it('refuses to read arguments for an action that makes no POST, by name', function (): void {
+    expect(fn () => Action::make('Look')->url('/aa/look')->argumentsFromRequest(aaRequest([])))
+        ->toThrow(LogicException::class, 'makes no POST of its own');
+});
+
 it('refuses a seal the reader changed or borrowed from another action', function (Closure $forge): void {
     $seal = aaSealOf(aaDelete(7));
 
@@ -143,7 +157,8 @@ it('refuses a seal the reader changed or borrowed from another action', function
 })->with([
     'another post id' => [fn (string $seal): string => rtrim(strtr(base64_encode('{"post":8}'), '+/', '-_'), '=').'.'.explode('.', $seal)[1]],
     'a changed mac' => [fn (string $seal): string => explode('.', $seal)[0].'.'.rtrim(strtr(base64_encode(str_repeat("\0", 32)), '+/', '-_'), '=')],
-    'another action\'s seal' => [fn (string $seal): string => aaSealOf(Action::make('Archive')->key('archive-post')->action('/aa/archive')->arguments(['post' => 7]))],
+    'another route\'s seal' => [fn (string $seal): string => aaSealOf(Action::make('Archive')->key('archive-post')->action('/aa/archive')->arguments(['post' => 7]))],
+    'the same url under another method' => [fn (string $seal): string => aaSealOf(Action::make('Delete')->key('delete-post')->action('/aa/delete')->method('delete')->arguments(['post' => 7]))],
     'not a seal' => [fn (string $seal): string => 'post=7'],
     'an array' => [fn (string $seal): array => ['post' => 7]],
 ]);
@@ -174,7 +189,6 @@ it('puts no seal on an action that posts nothing, and none for arguments it was 
 it('refuses arguments it cannot seal, by name', function (Closure $build, string $message): void {
     expect(fn () => $build()->toNode())->toThrow(Exception::class, $message);
 })->with([
-    'no key to seal them to' => [fn () => Action::make('Delete')->action('/aa/delete')->arguments(['post' => 7]), 'Give it one: ->key(\'delete\')'],
     'an object' => [fn () => Action::make('Delete')->key('delete')->action('/aa/delete')->arguments(['post' => new stdClass]), 'not an object'],
     'a list, not a map' => [fn () => Action::make('Delete')->key('delete')->action('/aa/delete')->arguments([7]), 'a key that is not a name'],
 ]);

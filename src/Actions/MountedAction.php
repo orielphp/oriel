@@ -136,8 +136,8 @@ final class MountedAction
 
     /**
      * v5's `getArguments()` on a mounted parent (ADR-0117). In the handler, the arguments its entry
-     * in the chain carries, opened against its key; on the page, the arguments it was declared with,
-     * since the page resolved it from its own schema.
+     * in the chain carries, opened against the request the parent makes; on the page, the arguments
+     * it was declared with, since the page resolved it from its own schema.
      *
      * @return array<string, mixed>
      *
@@ -145,7 +145,11 @@ final class MountedAction
      */
     public function getArguments(): array
     {
-        return $this->posted ? SealedArguments::open($this->getKey(), $this->seal) : $this->action->getArguments();
+        if (! $this->posted) {
+            return $this->action->getArguments();
+        }
+
+        return $this->seal === null ? [] : SealedArguments::open($this->action->requireArgumentsTarget(), $this->seal);
     }
 
     public function getAction(): Action

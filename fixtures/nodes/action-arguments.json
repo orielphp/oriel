@@ -4,7 +4,7 @@
     "props": {
         "label": "Delete post",
         "action": "/posts/delete",
-        "arguments": "eyJwb3N0Ijo3fQ.6An2DB1lEEmC2vu2yAw_vwIluNgoazWhccYAKB9-8yU",
+        "arguments": "eyJwb3N0Ijo3fQ.UBNqwgmxrPyLAlDFJ41PgNCDqyw-Gs2pXYiCK_7rirI",
         "modal": {
             "heading": "Are you sure?",
             "submitLabel": "Confirm",
