@@ -1,0 +1,16 @@
+{
+    "type": "action",
+    "key": "archive-plan",
+    "props": {
+        "label": "Archive plan",
+        "action": "/plans/archive",
+        "reactive": "/plans/_oriel/reactive",
+        "opensAfterMount": true,
+        "modal": {
+            "heading": "Are you sure?",
+            "submitLabel": "Confirm",
+            "cancelLabel": "Cancel"
+        },
+        "confirm": true
+    }
+}

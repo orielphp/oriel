@@ -60,8 +60,8 @@ trait CanReevaluateModal
             throw new InvalidArgumentException('A reactive modal needs the URL its state posts to for re-evaluation.');
         }
 
-        if (! $this->hasForm) {
-            throw new InvalidArgumentException('reactive() wires a modal form, and this action declares no schema().');
+        if (! $this->hasForm && $this->mountUsing === null) {
+            throw new InvalidArgumentException('reactive() wires a modal form or a mount pass, and this action declares neither schema() nor mountUsing().');
         }
 
         return $this->prop('reactive', $url);
@@ -122,8 +122,9 @@ trait CanReevaluateModal
      */
     public function needsReactiveEvaluation(): bool
     {
+        // A confirmation or a content modal has nothing to re-evaluate but its mount (ADR-0114).
         if (! $this->hasForm) {
-            return false;
+            return $this->mountUsing !== null;
         }
 
         // Its mount runs on the modal form's re-evaluation (ADR-0114).
@@ -315,8 +316,9 @@ trait CanReevaluateModal
             return [];
         }
 
-        $readsParent = $this->modalReadsParent();
-        $written = Form::make()->record($record)->operation($operation)->mountedActions($this->mountedActions, $this->openingFields)->schema($this->componentChildren())->evaluateReactiveScope($this->modalState);
+        // Only a form sends an open pass, so only a form is told it reads its parents.
+        $readsParent = $this->hasForm && $this->modalReadsParent();
+        $written = $this->hasForm ? Form::make()->record($record)->operation($operation)->mountedActions($this->mountedActions, $this->openingFields)->schema($this->componentChildren())->evaluateReactiveScope($this->modalState) : [];
 
         // The slots draw above, below and beside the form, so their fields are never posted and
         // cannot be live.
