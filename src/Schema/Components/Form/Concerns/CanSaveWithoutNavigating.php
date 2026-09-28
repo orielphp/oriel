@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Field;
+use Oriel\Oriel\Schema\Components\Form;
 
 /**
  * A form that commits without a page visit, shaped like the cell edit and the record reorder: a
@@ -221,20 +222,31 @@ trait CanSaveWithoutNavigating
         }
     }
 
+    /**
+     * This form's own triggers: a form inside it counts its own, and an action's modal draws
+     * outside it, so a trigger there never reaches it (the action refuses one by name).
+     */
     private function saveTriggerCount(): int
     {
         $found = 0;
+        $pending = [...$this->componentChildren(), ...$this->slotComponents()];
 
-        foreach ($this->subtreeComponents() as $component) {
-            if ($component instanceof Field && $component->triggersSave()) {
-                $found++;
+        while (($component = array_shift($pending)) !== null) {
+            if ($component instanceof Form) {
+                continue;
+            }
+
+            if ($component instanceof Action) {
+                $found += $component->savesEnclosingForm() ? 1 : 0;
 
                 continue;
             }
 
-            if ($component instanceof Action && $component->savesEnclosingForm()) {
+            if ($component instanceof Field && $component->triggersSave()) {
                 $found++;
             }
+
+            array_push($pending, ...$component->componentChildren(), ...$component->slotComponents());
         }
 
         return $found;
