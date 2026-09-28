@@ -561,14 +561,19 @@ Action::make('Create invoice')
                     ->label('Subject')
                     ->default(fn (?MountedAction $parentAction): string => 'Review: '.($parentAction?->getRawData()['title'] ?? '')),
             ]),
+        Action::make('Share the invoice')
+            ->key('share-invoice')
+            ->action(route('invoices.share'))
+            ->requiresConfirmation()
+            ->mountUsing(fn (MountedAction $parentAction): array => $parentAction->getValidatedData()),
     ])
 ```
 
 `mountUsing()` is handed `$parentAction` and `$mountedActions` as the nested modal's closures are, and `$record`. It is the one place inside a nested modal where a parent's `getValidatedData()` is offered, and any validation failure it throws keeps the modal closed. What it returns is ignored, and it writes nothing: `fillData()` stays with the handler. Because the check runs before the modal opens, a default drawn from the parent, like the subject above, is already right the first time the reader sees the modal. The handler should still validate the parent when the nested form is submitted: a request can reach it with no mount before it.
 
-It runs only for an action drawn inside another action's modal that has a form of its own, and the page refuses it anywhere else by name. In a table row's modal, put the action in the modal's footer: an action in the modal's content mounts without the row's `$record`. A root action's mount is its fill, which is `prefill()`, and the two replace each other, as Filament's `fillForm()` is itself a `mountUsing()`. It takes no `$schema`, because field defaults and `prefill()` own the fill here.
+It runs for an action drawn inside another action's modal whose own modal is a form, a confirmation or content only, like "Share the invoice" above, and the page refuses it anywhere else by name. A confirmation or a content modal has no form to seed, so its check sends the parents alone, and the confirmation or the content opens on the answer. An action with no modal at all has nothing to open, so it is refused `mountUsing()` and validates its parent in its handler instead. In a table row's modal, an action in the footer or the content, inside a layout or a group, is handed the row's `$record` as the modal's own fields are. A root action's mount is its fill, which is `prefill()`, and the two replace each other, as Filament's `fillForm()` is itself a `mountUsing()`. It takes no `$schema`, because field defaults and `prefill()` own the fill here.
 
-What a nested action cannot see: a modal it is not drawn inside (one opened beside it through a click-through modal, for instance), a page form, a table's selection, the parent's record, or a field the parent does not declare. A nested action dispatched as a GET carries nothing, since a URL is logged and shared.
+What a nested action cannot see: a modal it is not drawn inside (one opened beside it through a click-through modal, for instance), a page form, a table's selection, a record through `$parentAction` (a `MountedAction` carries none; in a table row's modal the row is the nested action's own `$record`), or a field the parent does not declare. A nested action dispatched as a GET carries nothing, since a URL is logged and shared.
 
 ## Pinning the heading or the footer while the body scrolls
 
