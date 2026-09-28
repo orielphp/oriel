@@ -1,0 +1,21 @@
+{
+    "type": "action",
+    "key": "peek",
+    "props": {
+        "label": "Peek",
+        "reactive": "/projects/_oriel/reactive",
+        "opensAfterMount": true,
+        "record": "{key}",
+        "formless": true
+    },
+    "slots": {
+        "modal-content": [
+            {
+                "type": "text",
+                "props": {
+                    "content": "What the row holds."
+                }
+            }
+        ]
+    }
+}

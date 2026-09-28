@@ -727,6 +727,15 @@ function fixtureBuilders(): array
             ->modalContent([Text::make('What the plan will look like.')])
             ->mountUsing(fn (?MountedAction $parentAction): ?array => $parentAction?->getValidatedData())
             ->reactive('/plans/_oriel/reactive'),
+        // A content modal with no form in a table row's modal whose mount reads the row: `record`
+        // names the row on its mount pass, and `formless` tells it from a withheld form, which
+        // carries a record and no fields too (ADR-0116).
+        'nodes/action-modal-content-names-row.json' => fn (): Component => Action::make('Peek')
+            ->key('peek')
+            ->modalContent([Text::make('What the row holds.')])
+            ->mountUsing(fn (?Model $record): null => null)
+            ->placeholderScope(PlaceholderScope::Row)
+            ->reactive('/projects/_oriel/reactive'),
         // v5's export modal: a ticked box and a label per column, the label required while ticked.
         // `carriesTableState` is the wire addition, so the submit reads the reader's search and
         // sort; the page's endpoint is on it because the fields read state.

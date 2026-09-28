@@ -591,17 +591,48 @@ it('validates a content link\'s placeholders by its opener\'s rules, as a footer
         ->and($rowKey)->toBeInstanceOf(Table::class);
 });
 
-// Review round two, R2-1: a content modal with no form that must name its row arrives in the shape
-// of a withheld form, which the renderer cannot tell apart, so it is refused by name (filed), in the
-// content and in the footer, whether its mount or its content needs the row.
-it('refuses a formless content modal in a row modal that would have to name its row', function (): void {
+// Review round two, R2-1 filed this shape, refused by name because it arrived as a record and no
+// fields, a withheld form's shape. The wire now says which one it is (`formless`), so it names its row
+// on its mount pass and is answered drawn against that row, in the content and in the footer.
+it('names its row from a formless content modal in a row modal, and says it has no form', function (): void {
     RmcProject::create(['name' => 'Apollo']);
-    $this->withoutExceptionHandling();
 
-    expect(fn () => rmcEnvelope($this, '/rmc-peek-mount'))->toThrow(LogicException::class, 'a content modal with no form');
-    expect(fn () => rmcEnvelope($this, '/rmc-content-mount'))->toThrow(LogicException::class, 'a content modal with no form');
-    // Review round three, R3-3: a root row action cannot mount, so the advice names the handler.
-    expect(fn () => rmcEnvelope($this, '/rmc-content-mount'))->toThrow(LogicException::class, 'or validate the row in its handler.');
+    $envelope = rmcEnvelope($this, '/rmc-peek-mount');
+    $rename = rmcFind($envelope, 'rename');
+
+    foreach (['peek', 'foot-peek'] as $key) {
+        expect(rmcFind($envelope, $key)['props'] ?? [])->toMatchArray(['opensAfterMount' => true, 'record' => '{key}', 'formless' => true]);
+    }
+
+    // The positive controls: a withheld form names its row too and carries no such bit, and neither
+    // does a confirmation naming its row, which says what it is by `confirm`.
+    $archive = rmcFind(rmcEnvelope($this, '/rmc'), 'archive');
+
+    expect(rmcFind(rmcEnvelope($this, '/rmc-content-mount'), 'peek')['props'] ?? [])->toMatchArray(['record' => '{key}', 'formless' => true])
+        ->and($rename['props'])->not->toHaveKey('formless')
+        ->and($archive['props'] ?? [])->toMatchArray(['confirm' => true, 'record' => '{key}'])
+        ->and($archive['props'] ?? [])->not->toHaveKey('formless');
+});
+
+it('answers a formless content modal\'s mount pass drawn against the row it names', function (): void {
+    $apollo = RmcProject::create(['name' => 'Apollo']);
+
+    $peek = rmcScope($this, '/rmc-peek-mount', rmcMountPass('peek', $apollo));
+    $foot = rmcScope($this, '/rmc-peek-mount', rmcMountPass('foot-peek', $apollo));
+    rmcScope($this, '/rmc-content-mount', rmcMountPass('peek', $apollo));
+
+    expect(json_encode($peek))->toContain('Peek at [Apollo]')
+        ->and(json_encode($foot))->toContain('Foot peek at [Apollo]')
+        ->and(RmcSpy::$mounted)->toBe(['peek:Apollo']);
+});
+
+it('keeps a withheld form free of the formless bit, all its fields hidden for the row or not', function (): void {
+    RmcProject::create(['name' => 'Apollo']);
+
+    $rename = rmcFind(rmcEnvelope($this, '/rmc-foot-peek'), 'rename');
+
+    expect($rename['props'])->toHaveKey('record')
+        ->and($rename['props'])->not->toHaveKey('formless');
 });
 
 it('refuses a row fetcher in a submenu of a records() table\'s row modal', function (): void {
@@ -685,10 +716,12 @@ it('asks an unkeyed mounter for a key in the words of its mount, not of state', 
 
 it('lets a formless row action hold a content mounter without counting what the mounter draws', function (): void {
     RmcProject::create(['name' => 'Apollo']);
-    $this->withoutExceptionHandling();
 
-    // The row action is not refused for its mounter's reader; the mounter itself is, by name.
-    expect(fn () => rmcEnvelope($this, '/rmc-content-mount'))->toThrow(LogicException::class, 'The action "Peek" opens a content modal with no form');
+    // The row action is not withheld for its mounter's reader; the mounter names the row itself.
+    $view = rmcFind(rmcEnvelope($this, '/rmc-content-mount'), 'view');
+
+    expect($view['props'])->not->toHaveKey('record')
+        ->and(rmcFind($view, 'peek')['props'] ?? [])->toMatchArray(['record' => '{key}', 'formless' => true]);
 });
 
 it('asks a table\'s own row visibility of its own row actions only, not of the opener around the table', function (): void {
