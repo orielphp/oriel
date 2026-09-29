@@ -457,6 +457,23 @@ abstract class Component
         return self::holdsRecordReader([$this->visibleCondition, $this->hiddenCondition]);
     }
 
+    /**
+     * Whether this component's visibility can be asked as it was drawn: it reads no record, or it
+     * holds one, its own or one lent it (the actions residue, review round one).
+     *
+     * @internal
+     */
+    public function visibilityHasItsRecord(): bool
+    {
+        return ! $this->visibilityReadsRecord() || $this->reactiveContext?->record !== null || $this->heldRecord() !== null;
+    }
+
+    /** A record this component holds of its own, which only an action does. */
+    protected function heldRecord(): ?Model
+    {
+        return null;
+    }
+
     public function readsRecord(): bool
     {
         // Every closure the component holds, private ones on subclasses and traits included, since
