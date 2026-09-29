@@ -659,6 +659,17 @@ class Action extends Component
         return $this;
     }
 
+    /**
+     * Whether this is a table's own row action, drawn once for every row, rather than one its modal
+     * draws or one in the table's header or toolbar.
+     *
+     * @internal
+     */
+    public function isRowAction(): bool
+    {
+        return $this->placeholderScope === PlaceholderScope::Row && ! $this->drawnInModal;
+    }
+
     /** What this action's modal lends what it draws: its own record, else its opener's. */
     private function lentRecord(): ?Model
     {
