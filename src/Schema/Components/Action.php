@@ -821,6 +821,7 @@ class Action extends Component
         // is resolved here. A row's modal reading its record is drawn only once the row names it.
         $this->refuseRecordItCannotFetch();
         $this->refuseMountItCannotRun();
+        $this->refuseParentReadersInSlots();
         $props = [...$props, ...($this->withholdsChildren() ? $this->withheldProps() : $this->prepareModalScope($this->modalOperation($props)))];
 
         $this->refuseDeferredContainersInSchema();
