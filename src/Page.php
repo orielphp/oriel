@@ -484,17 +484,10 @@ abstract class Page
                 }
             }
 
-            // Each component is asked against the record it was drawn with, and one inside a row's
-            // modal that reads a record it cannot be lent now is not guessed at: nothing answers.
+            // Each component is asked against the record it was drawn with.
             self::lendAlong(self::afterNearestTable($ancestors), $row);
 
-            $lent = self::insideRowModals([...$ancestors, $action]);
-
-            foreach ($ancestors as $index => $component) {
-                if (in_array($index, $lent, true) && ! $component->visibilityHasItsRecord()) {
-                    return null;
-                }
-
+            foreach ($ancestors as $component) {
                 if (! $component->isVisible()) {
                     return null;
                 }
@@ -542,10 +535,6 @@ abstract class Page
             }
 
             $action->answering();
-
-            if (in_array(count($ancestors), $lent, true) && ! $action->visibilityHasItsRecord()) {
-                return null;
-            }
 
             // Asked once its record is bound: a nested action's visible() reads the record its
             // opener lends it, as it did where it was drawn.
@@ -749,37 +738,6 @@ abstract class Page
         }
 
         return $found;
-    }
-
-    /**
-     * The positions of the ancestors drawn inside a table row's modal, after a table's row action,
-     * which were lent the row they are drawn with. A header, toolbar or empty-state action is no
-     * row action, and what it draws is lent none (review round two, R2-1).
-     *
-     * @param  list<Component>  $ancestors
-     * @return list<int>
-     */
-    private static function insideRowModals(array $ancestors): array
-    {
-        $inside = [];
-        $inTable = false;
-        $rooted = false;
-
-        foreach ($ancestors as $index => $component) {
-            if ($component instanceof Table) {
-                [$inTable, $rooted] = [true, false];
-
-                continue;
-            }
-
-            if ($rooted) {
-                $inside[] = $index;
-            } elseif ($inTable && $component instanceof Action && $component->isRowAction()) {
-                $rooted = true;
-            }
-        }
-
-        return $inside;
     }
 
     /** Whether the region's placeholder sits inside a form in the page's content (review round one, S-F3). */

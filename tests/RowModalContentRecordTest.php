@@ -583,8 +583,8 @@ class RmcWithheldParentReaderPage extends Page
 }
 
 // Review round one of the residue. F1: an action whose own visible() reads the lent row. F4/F5: a
-// nested action's record visibility, which the drawing never asks. F2: a layout above an inner
-// table reading the outer row. F3: tables two deep under an outer row action hidden for every row.
+// nested action's record visibility, which the drawing never asks. F3: tables two deep under an
+// outer row action hidden for every row. F2's guard was reverted in round three and is filed.
 class RmcReviewPage extends Page
 {
     protected function shape(): string
@@ -603,15 +603,6 @@ class RmcReviewPage extends Page
             'nested-hidden-for-record' => [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
                 Action::make('Rename')->key('rename')->action('/rmc/rename/{key}')->schema([TextInput::make('name')->default(fn (?Model $record): mixed => $record?->getAttribute('name'))])->modalContent([
                     Action::make('Inspect')->key('inspect')->action('/rmc/inspect')->hiddenForRecord(fn (): bool => true)->schema([TextInput::make('note')->default(fn (?Model $record): string => 'rec:'.$record?->getAttribute('name'))]),
-                ]),
-            ])],
-            'section-over-table' => [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
-                Action::make('Open')->key('open')->action('/rmc/open/{key}')->schema([TextInput::make('name')->default(fn (?Model $record): mixed => $record?->getAttribute('name'))])->modalContent([
-                    Section::make('Tasks')->visible(fn (RmcProject $record): bool => $record->getAttribute('code') !== 'closed')->schema([
-                        Table::make('tasks')->queryStringIdentifier('tasks')->query(RmcTask::query())->columns([TextColumn::make('title')])->recordActions([
-                            Action::make('Live')->key('live')->action('/rmc/live/{key}')->schema([TextInput::make('body')->live()->afterStateUpdated(fn (): null => null)]),
-                        ]),
-                    ]),
                 ]),
             ])],
             default => [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
@@ -642,14 +633,6 @@ class RmcReviewNestedHiddenPage extends RmcReviewPage
     protected function shape(): string
     {
         return 'nested-hidden-for-record';
-    }
-}
-
-class RmcReviewSectionPage extends RmcReviewPage
-{
-    protected function shape(): string
-    {
-        return 'section-over-table';
     }
 }
 
@@ -804,7 +787,6 @@ beforeEach(function (): void {
     Page::route('rmc-review', RmcReviewPage::class);
     Page::route('rmc-review-own-visible', RmcReviewOwnVisiblePage::class);
     Page::route('rmc-review-nested-hidden', RmcReviewNestedHiddenPage::class);
-    Page::route('rmc-review-section', RmcReviewSectionPage::class);
     Page::route('rmc-review-two-deep-plain', RmcReviewTwoDeepPlainPage::class);
     Page::route('rmc-toolbar-nested', RmcToolbarNestedPage::class);
     Page::route('rmc-two-deep-group', RmcTwoDeepGroupPage::class);
@@ -1254,16 +1236,6 @@ it('asks record visibility only of the row actions the table draws per row, as t
 
     expect(rmcFind($rename, 'inspect'))->not->toBeNull()
         ->and($inspect['children'][0]['props']['default'] ?? null)->toBe('rec:Apollo');
-});
-
-it('answers nothing, rather than failing, under a layout reading the outer row it cannot be lent', function (): void {
-    $apollo = RmcProject::create(['name' => 'Apollo']);
-    $task = RmcTask::create(['title' => 'Brief']);
-
-    $payload = ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'live', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORD_KEY => (string) $apollo->getKey()];
-
-    expect(rmcScope($this, '/rmc-review-section', $payload))->toBeNull()
-        ->and(rmcScope($this, '/rmc-review-section', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'live']))->toBeNull();
 });
 
 it('answers nothing two tables deep under an outer row action that asks its row, which no key names', function (): void {
