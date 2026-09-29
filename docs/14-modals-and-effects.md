@@ -402,6 +402,8 @@ Action::make('Rotate the API key')
     ])
 ```
 
+A confirmation draws its content and content footer too, as Filament's modal does for any action, and its footer actions sit beside its decline.
+
 Content and a form coexist, in that order, matching Filament. Content on its own is legal too, and that is how a read-only modal is written: an action with `modalContent()` and no `schema()` opens a modal that shows its body and a close control, and submits nothing. An `Infolist` in that body is how you view a record in a modal.
 
 ## Adding buttons to the modal footer

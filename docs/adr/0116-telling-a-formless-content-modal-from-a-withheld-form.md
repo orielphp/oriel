@@ -62,3 +62,7 @@ Against committed work, each restored from a file backup: the renderer ignoring 
 ## Rule 6
 
 The mount pass is a CSRF-bearing POST, so it was clicked live on `https://oriel-playground.test/` through agent-browser. A task with no saved due date: the row fetched, then the mount pass named row 2 (`preview-reminder`, `mounting: true`), both 200, and the error painted on the Edit modal with no preview opened. A dated task: the mount pass named row 11 and the preview opened as content drawn against it, zero forms and zero submits, while the Edit modal behind kept its one form and one submit. The live task rows read the same before and after (`md5` over all 17).
+
+## Amendment 2026-09-29: R4-1 built
+
+The filed static refusal (R4-1) shipped with the actions residue (ADR-0118, member 7): the refusal of a parent reader in a modal's content reads closures only, so it runs before the withholding branch for every modal. The discriminator was not needed for it. A withheld confirmation now draws its content off its mount pass's answer, filled with its row's key (member 5), since v5 draws a confirmation's body; the premise of R3-2 that "a confirmation draws no content" is superseded, and withholding it whole is what makes that answer drawn against its row.
