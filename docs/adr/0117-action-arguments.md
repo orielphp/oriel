@@ -91,3 +91,7 @@ The Opus reviewer probed the build by execution, told to refute it, with the tru
 ## Rule 6
 
 Both handlers were clicked live on `https://oriel-playground.test/` through agent-browser. Each "Notify by" button posted its own seal and its own notification named its channel; a seal whose channel was changed to `fax`, posted with a valid CSRF token, answered 422 with the refusal message, and the untouched one answered 200. The note's "Save and add another" posted its seal, and the modal stayed open with its field cleared; "Save note" posted none and closed. Nothing persisted.
+
+## Amendment 2026-09-29: R3-3 built by measurement
+
+The filed url refusal (R3-3) shipped with the actions residue (ADR-0118, member 8). The name-based refusal is replaced rather than widened, since the widening's parameter-type reading was what R4-2 falsified: the page draws the url once with the declared arguments and once with them cleared, which is what the handler rebuilds, and refuses a difference or a url that cannot be drawn without them. A closure reaching the arguments by name, off the action or `$component`, or through `use` is refused; one reading only its record, or asking for `$arguments` and drawing the same url, seals. The url closure runs three times per node. The residue's review found a url that changes between calls refused under the arguments message, which now names both, and a closure memoising its first result passing the check, which its handler still refuses with a 422.

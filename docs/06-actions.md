@@ -116,6 +116,8 @@ Action::make('Reset demo data')
     ->requiresConfirmation()
 ```
 
+A confirmation draws the same body a modal does: `modalContent()` above the buttons, `modalContentFooter()` below the content, and `extraModalFooterActions()` beside the decline, from a button, a group item and a bulk action alike. See [Putting your own content in the modal body](14-modals-and-effects.md#putting-your-own-content-in-the-modal-body).
+
 ## Customizing the confirmation dialog
 
 Four methods set the text in the confirmation dialog: `modalHeading()`, `modalDescription()`, `modalSubmitActionLabel()`, and `modalCancelActionLabel()`. Each is optional; the dialog falls back to sensible defaults for any you leave unset.
@@ -390,6 +392,8 @@ Pass a list to bind more than one. A shortcut without a modifier is ignored whil
 
 One shortcut, one chord. A sequence such as `g i` is refused when the schema is built rather than accepted and never fired.
 
+An item of an action group takes a shortcut too, and answers it whether its menu is open or not, as Filament binds a grouped action: the shortcut does what selecting the item does, opening its confirmation or its modal where it has one. A disabled item answers nothing, and neither does any item while the group's own request is on its way.
+
 ## Copying a record
 
 `ReplicateAction` is the named preset for a copy, with its label already localized. The copying itself is a line in the route you point it at, the same way deleting and restoring are.
@@ -444,7 +448,7 @@ public function destroy(Request $request): RedirectResponse
 }
 ```
 
-Unlike Filament, the arguments do not travel in the clear. The node carries them sealed by the server to the request the action makes, its method and its url, and the renderer posts the seal back with every POST the action makes: its click, its confirmed visit, its modal's submit and a bulk action's selection. `argumentsFromRequest()` refuses a seal the reader changed or one issued for another route, so a reader cannot point `post` at a record the page never offered, and any instance on the route opens in its one handler whatever key it carries. The seal does not authorize the reader: the handler still decides whether this reader may delete this post, as it would for any request. A GET carries no arguments, since a query string is logged, so put what a GET needs in its url. Values are plain JSON: pass a model's key, not the model. A request carrying no seal reads `[]`, exactly as an action given none does, and a reader can always send none, so never read a missing argument as "all" or as a wider default. And keep the `action()` url independent of the arguments: they are sealed to it, and the handler rebuilds it without them, so a url drawn from `$arguments` is refused.
+Unlike Filament, the arguments do not travel in the clear. The node carries them sealed by the server to the request the action makes, its method and its url, and the renderer posts the seal back with every POST the action makes: its click, its confirmed visit, its modal's submit and a bulk action's selection. `argumentsFromRequest()` refuses a seal the reader changed or one issued for another route, so a reader cannot point `post` at a record the page never offered, and any instance on the route opens in its one handler whatever key it carries. The seal does not authorize the reader: the handler still decides whether this reader may delete this post, as it would for any request. A GET carries no arguments, since a query string is logged, so put what a GET needs in its url. Values are plain JSON: pass a model's key, not the model. A request carrying no seal reads `[]`, exactly as an action given none does, and a reader can always send none, so never read a missing argument as "all" or as a wider default. And keep the `action()` url independent of the arguments: they are sealed to it, and the handler rebuilds it without them, so a url that changes with them is refused. The page measures it, drawing the url once with the arguments and once without, so a closure is refused whether it asks for `$arguments` by name, reads them off the action or `$component`, or reaches them through `use`, and one that only reads its record is not.
 
 ## Hiding an action conditionally
 
