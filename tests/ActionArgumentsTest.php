@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Actions\SealedArguments;
 use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Text;
@@ -219,6 +221,35 @@ it('refuses arguments it cannot seal, by name', function (Closure $build, string
     'an object' => [fn () => Action::make('Delete')->key('delete')->action('/aa/delete')->arguments(['post' => new stdClass]), 'not an object'],
     'a list, not a map' => [fn () => Action::make('Delete')->key('delete')->action('/aa/delete')->arguments([7]), 'a key that is not a name'],
     'a url drawn from them' => [fn () => Action::make('Delete')->key('delete')->action(fn (array $arguments): string => '/aa/delete/'.$arguments['post'])->arguments(['post' => 7]), 'draws its action() url from $arguments'],
+]);
+
+// The actions residue, member 8 (ADR-0117's R3-3, filed after its widening was reverted in round
+// four): the refusal read a parameter's NAME, so a closure reading the arguments off the action or
+// `$component` sealed a url no handler rebuilds, and the name-based widening then refused closures
+// that read only their record (R4-2). The page now measures it: the url its handler would rebuild,
+// with no arguments, against the one it seals.
+it('refuses a url read from the arguments however the closure reaches them', function (Closure $build): void {
+    expect(fn () => $build()->toNode())->toThrow(LogicException::class, 'draws its action() url from $arguments');
+})->with([
+    'off the action' => [fn () => Action::make('Delete')->key('delete')->action(fn (Action $action): string => '/aa/delete/'.$action->getArguments()['post'])->arguments(['post' => 7])],
+    'off $component' => [fn () => Action::make('Delete')->key('delete')->action(fn (Component $component): string => '/aa/delete/'.($component instanceof Action ? $component->getArguments()['post'] : ''))->arguments(['post' => 7])],
+    'through use' => [function (): Action {
+        $delete = Action::make('Delete')->key('delete')->arguments(['post' => 7]);
+
+        return $delete->action(fn (): string => '/aa/delete/'.$delete->getArguments()['post']);
+    }],
+    'defaulting without them' => [fn () => Action::make('Delete')->key('delete')->action(fn (array $arguments): string => '/aa/delete/'.($arguments['post'] ?? 'all'))->arguments(['post' => 7])],
+]);
+
+it('seals a url closure that reaches the action or asks for the arguments but draws the same url', function (Closure $build): void {
+    $action = $build();
+
+    expect(aaProps($action))->toHaveKey('arguments')
+        ->and(SealedArguments::open($action->requireArgumentsTarget(), aaProps($action)['arguments']))->toBe(['post' => 7]);
+})->with([
+    // R4-2's shape: the widening refused it, claiming it read the arguments.
+    'the action and its record' => [fn () => Action::make('Delete')->key('delete')->record(null)->action(fn (Action $action, ?Model $record): string => '/aa/delete/'.($record?->getKey() ?? 'none'))->arguments(['post' => 7])],
+    'the arguments, unused' => [fn () => Action::make('Delete')->key('delete')->action(fn (array $arguments): string => '/aa/delete')->arguments(['post' => 7])],
 ]);
 
 // ---- The second submit ----

@@ -25,8 +25,7 @@ use Oriel\Oriel\Schema\Concerns\InteractsWithSelectedRecords;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\KeyBinding;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
-use ReflectionFunction;
-use ReflectionParameter;
+use Throwable;
 
 /**
  * Navigates with url() or posts with action(). A confirmation or a schema() form opens a modal;
@@ -560,13 +559,31 @@ class Action extends Component
             return [];
         }
 
-        $url = $this->propValue('action');
-
-        if ($url instanceof Closure && in_array('arguments', array_map(static fn (ReflectionParameter $parameter): string => $parameter->getName(), new ReflectionFunction($url)->getParameters()), true)) {
-            throw new LogicException(sprintf('The action "%s" draws its action() url from $arguments, and its arguments are sealed to that url, which its handler rebuilds without them. Keep the url independent of the arguments.', $this->reactiveScopeLabel()));
+        if ($this->propValue('action') instanceof Closure && $this->argumentlessTarget() !== $target) {
+            throw new LogicException(sprintf('The action "%s" draws its action() url from $arguments (by name, off the action or $component, or through use), and its arguments are sealed to that url, which its handler rebuilds without them. Keep the url independent of the arguments.', $this->reactiveScopeLabel()));
         }
 
         return ['arguments' => SealedArguments::seal($target, $this->getArguments(), $this->reactiveScopeLabel())];
+    }
+
+    /**
+     * The request this action makes with no arguments, which is what its handler rebuilds, since it
+     * cannot know the instance it was not told about (the actions residue, member 8). Measured
+     * rather than read off the url closure's parameters, which cannot see the arguments reached
+     * through the action itself; null when the url cannot be drawn without them.
+     */
+    private function argumentlessTarget(): ?string
+    {
+        $arguments = $this->arguments;
+        $this->arguments = null;
+
+        try {
+            return $this->argumentsTarget();
+        } catch (Throwable) {
+            return null;
+        } finally {
+            $this->arguments = $arguments;
+        }
     }
 
     /** @return array<string, mixed> */
