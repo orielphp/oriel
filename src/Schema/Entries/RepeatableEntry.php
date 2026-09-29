@@ -63,6 +63,19 @@ final class RepeatableEntry extends Entry
     }
 
     /**
+     * The declared per-item schema, for the checks that walk what a page draws. Not a child, and
+     * not a place a reactive modal's path can run through.
+     *
+     * @internal
+     *
+     * @return list<Component>
+     */
+    public function itemTemplate(): array
+    {
+        return $this->itemSchema;
+    }
+
+    /**
      * The child entries to render once per item.
      *
      * @param  array<Component>  $components

@@ -833,13 +833,7 @@ class Action extends Component
                 continue;
             }
 
-            // A value's own action, a column's, an entry's or a stat's, sits beside the walk
-            // (review round one, S-F2).
-            array_push($pending, ...$component->actionSearchChildren(), ...($component instanceof Table ? $component->columnActions() : []));
-
-            if (method_exists($component, 'cellAction') && ($cell = $component->cellAction()) instanceof self) {
-                $pending[] = $cell;
-            }
+            array_push($pending, ...Form::saveTriggerNeighbours($component));
         }
 
         return null;
