@@ -176,7 +176,7 @@ trait HasRecordActions
         foreach (array_values($actions) as $action) {
             $this->assertOnlyKeyPlaceholder($action);
             $this->assertRecordVisibilityIsAddressable($action);
-            $action->placeholderScope(PlaceholderScope::Row, asksOuterRow: $this->asksOuterRow);
+            $action->placeholderScope(PlaceholderScope::Row, asksOuterRow: $this->asksOuterRow, tableInRowModal: $this->drawnInRowModal);
 
             if ($this->modifyUngroupedRecordActionsUsing !== null && ! $action instanceof ActionGroup) {
                 ($this->modifyUngroupedRecordActionsUsing)($action);
