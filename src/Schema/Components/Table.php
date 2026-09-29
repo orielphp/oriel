@@ -933,12 +933,13 @@ final class Table extends Component implements DefersLoading
     public function drawnInRowModal(bool $asksOuterRow): static
     {
         $this->drawnInRowModal = true;
-        $this->asksOuterRow = $asksOuterRow;
+        // A table with no query finds no row by key, so its row actions name none (R4-2).
+        $this->asksOuterRow = $asksOuterRow && $this->query !== null;
 
         // Its row actions registered before the opener drew it, so they take the outer row's
         // lineage now.
         foreach ($this->recordActions as $action) {
-            $action->placeholderScope(PlaceholderScope::Row, asksOuterRow: $asksOuterRow);
+            $action->placeholderScope(PlaceholderScope::Row, asksOuterRow: $this->asksOuterRow, tableInRowModal: true);
         }
 
         return $this;

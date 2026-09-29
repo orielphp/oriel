@@ -81,6 +81,9 @@ class Action extends Component
     /** Whether something above this action's table is asked its visibility of the outer row. */
     private bool $asksOuterRow = false;
 
+    /** Whether this action's table is itself drawn in a row's modal, so no row further out can be lent. */
+    private bool $tableInRowModal = false;
+
     /** Set by the page as it answers this action's own round trip, its record resolved. */
     private bool $answering = false;
 
@@ -630,7 +633,7 @@ class Action extends Component
      * Stamps the registration context's placeholder rules so serialization can check what a url(),
      * action() or prefill() closure resolves to. The last registration wins.
      */
-    public function placeholderScope(PlaceholderScope $scope, ?self $opener = null, bool $pathAsksRecord = false, bool $asksOuterRow = false): static
+    public function placeholderScope(PlaceholderScope $scope, ?self $opener = null, bool $pathAsksRecord = false, bool $asksOuterRow = false, bool $tableInRowModal = false): static
     {
         $this->placeholderScope = $scope;
         $this->drawnInModal = $opener !== null;
@@ -640,14 +643,16 @@ class Action extends Component
         $this->asksLentRow = $opener !== null && ($opener->asksRow() || ($this->openerRecord === null && $pathAsksRecord));
         // A pin lends in place of this table's row, never of the outer one.
         $this->asksOuterRow = $opener !== null ? $opener->asksOuterRow : $asksOuterRow;
+        $this->tableInRowModal = $opener !== null ? $opener->tableInRowModal : $tableInRowModal;
 
         // Forwarded to every action the modal draws: they serialize in this action's context, and
         // in a row that context is the row, whose record they fetch on their own round trips
         foreach ($this->slotDrawn() as [$drawn, $asks]) {
             if ($drawn instanceof Table) {
                 // A table in a row's modal names that row as well as its own (member 3).
+                // Two row modals deep, no row further out than the nearest is lent (R4-1).
                 if ($scope === PlaceholderScope::Row) {
-                    $drawn->drawnInRowModal($this->asksRow() || ($this->lentRecord() === null && $asks));
+                    $drawn->drawnInRowModal(! $this->tableInRowModal && ($this->asksRow() || ($this->lentRecord() === null && $asks)));
                 }
 
                 continue;

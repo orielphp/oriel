@@ -701,6 +701,19 @@ class RmcOuterReaderPage extends Page
             'opener' => [$projects($open([Action::make('Mid')->key('mid')->visible($gate)->modalContent([$tasks()->recordActions([$live('live')])])]))],
             'pinned', 'pinned-closed' => [$projects($open([Section::make('Tasks')->visible($gate)->schema([$tasks()->recordActions([$live('live')])])])->record(RmcProject::query()->where('name', $this->shape() === 'pinned' ? 'Pinned' : 'Closed')->firstOrFail()))],
             'bare' => [$projects($open([$tasks()->recordActions([$live('live')])]))],
+            // Review round one: two row modals deep the page cannot lend a row further out than one,
+            // and a records() table cannot find its row, so neither names the outer row (R4-1, R4-2).
+            'middle', 'middle-hidden', 'middle-nested' => (function () use ($open, $projects, $tasks, $live): array {
+                $subtasks = Section::make('Subtasks')->visible(fn (?RmcTask $record): bool => $record?->getAttribute('title') !== 'Done')->schema([
+                    Table::make('subtasks')->queryStringIdentifier('subtasks')->query(RmcTask::query())->columns([TextColumn::make('title')])->recordActions([$live('deep')]),
+                ]);
+                $content = $this->shape() === 'middle-nested' ? [Action::make('More')->key('more')->modalContent([$subtasks])] : [$subtasks];
+
+                return [$projects(($this->shape() === 'middle' ? $open([]) : $open([])->hiddenForRecord(fn (): bool => false))->modalContent([$tasks()->recordActions([$live('ob')->modalContent($content)])]))];
+            })(),
+            'records', 'records-typed' => [$projects($open([Section::make('Tasks')->visible($this->shape() === 'records' ? fn (?RmcProject $record): bool => $record?->getAttribute('code') !== 'closed' : $gate)->schema([
+                Table::make('tasks')->records([['id' => 1, 'title' => 'Brief']])->columns([TextColumn::make('title')])->recordActions([$live('live')]),
+            ])]))],
             'pushed' => (function () use ($tasks, $open, $projects, $gate, $live): array {
                 $inner = $tasks();
                 $page = [$projects($open([Section::make('Tasks')->visible($gate)->schema([$inner])]))];
@@ -758,6 +771,46 @@ class RmcOuterReaderPushedPage extends RmcOuterReaderPage
     protected function shape(): string
     {
         return 'pushed';
+    }
+}
+
+class RmcOuterReaderMiddlePage extends RmcOuterReaderPage
+{
+    protected function shape(): string
+    {
+        return 'middle';
+    }
+}
+
+class RmcOuterReaderMiddleHiddenPage extends RmcOuterReaderPage
+{
+    protected function shape(): string
+    {
+        return 'middle-hidden';
+    }
+}
+
+class RmcOuterReaderRecordsPage extends RmcOuterReaderPage
+{
+    protected function shape(): string
+    {
+        return 'records';
+    }
+}
+
+class RmcOuterReaderRecordsTypedPage extends RmcOuterReaderPage
+{
+    protected function shape(): string
+    {
+        return 'records-typed';
+    }
+}
+
+class RmcOuterReaderMiddleNestedPage extends RmcOuterReaderPage
+{
+    protected function shape(): string
+    {
+        return 'middle-nested';
     }
 }
 
@@ -886,6 +939,11 @@ beforeEach(function (): void {
     Page::route('rmc-outer-reader-bare', RmcOuterReaderBarePage::class);
     Page::route('rmc-outer-reader-pushed', RmcOuterReaderPushedPage::class);
     Page::route('rmc-outer-reader-header', RmcOuterReaderHeaderPage::class);
+    Page::route('rmc-outer-reader-middle', RmcOuterReaderMiddlePage::class);
+    Page::route('rmc-outer-reader-middle-hidden', RmcOuterReaderMiddleHiddenPage::class);
+    Page::route('rmc-outer-reader-middle-nested', RmcOuterReaderMiddleNestedPage::class);
+    Page::route('rmc-outer-reader-records', RmcOuterReaderRecordsPage::class);
+    Page::route('rmc-outer-reader-records-typed', RmcOuterReaderRecordsTypedPage::class);
 });
 
 afterEach(function (): void {
@@ -1444,4 +1502,25 @@ it('answers the header, toolbar and empty-state actions of a table under a layou
     foreach (['head', 'tool', 'empty'] as $key) {
         expect(rmcScope($this, '/rmc-outer-reader-header', rmcLive($key))['key'] ?? null)->toBe($key);
     }
+});
+
+// Review round one: where the page cannot lend the outer row, the row actions name none, as before.
+it('leaves the row actions of a table two row modals deep unnamed, so they answer as before (R4-1)', function (): void {
+    $apollo = RmcProject::create(['name' => 'Apollo']);
+    $task = RmcTask::create(['title' => 'Brief']);
+
+    foreach (['/rmc-outer-reader-middle', '/rmc-outer-reader-middle-hidden', '/rmc-outer-reader-middle-nested'] as $uri) {
+        $ob = rmcScope($this, $uri, ['state' => ['body' => ''], 'updated' => null, 'action' => 'ob', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORD_KEY => (string) $apollo->getKey()]);
+
+        expect(rmcFind($ob ?? [], 'deep')['props'] ?? null)->toBeArray()->not->toHaveKey('record')
+            ->and(rmcScope($this, $uri, rmcLive('deep'))['key'] ?? null)->toBe('deep');
+    }
+});
+
+it('leaves the row actions of a records() table under a layout reading the outer row unnamed, so its modal opens (R4-2)', function (): void {
+    $apollo = RmcProject::create(['name' => 'Apollo']);
+
+    expect(rmcFind(rmcOpenAnswer($this, '/rmc-outer-reader-records', $apollo), 'live')['props'] ?? null)->toBeArray()->not->toHaveKey('record')
+        ->and(rmcScope($this, '/rmc-outer-reader-records', rmcLive('live'))['key'] ?? null)->toBe('live')
+        ->and(rmcFind(rmcOpenAnswer($this, '/rmc-outer-reader-records-typed', $apollo), 'live'))->not->toBeNull();
 });
