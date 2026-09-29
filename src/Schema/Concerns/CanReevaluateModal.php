@@ -127,8 +127,14 @@ trait CanReevaluateModal
             return $this->mountUsing !== null;
         }
 
+        return $this->rowModalReadsRecord() || $this->reevaluatesOtherwise();
+    }
+
+    /** Whether the modal re-evaluates for a reason other than its row: its mount or its form. */
+    private function reevaluatesOtherwise(): bool
+    {
         // Its mount runs on the modal form's re-evaluation (ADR-0114).
-        if ($this->rowModalReadsRecord() || $this->mountUsing !== null) {
+        if ($this->mountUsing !== null) {
             return true;
         }
 
@@ -160,6 +166,12 @@ trait CanReevaluateModal
             return true;
         }
 
+        // Its table sits under something asked its visibility of the outer row, which a round trip
+        // must name to ask it again; one that never round trips names nothing (F2).
+        if ($this->asksOuterRow && $this->reevaluatesOtherwise()) {
+            return true;
+        }
+
         // An opener holding its own record lends it in place of the row, as v5's
         // prepareModalAction() does. A formless one that mounts is answered alone on its mount
         // pass, with nothing lent, so what it draws reads the row it fetches there.
@@ -174,7 +186,7 @@ trait CanReevaluateModal
      */
     public function namesItsRow(): bool
     {
-        return ! $this->answering && $this->rowModalReadsRecord() && ($this->record === null || $this->asksLentRow);
+        return ! $this->answering && $this->rowModalReadsRecord() && ($this->record === null || $this->asksLentRow || $this->asksOuterRow);
     }
 
     private function mountReadsRecord(): bool

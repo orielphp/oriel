@@ -680,6 +680,95 @@ class RmcTwoDeepGroupPage extends Page
     }
 }
 
+// The actions residue, F2: a table inside a row's modal under something asked its visibility of the
+// outer row. Its row actions that re-evaluate name their row, so the outer row can be lent.
+class RmcOuterReaderPage extends Page
+{
+    protected function shape(): string
+    {
+        return 'section';
+    }
+
+    protected function content(): array
+    {
+        $live = fn (string $key): Action => Action::make(ucfirst($key))->key($key)->action('/rmc/'.$key)->schema([TextInput::make('body')->live()->afterStateUpdated(fn (): null => null)]);
+        $gate = fn (RmcProject $record): bool => $record->getAttribute('code') !== 'closed';
+        $tasks = fn (): Table => Table::make('tasks')->queryStringIdentifier('tasks')->query(RmcTask::query())->columns([TextColumn::make('title')]);
+        $open = fn (array $content): Action => Action::make('Open')->key('open')->action('/rmc/open/{key}')->schema([TextInput::make('name')])->modalContent($content);
+        $projects = fn (Action $open): Table => Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([$open]);
+
+        return match ($this->shape()) {
+            'opener' => [$projects($open([Action::make('Mid')->key('mid')->visible($gate)->modalContent([$tasks()->recordActions([$live('live')])])]))],
+            'pinned', 'pinned-closed' => [$projects($open([Section::make('Tasks')->visible($gate)->schema([$tasks()->recordActions([$live('live')])])])->record(RmcProject::query()->where('name', $this->shape() === 'pinned' ? 'Pinned' : 'Closed')->firstOrFail()))],
+            'bare' => [$projects($open([$tasks()->recordActions([$live('live')])]))],
+            'pushed' => (function () use ($tasks, $open, $projects, $gate, $live): array {
+                $inner = $tasks();
+                $page = [$projects($open([Section::make('Tasks')->visible($gate)->schema([$inner])]))];
+                $inner->pushRecordActions([$live('live')]);
+
+                return $page;
+            })(),
+            'header' => [$projects($open([Section::make('Tasks')->visible(fn (?RmcProject $record): bool => $record?->getAttribute('code') !== 'closed')->schema([
+                $tasks()->headerActions([$live('head')])->toolbarActions([$live('tool')])->emptyStateActions([$live('empty')]),
+            ])]))],
+            default => [$projects($open([Section::make('Tasks')->visible($gate)->schema([$tasks()->recordActions([
+                $live('live')->modalContent([$live('sub')]),
+                $live('held')->record(new RmcTask(['title' => 'Held'])),
+                Action::make('Plain')->action('/rmc/plain/{key}')->schema([TextInput::make('body')]),
+                Action::make('Kept')->key('kept')->action('/rmc/kept/{key}')->schema([TextInput::make('body')]),
+            ])])]))],
+        };
+    }
+}
+
+class RmcOuterReaderOpenerPage extends RmcOuterReaderPage
+{
+    protected function shape(): string
+    {
+        return 'opener';
+    }
+}
+
+class RmcOuterReaderPinnedPage extends RmcOuterReaderPage
+{
+    protected function shape(): string
+    {
+        return 'pinned';
+    }
+}
+
+class RmcOuterReaderPinnedClosedPage extends RmcOuterReaderPage
+{
+    protected function shape(): string
+    {
+        return 'pinned-closed';
+    }
+}
+
+class RmcOuterReaderBarePage extends RmcOuterReaderPage
+{
+    protected function shape(): string
+    {
+        return 'bare';
+    }
+}
+
+class RmcOuterReaderPushedPage extends RmcOuterReaderPage
+{
+    protected function shape(): string
+    {
+        return 'pushed';
+    }
+}
+
+class RmcOuterReaderHeaderPage extends RmcOuterReaderPage
+{
+    protected function shape(): string
+    {
+        return 'header';
+    }
+}
+
 /**
  * @param  array<mixed>  $tree
  * @return array<string, mixed>|null
@@ -790,6 +879,13 @@ beforeEach(function (): void {
     Page::route('rmc-review-two-deep-plain', RmcReviewTwoDeepPlainPage::class);
     Page::route('rmc-toolbar-nested', RmcToolbarNestedPage::class);
     Page::route('rmc-two-deep-group', RmcTwoDeepGroupPage::class);
+    Page::route('rmc-outer-reader', RmcOuterReaderPage::class);
+    Page::route('rmc-outer-reader-opener', RmcOuterReaderOpenerPage::class);
+    Page::route('rmc-outer-reader-pinned', RmcOuterReaderPinnedPage::class);
+    Page::route('rmc-outer-reader-pinned-closed', RmcOuterReaderPinnedClosedPage::class);
+    Page::route('rmc-outer-reader-bare', RmcOuterReaderBarePage::class);
+    Page::route('rmc-outer-reader-pushed', RmcOuterReaderPushedPage::class);
+    Page::route('rmc-outer-reader-header', RmcOuterReaderHeaderPage::class);
 });
 
 afterEach(function (): void {
@@ -1265,4 +1361,87 @@ it('answers two tables deep past a row group whose other member asks its record 
     $scope = rmcScope($this, '/rmc-two-deep-group', ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORD_KEY => (string) $task->getKey()]);
 
     expect($scope['children'][0]['props']['default'] ?? null)->toBe('Brief');
+});
+
+// F2: a row action of a table in a row's modal, under something asked its visibility of the outer
+// row, re-evaluating with no record of its own to fetch.
+function rmcLive(string $action, ?Model $row = null, ?Model $outer = null): array
+{
+    return ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => $action, ...($row === null ? [] : [Page::REACTIVE_RECORD_KEY => (string) $row->getKey()]), ...($outer === null ? [] : [Page::REACTIVE_OUTER_RECORD_KEY => (string) $outer->getKey()])];
+}
+
+/** @return array<string, mixed> */
+function rmcOpenAnswer(mixed $test, string $uri, Model $row): array
+{
+    return rmcScope($test, $uri, ['state' => ['name' => ''], 'updated' => null, 'action' => 'open', Page::REACTIVE_RECORD_KEY => (string) $row->getKey()]) ?? [];
+}
+
+it('names the row of a re-evaluating row action under a layout reading the outer row, and answers it against that row', function (): void {
+    $apollo = RmcProject::create(['name' => 'Apollo']);
+    $closed = RmcProject::create(['name' => 'Closed', 'code' => 'closed']);
+    $task = RmcTask::create(['title' => 'Brief']);
+    $open = rmcOpenAnswer($this, '/rmc-outer-reader', $apollo);
+
+    expect(rmcFindType($open, 'table')['props']['record'] ?? null)->toBe('{key}')
+        ->and(rmcFind($open, 'live')['props']['record'] ?? null)->toBe('{key}')
+        ->and(rmcFind($open, 'held')['props']['record'] ?? null)->toBe('{key}')
+        ->and(rmcScope($this, '/rmc-outer-reader', rmcLive('live', $task, $apollo))['children'][0]['props']['name'] ?? null)->toBe('body')
+        ->and(rmcScope($this, '/rmc-outer-reader', rmcLive('held', $task, $apollo))['key'] ?? null)->toBe('held')
+        ->and(rmcFind(rmcScope($this, '/rmc-outer-reader', rmcLive('live', $task, $apollo)) ?? [], 'sub')['props']['record'] ?? null)->toBe('{key}')
+        ->and(rmcScope($this, '/rmc-outer-reader', rmcLive('sub', $task, $apollo))['key'] ?? null)->toBe('sub')
+        ->and(rmcScope($this, '/rmc-outer-reader', rmcLive('live', $task, $closed)))->toBeNull()
+        ->and(rmcScope($this, '/rmc-outer-reader', rmcLive('live')))->toBeNull();
+});
+
+it('names the row of a row action under an intermediate opener reading the outer row', function (): void {
+    $apollo = RmcProject::create(['name' => 'Apollo']);
+    $closed = RmcProject::create(['name' => 'Closed', 'code' => 'closed']);
+    $task = RmcTask::create(['title' => 'Brief']);
+
+    expect(rmcFind(rmcOpenAnswer($this, '/rmc-outer-reader-opener', $apollo), 'live')['props']['record'] ?? null)->toBe('{key}')
+        ->and(rmcScope($this, '/rmc-outer-reader-opener', rmcLive('live', $task, $apollo))['key'] ?? null)->toBe('live')
+        ->and(rmcScope($this, '/rmc-outer-reader-opener', rmcLive('live', $task, $closed)))->toBeNull();
+});
+
+it('lends a pinned opener\'s record to a layout above the inner table, naming no row', function (): void {
+    RmcProject::create(['name' => 'Pinned']);
+    RmcProject::create(['name' => 'Closed', 'code' => 'closed']);
+
+    expect(rmcFind(rmcEnvelope($this, '/rmc-outer-reader-pinned'), 'live')['props'] ?? null)->toBeArray()->not->toHaveKey('record')
+        ->and(rmcScope($this, '/rmc-outer-reader-pinned', rmcLive('live'))['key'] ?? null)->toBe('live')
+        ->and(rmcScope($this, '/rmc-outer-reader-pinned-closed', rmcLive('live')))->toBeNull();
+});
+
+it('names the row of a row action pushed after its table was drawn in the row modal', function (): void {
+    $apollo = RmcProject::create(['name' => 'Apollo']);
+    $task = RmcTask::create(['title' => 'Brief']);
+
+    expect(rmcFind(rmcOpenAnswer($this, '/rmc-outer-reader-pushed', $apollo), 'live')['props']['record'] ?? null)->toBe('{key}')
+        ->and(rmcScope($this, '/rmc-outer-reader-pushed', rmcLive('live', $task, $apollo))['key'] ?? null)->toBe('live');
+});
+
+it('leaves a static-form row action under a layout reading the outer row drawn inline and unnamed, keyed or not', function (): void {
+    $apollo = RmcProject::create(['name' => 'Apollo']);
+    $actions = collect(rmcFindType(rmcOpenAnswer($this, '/rmc-outer-reader', $apollo), 'table')['props']['recordActions'] ?? [])->keyBy(fn (array $action): string => $action['props']['label']);
+
+    expect($actions['Plain']['props'])->not->toHaveKey('record')
+        ->and($actions['Plain']['children'][0]['props']['name'] ?? null)->toBe('body')
+        ->and($actions['Kept']['props'])->not->toHaveKey('record')
+        ->and($actions['Kept']['children'][0]['props']['name'] ?? null)->toBe('body');
+});
+
+it('leaves a row action of a table under nothing reading the outer row unnamed', function (): void {
+    RmcProject::create(['name' => 'Apollo']);
+
+    expect(rmcFind(rmcEnvelope($this, '/rmc-outer-reader-bare'), 'live')['props'] ?? null)->toBeArray()->not->toHaveKey('record')
+        ->and(rmcScope($this, '/rmc-outer-reader-bare', rmcLive('live'))['key'] ?? null)->toBe('live');
+});
+
+// R3-1: the inner table's header, toolbar and empty-state actions name no row, so they still answer.
+it('answers the header, toolbar and empty-state actions of a table under a layout reading the outer row', function (): void {
+    RmcProject::create(['name' => 'Apollo']);
+
+    foreach (['head', 'tool', 'empty'] as $key) {
+        expect(rmcScope($this, '/rmc-outer-reader-header', rmcLive($key))['key'] ?? null)->toBe($key);
+    }
 });
