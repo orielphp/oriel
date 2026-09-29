@@ -13,6 +13,7 @@ use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Stat;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Entries\RepeatableEntry;
 use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Envelope;
 
@@ -77,7 +78,28 @@ it('refuses a savesForm() action with no form around it, by name', function (Clo
     'as a column\'s action' => [fn () => Table::make('t')->records([])->columns([TextColumn::make('name')->action(ostSave())])],
     'as an entry\'s action' => [fn () => Infolist::make()->record(['name' => 'Ada'])->schema([TextEntry::make('name')->action(ostSave())])],
     'as a stat\'s action' => [fn () => Section::make('Totals')->schema([Stat::make('Open', 1)->action(ostSave())])],
+    // R2-4: an item schema is a template, not a child.
+    'in a repeatable entry\'s item schema' => [fn () => Infolist::make()->record(['items' => [['name' => 'Ada']]])->schema([RepeatableEntry::make('items')->schema([TextEntry::make('name')->action(ostSave())])])],
 ]);
+
+// S-F4 and R2-4: a trigger a form draws through a table, a value's own action or an item template
+// is that form's trigger, though none is a child.
+it('counts a trigger drawn through a table, a cell action or an item template as its form\'s', function (Closure $trigger): void {
+    $envelope = Envelope::make(ostForm([TextInput::make('name'), $trigger()]))->toArray();
+
+    expect(json_encode($envelope))->toContain('"savesForm":true');
+})->with([
+    'a table header action' => [fn () => Table::make('t')->records([])->columns([TextColumn::make('name')])->headerActions([ostSave()])],
+    'a table row action' => [fn () => Table::make('t')->records([['name' => 'a']])->columns([TextColumn::make('name')])->recordActions([ostSave()])],
+    'a column action' => [fn () => Table::make('t')->records([])->columns([TextColumn::make('name')->action(ostSave())])],
+    'an entry action' => [fn () => Infolist::make()->record(['name' => 'Ada'])->schema([TextEntry::make('name')->action(ostSave())])],
+    'a repeatable item action' => [fn () => Infolist::make()->record(['items' => [['name' => 'Ada']]])->schema([RepeatableEntry::make('items')->schema([TextEntry::make('name')->action(ostSave())])])],
+]);
+
+it('still refuses a saveUsing() form whose table and cells carry no trigger, the positive control', function (): void {
+    expect(fn () => Envelope::make(ostForm([TextInput::make('name'), Table::make('t')->records([])->columns([TextColumn::make('name')->action(Action::make('Open')->url('/x'))])]))->toArray())
+        ->toThrow(InvalidArgumentException::class, 'nothing triggers it');
+});
 
 it('refuses one in a region, which serializes outside the envelope', function (): void {
     $this->withoutExceptionHandling();

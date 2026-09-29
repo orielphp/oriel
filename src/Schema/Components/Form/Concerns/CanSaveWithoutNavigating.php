@@ -8,9 +8,12 @@ use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Entries\RepeatableEntry;
 
 /**
  * A form that commits without a page visit, shaped like the cell edit and the record reorder: a
@@ -246,10 +249,29 @@ trait CanSaveWithoutNavigating
                 $found++;
             }
 
-            array_push($pending, ...$component->componentChildren(), ...$component->slotComponents());
+            array_push($pending, ...self::saveTriggerNeighbours($component));
         }
 
         return $found;
+    }
+
+    /**
+     * Where a save trigger can sit beside a component's children: the actions a table and a
+     * value's own click draw (a column's, an entry's, a stat's) and a repeatable entry's item
+     * template. One walk for the form's count and the page's orphan check.
+     *
+     * @internal
+     *
+     * @return list<Component>
+     */
+    public static function saveTriggerNeighbours(Component $component): array
+    {
+        return [
+            ...$component->actionSearchChildren(),
+            ...($component instanceof Table ? $component->columnActions() : []),
+            ...($component instanceof RepeatableEntry ? $component->itemTemplate() : []),
+            ...(method_exists($component, 'cellAction') && ($cell = $component->cellAction()) instanceof Action ? [$cell] : []),
+        ];
     }
 
     /**
