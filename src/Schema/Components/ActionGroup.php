@@ -188,10 +188,13 @@ final class ActionGroup extends Component
      * Forwards the placeholder rules to every entry so a grouped action's Closure is scanned like
      * a flat one.
      */
-    public function placeholderScope(PlaceholderScope $scope): static
+    public function placeholderScope(PlaceholderScope $scope, ?Action $opener = null, bool $pathAsksRecord = false): static
     {
+        // The group is drawn with the record its opener lends, so its own visibility reads it too.
+        $asks = $pathAsksRecord || ($opener !== null && $this->visibilityReadsRecord());
+
         foreach ($this->actions as $action) {
-            $action->placeholderScope($scope);
+            $action->placeholderScope($scope, $opener, $asks);
         }
 
         return $this;

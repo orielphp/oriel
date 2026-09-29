@@ -67,6 +67,21 @@ class Action extends Component
 
     private ?PlaceholderScope $placeholderScope = null;
 
+    /**
+     * The lineage inside a row's modal, taken as the row action registers, before any page binds a
+     * row: whether an opener's modal draws this action, the record the nearest opener holding its
+     * own lends in place of the row, and whether anything above it is asked its visibility against
+     * the row, so its round trips must name the row to ask it again.
+     */
+    private bool $drawnInModal = false;
+
+    private ?Model $openerRecord = null;
+
+    private bool $asksLentRow = false;
+
+    /** Set by the page as it answers this action's own round trip, its record resolved. */
+    private bool $answering = false;
+
     private ?Model $record = null;
 
     private ?Closure $visibleForRecord = null;
@@ -438,6 +453,19 @@ class Action extends Component
         return $this;
     }
 
+    /**
+     * Marks the page's answer to this action's own round trip, drawn against the record it
+     * resolved, so what named its row to get here is drawn rather than withheld again.
+     *
+     * @internal
+     */
+    public function answering(): static
+    {
+        $this->answering = true;
+
+        return $this;
+    }
+
     public function getRecord(): ?Model
     {
         return $this->record;
@@ -582,17 +610,47 @@ class Action extends Component
      * Stamps the registration context's placeholder rules so serialization can check what a url(),
      * action() or prefill() closure resolves to. The last registration wins.
      */
-    public function placeholderScope(PlaceholderScope $scope): static
+    public function placeholderScope(PlaceholderScope $scope, ?self $opener = null, bool $pathAsksRecord = false): static
     {
         $this->placeholderScope = $scope;
+        $this->drawnInModal = $opener !== null;
+        // What the opener's modal lends, as v5's prepareModalAction() hands a nested action its
+        // parent's record unless it holds one; null is the row.
+        $this->openerRecord = $opener?->lentRecord();
+        $this->asksLentRow = $opener !== null && ($opener->asksRow() || ($this->openerRecord === null && $pathAsksRecord));
 
         // Forwarded to every action the modal draws: they serialize in this action's context, and
         // in a row that context is the row, whose record they fetch on their own round trips
-        foreach ($this->slotActions() as $drawn) {
-            $drawn->placeholderScope($scope);
+        foreach ($this->slotDrawn() as [$drawn, $asks]) {
+            if ($drawn instanceof Table) {
+                // A table in a row's modal names that row as well as its own (member 3).
+                if ($scope === PlaceholderScope::Row) {
+                    $drawn->drawnInRowModal();
+                }
+
+                continue;
+            }
+
+            $drawn->placeholderScope($scope, $this, $asks);
         }
 
         return $this;
+    }
+
+    /** What this action's modal lends what it draws: its own record, else its opener's. */
+    private function lentRecord(): ?Model
+    {
+        return $this->record ?? $this->openerRecord;
+    }
+
+    /**
+     * Whether this action, or anything above it inside the row's modal, is asked its visibility
+     * against the row it was drawn with. The row action's own visibility is asked with no record,
+     * where its table draws it.
+     */
+    private function asksRow(): bool
+    {
+        return $this->asksLentRow || ($this->drawnInModal && $this->lentRecord() === null && $this->visibilityReadsRecord());
     }
 
     /**
@@ -605,17 +663,38 @@ class Action extends Component
     private function slotActions(): array
     {
         $found = [];
-        $pending = $this->slotComponents();
 
-        while (($component = array_shift($pending)) !== null) {
-            if ($component instanceof self || $component instanceof ActionGroup) {
-                $found[] = $component;
+        foreach ($this->slotDrawn() as [$drawn]) {
+            if (! $drawn instanceof Table) {
+                $found[] = $drawn;
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * The actions and tables this modal draws, each beside whether a layout on the way to it asks
+     * its visibility of the record the modal lends.
+     *
+     * @return list<array{0: Action|ActionGroup|Table, 1: bool}>
+     */
+    private function slotDrawn(): array
+    {
+        $found = [];
+        $pending = array_map(static fn (Component $component): array => [$component, false], $this->slotComponents());
+
+        while (($entry = array_shift($pending)) !== null) {
+            [$component, $asks] = $entry;
+
+            if ($component instanceof self || $component instanceof ActionGroup || $component instanceof Table) {
+                $found[] = [$component, $asks];
 
                 continue;
             }
 
-            if (! $component instanceof Table) {
-                array_push($pending, ...$component->actionSearchChildren());
+            foreach ($component->actionSearchChildren() as $child) {
+                $pending[] = [$child, $asks || $component->visibilityReadsRecord()];
             }
         }
 
@@ -632,9 +711,17 @@ class Action extends Component
      */
     public function rowRecordFetchers(): array
     {
-        // An action holding its own record fetches nothing: the page keeps it.
-        $found = $this->record === null && $this->rowModalReadsRecord() ? [$this] : [];
-        $pending = $this->slotActions();
+        $found = $this->namesItsRow() ? [$this] : [];
+        $pending = [];
+
+        foreach ($this->slotDrawn() as [$drawn]) {
+            // A table in this row's modal names this row beside its own.
+            if ($drawn instanceof Table) {
+                $found = [...$found, ...$drawn->outerRowFetchers()];
+            } else {
+                $pending[] = $drawn;
+            }
+        }
 
         while (($drawn = array_shift($pending)) !== null) {
             if ($drawn instanceof ActionGroup) {

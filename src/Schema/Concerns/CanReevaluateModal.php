@@ -150,13 +150,31 @@ trait CanReevaluateModal
      */
     public function rowModalReadsRecord(): bool
     {
-        if ($this->placeholderScope !== PlaceholderScope::Row) {
+        if ($this->placeholderScope !== PlaceholderScope::Row || (! $this->hasForm && $this->mountUsing === null)) {
             return false;
         }
 
-        // A formless one that mounts is answered alone on its mount pass, with nothing lent, so
-        // what it draws reads the row it fetches there.
-        return $this->hasForm || $this->mountUsing !== null ? $this->mountReadsRecord() || $this->modalDrawsRecord() : false;
+        // Something above it was drawn with the row and asks its visibility of it, so every round
+        // trip under it names that row to ask it again.
+        if ($this->asksLentRow) {
+            return true;
+        }
+
+        // An opener holding its own record lends it in place of the row, as v5's
+        // prepareModalAction() does. A formless one that mounts is answered alone on its mount
+        // pass, with nothing lent, so what it draws reads the row it fetches there.
+        return $this->openerRecord === null && ($this->mountReadsRecord() || $this->modalDrawsRecord());
+    }
+
+    /**
+     * Whether this action's round trips name its row: it fetches it, or it keeps its own record and
+     * something above it asks its visibility of the row.
+     *
+     * @internal
+     */
+    public function namesItsRow(): bool
+    {
+        return ! $this->answering && $this->rowModalReadsRecord() && ($this->record === null || $this->asksLentRow);
     }
 
     private function mountReadsRecord(): bool
@@ -209,7 +227,7 @@ trait CanReevaluateModal
      */
     protected function withholdsChildren(): bool
     {
-        return $this->record === null && $this->rowModalReadsRecord();
+        return $this->namesItsRow();
     }
 
     /**
@@ -256,7 +274,7 @@ trait CanReevaluateModal
             'The action "%s" %s, and it has no key(). A re-evaluation names the action it answers, so give it one: ->key(\'%s\').',
             $this->reactiveScopeLabel(),
             match (true) {
-                $this->record === null && $this->rowModalReadsRecord() => 'fetches its row\'s record on its own round trip',
+                $this->namesItsRow() => 'fetches its row\'s record on its own round trip',
                 ! $this->hasForm && $this->mountUsing !== null => 'runs mountUsing() on a mount pass',
                 default => 'opens a modal whose schema reads state (a live() field, a hook, or a closure asking for $get or $set)',
             },

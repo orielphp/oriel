@@ -30,6 +30,7 @@ use Oriel\Oriel\Schema\Enums\DeferTrigger;
 use Oriel\Oriel\Schema\Envelope;
 use Oriel\Oriel\Schema\Support\DeferredRegion;
 use Oriel\Oriel\Schema\Support\FormState;
+use Oriel\Oriel\Schema\Support\ReactiveContext;
 use RuntimeException;
 
 /**
@@ -102,6 +103,12 @@ abstract class Page
      * table can show.
      */
     public const string REACTIVE_RECORD_KEY = 'record';
+
+    /**
+     * The payload member naming the outer row beside `record`, for a row action of a table inside
+     * another table's row modal: the outer row action's record visibility is asked of it first.
+     */
+    public const string REACTIVE_OUTER_RECORD_KEY = 'outerRecord';
 
     /**
      * The payload member carrying a nested modal's chain, nearest first, each `{key, state}`: what
@@ -465,43 +472,39 @@ abstract class Page
                 continue;
             }
 
+            // v5 resolves every record in the chain before it asks any visibility (R3-5), so the row
+            // an action names is fetched first, and the outer row of a table inside a row's modal.
+            $row = null;
+
+            if ($action->namesItsRow()) {
+                $row = $this->rowRecord($ancestors, $payload[self::REACTIVE_RECORD_KEY] ?? null);
+
+                if ($row === null || ! $this->outerRowAnswers($ancestors, $payload[self::REACTIVE_OUTER_RECORD_KEY] ?? null)) {
+                    return null;
+                }
+            }
+
+            // Each component is asked against the record it was drawn with.
+            self::lendAlong(self::afterNearestTable($ancestors), $row);
+
             foreach ($ancestors as $component) {
                 if (! $component->isVisible()) {
                     return null;
                 }
             }
 
-            // An action's own record wins over the row, as v5's `! $action->hasRecord()` keeps it.
-            if ($action->getRecord() === null && $action->rowModalReadsRecord()) {
-                $record = $this->rowRecord($ancestors, $payload[self::REACTIVE_RECORD_KEY] ?? null);
-
-                if ($record === null) {
-                    return null;
-                }
-
-                // v5 refuses to mount an action hidden for its record, asked of the row actions of
-                // the table the row belongs to, never of an outer table's around it.
+            // v5 refuses to mount an action hidden for its record, asked of the row actions of the
+            // table the row belongs to; an outer table's are asked of the outer row.
+            if ($row !== null) {
                 foreach ([...self::afterNearestTable($ancestors), $action] as $component) {
-                    if (($component instanceof Action || $component instanceof ActionGroup) && ! $component->isVisibleForRecord($record)) {
+                    if (($component instanceof Action || $component instanceof ActionGroup) && ! $component->isVisibleForRecord($row)) {
                         return null;
-                    }
-                }
-
-                $action->record($record);
-
-                // The record is known only now; the table's own build injected each async
-                // select's options url before any row was drawn.
-                foreach (array_reverse($ancestors) as $ancestor) {
-                    if ($ancestor instanceof Table) {
-                        $ancestor->bindRowAsyncOptionUrls($action, $record);
-
-                        break;
                     }
                 }
             }
 
             // v5 hands a nested action its parent's record unless it holds one
-            // (CanOpenModal.php:464-476); a row's is fetched above, never lent from outside it.
+            // (CanOpenModal.php:464-476): its own, else the nearest opener's own, else the row.
             if ($action->getRecord() === null) {
                 foreach (array_reverse($ancestors) as $ancestor) {
                     if ($ancestor instanceof Table) {
@@ -515,6 +518,22 @@ abstract class Page
                     }
                 }
             }
+
+            if ($action->getRecord() === null && $row !== null) {
+                $action->record($row);
+
+                // The record is known only now; the table's own build injected each async
+                // select's options url before any row was drawn.
+                foreach (array_reverse($ancestors) as $ancestor) {
+                    if ($ancestor instanceof Table) {
+                        $ancestor->bindRowAsyncOptionUrls($action, $row);
+
+                        break;
+                    }
+                }
+            }
+
+            $action->answering();
 
             // Asked once its record is bound: a nested action's visible() reads the record its
             // opener lends it, as it did where it was drawn.
@@ -601,6 +620,82 @@ abstract class Page
         $own = $payload['state'] ?? [];
 
         return [...$chain, MountedAction::forScope($action, is_array($own) ? $own : [])];
+    }
+
+    /**
+     * Lends each component after a table's row action the record it was drawn with: the row that
+     * action's modal lends, or the record the nearest opener holding its own lends in its place.
+     * The row action is drawn once for every row, with none.
+     *
+     * @param  list<Component>  $components  from the table's row action inward
+     */
+    private static function lendAlong(array $components, ?Model $row): void
+    {
+        $rooted = false;
+        $lent = null;
+
+        foreach ($components as $component) {
+            if (! $rooted) {
+                if ($component instanceof Action) {
+                    $rooted = true;
+                    $lent = $component->getRecord() ?? $row;
+                }
+
+                continue;
+            }
+
+            if ($component instanceof Action && $component->getRecord() !== null) {
+                $lent = $component->getRecord();
+
+                continue;
+            }
+
+            if ($lent !== null) {
+                $component->applyReactiveContext(ReactiveContext::recordOnly($lent));
+            }
+        }
+    }
+
+    /**
+     * For a row action of a table inside another table's row modal: whether the outer row the
+     * request names is one that outer table reaches and its row action is visible for, lending it
+     * to what that row's modal draws on the way to the inner table. A table no row's modal draws
+     * needs none.
+     *
+     * @param  list<Component>  $ancestors
+     */
+    private function outerRowAnswers(array $ancestors, mixed $key): bool
+    {
+        $tables = array_keys(array_filter($ancestors, static fn (Component $component): bool => $component instanceof Table));
+        $inner = array_pop($tables);
+
+        if ($inner === null || ! $ancestors[$inner] instanceof Table || ! $ancestors[$inner]->namesOuterRow()) {
+            return true;
+        }
+
+        $outer = array_pop($tables);
+
+        if ($outer === null || ! $ancestors[$outer] instanceof Table || ! is_string($key) || $key === '' || $this->requestInstance === null) {
+            return false;
+        }
+
+        $record = $ancestors[$outer]->findRecord($key, $this->requestInstance);
+
+        if ($record === null) {
+            return false;
+        }
+
+        $segment = array_slice($ancestors, $outer + 1, $inner - $outer);
+
+        foreach ($segment as $component) {
+            if (($component instanceof Action || $component instanceof ActionGroup) && ! $component->isVisibleForRecord($record)) {
+                return false;
+            }
+        }
+
+        self::lendAlong($segment, $record);
+
+        return true;
     }
 
     /**

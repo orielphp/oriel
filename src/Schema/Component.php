@@ -446,6 +446,17 @@ abstract class Component
      * Whether anything drawn here reads the record: a closure naming `$record` or typed on a
      * model. A row action's modal holding one is withheld until its row names the record.
      */
+    /**
+     * Whether asking this component's visibility reads `$record`, so it is asked against the record
+     * it was drawn with (the actions residue).
+     *
+     * @internal
+     */
+    public function visibilityReadsRecord(): bool
+    {
+        return self::holdsRecordReader([$this->visibleCondition, $this->hiddenCondition]);
+    }
+
     public function readsRecord(): bool
     {
         // Every closure the component holds, private ones on subclasses and traits included, since

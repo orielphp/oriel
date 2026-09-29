@@ -768,6 +768,10 @@ function fixtureBuilders(): array
             ->importer(ParityMemberImporter::class)
             ->action('/members/import/import')
             ->reactive('/members/_oriel/reactive'),
+        // The actions residue, member 3: a table drawn in a table row's modal names that outer row
+        // as its own `record`, the placeholder the outer row's substitution already fills, and the
+        // renderer hands it to each of its rows' actions that names its row. Pre-flagged.
+        'nodes/action-modal-table-names-row.json' => fn (): Component => rowModalTableFixture(),
         // A row action whose modal reads $record: the table serializes it once for every row, so
         // its fields are withheld and `record` carries the row placeholder the renderer fills.
         'nodes/action-modal-record.json' => fn (): Component => Action::make('Rename')
@@ -3218,6 +3222,34 @@ function paginationModeTable(PaginationMode $mode, array $query = []): Table
         ->paginationPageOptions([2, 5])
         ->defaultPaginationPageOption(2)
         ->paginationMode($mode);
+}
+
+/**
+ * A row action whose modal draws a table of tasks, whose own row action fetches its row. Over a
+ * real query, since a records() table refuses a fetcher; no rows, so only the shape is pinned.
+ */
+function rowModalTableFixture(): Component
+{
+    Schema::dropIfExists('fixture_projects');
+    Schema::create('fixture_projects', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+
+    app()->instance('request', Request::create('/projects', 'GET'));
+
+    return Action::make('Tasks')
+        ->key('tasks')
+        ->modalContent([
+            Table::make('tasks')->queryStringIdentifier('tasks')->query(FixtureProject::query())->columns([TextColumn::make('name')->label('Name')])->recordActions([
+                Action::make('Rename')
+                    ->key('rename')
+                    ->action('/tasks/{key}/rename')
+                    ->schema([TextInput::make('name')->default(fn (?Model $record): mixed => $record?->getAttribute('name'))])
+                    ->reactive('/projects/_oriel/reactive'),
+            ]),
+        ])
+        ->placeholderScope(PlaceholderScope::Row);
 }
 
 /**
