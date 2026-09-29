@@ -788,6 +788,36 @@ class Action extends Component
     }
 
     /**
+     * Refuses a savesForm() action with no form around it, which the renderer draws as a live
+     * button that saves nothing (the actions residue, member 4). Walked from a page's roots as the
+     * page's own walk reaches actions; a form answers for its own, and an action for its modal.
+     *
+     * @internal
+     *
+     * @param  list<Component>  $roots
+     */
+    public static function refuseSaveTriggersOutsideForms(array $roots): void
+    {
+        $pending = $roots;
+
+        while (($component = array_shift($pending)) !== null) {
+            if ($component instanceof Form) {
+                continue;
+            }
+
+            if ($component instanceof self) {
+                if ($component->savesEnclosingForm()) {
+                    throw new LogicException(sprintf('The action "%s" carries savesForm() and no form around it, so it would save nothing. Put it inside the Form whose saveUsing() it triggers.', $component->reactiveScopeLabel()));
+                }
+
+                continue;
+            }
+
+            array_push($pending, ...$component->actionSearchChildren());
+        }
+    }
+
+    /**
      * A modal draws outside the form around its action, so a save trigger in it would save
      * nothing; a form inside the modal answers for its own.
      */

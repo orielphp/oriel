@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Region;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Envelope;
+
+/*
+ * The actions residue, member 4 (the 0b review's F2): a savesForm() action with no form around it
+ * at all drew a live button that did nothing, since the renderer finds no form to save and the
+ * form's own coherence check never sees an action outside it. Refused by name wherever the page
+ * serializes one, as one drawn in a modal already is.
+ */
+
+function ostSave(): Action
+{
+    return Action::make('Save')->savesForm();
+}
+
+function ostForm(array $schema): Form
+{
+    return Form::make('/ost')->key('ost')->saveUsing('/ost/save')->saveWithoutAuthorization()->schema($schema);
+}
+
+class OstRegionPage extends Page
+{
+    protected function content(): array
+    {
+        return [Region::make('side')];
+    }
+
+    protected function regions(): array
+    {
+        return ['side' => fn (): array => [Section::make('Side')->schema([ostSave()])]];
+    }
+}
+
+beforeEach(function (): void {
+    Page::route('ost-region', OstRegionPage::class);
+});
+
+it('refuses a savesForm() action with no form around it, by name', function (Closure $build): void {
+    expect(fn () => Envelope::make($build())->toArray())->toThrow(LogicException::class, 'savesForm() and no form around it');
+})->with([
+    'at the root of a section' => [fn () => Section::make('Access')->schema([ostSave()])],
+    'in a group' => [fn () => Section::make('Access')->schema([ActionGroup::make([ostSave()])])],
+    'in a table\'s header' => [fn () => Table::make('t')->records([])->columns([TextColumn::make('name')])->headerActions([ostSave()])],
+    'as the root itself' => [fn () => ostSave()],
+]);
+
+it('refuses one in a region, which serializes outside the envelope', function (): void {
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->get('/ost-region', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1', 'X-Inertia-Partial-Data' => 'regions.side', 'X-Inertia-Partial-Component' => 'OrielPage']))->toThrow(LogicException::class, 'savesForm() and no form around it');
+});
+
+it('keeps a savesForm() action inside its form, directly, in a section and in a group, the positive control', function (): void {
+    $envelope = Envelope::make(Section::make('Page')->schema([ostForm([
+        TextInput::make('name'),
+        Section::make('Access')->schema([ostSave()]),
+        ActionGroup::make([Action::make('Save and close')->savesForm()]),
+    ])]))->toArray();
+
+    expect(json_encode($envelope))->toContain('"savesForm":true');
+});
