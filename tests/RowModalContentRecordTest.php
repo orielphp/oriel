@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
@@ -552,6 +553,35 @@ class RmcRecordsOuterRowPage extends Page
     }
 }
 
+// Member 7 (R4-1): a withheld modal still refuses a parent reader in its content as the page loads,
+// as a modal drawn whole does, rather than on its first round trip.
+function rmcParentReader(): Text
+{
+    return Text::make()->content(fn (?MountedAction $parentAction): string => 'Parent '.($parentAction?->getKey() ?? 'none'));
+}
+
+class RmcWithheldParentReaderPage extends Page
+{
+    protected function content(): array
+    {
+        $shape = request()->query('shape');
+
+        return [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
+            match ($shape) {
+                'form' => Action::make('Rename')->key('rename')->action('/rmc/rename/{key}')->schema([TextInput::make('name')->default(fn (?Model $record): mixed => $record?->getAttribute('name'))])->modalContent([rmcParentReader()]),
+                'formless' => Action::make('Rename')->key('rename')->action('/rmc/rename/{key}')->schema([TextInput::make('name')])->modalContent([
+                    Action::make('Peek')->key('peek')->mountUsing(fn (?Model $record): null => null)->modalContent([rmcParentReader()]),
+                ]),
+                'confirm' => Action::make('Rename')->key('rename')->action('/rmc/rename/{key}')->schema([TextInput::make('name')])->modalContent([
+                    Action::make('Archive')->key('archive')->action('/rmc/archive')->requiresConfirmation()->mountUsing(fn (?Model $record): null => null)->modalContent([rmcParentReader()]),
+                ]),
+                // The positive control: the same reader in a modal drawn whole was always refused.
+                default => Action::make('Rename')->key('rename')->action('/rmc/rename/{key}')->schema([TextInput::make('name')])->modalContent([rmcParentReader()]),
+            },
+        ])];
+    }
+}
+
 /**
  * @param  array<mixed>  $tree
  * @return array<string, mixed>|null
@@ -655,6 +685,7 @@ beforeEach(function (): void {
     Page::route('rmc-pinned-gate', RmcPinnedGatePage::class);
     Page::route('rmc-outer-row', RmcOuterRowPage::class);
     Page::route('rmc-records-outer-row', RmcRecordsOuterRowPage::class);
+    Page::route('rmc-withheld-parent-reader', RmcWithheldParentReaderPage::class);
 });
 
 afterEach(function (): void {
@@ -1070,3 +1101,11 @@ it('refuses a fetcher of a table inside a records() table\'s row modal, whose ou
 
     expect(fn () => $this->get('/rmc-records-outer-row', ['X-Inertia' => 'true']))->toThrow(LogicException::class, '"retitle"');
 });
+
+// Member 7.
+it('refuses a parent reader in a withheld modal\'s content as the page loads, as in a modal drawn whole', function (string $shape): void {
+    RmcProject::create(['name' => 'Apollo']);
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->get('/rmc-withheld-parent-reader?shape='.$shape, ['X-Inertia' => 'true']))->toThrow(LogicException::class, 'reads $parentAction or $mountedActions');
+})->with(['form', 'formless', 'confirm', 'drawn whole']);

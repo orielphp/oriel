@@ -334,8 +334,6 @@ trait CanReevaluateModal
     {
         $record = $this->modalRecord();
 
-        $this->refuseParentReadersInSlots();
-
         if (! $this->hasProp('reactive')) {
             if ($this->mountUsing !== null) {
                 throw new LogicException(sprintf(
@@ -380,7 +378,10 @@ trait CanReevaluateModal
         ];
     }
 
-    /** The slots draw beside the form and are never re-evaluated, so nothing in them has parents. */
+    /**
+     * The slots draw beside the form and are never re-evaluated, so nothing in them has parents.
+     * Static, so a withheld modal refuses it as the page loads too (R4-1).
+     */
     private function refuseParentReadersInSlots(): void
     {
         foreach ($this->slotComponents() as $slotted) {
