@@ -88,6 +88,9 @@ final class Table extends Component implements DefersLoading
     /** Drawn in a table row's modal, so its row actions name the outer row too. */
     private bool $drawnInRowModal = false;
 
+    /** Whether something above it in the row's modal is asked its visibility of that row. */
+    private bool $asksOuterRow = false;
+
     use CanBeStriped;
     use CanDeferLoading;
     use CanGroupRecords;
@@ -927,9 +930,16 @@ final class Table extends Component implements DefersLoading
      *
      * @internal
      */
-    public function drawnInRowModal(): static
+    public function drawnInRowModal(bool $asksOuterRow): static
     {
         $this->drawnInRowModal = true;
+        $this->asksOuterRow = $asksOuterRow;
+
+        // Its row actions registered before the opener drew it, so they take the outer row's
+        // lineage now.
+        foreach ($this->recordActions as $action) {
+            $action->placeholderScope(PlaceholderScope::Row, asksOuterRow: $asksOuterRow);
+        }
 
         return $this;
     }

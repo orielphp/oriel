@@ -78,6 +78,9 @@ class Action extends Component
 
     private bool $asksLentRow = false;
 
+    /** Whether something above this action's table is asked its visibility of the outer row. */
+    private bool $asksOuterRow = false;
+
     /** Set by the page as it answers this action's own round trip, its record resolved. */
     private bool $answering = false;
 
@@ -627,7 +630,7 @@ class Action extends Component
      * Stamps the registration context's placeholder rules so serialization can check what a url(),
      * action() or prefill() closure resolves to. The last registration wins.
      */
-    public function placeholderScope(PlaceholderScope $scope, ?self $opener = null, bool $pathAsksRecord = false): static
+    public function placeholderScope(PlaceholderScope $scope, ?self $opener = null, bool $pathAsksRecord = false, bool $asksOuterRow = false): static
     {
         $this->placeholderScope = $scope;
         $this->drawnInModal = $opener !== null;
@@ -635,6 +638,8 @@ class Action extends Component
         // parent's record unless it holds one; null is the row.
         $this->openerRecord = $opener?->lentRecord();
         $this->asksLentRow = $opener !== null && ($opener->asksRow() || ($this->openerRecord === null && $pathAsksRecord));
+        // A pin lends in place of this table's row, never of the outer one.
+        $this->asksOuterRow = $opener !== null ? $opener->asksOuterRow : $asksOuterRow;
 
         // Forwarded to every action the modal draws: they serialize in this action's context, and
         // in a row that context is the row, whose record they fetch on their own round trips
@@ -642,7 +647,7 @@ class Action extends Component
             if ($drawn instanceof Table) {
                 // A table in a row's modal names that row as well as its own (member 3).
                 if ($scope === PlaceholderScope::Row) {
-                    $drawn->drawnInRowModal();
+                    $drawn->drawnInRowModal($this->asksRow() || ($this->lentRecord() === null && $asks));
                 }
 
                 continue;

@@ -474,6 +474,20 @@ abstract class Page
 
             // v5 resolves every record in the chain before it asks any visibility (R3-5), so the row
             // an action names is fetched first, and the outer row of a table inside a row's modal.
+            // A pinned opener lends its record with no row named, whichever table's modal draws it.
+            $segment = [];
+
+            foreach ($ancestors as $ancestor) {
+                if ($ancestor instanceof Table) {
+                    self::lendAlong($segment, null);
+                    $segment = [];
+
+                    continue;
+                }
+
+                $segment[] = $ancestor;
+            }
+
             $row = null;
 
             if ($action->namesItsRow()) {
