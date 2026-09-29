@@ -154,9 +154,9 @@ trait CanReevaluateModal
             return false;
         }
 
-        // Something above it was drawn with the row and asks its visibility of it, so every round
-        // trip under it names that row to ask it again.
-        if ($this->asksLentRow) {
+        // It, or something above it, was drawn with the row and asks its visibility of it, so every
+        // round trip names that row to ask it again (review round one, F1).
+        if ($this->asksRow()) {
             return true;
         }
 

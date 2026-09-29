@@ -96,6 +96,16 @@ trait HasDisplayInteraction
     }
 
     /**
+     * The action a click on the value fires, for the page's own checks over every action it draws.
+     *
+     * @internal
+     */
+    public function cellAction(): ?Action
+    {
+        return $this->action;
+    }
+
+    /**
      * One thing happens on click. v5 permits both url() and action() and silently drops the
      * action, because its wrapper-tag match checks the url first; Oriel refuses the pair at
      * construction.

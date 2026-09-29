@@ -903,6 +903,26 @@ final class Table extends Component implements DefersLoading
     }
 
     /**
+     * The actions a click on a column's value fires, which the page's walk does not reach.
+     *
+     * @internal
+     *
+     * @return list<Action>
+     */
+    public function columnActions(): array
+    {
+        $found = [];
+
+        foreach ($this->flatColumns as $column) {
+            if (($action = $column->cellAction()) !== null) {
+                $found[] = $action;
+            }
+        }
+
+        return $found;
+    }
+
+    /**
      * Marks a table drawn in a table row's modal, by the row action whose modal draws it.
      *
      * @internal

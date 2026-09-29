@@ -470,6 +470,11 @@ class Action extends Component
         return $this->record;
     }
 
+    protected function heldRecord(): ?Model
+    {
+        return $this->record;
+    }
+
     /** @return array<string, mixed> */
     protected function evaluationBag(): array
     {
@@ -560,7 +565,7 @@ class Action extends Component
         }
 
         if ($this->propValue('action') instanceof Closure && $this->argumentlessTarget() !== $target) {
-            throw new LogicException(sprintf('The action "%s" draws its action() url from $arguments (by name, off the action or $component, or through use), and its arguments are sealed to that url, which its handler rebuilds without them. Keep the url independent of the arguments.', $this->reactiveScopeLabel()));
+            throw new LogicException(sprintf('The action "%s" draws its action() url from $arguments (by name, off the action or $component, or through use), or draws a url that changes from one call to the next, and its arguments are sealed to that url, which its handler rebuilds without them. Keep the url independent of the arguments and the same on every call.', $this->reactiveScopeLabel()));
         }
 
         return ['arguments' => SealedArguments::seal($target, $this->getArguments(), $this->reactiveScopeLabel())];
@@ -664,8 +669,10 @@ class Action extends Component
      * Whether this action, or anything above it inside the row's modal, is asked its visibility
      * against the row it was drawn with. The row action's own visibility is asked with no record,
      * where its table draws it.
+     *
+     * @internal
      */
-    private function asksRow(): bool
+    public function asksRow(): bool
     {
         return $this->asksLentRow || ($this->drawnInModal && $this->lentRecord() === null && $this->visibilityReadsRecord());
     }
@@ -798,6 +805,24 @@ class Action extends Component
      */
     public static function refuseSaveTriggersOutsideForms(array $roots): void
     {
+        self::saveTriggerOutsideForms($roots)?->refuseAsOrphanSaveTrigger();
+    }
+
+    /** @internal */
+    public function refuseAsOrphanSaveTrigger(): never
+    {
+        throw new LogicException(sprintf('The action "%s" carries savesForm() and no form around it, so it would save nothing. Put it inside the Form whose saveUsing() it triggers.', $this->reactiveScopeLabel()));
+    }
+
+    /**
+     * The first savesForm() action with no form around it, or null.
+     *
+     * @internal
+     *
+     * @param  list<Component>  $roots
+     */
+    public static function saveTriggerOutsideForms(array $roots): ?self
+    {
         $pending = $roots;
 
         while (($component = array_shift($pending)) !== null) {
@@ -807,14 +832,22 @@ class Action extends Component
 
             if ($component instanceof self) {
                 if ($component->savesEnclosingForm()) {
-                    throw new LogicException(sprintf('The action "%s" carries savesForm() and no form around it, so it would save nothing. Put it inside the Form whose saveUsing() it triggers.', $component->reactiveScopeLabel()));
+                    return $component;
                 }
 
                 continue;
             }
 
-            array_push($pending, ...$component->actionSearchChildren());
+            // A value's own action, a column's, an entry's or a stat's, sits beside the walk
+            // (review round one, S-F2).
+            array_push($pending, ...$component->actionSearchChildren(), ...($component instanceof Table ? $component->columnActions() : []));
+
+            if (method_exists($component, 'cellAction') && ($cell = $component->cellAction()) instanceof self) {
+                $pending[] = $cell;
+            }
         }
+
+        return null;
     }
 
     /**

@@ -8,9 +8,12 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Stat;
 use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Entries\TextEntry;
 use Oriel\Oriel\Schema\Envelope;
 
 /*
@@ -43,8 +46,24 @@ class OstRegionPage extends Page
     }
 }
 
+// Review round one, S-F3: a region drawn inside a form saves that form, as the renderer draws it
+// in place, so its trigger is not an orphan.
+class OstRegionInFormPage extends Page
+{
+    protected function content(): array
+    {
+        return [ostForm([TextInput::make('name'), Region::make('side')])];
+    }
+
+    protected function regions(): array
+    {
+        return ['side' => fn (): array => [Section::make('Side')->schema([ostSave()])]];
+    }
+}
+
 beforeEach(function (): void {
     Page::route('ost-region', OstRegionPage::class);
+    Page::route('ost-region-in-form', OstRegionInFormPage::class);
 });
 
 it('refuses a savesForm() action with no form around it, by name', function (Closure $build): void {
@@ -54,6 +73,10 @@ it('refuses a savesForm() action with no form around it, by name', function (Clo
     'in a group' => [fn () => Section::make('Access')->schema([ActionGroup::make([ostSave()])])],
     'in a table\'s header' => [fn () => Table::make('t')->records([])->columns([TextColumn::make('name')])->headerActions([ostSave()])],
     'as the root itself' => [fn () => ostSave()],
+    // Review round one, S-F2: a value's own action sits beside the walk.
+    'as a column\'s action' => [fn () => Table::make('t')->records([])->columns([TextColumn::make('name')->action(ostSave())])],
+    'as an entry\'s action' => [fn () => Infolist::make()->record(['name' => 'Ada'])->schema([TextEntry::make('name')->action(ostSave())])],
+    'as a stat\'s action' => [fn () => Section::make('Totals')->schema([Stat::make('Open', 1)->action(ostSave())])],
 ]);
 
 it('refuses one in a region, which serializes outside the envelope', function (): void {
@@ -70,4 +93,12 @@ it('keeps a savesForm() action inside its form, directly, in a section and in a 
     ])]))->toArray();
 
     expect(json_encode($envelope))->toContain('"savesForm":true');
+});
+
+it('keeps a savesForm() action in a region drawn inside its form', function (): void {
+    $this->withoutExceptionHandling();
+
+    $this->get('/ost-region-in-form', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1', 'X-Inertia-Partial-Data' => 'regions.side', 'X-Inertia-Partial-Component' => 'OrielPage'])
+        ->assertOk()
+        ->assertSee('savesForm', false);
 });

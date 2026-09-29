@@ -484,20 +484,28 @@ abstract class Page
                 }
             }
 
-            // Each component is asked against the record it was drawn with.
+            // Each component is asked against the record it was drawn with, and one inside a row's
+            // modal that reads a record it cannot be lent now is not guessed at: nothing answers.
             self::lendAlong(self::afterNearestTable($ancestors), $row);
 
-            foreach ($ancestors as $component) {
+            $lent = self::insideRowModals([...$ancestors, $action]);
+
+            foreach ($ancestors as $index => $component) {
+                if (in_array($index, $lent, true) && ! $component->visibilityHasItsRecord()) {
+                    return null;
+                }
+
                 if (! $component->isVisible()) {
                     return null;
                 }
             }
 
-            // v5 refuses to mount an action hidden for its record, asked of the row actions of the
-            // table the row belongs to; an outer table's are asked of the outer row.
+            // v5 refuses to mount an action hidden for its record. Asked where the table draws it,
+            // of the row actions it serializes per row, never of what their modals draw (review
+            // round one, F4 and F5); an outer table's are asked of the outer row.
             if ($row !== null) {
-                foreach ([...self::afterNearestTable($ancestors), $action] as $component) {
-                    if (($component instanceof Action || $component instanceof ActionGroup) && ! $component->isVisibleForRecord($row)) {
+                foreach (self::rowLevel([...self::afterNearestTable($ancestors), $action]) as $component) {
+                    if (! $component->isVisibleForRecord($row)) {
                         return null;
                     }
                 }
@@ -534,6 +542,10 @@ abstract class Page
             }
 
             $action->answering();
+
+            if (in_array(count($ancestors), $lent, true) && ! $action->visibilityHasItsRecord()) {
+                return null;
+            }
 
             // Asked once its record is bound: a nested action's visible() reads the record its
             // opener lends it, as it did where it was drawn.
@@ -687,15 +699,105 @@ abstract class Page
 
         $segment = array_slice($ancestors, $outer + 1, $inner - $outer);
 
-        foreach ($segment as $component) {
-            if (($component instanceof Action || $component instanceof ActionGroup) && ! $component->isVisibleForRecord($record)) {
+        foreach (self::rowLevel($segment) as $component) {
+            if (! $component->isVisibleForRecord($record)) {
                 return false;
+            }
+        }
+
+        // A row further out than the outer one is named by no key, so a row action there asking
+        // its record visibility cannot be asked, and nothing answers (review round one, F3).
+        foreach ($tables as $position => $further) {
+            $next = $tables[$position + 1] ?? $outer;
+
+            foreach (self::rowLevel(array_slice($ancestors, $further + 1, $next - $further - 1)) as $component) {
+                if ($component->hasRecordVisibility()) {
+                    return false;
+                }
             }
         }
 
         self::lendAlong($segment, $record);
 
         return true;
+    }
+
+    /**
+     * The row actions a table serializes per row, where it asks their record visibility: the groups
+     * holding the row action and the row action itself, before anything its modal draws.
+     *
+     * @param  list<Component>  $components  from the table's row action inward
+     * @return list<Action|ActionGroup>
+     */
+    private static function rowLevel(array $components): array
+    {
+        $found = [];
+
+        foreach ($components as $component) {
+            if ($component instanceof ActionGroup) {
+                $found[] = $component;
+
+                continue;
+            }
+
+            if ($component instanceof Action) {
+                $found[] = $component;
+            }
+
+            break;
+        }
+
+        return $found;
+    }
+
+    /**
+     * The positions of the ancestors drawn inside a table row's modal, after a table's row action,
+     * which were lent the row they are drawn with.
+     *
+     * @param  list<Component>  $ancestors
+     * @return list<int>
+     */
+    private static function insideRowModals(array $ancestors): array
+    {
+        $inside = [];
+        $inTable = false;
+        $rooted = false;
+
+        foreach ($ancestors as $index => $component) {
+            if ($component instanceof Table) {
+                [$inTable, $rooted] = [true, false];
+
+                continue;
+            }
+
+            if ($rooted) {
+                $inside[] = $index;
+            } elseif ($inTable && $component instanceof Action) {
+                $rooted = true;
+            }
+        }
+
+        return $inside;
+    }
+
+    /** Whether the region's placeholder sits inside a form in the page's content (review round one, S-F3). */
+    private function regionSitsInForm(string $name): bool
+    {
+        foreach ($this->content() as $component) {
+            foreach ($component->subtreeComponents() as $form) {
+                if (! $form instanceof Form) {
+                    continue;
+                }
+
+                foreach ($form->subtreeComponents() as $descendant) {
+                    if ($descendant instanceof Region && $descendant->getName() === $name) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -1124,7 +1226,11 @@ abstract class Page
         // components, and before serialization because serialization reads the wiring.
         $this->prepareReactiveForms($checked);
         $this->prepareDeferredNodes($checked, inDeferredRegion: $declaration instanceof DeferredRegion);
-        Action::refuseSaveTriggersOutsideForms($checked);
+        // A region drawn inside a form saves that form, as the renderer draws it in place, so the
+        // content is walked for its placement only once an orphan is found.
+        if (($orphan = Action::saveTriggerOutsideForms($checked)) !== null && ! $this->regionSitsInForm($name)) {
+            $orphan->refuseAsOrphanSaveTrigger();
+        }
 
         $nodes = [];
 
