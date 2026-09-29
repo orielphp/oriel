@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema;
 use Illuminate\Contracts\Support\Arrayable;
 use JsonSerializable;
 use LogicException;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Region;
 use Oriel\Oriel\Schema\Concerns\WalksSerializedNodes;
 use Oriel\Oriel\Schema\Enums\DeferTrigger;
@@ -46,6 +47,8 @@ final readonly class Envelope implements Arrayable, JsonSerializable
      */
     public function toArray(): array
     {
+        Action::refuseSaveTriggersOutsideForms([$this->schema]);
+
         $schema = $this->schema->toNode();
 
         self::guardTableIdentities($schema, $this->regions);

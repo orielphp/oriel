@@ -1124,6 +1124,7 @@ abstract class Page
         // components, and before serialization because serialization reads the wiring.
         $this->prepareReactiveForms($checked);
         $this->prepareDeferredNodes($checked, inDeferredRegion: $declaration instanceof DeferredRegion);
+        Action::refuseSaveTriggersOutsideForms($checked);
 
         $nodes = [];
 
