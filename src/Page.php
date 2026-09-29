@@ -711,7 +711,8 @@ abstract class Page
             $next = $tables[$position + 1] ?? $outer;
 
             foreach (self::rowLevel(array_slice($ancestors, $further + 1, $next - $further - 1)) as $component) {
-                if ($component->hasRecordVisibility()) {
+                // The action on the chain, not a group's aggregate over its other members (R2-2).
+                if ($component instanceof Action && $component->hasRecordVisibility()) {
                     return false;
                 }
             }
@@ -752,7 +753,8 @@ abstract class Page
 
     /**
      * The positions of the ancestors drawn inside a table row's modal, after a table's row action,
-     * which were lent the row they are drawn with.
+     * which were lent the row they are drawn with. A header, toolbar or empty-state action is no
+     * row action, and what it draws is lent none (review round two, R2-1).
      *
      * @param  list<Component>  $ancestors
      * @return list<int>
@@ -772,7 +774,7 @@ abstract class Page
 
             if ($rooted) {
                 $inside[] = $index;
-            } elseif ($inTable && $component instanceof Action) {
+            } elseif ($inTable && $component instanceof Action && $component->isRowAction()) {
                 $rooted = true;
             }
         }

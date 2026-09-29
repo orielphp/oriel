@@ -661,6 +661,42 @@ class RmcReviewTwoDeepPlainPage extends RmcReviewPage
     }
 }
 
+// Review round two of the residue. R2-1: a table's header or toolbar action is not a row action, so
+// nothing under it was lent a row to be asked against. R2-2: a row group's other member asking its
+// record visibility says nothing about the row action on the chain.
+class RmcToolbarNestedPage extends Page
+{
+    protected function content(): array
+    {
+        $nested = fn (string $key): Action => Action::make('New')->key($key)->action('/rmc/new')->schema([TextInput::make('name')])->modalContent([
+            Action::make('Sub')->key('sub-'.$key)->action('/rmc/sub')->visible(fn (?Model $record): bool => $record === null)->schema([TextInput::make('body')->live()->afterStateUpdated(fn (): null => null)]),
+        ]);
+
+        return [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->headerActions([$nested('header')])->toolbarActions([$nested('toolbar')])];
+    }
+}
+
+class RmcTwoDeepGroupPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
+            ActionGroup::make([
+                Action::make('Open')->key('open')->modalContent([
+                    Table::make('tasks')->queryStringIdentifier('tasks')->query(RmcTask::query())->columns([TextColumn::make('title')])->recordActions([
+                        Action::make('Peek')->key('peek')->modalContent([
+                            Table::make('subtasks')->queryStringIdentifier('subtasks')->query(RmcTask::query())->columns([TextColumn::make('title')])->recordActions([
+                                Action::make('Retitle')->key('retitle')->action('/rmc/retitle/{key}')->schema([TextInput::make('title')->default(fn (?RmcTask $record): ?string => $record?->getAttribute('title'))]),
+                            ]),
+                        ]),
+                    ]),
+                ]),
+                Action::make('Delete')->key('delete')->action('/rmc/delete/{key}')->requiresConfirmation()->hiddenForRecord(fn (): bool => false),
+            ])->key('row-group'),
+        ])];
+    }
+}
+
 /**
  * @param  array<mixed>  $tree
  * @return array<string, mixed>|null
@@ -770,6 +806,8 @@ beforeEach(function (): void {
     Page::route('rmc-review-nested-hidden', RmcReviewNestedHiddenPage::class);
     Page::route('rmc-review-section', RmcReviewSectionPage::class);
     Page::route('rmc-review-two-deep-plain', RmcReviewTwoDeepPlainPage::class);
+    Page::route('rmc-toolbar-nested', RmcToolbarNestedPage::class);
+    Page::route('rmc-two-deep-group', RmcTwoDeepGroupPage::class);
 });
 
 afterEach(function (): void {
@@ -1237,4 +1275,22 @@ it('answers nothing two tables deep under an outer row action that asks its row,
     expect(rmcScope($this, '/rmc-review', $payload))->toBeNull()
         // The positive control: an outermost row action that asks nothing of its row answers.
         ->and(rmcScope($this, '/rmc-review-two-deep-plain', $payload)['children'][0]['props']['default'] ?? null)->toBe('Brief');
+});
+
+// Review round two of the residue.
+it('answers what a table\'s header or toolbar action draws, which no row lends a record to', function (): void {
+    RmcProject::create(['name' => 'Apollo']);
+
+    foreach (['header', 'toolbar'] as $key) {
+        expect(rmcScope($this, '/rmc-toolbar-nested', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'sub-'.$key])['key'] ?? null)->toBe('sub-'.$key);
+    }
+});
+
+it('answers two tables deep past a row group whose other member asks its record visibility', function (): void {
+    RmcProject::create(['name' => 'Apollo']);
+    $task = RmcTask::create(['title' => 'Brief']);
+
+    $scope = rmcScope($this, '/rmc-two-deep-group', ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORD_KEY => (string) $task->getKey()]);
+
+    expect($scope['children'][0]['props']['default'] ?? null)->toBe('Brief');
 });
