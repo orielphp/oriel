@@ -85,6 +85,9 @@ final class Table extends Component implements DefersLoading
 
     private ?string $modalTableSelectName = null;
 
+    /** Drawn in a table row's modal, so its row actions name the outer row too. */
+    private bool $drawnInRowModal = false;
+
     use CanBeStriped;
     use CanDeferLoading;
     use CanGroupRecords;
@@ -277,6 +280,8 @@ final class Table extends Component implements DefersLoading
 
         $props = [
             'id' => $this->id,
+            // Inside a row's modal, the table names that row as well as its own (member 3).
+            ...($this->outerRowFetchers() === [] ? [] : ['record' => PlaceholderScope::KEY_PLACEHOLDER]),
             // The declared tree, containers included, as the author wrote it. A hidden()/visible()
             // column leaves the tree too, so no header, manager entry or search input is offered
             // for it; a container keeps its place and drops its hidden children.
@@ -895,6 +900,41 @@ final class Table extends Component implements DefersLoading
         $query = $this->searchedAndFilteredQuery($request);
 
         return $query === null ? null : $this->constrainToRowKeys($query, [$key])->first();
+    }
+
+    /**
+     * Marks a table drawn in a table row's modal, by the row action whose modal draws it.
+     *
+     * @internal
+     */
+    public function drawnInRowModal(): static
+    {
+        $this->drawnInRowModal = true;
+
+        return $this;
+    }
+
+    /**
+     * Whether this table's row actions name the outer row beside their own.
+     *
+     * @internal
+     */
+    public function namesOuterRow(): bool
+    {
+        return $this->drawnInRowModal;
+    }
+
+    /**
+     * The row actions naming their row, which inside a row's modal name the outer row as well, so
+     * a table that cannot find that row by key refuses them too.
+     *
+     * @internal
+     *
+     * @return list<Action>
+     */
+    public function outerRowFetchers(): array
+    {
+        return $this->drawnInRowModal ? $this->recordActionsWithRecordModals() : [];
     }
 
     /**

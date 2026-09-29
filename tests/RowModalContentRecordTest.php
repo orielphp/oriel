@@ -420,6 +420,157 @@ class RmcOpenerInnerTablePage extends Page
     }
 }
 
+// The actions residue, member 1: an opener holding its own record inside a row modal lends that
+// record to what its modal draws, as v5's prepareModalAction() hands a nested action its parent's
+// unless it holds one, so nothing under it fetches the row.
+class RmcPinnedOpenerPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Rename')->key('rename')->action('/rmc/rename/{key}')->schema([TextInput::make('name')])
+                ->modalContent([
+                    Action::make('Project')->key('project')->record(RmcProject::query()->where('name', 'Pinned')->first())->modalContent([
+                        Action::make('Nested')->key('nested')->action('/rmc/nested')->mountUsing(rmcMounts('nested'))->schema([
+                            TextInput::make('note')->default(fn (?Model $record): string => 'rec:'.($record?->getAttribute('name') ?? 'NULL')),
+                        ]),
+                        Section::make('Deeper')->schema([
+                            Action::make('Between')->key('between')->modalContent([
+                                Action::make('Deep')->key('deep')->mountUsing(rmcMounts('deep'))->modalContent([Text::make()->content(fn (?Model $record): string => 'Deep at ['.$record?->getAttribute('name').']')]),
+                            ]),
+                        ]),
+                        Action::make('Own')->key('own')->action('/rmc/own')->record(RmcProject::query()->where('name', 'Own')->first())->mountUsing(rmcMounts('own'))->schema([TextInput::make('note')]),
+                    ]),
+                ]),
+        ])];
+    }
+}
+
+// Member 1's positive control: an opener holding no record lends the row, so what it draws still
+// names the row and fetches it.
+class RmcPlainOpenerPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Rename')->key('rename')->action('/rmc/rename/{key}')->schema([TextInput::make('name')])
+                ->modalContent([
+                    Action::make('Plain')->key('plain')->modalContent([
+                        Action::make('Fetches')->key('fetches')->action('/rmc/fetches')->mountUsing(rmcMounts('fetches'))->schema([TextInput::make('note')]),
+                    ]),
+                ]),
+        ])];
+    }
+}
+
+class RmcRecordsPinnedOpenerPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->records([['id' => 1, 'name' => 'Apollo']])->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Rename')->key('rename')->action('/rmc/rename/{key}')->schema([TextInput::make('name')])
+                ->modalContent([
+                    Action::make('Project')->key('project')->record(new RmcProject(['name' => 'Pinned']))->modalContent([
+                        Action::make('Nested')->key('nested')->action('/rmc/nested')->mountUsing(rmcMounts('nested'))->schema([TextInput::make('note')]),
+                    ]),
+                ]),
+        ])];
+    }
+}
+
+// Member 2: an intermediate opener whose visible() reads the record it is lent. It was drawn with
+// the row, so what it opens names the row on every round trip and it is asked against that row.
+class RmcGatePage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Rename')->key('rename')->action('/rmc/rename/{key}')->schema([TextInput::make('name')])
+                ->modalContent([
+                    Action::make('Gate')->key('gate')->visible(fn (RmcProject $record): bool => $record->getAttribute('code') !== 'closed')->modalContent([
+                        Action::make('Reads')->key('reads')->action('/rmc/reads')->schema([TextInput::make('body')->default(fn (?Model $record): string => 'rec:'.($record?->getAttribute('name') ?? 'NULL'))]),
+                        Action::make('Live')->key('live')->action('/rmc/live')->schema([TextInput::make('body')->live()->afterStateUpdated(fn (): null => null)]),
+                        Action::make('Mounts')->key('mounts')->mountUsing(rmcMounts('mounts'))->modalContent([Text::make('Nothing from the row.')]),
+                    ]),
+                ]),
+        ])];
+    }
+}
+
+// Member 2 under member 1: the gate is lent the opener's own record, so nothing under it names the
+// row, and the gate is asked against that record.
+class RmcPinnedGatePage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Rename')->key('rename')->action('/rmc/rename/{key}')->schema([TextInput::make('name')])
+                ->modalContent([
+                    Action::make('Project')->key('project')->record(RmcProject::query()->where('name', 'Pinned')->first())->modalContent([
+                        Action::make('Gate')->key('gate')->visible(fn (RmcProject $record): bool => $record->getAttribute('code') !== 'closed')->modalContent([
+                            Action::make('Live')->key('live')->action('/rmc/live')->schema([TextInput::make('body')->live()->afterStateUpdated(fn (): null => null)]),
+                        ]),
+                    ]),
+                ]),
+        ])];
+    }
+}
+
+// Member 3: a table inside a row modal names the outer row too, so the outer row action's record
+// visibility is asked before the inner table's row is answered.
+class RmcOuterRowPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Open')
+                ->key('open')
+                ->hiddenForRecord(fn (RmcProject $record): bool => $record->getAttribute('code') === 'secret')
+                ->modalContent([
+                    Table::make('tasks')->query(RmcTask::query())->columns([TextColumn::make('title')])->recordActions([
+                        Action::make('Retitle')->key('retitle')->action('/rmc/retitle/{key}')->schema([TextInput::make('title')->default(fn (?RmcTask $record): ?string => $record?->getAttribute('title'))]),
+                        Action::make('Nudge')->key('nudge')->action('/rmc/nudge/{key}'),
+                    ]),
+                ]),
+        ])];
+    }
+}
+
+// The outer row cannot be found by key in a records() table, so a fetcher of a table in its row
+// modal is refused there, as one in the row modal itself is.
+class RmcRecordsOuterRowPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->records([['id' => 1, 'name' => 'Apollo']])->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Open')->key('open')->modalContent([
+                Table::make('tasks')->query(RmcTask::query())->columns([TextColumn::make('title')])->recordActions([
+                    Action::make('Retitle')->key('retitle')->action('/rmc/retitle/{key}')->schema([TextInput::make('title')->default(fn (?RmcTask $record): ?string => $record?->getAttribute('title'))]),
+                ]),
+            ]),
+        ])];
+    }
+}
+
+/**
+ * @param  array<mixed>  $tree
+ * @return array<string, mixed>|null
+ */
+function rmcFindType(array $tree, string $type): ?array
+{
+    if (($tree['type'] ?? null) === $type) {
+        return $tree;
+    }
+
+    foreach ($tree as $value) {
+        if (is_array($value) && ($found = rmcFindType($value, $type)) !== null) {
+            return $found;
+        }
+    }
+
+    return null;
+}
+
 /** @return array<string, mixed> */
 function rmcEnvelope(mixed $test, string $uri): array
 {
@@ -497,6 +648,13 @@ beforeEach(function (): void {
         $table->string('title');
     });
     Page::route('rmc-records', RmcRecordsPage::class);
+    Page::route('rmc-pinned-opener', RmcPinnedOpenerPage::class);
+    Page::route('rmc-plain-opener', RmcPlainOpenerPage::class);
+    Page::route('rmc-records-pinned-opener', RmcRecordsPinnedOpenerPage::class);
+    Page::route('rmc-gate', RmcGatePage::class);
+    Page::route('rmc-pinned-gate', RmcPinnedGatePage::class);
+    Page::route('rmc-outer-row', RmcOuterRowPage::class);
+    Page::route('rmc-records-outer-row', RmcRecordsOuterRowPage::class);
 });
 
 afterEach(function (): void {
@@ -712,10 +870,11 @@ it('hands the mounts inside an opener holding a record that record, as v5 hands 
 // refusal took whole pages down; by the N2 precedent it was reverted rather than patched a third time,
 // and the outer row's visibility, which this round trip cannot name, is filed.
 it('asks a table inside a row modal about its own row, not the outer row action about it', function (): void {
-    RmcProject::create(['name' => 'Apollo']);
+    $apollo = RmcProject::create(['name' => 'Apollo']);
     $task = RmcTask::create(['title' => 'Brief']);
 
-    $scope = rmcScope($this, '/rmc-inner-table', ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey()]);
+    // The outer row is named too since the residue's member 3, and asked of the outer row action.
+    $scope = rmcScope($this, '/rmc-inner-table', ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORD_KEY => (string) $apollo->getKey()]);
 
     expect($scope['children'][0]['props']['default'] ?? null)->toBe('Brief');
 });
@@ -774,4 +933,140 @@ it('asks a table\'s own row visibility of its own row actions only, not of the o
     $scope = rmcScope($this, '/rmc-opener-inner-table', ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey()]);
 
     expect($scope['children'][0]['props']['default'] ?? null)->toBe('Brief');
+});
+
+// The actions residue, member 1.
+it('hands what an opener holding its own record draws in a row modal that record, and names no row', function (): void {
+    RmcProject::create(['name' => 'Apollo']);
+    RmcProject::create(['name' => 'Pinned']);
+    RmcProject::create(['name' => 'Own']);
+    $this->withoutExceptionHandling();
+
+    $envelope = rmcEnvelope($this, '/rmc-pinned-opener');
+
+    foreach (['nested', 'deep', 'own'] as $key) {
+        expect(rmcFind($envelope, $key)['props'] ?? [])->not->toHaveKey('record', $key);
+    }
+
+    expect(rmcFind($envelope, 'nested')['children'][0]['props']['default'] ?? null)->toBe('rec:Pinned')
+        ->and(json_encode(rmcFind($envelope, 'deep')))->toContain('Deep at [Pinned]');
+});
+
+it('mounts what an opener holding its own record draws against that record, the row named or not', function (): void {
+    $apollo = RmcProject::create(['name' => 'Apollo']);
+    RmcProject::create(['name' => 'Pinned']);
+    RmcProject::create(['name' => 'Own']);
+
+    $unnamed = fn (string $key, array $state = []): array => ['state' => $state, 'updated' => null, 'action' => $key, Page::REACTIVE_OPENING_KEY => array_keys($state), Page::REACTIVE_MOUNTING_KEY => true];
+
+    rmcScope($this, '/rmc-pinned-opener', $unnamed('nested', ['note' => '']));
+    $deep = rmcScope($this, '/rmc-pinned-opener', $unnamed('deep'));
+    rmcScope($this, '/rmc-pinned-opener', $unnamed('own', ['note' => '']));
+    // A payload naming a row, as an older client or a forger would send, changes nothing.
+    rmcScope($this, '/rmc-pinned-opener', rmcMountPass('nested', $apollo, ['note' => '']));
+
+    expect(RmcSpy::$mounted)->toBe(['nested:Pinned', 'deep:Pinned', 'own:Own', 'nested:Pinned'])
+        ->and(json_encode($deep))->toContain('Deep at [Pinned]');
+});
+
+it('still has what an opener holding no record draws name the row and fetch it', function (): void {
+    $apollo = RmcProject::create(['name' => 'Apollo']);
+
+    expect(rmcFind(rmcEnvelope($this, '/rmc-plain-opener'), 'fetches')['props']['record'] ?? null)->toBe('{key}');
+
+    rmcScope($this, '/rmc-plain-opener', rmcMountPass('fetches', $apollo, ['note' => '']));
+
+    expect(RmcSpy::$mounted)->toBe(['fetches:Apollo']);
+});
+
+it('leaves what an opener holding its own record draws alone in a records() table, since it fetches nothing', function (): void {
+    $this->get('/rmc-records-pinned-opener', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk();
+});
+
+// Member 2.
+it('has what an intermediate opener reading its lent record opens name the row, whatever it reads itself', function (): void {
+    $apollo = RmcProject::create(['name' => 'Apollo']);
+
+    $rename = rmcScope($this, '/rmc-gate', ['state' => ['name' => ''], 'updated' => null, 'action' => 'rename', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
+
+    foreach (['reads', 'live', 'mounts'] as $key) {
+        expect(rmcFind($rename, $key)['props']['record'] ?? null)->toBe('{key}', $key);
+    }
+
+    expect(rmcFind($rename, 'mounts')['props'] ?? [])->toMatchArray(['formless' => true, 'opensAfterMount' => true]);
+});
+
+it('asks an intermediate opener\'s visible() against the row it was drawn with on every round trip under it', function (): void {
+    $apollo = RmcProject::create(['name' => 'Apollo']);
+
+    $reads = rmcScope($this, '/rmc-gate', ['state' => ['body' => ''], 'updated' => null, 'action' => 'reads', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
+    $live = rmcScope($this, '/rmc-gate', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'live', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
+    $mounts = rmcScope($this, '/rmc-gate', rmcMountPass('mounts', $apollo));
+
+    expect($reads['children'][0]['props']['default'] ?? null)->toBe('rec:Apollo')
+        ->and($live['key'] ?? null)->toBe('live')
+        ->and($mounts['key'] ?? null)->toBe('mounts')
+        ->and(RmcSpy::$mounted)->toBe(['mounts:Apollo']);
+});
+
+it('answers nothing under an intermediate opener its row hid, as the drawing hid it', function (): void {
+    $closed = RmcProject::create(['name' => 'Closed', 'code' => 'closed']);
+
+    expect(rmcScope($this, '/rmc-gate', ['state' => ['body' => ''], 'updated' => null, 'action' => 'reads', Page::REACTIVE_RECORD_KEY => (string) $closed->getKey()]))->toBeNull()
+        ->and(rmcScope($this, '/rmc-gate', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'live', Page::REACTIVE_RECORD_KEY => (string) $closed->getKey()]))->toBeNull()
+        ->and(rmcScope($this, '/rmc-gate', rmcMountPass('mounts', $closed)))->toBeNull()
+        ->and(RmcSpy::$mounted)->toBe([]);
+});
+
+it('answers nothing under an intermediate opener reading the row when the round trip names none', function (): void {
+    RmcProject::create(['name' => 'Apollo']);
+
+    expect(rmcScope($this, '/rmc-gate', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'live']))->toBeNull();
+});
+
+it('asks an intermediate opener under an opener holding its own record against that record, naming no row', function (): void {
+    RmcProject::create(['name' => 'Apollo']);
+    RmcProject::create(['name' => 'Pinned']);
+
+    $envelope = rmcEnvelope($this, '/rmc-pinned-gate');
+
+    expect(rmcFind($envelope, 'live')['props'] ?? [])->not->toHaveKey('record')
+        ->and(rmcScope($this, '/rmc-pinned-gate', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'live'])['key'] ?? null)->toBe('live');
+});
+
+it('answers nothing under an intermediate opener its opener\'s own record hides', function (): void {
+    RmcProject::create(['name' => 'Apollo']);
+    RmcProject::create(['name' => 'Pinned', 'code' => 'closed']);
+
+    expect(rmcFind(rmcEnvelope($this, '/rmc-pinned-gate'), 'live'))->toBeNull()
+        ->and(rmcScope($this, '/rmc-pinned-gate', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'live']))->toBeNull();
+});
+
+// Member 3.
+it('has a table inside a row modal name the outer row, and a table outside one name none', function (): void {
+    RmcProject::create(['name' => 'Apollo']);
+
+    $inner = rmcFindType(rmcFind(rmcEnvelope($this, '/rmc-outer-row'), 'open') ?? [], 'table');
+
+    expect($inner['props']['record'] ?? null)->toBe('{key}')
+        ->and(rmcFindType(rmcFind(rmcEnvelope($this, '/rmc-opener-inner-table'), 'browse') ?? [], 'table')['props'] ?? [])->not->toHaveKey('record');
+});
+
+it('answers a fetcher of a table inside a row modal only for an outer row its row action is visible for', function (): void {
+    $apollo = RmcProject::create(['name' => 'Apollo']);
+    $secret = RmcProject::create(['name' => 'Secret', 'code' => 'secret']);
+    $task = RmcTask::create(['title' => 'Brief']);
+
+    $payload = fn (?string $outer): array => ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), ...($outer === null ? [] : [Page::REACTIVE_OUTER_RECORD_KEY => $outer])];
+
+    expect(rmcScope($this, '/rmc-outer-row', $payload((string) $apollo->getKey()))['children'][0]['props']['default'] ?? null)->toBe('Brief')
+        ->and(rmcScope($this, '/rmc-outer-row', $payload((string) $secret->getKey())))->toBeNull()
+        ->and(rmcScope($this, '/rmc-outer-row', $payload(null)))->toBeNull()
+        ->and(rmcScope($this, '/rmc-outer-row', $payload('999')))->toBeNull();
+});
+
+it('refuses a fetcher of a table inside a records() table\'s row modal, whose outer row it cannot name', function (): void {
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->get('/rmc-records-outer-row', ['X-Inertia' => 'true']))->toThrow(LogicException::class, '"retitle"');
 });

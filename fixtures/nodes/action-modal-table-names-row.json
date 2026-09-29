@@ -1,0 +1,59 @@
+{
+    "type": "action",
+    "key": "tasks",
+    "props": {
+        "label": "Tasks"
+    },
+    "slots": {
+        "modal-content": [
+            {
+                "type": "table",
+                "props": {
+                    "id": "tasks",
+                    "record": "{key}",
+                    "columns": [
+                        {
+                            "key": "name",
+                            "label": "Name"
+                        }
+                    ],
+                    "queryStringIdentifier": "tasks",
+                    "recordActions": [
+                        {
+                            "type": "action",
+                            "key": "rename",
+                            "props": {
+                                "label": "Rename",
+                                "action": "/tasks/{key}/rename",
+                                "reactive": "/projects/_oriel/reactive",
+                                "record": "{key}"
+                            }
+                        }
+                    ],
+                    "pagination": {
+                        "page": 1,
+                        "perPage": 10,
+                        "total": 0,
+                        "lastPage": 1,
+                        "pageOptions": [
+                            5,
+                            10,
+                            25,
+                            50
+                        ]
+                    },
+                    "emptyStateHeading": "No records",
+                    "translations": {
+                        "perPage": "Rows per page",
+                        "perPageAll": "All",
+                        "paginationPrevious": "Previous page",
+                        "paginationNext": "Next page",
+                        "paginationMore": "More pages",
+                        "paginationSummary": "Showing :first to :last of :total results",
+                        "actions": "Actions"
+                    }
+                }
+            }
+        ]
+    }
+}
