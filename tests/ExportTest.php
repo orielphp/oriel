@@ -553,7 +553,7 @@ it('prunes an export past the configured retention with its files, and keeps eve
     expect(Export::query()->count())->toBe(2)
         ->and($old->getFileDisk()->exists($old->getFileDirectory()))->toBeTrue();
 
-    config()->set('oriel.exports.retention_days', 30);
+    config()->set('oriel.exports.retention_days', '30');
     $this->artisan('model:prune', ['--model' => [Export::class]])->assertSuccessful();
 
     expect(Export::query()->pluck('id')->all())->toBe([$recent->id])

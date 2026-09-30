@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Support\LikeTerm;
 use Oriel\Oriel\Search\GlobalSearchResult;
 use Oriel\Oriel\Search\GlobalSearchResultAction;
@@ -231,8 +232,10 @@ trait HasGlobalSearch
      */
     protected static function splitGlobalSearchTerms(string $search): array
     {
-        $words = preg_split('/\s+/', $search) ?: [];
+        $words = array_values(array_filter(preg_split('/\s+/', $search) ?: [], static fn (string $word): bool => $word !== ''));
 
-        return array_values(array_filter($words, static fn (string $word): bool => $word !== ''));
+        abort_if(count($words) > Table::MAX_SEARCH_WORDS, 413);
+
+        return $words;
     }
 }

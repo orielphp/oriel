@@ -130,7 +130,7 @@ class Export extends Model
      */
     public function prunable(): Builder
     {
-        $days = config('oriel.exports.retention_days');
+        $days = filter_var(config('oriel.exports.retention_days'), FILTER_VALIDATE_INT);
 
         return is_int($days) && $days > 0
             ? static::query()->where('created_at', '<=', now()->subDays($days))

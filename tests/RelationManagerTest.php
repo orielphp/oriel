@@ -661,6 +661,16 @@ it('holds a bulk claim to the rows the manager table reaches, in either mode', f
     'a select all claim over the same table' => ['bulk-destroy', ['mode' => 'all']],
 ]);
 
+it('refuses an oversized bulk claim with a 413 before it validates the claim entry by entry', function (): void {
+    Route::get('/rm-projects/{record}/edit', fn (): string => '')->name('rm-projects.edit');
+    ReadScopedTasksRelationManager::routes(RmProjectResource::class);
+    $project = RmProject::create(['name' => 'Apollo']);
+
+    // Arrays fail the per entry `string` rule with a 422, so a 413 proves the count was read first.
+    $this->postJson("/rm-projects/{$project->id}/tasks/bulk-destroy", ['mode' => 'explicit', 'records' => array_fill(0, Table::MAX_CLAIMED_KEYS + 1, [])])->assertStatus(413);
+    $this->postJson("/rm-projects/{$project->id}/tasks/bulk-destroy", ['mode' => 'explicit', 'records' => [[]]])->assertUnprocessable();
+});
+
 it('answers a live field\'s Precognition validation on a relation manager write without writing', function (bool $middleware): void {
     Route::get('/rm-projects/{record}/edit', fn (): string => '')->name('rm-projects.edit');
     $middleware
