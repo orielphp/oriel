@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Bus\PendingBatch;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -465,6 +466,20 @@ it('exports a selection by the table\'s own row key, which a relation manager\'s
     $this->actingAs($this->reader)->post('/xpt/keyed/export-selected', ['records' => ['grace@example.com'], 'columnMap' => xptColumnMap()])->assertRedirect();
 
     expect(xptCsv(Export::query()->sole()))->toBe("\u{FEFF}Name,\"Email address\",Team\nGrace,grace@example.com,Blue\n");
+});
+
+it('exports inside the table\'s query scope, for the reader\'s view and for a selection', function (): void {
+    Route::post('/xpt/scoped/{action}', fn (Request $request, string $action) => xptTable()->modifyQueryUsing(fn (Builder $query) => $query->where('name', '!=', 'Grace'))->export($action, $request));
+    $keys = array_map(strval(...), XptMember::query()->pluck('id')->all());
+    $onlyName = xptColumnMap(['email' => ['isEnabled' => false], 'team' => ['name' => ['isEnabled' => false]]]);
+
+    $this->actingAs($this->reader)->post('/xpt/scoped/export?sort=name', ['columnMap' => $onlyName])->assertRedirect();
+    $this->actingAs($this->reader)->post('/xpt/scoped/export-selected?sort=name', ['records' => $keys, 'columnMap' => $onlyName])->assertRedirect();
+
+    $csvs = Export::query()->orderBy('id')->get()->map(fn (Export $export): string => xptCsv($export))->all();
+
+    // Grace sits outside the scope: the reader's view and a selection that names her both leave her out.
+    expect($csvs)->toBe(["\u{FEFF}Name\nAda\nAlan\n", "\u{FEFF}Name\nAda\nAlan\n"]);
 });
 
 it('exports in the reader\'s sort alone, never led by the table\'s grouping, as v5 does', function (): void {
