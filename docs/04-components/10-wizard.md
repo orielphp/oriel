@@ -239,6 +239,36 @@ Wizard::make([
 
 `cancelLabel()` names the first step's dismiss control. That control is drawn in a modal whether or not you name it, which is Filament's behaviour, and this setter only changes its word. Outside a modal nothing is drawn, because a page form's way out is the page you routed away to rather than a button a wizard can invent.
 
+## Deferring a step
+
+`deferLoading()` on a `Step` withholds that step's fields until the reader arrives at it. The step itself, its label, its description and its icon, stays in the progress list from the first response, and the panel draws the same loading placeholder a deferred section does until the fields follow.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Wizard;
+use Oriel\Oriel\Schema\Components\Wizard\Step;
+
+Wizard::make([
+    Step::make('Account')->schema([TextInput::make('email')->required()]),
+    Step::make('Billing')
+        ->deferLoading()
+        ->schema([TextInput::make('card')->required(), TextInput::make('vat')]),
+    Step::make('Confirm')->schema([TextInput::make('note')]),
+])
+```
+
+A step needs no `key()` to defer, because its key is already derived from its label. Three things are worth knowing.
+
+**Next waits.** Next validates only the fields the reader holds, so a step whose fields have not arrived would pass it empty. While the step you are on is still withheld, Next is disabled, and it enables and validates that step's fields the moment they arrive. A step further ahead never holds Next, since nothing is validated for it yet. A wizard with no gate (`skippable()`, or one outside a form) holds nothing.
+
+**The submit still covers every step.** The server composes its rules from the whole schema, withheld steps included, so a submit that never saw a step fails that step's `required` rule like any other. A form waits for every withheld step before it sends the submit, and asks for them at once, so the fields are part of what is sent (see [Deferring inside a form](../21-deferred-regions.md#deferring-without-a-region)).
+
+**An error on a step that arrives failing reveals it.** When a step comes back after a failed submit, or arrives already carrying an error, the wizard marks it and moves to it, as it does for a step you had left behind.
+
+A container that defers inside a step is still refused, and so is a step that defers inside a repeater item or a builder block.
+
+Design rationale: [ADR-0120 The small tails](../adr/0120-the-small-tails.md).
+
 ## Accessibility
 
 The progress list is an ordered list of buttons, and the current step carries `aria-current="step"`. It is deliberately not a tab list: tab lists are freely navigable, and a gated wizard's forward markers are disabled, so arrow-key roving focus would advertise navigation the widget refuses. Each step's panel is a group named by its own step button. Every step's position is announced ("Step 2 of 3"), because the number in the marker is decorative.
