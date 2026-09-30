@@ -392,6 +392,8 @@ Pass a list to bind more than one. A shortcut without a modifier is ignored whil
 
 One shortcut, one chord. A sequence such as `g i` is refused when the schema is built rather than accepted and never fired.
 
+While a modal is open, only the actions inside it answer their shortcuts, as Filament's do: a shortcut on the page beneath does nothing, so pressing a modal's own opener again does not stack a second copy. A modal the page stays live under, `modalClickThrough()`, leaves the page's shortcuts working, and a dropdown or popover is not a modal. A shortcut the modal holds back is not suppressed, so the browser's default for it still runs.
+
 An item of an action group takes a shortcut too, and answers it whether its menu is open or not, as Filament binds a grouped action: the shortcut does what selecting the item does, opening its confirmation or its modal where it has one. A disabled item answers nothing, and neither does any item while the group's own request is on its way.
 
 ## Copying a record

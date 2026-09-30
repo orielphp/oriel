@@ -68,7 +68,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 TextInput::make('display_name')->savesOnChange(onBlur: true);
 ```
 
-**A section with its own save button.** An action carrying `savesForm()` commits the form it sits inside. It has no url of its own: the endpoint belongs to the form, so two buttons saving the same form cannot disagree about where it writes. One with no form around it at all, or drawn in a modal, which renders outside the form around its opener, is refused as the page is built, since it would save nothing.
+**A section with its own save button.** An action carrying `savesForm()` commits the form it sits inside. It has no url of its own: the endpoint belongs to the form, so two buttons saving the same form cannot disagree about where it writes. One with no form around it at all, or drawn in a modal, which renders outside the form around its opener, is refused as the page is built, since it would save nothing. It counts wherever the form draws it: beside its fields, on a table inside the form (a header, toolbar or row action, or a column's own action), on an entry's own action, or in a repeatable entry's items. The same places are searched for one with no form around it.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
