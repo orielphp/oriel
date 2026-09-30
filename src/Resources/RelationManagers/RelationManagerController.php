@@ -429,15 +429,16 @@ final class RelationManagerController
     }
 
     /**
-     * The selection envelope, resolved against the manager's own table and shared by the bulk
-     * routes so they cannot drift: `mode=all` resolves fresh from the server's filtered query and
-     * then subtracts the client's exclude list, which can only shrink the set.
+     * The selection envelope, resolved by the manager's own table so the bulk routes answer as a
+     * core table's do: a claimed key survives only when the table's scoped query reaches it and
+     * its selectability allows it, and `mode=all` starts from the server's filtered query and
+     * subtracts the client's exclude list, which can only shrink the set.
      *
      * @return list<string>
      */
     private function selectedKeys(Request $request, Table $table): array
     {
-        $validated = $request->validate([
+        $request->validate([
             'mode' => ['required', 'in:explicit,all'],
             'records' => ['array', 'required_if:mode,explicit', 'prohibited_if:mode,all'],
             'records.*' => ['string'],
@@ -445,17 +446,7 @@ final class RelationManagerController
             'deselected.*' => ['string'],
         ]);
 
-        if ($validated['mode'] === 'all') {
-            return array_values(array_diff(
-                $table->matchingKeys($request),
-                array_map(strval(...), $validated['deselected'] ?? []),
-            ));
-        }
-
-        /** @var list<string> $keys */
-        $keys = array_values($validated['records'] ?? []);
-
-        return $keys;
+        return $table->selectedKeys($request);
     }
 
     /**

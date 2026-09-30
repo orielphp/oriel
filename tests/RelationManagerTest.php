@@ -350,6 +350,25 @@ class UnguardedTagsRelationManager extends RelationManager
     }
 }
 
+/** A table that scopes its rows, so a bulk claim can name a row the reader was never shown. */
+class ReadScopedTasksRelationManager extends RelationManager
+{
+    protected static string $relationship = 'tasks';
+
+    protected static ?string $storeRequest = RmTaskRequest::class;
+
+    protected static ?string $updateRequest = RmTaskRequest::class;
+
+    protected static ?string $recordTitleAttribute = 'title';
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->columns([TextColumn::make('title')])
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('title', '!=', 'Locked'));
+    }
+}
+
 class LeadRelationManager extends RelationManager
 {
     protected static string $relationship = 'lead';
@@ -621,6 +640,23 @@ it('registers the attach family, and only it, for a pivot relationship', functio
     // rather than merely absent from both.
     expect(array_keys($names))->not->toContain('rm-projects.tags.associate');
 });
+
+it('holds a bulk claim to the rows the manager table reaches, in either mode', function (string $route, array $envelope): void {
+    Route::get('/rm-projects/{record}/edit', fn (): string => '')->name('rm-projects.edit');
+    ReadScopedTasksRelationManager::routes(RmProjectResource::class);
+
+    $project = RmProject::create(['name' => 'Apollo']);
+    $locked = $project->tasks()->create(['title' => 'Locked']);
+    $open = $project->tasks()->create(['title' => 'Open']);
+    $envelope = $envelope + ['records' => [(string) $locked->getKey(), (string) $open->getKey()]];
+
+    $this->post("/rm-projects/{$project->id}/tasks/{$route}", $envelope)->assertRedirect();
+
+    expect(RmTask::find($open->getKey()))->toBeNull()
+        ->and(RmTask::find($locked->getKey()))->not->toBeNull();
+})->with([
+    'an explicit claim naming a scoped out row' => ['bulk-destroy', ['mode' => 'explicit']],
+]);
 
 it('answers a live field\'s Precognition validation on a relation manager write without writing', function (bool $middleware): void {
     Route::get('/rm-projects/{record}/edit', fn (): string => '')->name('rm-projects.edit');
