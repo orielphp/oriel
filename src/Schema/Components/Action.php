@@ -243,6 +243,12 @@ class Action extends Component
         return $this;
     }
 
+    /** Whether every group around this action, at any depth, is visible for the record. @internal */
+    public function groupsAllow(mixed $record): bool
+    {
+        return $this->group?->isVisibleForRecordWithParents($record) ?? true;
+    }
+
     /** @internal */
     public function hiddenWithItsGroup(): bool
     {

@@ -13,6 +13,7 @@ use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -93,6 +94,9 @@ class OvUserResource extends Resource
             ovSelect('disabled_on_edit')->disabledOn('edit'),
             ovSelect('state_reading')->visible(fn (Get $get): bool => false),
             ovSelect('state_disabled')->disabled(fn (Get $get): bool => true),
+            ovSelect('create_hidden')->hidden(fn (?OvUser $record): bool => true),
+            ovSelect('edit_only')->hidden(fn (?OvUser $record): bool => $record === null),
+            ovSelect('model_ok')->hidden(fn (?string $model): bool => $model !== OvUser::class),
             Section::make('Hidden')->hidden()->schema([
                 ovSelect('in_hidden_section'),
             ]),
@@ -127,6 +131,12 @@ class OvUserResource extends Resource
                     ovSelect('act_by_row')->hidden(fn (OvUser $record): bool => $record->getAttribute('name') === 'Ada'),
                     Section::make('Hidden')->hidden()->schema([ovSelect('act_deep_hidden')]),
                 ]),
+                Action::make('Hfr')->key('hfr')->action('/ov-users/{key}/hfr')->hiddenForRecord(fn (OvUser $record): bool => true)->schema([ovSelect('hfr_sel')]),
+                Action::make('Rha')->key('rha')->action('/ov-users/{key}/rha')->hidden(fn (OvUser $record): bool => true)->schema([ovSelect('rha_sel')]),
+                Action::make('Dis')->key('dis')->action('/ov-users/{key}/dis')->disabled()->schema([ovSelect('dis_sel')]),
+                ActionGroup::make([
+                    Action::make('In group')->key('ingroup')->action('/ov-users/{key}/ing')->schema([ovSelect('ing_sel')]),
+                ])->key('grp')->hidden(fn (OvUser $record): bool => true),
             ])
             ->toolbarActions([
                 BulkAction::make('Move')->key('move')->action('/ov-users/move')->schema([
@@ -191,6 +201,10 @@ class OvMembersRelationManager extends RelationManager
                 ovSelect('act_open'),
                 ovSelect('act_hidden')->visible(false),
             ]),
+            Action::make('Dis')->key('dis')->action('/ov/dis/{key}')->disabled()->schema([ovSelect('dis_sel')]),
+            ActionGroup::make([
+                Action::make('In group')->key('ingroup')->action('/ov/ing/{key}')->schema([ovSelect('ing_sel')]),
+            ])->key('grp')->hidden(fn (OvUser $record): bool => true),
         ]);
     }
 
@@ -202,6 +216,8 @@ class OvMembersRelationManager extends RelationManager
             ovSelect('disabled')->disabled(),
             Section::make('Hidden')->hidden()->schema([Grid::make(2)->schema([ovSelect('deep_hidden')])]),
             ovSelect('visible_on_create')->visibleOn('create'),
+            ovSelect('model_ok')->hidden(fn (?string $model): bool => $model !== OvUser::class),
+            ovSelect('edit_only')->hidden(fn (?OvUser $record): bool => $record === null),
         ]);
     }
 }
@@ -250,6 +266,8 @@ it('answers for a select the page draws', function (string $field, string $path)
     'a select in a slot action modal' => ['slot_open', ''],
     'a state reading visibility closure, which is the reader\'s own UI logic' => ['state_reading', ''],
     'a state reading disabled closure' => ['state_disabled', ''],
+    'a closure reading the model' => ['model_ok', ''],
+    'edit only, on edit' => ['edit_only', '/1'],
 ]);
 
 it('answers nothing for a select the page hides or disables', function (string $field, string $path): void {
@@ -264,6 +282,8 @@ it('answers nothing for a select the page hides or disables', function (string $
     'disabled()' => ['disabled', ''],
     'disabledOn edit, on edit' => ['disabled_on_edit', '/1'],
     'a select in a hidden section' => ['in_hidden_section', ''],
+    'a closure hiding on create, on create' => ['create_hidden', ''],
+    'edit only, on create' => ['edit_only', ''],
     'a select in a hidden slot action modal' => ['slot_hidden', ''],
     'a hidden select in a slot action modal' => ['slot_inner_hidden', ''],
     'a select three levels under a hidden grid' => ['three_deep_hidden', ''],
@@ -280,6 +300,13 @@ it('answers for a select inside a row or bulk action modal, and nothing for a hi
     'a disabled row action select' => ['act_disabled?search=secret&action=assign&row=1', 404],
     'a select under a hidden section in the row modal' => ['act_deep_hidden?search=secret&action=assign&row=1', 404],
     'a hidden bulk action select' => ['bulk_hidden?search=secret', 404],
+    'hiddenForRecord action, no row' => ['hfr_sel?search=secret', 404],
+    'hiddenForRecord action, named row' => ['hfr_sel?search=secret&action=hfr&row=1', 404],
+    'record hidden action, no row' => ['rha_sel?search=secret', 404],
+    'group hidden per row, no row' => ['ing_sel?search=secret', 404],
+    'group hidden per row, named row' => ['ing_sel?search=secret&action=ingroup&row=1', 404],
+    'disabled action, no row' => ['dis_sel?search=secret', 404],
+    'disabled action, named row' => ['dis_sel?search=secret&action=dis&row=1', 404],
     'a select the row modal hides for that row' => ['act_by_row?search=secret&action=assign&row=1', 404],
     'the same select on a row that keeps it' => ['act_by_row?search=secret&action=assign&row=2', 200],
 ]);
@@ -297,4 +324,9 @@ it('holds the relation manager\'s options route to the same rule', function (str
     'a form select under a hidden section and grid' => ['deep_hidden?search=secret', 404],
     'visibleOn create, on edit' => ['visible_on_create?search=secret&row=1', 404],
     'a hidden row action select' => ['act_hidden?search=secret&action=assign&row=1', 404],
+    'a closure reading the model' => ['model_ok?search=secret', 200],
+    'edit only, on create' => ['edit_only?search=secret', 404],
+    'edit only, on edit' => ['edit_only?search=secret&row=1', 200],
+    'a disabled row action, named row' => ['dis_sel?search=secret&action=dis&row=1', 404],
+    'a group hidden per row, named row' => ['ing_sel?search=secret&action=ingroup&row=1', 404],
 ]);

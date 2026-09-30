@@ -244,6 +244,18 @@ it('binds the whole family for each manager by default', function (string $manag
     'pivot' => [OrTagsRelationManager::class, ['destroy', 'bulkDestroy', 'attach', 'detach', 'bulkDetach', 'attachable']],
 ]);
 
+it('refuses an entry that is not a string, even one that prints as an optional route', function (): void {
+    $stringable = new class implements Stringable
+    {
+        public function __toString(): string
+        {
+            return 'destroy';
+        }
+    };
+
+    expect(fn () => OrProjectResource::routes(except: [$stringable]))->toThrow(InvalidArgumentException::class, 'cannot leave out');
+});
+
 it('takes a name of the other family as a no-op and refuses an unknown one', function (): void {
     OrMembersRelationManager::routes(OrProjectResource::class, except: ['attach']);
 

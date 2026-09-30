@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Concerns;
 
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
@@ -58,7 +59,7 @@ trait FindsSelectFields
         $selects = [];
 
         foreach ($components as $component) {
-            if ($component->isHiddenWithoutState() || ($component instanceof Field && $component->isDisabledWithoutState())) {
+            if ($component->isHiddenWithoutState() || ($component instanceof Field && $component->isDisabledWithoutState()) || ($component instanceof Action && $component->isDisabled())) {
                 continue;
             }
 

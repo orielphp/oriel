@@ -18,6 +18,7 @@ use Oriel\Oriel\Imports\Exceptions\RowImportFailedException;
 use Oriel\Oriel\Imports\Models\Import;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Support\GroupedScope;
 use Oriel\Oriel\Testing\TestableImport;
 
 /**
@@ -179,7 +180,11 @@ abstract class Importer
             throw new RowImportFailedException(sprintf('The row has no %s to find its record by.', $header));
         }
 
-        return static::modifyQuery($model::query())->whereKey($this->data[$header])->first();
+        $query = $model::query();
+
+        GroupedScope::run($query, static fn (Builder $scope): Builder => static::modifyQuery($scope));
+
+        return $query->whereKey($this->data[$header])->first();
     }
 
     /**

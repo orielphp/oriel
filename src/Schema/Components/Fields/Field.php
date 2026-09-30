@@ -13,6 +13,7 @@ use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\NumberCast;
+use TypeError;
 
 /**
  * Props every field carries. The name ties the form value, the FormRequest rule key and the
@@ -107,7 +108,15 @@ abstract class Field extends Component
     {
         $disabled = $this->propValue('disabled');
 
-        return ! ($disabled instanceof Closure && self::readsState($disabled)) && $this->isDisabled();
+        if ($disabled instanceof Closure && self::readsState($disabled)) {
+            return false;
+        }
+
+        try {
+            return $this->isDisabled();
+        } catch (TypeError) {
+            return true;
+        }
     }
 
     /**

@@ -14,12 +14,12 @@ use InvalidArgumentException;
 final class OmittedRoutes
 {
     /**
-     * @param  list<string>  $except
+     * @param  array<mixed>  $except
      * @param  list<string>  $known
      */
     public static function assertKnown(string $owner, array $except, array $known): void
     {
-        $unknown = array_diff($except, $known);
+        $unknown = array_filter($except, static fn (mixed $name): bool => ! is_string($name) || ! in_array($name, $known, true));
 
         if ($unknown === []) {
             return;
@@ -28,7 +28,7 @@ final class OmittedRoutes
         throw new InvalidArgumentException(sprintf(
             '%s::routes() cannot leave out "%s"; the routes it can leave unbound are "%s".',
             $owner,
-            implode('", "', $unknown),
+            implode('", "', array_map(static fn (mixed $name): string => is_scalar($name) ? (string) $name : get_debug_type($name), $unknown)),
             implode('", "', $known),
         ));
     }
