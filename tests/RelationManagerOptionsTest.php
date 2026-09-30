@@ -169,7 +169,7 @@ class RmoTasksRelationManager extends RelationManager
     /** The editable variant, its create and edit modals declared outside table() as an app does. */
     public static function editableTable(RmoProject $parent): Table
     {
-        return static::getTable($parent)->toolbarActions([
+        return static::getTable($parent)->recordActions([])->toolbarActions([
             Action::make('New task')->action(static::getUrl(RmoProjectResource::class, 'store', $parent))->schema(static::fields()),
         ]);
     }
@@ -259,6 +259,12 @@ it('points a manager form\'s async selects at the manager\'s own options route o
         'owner' => '/rmo-projects/1/tasks/options/owner',
         'assignee_id' => '/rmo-projects/1/tasks/options/assignee_id',
     ]);
+});
+
+it('refuses to draw a manager row action that hides per row and reads its record when no Page serves the table', function (): void {
+    $table = RmoTasksRelationManager::getTable(RmoProject::findOrFail(1));
+
+    expect(fn () => $table->toNode())->toThrow(LogicException::class, 'fetched from the Page that serves its table');
 });
 
 it('answers the create form\'s search with no record, and the edit form\'s with its child resolved through the parent', function (): void {

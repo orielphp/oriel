@@ -38,11 +38,14 @@ class MurPage extends Page
 {
     protected function content(): array
     {
+        $rename = Action::make('Rename')->key('rename')->action('/mur/rename/{key}');
+
+        if (request()->query('plain') !== '1') {
+            $rename->hiddenForRecord(fn (MurProject $record): bool => $record->getAttribute('code') === 'secret');
+        }
+
         return [Table::make('projects')->query(MurProject::query())->columns([TextColumn::make('name')])->recordActions([
-            Action::make('Rename')
-                ->key('rename')
-                ->action('/mur/rename/{key}')
-                ->hiddenForRecord(fn (MurProject $record): bool => $record->getAttribute('code') === 'secret')
+            $rename
                 ->schema([TextInput::make('name')])
                 ->extraModalFooterActions([
                     Action::make('Audit')->key('audit')->action('/mur/audit')->mountUsing(function (?Model $record, ?MountedAction $parentAction): void {
@@ -113,7 +116,7 @@ afterEach(function (): void {
 it('draws the row modal whole when only a nested mountUsing() reads the record, and has the nested action fetch its row', function (): void {
     MurProject::create(['name' => 'Apollo']);
 
-    $envelope = $this->get('/mur', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
+    $envelope = $this->get('/mur?plain=1', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
     $rename = murFind($envelope, 'rename');
 
     expect($rename['props'])->not->toHaveKey('record')

@@ -48,11 +48,14 @@ class RmcPage extends Page
 {
     protected function content(): array
     {
+        $rename = Action::make('Rename')->key('rename')->action('/rmc/rename/{key}');
+
+        if (request()->query('plain') !== '1') {
+            $rename->hiddenForRecord(fn (RmcProject $record): bool => $record->getAttribute('code') === 'secret');
+        }
+
         return [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
-            Action::make('Rename')
-                ->key('rename')
-                ->action('/rmc/rename/{key}')
-                ->hiddenForRecord(fn (RmcProject $record): bool => $record->getAttribute('code') === 'secret')
+            $rename
                 ->schema([TextInput::make('name')])
                 ->modalContent([
                     Action::make('Inspect')->key('inspect')->action('/rmc/inspect')->mountUsing(rmcMounts('inspect'))->schema([TextInput::make('note')]),
@@ -972,7 +975,7 @@ afterEach(function (): void {
 it('has every action in a row modal\'s content name its row, directly, in a layout and in a group', function (): void {
     RmcProject::create(['name' => 'Apollo']);
 
-    $rename = rmcFind(rmcEnvelope($this, '/rmc'), 'rename');
+    $rename = rmcFind(rmcEnvelope($this, '/rmc?plain=1'), 'rename');
 
     // The row modal itself draws nothing from the record, so it is drawn whole.
     expect($rename['props'])->not->toHaveKey('record');
@@ -1096,7 +1099,7 @@ it('names its row from a formless content modal in a row modal, and says it has 
 
     // The positive controls: a withheld form names its row too and carries no such bit, and neither
     // does a confirmation naming its row, which says what it is by `confirm`.
-    $archive = rmcFind(rmcEnvelope($this, '/rmc'), 'archive');
+    $archive = rmcFind(rmcEnvelope($this, '/rmc?plain=1'), 'archive');
 
     expect(rmcFind(rmcEnvelope($this, '/rmc-content-mount'), 'peek')['props'] ?? [])->toMatchArray(['record' => '{key}', 'formless' => true])
         ->and($rename['props'])->not->toHaveKey('formless')
