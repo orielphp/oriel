@@ -462,6 +462,8 @@ final class RelationManagerController
 
         $values = is_array($raw) ? $raw : [$raw];
 
+        abort_if(count($values) > Table::MAX_CLAIMED_KEYS, 413);
+
         return array_values(array_map(
             static fn (mixed $key): int|string => is_int($key) ? $key : (string) $key,
             array_filter($values, static fn (mixed $key): bool => is_int($key) || is_string($key)),

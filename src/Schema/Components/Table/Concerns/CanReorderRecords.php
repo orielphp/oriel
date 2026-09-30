@@ -201,6 +201,8 @@ trait CanReorderRecords
             ]);
         }
 
+        abort_if(count($claimed) > self::MAX_CLAIMED_KEYS, 413);
+
         $keys = [];
 
         foreach ($claimed as $key) {

@@ -134,6 +134,12 @@ final class Table extends Component implements DefersLoading
     /** See resolvePage(). */
     private const int MAX_PAGE = 1_000_000_000;
 
+    /** The most keys a request may claim in one list (a selection, an exclude list, a reorder). */
+    public const int MAX_CLAIMED_KEYS = 10_000;
+
+    /** The most words a search term may split into, each one more clauses in the query. */
+    public const int MAX_SEARCH_WORDS = 50;
+
     /** @var WeakMap<Request, ResolvedDataSource>|null */
     private ?WeakMap $resolvedDataSources = null;
 
