@@ -722,6 +722,17 @@ it('refuses more rows than maxRows allows, as v5 does', function (): void {
         ->and(Notification::flashed()[0]['title'])->toBe('Uploaded CSV file is too large');
 });
 
+it('deletes the parked upload of an import that maxRows refused, since no retry can use it', function (): void {
+    $this->actingAs($this->uploader);
+    $token = impUpload($this, "Name,Email address\nAda,ada@example.com\nAlan,alan@example.com\n", 'capped');
+
+    expect(Storage::disk('local')->allFiles())->toHaveCount(1);
+
+    $this->post('/imp/import/capped', ['file' => $token])->assertRedirect();
+
+    expect(Storage::disk('local')->allFiles())->toBe([]);
+});
+
 it('reads a file in another encoding, delimited by semicolons, as v5 does', function (): void {
     $this->actingAs($this->uploader);
     $token = impUpload($this, mb_convert_encoding("Name;Email address\nCafé;cafe@example.com\n", 'Windows-1252', 'UTF-8'));

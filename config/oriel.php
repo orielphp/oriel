@@ -52,6 +52,8 @@ return [
      */
     'exports' => [
         'disk' => null,
+        // Days an export and its files are kept before `model:prune --model=` deletes them. Null keeps every export, as Filament does.
+        'retention_days' => null,
     ],
 
     /*

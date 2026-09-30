@@ -6,7 +6,9 @@ namespace Oriel\Oriel\Exports\Models;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Facades\Storage;
@@ -29,6 +31,8 @@ use Oriel\Oriel\Exports\Exporter;
  */
 class Export extends Model
 {
+    use Prunable;
+
     protected $guarded = [];
 
     /** @var array<string, string> */
@@ -116,6 +120,26 @@ class Export extends Model
     public function getFileDirectory(): string
     {
         return 'oriel_exports'.DIRECTORY_SEPARATOR.$this->id;
+    }
+
+    /**
+     * Nothing is pruned until `oriel.exports.retention_days` names an age, as v5 keeps every
+     * export; `model:prune --model=` then deletes the older ones.
+     *
+     * @return Builder<static>
+     */
+    public function prunable(): Builder
+    {
+        $days = config('oriel.exports.retention_days');
+
+        return is_int($days) && $days > 0
+            ? static::query()->where('created_at', '<=', now()->subDays($days))
+            : static::query()->whereRaw('1 = 0');
+    }
+
+    protected function pruning(): void
+    {
+        $this->deleteFileDirectory();
     }
 
     public function deleteFileDirectory(): void
