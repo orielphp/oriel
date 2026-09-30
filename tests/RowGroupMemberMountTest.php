@@ -39,16 +39,16 @@ class RgmPage extends Page
                 ActionGroup::make([
                     Action::make('Tag')->key('tag')->action('/rgm/tag/{key}')->hidden($secret)->schema([TextInput::make('label')]),
                 ])->label('More')->key('more'),
-                Action::make('Open')->key('open')->action('/rgm/open/{key}')->schema([TextInput::make('note')]),
+                Action::make('Open')->key('open')->action('/rgm/open/{key}')->schema([TextInput::make('note')->default(fn (?RgmProject $record): ?string => $record?->getAttribute('name'))]),
             ])->key('menu'),
         ])];
     }
 }
 
 /** @return array<string, mixed>|null */
-function rgmScope(mixed $test, string $action, Model $record): ?array
+function rgmScope(mixed $test, string $action, ?Model $record): ?array
 {
-    return $test->post('/rgm/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => ['state' => [], 'updated' => null, 'action' => $action, Page::REACTIVE_RECORD_KEY => (string) $record->getKey()]], [
+    return $test->post('/rgm/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => ['state' => [], 'updated' => null, 'action' => $action, ...($record === null ? [] : [Page::REACTIVE_RECORD_KEY => (string) $record->getKey()])]], [
         'X-Inertia' => 'true',
         'X-Inertia-Version' => '1',
         'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP,
@@ -95,7 +95,7 @@ it('names the members a row hides in its reserved key, and only on that row', fu
     $rows = rgmTable($this->get('/rgm', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'))['props']['rows'];
 
     expect($rows[0])->not->toHaveKey('_hiddenActions')
-        ->and($rows[1]['_hiddenActions'])->toBe(['rename', 'tag', 'more']);
+        ->and($rows[1]['_hiddenActions'])->toBe(['rename', 'more']);
 });
 
 it('refuses to mount a member the row hides, through a group and a nested group, and mounts it for a row that does not', function (string $member): void {
@@ -107,7 +107,9 @@ it('refuses to mount a member the row hides, through a group and a nested group,
 })->with(['a member of the group' => 'rename', 'a member of a nested group' => 'tag']);
 
 it('still mounts a member of the same group that the row keeps', function (): void {
+    $open = RgmProject::create(['name' => 'Apollo']);
     $secret = RgmProject::create(['name' => 'Secret', 'code' => 'secret']);
 
-    expect(rgmScope($this, 'open', $secret))->not->toBeNull();
+    expect(rgmScope($this, 'open', $open))->not->toBeNull()
+        ->and(rgmScope($this, 'open', $secret))->not->toBeNull();
 });
