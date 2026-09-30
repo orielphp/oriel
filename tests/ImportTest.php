@@ -22,7 +22,6 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rules\Enum;
-use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Imports\Exceptions\RowImportFailedException;
 use Oriel\Oriel\Imports\ImportColumn;
 use Oriel\Oriel\Imports\Importer;
@@ -732,30 +731,6 @@ it('deletes the parked upload of an import that maxRows refused, since no retry 
     $this->post('/imp/import/capped', ['file' => $token])->assertRedirect();
 
     expect(Storage::disk('local')->allFiles())->toBe([]);
-});
-
-it('refuses an upload token minted by a sibling action on the same importer, and takes it on the action that minted it', function (): void {
-    $this->actingAs($this->uploader);
-    $token = impUpload($this, "Name,Email address\nAda,ada@example.com\n", 'capped');
-
-    $this->post('/imp/import/import', ['file' => $token])->assertSessionHasErrors('file');
-
-    expect(Import::query()->count())->toBe(0);
-
-    $this->post('/imp/import/capped', ['file' => $token])->assertRedirect();
-
-    expect(Import::query()->count())->toBe(1);
-});
-
-it('refuses a token minted by an action of another table that shares its importer and key', function (): void {
-    $this->actingAs($this->uploader);
-    $lax = ImportAction::make()->importer(ImpMemberImporter::class)->action('/imp/lax');
-    $strict = ImportAction::make()->importer(ImpMemberImporter::class)->action('/imp/strict');
-    $file = UploadedFile::fake()->createWithContent('members.csv', "Name,Email address\nAda,ada@example.com\n");
-    $token = $lax->receiveUpload(Request::create('/imp/lax/upload', 'POST', files: ['file' => $file]))->getData(true)['value'];
-
-    expect(fn () => $strict->startImport(Request::create('/imp/strict', 'POST', ['file' => $token])))->toThrow(ValidationException::class)
-        ->and(Import::query()->count())->toBe(0);
 });
 
 it('reads a file in another encoding, delimited by semicolons, as v5 does', function (): void {

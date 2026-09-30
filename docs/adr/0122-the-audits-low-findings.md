@@ -40,7 +40,7 @@ The 2026-09-30 audit refresh filed twelve low findings (L7 to L18). This session
 
 **D9. L15, merge tags (fixed, measured).** A 1 MB value in 420 tags took about 398 MB for one cell. Tags past a value that fills the 20,000 byte cut are dropped.
 
-**D10. L16, import token (fixed).** The binding names the importer, the action's key and the action's url.
+**D10. L16, import token (re-sized to M, filed).** Binding the token to the action's key, then to its url, passed every in process test and broke the playground's browser import tests, because the mapper reads the file on the page's reactive path where the action is another instance. Both were reverted. A stable action identity on both paths, or re-running the upload rules at submit, is the fix.
 
 **D11. L17, raw parent data (documentation).** The code matches ADR-0113; the documentation now states that hidden, disabled and non dehydrated fields and a repeater's whole subtree pass, and points at `getValidatedData()`.
 
@@ -53,8 +53,8 @@ The 2026-09-30 audit refresh filed twelve low findings (L7 to L18). This session
 ## Consequences
 
 - No wire change: no protocol, schema or fixture moved, and no renderer or playground code changed.
-- Breaking, loud, at build: `visibleForRecord()`/`hiddenForRecord()` on a nested action; a table query with a `limit()` behind a resource; an export hook returning another builder; a wrong typed attachment constraint closure at upload. Tokens in flight at deploy stop verifying (import).
-- Coverage: core 4958 to 5018 tests (60 added).
+- Breaking, loud, at build: `visibleForRecord()`/`hiddenForRecord()` on a nested action; a table query with a `limit()` behind a resource; an export hook returning another builder; a wrong typed attachment constraint closure at upload.
+- Coverage: core 4958 to 5016 tests (58 added).
 
 ## Review
 
