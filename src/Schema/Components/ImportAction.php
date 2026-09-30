@@ -620,12 +620,10 @@ class ImportAction extends Action
         return $opened;
     }
 
-    /** What an import token is bound to: this action of this importer, so no other upload field's token passes, nor a sibling action's. */
+    /** What an import token is bound to: this importer, so no other upload field's token passes. */
     private function uploadBinding(): string
     {
-        $url = $this->propValue('action');
-
-        return 'oriel-import:'.$this->getImporter().':'.$this->keyValue().':'.(is_string($url) ? $url : '');
+        return 'oriel-import:'.$this->getImporter();
     }
 
     /** Before serializing: a modal no page wired is drawn without the mapper, and guesses instead. */
