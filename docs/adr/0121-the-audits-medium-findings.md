@@ -1,0 +1,45 @@
+# ADR-0121: The audit's medium findings
+
+Status: accepted
+
+Date: 2026-09-30
+
+## Terms used in this record
+
+- **The options route**: the read only GET that answers an async select's search, on a resource (`{resource}/options/{field}`) and on a relation manager (its twin).
+- **Answerable**: a select the options route may serve. It is not hidden or disabled itself, and nothing above it at any depth is hidden.
+- **Without state**: decided by the server alone. A literal, or a closure that asks for no `$get` or `$set` and no record it does not hold. A condition that reads form state is the reader's own interface logic and is not consulted.
+- **A per row visibility**: `visibleForRecord()` or `hiddenForRecord()` on an action, evaluated once per row by the table.
+- **A mount**: the request a page answers when a modal opens, naming the action and, for a row action, the row.
+- **The declaration seam**: the place that would know every action an application drew, so a route could ask whether one points at it.
+
+## Context
+
+The 2026-09-30 audit refresh filed four medium findings, M5 to M8, each sized S. This session built them under three maintainer elections and recorded one premise that failed at source.
+
+## Decisions
+
+**D1. The options route answers only for an answerable select (M5, a data leak).** The route found a select by name in the raw tree and never asked visibility, so a `visible(false)` select answered 200 with the related model's labels for `?search=`. `Form::findAsyncSelect()`, `Table::findAsyncSelect()` and `Table::findRowAsyncSelect()` now walk through `answerableSelectsIn()`, which skips any component hidden without state and any field disabled without state, at every depth and through slots (an action modal in a section's header). The relation manager twin uses the same methods, so it is covered by the same code. A row action's ancestors are asked against the row the request names (`ReactiveContext::recordOnly()` applied to the modal's children before the walk).
+
+The design question the filing named was what an unaskable closure means. **Decision: it is not consulted, and it is not refused.** A visibility closure that reads `$get` reads the reader's own form state, which the reader controls, so it is interface logic and not authorization; the route has no state to ask it with. Refusing it at build (the brief's recommendation) would end every dependent searchable select, a common Filament pattern that a test here keeps as a positive control, for no security gain. The residue is stated in the docs: a closure that mixes `$get` with an authorization check is not a gate on this route, and the fix is a separate `hidden()` beside the `visible()`. A closure that reads `$record` is asked only when a record is held (an edit page, a named row); with none it is skipped rather than evaluated, since evaluating it would throw on every request. The create page's search now runs under `Operation::Create` instead of `null`, so `visibleOn('create')` selects still answer.
+
+*The refusal is available as a labelled BREAKING option* if the maintainer later wants hidden to mean hidden for state reading closures too: a build error at `prepareAsyncOptionUrls()` naming the select, cost being every conditional searchable select the app owns, escape being an explicit `optionsUrl()`.
+
+**D2. `routes(except:)` (M6, verdict: opt-out).** The finding: mutation routes are bound whether or not the author declared an action for them. The recommended shape, a route that 404s when its action is undeclared, **failed at source**. A gate needs the declaration seam, and none exists: a relation manager's actions live on a table the application builds itself (the playground's `TasksRelationManager::editableTable()`, drawn by `EditProject`'s region closures), and a resource's may sit in a page body. A scan of the resource table and the pages' header actions was built (`Action::targets()`, `Table::declaresWrite()`) and passed the suite with five fixture edits, but it would 404 a legitimate action declared in a page body or an application table, so it was reverted and its patch kept. Registration time knowledge fails for the reason ADR-0108 recorded.
+
+**Verdict, verbatim:** "Opt-out routes(except:) (Recommended)". `Resource::routes(except: [...])` takes `destroy`, `restore`, `forceDelete`; `RelationManager::routes(..., except: [...])` takes `destroy`, `bulkDestroy` and the attach or associate family. An application that draws no action for a route never binds it. The default binds everything, as before, so this is additive. An unknown name throws at registration; a name of the other relationship family is a no-op. Re-sized: the default posture (a bound route with no offered action) is unchanged and remains open until a declaration seam exists (signed action urls, which move the wire, or a page level declaration index), both L.
+
+**D3. `Importer::modifyQuery()` (M7, verdict: hook).** The importer has no query hook (the exporter has `modifyQuery()`), and the import runs later in a queue job, so the table's own scope cannot be carried. **Verdict, verbatim:** "Add modifyQuery() hook (Recommended)". The default `resolveRecord()` searches through `static::modifyQuery($model::query())`, identity by default. A row whose key falls outside the returned scope is skipped. The default stays as loose as v5's until an importer declares a scope, stated in the importer docs and the class comment.
+
+**D4. Per row visibility gates the mount (M8, verdict: widen).** `asksRow()` read `visible()` and `hidden()` only, so a forged mount for a row an action hid through `hiddenForRecord()` or `visibleForRecord()` was answered. **Verdict, verbatim:** "(b) Widen gate, keep refusal (Recommended)". `asksRow()` now also answers true for `hasRecordVisibility()`, and everything downstream keyed on it (the row named on the wire as `record: '{key}'`, the children withheld, the chain check) applies, as ADR-0120's F3 fix did for a group. Measured before building: the widen broke exactly four oriel tests and no playground test. Three pinned the old "modal drawn whole" shape, and each fixture gained a plain twin where that shape is the claim. The fourth serialized a manager table outside any Page, which already refuses a modal that reads the record with a loud message; that refusal is now its own test. A relation manager table drawn in a host Page is served by that Page's mount endpoint, so no manager endpoint was built.
+
+What changed for an author: a row action with a form and a per row visibility draws its modal after a round trip, like any action naming its row. It already needed a `key()` (the builder refused a keyless one), so nothing new is required. No protocol vocabulary, schema or fixture changed: the wire key is the existing `record: '{key}'` placeholder.
+
+## Consequences
+
+- One data leak closed (M5), one hole closed (M8), one hook and one opt out added (M7, M6). Wire: none for M5, M6 and M7; M8 adds an existing placeholder to actions that hide per row.
+- M6's default posture stays open and is filed at L with the seam it needs.
+
+## Amendments
+
+None yet.

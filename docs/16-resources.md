@@ -63,6 +63,8 @@ Route::middleware(['auth'])->group(function () {
 
 This registers the named routes `{slug}.{index,create,store,edit,update,destroy}`, one set per declared page (see "Resources with modal editing" below for the index-only shape), with paths under the slug (pass a prefix to change the path without changing the names, for example `ProjectResource::routes('admin/projects')`). The slug derives from the class name (`ProjectResource` becomes `projects`) and is overridable with `protected static ?string $slug`. Registration must run when `route:cache` does, which a routes file satisfies; registering from a service provider's `boot()` would be silently skipped once the route cache is active. The parameter names `record` and `resource` are reserved on resource routes.
 
+The mutation routes are bound whether or not an action points at them, because the action that reaches a route lives on a table or page the resource cannot see. Route middleware and policies own who may call them (see "Authorizing a resource"). A resource that draws no delete, restore or force delete action can leave the route unbound with `ProjectResource::routes(except: ['destroy', 'restore', 'forceDelete'])`, and `getUrl()` style helpers then have nothing to point at. An unknown name is refused at registration.
+
 Pages link to each other through `getUrl()`, so nothing hardcodes a path:
 
 ```php

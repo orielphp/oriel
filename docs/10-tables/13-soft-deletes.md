@@ -74,6 +74,8 @@ Action::make('Publish')
 
 `visibleForRecord()` and `hiddenForRecord()` take a closure receiving the record, evaluated once per row. They are separate from `visible()` and `hidden()`, which decide whether a component is serialized at all, once, for every row alike.
 
+An action that hides itself per row this way also refuses a mount request for a row that hides it, at the top level, as a group member and as the only member of a group. Like any action that asks about its row, it draws its modal after a round trip that names the row, and it needs a `key()`. A relation manager table drawn outside a Page keeps refusing a modal that reads the record, with the message that names the fix.
+
 Two rules the builder enforces as you write it, both because a row names what it hides:
 
 - An action that varies by record must carry `key()`. Without one, a row has no way to name it.
