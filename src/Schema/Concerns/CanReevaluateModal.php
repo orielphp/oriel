@@ -186,7 +186,7 @@ trait CanReevaluateModal
      */
     public function namesItsRow(): bool
     {
-        return ! $this->answering && $this->rowModalReadsRecord() && ($this->record === null || $this->asksLentRow || $this->asksOuterRow);
+        return ! $this->answering && $this->rowModalReadsRecord() && ($this->record === null || $this->asksLentRow() || $this->asksOuterRow || $this->hiddenWithItsGroup());
     }
 
     private function mountReadsRecord(): bool

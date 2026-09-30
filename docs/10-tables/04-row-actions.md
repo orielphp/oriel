@@ -167,6 +167,8 @@ Table::make('users')
 
 The same placeholder rule applies through the group: a grouped url or action carrying any placeholder other than `{key}` is rejected as you build the table, so a typo inside a menu is caught as early as one on an inline action.
 
+A group or a member can hide itself for one row. Give it a `visible()` or `hidden()` closure that takes the row's `$record`, and the table names on each row what that row hides. The server holds the same line: a request that opens the modal of an action hidden for a row, or of any member of a group hidden for it, is answered with nothing, whether or not the action reads the record and however deeply the groups nest. That covers the modal only. An action's own url is your route and it must authorize the request itself, because `visible()` hides a button and nothing more.
+
 An action inside a menu can hide for a single row too, and a menu left empty hides itself on that row; see [your own per-record action](13-soft-deletes.md#your-own-per-record-action).
 
 ## Making the whole row navigate

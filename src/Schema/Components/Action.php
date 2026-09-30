@@ -76,7 +76,9 @@ class Action extends Component
 
     private ?Model $openerRecord = null;
 
-    private bool $asksLentRow = false;
+    private ?self $opener = null;
+
+    private bool $pathAsksRecord = false;
 
     /** Whether something above this action's table is asked its visibility of the outer row. */
     private bool $asksOuterRow = false;
@@ -239,6 +241,12 @@ class Action extends Component
         $this->hiddenForRecord = $callback;
 
         return $this;
+    }
+
+    /** @internal */
+    public function hiddenWithItsGroup(): bool
+    {
+        return $this->group?->hidesPerRow() ?? false;
     }
 
     /** @internal */
@@ -659,7 +667,8 @@ class Action extends Component
         // What the opener's modal lends, as v5's prepareModalAction() hands a nested action its
         // parent's record unless it holds one; null is the row.
         $this->openerRecord = $opener?->lentRecord();
-        $this->asksLentRow = $opener !== null && ($opener->asksRow() || ($this->openerRecord === null && $pathAsksRecord));
+        $this->opener = $opener;
+        $this->pathAsksRecord = $pathAsksRecord;
         // A pin lends in place of this table's row, never of the outer one.
         $this->asksOuterRow = $opener !== null ? $opener->asksOuterRow : $asksOuterRow;
         $this->tableInRowModal = $opener !== null ? $opener->tableInRowModal : $tableInRowModal;
@@ -690,6 +699,17 @@ class Action extends Component
     }
 
     /**
+     * Read when asked, not when registered, so a condition chained onto an opener or a group after
+     * the table took the action still counts.
+     *
+     * @internal
+     */
+    public function asksLentRow(): bool
+    {
+        return $this->opener !== null && ($this->opener->asksRow() || ($this->openerRecord === null && $this->pathAsksRecord));
+    }
+
+    /**
      * Whether this action, or anything above it inside the row's modal, is asked its visibility
      * against the row it was drawn with. A row action's own condition reading the record is asked
      * per row where its table draws it, so its round trips name the row to ask it again.
@@ -698,7 +718,7 @@ class Action extends Component
      */
     public function asksRow(): bool
     {
-        return $this->asksLentRow || $this->isAskedPerRow() || ($this->group?->hidesPerRow() ?? false) || ($this->drawnInModal && $this->lentRecord() === null && $this->visibilityReadsRecord());
+        return $this->asksLentRow() || $this->isAskedPerRow() || $this->hiddenWithItsGroup() || ($this->drawnInModal && $this->lentRecord() === null && $this->visibilityReadsRecord());
     }
 
     /**
