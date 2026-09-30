@@ -412,3 +412,13 @@ it('refuses a search of more words than a table search accepts, and searches one
     expect(fn () => GsWidgetResource::getGlobalSearchResults($words(Table::MAX_SEARCH_WORDS + 1)))->toThrow(HttpException::class)
         ->and(GsWidgetResource::getGlobalSearchResults($words(Table::MAX_SEARCH_WORDS)))->toBeArray();
 });
+
+it('answers 413 over HTTP to a search of more words than the bound, and 200 at it', function () {
+    config()->set('oriel.search.resources', [GsWidgetResource::class]);
+    SearchRegistry::flush();
+
+    $words = fn (int $count): string => implode(' ', array_fill(0, $count, 'Nova'));
+
+    $this->getJson(route(OrielSearch::ROUTE_NAME, ['search' => $words(Table::MAX_SEARCH_WORDS + 1)]))->assertStatus(413);
+    $this->getJson(route(OrielSearch::ROUTE_NAME, ['search' => $words(Table::MAX_SEARCH_WORDS)]))->assertOk();
+});

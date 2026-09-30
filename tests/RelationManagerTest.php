@@ -671,6 +671,15 @@ it('refuses an oversized bulk claim with a 413 before it validates the claim ent
     $this->postJson("/rm-projects/{$project->id}/tasks/bulk-destroy", ['mode' => 'explicit', 'records' => [[]]])->assertUnprocessable();
 });
 
+it('answers 413 to a select all claim whose deselected list passes the bound, and 422 to a malformed entry', function (): void {
+    Route::get('/rm-projects/{record}/edit', fn (): string => '')->name('rm-projects.edit');
+    ReadScopedTasksRelationManager::routes(RmProjectResource::class);
+    $project = RmProject::create(['name' => 'Apollo']);
+
+    $this->postJson("/rm-projects/{$project->id}/tasks/bulk-destroy", ['mode' => 'all', 'deselected' => array_fill(0, Table::MAX_CLAIMED_KEYS + 1, [])])->assertStatus(413);
+    $this->postJson("/rm-projects/{$project->id}/tasks/bulk-destroy", ['mode' => 'all', 'deselected' => [[]]])->assertUnprocessable();
+});
+
 it('answers a live field\'s Precognition validation on a relation manager write without writing', function (bool $middleware): void {
     Route::get('/rm-projects/{record}/edit', fn (): string => '')->name('rm-projects.edit');
     $middleware

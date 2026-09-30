@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
@@ -71,4 +72,11 @@ it('refuses a search term of more words than the bound, and searches one at it',
 
     expect(fn () => boundTable()->matchingKeys($search(Table::MAX_SEARCH_WORDS + 1)))->toThrow(HttpException::class)
         ->and(boundTable()->matchingKeys($search(Table::MAX_SEARCH_WORDS)))->toBe(['1']);
+});
+
+it('answers 413 over HTTP to a reorder claim past the bound, and 200 at it', function (): void {
+    Route::patch('/rows/reorder', fn (Request $request) => response()->json(boundTable()->validateReorder($request)));
+
+    $this->patchJson('/rows/reorder', ['keys' => boundKeys(Table::MAX_CLAIMED_KEYS + 1)])->assertStatus(413);
+    $this->patchJson('/rows/reorder', ['keys' => ['2', '1']])->assertOk()->assertExactJson(['2', '1']);
 });
