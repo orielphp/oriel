@@ -184,6 +184,7 @@ final class Table extends Component implements DefersLoading
         $this->guardStriping();
         $this->guardRecordActionsPosition();
         $this->assertRecordActionsBindNoKeys();
+        $this->assertRecordVisibilityIsAddressable();
         $this->assertGroupsOnlyRendersSomething();
         $this->assertDefaultPageOptionIsOffered();
         $this->assertPaginationModeIsDrawable();
@@ -1332,25 +1333,47 @@ final class Table extends Component implements DefersLoading
      */
     private function withHiddenActions(array $row, mixed $record): array
     {
-        $hidden = [];
-
-        foreach ($this->recordActions as $action) {
-            if (! $action->hasRecordVisibility() || $action->isVisibleForRecord($record)) {
-                continue;
-            }
-
-            $key = $action->keyValue();
-
-            if ($key !== null) {
-                $hidden[] = $key;
-            }
-        }
+        $hidden = $this->hiddenActionKeys($this->recordActions, $record);
 
         if ($hidden !== []) {
             $row['_hiddenActions'] = $hidden;
         }
 
         return $row;
+    }
+
+    /**
+     * A group hidden for the row is named alone, its members with it; a group that stays names the
+     * members it loses, as v5's group asks each entry's visibility as it draws it.
+     *
+     * @param  array<Action|ActionGroup|Component>  $actions
+     * @return list<string>
+     */
+    private function hiddenActionKeys(array $actions, mixed $record): array
+    {
+        $hidden = [];
+
+        foreach ($actions as $action) {
+            if (! ($action instanceof Action || $action instanceof ActionGroup) || ! $action->hasRecordVisibility() || ! $action->isVisible()) {
+                continue;
+            }
+
+            if (! $action->isVisibleForRecord($record)) {
+                $key = $action->keyValue();
+
+                if ($key !== null) {
+                    $hidden[] = $key;
+                }
+
+                continue;
+            }
+
+            if ($action instanceof ActionGroup) {
+                array_push($hidden, ...$this->hiddenActionKeys($action->componentChildren(), $record));
+            }
+        }
+
+        return $hidden;
     }
 
     /**

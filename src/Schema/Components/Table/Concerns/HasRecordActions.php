@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
 use Closure;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Enums\Alignment;
@@ -194,7 +195,6 @@ trait HasRecordActions
         foreach (array_values($actions) as $action) {
             $this->assertOnlyKeyPlaceholder($action);
             $action->askedPerRow();
-            $this->assertRecordVisibilityIsAddressable($action);
             $action->placeholderScope(PlaceholderScope::Row, asksOuterRow: $this->asksOuterRow, tableInRowModal: $this->drawnInRowModal);
 
             if ($this->modifyUngroupedRecordActionsUsing !== null && ! $action instanceof ActionGroup) {
@@ -206,38 +206,67 @@ trait HasRecordActions
             }
 
             $this->recordActions[] = $action;
+            $this->assertRecordVisibilityIsAddressable();
         }
 
         return $this;
     }
 
     /**
-     * An action that varies by record needs a unique key, since its variation is a key on the row;
-     * an unkeyed or duplicate one is refused at declaration, across every push.
+     * Anything that varies by record, at any depth of a group, needs a unique key, since its
+     * variation is a key on the row; an unkeyed or duplicate one is refused across every push.
+     * Rerun at serialization, since a condition or a key may be chained after the push.
      */
-    private function assertRecordVisibilityIsAddressable(Action|ActionGroup $action): void
+    private function assertRecordVisibilityIsAddressable(): void
     {
-        if (! $action->hasRecordVisibility()) {
-            return;
-        }
+        $everything = self::flattenRecordActions($this->recordActions);
 
-        $key = $action->keyValue();
+        foreach ($everything as $action) {
+            if (! $action->hasRecordVisibility()) {
+                continue;
+            }
 
-        if ($key === null) {
-            throw new InvalidArgumentException(sprintf(
-                'A row action that varies by record must carry key(), because a row names the actions it hides rather than changing the action itself. Give the %s a key().',
-                $action instanceof ActionGroup ? 'group' : 'action',
-            ));
-        }
+            $key = $action->keyValue();
 
-        foreach ($this->recordActions as $existing) {
-            if ($existing->keyValue() === $key) {
+            if ($key === null) {
                 throw new InvalidArgumentException(sprintf(
-                    'Two row actions share the key "%s", so a row could not say which of them it hides. Row action keys must be unique within a table.',
+                    'A row action that varies by record must carry key(), because a row names the actions it hides rather than changing the action itself. Give the %s a key().',
+                    $action instanceof ActionGroup ? 'group' : 'action',
+                ));
+            }
+
+            $sharing = array_filter($everything, static fn (Action|ActionGroup $other): bool => $other->keyValue() === $key);
+
+            if (count($sharing) > 1) {
+                throw new InvalidArgumentException(sprintf(
+                    'Two row actions share the key "%s", so a row could not say which of them it hides. Row action keys must be unique within a table, groups and their members included.',
                     $key,
                 ));
             }
         }
+    }
+
+    /**
+     * @param  array<Component>  $actions
+     * @return list<Action|ActionGroup>
+     */
+    private static function flattenRecordActions(array $actions): array
+    {
+        $flat = [];
+
+        foreach ($actions as $action) {
+            if (! $action instanceof Action && ! $action instanceof ActionGroup) {
+                continue;
+            }
+
+            $flat[] = $action;
+
+            if ($action instanceof ActionGroup) {
+                array_push($flat, ...self::flattenRecordActions($action->componentChildren()));
+            }
+        }
+
+        return $flat;
     }
 
     /**
