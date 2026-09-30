@@ -145,3 +145,25 @@ The lazy browser baseline ran once, in light mode, after the renderer source for
 - **Two actions sharing a key that neither reads the record for are not refused** (XS), though `Page::reactiveModalActions` matches by key.
 - **An item action answer against `maxItems()`, `minItems()`, `cloneable(false)` and `reorderable(false)`** (S each). A reorder is not told from an edit without an identity, and the counts are the submit's rules.
 - **Repeater-item and Builder-block deferral** (L, one build), unchanged.
+
+## Amendment (2026-09-30, the security audit refresh): F3 closed, and what its review found
+
+The filing "a member of a group that hides itself per row can be mounted for a row the group hides" (F3) is closed.
+
+**Cause.** `Page::actionScope()` fetches the row a request names only for an action that names its row on the wire, and a member that reads nothing did not. With no row, the walk that asks each group above the action, and the action, whether they are visible for that row was skipped, and the page answered the member's own modal. The filing said the fix was a wire change. It was not: the wire already carries the row an action names as the `record: '{key}'` placeholder the renderer substitutes per row (`substituteRowActionKey`), so no protocol vocabulary, schema or fixture changed.
+
+**Fix.** `Action::asksRow()` and `namesItsRow()` now also answer true when a group around the action, at any depth, is hidden per row by a condition of its own (`ActionGroup::hidesPerRow()`, reached through a back reference the group sets when a table marks it asked per row). Everything downstream already keyed on those two answers, so the row is named, the children are withheld until the round trip returns, and the walk runs. An action drawn in an opener's modal now reads whether its opener asks a row when asked rather than when the table registered it, so a condition chained onto a group after `recordActions()` still counts (review F2).
+
+**What changed for an author, stated because the review asked for it to be.** A member with a form, or a formless one that mounts, inside a group that hides per row now draws its modal after a round trip, like any action that names its row. And such a member must carry a `key()`: without one the page refuses to render, with the existing message that an action fetching its row's record needs a key. That is BREAKING for a table that had a keyless form member inside such a group, and the message names the fix. Pre-1.0 and loud, so it ships.
+
+**Review (Opus, read-only, by execution, each probe beside a kept-row control, introduced against pre-existing decided by rerunning on a copy of the tree before the change).**
+
+- Clean: groups three levels deep with the condition on the outermost, middle or innermost group; `hidden()` as well as `visible()`; a nested footer action and a formless mounter under a member; an inner table in a member's modal with `outerRecord` for the hidden outer row, omitted, or a kept row; forged row keys (omitted, empty, array, unreachable); a group hiding only through its members; header and page level groups; the same action in two groups (the page refuses to render it, so nothing reaches the back reference).
+- **F1 (medium, introduced): the BREAKING change above.** Recorded, not reverted.
+- **F2 (medium, pre-existing): a group's condition chained after the table registered it leaked nested footer actions**, because whether an opener asks a row was read once at registration. Fixed red first by reading it when asked. The same snapshot still decides `Table::drawnInRowModal` for a table drawn in a modal (filed, L18 in the audit).
+- **F3 (low, pre-existing): a member pinned with `record()` ignored the group's condition.** Fixed red first in `namesItsRow()`.
+- **F4 (medium, pre-existing, filed S): `visibleForRecord()` and `hiddenForRecord()` on an action do not gate the mount**, because `asksRow()` reads `visible()` and `hidden()` only. Widening it was tried and reverted: four existing tests expect such an action's modal drawn whole, and a relation manager row action with a form and `hiddenForRecord()` would refuse to render, since a manager's table has no page endpoint to fetch a row from. Filed as M8 in the audit; it needs a design for tables no page serves.
+- Info: a row key of `1 OR 1=1` resolves to row 1 through a bound parameter on SQLite (not a bypass).
+
+**Tests.** `tests/RowGroupKeylessMemberMountTest.php`: 9 tests (seven mount datasets including the nested, late chained and pinned shapes, a kept row control, and the wire pin). Mutations: removing the group clause of `asksRow()` turns 6 red; the review's shapes are the datasets for the other two. The playground demo `/oriel-row-groups` carries a Feature test (the row's wire and the mount, 2 tests) and a Browser test (axe in both modes, and the request the client makes names the row, 3 tests).
+
