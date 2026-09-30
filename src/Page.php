@@ -488,6 +488,10 @@ abstract class Page
                 $segment[] = $ancestor;
             }
 
+            if (self::readsBeyondOuterRow($ancestors)) {
+                return null;
+            }
+
             $row = null;
 
             if ($action->namesItsRow()) {
@@ -724,6 +728,44 @@ abstract class Page
         self::lendAlong($segment, $record);
 
         return true;
+    }
+
+    /**
+     * Whether something drawn in the modal of a row further out than the nearest table's outer one
+     * reads the record it was drawn with and is lent none: no key names a row that far out, so the
+     * request answers nothing rather than ask it with no record.
+     *
+     * @param  list<Component>  $ancestors
+     */
+    private static function readsBeyondOuterRow(array $ancestors): bool
+    {
+        $tables = array_keys(array_filter($ancestors, static fn (Component $component): bool => $component instanceof Table));
+
+        for ($position = 0; $position + 2 < count($tables); $position++) {
+            $lent = false;
+            $rooted = false;
+
+            foreach (array_slice($ancestors, $tables[$position] + 1, $tables[$position + 1] - $tables[$position] - 1) as $component) {
+                if (! $rooted) {
+                    $rooted = $component instanceof Action;
+                    $lent = $rooted && $component->getRecord() !== null;
+
+                    continue;
+                }
+
+                if ($component instanceof Action && $component->getRecord() !== null) {
+                    $lent = true;
+
+                    continue;
+                }
+
+                if (! $lent && $component->visibilityReadsRecord()) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

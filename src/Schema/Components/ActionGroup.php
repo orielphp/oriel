@@ -362,9 +362,37 @@ final class ActionGroup extends Component
         return false;
     }
 
+    /** Every entry is asked per row with the group, since the group hides only when none is left. */
+    public function askedPerRow(): static
+    {
+        parent::askedPerRow();
+
+        foreach ($this->actions as $action) {
+            $action->askedPerRow();
+        }
+
+        return $this;
+    }
+
+    /** Whether any entry, at any depth, binds a key. */
+    public function carriesKeyBindings(): bool
+    {
+        foreach ($this->actions as $action) {
+            if ($action->carriesKeyBindings()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** Whether anything in this group, at any depth, asks a per-record question. */
     public function hasRecordVisibility(): bool
     {
+        if ($this->isAskedPerRow()) {
+            return true;
+        }
+
         foreach ($this->actions as $action) {
             if ($action->hasRecordVisibility()) {
                 return true;
@@ -379,6 +407,10 @@ final class ActionGroup extends Component
     {
         if (! $this->hasRecordVisibility()) {
             return true;
+        }
+
+        if (! $this->recordConditionsHold($record)) {
+            return false;
         }
 
         foreach ($this->actions as $action) {
