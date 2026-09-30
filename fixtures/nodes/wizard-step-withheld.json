@@ -33,7 +33,7 @@
             "props": {
                 "label": "Billing",
                 "description": "Card and VAT",
-                "icon": "credit-card",
+                "icon": "circle-check",
                 "withheld": "visible"
             }
         }
