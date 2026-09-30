@@ -243,6 +243,33 @@ it('hides a member of a nested group, and names the outer group alone once nothi
         ->and($props['rows'][1]['_hiddenActions'])->toBe(['close', 'only-outer']);
 });
 
+it('names no member a static condition already leaves undrawn', function () {
+    $props = openRowsTable([
+        ActionGroup::make([
+            Action::make('Gone')->key('gone')->url('/tickets/{key}/gone')->visible(false)->hidden(fn ($record): bool => true),
+            Action::make('Close')->key('close')->url('/tickets/{key}/close')->visible(fn ($record): bool => $record['status'] === 'open'),
+            Action::make('View')->url('/tickets/{key}'),
+        ])->key('more'),
+    ]);
+
+    expect($props['rows'][0])->not->toHaveKey('_hiddenActions')
+        ->and($props['rows'][1]['_hiddenActions'])->toBe(['close']);
+});
+
+it('refuses a member made to vary by record after the table was handed it, at serialization', function () {
+    $member = Action::make('Close')->url('/tickets/{key}/close');
+    $table = Table::make('tickets')
+        ->columns([TextColumn::make('title')])
+        ->recordActions([ActionGroup::make([$member, Action::make('View')->url('/tickets/{key}')])->key('more')])
+        ->records([['_key' => '1', 'title' => 'One', 'status' => 'open']]);
+
+    expect($table->toNode()['props']['rows'][0])->not->toHaveKey('_hiddenActions');
+
+    $member->visible(fn ($record): bool => true);
+
+    expect(fn () => $table->toNode())->toThrow(InvalidArgumentException::class, 'must carry key()');
+});
+
 it('refuses a group member that reads the record and carries no key', function () {
     expect(fn () => openRowsTable([ActionGroup::make([Action::make('Close')->url('/tickets/{key}/close')->visible(fn ($record): bool => true)])->key('more')]))
         ->toThrow(InvalidArgumentException::class, 'must carry key()');
