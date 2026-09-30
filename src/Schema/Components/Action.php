@@ -89,6 +89,8 @@ class Action extends Component
 
     private ?Model $record = null;
 
+    private ?ActionGroup $group = null;
+
     private ?Closure $visibleForRecord = null;
 
     private ?Closure $hiddenForRecord = null;
@@ -235,6 +237,14 @@ class Action extends Component
     public function hiddenForRecord(Closure $callback): static
     {
         $this->hiddenForRecord = $callback;
+
+        return $this;
+    }
+
+    /** @internal */
+    public function within(ActionGroup $group): static
+    {
+        $this->group = $group;
 
         return $this;
     }
@@ -688,7 +698,7 @@ class Action extends Component
      */
     public function asksRow(): bool
     {
-        return $this->asksLentRow || $this->isAskedPerRow() || ($this->drawnInModal && $this->lentRecord() === null && $this->visibilityReadsRecord());
+        return $this->asksLentRow || $this->isAskedPerRow() || ($this->group?->hidesPerRow() ?? false) || ($this->drawnInModal && $this->lentRecord() === null && $this->visibilityReadsRecord());
     }
 
     /**

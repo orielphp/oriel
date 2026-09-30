@@ -51,6 +51,8 @@ final class ActionGroup extends Component
 
     private bool $buttonGroup = false;
 
+    private ?self $group = null;
+
     /**
      * @param  array<Action|ActionGroup>  $actions
      */
@@ -369,9 +371,29 @@ final class ActionGroup extends Component
 
         foreach ($this->actions as $action) {
             $action->askedPerRow();
+            $action->within($this);
         }
 
         return $this;
+    }
+
+    /** @internal */
+    public function within(self $group): static
+    {
+        $this->group = $group;
+
+        return $this;
+    }
+
+    /**
+     * Whether this group, or one around it, is hidden for a row by a condition of its own. What it
+     * holds is then not mountable for that row, whatever the member itself reads.
+     *
+     * @internal
+     */
+    public function hidesPerRow(): bool
+    {
+        return $this->isAskedPerRow() || ($this->group?->hidesPerRow() ?? false);
     }
 
     /** Whether any entry, at any depth, binds a key. */
