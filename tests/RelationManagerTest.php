@@ -648,7 +648,9 @@ it('holds a bulk claim to the rows the manager table reaches, in either mode', f
     $project = RmProject::create(['name' => 'Apollo']);
     $locked = $project->tasks()->create(['title' => 'Locked']);
     $open = $project->tasks()->create(['title' => 'Open']);
-    $envelope = $envelope + ['records' => [(string) $locked->getKey(), (string) $open->getKey()]];
+    $envelope = $envelope['mode'] === 'explicit'
+        ? $envelope + ['records' => [(string) $locked->getKey(), (string) $open->getKey()]]
+        : $envelope;
 
     $this->post("/rm-projects/{$project->id}/tasks/{$route}", $envelope)->assertRedirect();
 
@@ -656,6 +658,7 @@ it('holds a bulk claim to the rows the manager table reaches, in either mode', f
         ->and(RmTask::find($locked->getKey()))->not->toBeNull();
 })->with([
     'an explicit claim naming a scoped out row' => ['bulk-destroy', ['mode' => 'explicit']],
+    'a select all claim over the same table' => ['bulk-destroy', ['mode' => 'all']],
 ]);
 
 it('answers a live field\'s Precognition validation on a relation manager write without writing', function (bool $middleware): void {
