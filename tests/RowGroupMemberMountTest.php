@@ -48,6 +48,28 @@ class RgmPage extends Page
     }
 }
 
+class RgmKeylessPage extends Page
+{
+    protected function content(): array
+    {
+        $member = Action::make('Rename')->action('/rgm/rename/{key}')->schema([TextInput::make('name')]);
+
+        if (request()->query('key') !== null) {
+            $member->key('rename');
+        }
+
+        $group = ActionGroup::make([$member])->key('menu');
+
+        if (request()->query('perRow') === '1') {
+            $group->visible(fn (RgmProject $record): bool => $record->getAttribute('code') !== 'secret');
+        }
+
+        return [Table::make('projects')->query(RgmProject::query())->columns([TextColumn::make('name')])->recordActions([
+            $group,
+        ])];
+    }
+}
+
 /** @return array<string, mixed>|null */
 function rgmScope(mixed $test, string $action, ?Model $record): ?array
 {
@@ -123,4 +145,14 @@ it('refuses to mount a member the row keeps when the group around it is hidden f
 
     expect(rgmScope($this, 'note', $open))->not->toBeNull()
         ->and(rgmScope($this, 'note', $secret))->toBeNull();
+});
+
+it('refuses to render a keyless form member inside a group that hides per row, until it is keyed', function (): void {
+    $this->withoutExceptionHandling();
+    Page::route('rgm-keyless', RgmKeylessPage::class);
+
+    expect(fn () => $this->get('/rgm-keyless?perRow=1', ['X-Inertia' => 'true']))->toThrow(LogicException::class, 'fetches its row\'s record');
+
+    $this->get('/rgm-keyless?perRow=1&key=rename', ['X-Inertia' => 'true'])->assertOk();
+    $this->get('/rgm-keyless?perRow=0', ['X-Inertia' => 'true'])->assertOk();
 });
