@@ -101,6 +101,22 @@ class RbTrashedResource extends RbQueryResource
     }
 }
 
+class RbLimitedResource extends RbQueryResource
+{
+    public static function table(Table $table): Table
+    {
+        return $table->query(RbProject::query()->where('owner', 'reader')->limit(5))->columns([TextColumn::make('name')]);
+    }
+}
+
+class RbOffsetResource extends RbQueryResource
+{
+    public static function table(Table $table): Table
+    {
+        return $table->query(RbProject::query()->offset(1))->columns([TextColumn::make('name')]);
+    }
+}
+
 class RbRecordsResource extends RbQueryResource
 {
     public static function table(Table $table): Table
@@ -175,4 +191,24 @@ it('binds a trashed record the list scopes in when the resource drops the soft d
     expect(RbTrashedResource::resolveRecord($this->mine->id)->getKey())->toBe($this->mine->id)
         ->and(fn () => RbTrashedResource::resolveRecord($this->theirs->id))->toThrow(ModelNotFoundException::class)
         ->and(fn () => RbQueryResource::resolveRecord($this->mine->id))->toThrow(ModelNotFoundException::class);
+});
+
+it('restores a trashed record the list scopes in through the restore route, and 404s on one it scopes out', function (): void {
+    RbTrashedResource::routes();
+    $this->mine->delete();
+    $this->theirs->delete();
+
+    $this->put("/rb-trasheds/{$this->theirs->id}/restore")->assertNotFound();
+
+    expect(RbProject::withTrashed()->find($this->theirs->id)->trashed())->toBeTrue();
+
+    $this->put("/rb-trasheds/{$this->mine->id}/restore")->assertRedirect();
+
+    expect(RbProject::find($this->mine->id))->not->toBeNull();
+});
+
+it('refuses to scope a record lookup by a table query that limits its rows', function (): void {
+    expect(fn () => RbLimitedResource::resolveRecord($this->mine->id))->toThrow(LogicException::class, 'limits its query');
+
+    expect(fn () => RbOffsetResource::resolveRecord($this->mine->id))->toThrow(LogicException::class, 'limits its query');
 });
