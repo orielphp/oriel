@@ -733,6 +733,19 @@ it('deletes the parked upload of an import that maxRows refused, since no retry 
     expect(Storage::disk('local')->allFiles())->toBe([]);
 });
 
+it('refuses an upload token minted by a sibling action on the same importer, and takes it on the action that minted it', function (): void {
+    $this->actingAs($this->uploader);
+    $token = impUpload($this, "Name,Email address\nAda,ada@example.com\n", 'capped');
+
+    $this->post('/imp/import/import', ['file' => $token])->assertSessionHasErrors('file');
+
+    expect(Import::query()->count())->toBe(0);
+
+    $this->post('/imp/import/capped', ['file' => $token])->assertRedirect();
+
+    expect(Import::query()->count())->toBe(1);
+});
+
 it('reads a file in another encoding, delimited by semicolons, as v5 does', function (): void {
     $this->actingAs($this->uploader);
     $token = impUpload($this, mb_convert_encoding("Name;Email address\nCafé;cafe@example.com\n", 'Windows-1252', 'UTF-8'));
