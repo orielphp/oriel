@@ -374,8 +374,12 @@ abstract class Resource
     }
 
     /**
-     * The query a {record} route parameter resolves against, separate from the table's query: a
-     * table narrows what a reader browses, and record binding answers what a reader may open. This
+     * The query a {record} route parameter resolves against: the list table's own query, scopes
+     * and all, read as a lookup by key (`isResolvingRecord` true), so a row the list leaves out is
+     * not one a reader can open, update or delete by guessing its id. v5 gets the same result by
+     * sharing `getEloquentQuery()` between its list and its binding; Oriel's table carries its own
+     * query, so binding starts there. A table fed by `records()` has no query and binds through
+     * the model. Filters, search and sort are the reader's browsing and are not part of it. This
      * is v5's `getRecordRouteBindingEloquentQuery()` under a shorter name.
      *
      * Soft deletes are the motivating override and are opt-in, as in v5, which generates exactly
@@ -397,7 +401,7 @@ abstract class Resource
      */
     protected static function recordRouteBindingQuery(): Builder
     {
-        return static::getModel()::query()
+        return (static::getTable()->getQuery(isResolvingRecord: true) ?? static::getModel()::query())
             ->withoutGlobalScopes(static::recordRouteBindingWithoutScopes());
     }
 

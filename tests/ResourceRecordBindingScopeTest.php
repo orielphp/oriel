@@ -1,0 +1,121 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Schema;
+use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Table;
+
+/*
+ * A record opens through the same scope its list is drawn from (audit L7): a row the list leaves
+ * out is not reachable by guessing its id on the view, edit, update or delete routes.
+ */
+class RbProject extends Model
+{
+    protected $table = 'rb_projects';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+class RbRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /** @return array<string, mixed> */
+    public function rules(): array
+    {
+        return ['name' => ['required', 'string']];
+    }
+}
+
+class RbQueryResource extends Resource
+{
+    protected static ?string $model = RbProject::class;
+
+    protected static ?string $storeRequest = RbRequest::class;
+
+    protected static ?string $updateRequest = RbRequest::class;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('name')]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(RbProject::query()->where('owner', 'reader'))->columns([TextColumn::make('name')]);
+    }
+}
+
+class RbScopedResource extends RbQueryResource
+{
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->query(RbProject::query())
+            ->modifyQueryUsing(fn (Builder $query, bool $isResolvingRecord) => $isResolvingRecord ? $query : $query->where('owner', 'reader'))
+            ->columns([TextColumn::make('name')]);
+    }
+}
+
+class RbRecordsResource extends RbQueryResource
+{
+    public static function table(Table $table): Table
+    {
+        return $table->records([['name' => 'Row']])->columns([TextColumn::make('name')]);
+    }
+}
+
+beforeEach(function (): void {
+    Schema::create('rb_projects', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+        $table->string('owner');
+    });
+
+    $this->mine = RbProject::create(['name' => 'Mine', 'owner' => 'reader']);
+    $this->theirs = RbProject::create(['name' => 'Theirs', 'owner' => 'other']);
+});
+
+it('opens, updates and deletes a record the list draws, and 404s on one the list scopes out', function (): void {
+    RbQueryResource::routes();
+
+    $this->get("/rb-queries/{$this->mine->id}/edit", ['X-Inertia' => 'true'])->assertOk();
+    $this->put("/rb-queries/{$this->mine->id}", ['name' => 'Renamed'])->assertRedirect();
+
+    expect($this->mine->fresh()->name)->toBe('Renamed');
+
+    $this->get("/rb-queries/{$this->theirs->id}/edit", ['X-Inertia' => 'true'])->assertNotFound();
+    $this->put("/rb-queries/{$this->theirs->id}", ['name' => 'Hijacked'])->assertNotFound();
+    $this->delete("/rb-queries/{$this->theirs->id}")->assertNotFound();
+
+    expect($this->theirs->fresh()?->name)->toBe('Theirs');
+
+    $this->delete("/rb-queries/{$this->mine->id}")->assertRedirect();
+
+    expect(RbProject::find($this->mine->id))->toBeNull();
+});
+
+it('lets the table\'s modifyQueryUsing() widen the scope for a lookup by its key, as isResolvingRecord is there to do', function (): void {
+    RbScopedResource::routes();
+
+    $this->get("/rb-scopeds/{$this->theirs->id}/edit", ['X-Inertia' => 'true'])->assertOk();
+});
+
+it('resolves an ungated record when the table has no query to scope by', function (): void {
+    RbRecordsResource::routes();
+
+    $this->get("/rb-records/{$this->theirs->id}/edit", ['X-Inertia' => 'true'])->assertOk();
+});
