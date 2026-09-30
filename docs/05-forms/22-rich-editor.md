@@ -256,7 +256,7 @@ Neither belt is load-bearing on its own, and neither is configurable. This confi
 
 Blank content renders as blank rather than as an empty tag, so an untouched editor produces no stray markup at all.
 
-The renderer reads the first 20,000 bytes of the stored HTML, as Filament v5's does, and cuts at a character boundary; a longer document displays its opening part. The limit is what keeps a hostile document from costing the server a slow parse, and it covers merge tag values too, which are resolved within it.
+The renderer reads the first 20,000 bytes of the stored HTML, as Filament v5's does, and cuts at a character boundary; a longer document displays its opening part. The limit is what keeps a hostile document from costing the server a slow parse, and it covers merge tag values too, which are resolved within it: once the resolved tags have filled the limit, the tags after them are dropped rather than copied, so a large value costs one copy of memory and not one per tag.
 
 ### An image with no alt text is your page's problem to solve
 
