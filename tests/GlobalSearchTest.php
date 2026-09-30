@@ -17,6 +17,7 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Search\OrielSearch;
 use Oriel\Oriel\Search\SearchRegistry;
 use Oriel\Oriel\Tests\Fixtures\SearchResources\DiscoveredGadgetResource;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * Global search, the discovery registry, and the scoping boundary.
@@ -403,4 +404,11 @@ it('consults canGloballySearch on every request rather than caching the gate', f
 
     expect($response->json('groups'))->toHaveCount(1)
         ->and($response->json('groups.0.label'))->toBe('gs gadgets');
+});
+
+it('refuses a search of more words than a table search accepts, and searches one at the limit', function () {
+    $words = fn (int $count): string => implode(' ', array_fill(0, $count, 'Nova'));
+
+    expect(fn () => GsWidgetResource::getGlobalSearchResults($words(Table::MAX_SEARCH_WORDS + 1)))->toThrow(HttpException::class)
+        ->and(GsWidgetResource::getGlobalSearchResults($words(Table::MAX_SEARCH_WORDS)))->toBeArray();
 });

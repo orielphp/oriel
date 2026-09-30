@@ -438,6 +438,12 @@ final class RelationManagerController
      */
     private function selectedKeys(Request $request, Table $table): array
     {
+        foreach (['records', 'deselected'] as $list) {
+            $claimed = $request->input($list);
+
+            abort_if(is_array($claimed) && count($claimed) > Table::MAX_CLAIMED_KEYS, 413);
+        }
+
         $request->validate([
             'mode' => ['required', 'in:explicit,all'],
             'records' => ['array', 'required_if:mode,explicit', 'prohibited_if:mode,all'],

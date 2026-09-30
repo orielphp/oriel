@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\Eloquent\Scope;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Schema;
@@ -19,6 +23,8 @@ use Oriel\Oriel\Schema\Components\Table;
  */
 class RbProject extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'rb_projects';
 
     protected $guarded = [];
@@ -86,6 +92,15 @@ class RbSelectResource extends RbQueryResource
     }
 }
 
+class RbTrashedResource extends RbQueryResource
+{
+    /** @return list<class-string<Scope<covariant Model>>> */
+    protected static function recordRouteBindingWithoutScopes(): array
+    {
+        return [SoftDeletingScope::class];
+    }
+}
+
 class RbRecordsResource extends RbQueryResource
 {
     public static function table(Table $table): Table
@@ -99,6 +114,7 @@ beforeEach(function (): void {
         $table->id();
         $table->string('name');
         $table->string('owner');
+        $table->softDeletes();
     });
 
     $this->mine = RbProject::create(['name' => 'Mine', 'owner' => 'reader']);
@@ -149,5 +165,14 @@ it('binds the record the address names when the table query holds an orWhere, an
 });
 
 it('binds the whole record when the table query selects some columns only', function (): void {
-    expect(RbSelectResource::resolveRecord($this->mine->id)->getAttributes())->toBe(['id' => $this->mine->id, 'name' => 'Mine', 'owner' => 'reader']);
+    expect(RbSelectResource::resolveRecord($this->mine->id)->getAttributes())->toMatchArray(['id' => $this->mine->id, 'name' => 'Mine', 'owner' => 'reader']);
+});
+
+it('binds a trashed record the list scopes in when the resource drops the soft delete scope, and still 404s on one it scopes out', function (): void {
+    $this->mine->delete();
+    $this->theirs->delete();
+
+    expect(RbTrashedResource::resolveRecord($this->mine->id)->getKey())->toBe($this->mine->id)
+        ->and(fn () => RbTrashedResource::resolveRecord($this->theirs->id))->toThrow(ModelNotFoundException::class)
+        ->and(fn () => RbQueryResource::resolveRecord($this->mine->id))->toThrow(ModelNotFoundException::class);
 });
