@@ -287,18 +287,31 @@ it('reads a keyed row as its identity: a dropped record is a removal and a new k
         ->toBe(['members' => [['email' => 'y'], ['email' => 'q']]]);
 });
 
-it('evaluates a flag closure against the record the handler lent, and reads a create when none was', function () {
+it('evaluates a flag closure against the record the handler lent, and reads a create when none was or it was just saved', function (string $flag, array $held, array $answer) {
     $draft = new User;
     $saved = (new User)->forceFill(['id' => 5]);
     $saved->exists = true;
+    $justSaved = (new User)->forceFill(['id' => 6]);
+    $justSaved->exists = true;
+    $justSaved->wasRecentlyCreated = true;
 
-    $flags = ['addable' => fn (?Model $record, string $operation): bool => $record !== null && $operation === 'edit'];
-    $rows = rowsOf('repeater', ['a']);
-    $grown = rowsOf('repeater', ['a', 'b']);
+    $flags = [$flag => fn (?Model $record, string $operation): bool => $record !== null && $operation === 'edit'];
 
-    expect(fn () => flaggedItem('repeater', $flags, $rows)->fillState($grown))->toThrow(ValidationException::class)
-        ->and(fn () => flaggedItem('repeater', $flags, $rows, $draft)->fillState($grown))->toThrow(ValidationException::class)
-        ->and(flaggedItem('repeater', $flags, $rows, $saved)->fillState($grown))->toHaveKey('members');
+    expect(fn () => flaggedItem('repeater', $flags, $held)->fillState($answer))->toThrow(ValidationException::class)
+        ->and(fn () => flaggedItem('repeater', $flags, $held, $draft)->fillState($answer))->toThrow(ValidationException::class)
+        ->and(fn () => flaggedItem('repeater', $flags, $held, $justSaved)->fillState($answer))->toThrow(ValidationException::class)
+        ->and(flaggedItem('repeater', $flags, $held, $saved)->fillState($answer))->toHaveKey('members');
+})->with([
+    'addable' => ['addable', rowsOf('repeater', ['a']), rowsOf('repeater', ['a', 'b'])],
+    'deletable' => ['deletable', rowsOf('repeater', ['a', 'b']), rowsOf('repeater', ['a'])],
+]);
+
+it('reads a record key a list did not hold as an addition, though it is not keyless', function () {
+    $held = rowsOf('repeater', ['a'], [1]);
+    $grown = rowsOf('repeater', ['a', 'b'], [1, 2]);
+
+    expect(fn () => flaggedItem('repeater', ['addable' => false], $held)->fillState($grown))->toThrow(ValidationException::class)
+        ->and(flaggedItem('repeater', ['deletable' => false], $held)->fillState($grown))->toHaveKey('members');
 });
 
 it('names a dotted field at its own path in the refusal', function () {
