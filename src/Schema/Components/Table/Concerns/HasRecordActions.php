@@ -154,6 +154,24 @@ trait HasRecordActions
     }
 
     /**
+     * Every row draws its own trigger and each binds the one shared Mousetrap, where a repeated
+     * combo replaces the earlier bind and a row leaving the page unbinds the combo for the rest:
+     * the key would fire the last row drawn. v5 emits the same per-row `x-mousetrap.global`
+     * (`packages/support/resources/views/components/button/index.blade.php:112`), and its
+     * directive binds and unbinds by combo on that one instance (`packages/panels/dist/index.js`).
+     * A deliberate departure from a defective shape. Rerun at serialization, since a modifier or
+     * a later chained call may bind one.
+     */
+    private function assertRecordActionsBindNoKeys(): void
+    {
+        foreach ($this->recordActions as $action) {
+            if ($action->carriesKeyBindings()) {
+                throw new InvalidArgumentException('A row action cannot carry keyBindings(): every row draws its own trigger and all of them bind the one page-wide key, so the key would fire the last row drawn and a row leaving the page would unbind it for the rest. Bind the key on a header or toolbar action, or on the action inside the row\'s modal.');
+            }
+        }
+    }
+
+    /**
      * Defined once for the table; a url() or action() may carry `{key}`, substituted per row by
      * the renderer. Any other placeholder is refused here, through groups too.
      *
@@ -175,6 +193,7 @@ trait HasRecordActions
     {
         foreach (array_values($actions) as $action) {
             $this->assertOnlyKeyPlaceholder($action);
+            $action->askedPerRow();
             $this->assertRecordVisibilityIsAddressable($action);
             $action->placeholderScope(PlaceholderScope::Row, asksOuterRow: $this->asksOuterRow, tableInRowModal: $this->drawnInRowModal);
 

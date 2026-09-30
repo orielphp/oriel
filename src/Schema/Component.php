@@ -74,6 +74,8 @@ abstract class Component
 
     private bool|Closure $hiddenCondition = false;
 
+    private bool $askedPerRow = false;
+
     /**
      * What this component's closures can see beyond themselves, pushed down by the owning Form
      * before serialization. Null for a form that declares no reactivity, which keeps its closures'
@@ -270,7 +272,60 @@ abstract class Component
     {
         $bag = $this->evaluationBag();
 
-        return (bool) $this->evaluate($this->visibleCondition, $bag) && ! (bool) $this->evaluate($this->hiddenCondition, $bag);
+        return ($this->leftForRow($this->visibleCondition, $bag) || (bool) $this->evaluate($this->visibleCondition, $bag))
+            && ($this->leftForRow($this->hiddenCondition, $bag) || ! (bool) $this->evaluate($this->hiddenCondition, $bag));
+    }
+
+    /**
+     * Marks a table's row action as one whose visibility is asked once per row, as v5 asks it at
+     * draw time: a condition reading `$record` is left out of isVisible() while no record is lent
+     * and asked by recordConditionsHold() for each row.
+     *
+     * @internal
+     */
+    public function askedPerRow(): static
+    {
+        $this->askedPerRow = true;
+
+        return $this;
+    }
+
+    /**
+     * Whether this component's visibility reads the record and so is decided row by row.
+     *
+     * @internal
+     */
+    public function isAskedPerRow(): bool
+    {
+        return $this->askedPerRow && $this->visibilityReadsRecord();
+    }
+
+    /**
+     * The conditions isVisible() leaves for a row, asked of that row.
+     *
+     * @internal
+     */
+    public function recordConditionsHold(mixed $record): bool
+    {
+        if (! $this->askedPerRow) {
+            return true;
+        }
+
+        $bag = [...$this->evaluationBag(), 'record' => $record];
+
+        foreach ([[$this->visibleCondition, true], [$this->hiddenCondition, false]] as [$condition, $wanted]) {
+            if ($condition instanceof Closure && self::asksForRecord($condition) && (bool) $this->evaluate($condition, $bag) !== $wanted) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** @param  array<string, mixed>  $bag */
+    private function leftForRow(mixed $condition, array $bag): bool
+    {
+        return $this->askedPerRow && ($bag['record'] ?? null) === null && $condition instanceof Closure && self::asksForRecord($condition);
     }
 
     /**

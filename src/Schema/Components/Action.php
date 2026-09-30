@@ -245,12 +245,16 @@ class Action extends Component
      */
     public function hasRecordVisibility(): bool
     {
-        return $this->visibleForRecord !== null || $this->hiddenForRecord !== null;
+        return $this->visibleForRecord !== null || $this->hiddenForRecord !== null || $this->isAskedPerRow();
     }
 
     /** Mirrors isVisible()'s shape: visible AND not hidden. An unset condition does not vote. */
     public function isVisibleForRecord(mixed $record): bool
     {
+        if (! $this->recordConditionsHold($record)) {
+            return false;
+        }
+
         $bag = ['record' => $record];
 
         if ($this->visibleForRecord !== null && ! (bool) $this->evaluate($this->visibleForRecord, $bag)) {
@@ -353,6 +357,11 @@ class Action extends Component
         $this->keyBindings = $list;
 
         return $this;
+    }
+
+    public function carriesKeyBindings(): bool
+    {
+        return $this->keyBindings !== [];
     }
 
     /** `badge(null)` clears the badge. */
@@ -672,14 +681,14 @@ class Action extends Component
 
     /**
      * Whether this action, or anything above it inside the row's modal, is asked its visibility
-     * against the row it was drawn with. The row action's own visibility is asked with no record,
-     * where its table draws it.
+     * against the row it was drawn with. A row action's own condition reading the record is asked
+     * per row where its table draws it, so its round trips name the row to ask it again.
      *
      * @internal
      */
     public function asksRow(): bool
     {
-        return $this->asksLentRow || ($this->drawnInModal && $this->lentRecord() === null && $this->visibilityReadsRecord());
+        return $this->asksLentRow || $this->isAskedPerRow() || ($this->drawnInModal && $this->lentRecord() === null && $this->visibilityReadsRecord());
     }
 
     /**

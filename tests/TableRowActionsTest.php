@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Table;
 
@@ -106,4 +107,102 @@ it('omits the record actions prop when none are declared', function () {
         ->toNode();
 
     expect($node['props'])->not->toHaveKey('recordActions');
+});
+
+it('refuses a key binding on a row action, however it was set', function (Closure $rowActions) {
+    expect(fn () => Table::make('members')
+        ->columns([TextColumn::make('name')])
+        ->recordActions($rowActions())
+        ->records([['_key' => '1', 'name' => 'Ada']])
+        ->toNode())
+        ->toThrow(InvalidArgumentException::class, 'keyBindings()');
+})->with([
+    'bare' => [fn () => [Action::make('View')->url('/members/{key}')->keyBindings('mod+e')]],
+    'in a group' => [fn () => [ActionGroup::make([Action::make('View')->url('/members/{key}')->keyBindings('mod+e')])]],
+    'in a nested group' => [fn () => [ActionGroup::make([ActionGroup::make([Action::make('View')->url('/members/{key}')->keyBindings('mod+e')])->label('More')])]],
+]);
+
+it('refuses a key binding a modifier set on a row action', function () {
+    expect(fn () => Table::make('members')
+        ->columns([TextColumn::make('name')])
+        ->modifyUngroupedRecordActionsUsing(fn (Action $action) => $action->keyBindings('mod+e'))
+        ->recordActions([Action::make('View')->url('/members/{key}')])
+        ->records([['_key' => '1', 'name' => 'Ada']])
+        ->toNode())
+        ->toThrow(InvalidArgumentException::class, 'keyBindings()');
+});
+
+it('still draws a key binding on a header action and on a row action without one', function () {
+    $node = Table::make('members')
+        ->columns([TextColumn::make('name')])
+        ->headerActions([Action::make('New')->url('/members/create')->keyBindings('mod+shift+n')])
+        ->recordActions([Action::make('View')->url('/members/{key}')])
+        ->records([['_key' => '1', 'name' => 'Ada']])
+        ->toNode();
+
+    expect($node['props']['headerActions'][0]['props']['keyBindings'])->toBe(['mod+shift+n'])
+        ->and($node['props']['recordActions'][0]['props'])->not->toHaveKey('keyBindings');
+});
+
+// A row action's own visible() and hidden() are asked per row, as v5 asks them at draw time.
+function openRowsTable(array $recordActions): array
+{
+    return Table::make('tickets')
+        ->columns([TextColumn::make('title')])
+        ->recordActions($recordActions)
+        ->records([
+            ['_key' => '1', 'title' => 'Open one', 'status' => 'open'],
+            ['_key' => '2', 'title' => 'Closed one', 'status' => 'closed'],
+        ])
+        ->toNode()['props'];
+}
+
+it('draws a row action whose visible() reads the record, and hides it on the rows it says no to', function () {
+    $props = openRowsTable([Action::make('Close')->key('close')->url('/tickets/{key}/close')->visible(fn ($record): bool => $record['status'] === 'open')]);
+
+    expect($props['recordActions'])->toHaveCount(1)
+        ->and($props['rows'][0])->not->toHaveKey('_hiddenActions')
+        ->and($props['rows'][1]['_hiddenActions'])->toBe(['close']);
+});
+
+it('hides a row action whose hidden() reads the record on the rows it says yes to', function () {
+    $props = openRowsTable([Action::make('Reopen')->key('reopen')->url('/tickets/{key}/reopen')->hidden(fn (array $record): bool => $record['status'] === 'open')]);
+
+    expect($props['recordActions'])->toHaveCount(1)
+        ->and($props['rows'][0]['_hiddenActions'])->toBe(['reopen'])
+        ->and($props['rows'][1])->not->toHaveKey('_hiddenActions');
+});
+
+it('asks the conditions that do not read the record where the table draws, and the ones that do per row', function () {
+    $props = openRowsTable([
+        Action::make('Close')->key('close')->url('/tickets/{key}/close')->visible(false)->hidden(fn ($record): bool => false),
+        Action::make('Peek')->key('peek')->url('/tickets/{key}')->visible(true)->hidden(fn ($record): bool => $record['status'] === 'closed'),
+    ]);
+
+    expect(array_column(array_column($props['recordActions'], 'props'), 'label'))->toBe(['Peek'])
+        ->and($props['rows'][0])->not->toHaveKey('_hiddenActions')
+        ->and($props['rows'][1]['_hiddenActions'])->toBe(['peek']);
+});
+
+it('hides a row group whose own visible() reads the record, and one whose members all read it', function () {
+    $props = openRowsTable([
+        ActionGroup::make([Action::make('A')->url('/a/{key}')])->key('own')->visible(fn ($record): bool => $record['status'] === 'open'),
+        ActionGroup::make([Action::make('B')->url('/b/{key}')->visible(fn ($record): bool => $record['status'] === 'closed')])->key('members'),
+    ]);
+
+    expect($props['recordActions'])->toHaveCount(2)
+        ->and($props['rows'][0]['_hiddenActions'])->toBe(['members'])
+        ->and($props['rows'][1]['_hiddenActions'])->toBe(['own']);
+});
+
+it('refuses a row action that reads the record in its visibility and carries no key', function () {
+    expect(fn () => openRowsTable([Action::make('Close')->url('/tickets/{key}/close')->visible(fn ($record): bool => true)]))
+        ->toThrow(InvalidArgumentException::class, 'must carry key()');
+});
+
+it('leaves a row action whose visibility reads no record undrawn on every row, as before', function () {
+    $props = openRowsTable([Action::make('Close')->url('/tickets/{key}/close')->visible(fn (): bool => false)]);
+
+    expect($props)->not->toHaveKey('recordActions')
+        ->and($props['rows'][0])->not->toHaveKey('_hiddenActions');
 });
