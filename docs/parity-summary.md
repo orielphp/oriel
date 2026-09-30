@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_264 rows: 174 full, 11 partial, 7 missing, 25 rejected, 22 settled, 25 oriel-only._
+_264 rows: 175 full, 11 partial, 6 missing, 25 rejected, 22 settled, 25 oriel-only._
 
 ## How to read the numbers
 
@@ -20,17 +20,17 @@ _24 rows: 15 full, 2 partial, 1 missing, 3 rejected, 1 settled, 2 oriel-only._
 
 **Whole.** The base component API (make, schema, visible/hidden, key), Grid, Fieldset, Flex, Tabs, Section, Callout, EmptyState, the Icon/Image/UnorderedList primes, the columnSpan/columnOrder/columnStart family, collapsible state with persistence, named slots, container `relationship()`, and deferred loading for display containers. Stack and Heading are Oriel's own. The Wizard is `settled`, every remaining v5 member refused on a stated ground.
 
-**Gap.** Two `partial` rows: per-container deferred loading (Wizard-step, Repeater-item and Builder-block deferral) and component key assertions (three helpers and their docs). One `missing`: `FusedGroup`.
+**Gap.** Two `partial` rows: per-container deferred loading (Repeater-item and Builder-block deferral) and component key assertions (three helpers and their docs). One `missing`: `FusedGroup`.
 
 **Refused.** `Livewire::make()` (no durable request-spanning server object), `View::make()` (markup on the wire is generated or sanitized, never passed through) and client-side JS expressions (executable source on the wire).
 
 ## Tables: columns
 
-_42 rows: 31 full, 1 partial, 3 missing, 3 rejected, 2 settled, 2 oriel-only._
+_42 rows: 32 full, 1 partial, 2 missing, 3 rejected, 2 settled, 2 oriel-only._
 
 **Whole.** The widest domain. TextColumn decorations, IconColumn, ImageColumn, ColorColumn, the four editable columns (Toggle, Checkbox, Select, TextInput) with ported `rules()` and both lifecycle hooks, per cell `url()`/`action()`, summarizers over one filtered query, relationship aggregates, the four layout column classes, the column manager, author `hidden()`/`visible()` conditions, column width and header chrome, striping with per row classes, and `pushColumns()`.
 
-**Gap.** One `partial` row, `SelectColumn`, on its relationship family and small setters. Three `missing`: `ColumnGroup`, the responsive table layout and query scopes (`modifyQueryUsing()`).
+**Gap.** One `partial` row, `SelectColumn`, on its relationship family and small setters. Two `missing`: `ColumnGroup` and the responsive table layout.
 
 **Refused.** Narrowing search by the reader's column toggle (v5 does not do it either), `Layout\View`, on the markup doctrine, and table content render hooks (composition places a node before or after a table). The table empty state and the column manager sub levers are `settled`.
 
