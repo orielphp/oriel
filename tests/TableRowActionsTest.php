@@ -275,6 +275,17 @@ it('refuses a group member that reads the record and carries no key', function (
         ->toThrow(InvalidArgumentException::class, 'must carry key()');
 });
 
+it('refuses an unkeyed or shared key where the actions are declared, before any row is drawn', function () {
+    $table = Table::make('tickets')->columns([TextColumn::make('title')]);
+
+    expect(fn () => $table->recordActions([ActionGroup::make([Action::make('Close')->url('/c/{key}')->visible(fn ($record): bool => true)])->key('more')]))
+        ->toThrow(InvalidArgumentException::class, 'must carry key()')
+        ->and(fn () => Table::make('tickets')->columns([TextColumn::make('title')])->recordActions([
+            Action::make('A')->key('x')->url('/a/{key}'),
+            ActionGroup::make([Action::make('B')->key('x')->url('/b/{key}')->visible(fn ($record): bool => true)])->key('g'),
+        ]))->toThrow(InvalidArgumentException::class, 'share the key "x"');
+});
+
 it('refuses a key a member shares with another row action at any depth, whichever came first', function (Closure $recordActions) {
     expect(fn () => openRowsTable($recordActions()))
         ->toThrow(InvalidArgumentException::class, 'share the key "close"');
