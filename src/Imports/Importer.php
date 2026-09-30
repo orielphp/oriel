@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Imports;
 
 use Carbon\CarbonInterface;
 use Generator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\Validator;
@@ -26,7 +27,8 @@ use Oriel\Oriel\Testing\TestableImport;
  * `afterSave()`, `beforeCreate()`, and so on).
  *
  * No step consults a policy, as in v5: an importer that must authorize a row does it in its own
- * resolveRecord() or a hook.
+ * resolveRecord() or a hook, and one that may only touch some records scopes the default
+ * resolveRecord() through modifyQuery().
  *
  *     class ProjectImporter extends Importer
  *     {
@@ -177,7 +179,20 @@ abstract class Importer
             throw new RowImportFailedException(sprintf('The row has no %s to find its record by.', $header));
         }
 
-        return $model::query()->whereKey($this->data[$header])->first();
+        return static::modifyQuery($model::query())->whereKey($this->data[$header])->first();
+    }
+
+    /**
+     * The query the default resolveRecord() searches, as the exporter's hook narrows what it
+     * exports. The default is the whole model, as v5's is: a row naming any key updates that
+     * record, so an importer that may only touch some records returns its scope here.
+     *
+     * @param  Builder<covariant Model>  $query
+     * @return Builder<covariant Model>
+     */
+    public static function modifyQuery(Builder $query): Builder
+    {
+        return $query;
     }
 
     public function validateData(): void

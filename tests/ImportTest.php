@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Bus\PendingBatch;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -392,6 +393,14 @@ class ImpKeyedImporter extends Importer
     public static function getCompletedNotificationBody(Import $import): string
     {
         return 'done';
+    }
+}
+
+class ImpScopedKeyedImporter extends ImpKeyedImporter
+{
+    public static function modifyQuery(Builder $query): Builder
+    {
+        return $query->where('email', 'like', '%@example.com');
     }
 }
 
@@ -940,6 +949,29 @@ it('finds a record by its key with v5\'s default resolution, skipping a trashed 
     $this->actingAs($this->uploader)->post('/imp/import/keyed', ['file' => impUpload($this, "name\nNobody\n", 'keyed')])->assertRedirect();
 
     expect(FailedImportRow::query()->sole()->validation_error)->toBe('The row has no id to find its record by.');
+});
+
+it('finds a record through the importer\'s modifyQuery(), so a row outside it is skipped and one inside it is updated', function (): void {
+    $inside = ImpMember::create(['name' => 'Inside', 'email' => 'in@example.com']);
+    $outside = ImpMember::create(['name' => 'Outside', 'email' => 'out@elsewhere.test']);
+
+    $scoped = ImpScopedKeyedImporter::test(['id' => 'id', 'name' => 'name']);
+
+    $scoped->import(['id' => $outside->id, 'name' => 'Overwritten'])->assertSkipped();
+
+    expect($outside->fresh()->name)->toBe('Outside');
+
+    $scoped->import(['id' => $inside->id, 'name' => 'Renamed'])->assertImported();
+
+    expect($inside->fresh()->name)->toBe('Renamed');
+});
+
+it('leaves the default resolution unscoped when an importer declares no modifyQuery(), as v5 does', function (): void {
+    $outside = ImpMember::create(['name' => 'Outside', 'email' => 'out@elsewhere.test']);
+
+    ImpKeyedImporter::test(['id' => 'id', 'name' => 'name'])->import(['id' => $outside->id, 'name' => 'Overwritten'])->assertImported();
+
+    expect($outside->fresh()->name)->toBe('Overwritten');
 });
 
 it('wires an import action added after the table\'s import url resolver', function (): void {
