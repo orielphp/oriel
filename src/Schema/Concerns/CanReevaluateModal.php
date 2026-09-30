@@ -168,7 +168,7 @@ trait CanReevaluateModal
 
         // Its table sits under something asked its visibility of the outer row, which a round trip
         // must name to ask it again; one that never round trips names nothing (F2).
-        if ($this->asksOuterRow && $this->reevaluatesOtherwise()) {
+        if ($this->asksOuterRow() && $this->reevaluatesOtherwise()) {
             return true;
         }
 
@@ -186,7 +186,7 @@ trait CanReevaluateModal
      */
     public function namesItsRow(): bool
     {
-        return ! $this->answering && $this->rowModalReadsRecord() && ($this->record === null || $this->asksLentRow() || $this->asksOuterRow || $this->hiddenWithItsGroup());
+        return ! $this->answering && $this->rowModalReadsRecord() && ($this->record === null || $this->asksLentRow() || $this->asksOuterRow() || $this->hiddenWithItsGroup());
     }
 
     private function mountReadsRecord(): bool

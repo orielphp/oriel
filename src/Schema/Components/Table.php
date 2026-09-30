@@ -89,7 +89,7 @@ final class Table extends Component implements DefersLoading
     private bool $drawnInRowModal = false;
 
     /** Whether something above it in the row's modal is asked its visibility of that row. */
-    private bool $asksOuterRow = false;
+    private bool|Closure $asksOuterRow = false;
 
     use CanBeStriped;
     use CanDeferLoading;
@@ -939,11 +939,15 @@ final class Table extends Component implements DefersLoading
      *
      * @internal
      */
-    public function drawnInRowModal(bool $asksOuterRow): static
+    public function drawnInRowModal(bool|Closure $asksOuterRow): static
     {
         $this->drawnInRowModal = true;
-        // A table with no query finds no row by key, so its row actions name none (R4-2).
-        $this->asksOuterRow = $asksOuterRow && $this->query !== null;
+        // A table with no query finds no row by key, so its row actions name none (R4-2). A closure
+        // is asked when a request needs the answer, so a condition chained onto the opener after
+        // the table took it still counts.
+        $this->asksOuterRow = $asksOuterRow instanceof Closure
+            ? fn (): bool => $asksOuterRow() && $this->query !== null
+            : $asksOuterRow && $this->query !== null;
 
         // Its row actions registered before the opener drew it, so they take the outer row's
         // lineage now.
