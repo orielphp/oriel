@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Auth\User;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Actions\MountedItem;
@@ -205,6 +207,114 @@ it('answers the state to write back, cut to the declared fields and keeping a re
         ['email' => 'ada@example.test', 'junk' => 1, '__key' => 3],
         ['email' => 'new@example.test'],
     ]))->toBe(['members' => [['email' => 'ada@example.test', '__key' => 3], ['email' => 'new@example.test']]]);
+});
+
+/*
+ * The ADR-0112 flags hold on an answer: `fillState()` refuses, as a 422 naming the field, a list that
+ * grows under addable(false) or shrinks under deletable(false). A row's record key is its identity
+ * where it has one, so a keyed row dropped is a removal and a keyless row appearing is an addition
+ * even when the count is unchanged; a row without one is counted.
+ */
+function flaggedItem(string $kind, array $flags, array $rows, ?Model $record = null): MountedItem
+{
+    $field = match ($kind) {
+        'repeater' => Repeater::make('members')->schema([TextInput::make('email')]),
+        'simple' => Repeater::make('members')->simple(TextInput::make('email')->label('Email')),
+        'builder' => Builder::make('members')->blocks([Block::make('note')->schema([TextInput::make('email')])]),
+    };
+
+    foreach ($flags as $flag => $value) {
+        $field->{$flag}($value);
+    }
+
+    return MountedItem::fromRequest(itemRequest('members', 0, $rows), $field->extraItemActions([Action::make('Act')->action('/act')]), $record);
+}
+
+function rowsOf(string $kind, array $emails, array $keys = []): array
+{
+    return array_map(fn (string $email, int $position): array|string => match ($kind) {
+        'simple' => $email,
+        'builder' => ['type' => 'note', 'data' => ['email' => $email]],
+        default => ['email' => $email, ...(isset($keys[$position]) ? ['__key' => $keys[$position]] : [])],
+    }, $emails, array_keys($emails));
+}
+
+it('refuses an answer that adds an item under addable(false), and one that removes an item under deletable(false)', function (string $kind) {
+    $held = rowsOf($kind, ['a', 'b']);
+
+    $refused = function (array $flags, array $answer) use ($kind, $held): ?string {
+        try {
+            flaggedItem($kind, $flags, $held)->fillState($answer);
+        } catch (ValidationException $e) {
+            return array_key_first($e->errors());
+        }
+
+        return null;
+    };
+
+    $grown = rowsOf($kind, ['a', 'b', 'c']);
+    $shrunk = rowsOf($kind, ['a']);
+    $edited = rowsOf($kind, ['b', 'z']);
+
+    expect($refused(['addable' => false], $grown))->toBe('members')
+        ->and($refused(['deletable' => false], $shrunk))->toBe('members')
+        ->and($refused(['addable' => false, 'deletable' => false], $grown))->toBe('members')
+        ->and($refused(['addable' => false, 'deletable' => false], $shrunk))->toBe('members');
+
+    // The positive controls: each flag forbids only its own direction, and an answer that keeps the
+    // count passes under both.
+    expect($refused([], $grown))->toBeNull()
+        ->and($refused([], $shrunk))->toBeNull()
+        ->and($refused(['addable' => false], $shrunk))->toBeNull()
+        ->and($refused(['deletable' => false], $grown))->toBeNull()
+        ->and($refused(['addable' => false, 'deletable' => false], $edited))->toBeNull()
+        ->and($refused(['addable' => false, 'deletable' => false], array_reverse($held)))->toBeNull();
+})->with(['a plain repeater' => 'repeater', 'a simple repeater' => 'simple', 'a builder' => 'builder']);
+
+it('reads a keyed row as its identity: a dropped record is a removal and a new keyless row an addition, whatever the count', function () {
+    $held = rowsOf('repeater', ['a', 'b'], [1, 2]);
+    $swapped = rowsOf('repeater', ['a', 'new'], [1]);
+
+    expect(fn () => flaggedItem('repeater', ['deletable' => false], $held)->fillState($swapped))->toThrow(ValidationException::class)
+        ->and(fn () => flaggedItem('repeater', ['addable' => false], $held)->fillState($swapped))->toThrow(ValidationException::class);
+
+    // A move, and an edit of the same records, change neither.
+    expect(flaggedItem('repeater', ['addable' => false, 'deletable' => false], $held)->fillState(rowsOf('repeater', ['b', 'a'], [2, 1])))
+        ->toBe(['members' => [['email' => 'b', '__key' => 2], ['email' => 'a', '__key' => 1]]]);
+
+    // Keyless rows the reader added in the browser and the answer swaps keep their count.
+    expect(flaggedItem('repeater', ['addable' => false, 'deletable' => false], rowsOf('repeater', ['x', 'y']))->fillState(rowsOf('repeater', ['y', 'q'])))
+        ->toBe(['members' => [['email' => 'y'], ['email' => 'q']]]);
+});
+
+it('evaluates a flag closure against the record the handler lent, and reads a create when none was', function () {
+    $draft = new User;
+    $saved = (new User)->forceFill(['id' => 5]);
+    $saved->exists = true;
+
+    $flags = ['addable' => fn (?Model $record, string $operation): bool => $record !== null && $operation === 'edit'];
+    $rows = rowsOf('repeater', ['a']);
+    $grown = rowsOf('repeater', ['a', 'b']);
+
+    expect(fn () => flaggedItem('repeater', $flags, $rows)->fillState($grown))->toThrow(ValidationException::class)
+        ->and(fn () => flaggedItem('repeater', $flags, $rows, $draft)->fillState($grown))->toThrow(ValidationException::class)
+        ->and(flaggedItem('repeater', $flags, $rows, $saved)->fillState($grown))->toHaveKey('members');
+});
+
+it('names a dotted field at its own path in the refusal', function () {
+    $field = Repeater::make('meta.members')->schema([TextInput::make('email')])->addable(false)->extraItemActions([Action::make('Act')->action('/act')]);
+    $item = MountedItem::fromRequest(itemRequest('meta.members', 0, [['email' => 'a']]), $field);
+
+    try {
+        $item->fillState([['email' => 'a'], ['email' => 'b']]);
+    } catch (ValidationException $e) {
+        expect(array_key_first($e->errors()))->toBe('meta.members')
+            ->and($e->errors()['meta.members'][0])->toBe(__('oriel::actions.item_not_addable'));
+
+        return;
+    }
+
+    $this->fail('the answer was not refused');
 });
 
 it('refuses to fill a disabled field', function () {

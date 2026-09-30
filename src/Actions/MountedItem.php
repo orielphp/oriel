@@ -173,7 +173,71 @@ final class MountedItem
             throw new LogicException(sprintf('fillState() writes a field the reader may edit, and "%s" is disabled.', $this->name));
         }
 
-        return [$this->name => $this->cutRows(array_values($rows))];
+        $rows = $this->cutRows(array_values($rows));
+
+        $this->assertFlagsHold($rows);
+
+        return [$this->name => $rows];
+    }
+
+    /**
+     * The flags are controls, and an answer draws none, so they hold here as they hold at a
+     * relationship save. A row is its record key where it has one, and counted where it has none,
+     * so a plain list is judged by its length and a keyed one by the records it keeps.
+     *
+     * @param  list<mixed>  $answer
+     *
+     * @throws ValidationException
+     */
+    private function assertFlagsHold(array $answer): void
+    {
+        $held = $this->cutRows();
+        $kept = self::recordKeys($answer);
+        $keyless = fn (array $rows): int => count($rows) - count(self::recordKeys($rows));
+        $context = $this->flagContext();
+
+        $grows = count($answer) > count($held) || $keyless($answer) > $keyless($held);
+        $shrinks = count($answer) < count($held) || array_diff(self::recordKeys($held), $kept) !== [];
+
+        if ($grows && ! $this->field->isAddable($context)) {
+            throw ValidationException::withMessages([$this->name => [__('oriel::actions.item_not_addable')]]);
+        }
+
+        if ($shrinks && ! $this->field->isDeletable($context)) {
+            throw ValidationException::withMessages([$this->name => [__('oriel::actions.item_not_deletable')]]);
+        }
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $rows
+     * @return list<string>
+     */
+    private static function recordKeys(array $rows): array
+    {
+        $keys = [];
+
+        foreach ($rows as $row) {
+            $key = is_array($row) ? ($row[Repeater::RECORD_KEY] ?? null) : null;
+
+            if (is_string($key) || is_int($key)) {
+                $keys[] = (string) $key;
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
+     * What a flag closure receives, as it does at a relationship save: the record and the operation
+     * the page drew it for. No record lent reads a create.
+     *
+     * @return array<string, mixed>
+     */
+    private function flagContext(): array
+    {
+        $operation = $this->record === null || ! $this->record->exists || $this->record->wasRecentlyCreated ? 'create' : 'edit';
+
+        return ['record' => $this->record, 'operation' => $operation, 'context' => $operation];
     }
 
     /**

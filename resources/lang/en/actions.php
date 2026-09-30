@@ -22,5 +22,7 @@ return [
     'parent_chain_malformed' => 'This request described its open forms in a shape that could not be read.',
     // ADR-0119: an item action's request did not name one of its field's rows.
     'item_malformed' => 'This request did not name an item of the list it came from.',
+    'item_not_addable' => 'This list takes no new items, so this action cannot add one.',
+    'item_not_deletable' => 'This list keeps its items, so this action cannot remove one.',
     'arguments_refused' => 'This request carried arguments the page did not issue for this action.',
 ];
