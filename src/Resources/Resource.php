@@ -52,6 +52,9 @@ abstract class Resource
     /** @var class-string<FormRequest>|null */
     protected static ?string $updateRequest = null;
 
+    /** The mutation routes routes() can leave unbound. */
+    public const array OPTIONAL_ROUTES = ['destroy', 'restore', 'forceDelete'];
+
     /** The page names getUrl() resolves; store/update/destroy are mutation routes, not pages. */
     private const array PAGE_NAMES = ['index', 'create', 'view', 'edit'];
 
@@ -248,9 +251,17 @@ abstract class Resource
      * Every route carries the resource class as a "resource" default, which lets the generic page
      * classes serve any resource and serializes into the route cache. "record" and "resource" are
      * reserved parameter names.
+     *
+     * Every mutation route is bound whether or not an action points at it, since a declared action
+     * lives on a table or page the resource cannot see. `except` names the ones an application
+     * draws no action for and leaves unbound: "destroy", "restore" and "forceDelete".
+     *
+     * @param  list<string>  $except
      */
-    public static function routes(?string $prefix = null): void
+    public static function routes(?string $prefix = null, array $except = []): void
     {
+        OmittedRoutes::assertKnown(static::class, $except, self::OPTIONAL_ROUTES);
+
         $slug = static::getSlug();
         $pages = static::getPages();
         $resource = static::class;
@@ -271,7 +282,7 @@ abstract class Resource
             static::getUpdateRequest();
         }
 
-        Route::prefix($prefix ?? $slug)->group(static function () use ($slug, $index, $pages, $resource): void {
+        Route::prefix($prefix ?? $slug)->group(static function () use ($slug, $index, $pages, $resource, $except): void {
             Route::get('/', $index)->name("{$slug}.index")->defaults('resource', $resource);
             Route::post('/'.Page::REACTIVE_SEGMENT, $index)->defaults('resource', $resource);
 
@@ -306,7 +317,9 @@ abstract class Resource
                 Route::get('/{record}/edit', $pages['edit'])->name("{$slug}.edit")->defaults('resource', $resource);
                 Route::post('/{record}/edit/'.Page::REACTIVE_SEGMENT, $pages['edit'])->defaults('resource', $resource);
                 Route::put('/{record}', [$pages['edit'], 'update'])->name("{$slug}.update")->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
-                Route::delete('/{record}', [$pages['edit'], 'destroy'])->name("{$slug}.destroy")->defaults('resource', $resource);
+                if (! in_array('destroy', $except, true)) {
+                    Route::delete('/{record}', [$pages['edit'], 'destroy'])->name("{$slug}.destroy")->defaults('resource', $resource);
+                }
 
                 // The soft-delete family's endpoints ride the edit page beside destroy(): each is
                 // a mutation on one resolved record with no page of its own.
@@ -318,8 +331,13 @@ abstract class Resource
                 //
                 // Their paths are literal segments under {record}, placed before the bare-{record}
                 // view route so it cannot swallow them.
-                Route::put('/{record}/restore', [$pages['edit'], 'restore'])->name("{$slug}.restore")->defaults('resource', $resource);
-                Route::delete('/{record}/force', [$pages['edit'], 'forceDestroy'])->name("{$slug}.forceDelete")->defaults('resource', $resource);
+                if (! in_array('restore', $except, true)) {
+                    Route::put('/{record}/restore', [$pages['edit'], 'restore'])->name("{$slug}.restore")->defaults('resource', $resource);
+                }
+
+                if (! in_array('forceDelete', $except, true)) {
+                    Route::delete('/{record}/force', [$pages['edit'], 'forceDestroy'])->name("{$slug}.forceDelete")->defaults('resource', $resource);
+                }
             }
 
             // Registered last: its path is a bare {record}, so it would otherwise swallow the
