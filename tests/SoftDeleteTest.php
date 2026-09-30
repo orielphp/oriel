@@ -276,8 +276,9 @@ it('keeps a group visible for a row where at least one child survives', function
         ])
         ->toNode();
 
-    // Restore is hidden on a live row but Delete is not, so the group stays.
-    expect($node['props']['rows'][0])->not->toHaveKey('_hiddenActions');
+    // Restore is hidden on a live row but Delete is not, so the group stays and the row names only
+    // the member it loses.
+    expect($node['props']['rows'][0]['_hiddenActions'])->toBe(['restore']);
 });
 
 // --- The presets' own defaults ------------------------------------------

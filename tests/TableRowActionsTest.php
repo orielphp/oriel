@@ -203,13 +203,69 @@ it('asks the conditions that do not read the record where the table draws, and t
 it('hides a row group whose own visible() reads the record, and one whose members all read it', function () {
     $props = openRowsTable([
         ActionGroup::make([Action::make('A')->url('/a/{key}')])->key('own')->visible(fn ($record): bool => $record['status'] === 'open'),
-        ActionGroup::make([Action::make('B')->url('/b/{key}')->visible(fn ($record): bool => $record['status'] === 'closed')])->key('members'),
+        ActionGroup::make([Action::make('B')->key('b')->url('/b/{key}')->visible(fn ($record): bool => $record['status'] === 'closed')])->key('members'),
     ]);
 
     expect($props['recordActions'])->toHaveCount(2)
         ->and($props['rows'][0]['_hiddenActions'])->toBe(['members'])
         ->and($props['rows'][1]['_hiddenActions'])->toBe(['own']);
 });
+
+it('hides a group member on the rows it says no to and keeps the group while another member stays', function () {
+    $props = openRowsTable([
+        ActionGroup::make([
+            Action::make('Close')->key('close')->url('/tickets/{key}/close')->visible(fn ($record): bool => $record['status'] === 'open'),
+            Action::make('Reopen')->key('reopen')->url('/tickets/{key}/reopen')->hidden(fn ($record): bool => $record['status'] === 'open'),
+            Action::make('View')->url('/tickets/{key}'),
+        ])->key('more'),
+    ]);
+
+    expect($props['rows'][0]['_hiddenActions'])->toBe(['reopen'])
+        ->and($props['rows'][1]['_hiddenActions'])->toBe(['close']);
+});
+
+it('hides a member of a nested group, and names the outer group alone once nothing is left in it', function () {
+    $props = openRowsTable([
+        ActionGroup::make([
+            ActionGroup::make([
+                Action::make('Close')->key('close')->url('/tickets/{key}/close')->visible(fn ($record): bool => $record['status'] === 'open'),
+                Action::make('Peek')->url('/tickets/{key}'),
+            ])->label('Inner')->key('inner'),
+        ])->key('outer'),
+        ActionGroup::make([
+            ActionGroup::make([
+                Action::make('Mute')->key('mute')->url('/tickets/{key}/mute')->visible(fn ($record): bool => $record['status'] === 'open'),
+            ])->label('Only')->key('only-inner'),
+        ])->key('only-outer'),
+    ]);
+
+    expect($props['rows'][0])->not->toHaveKey('_hiddenActions')
+        ->and($props['rows'][1]['_hiddenActions'])->toBe(['close', 'only-outer']);
+});
+
+it('refuses a group member that reads the record and carries no key', function () {
+    expect(fn () => openRowsTable([ActionGroup::make([Action::make('Close')->url('/tickets/{key}/close')->visible(fn ($record): bool => true)])->key('more')]))
+        ->toThrow(InvalidArgumentException::class, 'must carry key()');
+});
+
+it('refuses a key a member shares with another row action at any depth, whichever came first', function (Closure $recordActions) {
+    expect(fn () => openRowsTable($recordActions()))
+        ->toThrow(InvalidArgumentException::class, 'share the key "close"');
+})->with([
+    'member then top-level' => [fn () => [
+        ActionGroup::make([Action::make('A')->key('close')->url('/a/{key}')->visible(fn ($record): bool => true)])->key('g'),
+        Action::make('B')->key('close')->url('/b/{key}'),
+    ]],
+    'top-level then member' => [fn () => [
+        Action::make('B')->key('close')->url('/b/{key}'),
+        ActionGroup::make([Action::make('A')->key('close')->url('/a/{key}')->visible(fn ($record): bool => true)])->key('g'),
+    ]],
+    'two members' => [fn () => [ActionGroup::make([
+        Action::make('A')->key('close')->url('/a/{key}')->visible(fn ($record): bool => true),
+        Action::make('B')->key('close')->url('/b/{key}')->visible(fn ($record): bool => true),
+    ])->key('g')]],
+    'member and its group' => [fn () => [ActionGroup::make([Action::make('A')->key('close')->url('/a/{key}')->visible(fn ($record): bool => true)])->key('close')]],
+]);
 
 it('refuses a row action that reads the record in its visibility and carries no key', function () {
     expect(fn () => openRowsTable([Action::make('Close')->url('/tickets/{key}/close')->visible(fn ($record): bool => true)]))
