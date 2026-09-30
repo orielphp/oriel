@@ -273,7 +273,7 @@ trait CanReorderRecords
         $column = (string) $this->reorderColumn;
 
         // A local: the null guard cannot narrow a property across the closure.
-        $base = $this->query;
+        $base = $this->requireScopedQuery();
 
         DB::connection($base->getModel()->getConnectionName())->transaction(function () use ($base, $orderedKeys, $column): void {
             /** @var array<string, Model> $models */

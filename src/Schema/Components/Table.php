@@ -190,6 +190,7 @@ final class Table extends Component implements DefersLoading
         $this->assertPaginationModeIsDrawable();
         $this->assertClosureSourceIsServable();
         $this->assertSelectionResolverHasASource();
+        $this->assertQueryScopesHaveAQuery();
         $this->assertBaseFiltersHaveQueries();
 
         // Refused rather than silently ignored: columns-layout mode cannot reorder columns.
@@ -834,7 +835,7 @@ final class Table extends Component implements DefersLoading
         $state = $this->tableState($request);
 
         if ($export->exportsSelection()) {
-            $query = $this->exportOrder(clone $this->query, $state);
+            $query = $this->exportOrder($this->requireScopedQuery(), $state);
 
             // The selection names rows by the table's own key, a pivot key on a relation
             // manager's pivot rows, and the export reads records by their model key.
@@ -843,7 +844,7 @@ final class Table extends Component implements DefersLoading
             return $export->startExport($request, $query, array_values(array_map(static fn (mixed $key): string => is_scalar($key) ? (string) $key : '', $keys)));
         }
 
-        $query = $this->searchedAndFilteredQuery($request) ?? clone $this->query;
+        $query = $this->searchedAndFilteredQuery($request) ?? $this->requireScopedQuery();
 
         return $export->startExport($request, $this->exportOrder($query, $state));
     }
@@ -902,7 +903,7 @@ final class Table extends Component implements DefersLoading
      */
     public function findRecord(string $key, Request $request): ?Model
     {
-        $query = $this->searchedAndFilteredQuery($request);
+        $query = $this->searchedAndFilteredQuery($request, isResolvingRecord: true);
 
         return $query === null ? null : $this->constrainToRowKeys($query, [$key])->first();
     }
@@ -1046,15 +1047,16 @@ final class Table extends Component implements DefersLoading
      *
      * @return Builder<covariant Model>|null
      */
-    private function searchedAndFilteredQuery(Request $request): ?Builder
+    private function searchedAndFilteredQuery(Request $request, bool $isResolvingRecord = false): ?Builder
     {
-        if ($this->query === null) {
+        $query = $this->scopedQuery($isResolvingRecord);
+
+        if ($query === null) {
             return null;
         }
 
         $state = $this->tableState($request);
 
-        $query = clone $this->query;
         $query = $this->applySearch($query, $this->resolveSearchTerm($state), $this->resolveColumnSearches($state));
 
         return $this->applyColumnAggregates($this->applyFilters($query, $this->resolveFilters($state)));

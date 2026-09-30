@@ -12,6 +12,7 @@ use LogicException;
 use Oriel\Oriel\Schema\Filters\Filter;
 use Oriel\Oriel\Schema\Filters\QueryBuilder;
 use Oriel\Oriel\Schema\Filters\TernaryFilter;
+use Oriel\Oriel\Schema\Support\GroupedScope;
 
 /**
  * The mutually exclusive data sources: query() for a request-driven page, records() for a static
@@ -30,6 +31,9 @@ trait HasQuery
 
     private ?Closure $resolveSelectedRecordsUsing = null;
 
+    /** @var list<Closure> */
+    private array $queryScopes = [];
+
     /**
      * Any model: the table reads only declared column attributes.
      *
@@ -47,13 +51,85 @@ trait HasQuery
     }
 
     /**
-     * v5's name. Null for a records() table.
+     * v5's modifyQueryUsing(): a scope appended to the table's query and run wherever the table
+     * reads it, with `query` and `isResolvingRecord` (true while one record is looked up by its
+     * key). Scopes run in the order they were added, each mutating the builder it is given. What a
+     * scope adds to the where clause is grouped apart from the rest, so an orWhere in it cannot
+     * widen the query; an ordering it adds is the table's base ordering, which a sort replaces.
+     * Refused where there is no query to narrow.
+     *
+     * @param  Closure(Builder<covariant Model>, bool): mixed  $callback
+     */
+    public function modifyQueryUsing(Closure $callback): static
+    {
+        $this->queryScopes[] = $callback;
+
+        return $this;
+    }
+
+    /**
+     * v5's name, and the scoped query it returns: a clone, so reading it stacks nothing. Null for a
+     * records() table.
      *
      * @return Builder<covariant Model>|null
      */
-    public function getQuery(): ?Builder
+    public function getQuery(bool $isResolvingRecord = false): ?Builder
     {
-        return $this->query;
+        return $this->scopedQuery($isResolvingRecord);
+    }
+
+    /**
+     * Every read of the table's own query starts here, so a scope holds on every path: the rows and
+     * their count, the search, the filters, the summaries, the selection, a reorder and an export.
+     *
+     * @return Builder<covariant Model>|null
+     */
+    private function scopedQuery(bool $isResolvingRecord = false): ?Builder
+    {
+        if ($this->query === null) {
+            return null;
+        }
+
+        $query = clone $this->query;
+
+        foreach ($this->queryScopes as $scope) {
+            GroupedScope::run($query, function (Builder $scoped) use ($scope, $isResolvingRecord, $query): void {
+                $result = $this->evaluate($scope, ['query' => $scoped, 'isResolvingRecord' => $isResolvingRecord]);
+
+                if ($result !== null && $result !== $query) {
+                    throw new InvalidArgumentException(sprintf(
+                        'A modifyQueryUsing() closure on the table "%s" must return the builder it was given or nothing; it returned %s. It narrows the query in place, so a different builder would slip out from under the scope.',
+                        $this->id,
+                        $result instanceof Builder ? 'another builder' : get_debug_type($result),
+                    ));
+                }
+            });
+        }
+
+        return $query;
+    }
+
+    /**
+     * For the paths that have already refused a table without a query.
+     *
+     * @return Builder<covariant Model>
+     */
+    private function requireScopedQuery(bool $isResolvingRecord = false): Builder
+    {
+        return $this->scopedQuery($isResolvingRecord) ?? throw new LogicException(sprintf('The table "%s" has no query() to read.', $this->id));
+    }
+
+    /** Only a query() can be narrowed; elsewhere the scope would do nothing, and v5 ignores it silently. */
+    private function assertQueryScopesHaveAQuery(): void
+    {
+        if ($this->queryScopes !== [] && $this->query === null) {
+            throw new LogicException(sprintf(
+                'The table "%s" declares modifyQueryUsing() and is fed by %s. Only a query() can be narrowed: %s.',
+                $this->id,
+                $this->dataSource !== null ? 'a records() closure' : 'records()',
+                $this->dataSource !== null ? 'apply the scope inside the closure, which builds its own query' : 'an array is already the rows',
+            ));
+        }
     }
 
     /**
