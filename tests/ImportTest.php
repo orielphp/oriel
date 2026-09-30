@@ -974,7 +974,7 @@ it('keeps an orWhere in modifyQuery() inside the scope, so it cannot select a re
     {
         public static function modifyQuery(Builder $query): Builder
         {
-            return $query->where('email', 'like', '%@nowhere.test')->orWhere('name', 'Inside');
+            return $query->where('email', 'like', '%@example.com')->orWhere('name', 'Nobody');
         }
     };
 

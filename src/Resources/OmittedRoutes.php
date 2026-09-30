@@ -19,7 +19,7 @@ final class OmittedRoutes
      */
     public static function assertKnown(string $owner, array $except, array $known): void
     {
-        $unknown = array_filter($except, static fn (mixed $name): bool => ! is_string($name) || ! in_array($name, $known, true));
+        $unknown = array_filter($except, static fn (mixed $name): bool => ! in_array($name, $known, true));
 
         if ($unknown === []) {
             return;
