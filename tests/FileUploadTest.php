@@ -147,6 +147,15 @@ describe('the token', function (): void {
             ->and(Upload::verify($descriptor->value, 'attachments'))->toBeNull();
     });
 
+    it('keeps an import\'s token out of every other field, and every other field\'s out of the import', function (): void {
+        $import = Upload::receive(UploadedFile::fake()->create('rows.csv'), 'oriel-import:App\\Importers\\Members');
+        $plain = Upload::receive(UploadedFile::fake()->create('rows.csv'), 'avatar');
+
+        expect(Upload::verify($import->value, 'oriel-import:App\\Importers\\Members'))->not->toBeNull()
+            ->and(Upload::verify($import->value, 'avatar'))->toBeNull()
+            ->and(Upload::verify($plain->value, 'oriel-import:App\\Importers\\Members'))->toBeNull();
+    });
+
     it('binds to the field rather than to a position inside it', function (): void {
         $descriptor = Upload::receive(UploadedFile::fake()->create('a.pdf'), 'attachments');
 

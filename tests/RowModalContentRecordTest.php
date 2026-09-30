@@ -537,6 +537,23 @@ class RmcOuterRowPage extends Page
     }
 }
 
+// An outer table whose query leaves a row out, to prove a key naming it is not found through the query.
+class RmcScopedOuterRowPage extends Page
+{
+    protected function content(): array
+    {
+        return [Table::make('projects')->query(RmcProject::query()->where('code', '!=', 'ghost')->orWhereNull('code'))->columns([TextColumn::make('name')])->recordActions([
+            Action::make('Open')
+                ->key('open')
+                ->modalContent([
+                    Table::make('tasks')->query(RmcTask::query())->columns([TextColumn::make('title')])->recordActions([
+                        Action::make('Retitle')->key('retitle')->action('/rmc/retitle/{key}')->schema([TextInput::make('title')->default(fn (?RmcTask $record): ?string => $record?->getAttribute('title'))]),
+                    ]),
+                ]),
+        ])];
+    }
+}
+
 // The outer row cannot be found by key in a records() table, so a fetcher of a table in its row
 // modal is refused there, as one in the row modal itself is.
 class RmcRecordsOuterRowPage extends Page
@@ -924,6 +941,7 @@ beforeEach(function (): void {
     Page::route('rmc-gate', RmcGatePage::class);
     Page::route('rmc-pinned-gate', RmcPinnedGatePage::class);
     Page::route('rmc-outer-row', RmcOuterRowPage::class);
+    Page::route('rmc-scoped-outer-row', RmcScopedOuterRowPage::class);
     Page::route('rmc-records-outer-row', RmcRecordsOuterRowPage::class);
     Page::route('rmc-withheld-parent-reader', RmcWithheldParentReaderPage::class);
     Page::route('rmc-review', RmcReviewPage::class);
@@ -1352,6 +1370,19 @@ it('answers a fetcher of a table inside a row modal only for an outer row its ro
         ->and(rmcScope($this, '/rmc-outer-row', $payload((string) $secret->getKey())))->toBeNull()
         ->and(rmcScope($this, '/rmc-outer-row', $payload(null)))->toBeNull()
         ->and(rmcScope($this, '/rmc-outer-row', $payload('999')))->toBeNull();
+});
+
+it('answers a fetcher of a table inside a row modal only for an outer key its table reaches, and only a non-empty string', function (): void {
+    $apollo = RmcProject::create(['name' => 'Apollo']);
+    $ghost = RmcProject::create(['name' => 'Ghost', 'code' => 'ghost']);
+    $task = RmcTask::create(['title' => 'Brief']);
+
+    $payload = fn (mixed $outer): array => ['state' => ['title' => ''], 'updated' => null, 'action' => 'retitle', Page::REACTIVE_RECORD_KEY => (string) $task->getKey(), Page::REACTIVE_OUTER_RECORD_KEY => $outer];
+
+    expect(rmcScope($this, '/rmc-scoped-outer-row', $payload((string) $apollo->getKey()))['children'][0]['props']['default'] ?? null)->toBe('Brief')
+        ->and(rmcScope($this, '/rmc-scoped-outer-row', $payload((string) $ghost->getKey())))->toBeNull()
+        ->and(rmcScope($this, '/rmc-scoped-outer-row', $payload('')))->toBeNull()
+        ->and(rmcScope($this, '/rmc-scoped-outer-row', $payload([(string) $apollo->getKey()])))->toBeNull();
 });
 
 it('refuses a fetcher of a table inside a records() table\'s row modal, whose outer row it cannot name', function (): void {
