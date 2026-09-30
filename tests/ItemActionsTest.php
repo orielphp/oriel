@@ -151,7 +151,7 @@ it('validates the item alone with the rules its field composes, casting numbers'
 
     $valid = MountedItem::fromRequest(itemRequest('members', 0, $rows), membersRepeater());
 
-    expect($valid->getItemState())->toEqual(['email' => 'ada@example.test', 'age' => 36]);
+    expect($valid->getItemState())->toBe(['email' => 'ada@example.test', 'age' => 36.0]);
 });
 
 it('stops on an invalid item and reports its fields at their own paths, and no other item is judged', function () {
@@ -271,4 +271,11 @@ it('reads and validates a repeater whose field name is a path', function () {
         ->and($good->getItemState())->toBe(['email' => 'ada@example.test'])
         ->and($good->fillState($rows))->toBe(['meta.members' => [['email' => 'ada@example.test'], ['email' => '']]])
         ->and(fn () => $bad->getItemState())->toThrow(ValidationException::class);
+});
+
+it('does not judge the list itself when it validates one item', function () {
+    $repeater = Repeater::make('members')->schema([TextInput::make('email')->email()->required()])->minItems(3)->extraItemActions([Action::make('Send')->action('/send')]);
+    $rows = [['email' => 'ada@example.test'], ['email' => 'grace@example.test']];
+
+    expect(MountedItem::fromRequest(itemRequest('members', 0, $rows), $repeater)->getItemState())->toBe(['email' => 'ada@example.test']);
 });

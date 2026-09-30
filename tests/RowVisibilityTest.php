@@ -81,6 +81,14 @@ class RvPage extends Page
                     rvTasks('tasks', [Action::make('Peek')->key('peek')->modalContent([$deep()])]),
                 ]),
             ])])],
+            // A pinned opener further in lends its record to the layout after it.
+            'pinned-mid-deep' => [$projects([Action::make('Open')->key('open')->modalContent([
+                Action::make('Mid')->key('mid')->record(RvProject::query()->where('name', 'Apollo')->firstOrFail())->modalContent([
+                    Section::make('Tasks')->visible(rvNotClosed())->schema([
+                        rvTasks('tasks', [Action::make('Peek')->key('peek')->modalContent([$deep()])]),
+                    ]),
+                ]),
+            ])])],
             'plain-deep' => [$projects([Action::make('Open')->key('open')->modalContent([
                 rvTasks('tasks', [Action::make('Peek')->key('peek')->modalContent([$deep()])]),
             ])])],
@@ -111,6 +119,14 @@ final class RvPinnedDeepPage extends RvPage
     protected function shape(): string
     {
         return 'pinned-deep';
+    }
+}
+
+final class RvPinnedMidDeepPage extends RvPage
+{
+    protected function shape(): string
+    {
+        return 'pinned-mid-deep';
     }
 }
 
@@ -157,6 +173,7 @@ beforeEach(function (): void {
     Page::route('rv-layout-deep', RvLayoutDeepPage::class);
     Page::route('rv-plain-deep', RvPlainDeepPage::class);
     Page::route('rv-pinned-deep', RvPinnedDeepPage::class);
+    Page::route('rv-pinned-mid-deep', RvPinnedMidDeepPage::class);
 });
 
 it('answers a live action under a row action that reads its row, for the row it names', function (): void {
@@ -199,4 +216,11 @@ it('answers under a layout reading a row a pinned outer row action lends', funct
     $live = ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'deeplive'];
 
     expect(rvScope($this, '/rv-pinned-deep', $live)['key'] ?? null)->toBe('deeplive');
+});
+
+it('answers under a layout reading a row a pinned opener further in lends', function (): void {
+    RvProject::create(['name' => 'Apollo']);
+    RvTask::create(['title' => 'Brief']);
+
+    expect(rvScope($this, '/rv-pinned-mid-deep', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'deeplive'])['key'] ?? null)->toBe('deeplive');
 });
