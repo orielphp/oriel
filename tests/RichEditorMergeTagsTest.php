@@ -455,6 +455,27 @@ it('reports a value closure that throws and renders that tag as nothing, leaving
     Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'no owner on this record');
 });
 
+it('stops expanding tags once the output is past the cut, so a large value is not copied per tag', function (Htmlable|string $value, string $expected) {
+    $html = '<p>'.str_repeat(tag('big'), 420).'</p>';
+    $renderer = (new RichContentRenderer)->mergeTags(['big' => $value]);
+
+    memory_reset_peak_usage();
+    $before = memory_get_peak_usage();
+    $out = $renderer->render($html);
+    $grown = memory_get_peak_usage() - $before;
+
+    // 420 copies of 1 MB is roughly 400 MB; one copy and the budget's stop is a few MB.
+    expect($grown)->toBeLessThan(30 * 1024 * 1024)
+        ->and($out)->toBe($expected);
+})->with([
+    'a text value' => [fn () => str_repeat('a', 1_000_000), '<p>'.str_repeat('a', 19_997).'</p>'],
+    'an html value' => [fn () => new HtmlString('<b>'.str_repeat('a', 1_000_000).'</b>'), '<p><b>'.str_repeat('a', 19_994).'</b></p>'],
+]);
+
+it('still resolves every tag when the values are small', function () {
+    expect(renderTags('<p>'.str_repeat(tag('a').'|', 420).'</p>', ['a' => 'x']))->toBe('<p>'.str_repeat('x|', 420).'</p>');
+});
+
 it('drops srcset and source, which the toolbar never writes and the media belt never checked', function () {
     $html = (new RichContentRenderer)->render('<img src="https://ok.test/a.png" srcset="data:image/png;base64,AAAA 1x" alt="a"><picture><source srcset="data:image/png;base64,AAAA"><img src="https://ok.test/b.png" alt="b"></picture>');
 

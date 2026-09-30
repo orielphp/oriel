@@ -186,8 +186,9 @@ final readonly class RichContentRenderer
             return;
         }
 
-        /** @var array<string, string|Element> $values text, or a parsed holder whose children are cloned per tag */
+        /** @var array<string, array{string|Element, int}> $values text, or a parsed holder whose children are cloned per tag, with the bytes it adds */
         $values = [];
+        $budget = self::MAX_INPUT_LENGTH;
 
         foreach ($spans as $span) {
             $id = $span->getAttribute('data-id');
@@ -197,19 +198,31 @@ final readonly class RichContentRenderer
                 continue;
             }
 
-            if (! array_key_exists($id, $values)) {
-                $value = self::mergeTagValue($id, $map);
+            // What follows a value that already fills the cut is dropped by the cut, so copying
+            // the value once more per tag would only spend memory.
+            if ($budget <= 0) {
+                $span->remove();
 
-                if ($value instanceof Htmlable) {
-                    $holder = $document->createElement('div');
-                    $holder->innerHTML = $value->toHtml();
-                    $value = $holder;
-                }
-
-                $values[$id] = $value;
+                continue;
             }
 
-            $value = $values[$id];
+            if (! array_key_exists($id, $values)) {
+                $value = self::mergeTagValue($id, $map);
+                if ($value instanceof Htmlable) {
+                    $markup = $value->toHtml();
+                    $size = strlen($markup);
+                    $holder = $document->createElement('div');
+                    $holder->innerHTML = $markup;
+                    $value = $holder;
+                } else {
+                    $size = strlen($value);
+                }
+
+                $values[$id] = [$value, $size];
+            }
+
+            [$value, $size] = $values[$id];
+            $budget -= $size;
 
             $span->replaceWith(...(is_string($value) ? [$value] : array_map(
                 fn (Node $child): Node => $child->cloneNode(true),
