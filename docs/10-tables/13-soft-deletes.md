@@ -116,7 +116,7 @@ protected static function recordRouteBindingWithoutScopes(): array
 
 This is opt-in rather than automatic, matching Filament, which generates the same override for `make:resource --soft-deletes` and leaves it off otherwise. Making it automatic would widen what every resource exposes by URL the day its model gained the trait.
 
-It changes only record resolution, never the table's query. The trashed filter scopes that, and its default keeps the list live-only.
+It changes only record resolution, never the table's query. Record resolution starts from that query, so a scope the table declares also holds for the record routes. The trashed filter scopes that, and its default keeps the list live-only.
 
 A relation manager has the same seam, `recordRouteBindingWithoutScopes()`, and it covers both of that class's resolution paths at once.
 
