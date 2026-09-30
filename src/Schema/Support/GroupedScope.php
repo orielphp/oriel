@@ -37,4 +37,23 @@ final class GroupedScope
         $group->wheres = $added;
         $base->wheres = [...array_slice($base->wheres, 0, $before), ['type' => 'Nested', 'query' => $group, 'boolean' => 'and']];
     }
+
+    /**
+     * Wraps the wheres a query already holds in one AND group when they hold an OR, so a key or a
+     * scope appended after them narrows all of them instead of only the last branch.
+     *
+     * @param  Builder<covariant Model>  $query  mutated in place
+     */
+    public static function groupExisting(Builder $query): void
+    {
+        $base = $query->getQuery();
+
+        if (! in_array('or', array_column($base->wheres, 'boolean'), true)) {
+            return;
+        }
+
+        $group = $base->forNestedWhere();
+        $group->wheres = $base->wheres;
+        $base->wheres = [['type' => 'Nested', 'query' => $group, 'boolean' => 'and']];
+    }
 }

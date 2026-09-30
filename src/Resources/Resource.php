@@ -13,6 +13,7 @@ use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use LogicException;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Pages\CreateRecord;
 use Oriel\Oriel\Resources\Pages\EditRecord;
@@ -378,7 +379,7 @@ abstract class Resource
      * and all, read as a lookup by key (`isResolvingRecord` true), so a row the list leaves out is
      * not one a reader can open, update or delete by guessing its id. v5 gets the same result by
      * sharing `getEloquentQuery()` between its list and its binding; Oriel's table carries its own
-     * query, so binding starts there. A table fed by `records()` has no query and binds through
+     * query, so binding uses it as a membership test: the model's own query, limited to the keys the table's query selects, so nothing the table selects, joins or groups reaches the record that is bound. A table fed by `records()` has no query and binds through
      * the model. Filters, search and sort are the reader's browsing and are not part of it. This
      * is v5's `getRecordRouteBindingEloquentQuery()` under a shorter name.
      *
@@ -401,8 +402,21 @@ abstract class Resource
      */
     protected static function recordRouteBindingQuery(): Builder
     {
-        return (static::getTable()->getQuery(isResolvingRecord: true) ?? static::getModel()::query())
-            ->withoutGlobalScopes(static::recordRouteBindingWithoutScopes());
+        $without = static::recordRouteBindingWithoutScopes();
+        $binding = static::getModel()::query()->withoutGlobalScopes($without);
+        $listed = static::getTable()->getQuery(isResolvingRecord: true);
+
+        if ($listed === null) {
+            return $binding;
+        }
+
+        if ($listed->getQuery()->limit !== null || $listed->getQuery()->offset !== null) {
+            throw new LogicException(sprintf('The table of %s limits its query, so the rows it lists cannot scope a record lookup. Override recordRouteBindingQuery() to say which records may be opened.', static::class));
+        }
+
+        $key = $binding->getModel()->getQualifiedKeyName();
+
+        return $binding->whereIn($key, $listed->withoutGlobalScopes($without)->reorder()->select($key));
     }
 
     /**

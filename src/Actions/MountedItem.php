@@ -72,7 +72,7 @@ final class MountedItem
             || ! array_is_list($rows)
             || (! is_int($index) && ! (is_string($index) && ctype_digit($index)))
             || ! array_key_exists((int) $index, $rows)
-            || (is_int($max = $field->getMaxItems()) && count($rows) > $max)
+            || (is_int($max = $field->getDeclaredMaxItems()) && count($rows) > $max)
         ) {
             throw ValidationException::withMessages([self::REQUEST_KEY => [__('oriel::actions.item_malformed')]]);
         }

@@ -92,6 +92,8 @@ trait HasQuery
 
         $query = clone $this->query;
 
+        GroupedScope::groupExisting($query);
+
         foreach ($this->queryScopes as $scope) {
             GroupedScope::run($query, function (Builder $scoped) use ($scope, $isResolvingRecord, $query): void {
                 $result = $this->evaluate($scope, ['query' => $scoped, 'isResolvingRecord' => $isResolvingRecord]);

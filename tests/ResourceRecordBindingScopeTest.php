@@ -70,6 +70,22 @@ class RbScopedResource extends RbQueryResource
     }
 }
 
+class RbOrResource extends RbQueryResource
+{
+    public static function table(Table $table): Table
+    {
+        return $table->query(RbProject::query()->where('owner', 'reader')->orWhere('owner', 'public'))->columns([TextColumn::make('name')]);
+    }
+}
+
+class RbSelectResource extends RbQueryResource
+{
+    public static function table(Table $table): Table
+    {
+        return $table->query(RbProject::query()->select('id', 'name'))->columns([TextColumn::make('name')]);
+    }
+}
+
 class RbRecordsResource extends RbQueryResource
 {
     public static function table(Table $table): Table
@@ -118,4 +134,20 @@ it('resolves an ungated record when the table has no query to scope by', functio
     RbRecordsResource::routes();
 
     $this->get("/rb-records/{$this->theirs->id}/edit", ['X-Inertia' => 'true'])->assertOk();
+});
+
+it('binds the record the address names when the table query holds an orWhere, and 404s on the one it leaves out', function (): void {
+    RbOrResource::routes();
+    $public = RbProject::create(['name' => 'Pub', 'owner' => 'public']);
+
+    $this->put("/rb-ors/{$public->id}", ['name' => 'Renamed'])->assertRedirect();
+    $this->put("/rb-ors/{$this->theirs->id}", ['name' => 'Hijacked'])->assertNotFound();
+
+    expect($public->fresh()->name)->toBe('Renamed')
+        ->and($this->mine->fresh()->name)->toBe('Mine')
+        ->and($this->theirs->fresh()->name)->toBe('Theirs');
+});
+
+it('binds the whole record when the table query selects some columns only', function (): void {
+    expect(RbSelectResource::resolveRecord($this->mine->id)->getAttributes())->toBe(['id' => $this->mine->id, 'name' => 'Mine', 'owner' => 'reader']);
 });

@@ -10,6 +10,7 @@ use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
 
 /*
@@ -67,6 +68,18 @@ class RlPage extends Page
                 $group->visible($notClosed);
 
                 return [$table];
+            case 'late-layout':
+                $layout = Section::make('Tasks')->schema([$inner()]);
+                $table = $projects([Action::make('Open')->key('open')->modalContent([$layout])]);
+                $layout->visible($notClosed);
+
+                return [$table];
+            case 'late-layout-direct':
+                $layout = Section::make('Live')->schema([Action::make('Direct')->key('direct')->action('/rl/direct')->schema([TextInput::make('body')->live()->afterStateUpdated(fn (): null => null)])]);
+                $table = $projects([Action::make('Open')->key('open')->modalContent([$layout])]);
+                $layout->visible($notClosed);
+
+                return [$table];
             default:
                 return [$projects([Action::make('Open')->key('open')->modalContent([$inner()])])];
         }
@@ -88,6 +101,22 @@ final class RlLateGroupPage extends RlPage
     protected function shape(): string
     {
         return 'late-group';
+    }
+}
+
+final class RlLateLayoutPage extends RlPage
+{
+    protected function shape(): string
+    {
+        return 'late-layout';
+    }
+}
+
+final class RlLateLayoutDirectPage extends RlPage
+{
+    protected function shape(): string
+    {
+        return 'late-layout-direct';
     }
 }
 
@@ -125,6 +154,8 @@ beforeEach(function (): void {
     Page::route('rl-early', RlEarlyPage::class);
     Page::route('rl-late-opener', RlLateOpenerPage::class);
     Page::route('rl-late-group', RlLateGroupPage::class);
+    Page::route('rl-late-layout', RlLateLayoutPage::class);
+    Page::route('rl-late-layout-direct', RlLateLayoutDirectPage::class);
     Page::route('rl-plain', RlPlainPage::class);
 });
 
@@ -135,11 +166,21 @@ it('answers an inner action for the outer row the opener shows and not for the o
 
     expect(rlScope($this, $uri, $task, $open)['key'] ?? null)->toBe('inner')
         ->and(rlScope($this, $uri, $task, $closed))->toBeNull();
-})->with(['set before the table took it' => '/rl-early', 'chained onto the opener after' => '/rl-late-opener', 'chained onto the group after' => '/rl-late-group']);
+})->with(['set before the table took it' => '/rl-early', 'chained onto the opener after' => '/rl-late-opener', 'chained onto the group after' => '/rl-late-group', 'chained onto a layout on the way after' => '/rl-late-layout']);
 
 it('answers an inner action for any outer row when nothing above it is asked per row', function (): void {
     $closed = RlProject::create(['name' => 'Closed', 'code' => 'closed']);
     $task = RlTask::create(['title' => 'Brief']);
 
     expect(rlScope($this, '/rl-plain', $task, $closed)['key'] ?? null)->toBe('inner');
+});
+
+it('answers an action directly under a layout only for the row the layout shows, however the condition was added', function (): void {
+    $open = RlProject::create(['name' => 'Apollo']);
+    $closed = RlProject::create(['name' => 'Closed', 'code' => 'closed']);
+    $direct = fn (RlProject $row): array => ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'direct', Page::REACTIVE_RECORD_KEY => (string) $row->getKey()];
+    $post = fn (array $payload): ?array => $this->post('/rl-late-layout-direct/'.Page::REACTIVE_SEGMENT, [Page::REACTIVE_KEY => $payload], ['X-Inertia' => 'true', 'X-Inertia-Version' => '1', 'X-Inertia-Partial-Data' => Page::ACTION_SCOPE_PROP, 'X-Inertia-Partial-Component' => 'OrielPage'])->assertOk()->json('props.'.Page::ACTION_SCOPE_PROP);
+
+    expect($post($direct($open))['key'] ?? null)->toBe('direct')
+        ->and($post($direct($closed)))->toBeNull();
 });
