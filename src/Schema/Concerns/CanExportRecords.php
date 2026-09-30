@@ -34,6 +34,7 @@ use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Enums\Width;
+use Oriel\Oriel\Schema\Support\GroupedScope;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
@@ -233,11 +234,13 @@ trait CanExportRecords
         /** @var array<string, mixed> $data */
         $data = Validator::make($request->all(), $rules, $form->getValidationMessages($request), $form->getValidationAttributes($request))->validate();
 
-        $query = $exporter::modifyQuery($query ?? $exporter::getModel()::query());
+        $query ??= $exporter::getModel()::query();
         $options = [...$this->getOptions(), ...Arr::except($data, ['columnMap'])];
 
+        GroupedScope::run($query, static fn (Builder $scope): Builder => $exporter::modifyQuery($scope));
+
         if ($this->modifyQueryUsing !== null) {
-            $query = $this->evaluateBuilder($this->modifyQueryUsing, ['query' => $query, 'options' => $options], $query, 'modifyQueryUsing()');
+            GroupedScope::run($query, fn (Builder $scope): Builder => $this->evaluateBuilder($this->modifyQueryUsing, ['query' => $scope, 'options' => $options], $scope, 'modifyQueryUsing()'));
         }
 
         if ($keys !== null) {

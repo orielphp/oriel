@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Closure;
 use Illuminate\Bus\PendingBatch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -101,18 +102,26 @@ class XptMemberExporter extends Exporter
     }
 }
 
-function xptTable(): Table
+class XptOrScopedExporter extends XptMemberExporter
+{
+    public static function modifyQuery(Builder $query): Builder
+    {
+        return $query->where('email', 'like', '%nomatch')->orWhere('name', 'Grace');
+    }
+}
+
+function xptTable(string $exporter = XptMemberExporter::class, ?Closure $actionScope = null): Table
 {
     return Table::make('members')
         ->query(XptMember::query())
         ->columns([TextColumn::make('name')->searchable()->sortable(), TextColumn::make('email')->toggledHiddenByDefault()])
         ->headerActions([
-            ExportAction::make()->exporter(XptMemberExporter::class)->action('/xpt/export/export')->chunkSize(2),
+            ExportAction::make()->exporter($exporter)->modifyQueryUsing($actionScope)->action('/xpt/export/export')->chunkSize(2),
             ExportAction::make()->key('hidden-export')->exporter(XptMemberExporter::class)->action('/xpt/export/hidden-export')->hidden(),
             ExportAction::make()->key('disabled-export')->exporter(XptMemberExporter::class)->action('/xpt/export/disabled-export')->disabled(),
             ExportAction::make()->key('staff-export')->exporter(XptMemberExporter::class)->action('/xpt/export/staff-export')->authGuard('staff'),
         ])
-        ->toolbarActions([ExportBulkAction::make()->exporter(XptMemberExporter::class)->action('/xpt/export/export-selected')]);
+        ->toolbarActions([ExportBulkAction::make()->exporter($exporter)->modifyQueryUsing($actionScope)->action('/xpt/export/export-selected')]);
 }
 
 class XptPage extends Page
@@ -488,6 +497,33 @@ it('exports inside the table\'s query scope, for the reader\'s view and for a se
 
     // Grace sits outside the scope: the reader's view and a selection that names her both leave her out.
     expect($csvs)->toBe(["\u{FEFF}Name\nAda\nAlan\n", "\u{FEFF}Name\nAda\nAlan\n"]);
+});
+
+it('keeps an orWhere in the exporter\'s modifyQuery() inside the table\'s scope, for the reader\'s view and for a selection', function (): void {
+    Route::post('/xpt/orscope/{action}', fn (Request $request, string $action) => xptTable(XptOrScopedExporter::class)->modifyQueryUsing(fn (Builder $query) => $query->where('name', '!=', 'Grace'))->export($action, $request));
+    $keys = array_map(strval(...), XptMember::query()->pluck('id')->all());
+    $onlyName = xptColumnMap(['email' => ['isEnabled' => false], 'team' => ['name' => ['isEnabled' => false]]]);
+
+    $this->actingAs($this->reader)->post('/xpt/orscope/export', ['columnMap' => $onlyName])->assertRedirect();
+    $this->actingAs($this->reader)->post('/xpt/orscope/export-selected', ['records' => $keys, 'columnMap' => $onlyName])->assertRedirect();
+
+    $csvs = Export::query()->orderBy('id')->get()->map(fn (Export $export): string => xptCsv($export))->all();
+
+    expect($csvs)->toBe(["\u{FEFF}Name\n", "\u{FEFF}Name\n"]);
+});
+
+it('keeps an orWhere in the action\'s modifyQueryUsing() inside the table\'s scope, for the reader\'s view and for a selection', function (): void {
+    $orScope = fn (Builder $query): Builder => $query->where('email', 'like', '%nomatch')->orWhere('name', 'Grace');
+    Route::post('/xpt/oraction/{action}', fn (Request $request, string $action) => xptTable(XptMemberExporter::class, $orScope)->modifyQueryUsing(fn (Builder $query) => $query->where('name', '!=', 'Grace'))->export($action, $request));
+    $keys = array_map(strval(...), XptMember::query()->pluck('id')->all());
+    $onlyName = xptColumnMap(['email' => ['isEnabled' => false], 'team' => ['name' => ['isEnabled' => false]]]);
+
+    $this->actingAs($this->reader)->post('/xpt/oraction/export', ['columnMap' => $onlyName])->assertRedirect();
+    $this->actingAs($this->reader)->post('/xpt/oraction/export-selected', ['records' => $keys, 'columnMap' => $onlyName])->assertRedirect();
+
+    $csvs = Export::query()->orderBy('id')->get()->map(fn (Export $export): string => xptCsv($export))->all();
+
+    expect($csvs)->toBe(["\u{FEFF}Name\n", "\u{FEFF}Name\n"]);
 });
 
 it('exports in the reader\'s sort alone, never led by the table\'s grouping, as v5 does', function (): void {
