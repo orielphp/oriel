@@ -6,10 +6,10 @@ namespace Oriel\Oriel\Uploads;
 
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Oriel\Oriel\Support\PurposeEncrypter;
 
 /**
  * The upload token, the only part of an upload Oriel owns. The application owns the route, as it
@@ -29,6 +29,9 @@ use InvalidArgumentException;
 final class Upload
 {
     /** Payload keys are short because the token is base64 of ciphertext and rides in form state. */
+    /** Binds the token to this use, so no other encrypted value of the application decrypts as one. */
+    private const string PURPOSE = 'oriel-upload-token';
+
     private const KIND_PENDING = 'p';
 
     private const KIND_RETAINED = 'r';
@@ -221,7 +224,7 @@ final class Upload
     /** @param array<string, mixed> $payload */
     private static function encode(array $payload): string
     {
-        return Crypt::encryptString((string) json_encode($payload));
+        return PurposeEncrypter::for(self::PURPOSE)->encryptString((string) json_encode($payload));
     }
 
     /**
@@ -234,7 +237,7 @@ final class Upload
     private static function decode(string $token): ?array
     {
         try {
-            $decoded = json_decode(Crypt::decryptString($token), true);
+            $decoded = json_decode(PurposeEncrypter::for(self::PURPOSE)->decryptString($token), true);
         } catch (DecryptException) {
             return null;
         }
