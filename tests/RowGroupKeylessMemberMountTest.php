@@ -34,9 +34,13 @@ class RgkPage extends Page
     {
         $coded = fn (RgkProject $record): bool => $record->getAttribute('code') === 'secret';
 
+        $late = ActionGroup::make([Action::make('Late')->key('late-wrap')->action('/rgk/late/{key}')->schema([TextInput::make('q')])->extraModalFooterActions([
+            Action::make('Late inner')->key('late-inner')->action('/rgk/late-inner/{key}')->schema([TextInput::make('q')->live()->afterStateUpdated(fn (): null => null)]),
+        ])])->key('late-menu');
+
         $live = fn (string $label, string $key): Action => Action::make($label)->key($key)->action("/rgk/{$key}/{key}")->schema([TextInput::make('q')->live()->afterStateUpdated(fn (): null => null)]);
 
-        return [Table::make('projects')->query(RgkProject::query())->columns([TextColumn::make('name')])->recordActions([
+        $table = Table::make('projects')->query(RgkProject::query())->columns([TextColumn::make('name')])->recordActions([
             ActionGroup::make([
                 $live('Ping', 'ping'),
                 ActionGroup::make([$live('Deep', 'deep')])->label('Deeper')->key('deeper'),
@@ -46,7 +50,14 @@ class RgkPage extends Page
                 ActionGroup::make([$live('Pong', 'pong')])->label('Gated inside')->key('gated-inside')->visible($coded),
             ])->key('outer'),
             ActionGroup::make([$live('Open', 'open')])->key('open-menu'),
-        ])];
+            ActionGroup::make([$live('Pin', 'pin')->record(RgkProject::make(['name' => 'Pinned']))])->key('pinned')->visible($coded),
+            $late,
+        ]);
+
+        // Chained after the table registered it.
+        $late->visible($coded);
+
+        return [$table];
     }
 }
 
@@ -86,6 +97,8 @@ it('refuses to mount a member that reads nothing when the group around it hides 
     'a member of a group inside a group that hides' => 'pong',
     'an action drawn in the modal of a member' => 'inner',
     'a formless mounter drawn in the modal of a member' => 'check',
+    'a member pinned to a record of its own' => 'pin',
+    'an action drawn in the modal of a member of a group chained after the table' => 'late-inner',
 ]);
 
 it('mounts a member that reads nothing, whichever row, when no group around it hides per row', function (): void {
