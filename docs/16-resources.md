@@ -105,7 +105,7 @@ On store, `mutateFormDataBeforeCreate(array $data): array` runs on the validated
 
 The list table's [export actions](23-exports.md) post to an export route the resource registers beside its others, so an `ExportAction` in `table()` needs no `action()`.
 
-Record resolution has its own hook: `resolveRecord(int|string $key): Model` resolves the `{record}` route parameter, defaulting to `findOrFail` on the model, so a missing record 404s exactly like implicit binding. By default it looks the record up through your list table's own `query()` and `modifyQueryUsing()` scopes, given `isResolvingRecord` as true, so a row the list does not draw is a 404 on the edit, update and delete routes as well. A table fed by `records()` has no query, and its resource binds through the model. Override it for a custom key column or soft delete handling.
+Record resolution has its own hook: `resolveRecord(int|string $key): Model` resolves the `{record}` route parameter, defaulting to `findOrFail` on the model, so a missing record 404s exactly like implicit binding. By default it looks the record up through your list table's own `query()` and `modifyQueryUsing()` scopes, given `isResolvingRecord` as true, so a row the list does not draw is a 404 on the edit, update and delete routes as well. A table fed by `records()` has no query, and its resource binds through the model. The table's query is used only to say which keys may be opened, so a join, a column list or an `orWhere` in it cannot change which record is bound; a query with a `limit()` or `offset()` is refused, and you override `recordRouteBindingQuery()` there. Override it for a custom key column or soft delete handling.
 
 ## Filling the form from the record
 
