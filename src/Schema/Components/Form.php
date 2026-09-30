@@ -541,7 +541,7 @@ final class Form extends Component
     /** Null makes the route 404. */
     public function findAsyncSelect(string $name): ?Select
     {
-        return $this->asyncSelectNamed($this->selectFieldsIn($this->componentChildren()), $name);
+        return $this->asyncSelectNamed($this->answerableSelectsIn($this->componentChildren()), $name);
     }
 
     /**

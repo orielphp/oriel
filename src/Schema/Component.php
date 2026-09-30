@@ -277,6 +277,39 @@ abstract class Component
     }
 
     /**
+     * Whether asking this component's visibility needs the reader's form state, which a request
+     * with no form has none of.
+     *
+     * @internal
+     */
+    public function visibilityReadsState(): bool
+    {
+        foreach ([$this->visibleCondition, $this->hiddenCondition] as $condition) {
+            if ($condition instanceof Closure && self::readsState($condition)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Hidden by something the server can ask alone: a literal, or a closure that reads no form
+     * state and no record it does not hold. A condition reading `$get` is the reader's own UI
+     * logic and never counts.
+     *
+     * @internal
+     */
+    public function isHiddenWithoutState(): bool
+    {
+        if ($this->visibilityReadsState() || ($this->visibilityReadsRecord() && ($this->evaluationBag()['record'] ?? null) === null)) {
+            return false;
+        }
+
+        return ! $this->isVisible();
+    }
+
+    /**
      * Marks a table's row action as one whose visibility is asked once per row, as v5 asks it at
      * draw time: a condition reading `$record` is left out of isVisible() while no record is lent
      * and asked by recordConditionsHold() for each row.
@@ -553,7 +586,7 @@ abstract class Component
      * the parameter name or its declared type. A nested modal's parents count: they arrive only
      * through its page's re-evaluation (ADR-0113).
      */
-    private static function readsState(Closure $closure): bool
+    protected static function readsState(Closure $closure): bool
     {
         foreach (new ReflectionFunction($closure)->getParameters() as $parameter) {
             if (in_array($parameter->getName(), ['get', 'set'], true)) {
