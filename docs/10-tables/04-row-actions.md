@@ -167,6 +167,8 @@ Table::make('users')
 
 The same placeholder rule applies through the group: a grouped url or action carrying any placeholder other than `{key}` is rejected as you build the table, so a typo inside a menu is caught as early as one on an inline action.
 
+An action inside a menu can hide for a single row too, and a menu left empty hides itself on that row; see [your own per-record action](13-soft-deletes.md#your-own-per-record-action).
+
 ## Making the whole row navigate
 
 `recordUrl()` makes an entire row navigable to its own detail page, rather than only a dedicated row action. Pass a closure that receives the row's `record` and returns the url; it runs once per row, so it can vary the destination however the record demands. Clicking anywhere in the row navigates, and the row's first visible text column renders as a real link, so the destination is reachable by keyboard and announced by assistive technology exactly as any other link on the page. A pinned image column such as an avatar is skipped, since a text link is announced far more usefully than an image one. `openRecordUrlInNewTab()` opens that link in a new tab instead, evaluated once for the whole table since it is not something a single row varies.

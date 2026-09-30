@@ -278,6 +278,17 @@ return response()->json(['state' => $item->fillState([...$moved, ...$rows])]);
 
 Nothing is stored by this. The rows live in the form until the reader submits it, and the submit validates them as it always does. A row that keeps its record key is a claim the save checks against the relation, and a row with none is a new row. A row that keeps its record key stays the same row wherever the answer moves it, collapsed state included, and a row with no key keeps the keyless row at its own position when it is of the same type, and is otherwise a new row. If the reader changed the list (typed, added, removed or reordered a row) while the request was on its way, the answer is not applied to it: their edit stands, and the notification still shows. `fillState()` refuses a disabled field.
 
+`fillState()` also holds the list's `addable()` and `deletable()`. An answer with more rows than the request carried is refused under `addable(false)`, and one with fewer under `deletable(false)`, as a 422 whose message the field paints. A row's record key is its identity where it has one, counted as often as it appears, so a record dropped is a removal and a key the list did not hold is an addition even when the length is unchanged; a row without a key is counted. A row that gains or loses its key counts as a removal beside an addition. Keys compare as strings. Moving rows, editing them and swapping keyless rows for keyless rows change neither.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('members')->schema([TextInput::make('email')])->addable(false)->deletable(false)
+```
+
+Read this for what it is. The list the check compares against is the one the request carried, so it holds your handler to what it was handed; it is not a check on what a reader posts, and the flags on a plain list stay controls at the save, where they only hide buttons. A `relationship()` repeater is different: its save refuses a new row under `addable(false)` and a dropped record under `deletable(false)`, whatever the answer said. The check also does not cover `maxItems()` or `minItems()` (the submit's rules do), `cloneable(false)` or `reorderable(false)`, and a handler that returns its own JSON without `fillState()` is not checked at all. Post it with `Accept: application/json`, as the renderer does, or Laravel answers the refusal with a redirect.
+
 The row is validated in a form that holds only this field, so a rule or a closure that reads another field of the form sees nothing there. Keep a cross field check in the FormRequest, where the submit runs it. A click also retires the errors this field already carried, since an answer's messages are read against the order the list held when the click left.
 
 ### What an item action cannot be

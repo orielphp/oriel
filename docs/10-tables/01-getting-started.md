@@ -55,6 +55,34 @@ Given a closure instead of an array, `records()` becomes a custom data source: t
 
 A table takes one source or the other. Setting both `query()` and `records()` throws an `InvalidArgumentException` as you build it.
 
+## Narrowing the query
+
+`modifyQueryUsing()` appends a scope to a table's `query()`, as Filament's does. The closure receives the builder as `$query` and narrows it in place, and the table runs it on every read of its own query: the rows and their count, the search, the filters, the summaries, a selection and select all, a reorder, an export, and the lookup of one row for its modal.
+
+```php
+use App\Models\Project;
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('active-projects')
+    ->query(Project::query())
+    ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'active'))
+    ->columns([TextColumn::make('name')->searchable()])
+```
+
+Calling it again adds a second scope that runs after the first. A closure may also ask for `$isResolvingRecord`, which is true while the table looks one row up by its key and false otherwise, for a scope that should differ there.
+
+Three things differ from Filament, all on the side of the closure being unable to do harm.
+
+- **What the scope adds to the where clause is one group.** Eloquent leaves a leading `orWhere` loose, and `orWhere('status', 'draft')` written first would have widened the whole query around it, tenant constraint included. The wheres a scope adds are wrapped as one `AND` group whatever their shape, so an `orWhere` inside it only widens the scope. Search and filters land inside the scope for the same reason.
+- **An ordering it adds is the table's base ordering.** A sort the table resolves replaces it, as it replaces any base order (see [what a base query's own order means](#what-a-base-querys-own-order-means)).
+- **It returns the builder it was given, or nothing.** Filament lets a scope return another builder and carries on with that one; here a different builder is refused, naming the closure, because it would slip out from under the group.
+
+A table fed by `records()`, an array or a closure, has no query to narrow, and `modifyQueryUsing()` on one is refused when the table is built rather than ignored. Apply the scope inside a `records()` closure, which builds its own query.
+
+Design rationale: [ADR-0120 The small tails](../adr/0120-the-small-tails.md).
+
 ## Setting the initial order
 
 `defaultSort()` sets the column and direction the table uses before the reader sorts it. The direction is `asc` or `desc`, and it is validated as you build the table.
