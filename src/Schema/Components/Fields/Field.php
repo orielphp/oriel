@@ -98,6 +98,19 @@ abstract class Field extends Component
     }
 
     /**
+     * Disabled by a literal or a closure that reads no form state, as isHiddenWithoutState() reads
+     * hidden.
+     *
+     * @internal
+     */
+    public function isDisabledWithoutState(): bool
+    {
+        $disabled = $this->propValue('disabled');
+
+        return ! ($disabled instanceof Closure && self::readsState($disabled)) && $this->isDisabled();
+    }
+
+    /**
      * Live validation through Precognition, plus a schema re-evaluation on a reactive() form so
      * `$get` closures recompute and afterStateUpdated hooks fire. v5's signature: a bare call
      * fires per keystroke, `live(onBlur: true)` on blur. `onBlur` with `debounce` is refused: v5

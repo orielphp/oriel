@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Concerns;
 
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
 
@@ -38,6 +39,39 @@ trait FindsSelectFields
                 ...$selects,
                 ...$this->selectFieldsIn($component->componentChildren()),
                 ...$this->selectFieldsIn($component->slotComponents()),
+            ];
+        }
+
+        return $selects;
+    }
+
+    /**
+     * The selects an options request may be answered for: selectFieldsIn() without any select, or
+     * any component above one, that the page hides or disables. A hidden field's option labels are
+     * not the reader's to enumerate, so the route answers as the mount does.
+     *
+     * @param  list<Component>  $components
+     * @return list<Select>
+     */
+    private function answerableSelectsIn(array $components): array
+    {
+        $selects = [];
+
+        foreach ($components as $component) {
+            if ($component->isHiddenWithoutState() || ($component instanceof Field && $component->isDisabledWithoutState())) {
+                continue;
+            }
+
+            if ($component instanceof Select) {
+                $selects[] = $component;
+
+                continue;
+            }
+
+            $selects = [
+                ...$selects,
+                ...$this->answerableSelectsIn($component->componentChildren()),
+                ...$this->answerableSelectsIn($component->slotComponents()),
             ];
         }
 

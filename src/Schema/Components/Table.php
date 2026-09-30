@@ -2154,7 +2154,7 @@ final class Table extends Component implements DefersLoading
             }
         }
 
-        return $this->asyncSelectNamed($this->actionSchemaSelects(), $name);
+        return $this->asyncSelectNamed($this->answerableSelectsIn(self::visibleActions([...$this->recordActions, ...$this->toolbarActions])), $name);
     }
 
     /** The row action a key names, through groups too. Null for an unknown key. */
@@ -2234,6 +2234,10 @@ final class Table extends Component implements DefersLoading
             return null;
         }
 
+        foreach ($action->componentChildren() as $child) {
+            $child->applyReactiveContext(ReactiveContext::recordOnly($record));
+        }
+
         $select = $this->findRowAsyncSelect($actionKey, $field);
 
         if ($select === null) {
@@ -2254,7 +2258,7 @@ final class Table extends Component implements DefersLoading
             return null;
         }
 
-        $selects = $this->selectFieldsIn($action->componentChildren());
+        $selects = $this->answerableSelectsIn($action->componentChildren());
 
         if ($this->query !== null) {
             foreach ($selects as $select) {
