@@ -211,3 +211,7 @@ A round trip that needs a row further out than the nearest outer one (a layout o
 
 - **A group member hidden for one row (S, pre-existing since ADR-0080).** `_hiddenActions` names the top-level row actions and groups only, so `RestoreAction` inside a group beside `DeleteAction` draws on a live row, and a member with `visible($record)` does the same. v5 asks each member's visibility when it draws the group (`packages/actions/src/ActionGroup.php:475` and `:486`, over the group's `getActions()`). Fix direction: the row key carries member keys at any depth, the renderer filters recursively, member keys refused when not unique across the table.
 - **A record-reading `visible()` on a row action's modal footer action stays asked against the lent row, not per row** (unchanged; ADR-0114 R2-2).
+
+## Amendment (ADR-0120): a group member hidden for one row
+
+The filing "a group member hidden for one row" is closed. A member that varies by record is named by its own key on the row's `_hiddenActions`, at any depth, and a group left with nothing is named alone. Keys are unique across a table's actions, groups and members, and a member that reads the record must carry one; both are checked when actions are pushed and again at serialization. The renderer filters the list recursively. One edge the adversarial review found stays filed: a member that reads nothing, inside a group that hides itself for a row, can be mounted for that row, because it names no row.

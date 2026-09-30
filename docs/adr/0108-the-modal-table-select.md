@@ -118,3 +118,6 @@ The board gains the ModalTableSelect row at `partial`, the RelationManagers row 
 
 Multiple mode shipped on the relationship sync ADR-0109 builds for three fields, so D4's carried remainder is closed: BelongsToMany with `pivotData()`, HasMany and HasManyThrough, `getOptionLabelsUsing()`, `minItems()`, `maxItems()` and `ignoreRelatedRecords()`, and `multiple()` is no longer refused. A single picker now accepts a BelongsToMany, synced to the one record it holds, as v5's does. Found by execution: the resource edit page read the form's relations before it gave the form its model, so an edit page carrying a relationship picker threw; this record's tests saved through the resource and never rendered its edit page. The page now sets the model first. The review's finding 5 described a disabled field's posted value reaching `validated()`; ADR-0109 D0 fixed it.
 
+## Amendment (ADR-0120): table query scopes are built
+
+The filed `Table::modifyQueryUsing()` is built at M. Its falsifier, that every path already routes through one builder accessor, did not fire: the query was read at seven sites, now behind `scopedQuery()`. The grouped scope this record introduced for the picker (and ADR-0109 corrected) is one shared helper, `Schema/Support/GroupedScope.php`, which the table and the relationship fields both call. The table applies it eagerly to its own clone.
