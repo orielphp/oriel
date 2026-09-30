@@ -93,3 +93,7 @@ Clicked live on `https://oriel-playground.test/oriel-item-actions` through agent
 
 - **An answer does not enforce a plain repeater's `addable(false)` or `deletable(false)`** (S): a handler can grow or shrink the list; a relationship repeater's save refuses it and `maxItems` refuses an over-long one.
 - **A group member hidden for one row** (S, ADR-0118 amendment): unchanged and pre-existing.
+
+## Amendment (ADR-0120): the flags hold on an answer
+
+The first filing under "Filed, not built" is closed. `MountedItem::fillState()` now refuses, as a 422 naming the field, an answer that grows the list under `addable(false)` or shrinks it under `deletable(false)`, on plain repeaters, simple repeaters, table repeaters and builders alike. A record key is the identity where a row has one, counted as often as it appears, and a row without one is counted; the list compared against is the one the request carried, so this holds a handler to what it was handed and is no check on what a reader posts. The interplay bullet above that says an answer is independent of the flags is superseded for those two flags; the reorder flags, `maxItems()`, `minItems()` and `cloneable(false)` are still not checked on an answer.
