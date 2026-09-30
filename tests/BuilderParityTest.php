@@ -1530,7 +1530,7 @@ function fixtureBuilders(): array
             Step::make('Account')->schema([TextInput::make('email')->label('Email')]),
             Step::make('Billing')
                 ->description('Card and VAT')
-                ->icon('credit-card')
+                ->icon('circle-check')
                 ->schema([TextInput::make('card')->label('Card')])
                 ->deferLoading()
                 ->withhold(),
