@@ -243,7 +243,7 @@ Repeater::make('members')
     ])
 ```
 
-A click posts the whole list and the position of the row it was clicked in to the action's own route, without leaving the page, then applies the JSON the route answers. Your controller names the field the way the page builds it and reads the row through `MountedItem`:
+A click posts the whole list and the position of the row it was clicked in to the action's own route, without leaving the page, then applies the JSON the route answers. Your controller names the field the way the page builds it and reads the row through `MountedItem`, which refuses a list of more rows than the field's `maxItems()`, as the ordinary submit does:
 
 ```php
 use Oriel\Oriel\Actions\MountedItem;

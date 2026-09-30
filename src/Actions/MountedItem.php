@@ -50,7 +50,7 @@ final class MountedItem
      * none: the handler was not reached from an item.
      *
      * @throws ValidationException when the payload is not the field's, its position is not one of
-     *                             its rows, or its rows are not a list
+     *                             its rows, its rows are not a list, or they number more than its maxItems()
      */
     public static function fromRequest(Request $request, Repeater|Builder $field, ?Model $record = null): ?self
     {
@@ -72,6 +72,7 @@ final class MountedItem
             || ! array_is_list($rows)
             || (! is_int($index) && ! (is_string($index) && ctype_digit($index)))
             || ! array_key_exists((int) $index, $rows)
+            || (is_int($max = $field->getMaxItems()) && count($rows) > $max)
         ) {
             throw ValidationException::withMessages([self::REQUEST_KEY => [__('oriel::actions.item_malformed')]]);
         }

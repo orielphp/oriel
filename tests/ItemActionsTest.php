@@ -129,6 +129,14 @@ it('refuses a payload that names another field, a row that is not there, or rows
     'a payload that is not a map' => ['members'],
 ]);
 
+it('refuses rows past the field\'s maxItems, as the ordinary submit does, and reads rows at it', function () {
+    $rows = fn (int $count): array => array_fill(0, $count, ['email' => 'a@b.c']);
+    $field = membersRepeater()->maxItems(2);
+
+    expect(fn () => MountedItem::fromRequest(itemRequest('members', 0, $rows(3)), $field))->toThrow(ValidationException::class)
+        ->and(MountedItem::fromRequest(itemRequest('members', 0, $rows(2)), $field)?->getIndex())->toBe(0);
+});
+
 it('answers the position, and the raw item cut to the fields the schema declares', function () {
     $rows = [
         ['email' => 'ada@example.test', 'age' => '36', 'stowaway' => 'x'],
