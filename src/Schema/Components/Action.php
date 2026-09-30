@@ -81,7 +81,7 @@ class Action extends Component
     private bool $pathAsksRecord = false;
 
     /** Whether something above this action's table is asked its visibility of the outer row. */
-    private bool $asksOuterRow = false;
+    private bool|Closure $asksOuterRow = false;
 
     /** Whether this action's table is itself drawn in a row's modal, so no row further out can be lent. */
     private bool $tableInRowModal = false;
@@ -666,7 +666,7 @@ class Action extends Component
      * Stamps the registration context's placeholder rules so serialization can check what a url(),
      * action() or prefill() closure resolves to. The last registration wins.
      */
-    public function placeholderScope(PlaceholderScope $scope, ?self $opener = null, bool $pathAsksRecord = false, bool $asksOuterRow = false, bool $tableInRowModal = false): static
+    public function placeholderScope(PlaceholderScope $scope, ?self $opener = null, bool $pathAsksRecord = false, bool|Closure $asksOuterRow = false, bool $tableInRowModal = false): static
     {
         $this->placeholderScope = $scope;
         $this->drawnInModal = $opener !== null;
@@ -686,7 +686,10 @@ class Action extends Component
                 // A table in a row's modal names that row as well as its own (member 3).
                 // Two row modals deep, no row further out than the nearest is lent (R4-1).
                 if ($scope === PlaceholderScope::Row) {
-                    $drawn->drawnInRowModal(! $this->tableInRowModal && ($this->asksRow() || ($this->lentRecord() === null && $asks)));
+                    $namesOuterRow = ! $this->tableInRowModal && ($this->asksRow() || ($this->lentRecord() === null && $asks));
+
+                    // What was true when registered stays true; a condition chained on later adds to it.
+                    $drawn->drawnInRowModal(fn (): bool => $namesOuterRow || (! $this->tableInRowModal && $this->asksRow()));
                 }
 
                 continue;
@@ -696,6 +699,17 @@ class Action extends Component
         }
 
         return $this;
+    }
+
+    /**
+     * Whether this action's round trips name the outer row of the row modal that draws its table.
+     * Read when asked, for the reason on asksLentRow().
+     *
+     * @internal
+     */
+    public function asksOuterRow(): bool
+    {
+        return $this->asksOuterRow instanceof Closure ? ($this->asksOuterRow)() : $this->asksOuterRow;
     }
 
     /** What this action's modal lends what it draws: its own record, else its opener's. */
