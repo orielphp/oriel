@@ -622,7 +622,7 @@ class RmcReviewPage extends Page
             ])],
             'nested-hidden-for-record' => [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
                 Action::make('Rename')->key('rename')->action('/rmc/rename/{key}')->schema([TextInput::make('name')->default(fn (?Model $record): mixed => $record?->getAttribute('name'))])->modalContent([
-                    Action::make('Inspect')->key('inspect')->action('/rmc/inspect')->hiddenForRecord(fn (): bool => true)->schema([TextInput::make('note')->default(fn (?Model $record): string => 'rec:'.$record?->getAttribute('name'))]),
+                    Action::make('Inspect')->key('inspect')->action('/rmc/inspect')->schema([TextInput::make('note')->default(fn (?Model $record): string => 'rec:'.$record?->getAttribute('name'))]),
                 ]),
             ])],
             default => [Table::make('projects')->query(RmcProject::query())->columns([TextColumn::make('name')])->recordActions([
@@ -1416,7 +1416,7 @@ it('has an action whose own visible() reads the lent row name its row, and asks 
         ->and(rmcScope($this, '/rmc-review-own-visible', ['state' => ['body' => 'x'], 'updated' => 'body', 'action' => 'self']))->toBeNull();
 });
 
-it('asks record visibility only of the row actions the table draws per row, as the drawing does', function (): void {
+it('draws a row modal\'s nested action whole, with the row the modal lends it', function (): void {
     $apollo = RmcProject::create(['name' => 'Apollo']);
 
     $rename = rmcScope($this, '/rmc-review-nested-hidden', ['state' => ['name' => ''], 'updated' => null, 'action' => 'rename', Page::REACTIVE_RECORD_KEY => (string) $apollo->getKey()]);
@@ -1425,6 +1425,27 @@ it('asks record visibility only of the row actions the table draws per row, as t
     expect(rmcFind($rename, 'inspect'))->not->toBeNull()
         ->and($inspect['children'][0]['props']['default'] ?? null)->toBe('rec:Apollo');
 });
+
+dataset('places a modal draws an action', [
+    'its content' => fn (Action $inner): Action => Action::make('Open')->key('open')->modalContent([$inner]),
+    'its footer' => fn (Action $inner): Action => Action::make('Open')->key('open')->requiresConfirmation()->extraModalFooterActions([$inner]),
+    'a group in its content' => fn (Action $inner): Action => Action::make('Open')->key('open')->modalContent([ActionGroup::make([$inner])->key('menu')]),
+    'a group in a group' => fn (Action $inner): Action => Action::make('Open')->key('open')->modalContent([ActionGroup::make([ActionGroup::make([$inner])->key('deep')->label('Deeper')])->key('menu')]),
+    'a nested modal' => fn (Action $inner): Action => Action::make('Open')->key('open')->modalContent([Action::make('Mid')->key('mid')->modalContent([$inner])]),
+]);
+
+it('refuses visibleForRecord() and hiddenForRecord() on an action a modal draws, where nothing would ask them', function (Closure $place, string $condition): void {
+    $inner = Action::make('Inner')->key('inner')->{$condition}(fn (): bool => true);
+
+    expect(fn () => $place($inner)->toNode())->toThrow(LogicException::class, 'which only a table asks');
+})->with('places a modal draws an action')->with(['visibleForRecord', 'hiddenForRecord']);
+
+it('serializes the same placements with a plain condition, and a row action with its own per row condition', function (Closure $place): void {
+    $inner = Action::make('Inner')->key('inner')->hidden(fn (?Model $record): bool => $record?->getAttribute('code') === 'closed');
+
+    expect($place($inner)->toNode()['type'])->toBe('action')
+        ->and(Action::make('Row')->key('row')->hiddenForRecord(fn (): bool => true)->toNode()['type'])->toBe('action');
+})->with('places a modal draws an action');
 
 it('answers nothing two tables deep under an outer row action that asks its row, which no key names', function (): void {
     RmcProject::create(['name' => 'Apollo']);
