@@ -548,7 +548,7 @@ public function draft(Request $request)
 }
 ```
 
-- `getRawData()` is what the reader typed, unvalidated, cut to the fields the parent declares.
+- `getRawData()` is what the reader posted, unvalidated, cut to the top level fields the parent declares. Nothing else about a field is checked: a hidden, disabled or `dehydrated(false)` field passes with whatever the request carried, and a repeater or builder field passes its whole posted subtree, keys nothing declares included. Treat it as the reader's own input, and act only on what `getValidatedData()` returns.
 - `getValidatedData()` validates it with the rules the parent's fields declare, as the parent's own submit would. When it fails, the errors are painted on the parent modal's own fields, and a nested modal whose submit failed stays open and says the form behind it needs attention. A form request's `ownRules()` are not applied, because they belong to the parent's request, not its fields.
 - `fillData()` writes values back into the parent's open modal, only into fields it draws. Nothing is saved: the parent validates them at its own submit.
 - `getArguments()` is the parent's arguments (see [Passing arguments to an action](06-actions.md#passing-arguments-to-an-action)). In the handler they are the ones its entry in the chain carries, sealed to the parent's own request, so a changed seal is refused; inside the nested modal they are the ones the page declared the parent with.

@@ -7,6 +7,7 @@ use Illuminate\Validation\ValidationException;
 use Oriel\Oriel\Actions\MountedAction;
 use Oriel\Oriel\Effects\Effect;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 
 /*
@@ -62,6 +63,22 @@ it('cuts the raw state to the fields the declared parent names', function (): vo
 
     expect($parent->getRawData())->toBe(['title' => 'March', 'team' => ['name' => 'Ops'], 'internal' => 'z'])
         ->and($parent->getKey())->toBe('create-invoice');
+});
+
+it('passes a hidden, disabled or non dehydrated field and a repeater\'s whole subtree as posted, which the docs state', function (): void {
+    $parentAction = Action::make('Edit')->key('edit')->action('/edit')->schema([
+        TextInput::make('shown'),
+        TextInput::make('hidden')->hidden(),
+        TextInput::make('locked')->disabled(),
+        Repeater::make('rows')->schema([TextInput::make('name')]),
+    ]);
+
+    $parent = MountedAction::fromRequest(nestedRequest([[
+        'key' => 'edit',
+        'state' => ['shown' => 'a', 'hidden' => 'b', 'locked' => 'c', 'rows' => [['name' => 'x', 'smuggled' => 'y']], 'undeclared' => 'z'],
+    ]]), $parentAction);
+
+    expect($parent->getRawData())->toBe(['shown' => 'a', 'hidden' => 'b', 'locked' => 'c', 'rows' => [['name' => 'x', 'smuggled' => 'y']]]);
 });
 
 it('validates the parent state with the parent schema\'s rules and casts its numbers', function (): void {
