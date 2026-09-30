@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Oriel\Oriel\Schema\Components\Fields\FileUpload;
@@ -165,6 +166,16 @@ describe('the token', function (): void {
         expect(Upload::verify($descriptor->value, 'attachments.0'))->not->toBeNull()
             ->and(Upload::verify($descriptor->value, 'attachments.7'))->not->toBeNull()
             ->and(Upload::verify($descriptor->value, 'avatar.0'))->toBeNull();
+    });
+
+    it('refuses a ciphertext the application made for anything else, even one shaped like a token', function (): void {
+        // Laravel's encrypted casts store Crypt::encryptString(json_encode(...)), so a value a reader
+        // could get the application to encrypt for them must not pass as a token.
+        $lookalike = Crypt::encryptString((string) json_encode(['k' => 'p', 'd' => 'local', 'p' => 'private/plan.txt', 'n' => 'plan.txt', 'f' => 'avatar']));
+        $issued = Upload::receive(UploadedFile::fake()->image('face.png'), 'avatar');
+
+        expect(Upload::verify($lookalike, 'avatar'))->toBeNull()
+            ->and(Upload::verify($issued->value, 'avatar'))->not->toBeNull();
     });
 
     it('refuses a tampered token', function (): void {

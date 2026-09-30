@@ -7,6 +7,7 @@ namespace Oriel\Oriel\RichContent;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Encryption\Encrypter;
 use JsonException;
+use Oriel\Oriel\Support\PurposeEncrypter;
 
 /**
  * The `data-id` a stored attachment carries: its disk, path and visibility, encrypted, so a render
@@ -57,12 +58,6 @@ final class FileAttachmentId
     /** The application's encrypter, its current and previous keys each derived for this purpose. */
     private static function encrypter(): Encrypter
     {
-        /** @var Encrypter $application */
-        $application = app('encrypter');
-        $derive = static fn (string $key): string => substr(hash_hmac('sha256', self::PURPOSE, $key, true), 0, strlen($key));
-        $cipher = config('app.cipher');
-
-        return (new Encrypter($derive($application->getKey()), is_string($cipher) ? $cipher : 'aes-256-cbc'))
-            ->previousKeys(array_map($derive, $application->getPreviousKeys()));
+        return PurposeEncrypter::for(self::PURPOSE);
     }
 }
