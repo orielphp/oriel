@@ -288,6 +288,14 @@ it('writes the table\'s rows as the reader sees them, in chunks, as CSV and XLSX
         ->and(array_column(array_column($flashed[0]['actions'], 'props'), 'label'))->toBe(['Download .csv', 'Download .xlsx']);
 });
 
+it('ignores a column the exporter hides, however the reader ticks it', function (): void {
+    $this->actingAs($this->reader)
+        ->post('/xpt/export/export?search=gr', ['columnMap' => xptColumnMap(['secret' => ['isEnabled' => true, 'label' => 'Leaked']])])
+        ->assertRedirect();
+
+    expect(xptCsv(Export::query()->sole()))->toBe("\u{FEFF}Name,\"Email address\",Team\nGrace,grace@example.com,Blue\n");
+});
+
 it('narrows to the reader\'s search, and follows the reader\'s sort', function (): void {
     $this->actingAs($this->reader)->post('/xpt/export/export?search=gr', ['columnMap' => xptColumnMap()])->assertRedirect();
     $this->actingAs($this->reader)->post('/xpt/export/export?sort=-name', ['columnMap' => xptColumnMap(['email' => ['isEnabled' => false], 'team' => ['name' => ['isEnabled' => false]]])])->assertRedirect();

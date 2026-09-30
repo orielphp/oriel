@@ -161,6 +161,12 @@ it('refuses a seal the reader changed or borrowed from another action', function
     'a changed mac' => [fn (string $seal): string => explode('.', $seal)[0].'.'.rtrim(strtr(base64_encode(str_repeat("\0", 32)), '+/', '-_'), '=')],
     'another route\'s seal' => [fn (string $seal): string => aaSealOf(Action::make('Archive')->key('archive-post')->action('/aa/archive')->arguments(['post' => 7]))],
     'the same url under another method' => [fn (string $seal): string => aaSealOf(Action::make('Delete')->key('delete-post')->action('/aa/delete')->method('delete')->arguments(['post' => 7]))],
+    'a mac keyed by the raw application key' => [function (string $seal): string {
+        $body = explode('.', $seal)[0];
+        $mac = hash_hmac('sha256', 'post /aa/delete'."\0".$body, app('encrypter')->getKey(), true);
+
+        return $body.'.'.rtrim(strtr(base64_encode($mac), '+/', '-_'), '=');
+    }],
     'not a seal' => [fn (string $seal): string => 'post=7'],
     'an array' => [fn (string $seal): array => ['post' => 7]],
 ]);

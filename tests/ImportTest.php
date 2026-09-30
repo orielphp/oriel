@@ -772,6 +772,20 @@ it('refuses another guard\'s user holding the uploader\'s id', function (): void
     $this->actingAs($admin, 'admin')->get($url)->assertForbidden();
 });
 
+it('ignores the guard an unsigned failed rows link names, and serves the uploader on the default guard', function (): void {
+    config()->set('auth.guards.admin', ['driver' => 'session', 'provider' => 'admins']);
+    config()->set('auth.providers.admins', ['driver' => 'eloquent', 'model' => ImpAdmin::class]);
+
+    $this->actingAs($this->uploader);
+    $this->post('/imp/import/import', ['file' => impUpload($this, "Name,Email address\nGrace,nope\n")])->assertRedirect();
+
+    $import = Import::query()->sole();
+    $unsigned = route(OrielImports::FAILED_ROWS_ROUTE, ['authGuard' => 'admin', 'import' => $import->id], absolute: false);
+
+    $this->actingAs($this->uploader)->get($unsigned)->assertOk();
+    $this->actingAs($this->other)->get($unsigned)->assertForbidden();
+});
+
 it('neutralizes formula cells in the failed rows file when the importer asks, with the export column\'s rule', function (): void {
     $this->actingAs($this->uploader);
     $this->post('/imp/import/neutral', ['file' => impUpload($this, "Name,Email address\n-5,=HYPERLINK(1)\n", 'neutral')])->assertRedirect();
