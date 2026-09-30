@@ -182,8 +182,13 @@ final class MountedItem
 
     /**
      * The flags are controls, and an answer draws none, so they hold here as they hold at a
-     * relationship save. A row is its record key where it has one, and counted where it has none,
-     * so a plain list is judged by its length and a keyed one by the records it keeps.
+     * relationship save. A row is its record key where it has one, counted where it has none, and
+     * a key is counted as often as it appears: an answer adds when it holds more rows, more
+     * keyless rows or a key more often than the list did, and removes when it holds fewer of any.
+     * A row that gains or loses its key is therefore a removal beside an addition.
+     *
+     * Keys compare as strings. The list is the request's own, so this holds a handler to what it was
+     * given; it is no check on what a reader posts.
      *
      * @param  list<mixed>  $answer
      *
@@ -192,12 +197,18 @@ final class MountedItem
     private function assertFlagsHold(array $answer): void
     {
         $held = $this->cutRows();
-        $kept = self::recordKeys($answer);
-        $keyless = fn (array $rows): int => count($rows) - count(self::recordKeys($rows));
+        $heldKeys = array_count_values(self::recordKeys($held));
+        $answerKeys = array_count_values(self::recordKeys($answer));
+        $heldKeyless = count($held) - array_sum($heldKeys);
+        $answerKeyless = count($answer) - array_sum($answerKeys);
         $context = $this->flagContext();
 
-        $grows = count($answer) > count($held) || $keyless($answer) > $keyless($held);
-        $shrinks = count($answer) < count($held) || array_diff(self::recordKeys($held), $kept) !== [];
+        $grows = count($answer) > count($held)
+            || $answerKeyless > $heldKeyless
+            || array_filter($answerKeys, static fn (int $count, string $key): bool => $count > ($heldKeys[$key] ?? 0), ARRAY_FILTER_USE_BOTH) !== [];
+        $shrinks = count($answer) < count($held)
+            || $answerKeyless < $heldKeyless
+            || array_filter($heldKeys, static fn (int $count, string $key): bool => $count > ($answerKeys[$key] ?? 0), ARRAY_FILTER_USE_BOTH) !== [];
 
         if ($grows && ! $this->field->isAddable($context)) {
             throw ValidationException::withMessages([$this->name => [__('oriel::actions.item_not_addable')]]);

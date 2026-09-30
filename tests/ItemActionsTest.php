@@ -287,6 +287,21 @@ it('reads a keyed row as its identity: a dropped record is a removal and a new k
         ->toBe(['members' => [['email' => 'y'], ['email' => 'q']]]);
 });
 
+it('counts a key as often as it appears, so a duplicate cannot stand in for a record', function (array $held, array $answer, string $flag, bool $refused) {
+    $run = fn () => flaggedItem('repeater', [$flag => false], rowsOf('repeater', array_column($held, 0), array_column($held, 1)))
+        ->fillState(rowsOf('repeater', array_column($answer, 0), array_column($answer, 1)));
+
+    $refused ? expect($run)->toThrow(ValidationException::class) : expect($run())->toHaveKey('members');
+})->with([
+    'a new key in place of a held one, under addable' => [[['a', 1], ['b', 2]], [['a', 1], ['b', 3]], 'addable', true],
+    'a key the list never held, under addable' => [[['a', 1]], [['a', 1], ['z', 99]], 'addable', true],
+    'a keyless row lost to a keyed one, under deletable' => [[['a', 1], ['b', null]], [['a', 1], ['b', 2]], 'deletable', true],
+    'a keyless row lost to a duplicate, under deletable' => [[['a', 1], ['b', null]], [['a', 1], ['a', 1]], 'deletable', true],
+    'a duplicated held key hiding a removal, under deletable' => [[['a', 1], ['a', 1]], [['a', 1], ['x', null]], 'deletable', true],
+    'the same rows and keys, moved' => [[['a', 1], ['b', null]], [['b', null], ['a', 1]], 'deletable', false],
+    'a keyed row kept and edited, under addable' => [[['a', 1], ['b', 2]], [['a2', 1], ['b2', 2]], 'addable', false],
+]);
+
 it('evaluates a flag closure against the record the handler lent, and reads a create when none was or it was just saved', function (string $flag, array $held, array $answer) {
     $draft = new User;
     $saved = (new User)->forceFill(['id' => 5]);
