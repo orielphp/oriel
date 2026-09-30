@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Resources\RelationManagers;
 
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -22,6 +23,7 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Resources\OmittedRoutes;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
@@ -63,6 +65,9 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 abstract class RelationManager
 {
     use ResolvesChrome;
+
+    /** The mutation routes routes() can leave unbound. */
+    public const array OPTIONAL_ROUTES = ['destroy', 'bulkDestroy', 'attach', 'detach', 'bulkDetach', 'attachable', 'associate', 'dissociate', 'bulkDissociate', 'associatable'];
 
     /**
      * The parent's relationship method name, v5's property. A relation manager without one cannot
@@ -800,10 +805,18 @@ abstract class RelationManager
      * a resource elsewhere and the child routes must follow. Route names stay keyed on the slug,
      * so getUrl() resolves the same however paths are prefixed.
      *
+     * Every mutation route is bound whether or not an action points at it, since a declared action
+     * lives on a table the manager cannot see. `except` names the ones an application draws no
+     * action for and leaves unbound (the names in OPTIONAL_ROUTES); a name for the other
+     * relationship family is harmless.
+     *
      * @param  class-string<resource>  $resource
+     * @param  list<string>  $except
      */
-    public static function routes(string $resource, ?string $prefix = null): void
+    public static function routes(string $resource, ?string $prefix = null, array $except = []): void
     {
+        OmittedRoutes::assertKnown(static::class, $except, self::OPTIONAL_ROUTES);
+
         // Fail fast at registration rather than at first submit. Both mutation routes always bind,
         // so both requests are always required.
         static::getStoreRequest();
@@ -817,17 +830,19 @@ abstract class RelationManager
         // Before the CRUD group, which ends with a bare `GET /{child}`: Laravel resolves an
         // ambiguous match in registration order, so a literal `GET /attachable` registered after
         // it would resolve to `show` with a child keyed "attachable".
-        static::relationshipRoutes($resource, $prefix);
+        static::relationshipRoutes($resource, $prefix, $except);
 
         Route::prefix(($prefix ?? $slug)."/{record}/{$relation}")
-            ->group(static function () use ($name, $manager, $resource): void {
+            ->group(static function () use ($name, $manager, $resource, $except): void {
                 Route::post('/', [RelationManagerController::class, 'store'])
                     ->name("{$name}.store")->defaults('relationManager', $manager)->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
 
                 // Before {child}, so the literal segment is not swallowed by a child keyed
                 // "bulk-destroy".
-                Route::post('/bulk-destroy', [RelationManagerController::class, 'bulkDestroy'])
-                    ->name("{$name}.bulkDestroy")->defaults('relationManager', $manager)->defaults('resource', $resource);
+                if (! in_array('bulkDestroy', $except, true)) {
+                    Route::post('/bulk-destroy', [RelationManagerController::class, 'bulkDestroy'])
+                        ->name("{$name}.bulkDestroy")->defaults('relationManager', $manager)->defaults('resource', $resource);
+                }
 
                 Route::post('/export/{exportAction}', [RelationManagerController::class, 'export'])
                     ->name("{$name}.export")->defaults('relationManager', $manager)->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
@@ -853,8 +868,10 @@ abstract class RelationManager
                 Route::put('/{child}', [RelationManagerController::class, 'update'])
                     ->name("{$name}.update")->defaults('relationManager', $manager)->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
 
-                Route::delete('/{child}', [RelationManagerController::class, 'destroy'])
-                    ->name("{$name}.destroy")->defaults('relationManager', $manager)->defaults('resource', $resource);
+                if (! in_array('destroy', $except, true)) {
+                    Route::delete('/{child}', [RelationManagerController::class, 'destroy'])
+                        ->name("{$name}.destroy")->defaults('relationManager', $manager)->defaults('resource', $resource);
+                }
             });
     }
 
@@ -868,8 +885,9 @@ abstract class RelationManager
      * unsupported relationship is a boot-time error rather than a click-time one.
      *
      * @param  class-string<resource>  $resource
+     * @param  list<string>  $except
      */
-    protected static function relationshipRoutes(string $resource, ?string $prefix): void
+    protected static function relationshipRoutes(string $resource, ?string $prefix, array $except = []): void
     {
         $slug = $resource::getSlug();
         $relation = static::getSlug();
@@ -880,25 +898,31 @@ abstract class RelationManager
         $isPivot = static::getRelationship(new $model) instanceof BelongsToMany;
 
         Route::prefix(($prefix ?? $slug)."/{record}/{$relation}")
-            ->group(static function () use ($name, $manager, $resource, $isPivot): void {
+            ->group(static function () use ($name, $manager, $resource, $isPivot, $except): void {
                 $bind = static fn (\Illuminate\Routing\Route $route, string $action): \Illuminate\Routing\Route => $route
                     ->name("{$name}.{$action}")
                     ->defaults('relationManager', $manager)
                     ->defaults('resource', $resource);
 
+                $register = static function (string $action, Closure $define) use ($bind, $except): void {
+                    if (! in_array($action, $except, true)) {
+                        $bind($define(), $action);
+                    }
+                };
+
                 if ($isPivot) {
-                    $bind(Route::post('/attach', [RelationManagerController::class, 'attach']), 'attach')->withoutMiddleware(HandlePrecognitiveRequests::class);
-                    $bind(Route::post('/bulk-detach', [RelationManagerController::class, 'bulkDetach']), 'bulkDetach');
-                    $bind(Route::get('/attachable', [RelationManagerController::class, 'pickable']), 'attachable');
-                    $bind(Route::delete('/{child}/detach', [RelationManagerController::class, 'detach']), 'detach');
+                    $register('attach', static fn (): \Illuminate\Routing\Route => Route::post('/attach', [RelationManagerController::class, 'attach'])->withoutMiddleware(HandlePrecognitiveRequests::class));
+                    $register('bulkDetach', static fn (): \Illuminate\Routing\Route => Route::post('/bulk-detach', [RelationManagerController::class, 'bulkDetach']));
+                    $register('attachable', static fn (): \Illuminate\Routing\Route => Route::get('/attachable', [RelationManagerController::class, 'pickable']));
+                    $register('detach', static fn (): \Illuminate\Routing\Route => Route::delete('/{child}/detach', [RelationManagerController::class, 'detach']));
 
                     return;
                 }
 
-                $bind(Route::post('/associate', [RelationManagerController::class, 'associate']), 'associate');
-                $bind(Route::post('/bulk-dissociate', [RelationManagerController::class, 'bulkDissociate']), 'bulkDissociate');
-                $bind(Route::get('/associatable', [RelationManagerController::class, 'pickable']), 'associatable');
-                $bind(Route::delete('/{child}/dissociate', [RelationManagerController::class, 'dissociate']), 'dissociate');
+                $register('associate', static fn (): \Illuminate\Routing\Route => Route::post('/associate', [RelationManagerController::class, 'associate']));
+                $register('bulkDissociate', static fn (): \Illuminate\Routing\Route => Route::post('/bulk-dissociate', [RelationManagerController::class, 'bulkDissociate']));
+                $register('associatable', static fn (): \Illuminate\Routing\Route => Route::get('/associatable', [RelationManagerController::class, 'pickable']));
+                $register('dissociate', static fn (): \Illuminate\Routing\Route => Route::delete('/{child}/dissociate', [RelationManagerController::class, 'dissociate']));
             });
     }
 
