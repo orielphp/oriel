@@ -396,6 +396,8 @@ While a modal is open, only the actions inside it answer their shortcuts, as Fil
 
 An item of an action group takes a shortcut too, and answers it whether its menu is open or not, as Filament binds a grouped action: the shortcut does what selecting the item does, opening its confirmation or its modal where it has one. A disabled item answers nothing, and neither does any item while the group's own request is on its way.
 
+A table's row actions take no shortcut, and the table refuses one when it is built. Every row draws its own copy of the action and all of them would bind the one key, so it would fire the last row drawn and a row leaving the page would take the key from the rest. Filament binds it the same way and shares the defect. Put the shortcut on a header or toolbar action, or on an action inside the row's modal, which exists once while it is open.
+
 ## Copying a record
 
 `ReplicateAction` is the named preset for a copy, with its label already localized. The copying itself is a line in the route you point it at, the same way deleting and restoring are.

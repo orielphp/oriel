@@ -78,6 +78,7 @@ trait HasExtraItemActions
             isset($props['url']) => 'visits a url, which would leave the form the item is in',
             isset($props['savesForm']) => 'saves the form, which its handler cannot do from an item',
             ! isset($props['action']) => 'names no handler: give it action(), the route its click posts to',
+            in_array($props['method'] ?? 'post', ['get', 'delete'], true) => 'uses a verb the browser\'s non-navigating write does not send, since it posts as post, put or patch',
             isset($node['children']) || isset($node['slots']) => 'opens a modal of its own, which would sit outside the form its handler writes back to',
             $action->carriesKeyBindings() => 'carries keyBindings(), which every item would bind to the one shared key',
             $action->visibilityReadsRecord() => 'reads $record in its visibility, and an item has none',

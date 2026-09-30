@@ -229,6 +229,28 @@ The menu is the same menu: the same block types, the same per-type caps, the sam
 
 **Two differences from Filament.** It is opt-in here where Filament draws it on every addable builder, because one trigger per gap is a row of affordances a short list does not need. And every trigger names the block it sits under ("Add a block after block 2"), where Filament gives them all one shared label and leaves their order on the page to tell them apart; several controls with the same accessible name is a list a screen reader cannot navigate.
 
+### Adding actions to each block
+
+`extraItemActions()` draws your own actions in every block's header, as it does on a Repeater, and the handler reads the block through `MountedItem`. A block's raw and validated state hold its `type` beside its `data`, judged by the rules of that block's own type.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\Fields\Builder;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Builder::make('notes')
+    ->blocks([
+        Block::make('note')->schema([TextInput::make('text')->required()]),
+    ])
+    ->extraItemActions([
+        Action::make('Pin to top')
+            ->action(route('notes.pin')),
+    ])
+```
+
+Everything on the [Repeater page](14-repeater.md#adding-actions-to-each-row) applies: the click posts the list and the position, the answer may carry `state` to write over the field, and `blockHeaders(false)` beside item actions is refused.
+
 ## Not shipped yet
 
 `preview()` and `blockPreviews()`, rendering a read-only preview of a block's content instead of its form, are absent. And `defaultItems()`, which the Repeater has, is deliberately not here at all: there is no answer to which type a default block would be, so a `Builder` always starts empty and the reader picks the first type themselves.
@@ -237,4 +259,4 @@ The menu is the same menu: the same block types, the same per-type caps, the sam
 
 Everything the [Repeater page](14-repeater.md#where-this-differs-from-filament) says about identity, error routing, and the deleted-row bag applies here unchanged, since a `Builder` is built on the same mechanism. The one thing genuinely new to this field, the hardcoded `content.*.type` rule v5 injects and Oriel does not, is covered above under validation rather than here, since it is a rule you write rather than a rendering behaviour.
 
-Design rationale: [ADR-0043 Repeater](../adr/0043-repeater.md).
+Design rationale: [ADR-0043 Repeater](../adr/0043-repeater.md), [ADR-0119 Item actions](../adr/0119-repeater-and-builder-item-actions.md).

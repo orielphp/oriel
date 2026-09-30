@@ -83,6 +83,7 @@ it('refuses an item action that cannot post from an item', function (Closure $ac
     'a modal form' => [fn () => Action::make('Ask')->action('/ask')->schema([TextInput::make('why')]), 'opens a modal'],
     'a key binding' => [fn () => Action::make('Bound')->action('/bound')->keyBindings('mod+e'), 'keyBindings()'],
     'a record reader' => [fn () => Action::make('Reads')->action('/reads')->visible(fn ($record): bool => true), 'reads $record'],
+    'a delete verb' => [fn () => Action::make('Drop')->action('/drop')->method('delete'), 'uses a verb'],
     'a placeholder' => [fn () => Action::make('Keyed')->action('/items/{key}'), 'placeholder'],
 ]);
 
@@ -257,4 +258,17 @@ it('seals an item action\'s arguments like any other action\'s, and the handler 
     $forged = Request::create('/members/email', 'POST', ['_oriel_arguments' => $sealed.'x']);
 
     expect(fn () => $action->argumentsFromRequest($forged))->toThrow(ValidationException::class);
+});
+
+it('reads and validates a repeater whose field name is a path', function () {
+    $repeater = Repeater::make('meta.members')->schema([TextInput::make('email')->email()->required()])->extraItemActions([Action::make('Send')->action('/send')]);
+    $rows = [['email' => 'ada@example.test', 'stray' => 1], ['email' => '']];
+
+    $good = MountedItem::fromRequest(itemRequest('meta.members', 0, $rows), $repeater);
+    $bad = MountedItem::fromRequest(itemRequest('meta.members', 1, $rows), $repeater);
+
+    expect($good->getRawItemState())->toBe(['email' => 'ada@example.test'])
+        ->and($good->getItemState())->toBe(['email' => 'ada@example.test'])
+        ->and($good->fillState($rows))->toBe(['meta.members' => [['email' => 'ada@example.test'], ['email' => '']]])
+        ->and(fn () => $bad->getItemState())->toThrow(ValidationException::class);
 });

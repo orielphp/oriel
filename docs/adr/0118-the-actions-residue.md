@@ -151,7 +151,7 @@ Opus reviewed the fix by execution, told to refute it, at the depths this seam h
 
 **Filed, not built.**
 
-- **Two tables deep, a layout over the middle table reading the outermost row.** This is the refused edge the row already names, and it fails with a `TypeError` rather than answering nothing, for a fetcher and a non-fetcher alike. Answering nothing would be a third change to the loop F3 and R2-2 already changed.
+- ~~**Two tables deep, a layout over the middle table reading the outermost row.**~~ **CLOSED 2026-09-30 (the amendment below): it answers nothing.** This is the refused edge the row already names, and it fails with a `TypeError` rather than answering nothing, for a fetcher and a non-fetcher alike. Answering nothing would be a third change to the loop F3 and R2-2 already changed.
 - **A header, toolbar or empty-state action of the inner table under a reader typed to the outer record** fails the same way (size M). v5 hands the embedded table the outer record, so every one of its actions carries it; Oriel would need a new wire bit for those actions, a renderer fill and a page branch.
 - **The remainder above** (two row modals deep, or a `records()` table) and R5-1.
 
@@ -176,3 +176,38 @@ Named in advance and run against committed work, each file restored and its hash
 ### Rule 6
 
 Clicked live on `https://oriel-playground.test/` through agent-browser. In a project's task Edit modal, "Compare projects" and then "Draft a pitch" on a project row: typing in its live field and leaving it answered the derived field, each round trip naming the project as `record` and the task as `outerRecord` (200). The first click showed its field's Precognition validate posting to a placeholder url and answering 405, so the demo was given its own precognitive route, which answers 204. Replayed with a valid CSRF token as the renderer's partial reload, the real pair answered the action, and a finished task (whose opener is hidden), an unknown outer row, no outer row and an unknown row each answered nothing; the same request with no token answered 419 off-browser. On the actions page, with a modal open, the info notification's shortcut sent no request, and after Escape it sent one (200) and its toast appeared. The task and project tables read the same before and after (`md5` over both).
+
+## Amendment 2026-09-30: the two verdicts executed, the citation corrected
+
+The session after the amendment above took its two carried items (S-F7 and R2-3), each with its verdict already given, and the refused edge it had filed, before building item actions (ADR-0119).
+
+### Research decay
+
+v5.9.0 (`222ece3`) is still the latest stable tag by `git ls-remote`, read from a fresh clone.
+
+**The citation, corrected.** The residue's R2-3 filing stood on `mountAction()`'s range as if it were where v5 draws a row action. It is not: `InteractsWithActions.php:151-165` is `mountAction()` resolving the mounted action and refusing a disabled one, which `isDisabled()` does by asking `isHidden()` (`packages/actions/src/Concerns/CanBeDisabled.php:18-30`), so it reads the record it is handed when a reader opens the action. The site that decides whether a row shows an action is `packages/tables/resources/views/index.blade.php:167-187`, `$reduceVisibleRecordActions`: for each record it takes `getClone()` of each row action, binds `record($record)`, asks `isHidden()` and keeps the survivors, cached by record key at `:189` onward. v5 asks a row action's visibility once per row, at draw time, and that is the reading R2-3 takes.
+
+**S-F7's ground, cited at the sites that do it.** Every row action binds the one shared Mousetrap. The button emits `x-mousetrap.global.<combo>` per row (`packages/support/resources/views/components/button/index.blade.php:112`), and the directive, bundled into `packages/panels/dist/index.js`, binds it through the one `Mousetrap` instance's `bindGlobal` and unbinds by combo on cleanup. That instance's match collector splices out any earlier callback with the same combo (`_getMatches` in Mousetrap's source, minified in that bundle at `m.combo==p` beside `splice(d,1)`), so a second bind replaces the first and a row that leaves the page unbinds the survivors' combo. The residue's filing had this right; the record now names where it is done.
+
+### S-F7: `keyBindings()` on a row action is refused at build (BREAKING)
+
+The verdict was to refuse, and nothing vetoed it. Any row action carrying `keyBindings()`, however it got there (declared, set by `modifyUngroupedRecordActionsUsing()`, or chained after the table was placed) and at any depth inside a group, fails when the table serializes, naming the header or toolbar action and the action inside the row's modal as where the key belongs. The ground recorded is that v5's shape is defective, not that Oriel cannot express it. What breaks: a table that declared a row shortcut, which did not work as written (it fired the last row drawn). Migration: move the key to a header or toolbar action, or into the row's modal, where the action exists once while open. A header action's and a row action without a binding are pinned beside the refusals as positive controls. The Action trigger chrome cell and the actions page say so.
+
+### R2-3: a row action's own visibility is asked per row
+
+**The wire shape is the one that exists.** A row action already hides per row through the reserved `_hiddenActions` row key, holding the keys of the row actions that row hides (ADR-0080). R2-3 needed no new wire bit: an action or group whose own `visible()` or `hidden()` reads `$record` is now decided per row and rides that key, so the size held at S-M and nothing is pre-flagged in the fixtures (the key's shape is pinned by `nodes/table-soft-delete.json`).
+
+**What changed.** A table marks every row action, and every entry of a group, as asked per row when it is registered. `Component::isVisible()` leaves a condition that reads the record out while no record is lent, and `recordConditionsHold($record)` asks exactly those conditions of a row. `hasRecordVisibility()` counts them, so the table's row walk (`withHiddenActions()`), the page's refusal of a row further out and the group's collapse (a group hides for a row when its own condition or every member says so) all see them. A record-reading condition on a row action that carries no `key()` is refused at registration by the same guard `visibleForRecord()` already meets ("a row names the actions it hides"), which turns a shape that could only fail (a typed reader raised a `TypeError` where the table drew it, a nullable one was asked with no record) into a build error.
+
+**Its round trips name the row.** A row action asked per row answers `asksRow()`, so what it draws that re-evaluates names its row and the page asks the row action's visibility again against the row the request names, as it already does for an opener's. A static-form action makes no round trip and names nothing.
+
+**Boundary, carried.** A group's member hidden for one row inside a group that stays visible is not hidden individually: the renderer matches `_hiddenActions` against the row actions and groups at the top level only, for `visibleForRecord()` today as for `visible()` now. Filed below.
+
+### The refused edge answers nothing
+
+A round trip that needs a row further out than the nearest outer one (a layout or an opener between two outer tables, reading the outermost row, above a table two row modals deep) failed with a `TypeError` for a fetcher and a non-fetcher alike. It now answers nothing, as F3 already did for a row action that asks its record visibility there. `Page::readsBeyondOuterRow()` walks the segments between the tables further out than the nearest table's outer one, after each segment's row action, and refuses a component that reads the record when no pinned opener before it lends one. A pinned outer row action is the positive control: it lends its record, the layout is asked, and the request answers.
+
+### Filed
+
+- **A group member hidden for one row (S, pre-existing since ADR-0080).** `_hiddenActions` names the top-level row actions and groups only, so `RestoreAction` inside a group beside `DeleteAction` draws on a live row, and a member with `visible($record)` does the same. v5 asks each member's visibility when it draws the group (`packages/actions/src/ActionGroup.php:475` and `:486`, over the group's `getActions()`). Fix direction: the row key carries member keys at any depth, the renderer filters recursively, member keys refused when not unique across the table.
+- **A record-reading `visible()` on a row action's modal footer action stays asked against the lent row, not per row** (unchanged; ADR-0114 R2-2).

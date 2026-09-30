@@ -224,6 +224,68 @@ If you want a positional heading explicitly rather than as a fallback, ask for o
 
 `live()` on a field inside a row validates the array's rules rather than that one row's, which is the same contract every compound field follows: a Precognition check is scoped to the key it asks about, so asking about one row's field would leave the array rules unrun.
 
+## Adding actions to each row
+
+`extraItemActions()` draws your own actions in every row, in the row's header beside the collapse, duplicate and remove controls. You declare each action once; the field draws it in every row, and a row the reader adds gets it too.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('members')
+    ->schema([
+        TextInput::make('email')->label('Email address')->email()->required(),
+    ])
+    ->extraItemActions([
+        Action::make('Send invite')
+            ->action(route('members.invite')),
+    ])
+```
+
+A click posts the whole list and the position of the row it was clicked in to the action's own route, without leaving the page, then applies the JSON the route answers. Your controller names the field the way the page builds it and reads the row through `MountedItem`:
+
+```php
+use Oriel\Oriel\Actions\MountedItem;
+use Oriel\Oriel\Notifications\Notification;
+
+$item = MountedItem::fromRequest($request, MembersPage::members());
+
+$member = $item->getItemState();
+
+return response()->json([
+    'oriel' => ['notifications' => [Notification::make()->title('Invite sent')->body($member['email'])->success()->toArray()]],
+]);
+```
+
+`getItemState()` is v5's: the row alone, validated with the rules the field composes for it, numbers cast. A row that fails stops the action and paints its messages on that row's own fields (`members.2.email`), and no other row is judged, so a broken sibling does not stop a good row. `getRawItemState()` is the row as the reader's browser holds it, cut to the fields the schema declares and not validated, and a field the reader may not write (disabled, hidden, not dehydrated) is dropped from the validated row as it is from any save. `getIndex()` is the row's position, counted from zero in the list as the reader held it, and `getRecordKey()` is the key of the record a `relationship()` row holds, or `null` for a row not yet saved.
+
+**Neither is trusted more than a form field.** The position and the rows are what the reader's browser sent. Check the record key as you would check a route parameter, and never treat a position as an identity: a row added in the browser has none. The action's own `arguments()` are sealed by the server like any other action's and read with `argumentsFromRequest()`.
+
+### Changing the list
+
+`getState()` returns every row, cut to its declared fields and keeping each record key, and `fillState()` answers the rows the list should hold. Put what it returns under `state` in the JSON, and the browser writes it over the field:
+
+```php
+use Oriel\Oriel\Actions\MountedItem;
+
+$item = MountedItem::fromRequest($request, MembersPage::members());
+$rows = $item->getState();
+$moved = array_splice($rows, $item->getIndex(), 1);
+
+return response()->json(['state' => $item->fillState([...$moved, ...$rows])]);
+```
+
+Nothing is stored by this. The rows live in the form until the reader submits it, and the submit validates them as it always does. A row that keeps its record key is a claim the save checks against the relation, and a row with none is a new row. A row that keeps its record key stays the same row wherever the answer moves it, collapsed state included, and a row with no key keeps the keyless row at its own position when it is of the same type, and is otherwise a new row. If the reader changed the list (typed, added, removed or reordered a row) while the request was on its way, the answer is not applied to it: their edit stands, and the notification still shows. `fillState()` refuses a disabled field.
+
+The row is validated in a form that holds only this field, so a rule or a closure that reads another field of the form sees nothing there. Keep a cross field check in the FormRequest, where the submit runs it. A click also retires the errors this field already carried, since an answer's messages are read against the order the list held when the click left.
+
+### What an item action cannot be
+
+An item action posts from the row to its handler, so it needs `action()`. It cannot carry `url()` (it would leave the form), `savesForm()`, a modal with a form of its own (it would sit outside the form its handler writes back to), `keyBindings()` (every row would bind the one shared key, as a table's row actions would), or a `visible()` that reads `$record` (a row has none). A confirmation with `requiresConfirmation()` is fine and asks before the post. Each is refused when the field is built, and `itemHeaders(false)` beside item actions is refused too, since the header is where they are drawn. Filament also hands the action `$arguments['item']` and lets `visible()` read it; Oriel has no identity for a row to hand it, so the handler reads the position from the request instead.
+
+In `simple()` mode the actions sit in the row beside the duplicate and remove controls, and in `table()` mode in the actions cell. A disabled field draws them disabled.
+
 ## One field, a flat list: simple()
 
 `simple()` repeats **one field** and stores a **flat list of values** rather than a list of keyed rows. It replaces `schema()`: pass the field in, and calling both throws, in either order.
@@ -400,4 +462,4 @@ Filament keys each row by a UUID and threads that UUID through every field's sta
 
 One Filament behaviour is deliberately not reproduced: an error inside a collapsed row there is invisible, because the field has no awareness of errors at all. A second is reproduced narrowly rather than wholesale. A delete that asks for confirmation in Filament clears the whole form's error bag; Oriel clears exactly the deleted row's keys and leaves every other row's message where it was, which is the same instinct (a dead row should not keep failing anything) without discarding failures the reader has not addressed.
 
-Design rationale: [ADR-0043 Repeater](../adr/0043-repeater.md).
+Design rationale: [ADR-0043 Repeater](../adr/0043-repeater.md), [ADR-0119 Item actions](../adr/0119-repeater-and-builder-item-actions.md).
