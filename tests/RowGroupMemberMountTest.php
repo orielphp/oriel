@@ -41,6 +41,9 @@ class RgmPage extends Page
                 ])->label('More')->key('more'),
                 Action::make('Open')->key('open')->action('/rgm/open/{key}')->schema([TextInput::make('note')->default(fn (?RgmProject $record): ?string => $record?->getAttribute('name'))]),
             ])->key('menu'),
+            ActionGroup::make([
+                Action::make('Note')->key('note')->action('/rgm/note/{key}')->hidden(fn (RgmProject $record): bool => false)->schema([TextInput::make('text')]),
+            ])->key('locked-menu')->visible(fn (RgmProject $record): bool => $record->getAttribute('code') !== 'secret'),
         ])];
     }
 }
@@ -95,7 +98,7 @@ it('names the members a row hides in its reserved key, and only on that row', fu
     $rows = rgmTable($this->get('/rgm', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'))['props']['rows'];
 
     expect($rows[0])->not->toHaveKey('_hiddenActions')
-        ->and($rows[1]['_hiddenActions'])->toBe(['rename', 'more']);
+        ->and($rows[1]['_hiddenActions'])->toBe(['rename', 'more', 'locked-menu']);
 });
 
 it('refuses to mount a member the row hides, through a group and a nested group, and mounts it for a row that does not', function (string $member): void {
@@ -112,4 +115,12 @@ it('still mounts a member of the same group that the row keeps', function (): vo
 
     expect(rgmScope($this, 'open', $open))->not->toBeNull()
         ->and(rgmScope($this, 'open', $secret))->not->toBeNull();
+});
+
+it('refuses to mount a member the row keeps when the group around it is hidden for that row', function (): void {
+    $open = RgmProject::create(['name' => 'Apollo']);
+    $secret = RgmProject::create(['name' => 'Secret', 'code' => 'secret']);
+
+    expect(rgmScope($this, 'note', $open))->not->toBeNull()
+        ->and(rgmScope($this, 'note', $secret))->toBeNull();
 });
