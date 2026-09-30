@@ -115,3 +115,64 @@ Named in advance, run against committed work, each file restored from a byte bac
 ## Rule 6
 
 Every new POST path was clicked live on `https://oriel-playground.test/` through agent-browser. "Count its tasks" sent its mount pass with no `record` (200) and answered against the project, "Wire protocol v2 has 14 tasks." "Draft a follow-up" sent its mount pass naming row 7 (200) and opened. The reminder's confirmation drew its content off its mount pass naming row 7 (200). "Peek" sent `record: "1"` beside `outerRecord: "7"` (200), clicked in both placements, first under a "Compare projects" row action and then inside the Edit modal; replayed with a valid CSRF token, the outer row 7 answered, and a finished task's row 5, no outer row and an unknown one each answered nothing; the same request with no token answered 419 off-browser. The grouped binding `mod+shift+e` posted the notification once (200) with its menu never opened, and the grouped reset's confirmation drew its content and footer action and was declined. The live task and project rows read the same before and after (`md5` over both tables).
+
+## Amendment 2026-09-29: the nested-table defect fixed, the lone confirmation diagnosed, the filed five
+
+The session after this record took its filed defect (F2 with R3-1) as its floor, with its own adversarial review, diagnosed the lone-confirmation axe finding before touching anything, and took the five filed small items on a ladder.
+
+### Research decay
+
+v5.9.0 (`222ece3`) is still the latest stable tag by `git ls-remote`, read from a fresh clone. v5 has no nested table inside one component: `EmbeddedTable::make()` returns a Livewire component (`packages/schemas/src/Components/EmbeddedTable.php:15-19`), which is handed the outer record as state (`packages/schemas/src/Components/Livewire.php:91-95`), so every action of an embedded table carries the outer row. v5's `x-mousetrap` directive, bundled from `@danharrin/alpine-mousetrap` into `packages/panels/dist/index.js`, answers a binding only when no `[aria-modal="true"]` element is visible or when the open one contains the bound element, and the button and grouped item bind it at `packages/support/resources/views/components/button/index.blade.php:112` and `dropdown/list/item.blade.php:65-67`.
+
+### The defect, fixed at registration
+
+**The cause.** The page lent the outer row only to an action naming its row (`Page::actionScope`, through `outerRowAnswers()`), and a row action of the inner table that fetched nothing named none, so a layout or opener above the inner table reading the outer row was asked with no record: a reader typed to the record failed the round trip with a `TypeError`.
+
+**The fix.** An opener in a row's modal that asks the row flags the table it draws, and that table's row actions carry the flag as `asksOuterRow`, inherited by what their modals draw and forwarded by groups, including row actions pushed after the table was placed. The bit names the row only for an action that re-evaluates already (a live field, a hook, a state closure or a mount), so a static-form action stays drawn inline and unkeyed: naming it would have required a `key()` it does not have today, which is a shape that works and would have started throwing at build. The page also lends each segment between tables what the drawing pinned, with no row, which covers a pinned opener above a layout reading its pin. No wire bit is added and no fixture changes: the existing `record: '{key}'` newly appears on those row actions and on their table, and the renderer already fills `record` and `outerRecord` for it.
+
+**The boundary, from the review.** The flag is set only one row modal deep and only for a table a query backs (a `tableInRowModal` bit tells a table's row actions that their table sits in a row modal, and they flag nothing below). Two row modals deep, and under a table fed by `records()`, the row actions keep their earlier behaviour, so a reader typed to the outer record still fails there. That remainder is filed.
+
+**The cost, recorded.** A row action newly named this way is withheld until its mount pass answers, one round trip before its modal shows its form, as a nested action naming its row already is (R4-3).
+
+### Adversarial review, two rounds
+
+Opus reviewed the fix by execution, told to refute it, at the depths this seam had already failed at: one table and two, header, toolbar and empty-state actions, an opener, a layout and the action's own `visible()`, pinned openers, forged keys, registration order, and the page-side lend.
+
+**Round one: two introduced findings, fixed.**
+
+- **R4-1 (medium, introduced).** Two tables deep, with the outermost row action asking its record visibility and a layout over the innermost table reading the middle row, a live action named only by the new bit went through the outer-row lookup, whose refusal of a row further out answered nothing on every row, so its field froze. Fixed by the depth boundary above.
+- **R4-2 (low to medium, introduced).** An inner table fed by `records()` drew a named row action into its fetchers, so the outer modal refused to open, with a message claiming fields that read `$record`. Fixed by the query boundary above.
+
+**Round two: one finding, filed.**
+
+- **R5-1 (low, a gap no worse than before).** A table whose `query()` is set after it is placed in the row modal reads as fed by nothing when it is flagged, so it never takes the flag and keeps the earlier behaviour. A third change to this fix is the N2 precedent's line, so it is filed.
+
+**What held, by probe.** One inner table deep under a typed and a nullable layout, an intermediate opener and a group, for a live action, a hook, a mount, a confirmation, a group of row actions and actions nested in their modals: each named and answered for the real outer row, and nothing for a closed one or none. The inner table's header, toolbar and empty-state actions under a nullable reader still answer (the R2-1 and R3-1 shapes). Pinned openers, a layout reading the pin and one reading the outer row above it. Forged keys: a row the outer query excludes, a row the outer row action is hidden for, an unknown, an empty, an array and a missing outer key each answered nothing. `modifyUngroupedRecordActionsUsing()`, a reused action and one table in two row modals (refused at build, as before). A table in a header action's modal or a page-level modal is never flagged. The page-side lend lends only what the drawing lent. The full suite, the fixtures and the renderer's tests stayed green.
+
+**Filed, not built.**
+
+- **Two tables deep, a layout over the middle table reading the outermost row.** This is the refused edge the row already names, and it fails with a `TypeError` rather than answering nothing, for a fetcher and a non-fetcher alike. Answering nothing would be a third change to the loop F3 and R2-2 already changed.
+- **A header, toolbar or empty-state action of the inner table under a reader typed to the outer record** fails the same way (size M). v5 hands the embedded table the outer record, so every one of its actions carries it; Oriel would need a new wire bit for those actions, a renderer fill and a page branch.
+- **The remainder above** (two row modals deep, or a `records()` table) and R5-1.
+
+### The lone confirmation: an axe heuristic misfire, and the recorder's
+
+**Diagnosed first, in Chromium, on the live site.** With a row's Delete confirmation open alone, Tab and Shift+Tab walks stayed inside it at every step, programmatic focus on four aria-hidden chrome nodes was reclaimed at once (after a tick and after 100ms), and a click on the chrome was covered; the positive control, the same focus with the dialog closed, landed on the chrome. The trap holds, so there was nothing for a repair of the vendored dialog to fix.
+
+**The filed cause was wrong.** axe raises the same `focusable-modal-open` check over a lone `alertdialog` as over a `dialog` (30 chrome nodes against 26, the same check id). What did not count the lone confirmation was the page recorder: its `modalOpen` selector omitted `role="alertdialog"`, so the gate's focus-trap exception, which requires `modalOpen`, did not cover the scan. The selector counts it now, the exception's mechanism and falsifier are corrected, and `OrielLoneConfirmationTest` scans a lone confirmation and asserts the trap, with its positive control. No new exception was written.
+
+### The filed five
+
+- **S-F4, fixed.** A form's coherence check walked only children and slots, so a `savesForm()` action on a table inside the form, on an entry's own action or in a repeatable entry's item schema was refused as nothing triggering it. One walk now serves the count and the orphan check: a component's action-search children, a table's column actions, a value's own action and a repeatable entry's item template, which stays out of `actionSearchChildren()` because a reactive path cannot run through a per-item clone.
+- **R2-4, fixed with it.** An orphan `savesForm()` in a repeatable entry's item schema is refused, and a cell's `savesForm()` inside a form counts as its trigger.
+- **S-F6, fixed.** A binding answers only when no modal is open or the topmost open dialog or alert dialog contains its trigger, as v5's directive does; a click-through modal leaves the page live and a popover is not a modal. A press held back is not prevented, so the browser keeps the chord.
+- **S-F7, carried, named.** One binding on every row's action fires once per row. No row is the honest one for a page-wide chord (v5's last-bound-wins picks one arbitrarily), so the fix is a build-time refusal of `keyBindings()` on a table's row actions, which turns an accepted shape into an error: a BREAKING option for the maintainer, not a build.
+- **R2-3, carried, named.** A row action's own `visible()` reading `$record` is asked with no record where the table draws it. A refusal at the table's draw would leave the page's binding seam alone but turns an accepted, always-wrong shape into an error, and v5's per-row reading needs a wire change; both are the maintainer's election.
+
+### Mutation checks
+
+Named in advance and run against committed work, each file restored and its hash checked. Core, all killed by their targeted tests: a root ignoring the bit, the flag without `asksRow()`, the flag without the path's own ask, the pin exclusion dropped, no re-scope when the table is placed, a pushed row action not flagged, no lend of the segment between tables, the bit counted without a re-evaluation (the unkeyed static-form pin, whose failure is the build's own `has no key()`), `namesItsRow()` without the bit, nested actions not inheriting it, and for the boundary, the depth bit dropped, the query check dropped, the re-scope not passing the depth bit and nested actions not inheriting it (which survived until a nested middle shape was added). The save walk: column actions, the item template and value actions each dropped, and both checks reverted to their old walks. Renderer: the modal check dropped, containment ignored, the click-through filter and the popover filter each dropped. In the browser, with both bundles rebuilt, dropping the modal check turned the new shortcut pin red on the request it asserts, `dist/index.js` `5ba8f9fd` fresh, `b8756f97` mutant (one request to the notification route behind the modal), `5ba8f9fd` restored; and switching the outer-row flag off in core turned the new pitch pin red on its unanswered field. The recorder's `alertdialog` dropped turned the lone-confirmation scan red on the gate.
+
+### Rule 6
+
+Clicked live on `https://oriel-playground.test/` through agent-browser. In a project's task Edit modal, "Compare projects" and then "Draft a pitch" on a project row: typing in its live field and leaving it answered the derived field, each round trip naming the project as `record` and the task as `outerRecord` (200). The first click showed its field's Precognition validate posting to a placeholder url and answering 405, so the demo was given its own precognitive route, which answers 204. Replayed with a valid CSRF token as the renderer's partial reload, the real pair answered the action, and a finished task (whose opener is hidden), an unknown outer row, no outer row and an unknown row each answered nothing; the same request with no token answered 419 off-browser. On the actions page, with a modal open, the info notification's shortcut sent no request, and after Escape it sent one (200) and its toast appeared. The task and project tables read the same before and after (`md5` over both).
