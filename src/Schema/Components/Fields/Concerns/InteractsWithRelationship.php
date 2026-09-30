@@ -26,6 +26,7 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Components\Fields\Rules\InQuery;
+use Oriel\Oriel\Schema\Support\GroupedScope;
 
 /**
  * The relationship lifecycle Select, CheckboxList and ModalTableSelect share: v5's fill and save
@@ -346,25 +347,8 @@ trait InteractsWithRelationship
             return $query;
         }
 
-        // Eloquent groups a scope's wheres only when they hold an OR, and gives the group the
-        // first where's boolean, so a leading orWhere or a raw OR would widen the constraints
-        // around it. The scope's wheres become one AND group whatever their shape; their bindings
-        // stay in order.
         return $query->withGlobalScope(self::class, function (Builder $scoped) use ($modify): void {
-            $base = $scoped->getQuery();
-            $before = count($base->wheres);
-
-            $this->evaluateBuilder($modify, ['query' => $scoped], $scoped, sprintf('modifyQueryUsing() on %s', lcfirst($this->describeField())));
-
-            $added = array_slice($base->wheres, $before);
-
-            if ($added === []) {
-                return;
-            }
-
-            $group = $base->forNestedWhere();
-            $group->wheres = $added;
-            $base->wheres = [...array_slice($base->wheres, 0, $before), ['type' => 'Nested', 'query' => $group, 'boolean' => 'and']];
+            GroupedScope::run($scoped, fn (Builder $inner) => $this->evaluateBuilder($modify, ['query' => $inner], $inner, sprintf('modifyQueryUsing() on %s', lcfirst($this->describeField()))));
         });
     }
 

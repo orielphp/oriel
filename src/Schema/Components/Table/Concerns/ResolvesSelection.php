@@ -92,7 +92,7 @@ trait ResolvesSelection
             return [];
         }
 
-        $query = clone $this->query;
+        $query = $this->requireScopedQuery();
 
         if (! $this->checksIfRecordIsSelectable()) {
             return $this->pluckRowKeys($query);
@@ -285,7 +285,7 @@ trait ResolvesSelection
     {
         $query = $withinFilters
             ? $this->searchedAndFilteredQuery($request)
-            : ($this->query === null ? null : clone $this->query);
+            : $this->scopedQuery();
 
         if ($query === null) {
             return [];
