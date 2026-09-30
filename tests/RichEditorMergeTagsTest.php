@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Dom\Element;
 use Dom\HTMLDocument;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Exceptions;
@@ -367,6 +368,20 @@ it('does not decode an id made with the application key directly, only with its 
     expect(FileAttachmentId::decode($plain))->toBeNull();
 });
 
+it('decodes a payload under its own key only when the payload is one of ours', function (array $payload, bool $decodes) {
+    $key = app('encrypter')->getKey();
+    $derived = substr(hash_hmac('sha256', 'oriel-rich-attachment', $key, true), 0, strlen($key));
+    $id = (new Encrypter($derived, config('app.cipher')))->encryptString(json_encode($payload));
+
+    expect(FileAttachmentId::decode($id))->toBe($decodes ? ['disk' => 'local', 'path' => 'x.png', 'visibility' => 'private'] : null);
+})->with([
+    'the positive control' => [['o' => 'oriel-rich-attachment', 'd' => 'local', 'p' => 'x.png', 'v' => 'private'], true],
+    'another purpose' => [['o' => 'oriel-something-else', 'd' => 'local', 'p' => 'x.png', 'v' => 'private'], false],
+    'no purpose' => [['d' => 'local', 'p' => 'x.png', 'v' => 'private'], false],
+    'a visibility we never issue' => [['o' => 'oriel-rich-attachment', 'd' => 'local', 'p' => 'x.png', 'v' => 'shared'], false],
+    'a path that is not a string' => [['o' => 'oriel-rich-attachment', 'd' => 'local', 'p' => ['x.png'], 'v' => 'private'], false],
+]);
+
 it('decodes an id issued under a previous application key', function () {
     $id = FileAttachmentId::encode('local', 'x.png', 'private');
     $old = config('app.key');
@@ -428,6 +443,16 @@ it('renders a boolean as PHP casts it, and reports rather than throws on a value
     expect(renderTags('<p>'.tag('t').'|'.tag('f').'|'.tag('a').'</p>', ['t' => true, 'f' => false, 'a' => ['x']]))->toBe('<p>1||</p>');
 
     Exceptions::assertReported(fn (InvalidArgumentException $e): bool => str_contains($e->getMessage(), 'Merge tag [a]'));
+});
+
+it('reports a value closure that throws and renders that tag as nothing, leaving the page and the other tags whole', function () {
+    Exceptions::fake();
+
+    $boom = fn (): string => throw new RuntimeException('no owner on this record');
+
+    expect(renderTags('<p>'.tag('a').'|'.tag('b').'</p>', ['a' => $boom, 'b' => 'kept']))->toBe('<p>|kept</p>');
+
+    Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'no owner on this record');
 });
 
 it('drops srcset and source, which the toolbar never writes and the media belt never checked', function () {

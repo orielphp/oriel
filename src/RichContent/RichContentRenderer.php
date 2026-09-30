@@ -15,6 +15,7 @@ use RuntimeException;
 use Stringable;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
+use Throwable;
 
 /**
  * Reader-supplied rich content to HTML safe to render, and the only place in Oriel where stored
@@ -229,7 +230,13 @@ final readonly class RichContentRenderer
             return '';
         }
 
-        $value = $map[$id] instanceof Closure ? $map[$id]() : $map[$id];
+        try {
+            $value = $map[$id] instanceof Closure ? $map[$id]() : $map[$id];
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return '';
+        }
 
         if ($value instanceof Htmlable) {
             return $value;
