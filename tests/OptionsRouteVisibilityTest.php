@@ -95,6 +95,8 @@ class OvUserResource extends Resource
             ovSelect('state_reading')->visible(fn (Get $get): bool => false),
             ovSelect('state_disabled')->disabled(fn (Get $get): bool => true),
             ovSelect('create_hidden')->hidden(fn (?OvUser $record): bool => true),
+            ovSelect('typed_record')->hidden(fn (OvUser $record): bool => false),
+            ovSelect('typed_disabled')->disabled(fn (OvUser $record): bool => false),
             ovSelect('edit_only')->hidden(fn (?OvUser $record): bool => $record === null),
             ovSelect('model_ok')->hidden(fn (?string $model): bool => $model !== OvUser::class),
             Section::make('Hidden')->hidden()->schema([
@@ -268,6 +270,8 @@ it('answers for a select the page draws', function (string $field, string $path)
     'a state reading disabled closure' => ['state_disabled', ''],
     'a closure reading the model' => ['model_ok', ''],
     'edit only, on edit' => ['edit_only', '/1'],
+    'a typed record closure, with the record it asks for' => ['typed_record', '/1'],
+    'a typed record disabled closure, with the record' => ['typed_disabled', '/1'],
 ]);
 
 it('answers nothing for a select the page hides or disables', function (string $field, string $path): void {
@@ -284,6 +288,8 @@ it('answers nothing for a select the page hides or disables', function (string $
     'a select in a hidden section' => ['in_hidden_section', ''],
     'a closure hiding on create, on create' => ['create_hidden', ''],
     'edit only, on create' => ['edit_only', ''],
+    'a typed record closure with none held fails closed' => ['typed_record', ''],
+    'a typed record disabled closure with none held fails closed' => ['typed_disabled', ''],
     'a select in a hidden slot action modal' => ['slot_hidden', ''],
     'a hidden select in a slot action modal' => ['slot_inner_hidden', ''],
     'a select three levels under a hidden grid' => ['three_deep_hidden', ''],

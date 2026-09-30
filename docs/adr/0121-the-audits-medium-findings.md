@@ -40,6 +40,20 @@ What changed for an author: a row action with a form and a per row visibility dr
 - One data leak closed (M5), one hole closed (M8), one hook and one opt out added (M7, M6). Wire: none for M5, M6 and M7; M8 adds an existing placeholder to actions that hide per row.
 - M6's default posture stays open and is filed at L with the seam it needs.
 
+## Review
+
+Two Opus reviewers ran read only against the committed fixes, by execution, each probe beside a positive control (about 75 route probes on the options route, and the route, mount and importer shapes for the rest). Confirmed and fixed, each red first and mutation checked:
+
+- **Options F1 (medium).** Dropping `action=&row=` answered for the selects of an action hidden on every row, because the plain route holds no record. A row action with a per row visibility, or a group hidden per row, is now answerable only through its row (the plain route refuses it). This changed one existing expectation: the plain route no longer answers such an action's select, and the row path does.
+- **Options F2 (medium).** The create route answered where the create page hides (`hidden(fn (?Model $record) => true)`), because record reading closures were skipped when no record is held. They are now asked with the record the request holds, or none, exactly as the page asks them; a typed `$record` with none held throws on the page and fails closed here (404).
+- **Options F3 (medium).** A group hidden per row did not stop the row path. `Action::groupsAllow()` asks every group above the action.
+- **Options F4 (low).** A disabled action's modal select answered. A disabled action serves nothing.
+- **Options F5 (low).** `$model` was null on the route. The route's context now carries the model, on the resource and the manager.
+- **Importer C1 (medium).** An `orWhere` in `modifyQuery()` escaped its scope once `whereKey()` was appended, selecting a different record than the row named: worse than before the fix. The hook now runs as a grouped scope (`GroupedScope`), as `Table::modifyQueryUsing()` does.
+- **Except (low).** A `Stringable` in `except` passed validation and left the route bound; the check is strict now.
+
+Clean: route methods, spoofing, literal segments swallowed by `{child}` or `{record}`, and route:cache serialization for `except`; the mount gate for nested, grouped, outer row, forged key and manager in a Page shapes; duplicate names, hidden tabs and steps, forged row paths and relation manager parents for the options route. Filed as information: the exporter applies `modifyQuery()` then `whereKey()` with the same ungrouped shape (`CanExportRecords`), which predates this session; `hiddenForRecord()` on an action nested inside a modal has no effect (documented); selects inside a Repeater or Builder item template are never reached by the options route and need an explicit `optionsUrl()`, as before.
+
 ## Amendments
 
 None yet.
