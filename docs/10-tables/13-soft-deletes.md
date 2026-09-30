@@ -77,11 +77,27 @@ Action::make('Publish')
 Two rules the builder enforces as you write it, both because a row names what it hides:
 
 - An action that varies by record must carry `key()`. Without one, a row has no way to name it.
-- Two row actions cannot share a key within one table, or a row could not say which of them it meant.
+- Two row actions cannot share a key within one table, or a row could not say which of them it meant. The rule reaches through groups: an action inside a group counts beside the ones outside, so the same preset cannot appear both inline and in a menu.
 
-A key stays optional on every action that asks no per-record question.
+A key stays optional on every action that asks no per-record question. The builder checks both rules again when the table is serialized, so a condition or a key chained on an action after `recordActions()` is caught then.
 
-Groups work too. If every action inside an `ActionGroup` is hidden for a row, the group hides itself on that row rather than drawing a trigger that opens onto an empty menu.
+Groups work too, at any depth. An action inside an `ActionGroup` that varies by record is dropped from the menu of the rows that hide it, and the rest of the menu stays. If every action inside a group is hidden for a row, or the group's own condition hides it, the group hides itself on that row rather than drawing a trigger that opens onto an empty menu. A group that hides is named alone in the row, and a group that stays names only the members it loses. A group that has any per-record member or condition needs a `key()` of its own, as a lone action does.
+
+```php
+use Illuminate\Database\Eloquent\Model;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
+
+ActionGroup::make([
+    Action::make('Publish')
+        ->key('publish')
+        ->action('/projects/{key}/publish')
+        ->visibleForRecord(fn (Model $record): bool => $record->status === 'draft'),
+    Action::make('Archive')->action('/projects/{key}/archive'),
+])->key('more');
+```
+
+A request that tries to open a member the row hides is refused by the server, the same as one for an action hidden on its own.
 
 ## Opening a deleted record
 
