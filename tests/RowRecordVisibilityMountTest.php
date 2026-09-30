@@ -96,13 +96,32 @@ it('still mounts a member the row keeps, beside the member it hides', function (
         ->and(rrvMount($this, 'note', $secret))->toBeNull();
 });
 
-it('names its row on the wire, so the client has one to ask about', function (): void {
+/**
+ * @param  array<mixed>  $tree
+ * @return array<string, mixed>|null
+ */
+function rrvFind(array $tree, string $key): ?array
+{
+    if (($tree['key'] ?? null) === $key) {
+        return $tree;
+    }
+
+    foreach ($tree as $value) {
+        if (is_array($value) && ($found = rrvFind($value, $key)) !== null) {
+            return $found;
+        }
+    }
+
+    return null;
+}
+
+it('names its row on the wire, so the client has one to ask about', function (string $key): void {
     RrvProject::create(['name' => 'Apollo']);
 
-    $node = json_encode($this->get('/rrv', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope'));
+    $envelope = $this->get('/rrv', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk()->json('props.envelope');
 
-    expect($node)->toContain('"record":"{key}"');
-});
+    expect(rrvFind($envelope, $key)['props']['record'] ?? null)->toBe('{key}');
+})->with(['rename', 'show', 'tag', 'note']);
 
 it('keeps refusing a per record action that has no key, as it did before the gate widened', function (): void {
     $this->withoutExceptionHandling();
