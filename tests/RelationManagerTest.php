@@ -709,6 +709,22 @@ it('answers a live pivot field\'s Precognition validation on attach without atta
     expect($project->tags()->count())->toBe(1);
 });
 
+it('refuses an attach naming more record ids than a request may claim, and attaches one at the limit', function (): void {
+    Route::get('/rm-projects/{record}/edit', fn (): string => '')->name('rm-projects.edit');
+    TagsRelationManager::routes(RmProjectResource::class);
+
+    $project = RmProject::create(['name' => 'Apollo']);
+    $tag = RmTag::create(['name' => 'Urgent', 'code' => 'u']);
+
+    $this->post("/rm-projects/{$project->id}/tags/attach", ['recordId' => array_map(strval(...), range(1, Table::MAX_CLAIMED_KEYS + 1)), 'role' => 'lead'])->assertStatus(413);
+
+    expect($project->tags()->count())->toBe(0);
+
+    $this->post("/rm-projects/{$project->id}/tags/attach", ['recordId' => $tag->id, 'role' => 'lead'])->assertRedirect();
+
+    expect($project->tags()->count())->toBe(1);
+});
+
 it('draws a manager modal under the operation its route validates with, and any other under none', function (): void {
     Route::get('/rm-projects/{record}/edit', fn (): string => '')->name('rm-projects.edit');
     TasksRelationManager::routes(RmProjectResource::class);

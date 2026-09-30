@@ -340,7 +340,7 @@ Table::make('notifications')
 
 ## Capping how many records may be selected
 
-`maxSelectableRecords()` bounds a selection. Without it, `mode: 'all'` is unbounded by design: it means every matching record, however many that is.
+`maxSelectableRecords()` bounds a selection. Without it, `mode: 'all'` is unbounded by design: it means every matching record, however many that is. What a request claims is bounded separately: a list of more than 10,000 keys (the selected records, the exclude list, a reorder, or the record ids of an attach) is refused with a 413 before any query, which no selection made in the interface comes near.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;

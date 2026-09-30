@@ -191,7 +191,7 @@ Filament escapes none of these, so a reader who types `%` there matches every ro
 
 ## Searching more than one word
 
-A search term with more than one word is split into words, and every word must match something. Each word matches across all the searchable columns and targets, so "ada platform" finds the row whose name matches "ada" and whose team matches "platform", which is usually what a reader typing two words means.
+A search term with more than one word is split into words, and every word must match something. A term of more than 50 words is refused with a 413, since each word adds clauses to the query. Each word matches across all the searchable columns and targets, so "ada platform" finds the row whose name matches "ada" and whose team matches "platform", which is usually what a reader typing two words means.
 
 ```php
 use Oriel\Oriel\Schema\Columns\TextColumn;

@@ -155,6 +155,8 @@ trait ResolvesSelection
             return [];
         }
 
+        abort_if(count($raw) > self::MAX_CLAIMED_KEYS, 413);
+
         return array_values(array_map(
             static fn (mixed $value): string => is_scalar($value) ? (string) $value : '',
             $raw,

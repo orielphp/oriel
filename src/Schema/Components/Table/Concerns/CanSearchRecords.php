@@ -473,9 +473,11 @@ trait CanSearchRecords
             return [$term];
         }
 
-        $words = preg_split('/\s+/', $term) ?: [];
+        $words = array_values(array_filter(preg_split('/\s+/', $term) ?: [], static fn (string $word): bool => $word !== ''));
 
-        return array_values(array_filter($words, static fn (string $word): bool => $word !== ''));
+        abort_if(count($words) > self::MAX_SEARCH_WORDS, 413);
+
+        return $words;
     }
 
     /**
