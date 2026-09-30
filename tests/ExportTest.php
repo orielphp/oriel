@@ -526,6 +526,41 @@ it('keeps an orWhere in the action\'s modifyQueryUsing() inside the table\'s sco
     expect($csvs)->toBe(["\u{FEFF}Name\n", "\u{FEFF}Name\n"]);
 });
 
+it('neutralizes a reader typed header that opens like a formula, and leaves a plain label and a signed number alone', function (): void {
+    $this->actingAs($this->reader)
+        ->post('/xpt/export/export?sort=name', ['columnMap' => xptColumnMap([
+            'name' => ['label' => '=HYPERLINK("http://x")'],
+            'email' => ['label' => '@cmd'],
+            'team' => ['name' => ['label' => '-5']],
+        ])])
+        ->assertRedirect();
+
+    $header = strtok(xptCsv(Export::query()->sole()), "\n");
+
+    expect($header)->toBe("\u{FEFF}\"'=HYPERLINK(\"\"http://x\"\")\",'@cmd,-5");
+});
+
+it('prunes an export past the configured retention with its files, and keeps every export when none is configured', function (): void {
+    $old = Export::create(['file_disk' => 'local', 'exporter' => XptMemberExporter::class, 'user_id' => $this->reader->id, 'total_rows' => 1, 'created_at' => now()->subDays(40), 'updated_at' => now()->subDays(40)]);
+    $recent = Export::create(['file_disk' => 'local', 'exporter' => XptMemberExporter::class, 'user_id' => $this->reader->id, 'total_rows' => 1]);
+
+    foreach ([$old, $recent] as $export) {
+        $export->getFileDisk()->put($export->getFileDirectory().'/headers.csv', 'Name');
+    }
+
+    $this->artisan('model:prune', ['--model' => [Export::class]])->assertSuccessful();
+
+    expect(Export::query()->count())->toBe(2)
+        ->and($old->getFileDisk()->exists($old->getFileDirectory()))->toBeTrue();
+
+    config()->set('oriel.exports.retention_days', 30);
+    $this->artisan('model:prune', ['--model' => [Export::class]])->assertSuccessful();
+
+    expect(Export::query()->pluck('id')->all())->toBe([$recent->id])
+        ->and($old->getFileDisk()->exists($old->getFileDirectory()))->toBeFalse()
+        ->and($recent->getFileDisk()->exists($recent->getFileDirectory()))->toBeTrue();
+});
+
 it('exports in the reader\'s sort alone, never led by the table\'s grouping, as v5 does', function (): void {
     Route::post('/xpt/grouped/{action}', fn (Request $request, string $action) => xptTable()->groups([Group::make('team_id')])->defaultGroup('team_id')->export($action, $request));
 

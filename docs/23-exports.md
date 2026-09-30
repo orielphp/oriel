@@ -33,9 +33,9 @@ class UserExporter extends Exporter
 }
 ```
 
-A column takes `label()`, `state()` (a value, or a closure receiving the record), `default()`, `formatStateUsing()`, `limit()`, `words()`, `prefix()`, `suffix()`, `listAsJson()` for a list value, the relation aggregates `counts()`, `exists()`, `avg()`, `max()`, `min()` and `sum()`, `hidden()` and `enabledByDefault()`. A value that starts with `=`, `+`, `-` or `@` can be read as a formula by spreadsheet software, so a column holding user input should call `preventFormulaInjection()`, which prefixes a quote.
+A column takes `label()`, `state()` (a value, or a closure receiving the record), `default()`, `formatStateUsing()`, `limit()`, `words()`, `prefix()`, `suffix()`, `listAsJson()` for a list value, the relation aggregates `counts()`, `exists()`, `avg()`, `max()`, `min()` and `sum()`, `hidden()` and `enabledByDefault()`. A value that starts with `=`, `+`, `-` or `@` can be read as a formula by spreadsheet software, so a column holding user input should call `preventFormulaInjection()`, which prefixes a quote. The header row is treated differently: its labels are typed by the reader in the export modal, so a label that starts that way always gets the quote, whatever a column opts into (Filament writes the labels as typed).
 
-`getOptionsFormComponents()` adds fields under the column list, and their values reach every column closure as `$options`. `modifyQuery()` changes the query the rows come from, `getFormats()` chooses the files, and `getFileName()`, `getFileDisk()`, `getCsvDelimiter()` and the `getJob*()` hooks tune the rest, as in Filament.
+`getOptionsFormComponents()` adds fields under the column list, and their values reach every column closure as `$options`. `modifyQuery()` changes the query the rows come from (what it adds to the where clause is grouped apart from the rest, so an `orWhere` cannot widen the table's own scope, and the action's `modifyQueryUsing()` runs the same way), `getFormats()` chooses the files, and `getFileName()`, `getFileDisk()`, `getCsvDelimiter()` and the `getJob*()` hooks tune the rest, as in Filament.
 
 ## Adding the action
 
@@ -86,6 +86,8 @@ OrielExports::routes();
 ## When the files are ready
 
 A queued export tells its reader with a [database notification](07-notifications.md#database-notifications) whose stored `downloads` hold a signed link per file, and a reader table shows them as links. A synchronous export flashes the same notification as a toast with a download button per file. Only the reader who made the export can download it, the same model and not only the same id, unless an `ExportPolicy` with a `view()` method says otherwise.
+
+The signed link has no expiry because it does not authorize the download: the request must still come from a signed in reader who passes that owner or policy check every time, and the signature only names the guard. Nothing deletes an export by default, as in Filament. Set `oriel.exports.retention_days` in the published config to an age in days, and schedule the prune for the model so the rows and their files go together: `Schedule::command('model:prune', ['--model' => [Export::class]])->daily();`.
 
 ## Testing an exporter
 

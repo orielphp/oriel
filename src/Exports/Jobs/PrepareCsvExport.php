@@ -18,12 +18,14 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use League\Csv\Bom;
 use League\Csv\Writer;
+use Oriel\Oriel\Exports\ExportColumn;
 use Oriel\Oriel\Exports\Exporter;
 use Oriel\Oriel\Exports\Models\Export;
 use SplTempFileObject;
 
 /**
- * v5's first job: writes the header row, then splits the query's keys into chunks, each a job in
+ * v5's first job: writes the header row (a label the reader typed is neutralized as a formula, whatever
+ * a column opts into), then splits the query's keys into chunks, each a job in
  * the batch, in the query's own order.
  */
 class PrepareCsvExport implements ShouldQueue
@@ -67,7 +69,7 @@ class PrepareCsvExport implements ShouldQueue
         $csv = Writer::from(new SplTempFileObject);
         $csv->setOutputBOM(Bom::Utf8);
         $csv->setDelimiter($this->exporter::getCsvDelimiter());
-        $csv->insertOne(array_values($this->columnMap));
+        $csv->insertOne(array_map(ExportColumn::neutralizeFormula(...), array_values($this->columnMap)));
 
         $this->export->getFileDisk()->put($this->export->getFileDirectory().DIRECTORY_SEPARATOR.'headers.csv', $csv->toString(), Filesystem::VISIBILITY_PRIVATE);
 

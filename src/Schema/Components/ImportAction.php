@@ -290,6 +290,8 @@ class ImportAction extends Action
         $maxRows = $this->evaluate($this->maxRows);
 
         if (is_int($maxRows) && $maxRows < $total) {
+            Storage::disk($payload['d'])->delete($payload['p']);
+
             Notification::make()
                 ->title(self::chrome('imports.notifications.max_rows.title'))
                 ->body(trans_choice('oriel::imports.notifications.max_rows.body', $maxRows, ['count' => Number::format($maxRows)]))
