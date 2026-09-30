@@ -31,12 +31,16 @@ enum PlaceholderScope
 
     case Standalone;
 
+    /** An action drawn in every item of a repeater or builder, which names no row to substitute. */
+    case Item;
+
     public function assert(string $value): void
     {
         match ($this) {
             self::Row => $this->assertOnlyKey($value),
             self::Toolbar => $this->assertNone($value),
             self::Standalone => $this->assertNoneStandalone($value),
+            self::Item => $this->assertNoneItem($value),
         };
     }
 
@@ -71,6 +75,17 @@ enum PlaceholderScope
         if (preg_match('/\{(\w+)\}/', $value, $matches) === 1) {
             throw new InvalidArgumentException(sprintf(
                 'There is no record in scope here, so nothing can substitute the {%s} placeholder in "%s".',
+                $matches[1],
+                $value,
+            ));
+        }
+    }
+
+    private function assertNoneItem(string $value): void
+    {
+        if (preg_match('/\{(\w+)\}/', $value, $matches) === 1) {
+            throw new InvalidArgumentException(sprintf(
+                'An item action is drawn once and shared by every item, so nothing can substitute the {%s} placeholder in "%s". The handler reads the item from the request, through MountedItem.',
                 $matches[1],
                 $value,
             ));

@@ -278,6 +278,12 @@ abstract class Field extends Component
         return $props;
     }
 
+    /** The name the field's state is posted under, for the handlers that read it back. */
+    public function stateName(): ?string
+    {
+        return $this->fieldName();
+    }
+
     /**
      * On the base because Repeater, Builder, FileUpload and CanSaveToRelationship all rely on it.
      * Select narrows the return type.

@@ -879,6 +879,34 @@ function fixtureBuilders(): array
 
             return $field;
         },
+        // v5's extraItemActions(): declared once and drawn in every item, beside the item's rows.
+        'nodes/repeater-item-actions.json' => function (): Component {
+            $field = Repeater::make('members')
+                ->label('Members')
+                ->schema([TextInput::make('email')->label('Email address')->email()])
+                ->extraItemActions([
+                    Action::make('Send invite')->key('send-invite')->action('/members/invite')->color('gray'),
+                    Action::make('Remove access')->key('remove-access')->action('/members/revoke')->color('danger')->requiresConfirmation(),
+                ]);
+
+            Form::make('/p')->schema([$field])->fill([
+                'members' => [['email' => 'ada@example.test'], ['email' => 'grace@example.test']],
+            ]);
+
+            return $field;
+        },
+        'nodes/builder-item-actions.json' => function (): Component {
+            $field = OrielBuilder::make('content')
+                ->label('Content')
+                ->blocks([Block::make('note')->label('Note')->schema([TextInput::make('text')->label('Text')])])
+                ->extraItemActions([Action::make('Pin block')->key('pin-block')->action('/content/pin')->color('gray')]);
+
+            Form::make('/p')->schema([$field])->fill([
+                'content' => [['type' => 'note', 'data' => ['text' => 'Welcome']]],
+            ]);
+
+            return $field;
+        },
         'nodes/repeater-chrome.json' => function (): Component {
             $field = Repeater::make('steps')
                 ->label('Checklist steps')

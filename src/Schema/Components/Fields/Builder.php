@@ -16,6 +16,7 @@ use Oriel\Oriel\Schema\Components\Fields\Concerns\ParsesCompoundFilterState;
 use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Concerns\CanBeCollapsed;
 use Oriel\Oriel\Schema\Concerns\ExpandsItemSchemas;
+use Oriel\Oriel\Schema\Concerns\HasExtraItemActions;
 use Oriel\Oriel\Schema\Concerns\HasItemChrome;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 use Oriel\Oriel\Schema\Contracts\ParsesFilterState;
@@ -35,6 +36,7 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
     use CanBeCollapsed;
     use CanLimitItemsLength;
     use ExpandsItemSchemas;
+    use HasExtraItemActions;
     use HasItemChrome;
     use ParsesCompoundFilterState;
 
@@ -470,7 +472,11 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
         $props = parent::resolveProps();
 
         $this->guardBounds($props);
-        $this->guardItemHeaders(['blockIcons()' => $this->propValue('blockIcons') === true]);
+        $this->guardItemHeaders([
+            'blockIcons()' => $this->propValue('blockIcons') === true,
+            'extraItemActions()' => $this->hasExtraItemActions(),
+        ]);
+        $this->slot('item-actions', $this->itemActionsDrawn());
         $props = $this->guardSearch($props);
         $props = $this->resolveBlockIcons($props);
 

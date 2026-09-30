@@ -20,5 +20,7 @@ return [
     // on the parent's own fields behind it.
     'parent_needs_attention' => 'The form behind this one needs attention.',
     'parent_chain_malformed' => 'This request described its open forms in a shape that could not be read.',
+    // ADR-0119: an item action's request did not name one of its field's rows.
+    'item_malformed' => 'This request did not name an item of the list it came from.',
     'arguments_refused' => 'This request carried arguments the page did not issue for this action.',
 ];

@@ -17,6 +17,7 @@ use Oriel\Oriel\Schema\Components\Repeater\RepeaterItem;
 use Oriel\Oriel\Schema\Components\Repeater\TableColumn;
 use Oriel\Oriel\Schema\Concerns\CanBeCollapsed;
 use Oriel\Oriel\Schema\Concerns\ExpandsItemSchemas;
+use Oriel\Oriel\Schema\Concerns\HasExtraItemActions;
 use Oriel\Oriel\Schema\Concerns\HasItemChrome;
 use Oriel\Oriel\Schema\Contracts\OwnsSubtreeState;
 use Oriel\Oriel\Schema\Contracts\ParsesFilterState;
@@ -38,6 +39,7 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
     use CanLimitItemsLength;
     use CanSaveToRelationship;
     use ExpandsItemSchemas;
+    use HasExtraItemActions;
     use HasItemChrome;
     use ParsesCompoundFilterState;
 
@@ -149,6 +151,12 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
         $this->tableColumns = is_array($columns) ? array_values($columns) : $columns;
 
         return $this;
+    }
+
+    /** @internal */
+    public function isSimple(): bool
+    {
+        return $this->simpleField !== null;
     }
 
     /** v5's default of 1. Never on the wire: the server has already expanded that many items. */
@@ -414,7 +422,8 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
         $this->guardRelationshipLegality();
         $this->guardBounds($props);
         $this->guardDefaultItems($props);
-        $this->guardItemHeaders();
+        $this->guardItemHeaders(['extraItemActions()' => $this->hasExtraItemActions() && $this->simpleField === null && $tableColumns === []]);
+        $this->slot('item-actions', $this->itemActionsDrawn());
 
         // v5's relationship() turns reorder off and orderColumn() back on; a header-less item has
         // nowhere to draw it.
