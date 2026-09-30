@@ -20,6 +20,7 @@ use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Form\Concerns\CanBeValidated;
 use Oriel\Oriel\Schema\Components\Form\Concerns\CanSaveWithoutNavigating;
+use Oriel\Oriel\Schema\Components\Wizard\Step;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
 use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
@@ -732,8 +733,8 @@ final class Form extends Component
     }
 
     /**
-     * A container may defer inside a form, but not inside a repeater item, a builder block or a
-     * wizard step. Public for the page.
+     * A container may defer inside a form, and so may a wizard step itself, but no container
+     * defers inside a repeater item, a builder block or a wizard step. Public for the page.
      */
     public function refuseDeferredItemAndStepContainers(): void
     {
@@ -759,7 +760,7 @@ final class Form extends Component
                     throw new LogicException(sprintf('The modal table select "%s" sits inside %s. Its table loads on the page\'s own requests, which do not redraw a row or a modal, so it is not supported there yet.', $descendant->getName(), $surface));
                 }
 
-                if ($descendant instanceof DefersLoading && ! $descendant instanceof Table && $descendant->declaresLoadingDeferral()) {
+                if ($descendant instanceof DefersLoading && ! $descendant instanceof Table && ! ($descendant instanceof Step && $surface === 'a wizard step') && $descendant->declaresLoadingDeferral()) {
                     throw new LogicException(sprintf(
                         'A %s inside %s calls deferLoading(). %s (ADR-0103).',
                         class_basename($descendant),

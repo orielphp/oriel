@@ -183,6 +183,67 @@ it('accepts every layout that defers outside a form inside one too', function ()
     expect($form->toNode()['children'])->toHaveCount(2);
 });
 
+// A wizard step defers as a tab does: it keeps its label, its key and its slots and sends its fields
+// when the renderer names it.
+function dfmWizardForm(): Form
+{
+    return Form::make('/orders')->schema([
+        Wizard::make([
+            Step::make('Account')->schema([TextInput::make('email')->required()]),
+            Step::make('Billing')->deferLoading()->schema([TextInput::make('card')->required(), TextInput::make('vat')]),
+            Step::make('Confirm')->schema([TextInput::make('note')]),
+        ]),
+    ]);
+}
+
+class DeferredWizardPage extends Page
+{
+    protected function content(): array
+    {
+        return [dfmWizardForm()];
+    }
+}
+
+it('withholds a deferred wizard step on a full response and fills it on the partial that names it', function (): void {
+    Page::route('wizard-defer', DeferredWizardPage::class);
+
+    $full = $this->get('/wizard-defer', DFM_INERTIA)->assertOk()->json('props.envelope.schema.children.0.children.0');
+    $filled = $this->get('/wizard-defer', dfmPartial('billing'))->assertOk()->json('props.envelope.schema.children.0.children.0');
+    $other = $this->get('/wizard-defer', dfmPartial('other'))->assertOk()->json('props.envelope.schema.children.0.children.0');
+
+    expect($full['children'][1]['key'])->toBe('billing')
+        ->and($full['children'][1]['props']['withheld'])->toBe('visible')
+        ->and($full['children'][1]['props']['label'])->toBe('Billing')
+        ->and($full['children'][1])->not->toHaveKey('children')
+        ->and($full['children'][0]['children'])->toHaveCount(1)
+        ->and($full['children'][2]['children'])->toHaveCount(1)
+        ->and($filled['children'][1])->toHaveKey('children')
+        ->and($filled['children'][1]['props'])->not->toHaveKey('withheld')
+        ->and($other['children'][1]['props']['withheld'])->toBe('visible');
+});
+
+it('keeps a withheld step\'s fields in the rules a submit runs', function (): void {
+    $rules = dfmWizardForm()->getValidationRules(Request::create('/', 'POST', []));
+
+    expect($rules)->toHaveKeys(['email', 'card', 'vat']);
+});
+
+it('draws the step chrome the same whether or not the step is withheld', function (): void {
+    $node = fn (bool $withhold): array => tap(
+        Step::make('Billing')->description('Card and VAT')->icon('credit-card')->deferLoading()->schema([TextInput::make('card')]),
+        fn (Step $step) => $withhold ? $step->withhold() : null,
+    )->toNode();
+
+    expect($node(true)['props'])->toBe([...$node(false)['props'], 'withheld' => 'visible']);
+});
+
+it('still refuses a layout deferring inside a step, deferred or not', function (bool $stepDefers): void {
+    $step = Step::make('Details')->schema([Section::make('More')->key('more')->deferLoading()->schema([TextInput::make('name')])]);
+
+    expect(fn () => Form::make('/x')->schema([Wizard::make([$stepDefers ? $step->deferLoading() : $step])])->toNode())
+        ->toThrow(LogicException::class, 'A Section inside a wizard step calls deferLoading()');
+})->with([true, false]);
+
 it('refuses a container deferring inside a repeater item, a builder block or a wizard step', function (Closure $field, string $message): void {
     expect(fn () => Form::make('/x')->schema([$field()])->toNode())
         ->toThrow(LogicException::class, $message);
