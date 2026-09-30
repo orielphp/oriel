@@ -123,7 +123,7 @@ final class MountedItem
         $form = $this->form();
         $request = $this->request();
         $prefix = $this->name.'.'.$this->index;
-        $data = [$this->name => [$this->index => $this->rows[$this->index]]];
+        $data = $this->nested([$this->index => $this->rows[$this->index]]);
         $rules = array_filter(
             $form->getValidationRules($request),
             fn (string $key): bool => $key === $prefix || str_starts_with($key, $prefix.'.') || (str_contains($key, '*') && $key !== $this->name),
@@ -193,8 +193,8 @@ final class MountedItem
 
         foreach ($rows as $position => $row) {
             foreach ($this->declaredPaths($position, $row) as $path) {
-                if (Arr::has([$this->name => $rows], $path)) {
-                    Arr::set($cut, $path, Arr::get([$this->name => $rows], $path));
+                if (Arr::has($this->nested($rows), $path)) {
+                    Arr::set($cut, $path, Arr::get($this->nested($rows), $path));
                 }
             }
         }
@@ -236,9 +236,23 @@ final class MountedItem
         return $paths;
     }
 
+    /**
+     * The rows under the field's name as a body carries them, so a name that is a path nests.
+     *
+     * @param  array<array-key, mixed>  $rows
+     * @return array<string, mixed>
+     */
+    private function nested(array $rows): array
+    {
+        $data = [];
+        Arr::set($data, $this->name, $rows);
+
+        return $data;
+    }
+
     private function request(): Request
     {
-        return Request::create('/', 'POST', [$this->name => $this->rows]);
+        return Request::create('/', 'POST', $this->nested($this->rows));
     }
 
     private function form(): Form
