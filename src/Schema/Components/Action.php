@@ -741,6 +741,38 @@ class Action extends Component
         return $this->asksLentRow() || $this->isAskedPerRow() || $this->hiddenWithItsGroup() || $this->hasRecordVisibility() || ($this->drawnInModal && $this->lentRecord() === null && $this->visibilityReadsRecord());
     }
 
+    /** @internal */
+    public function declaresRecordConditions(): bool
+    {
+        return $this->visibleForRecord !== null || $this->hiddenForRecord !== null;
+    }
+
+    /**
+     * visibleForRecord() and hiddenForRecord() are asked where a table draws its row actions, once
+     * per row. An action a modal draws is never asked them, so the condition would silently do
+     * nothing; visible() and hidden() read the row a modal lends instead.
+     */
+    private function refuseRecordConditionsInSlots(): void
+    {
+        $pending = $this->slotActions();
+
+        while (($drawn = array_shift($pending)) !== null) {
+            if ($drawn instanceof ActionGroup) {
+                array_push($pending, ...array_filter($drawn->componentChildren(), static fn (Component $member): bool => $member instanceof self || $member instanceof ActionGroup));
+
+                continue;
+            }
+
+            if ($drawn->declaresRecordConditions()) {
+                throw new LogicException(sprintf(
+                    'The action "%s" is drawn in the modal of "%s" and declares visibleForRecord() or hiddenForRecord(), which only a table asks, once per row, of the row actions it draws; here it would never run. Use visible() or hidden() with a closure reading $record, which a row action\'s modal lends to what it draws.',
+                    $drawn->reactiveScopeLabel(),
+                    $this->reactiveScopeLabel(),
+                ));
+            }
+        }
+    }
+
     /**
      * Every action this modal's footer and content draw, found as the page's walk finds them:
      * through layouts and groups, never into a form or a table, whose actions answer to their own
@@ -960,6 +992,7 @@ class Action extends Component
         $this->refuseRecordItCannotFetch();
         $this->refuseMountItCannotRun();
         $this->refuseParentReadersInSlots();
+        $this->refuseRecordConditionsInSlots();
         $props = [...$props, ...($this->withholdsChildren() ? $this->withheldProps() : $this->prepareModalScope($this->modalOperation($props)))];
 
         $this->refuseDeferredContainersInSchema();
