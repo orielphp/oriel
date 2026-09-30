@@ -1524,6 +1524,17 @@ function fixtureBuilders(): array
             ->schema([Text::make('Arrives with the follow-up')])
             ->deferLoading()
             ->withhold(),
+        // A wizard step withheld is the withheld section again: its label, icon and key stay for
+        // the strip and it carries no children.
+        'nodes/wizard-step-withheld.json' => fn (): Component => Wizard::make([
+            Step::make('Account')->schema([TextInput::make('email')->label('Email')]),
+            Step::make('Billing')
+                ->description('Card and VAT')
+                ->icon('credit-card')
+                ->schema([TextInput::make('card')->label('Card')])
+                ->deferLoading()
+                ->withhold(),
+        ]),
         // A container bound to a relation names the fields inside under it, which is all it puts
         // on the wire.
         'nodes/section-relationship.json' => fn (): Component => Form::make('/members/1')

@@ -1,0 +1,41 @@
+{
+    "type": "wizard",
+    "props": {
+        "translations": {
+            "next": "Next",
+            "previous": "Back",
+            "hasErrors": "Contains errors",
+            "stepProgress": "Step :current of :total",
+            "unavailable": "That step could not be checked just now. Try again.",
+            "cancel": "Cancel"
+        }
+    },
+    "children": [
+        {
+            "type": "step",
+            "key": "account",
+            "props": {
+                "label": "Account"
+            },
+            "children": [
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "email",
+                        "label": "Email"
+                    }
+                }
+            ]
+        },
+        {
+            "type": "step",
+            "key": "billing",
+            "props": {
+                "label": "Billing",
+                "description": "Card and VAT",
+                "icon": "credit-card",
+                "withheld": "visible"
+            }
+        }
+    ]
+}
