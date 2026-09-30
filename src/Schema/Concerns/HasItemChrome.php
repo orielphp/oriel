@@ -75,13 +75,13 @@ trait HasItemChrome
     }
 
     /** @param  array<string, mixed>  $named */
-    protected function isAddable(array $named = []): bool
+    public function isAddable(array $named = []): bool
     {
         return (bool) $this->evaluate($this->addable, $named);
     }
 
     /** @param  array<string, mixed>  $named */
-    protected function isDeletable(array $named = []): bool
+    public function isDeletable(array $named = []): bool
     {
         return (bool) $this->evaluate($this->deletable, $named);
     }
