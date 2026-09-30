@@ -561,6 +561,33 @@ it('prunes an export past the configured retention with its files, and keeps eve
         ->and($recent->getFileDisk()->exists($recent->getFileDirectory()))->toBeTrue();
 });
 
+it('exports the rows a grouped hook and the table scope both allow, not none and not the union', function (): void {
+    $orScope = fn (Builder $query): Builder => $query->where('name', 'Ada')->orWhere('name', 'Alan');
+    Route::post('/xpt/orpositive/{action}', fn (Request $request, string $action) => xptTable(XptMemberExporter::class, $orScope)->modifyQueryUsing(fn (Builder $query) => $query->where('name', '!=', 'Alan'))->export($action, $request));
+
+    $this->actingAs($this->reader)->post('/xpt/orpositive/export?sort=name', ['columnMap' => xptColumnMap(['email' => ['isEnabled' => false], 'team' => ['name' => ['isEnabled' => false]]])])->assertRedirect();
+
+    expect(xptCsv(Export::query()->sole()))->toBe("\u{FEFF}Name\nAda\n");
+});
+
+it('exports a selection once each when the table query itself holds an orWhere', function (): void {
+    Route::post('/xpt/orbase/{action}', fn (Request $request, string $action) => xptTable()->query(XptMember::query()->where('name', 'Ada')->orWhere('name', 'Grace'))->export($action, $request));
+    $grace = (string) XptMember::query()->where('name', 'Grace')->value('id');
+
+    $this->actingAs($this->reader)->post('/xpt/orbase/export-selected', ['records' => [$grace], 'columnMap' => xptColumnMap(['email' => ['isEnabled' => false], 'team' => ['name' => ['isEnabled' => false]]])])->assertRedirect();
+
+    expect(xptCsv(Export::query()->sole()))->toBe("\u{FEFF}Name\nGrace\n");
+});
+
+it('refuses a hook that returns another builder, which would slip out from under the table\'s scope', function (): void {
+    $other = fn (Builder $query): Builder => XptMember::query()->where('name', 'Ada');
+    Route::post('/xpt/otherbuilder/{action}', fn (Request $request, string $action) => xptTable(XptMemberExporter::class, $other)->export($action, $request));
+
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->actingAs($this->reader)->post('/xpt/otherbuilder/export', ['columnMap' => xptColumnMap()]))->toThrow(InvalidArgumentException::class, 'must return the builder it was given');
+});
+
 it('exports in the reader\'s sort alone, never led by the table\'s grouping, as v5 does', function (): void {
     Route::post('/xpt/grouped/{action}', fn (Request $request, string $action) => xptTable()->groups([Group::make('team_id')])->defaultGroup('team_id')->export($action, $request));
 

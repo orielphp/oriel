@@ -1432,6 +1432,8 @@ dataset('places a modal draws an action', [
     'a group in its content' => fn (Action $inner): Action => Action::make('Open')->key('open')->modalContent([ActionGroup::make([$inner])->key('menu')]),
     'a group in a group' => fn (Action $inner): Action => Action::make('Open')->key('open')->modalContent([ActionGroup::make([ActionGroup::make([$inner])->key('deep')->label('Deeper')])->key('menu')]),
     'a nested modal' => fn (Action $inner): Action => Action::make('Open')->key('open')->modalContent([Action::make('Mid')->key('mid')->modalContent([$inner])]),
+    'its form, in a section' => fn (Action $inner): Action => Action::make('Open')->key('open')->action('/open')->schema([TextInput::make('a'), Section::make('S')->schema([$inner])]),
+    'its form, beside a field label' => fn (Action $inner): Action => Action::make('Open')->key('open')->action('/open')->schema([TextInput::make('a')->afterLabel([$inner])]),
 ]);
 
 it('refuses visibleForRecord() and hiddenForRecord() on an action a modal draws, where nothing would ask them', function (Closure $place, string $condition): void {

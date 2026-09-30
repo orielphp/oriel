@@ -237,10 +237,14 @@ trait CanExportRecords
         $query ??= $exporter::getModel()::query();
         $options = [...$this->getOptions(), ...Arr::except($data, ['columnMap'])];
 
-        GroupedScope::run($query, static fn (Builder $scope): Builder => $exporter::modifyQuery($scope));
+        GroupedScope::run($query, static function (Builder $scope) use ($exporter): void {
+            self::refuseAnotherBuilder($exporter::modifyQuery($scope), $scope, $exporter.'::modifyQuery()');
+        });
 
         if ($this->modifyQueryUsing !== null) {
-            GroupedScope::run($query, fn (Builder $scope): Builder => $this->evaluateBuilder($this->modifyQueryUsing, ['query' => $scope, 'options' => $options], $scope, 'modifyQueryUsing()'));
+            GroupedScope::run($query, function (Builder $scope) use ($options): void {
+                self::refuseAnotherBuilder($this->evaluateBuilder($this->modifyQueryUsing, ['query' => $scope, 'options' => $options], $scope, 'modifyQueryUsing()'), $scope, 'modifyQueryUsing()');
+            });
         }
 
         if ($keys !== null) {
@@ -518,5 +522,19 @@ trait CanExportRecords
         }
 
         return $this->schema([...$fields, ...$exporter::getOptionsFormComponents()]);
+    }
+
+    /**
+     * A hook narrows the query it is given in place; a different builder would slip out from under
+     * the table's scope, so it is refused as the table's own modifyQueryUsing() refuses it.
+     *
+     * @param  Builder<covariant Model>  $returned
+     * @param  Builder<covariant Model>  $given
+     */
+    private static function refuseAnotherBuilder(Builder $returned, Builder $given, string $context): void
+    {
+        if ($returned !== $given) {
+            throw new InvalidArgumentException(sprintf('%s must return the builder it was given or nothing; it narrows the query in place, so a different builder would slip out from under the table\'s scope.', $context));
+        }
     }
 }

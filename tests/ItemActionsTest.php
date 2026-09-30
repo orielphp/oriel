@@ -137,6 +137,12 @@ it('refuses rows past the field\'s maxItems, as the ordinary submit does, and re
         ->and(MountedItem::fromRequest(itemRequest('members', 0, $rows(2)), $field)?->getIndex())->toBe(0);
 });
 
+it('reads a maxItems() closure as no bound, since a bare request has no form state to ask it with', function () {
+    $field = membersRepeater()->maxItems(fn (): int => 1);
+
+    expect(MountedItem::fromRequest(itemRequest('members', 0, array_fill(0, 3, ['email' => 'a@b.c'])), $field)?->getIndex())->toBe(0);
+});
+
 it('answers the position, and the raw item cut to the fields the schema declares', function () {
     $rows = [
         ['email' => 'ada@example.test', 'age' => '36', 'stowaway' => 'x'],

@@ -78,7 +78,7 @@ class Action extends Component
 
     private ?self $opener = null;
 
-    private bool $pathAsksRecord = false;
+    private bool|Closure $pathAsksRecord = false;
 
     /** Whether something above this action's table is asked its visibility of the outer row. */
     private bool|Closure $asksOuterRow = false;
@@ -666,7 +666,7 @@ class Action extends Component
      * Stamps the registration context's placeholder rules so serialization can check what a url(),
      * action() or prefill() closure resolves to. The last registration wins.
      */
-    public function placeholderScope(PlaceholderScope $scope, ?self $opener = null, bool $pathAsksRecord = false, bool|Closure $asksOuterRow = false, bool $tableInRowModal = false): static
+    public function placeholderScope(PlaceholderScope $scope, ?self $opener = null, bool|Closure $pathAsksRecord = false, bool|Closure $asksOuterRow = false, bool $tableInRowModal = false): static
     {
         $this->placeholderScope = $scope;
         $this->drawnInModal = $opener !== null;
@@ -686,10 +686,12 @@ class Action extends Component
                 // A table in a row's modal names that row as well as its own (member 3).
                 // Two row modals deep, no row further out than the nearest is lent (R4-1).
                 if ($scope === PlaceholderScope::Row) {
-                    $namesOuterRow = ! $this->tableInRowModal && ($this->asksRow() || ($this->lentRecord() === null && $asks));
+                    $lendsNothing = $this->lentRecord() === null;
+                    $namesOuterRow = ! $this->tableInRowModal && ($this->asksRow() || ($lendsNothing && self::asked($asks)));
 
-                    // What was true when registered stays true; a condition chained on later adds to it.
-                    $drawn->drawnInRowModal(fn (): bool => $namesOuterRow || (! $this->tableInRowModal && $this->asksRow()));
+                    // What was true when registered stays true; a condition chained on later, onto
+                    // this action, a group above it or a layout on the way, adds to it.
+                    $drawn->drawnInRowModal(fn (): bool => $namesOuterRow || (! $this->tableInRowModal && ($this->asksRow() || ($lendsNothing && self::asked($asks)))));
                 }
 
                 continue;
@@ -699,6 +701,17 @@ class Action extends Component
         }
 
         return $this;
+    }
+
+    /**
+     * A path flag is a bool, or a closure re-reading the layouts on the way, so a condition chained
+     * onto one after registration counts.
+     *
+     * @internal
+     */
+    public static function asked(bool|Closure $flag): bool
+    {
+        return $flag instanceof Closure ? $flag() : $flag;
     }
 
     /**
@@ -726,7 +739,7 @@ class Action extends Component
      */
     public function asksLentRow(): bool
     {
-        return $this->opener !== null && ($this->opener->asksRow() || ($this->openerRecord === null && $this->pathAsksRecord));
+        return $this->opener !== null && ($this->opener->asksRow() || ($this->openerRecord === null && self::asked($this->pathAsksRecord)));
     }
 
     /**
@@ -755,6 +768,14 @@ class Action extends Component
     private function refuseRecordConditionsInSlots(): void
     {
         $pending = $this->slotActions();
+
+        foreach ($this->componentChildren() as $child) {
+            foreach ($child->subtreeComponents() as $component) {
+                if ($component instanceof self || $component instanceof ActionGroup) {
+                    $pending[] = $component;
+                }
+            }
+        }
 
         while (($drawn = array_shift($pending)) !== null) {
             if ($drawn instanceof ActionGroup) {
@@ -797,7 +818,7 @@ class Action extends Component
      * The actions and tables this modal draws, each beside whether a layout on the way to it asks
      * its visibility of the record the modal lends.
      *
-     * @return list<array{0: Action|ActionGroup|Table, 1: bool}>
+     * @return list<array{0: Action|ActionGroup|Table, 1: bool|Closure}>
      */
     private function slotDrawn(): array
     {
@@ -814,7 +835,7 @@ class Action extends Component
             }
 
             foreach ($component->actionSearchChildren() as $child) {
-                $pending[] = [$child, $asks || $component->visibilityReadsRecord()];
+                $pending[] = [$child, static fn (): bool => self::asked($asks) || $component->visibilityReadsRecord()];
             }
         }
 
