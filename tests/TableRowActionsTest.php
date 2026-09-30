@@ -132,6 +132,22 @@ it('refuses a key binding a modifier set on a row action', function () {
         ->toThrow(InvalidArgumentException::class, 'keyBindings()');
 });
 
+it('refuses a key binding chained on a row action after recordActions() and before toNode()', function (Closure $chain) {
+    $action = Action::make('View')->url('/members/{key}');
+    $table = Table::make('members')
+        ->columns([TextColumn::make('name')])
+        ->recordActions([$chain($action)])
+        ->records([['_key' => '1', 'name' => 'Ada']]);
+
+    $action->keyBindings('mod+e');
+
+    expect(fn () => $table->toNode())->toThrow(InvalidArgumentException::class, 'keyBindings()');
+})->with([
+    'bare' => [fn (Action $action) => $action],
+    'in a group' => [fn (Action $action) => ActionGroup::make([$action])],
+    'in a nested group' => [fn (Action $action) => ActionGroup::make([ActionGroup::make([$action])->label('More')])],
+]);
+
 it('still draws a key binding on a header action and on a row action without one', function () {
     $node = Table::make('members')
         ->columns([TextColumn::make('name')])
