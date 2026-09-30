@@ -2154,7 +2154,12 @@ final class Table extends Component implements DefersLoading
             }
         }
 
-        return $this->asyncSelectNamed($this->answerableSelectsIn(self::visibleActions([...$this->recordActions, ...$this->toolbarActions])), $name);
+        $withoutRowVisibility = array_filter(
+            self::visibleActions([...$this->recordActions, ...$this->toolbarActions]),
+            static fn (Component $action): bool => ! ($action instanceof Action && ($action->hasRecordVisibility() || $action->hiddenWithItsGroup())),
+        );
+
+        return $this->asyncSelectNamed($this->answerableSelectsIn(array_values($withoutRowVisibility)), $name);
     }
 
     /** The row action a key names, through groups too. Null for an unknown key. */
@@ -2230,7 +2235,7 @@ final class Table extends Component implements DefersLoading
 
         $record = $this->findRecord($row, request());
 
-        if ($record === null || ($action->hasRecordVisibility() && ! $action->isVisibleForRecord($record))) {
+        if ($record === null || ($action->hasRecordVisibility() && ! $action->isVisibleForRecord($record)) || ! $action->groupsAllow($record) || $action->isDisabled()) {
             return null;
         }
 

@@ -424,6 +424,12 @@ final class ActionGroup extends Component
         return false;
     }
 
+    /** @internal */
+    public function isVisibleForRecordWithParents(mixed $record): bool
+    {
+        return $this->isVisibleForRecord($record) && ($this->group?->isVisibleForRecordWithParents($record) ?? true);
+    }
+
     /** Otherwise a row whose children are all hidden would draw a trigger onto an empty menu. */
     public function isVisibleForRecord(mixed $record): bool
     {

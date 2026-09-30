@@ -966,6 +966,24 @@ it('finds a record through the importer\'s modifyQuery(), so a row outside it is
     expect($inside->fresh()->name)->toBe('Renamed');
 });
 
+it('keeps an orWhere in modifyQuery() inside the scope, so it cannot select a record the row never named', function (): void {
+    $inside = ImpMember::create(['name' => 'Inside', 'email' => 'in@example.com']);
+    $outside = ImpMember::create(['name' => 'Outside', 'email' => 'out@elsewhere.test']);
+
+    $importer = new class(new Import, ['id' => 'id'], []) extends ImpKeyedImporter
+    {
+        public static function modifyQuery(Builder $query): Builder
+        {
+            return $query->where('email', 'like', '%@nowhere.test')->orWhere('name', 'Inside');
+        }
+    };
+
+    $importer->__invoke(['id' => $outside->id, 'name' => 'Overwritten']);
+
+    expect($inside->fresh()->name)->toBe('Inside')
+        ->and($outside->fresh()->name)->toBe('Outside');
+});
+
 it('leaves the default resolution unscoped when an importer declares no modifyQuery(), as v5 does', function (): void {
     $outside = ImpMember::create(['name' => 'Outside', 'email' => 'out@elsewhere.test']);
 

@@ -29,6 +29,7 @@ use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
 use ReflectionFunction;
 use ReflectionNamedType;
+use TypeError;
 
 /**
  * Base schema builder emitting the node shape. A prop holding a Closure is resolved once at
@@ -295,18 +296,23 @@ abstract class Component
 
     /**
      * Hidden by something the server can ask alone: a literal, or a closure that reads no form
-     * state and no record it does not hold. A condition reading `$get` is the reader's own UI
-     * logic and never counts.
+     * state, asked with the record the request holds or none, as the page asks it. A closure that
+     * cannot take that record (a typed `$record` with none held) is refused, so it fails closed.
+     * A condition reading `$get` is the reader's own UI logic and never counts.
      *
      * @internal
      */
     public function isHiddenWithoutState(): bool
     {
-        if ($this->visibilityReadsState() || ($this->visibilityReadsRecord() && ($this->evaluationBag()['record'] ?? null) === null)) {
+        if ($this->visibilityReadsState()) {
             return false;
         }
 
-        return ! $this->isVisible();
+        try {
+            return ! $this->isVisible();
+        } catch (TypeError) {
+            return true;
+        }
     }
 
     /**

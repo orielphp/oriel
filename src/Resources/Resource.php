@@ -146,7 +146,7 @@ abstract class Resource
         $form = static::form(Form::make());
         $form->model(static::getModel());
         $form->operation($resolved !== null ? Operation::Edit : Operation::Create)->record($resolved);
-        $form->applyReactiveContext(ReactiveContext::recordOnly($resolved, $form->getOperation()));
+        $form->applyReactiveContext(ReactiveContext::recordOnly($resolved, $form->getOperation())->withRecord($resolved, static::getModel()));
 
         $table = static::getTable();
 

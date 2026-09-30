@@ -470,7 +470,7 @@ abstract class RelationManager
         $form = static::relationshipForm($operation);
         $form->model(static::getRelationship($parent)->getRelated()::class);
         $form->record($child);
-        $form->applyReactiveContext(ReactiveContext::recordOnly($child, $operation));
+        $form->applyReactiveContext(ReactiveContext::recordOnly($child, $operation)->withRecord($child, static::getRelationship($parent)->getRelated()::class));
 
         return ($form->findAsyncSelect($field) ?? $table->findAsyncSelect($field))?->searchResults($search);
     }
