@@ -718,7 +718,7 @@ class Action extends Component
      */
     public function asksRow(): bool
     {
-        return $this->asksLentRow() || $this->isAskedPerRow() || $this->hiddenWithItsGroup() || ($this->drawnInModal && $this->lentRecord() === null && $this->visibilityReadsRecord());
+        return $this->asksLentRow() || $this->isAskedPerRow() || $this->hiddenWithItsGroup() || $this->hasRecordVisibility() || ($this->drawnInModal && $this->lentRecord() === null && $this->visibilityReadsRecord());
     }
 
     /**
