@@ -1,0 +1,67 @@
+{
+    "type": "builder",
+    "props": {
+        "name": "content",
+        "label": "Content",
+        "addActionLabel": "Add block",
+        "translations": {
+            "remove": "Remove block :position",
+            "add_first": "No blocks yet.",
+            "item_position": "Block :position",
+            "removed_item": "Block :position was removed after it failed validation.",
+            "reorder": "Reorder block :position",
+            "picker_label": "Choose a block type",
+            "unknown_block": "This block type (:type) is no longer available, and its content is kept as it was saved."
+        }
+    },
+    "slots": {
+        "template": [
+            {
+                "type": "builder-item",
+                "props": {
+                    "blockType": "note",
+                    "label": "Note"
+                },
+                "children": [
+                    {
+                        "type": "text-input",
+                        "props": {
+                            "name": "content.*.data.text",
+                            "label": "Text"
+                        }
+                    }
+                ]
+            }
+        ],
+        "item-actions": [
+            {
+                "type": "action",
+                "key": "pin-block",
+                "props": {
+                    "label": "Pin block",
+                    "action": "/content/pin",
+                    "color": "gray"
+                }
+            }
+        ]
+    },
+    "children": [
+        {
+            "type": "builder-item",
+            "props": {
+                "blockType": "note",
+                "label": "Note"
+            },
+            "children": [
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "content.0.data.text",
+                        "label": "Text",
+                        "default": "Welcome"
+                    }
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,88 @@
+{
+    "type": "repeater",
+    "props": {
+        "name": "members",
+        "label": "Members",
+        "addActionLabel": "Add item",
+        "translations": {
+            "remove": "Remove item :position",
+            "add_first": "No items yet.",
+            "item_position": "Item :position",
+            "removed_item": "Row :position was removed after it failed validation.",
+            "reorder": "Reorder item :position"
+        }
+    },
+    "slots": {
+        "template": [
+            {
+                "type": "repeater-item",
+                "children": [
+                    {
+                        "type": "text-input",
+                        "props": {
+                            "name": "members.*.email",
+                            "label": "Email address",
+                            "inputType": "email"
+                        }
+                    }
+                ]
+            }
+        ],
+        "item-actions": [
+            {
+                "type": "action",
+                "key": "send-invite",
+                "props": {
+                    "label": "Send invite",
+                    "action": "/members/invite",
+                    "color": "gray"
+                }
+            },
+            {
+                "type": "action",
+                "key": "remove-access",
+                "props": {
+                    "label": "Remove access",
+                    "action": "/members/revoke",
+                    "color": "danger",
+                    "modal": {
+                        "heading": "Are you sure?",
+                        "submitLabel": "Confirm",
+                        "cancelLabel": "Cancel"
+                    },
+                    "confirm": true
+                }
+            }
+        ]
+    },
+    "children": [
+        {
+            "type": "repeater-item",
+            "children": [
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "members.0.email",
+                        "label": "Email address",
+                        "inputType": "email",
+                        "default": "ada@example.test"
+                    }
+                }
+            ]
+        },
+        {
+            "type": "repeater-item",
+            "children": [
+                {
+                    "type": "text-input",
+                    "props": {
+                        "name": "members.1.email",
+                        "label": "Email address",
+                        "inputType": "email",
+                        "default": "grace@example.test"
+                    }
+                }
+            ]
+        }
+    ]
+}
