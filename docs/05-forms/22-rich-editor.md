@@ -82,7 +82,7 @@ RichEditor::make('body')
     ->fileAttachmentsMaxSize(2048)
 ```
 
-`fileAttachmentsMaxSize()` is in kilobytes. Both constraints narrow the file picker in the browser and refuse a file before a pointless round trip, and both are re-checked on the server, which is where the enforcement actually lives.
+`fileAttachmentsMaxSize()` is in kilobytes. Both constraints narrow the file picker in the browser and refuse a file before a pointless round trip, and both are re-checked on the server, which is where the enforcement actually lives. Either may be a closure; one that resolves to the wrong type (a string for the list of types, a numeric string for the size) throws instead of dropping its rule.
 
 An EMPTY accepted-types list means you declared no restriction, so every type is accepted. That is what the server does too (it adds a `mimetypes:` rule only when the list is non-empty), and it matches HTML's own `accept=""`. To refuse attachments altogether, declare no attachment endpoint rather than an empty list. Both editors answered this the same way from 2026-08-19; before that the rich editor refused every file on an empty list while the markdown editor and the server accepted them all, so the same wire produced opposite behaviour in the two editors.
 
@@ -142,7 +142,7 @@ public function attach(Request $request)
 
 The disk must be able to sign temporary URLs: S3 and its relatives can, and so can Laravel's `local` disk with `'serve' => true`, which is its default. As in Filament v5, a public attachment on the `local` disk is moved to the `public` disk, since `local` is private.
 
-The id is ciphertext under your application key, so it cannot be forged: an image whose id your application did not issue is never signed, and keeps whatever URL it was stored with. A reader can copy an id out of content they can already see, which gives them nothing they did not have. Rotating your application key without listing the old one in `APP_PREVIOUS_KEYS` makes stored ids unreadable, and their images stop loading.
+The id is ciphertext under your application key, so it cannot be forged: an image whose id your application did not issue is never signed, and keeps whatever URL it was stored with. A reader can copy an id out of content they can already see and paste it into a record others can read, and those readers then see the file: the id names a file, not a record, a field or a reader, and it does not expire. If that matters, store attachments under a directory per record and check the record in `getFileAttachmentUrlUsing()`, as below. Rotating your application key without listing the old one in `APP_PREVIOUS_KEYS` makes stored ids unreadable, and their images stop loading.
 
 To deliver the file some other way (through a CDN, or after a check of your own), pass `getFileAttachmentUrlUsing()` to the field and to the entry that displays it. It receives the verified path and the record, and a null answer removes the image's URL:
 

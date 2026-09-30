@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Oriel\Oriel\RichContent\AlignmentClassSanitizer;
 use Oriel\Oriel\RichContent\RichContentRenderer;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -205,6 +207,33 @@ it('re-checks the declared ceiling on the server, where the wire prop is only an
     ]);
 
     expect(fn () => $field->validateFileAttachment($request))->toThrow(ValidationException::class);
+});
+
+dataset('attachment constraints that would drop a rule', [
+    'a type string where a list is expected' => ['fileAttachmentsAcceptedFileTypes', fn () => 'image/png'],
+    'a list of nothing but non-strings' => ['fileAttachmentsAcceptedFileTypes', fn () => [null, 3]],
+    'a numeric string where an int is expected' => ['fileAttachmentsMaxSize', fn () => '1'],
+    'a float where an int is expected' => ['fileAttachmentsMaxSize', fn () => 1.5],
+]);
+
+it('fails closed when a constraint closure resolves to the wrong type, instead of dropping the rule', function (string $setter, Closure $closure) {
+    $field = RichEditor::make('body')->fileAttachmentsUsing('/attach')->{$setter}($closure);
+    $request = Request::create('/attach', 'POST', files: [
+        'file' => UploadedFile::fake()->create('big.png', 4096, 'application/pdf'),
+    ]);
+
+    expect(fn () => $field->validateFileAttachment($request))->toThrow(InvalidArgumentException::class);
+})->with('attachment constraints that would drop a rule');
+
+it('still enforces a well typed closure constraint, beside the fail-closed ones', function () {
+    $field = RichEditor::make('body')->fileAttachmentsUsing('/attach')
+        ->fileAttachmentsAcceptedFileTypes(fn () => ['image/png'])
+        ->fileAttachmentsMaxSize(fn () => 1);
+    $big = Request::create('/attach', 'POST', files: ['file' => UploadedFile::fake()->create('big.png', 4096, 'image/png')]);
+    $pdf = Request::create('/attach', 'POST', files: ['file' => UploadedFile::fake()->create('a.pdf', 1, 'application/pdf')]);
+
+    expect(fn () => $field->validateFileAttachment($big))->toThrow(ValidationException::class)
+        ->and(fn () => $field->validateFileAttachment($pdf))->toThrow(ValidationException::class);
 });
 
 // ---------------------------------------------------------------------------
