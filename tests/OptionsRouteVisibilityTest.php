@@ -92,8 +92,14 @@ class OvUserResource extends Resource
             ovSelect('disabled')->disabled(),
             ovSelect('disabled_on_edit')->disabledOn('edit'),
             ovSelect('state_reading')->visible(fn (Get $get): bool => false),
+            ovSelect('state_disabled')->disabled(fn (Get $get): bool => true),
             Section::make('Hidden')->hidden()->schema([
                 ovSelect('in_hidden_section'),
+            ]),
+            Section::make('Slots')->schema([TextInput::make('note')])->headerActions([
+                Action::make('Pick')->key('pick')->action('/ov-users/pick')->schema([ovSelect('slot_open')]),
+                Action::make('Hidden pick')->key('hidden-pick')->action('/ov-users/hidden-pick')->hidden()->schema([ovSelect('slot_hidden')]),
+                Action::make('Pick hidden')->key('pick-hidden')->action('/ov-users/pick-hidden')->schema([ovSelect('slot_inner_hidden')->hidden()]),
             ]),
             Section::make('Open')->schema([
                 Grid::make(2)->schema([
@@ -241,7 +247,9 @@ it('answers for a select the page draws', function (string $field, string $path)
     'disabledOn edit, on create' => ['disabled_on_edit', ''],
     'a closure that says shown' => ['closure_shown', ''],
     'a select in an open section and grid' => ['three_deep_open', ''],
+    'a select in a slot action modal' => ['slot_open', ''],
     'a state reading visibility closure, which is the reader\'s own UI logic' => ['state_reading', ''],
+    'a state reading disabled closure' => ['state_disabled', ''],
 ]);
 
 it('answers nothing for a select the page hides or disables', function (string $field, string $path): void {
@@ -256,6 +264,8 @@ it('answers nothing for a select the page hides or disables', function (string $
     'disabled()' => ['disabled', ''],
     'disabledOn edit, on edit' => ['disabled_on_edit', '/1'],
     'a select in a hidden section' => ['in_hidden_section', ''],
+    'a select in a hidden slot action modal' => ['slot_hidden', ''],
+    'a hidden select in a slot action modal' => ['slot_inner_hidden', ''],
     'a select three levels under a hidden grid' => ['three_deep_hidden', ''],
 ]);
 
