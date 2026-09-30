@@ -237,6 +237,14 @@ it('draws the step chrome the same whether or not the step is withheld', functio
     expect($node(true)['props'])->toBe([...$node(false)['props'], 'withheld' => 'visible']);
 });
 
+it('still refuses a step deferring inside a repeater item or a builder block', function (Closure $field, string $message): void {
+    expect(fn () => Form::make('/x')->schema([$field(Wizard::make([Step::make('Billing')->deferLoading()->schema([TextInput::make('card')])]))])->toNode())
+        ->toThrow(LogicException::class, $message);
+})->with([
+    'repeater item' => [fn (Wizard $wizard) => Repeater::make('items')->schema([$wizard]), 'A Step inside a repeater item calls deferLoading()'],
+    'builder block' => [fn (Wizard $wizard) => Builder::make('content')->blocks([Block::make('paragraph')->schema([$wizard])]), 'A Step inside a builder block calls deferLoading()'],
+]);
+
 it('still refuses a layout deferring inside a step, deferred or not', function (bool $stepDefers): void {
     $step = Step::make('Details')->schema([Section::make('More')->key('more')->deferLoading()->schema([TextInput::make('name')])]);
 
