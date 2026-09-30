@@ -79,6 +79,8 @@ These register, beside the export and import routes described on the [exports](2
 
 `record` is the parent and `child` is the child. Both names are reserved on these routes, alongside the `record` and `resource` a resource route already reserves. The GET on a child exists so an edit modal's `prefill()` has something to read.
 
+Every mutation route is bound whether or not an action points at it, since a manager's actions live on a table your page draws. `routes(ProjectResource::class, except: [...])` leaves unbound the ones you draw no action for: `destroy`, `bulkDestroy`, and the attach family (`attach`, `detach`, `bulkDetach`, `attachable`) or the associate family (`associate`, `dissociate`, `bulkDissociate`, `associatable`). A name for the other family is ignored and an unknown one is refused at registration.
+
 The options route serves the async selects of the manager's own `form()`, as the resource options route serves a resource's. A select there that is searchable over a relationship, or searches with `getSearchResultsUsing()`, is pointed at it automatically, including in create and edit modals you add to the table outside `table()`. The parent resolves through the resource and an edit form's `?row=` through the parent, so another parent's child is a 404, and a search closure's `$record` is that child. A row action declared in `table()` keeps its own gate: the row resolves through the table's query, and a row the action is hidden for is a 404, as its modal would refuse to open.
 
 ## The parent scoping is the point
