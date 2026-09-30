@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Filters\SelectFilter;
 
@@ -173,3 +174,14 @@ it('refuses a scope where there is no query to narrow', function (Closure $table
     'a records() array' => [fn () => Table::make('rows')->columns([TextColumn::make('name')])->records([['_key' => '1', 'name' => 'a']])->modifyQueryUsing(fn (Builder $query) => $query)],
     'a records() closure' => [fn () => Table::make('rows')->columns([TextColumn::make('name')])->records(fn (): array => [])->modifyQueryUsing(fn (Builder $query) => $query)],
 ]);
+
+it('resolves a selection inside the scope, whether or not the filters bound it', function (bool $deselectWhenFiltered) {
+    $table = tqsTable(fn (Builder $query) => $query->where('bucket', 'a'))
+        ->toolbarActions([BulkAction::make('Archive')->action('/rows/archive')])
+        ->deselectAllRecordsWhenFiltered($deselectWhenFiltered);
+    $post = fn (array $body): Request => Request::create('/rows/archive', 'POST', $body);
+
+    // Row 2 sits outside the scope: a claim on it drops out, and select-all never reaches it.
+    expect($table->selectedKeys($post(['mode' => 'explicit', 'records' => ['1', '2', '3']])))->toBe(['1', '3'])
+        ->and($table->selectedKeys($post(['mode' => 'all', 'deselected' => ['3']])))->toBe(['1', '5']);
+})->with([true, false]);
