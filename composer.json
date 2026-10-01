@@ -1,12 +1,12 @@
 {
     "name": "oriel/oriel",
-    "description": "This is my package oriel",
+    "description": "Server-driven UI for Laravel: PHP schema builders that serialise to a wire tree a Vue renderer draws",
     "keywords": [
         "Oriel",
         "laravel",
         "oriel"
     ],
-    "homepage": "https://github.com/oriel/oriel",
+    "homepage": "https://github.com/orielphp/oriel",
     "license": "MIT",
     "authors": [
         {
@@ -18,7 +18,7 @@
         "php": "^8.5",
         "anourvalar/eloquent-serialize": "^1.3.6",
         "illuminate/contracts": "^12.0||^13.0",
-        "league/commonmark": "^2.10",
+        "league/commonmark": "^2.10.2",
         "league/csv": "^9.27",
         "openspout/openspout": "^4.23",
         "phiki/phiki": "^2.2.1",
