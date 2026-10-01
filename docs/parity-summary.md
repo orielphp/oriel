@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_264 rows: 175 full, 10 partial, 6 missing, 25 rejected, 23 settled, 25 oriel-only._
+_264 rows: 176 full, 10 partial, 5 missing, 25 rejected, 23 settled, 25 oriel-only._
 
 ## How to read the numbers
 
@@ -26,11 +26,11 @@ _24 rows: 15 full, 1 partial, 1 missing, 3 rejected, 2 settled, 2 oriel-only._
 
 ## Tables: columns
 
-_42 rows: 32 full, 1 partial, 2 missing, 3 rejected, 2 settled, 2 oriel-only._
+_42 rows: 33 full, 1 partial, 1 missing, 3 rejected, 2 settled, 2 oriel-only._
 
-**Whole.** The widest domain. TextColumn decorations, IconColumn, ImageColumn, ColorColumn, the four editable columns (Toggle, Checkbox, Select, TextInput) with ported `rules()` and both lifecycle hooks, per cell `url()`/`action()`, summarizers over one filtered query, relationship aggregates, the four layout column classes, the column manager, author `hidden()`/`visible()` conditions, column width and header chrome, striping with per row classes, and `pushColumns()`.
+**Whole.** The widest domain. TextColumn decorations, IconColumn, ImageColumn, ColorColumn, the four editable columns (Toggle, Checkbox, Select, TextInput) with ported `rules()` and both lifecycle hooks, per cell `url()`/`action()`, summarizers over one filtered query, relationship aggregates, the four layout column classes, the column manager, author `hidden()`/`visible()` conditions, column width and header chrome, striping with per row classes, the responsive layout (columns that leave at a breakpoint, rows that stack on a phone, a grid of cards), and `pushColumns()`.
 
-**Gap.** One `partial` row, `SelectColumn`, on its relationship family and small setters. Two `missing`: `ColumnGroup` and the responsive table layout.
+**Gap.** One `partial` row, `SelectColumn`, on its relationship family and small setters. One `missing`: `ColumnGroup`.
 
 **Refused.** Narrowing search by the reader's column toggle (v5 does not do it either), `Layout\View`, on the markup doctrine, and table content render hooks (composition places a node before or after a table). The table empty state and the column manager sub levers are `settled`.
 

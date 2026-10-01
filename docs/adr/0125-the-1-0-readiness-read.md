@@ -108,3 +108,7 @@ Two stale cells were corrected and one stale size moved: the MorphToSelect resid
 
 - ADR-0002 (protocol v1), ADR-0023 (CI and release policy), ADR-0056, 0057, 0059, 0076 and 0105 (the five vendored exceptions), ADR-0106 (the FusedGroup and Nested resources refusals this record reverses), ADR-0123 and 0124 (the audit state this record's checklist reads).
 - `docs/gap-to-one.md`, `docs/filament-parity.md`, `docs/security-audit.md` (L19), `docs/25-testing-schemas.md`.
+
+## Amendment (2026-10-01): the first elected build shipped, and the protocol declaration executed
+
+Open question 4 executed as option A, recorded in the ADR-0002 amendment of this date: protocol version 1 is frozen at the 1.0 tag, and the 40 reserved names are listed and guarded in `docs/26-the-wire-protocol.md`. The responsive table layout, the first of the twelve builds, shipped whole in ADR-0126 and the row is `full`, so eleven builds remain: 3 S, 2 M, 2 M-L and 4 L.

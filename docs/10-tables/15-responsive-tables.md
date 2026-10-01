@@ -27,6 +27,8 @@ Both methods accept a closure and `null`, and any value other than the five brea
 
 The screen is the reader's, and the server never sees it. So a column that is off the screen is still on the table for everything the server decides: it can be sorted by, searched, summarized and exported, and the sort the reader picked from a wider screen stays applied after the screen narrows. This is the difference from `hidden()`, which is you saying the table has no such column on this request, and which takes the column out of all of that.
 
+A column search that the screen has taken off keeps narrowing the rows, so its input comes back above the table for as long as it carries a term, where the reader can see it and clear it.
+
 The row's link follows the screen. When the first text column is off the screen, the link moves to the next column that is drawn, so a row is never left with a link on a cell nobody can see.
 
 The column manager is the reader's own choice, and the screen wins over it. A column the reader switched on that the screen has taken off stays off until the screen returns, and the manager keeps listing it. What the reader chose is stored and saved in a view as before. What the screen did is not stored and not saved, since a saved view travels to another reader on another screen.
