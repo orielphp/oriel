@@ -994,6 +994,8 @@ function fixtureBuilders(): array
             ->multiple()
             ->maxFiles(3)
             ->maxSize(5120),
+        'nodes/file-upload-panel.json' => fn (): Component => fileUploadPanelForm(),
+        'nodes/file-upload-editor.json' => fn (): Component => fileUploadEditorForm(),
         'nodes/form.json' => fn (): Component => Form::make('/newsletter')
             ->id('newsletter')
             ->submitLabel('Subscribe')
@@ -2062,6 +2064,46 @@ function fixtureBuilders(): array
  * queryStringIdentifier(). Records-based, because a fixture pins the wire and must serialize
  * without a request; the request-reading half of namespacing is unit-tested in TableIdentityTest.
  */
+function fileUploadPanelForm(): Form
+{
+    return Form::make('/oriel-gallery')->schema([
+        FileUpload::make('photos')
+            ->label('Photos')
+            ->uploadUrl('/oriel-gallery/photos')
+            ->multiple()
+            ->reorderable()
+            ->downloadable()
+            ->openable()
+            ->panelLayout('grid')
+            ->itemPanelAspectRatio('1:1')
+            ->imagePreviewHeight('120px')
+            ->maxParallelUploads(2)
+            ->appendFiles(),
+    ]);
+}
+
+function fileUploadEditorForm(): Form
+{
+    return Form::make('/oriel-profile')->schema([
+        FileUpload::make('avatar')
+            ->label('Avatar')
+            ->uploadUrl('/oriel-profile/avatar')
+            ->avatar()
+            ->imageEditor()
+            ->circleCropper()
+            ->imageEditorAspectRatioOptions(['1:1', '16:9', null]),
+        FileUpload::make('banner')
+            ->label('Banner')
+            ->uploadUrl('/oriel-profile/banner')
+            ->automaticallyOpenImageEditorForAspectRatio()
+            ->imageAspectRatio('16:9')
+            ->automaticallyResizeImagesMode('contain')
+            ->automaticallyResizeImagesToWidth(1280)
+            ->orientImagesFromExif(false)
+            ->editableSvgs(false),
+    ]);
+}
+
 function parentProjectsTable(): Table
 {
     return Table::make('projects')
