@@ -135,6 +135,15 @@ class RbLimitedSearchResource extends RbLimitedResource
     }
 }
 
+class RbScopedSearchResource extends RbScopedResource
+{
+    /** @return list<string> */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name'];
+    }
+}
+
 class RbRecordsResource extends RbQueryResource
 {
     public static function table(Table $table): Table
@@ -245,4 +254,12 @@ it('lists in global search only the records the list scopes in, so a result neve
 
 it('refuses a global search over a table that limits its query, naming the search override', function (): void {
     expect(fn () => RbLimitedSearchResource::getGlobalSearchResults('Mine'))->toThrow(LogicException::class, 'getGlobalSearchEloquentQuery');
+});
+
+it('does not let a closure that widens the table for a lookup by key widen global search', function (): void {
+    RbScopedSearchResource::routes();
+
+    expect(RbScopedSearchResource::resolveRecord($this->theirs->id)->getKey())->toBe($this->theirs->id)
+        ->and(RbScopedSearchResource::getGlobalSearchResults('Theirs'))->toBe([])
+        ->and(RbScopedSearchResource::getGlobalSearchResults('Mine'))->toHaveCount(1);
 });
