@@ -149,6 +149,8 @@ it('refuses a palette key or a string-form colour the belt would drop, naming th
     'a colour key that is not one' => [['red;position:fixed' => 'Label']],
     'a value that is neither' => [['brand' => 42]],
     'a name past thirty-two characters' => [[str_repeat('a', 33) => 'Label']],
+    'a TextColor under a name with a quote' => [['a"b' => TextColor::make('Label', '#fff')]],
+    'a TextColor under a name with a semicolon' => [['a;b' => TextColor::make('Label', '#fff')]],
 ]);
 
 it('evaluates a closure palette once the field resolves', function () {
@@ -186,6 +188,9 @@ it('sanitizes a colour as v5 does, tightened to what a custom property can safel
     'a quote' => ['rgb(1 2 3 ")', null],
     'a comment opener' => ['rgb(1 2 /* 3)', null],
     'a multiline value' => ["rgb(1\n2 3)", null],
+    'a semicolon inside a function' => ['rgb(1;2;3)', null],
+    'a declaration inside a function' => ['rgb(1 2 3;position:fixed)', null],
+    'a colon inside a function' => ['rgb(a:b)', null],
 ]);
 
 it('keeps a colour span whose style is exactly the two custom properties, which is the positive control', function () {
@@ -448,7 +453,16 @@ it('drops an image dimension that is not a plain number of a sane size', functio
     'a negative' => ['-5'],
     'an injected declaration' => ['300; position: fixed'],
     'blank' => [''],
+    'just past the cap' => ['10001'],
+    'a five digit size' => ['99999'],
+    'a decimal past the cap' => ['10000.5'],
 ]);
+
+it('keeps an image dimension on the cap, which is the control for the cap', function () {
+    $image = tailFind(tailRender('<p><img src="https://h.test/a.png" alt="a" width="10000" height="1"></p>'), 'img')[0];
+
+    expect($image->getAttribute('width'))->toBe('10000')->and($image->getAttribute('height'))->toBe('1');
+});
 
 it('leaves a table cell\'s width to Symfony\'s own list, so only an image is narrowed', function () {
     expect(tailRender('<table><tbody><tr><td width="40">x</td></tr></tbody></table>'))->toContain('width="40"');
