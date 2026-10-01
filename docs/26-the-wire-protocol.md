@@ -1,0 +1,68 @@
+# The wire protocol
+
+The wire protocol is the contract between a server that builds a schema and a renderer that draws it. It is small on purpose: an envelope, a node shape, and a short list of names the framework keeps for itself. This page states what protocol version 1 promises, and it lists every reserved name so that an application, a renderer or a third party package can avoid them.
+
+## Version 1 is frozen at 1.0
+
+Protocol version 1 is declared frozen as of the 1.0 tag. Everything before the tag was pre-release, and the integer did not bump while the shape settled. Four changes inside version 1 were breaking in that period and shipped without a bump: the unified modal chrome (ADR-0018 D8), Section replacing Card (ADR-0028 L4), the repeater reorder default (ADR-0112 D1), and filters applying deferred by default (ADR-0030). They are the reason this page exists, and they are not repeated from the tag onward.
+
+From the tag, a change within version 1 is additive: a new component, a new optional prop, a new node type, a new request member, or a new reserved name. A change that removes or renames a key, changes what a prop means, or changes a default is breaking, and it bumps the integer to 2. A renderer rejects a version it does not support, so a bump is a deliberate event and never an accident of a release.
+
+Additive does not mean invisible to an old renderer. A renderer ignores what it does not recognize, and for a few names the silence is a behavior: an old renderer that does not read `withheld` draws a deferred node as an empty one, and one that does not read `_hiddenActions` shows a row action the server meant to hide. The server and the renderer are therefore released in lockstep, and a server never needs to guess which renderer reads a name.
+
+## Reserved names
+
+These are the names Oriel keeps. An application must not use one for something else in the place where it travels: a form field named `_key`, an extra page prop named `regions`, or a component package whose node carries a prop that means something else under one of the names below would collide with the framework. The list holds 40 names.
+
+| Name | Where it travels | Meaning |
+| --- | --- | --- |
+| `protocol` | envelope | The integer protocol version. |
+| `schema` | envelope | The root node of the tree. |
+| `type` | node | The component type, required. |
+| `props` | node | All component specific data. |
+| `children` | node | The default slot, an array of nodes. |
+| `slots` | node | Named regions, each an array of nodes. |
+| `key` | node, action chain entry | A reconciliation hint on a node, and an action's key in a nested chain. |
+| `_key` | table row | The row's record key. |
+| `_url` | table row | The row's link target. |
+| `_selectable` | table row | Travels only as false, which draws no checkbox. |
+| `_class` | table row | Author classes for the row. |
+| `_hiddenActions` | table row | The row actions the server hides for this record. |
+| `_label` | table row | The row's record label, when `recordLabelUsing()` is set. |
+| `envelope` | page prop | The built envelope. |
+| `title` | page prop | The page title. |
+| `regions` | page prop | Declared regions, addressed as `regions.<name>`. |
+| `actionScope` | page prop | A modal's re-evaluation answer. |
+| `formScope` | page prop | A page form's re-evaluation answer. |
+| `withheld` | node prop | The trigger a deferred node's follow up waits for. |
+| `formless` | action prop | A withheld modal that holds a record and no fields. |
+| `arguments` | action prop, action chain entry | The sealed arguments of an action. |
+| `_oriel_reactive` | request | Marks a request as a re-evaluation. |
+| `_oriel_parents` | request | A nested action's chain of open parent actions, nearest first. |
+| `_oriel_item` | request | The field, position and rows of the item an item action was opened from. |
+| `_oriel_option_token` | request | The client's correlation token for a created or updated option. |
+| `_oriel_arguments` | request | An action's own seal. |
+| `action` | re-evaluation payload | The action a re-evaluation answers. |
+| `region` | re-evaluation payload | The region a modal's action sits in. |
+| `record` | re-evaluation payload | The row a row action's modal was opened from. |
+| `outerRecord` | re-evaluation payload | The outer row, for a table inside another table's row modal. |
+| `parents` | re-evaluation payload | A nested modal's chain, nearest first. |
+| `opening` | re-evaluation payload | The fields that still hold what the renderer seeded. |
+| `mounting` | re-evaluation payload | Marks a nested action's mount pass. |
+| `form` | re-evaluation payload | The page form a re-evaluation answers. |
+| `state` | re-evaluation payload, chain entry | The posted form state. |
+| `updated` | re-evaluation payload | The field that just changed. |
+| `X-Oriel-Loaded` | request header | The deferred nodes the renderer has loaded. |
+| `_oriel/reactive` | URL path segment | The page's re-evaluation endpoint. |
+| `__key` | repeater item state | The item's record key. |
+| `data` | builder item state | A block's own fields, beside its `type`. |
+
+The seal that `_oriel_arguments` and `arguments` carry is two URL safe base64 segments joined by one dot, the arguments as JSON and then a MAC bound to the action's route. It is tamper evident and not secret, and a renderer passes it back unread.
+
+Names that only look reserved are not on the list. The flash keys `oriel::notifications`, `oriel::effects`, `oriel::created-options` and `oriel::updated-options` live in the session and never cross the wire. `_token` and `_method` belong to Laravel.
+
+## What the schema declares
+
+`protocol/oriel-protocol.schema.json` declares seven of these names: the two envelope keys and the five node keys. It does not declare the other thirty three, because they travel inside `props`, beside the envelope as page props, or in a request, none of which the schema describes. They are protocol all the same. This page is where they are listed, and `tests/ProtocolReservedNamesTest.php` fails when a reserved name is added in the source without a row appearing here.
+
+Design rationale: [ADR-0002 Wire protocol](adr/0002-wire-protocol-v1.md) and its 1.0 amendment, [ADR-0125 The 1.0 readiness read](adr/0125-the-1-0-readiness-read.md). Related pages: [Introduction](01-introduction.md), [Rendering schemas](03-rendering-schemas.md), [Extending Oriel](09-extending.md).
