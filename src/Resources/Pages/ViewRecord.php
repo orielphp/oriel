@@ -56,7 +56,7 @@ class ViewRecord extends Page
     public function getTitle(): string
     {
         return static::$title ?? $this->chrome('resources.view_title', [
-            'label' => $this->resource($this->request())::getModelLabel(),
+            'label' => $this->getRecordTitle(),
         ]);
     }
 }

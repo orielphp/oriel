@@ -174,7 +174,7 @@ class EditRecord extends Page
     public function getTitle(): string
     {
         return static::$title ?? $this->chrome('resources.edit_title', [
-            'label' => $this->resource($this->request())::getModelLabel(),
+            'label' => $this->getRecordTitle(),
         ]);
     }
 

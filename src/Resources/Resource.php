@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Resources;
 
+use BackedEnum;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -25,6 +26,7 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
 use RuntimeException;
+use Stringable;
 
 /**
  * List, Create, View and Edit from one class. A Resource is PHP composition over the Form and
@@ -46,6 +48,9 @@ abstract class Resource
     protected static ?string $modelLabel = null;
 
     protected static ?string $pluralModelLabel = null;
+
+    /** The attribute that names a record, as v5's `Resource::$recordTitleAttribute`. */
+    protected static ?string $recordTitleAttribute = null;
 
     /** @var class-string<FormRequest>|null */
     protected static ?string $storeRequest = null;
@@ -198,6 +203,36 @@ abstract class Resource
             ->headline()
             ->lower()
             ->toString();
+    }
+
+    public static function getRecordTitleAttribute(): ?string
+    {
+        return static::$recordTitleAttribute ?: null;
+    }
+
+    public static function hasRecordTitle(): bool
+    {
+        return static::getRecordTitleAttribute() !== null;
+    }
+
+    /**
+     * What a record is called wherever the resource names one: the Edit and View page titles and
+     * the global search result. The attribute's value, or the model label when there is no
+     * attribute, no record, or nothing readable in it. v5 returns an empty string as it finds it;
+     * a blank title is a worse page title than the label, so it falls back here.
+     */
+    public static function getRecordTitle(?Model $record): string
+    {
+        $attribute = static::getRecordTitleAttribute();
+        $value = $record === null || $attribute === null ? null : $record->getAttribute($attribute);
+
+        $title = match (true) {
+            $value instanceof BackedEnum => (string) $value->value,
+            is_scalar($value), $value instanceof Stringable => (string) $value,
+            default => '',
+        };
+
+        return $title === '' ? static::getModelLabel() : $title;
     }
 
     public static function getPluralModelLabel(): string
