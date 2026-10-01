@@ -758,6 +758,17 @@ it('refuses a token minted by an action of another table that shares its importe
         ->and(Import::query()->count())->toBe(0);
 });
 
+it('refuses a token minted by an action of the same url and importer under another key', function (): void {
+    $this->actingAs($this->uploader);
+    $mint = ImportAction::make()->importer(ImpMemberImporter::class)->key('first')->action('/imp/shared');
+    $take = ImportAction::make()->importer(ImpMemberImporter::class)->key('second')->action('/imp/shared');
+    $file = UploadedFile::fake()->createWithContent('members.csv', "Name,Email address\nAda,ada@example.com\n");
+    $token = $mint->receiveUpload(Request::create('/imp/shared/upload', 'POST', files: ['file' => $file]))->getData(true)['value'];
+
+    expect(fn () => $take->startImport(Request::create('/imp/shared', 'POST', ['file' => $token])))->toThrow(ValidationException::class)
+        ->and(Import::query()->count())->toBe(0);
+});
+
 it('reads a file in another encoding, delimited by semicolons, as v5 does', function (): void {
     $this->actingAs($this->uploader);
     $token = impUpload($this, mb_convert_encoding("Name;Email address\nCafé;cafe@example.com\n", 'Windows-1252', 'UTF-8'));
