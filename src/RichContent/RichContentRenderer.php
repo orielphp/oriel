@@ -188,7 +188,9 @@ final readonly class RichContentRenderer
             $this->resolveAttachments($body);
         }
 
-        if ($colors) {
+        // Also after a merge tag or an attachment resolved, whose value may carry a colour span of
+        // its own; the DOM is parsed by then, so looking costs one selector.
+        if ($display) {
             $this->resolveTextColors($body);
         }
 
