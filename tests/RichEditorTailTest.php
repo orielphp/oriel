@@ -5,9 +5,12 @@ declare(strict_types=1);
 use Dom\Element;
 use Dom\HTMLDocument;
 use Illuminate\Support\Facades\Lang;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
 use Oriel\Oriel\RichContent\AlignmentClassSanitizer;
 use Oriel\Oriel\RichContent\ContentAttributeSanitizer;
 use Oriel\Oriel\RichContent\CssColor;
+use Oriel\Oriel\RichContent\FileAttachmentId;
 use Oriel\Oriel\RichContent\RichContentRenderer;
 use Oriel\Oriel\RichContent\TextColor;
 use Oriel\Oriel\Schema\Columns\TextColumn;
@@ -236,6 +239,38 @@ it('lets the renderer take a palette, and so does an html entry and an html colu
 it('refuses textColors() on a cell that is not rich content, as mergeTags() is', function () {
     expect(fn () => Envelope::make(TextEntry::make('body')->textColors(['x' => TextColor::make('X', '#fff')]))->toArray())
         ->toThrow(InvalidArgumentException::class, 'need html()');
+});
+
+it('colours a merge tag\'s value, because tags resolve before the colour pass and both before the belts', function () {
+    $html = (new RichContentRenderer)->mergeTags(['name' => 'Ada'])
+        ->render('<p><span class="oriel-color" data-color="red"><span data-type="mergeTag" data-id="name"></span></span></p>');
+
+    $span = tailFind($html, 'span.oriel-color')[0] ?? null;
+
+    expect($span)->not->toBeNull()
+        ->and($span->textContent)->toBe('Ada')
+        ->and($span->getAttribute('style'))->toBe('--color: oklch(0.577 0.245 27.325); --dark-color: oklch(0.704 0.191 22.216)');
+
+    // A value that carries a colour span of its own is held to the same pass: its style is
+    // rewritten from the name and its hostile declaration never survives.
+    $value = (new RichContentRenderer)
+        ->mergeTags(['x' => new HtmlString('<span class="oriel-color" data-color="red" style="position:fixed">v</span>')])
+        ->render('<p><span data-type="mergeTag" data-id="x"></span></p>');
+
+    expect($value)->not->toContain('position')->and($value)->toContain('--color: oklch(');
+});
+
+it('keeps a resized image\'s signed id and re-signs it on display, so a resize never detaches the file', function () {
+    Storage::fake('local');
+    Storage::disk('local')->put('rich/a.png', 'x');
+
+    $id = FileAttachmentId::encode('local', 'rich/a.png', 'public');
+    $html = (new RichContentRenderer)->render('<p><img src="https://expired.test/a.png" data-id="'.$id.'" alt="a" width="320" height="180"></p>');
+    $image = tailFind($html, 'img')[0];
+
+    expect($image->getAttribute('width'))->toBe('320')
+        ->and($image->getAttribute('height'))->toBe('180')
+        ->and($image->getAttribute('src'))->not->toBe('https://expired.test/a.png');
 });
 
 // ---------------------------------------------------------------------------
