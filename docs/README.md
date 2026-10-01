@@ -86,6 +86,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Saved views](10-tables/12-saved-views.md)
 - [Soft deletes](10-tables/13-soft-deletes.md)
 - [Custom data](10-tables/14-custom-data.md)
+- [Responsive tables](10-tables/15-responsive-tables.md)
 
 ## Interaction
 

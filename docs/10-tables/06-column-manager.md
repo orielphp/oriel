@@ -132,6 +132,12 @@ The reader's order and visibility live in their browser's `localStorage`, keyed 
 
 Because the preference is the reader's alone, it never travels on the wire, and your table definition is the single source of the defaults every reader starts from.
 
+## When the screen takes a column off
+
+A column that [leaves the screen at a breakpoint](15-responsive-tables.md) with `hiddenFrom()` or `visibleFrom()` is a different question from a toggle. The manager keeps listing the column and keeps the reader's choice about it, but the screen wins: a column the reader switched on that the screen has taken off stays off until the screen returns. It also leaves the reorder run, so the keyboard arrows and the position announcements count only the columns that are drawn, and a column that is off the screen keeps its slot and rejoins the run there.
+
+What the screen did is never stored. The preference above holds the reader's choices alone, so opening the same table on a phone and on a desktop does not rewrite one with the other.
+
 Design rationale: [ADR-0025 Column manager](../adr/0025-column-manager.md), building on [ADR-0011 Tables](../adr/0011-tables.md), [ADR-0013 Global configuration](../adr/0013-global-configuration.md), and [ADR-0024 Column display breadth](../adr/0024-column-display-breadth.md).
 
 Related pages: [Columns](02-columns.md), [Getting started](01-getting-started.md), [Bulk actions](05-bulk-actions.md).
