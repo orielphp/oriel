@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_264 rows: 176 full, 9 partial, 5 missing, 25 rejected, 24 settled, 25 oriel-only._
+_264 rows: 176 full, 8 partial, 5 missing, 25 rejected, 25 settled, 25 oriel-only._
 
 ## How to read the numbers
 
@@ -68,13 +68,13 @@ _28 rows: 19 full, 0 partial, 0 missing, 1 rejected, 7 settled, 1 oriel-only._
 
 ## Forms: fields
 
-_49 rows: 28 full, 4 partial, 1 missing, 1 rejected, 9 settled, 6 oriel-only._
+_49 rows: 28 full, 3 partial, 1 missing, 1 rejected, 10 settled, 6 oriel-only._
 
 **Whole.** Every documented v5 field type but `CodeEditor`, Select breadth (multiple, searchable, async over one options URL contract, create and edit option), one date and time storage contract, Repeater and Builder including relationship persistence, item identity and v5's add, delete and reorder flags, relationship saving on Select, CheckboxList and ModalTableSelect through one sync, reactive state through a Precognition round trip, and validation composition: the fields declare rules and the application's FormRequest composes them. The `oriel-only` rows are non-navigating saves with their per-record authorization, the Country, Currency and Phone fields, and the form level notice for an unplaceable error.
 
-**Gap.** Four `partial` rows, all depth inside fields that already ship: `RichEditor`, `MorphToSelect`, `extraAttributes()` passthrough, and `ModalTableSelect` (both modes ship, but not inside a modal, a repeater item or a builder block). One `missing`: `CodeEditor`.
+**Gap.** Three `partial` rows, all depth inside fields that already ship: `MorphToSelect`, `extraAttributes()` passthrough, and `ModalTableSelect` (both modes ship, but not inside a modal, a repeater item or a builder block). One `missing`: `CodeEditor`.
 
-**Refused.** `FileUpload::deleteUploadedFileUsing()`. Nine rows are `settled`: `FileUpload` (its panel, image rules and image editor built, the write settings, FilePond layout positions and Livewire hooks refused by name), Repeater and Builder item actions (a route reads its item by position and may answer the rows the list should hold; no `$arguments['item']`, no modal, URL or key binding on an item action), `Select searchable/async`, `Select createOptionForm()`, `MarkdownEditor`, `dehydrated()`/`dehydrateStateUsing()` (only `dehydrateStateUsing()` is refused), `ToggleButtons`, `Slider` (its `RawJs` members refused, because the wire carries no code), and the editor content fakers (`RichContentFaker`/`MarkdownFaker`, with every member built on a concept an editor lacks refused by name). The application's FormRequest is the only thing that enforces, composing what the fields declare and overriding it per key.
+**Refused.** `FileUpload::deleteUploadedFileUsing()`. Ten rows are `settled`: `FileUpload` (its panel, image rules and image editor built, the write settings, FilePond layout positions and Livewire hooks refused by name), `RichEditor` (the whole tail built; custom blocks, mentions and the plugin seam refused on no measured demand), Repeater and Builder item actions (a route reads its item by position and may answer the rows the list should hold; no `$arguments['item']`, no modal, URL or key binding on an item action), `Select searchable/async`, `Select createOptionForm()`, `MarkdownEditor`, `dehydrated()`/`dehydrateStateUsing()` (only `dehydrateStateUsing()` is refused), `ToggleButtons`, `Slider` (its `RawJs` members refused, because the wire carries no code), and the editor content fakers (`RichContentFaker`/`MarkdownFaker`, with every member built on a concept an editor lacks refused by name). The application's FormRequest is the only thing that enforces, composing what the fields declare and overriding it per key.
 
 ## Notifications
 
