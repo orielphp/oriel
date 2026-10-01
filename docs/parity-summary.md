@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_264 rows: 175 full, 11 partial, 6 missing, 25 rejected, 22 settled, 25 oriel-only._
+_264 rows: 175 full, 10 partial, 6 missing, 25 rejected, 23 settled, 25 oriel-only._
 
 ## How to read the numbers
 
@@ -16,11 +16,11 @@ A domain reporting zero `missing` is a claim about its rows, never about its cap
 
 ## Schema / layout
 
-_24 rows: 15 full, 2 partial, 1 missing, 3 rejected, 1 settled, 2 oriel-only._
+_24 rows: 15 full, 1 partial, 1 missing, 3 rejected, 2 settled, 2 oriel-only._
 
-**Whole.** The base component API (make, schema, visible/hidden, key), Grid, Fieldset, Flex, Tabs, Section, Callout, EmptyState, the Icon/Image/UnorderedList primes, the columnSpan/columnOrder/columnStart family, collapsible state with persistence, named slots, container `relationship()`, and deferred loading for display containers. Stack and Heading are Oriel's own. The Wizard is `settled`, every remaining v5 member refused on a stated ground.
+**Whole.** The base component API (make, schema, visible/hidden, key), Grid, Fieldset, Flex, Tabs, Section, Callout, EmptyState, the Icon/Image/UnorderedList primes, the columnSpan/columnOrder/columnStart family, collapsible state with persistence, named slots, container `relationship()`, and deferred loading for display containers. Stack and Heading are Oriel's own. The Wizard and component key assertions are `settled`, every remaining v5 member refused on a stated ground.
 
-**Gap.** Two `partial` rows: per-container deferred loading (Repeater-item and Builder-block deferral) and component key assertions (three helpers and their docs). One `missing`: `FusedGroup`.
+**Gap.** One `partial` row: per-container deferred loading (Repeater-item and Builder-block deferral). One `missing`: `FusedGroup`.
 
 **Refused.** `Livewire::make()` (no durable request-spanning server object), `View::make()` (markup on the wire is generated or sanitized, never passed through) and client-side JS expressions (executable source on the wire).
 

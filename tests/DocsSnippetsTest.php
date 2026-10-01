@@ -168,6 +168,8 @@ function docSnippetSkipExpectations(): array
  *   (DeferredRegion, Table\Group, MorphToSelect\Type, Imports\ImportColumn); a parent reads its
  *   getters directly and assembles the wire fragment itself, so there is nothing here to serialize
  *   independently, at any capture depth.
+ * - no-component:test-assertions — the snippet builds a schema only to hand its serialized node to
+ *   SchemaAssertions, so what it assigns is an array rather than a builder.
  * - no-component:deferred-registration — the snippet only registers a closure
  *   (Table::configureUsing()) for Oriel to invoke later against instances that do not exist yet;
  *   nothing is built by running the snippet itself.
@@ -185,6 +187,8 @@ function docSnippetNoComponentReasons(): array
         '21-deferred-regions.md#2726b6221a' => 'no-component:config-object', // 21-deferred-regions.md:18 (DeferredRegion)
         '21-deferred-regions.md#b4e079a5e6' => 'no-component:config-object', // 21-deferred-regions.md:37 (DeferredRegion)
         '24-imports.md#c158305d1c' => 'no-component:config-object', // 24-imports.md:46 (ImportColumn)
+        '25-testing-schemas.md#c18dfa2ca7' => 'no-component:test-assertions', // 25-testing-schemas.md:9 (toNode)
+        '25-testing-schemas.md#4198973e63' => 'no-component:test-assertions', // 25-testing-schemas.md:35 (toNode)
     ];
 }
 
