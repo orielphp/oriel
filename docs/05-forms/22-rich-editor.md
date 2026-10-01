@@ -16,10 +16,10 @@ The first argument to `make()` is the field `name`, the same single key that tie
 The editing surface is [Tiptap](https://tiptap.dev), and the renderer declares it as a set of OPTIONAL peer dependencies loaded through a dynamic import. That means a consumer whose pages contain no rich editor downloads none of it (measured: the packages weigh 662,622 bytes raw and 178,810 gzipped, and the renderer's own bundle grew 12,771 bytes raw for the entire feature because none of that weight is inlined into it). The other side of the trade is that a consumer who DOES render one has to install them.
 
 ```bash
-npm install @tiptap/core @tiptap/pm @tiptap/starter-kit @tiptap/extension-subscript @tiptap/extension-superscript @tiptap/extension-text-align @tiptap/extension-image @tiptap/extension-table
+npm install @tiptap/core @tiptap/pm @tiptap/starter-kit @tiptap/extension-subscript @tiptap/extension-superscript @tiptap/extension-text-align @tiptap/extension-image @tiptap/extension-table @tiptap/extension-highlight @tiptap/extension-details
 ```
 
-Without them the field mounts and renders its toolbar, and the editing surface stays empty because the dynamic import fails. This mirrors how the [markdown editor](21-markdown-editor.md) treats EasyMDE.
+`@tiptap/suggestion` joins that list for a field that declares merge tags. All of them are one family at one version, so install them together and keep them on the same release: `@tiptap/extension-details` names `@tiptap/extension-text-style` as a peer of its own, which npm installs for you although nothing here imports it. Without them the field mounts and renders its toolbar, and the editing surface stays empty because the dynamic import fails. This mirrors how the [markdown editor](21-markdown-editor.md) treats EasyMDE.
 
 ## The state is HTML, stored verbatim
 
@@ -41,7 +41,7 @@ RichEditor::make('body')
     ])
 ```
 
-The full vocabulary a toolbar may draw from is `RichEditor::BUTTONS`: `bold`, `italic`, `underline`, `strike`, `subscript`, `superscript`, `code`, `link`, `h1`, `h2`, `h3`, `paragraph`, `alignStart`, `alignCenter`, `alignEnd`, `alignJustify`, `blockquote`, `codeBlock`, `bulletList`, `orderedList`, `horizontalRule`, `table`, `attachFiles`, `clearFormatting`, `undo`, and `redo`. Naming anything else throws, and the message quotes both the name and the whole vocabulary, so a typo surfaces while you are writing the schema. Filament v5 handles the same mistake differently: it logs a console error and silently drops the unknown button, leaving the reader with a toolbar that is quietly missing a control. Oriel refuses instead of shipping that.
+The full vocabulary a toolbar may draw from is `RichEditor::BUTTONS`: `bold`, `italic`, `underline`, `strike`, `subscript`, `superscript`, `code`, `link`, `textColor`, `h1`, `h2`, `h3`, `paragraph`, `h4`, `h5`, `h6`, `alignStart`, `alignCenter`, `alignEnd`, `alignJustify`, `blockquote`, `codeBlock`, `bulletList`, `orderedList`, `horizontalRule`, `highlight`, `small`, `lead`, `table`, `attachFiles`, `mergeTags`, `grid`, `gridDelete`, `details`, `clearFormatting`, `undo`, and `redo`. Naming anything else throws, and the message quotes both the name and the whole vocabulary, so a typo surfaces while you are writing the schema. Filament v5 handles the same mistake differently: it logs a console error and silently drops the unknown button, leaving the reader with a toolbar that is quietly missing a control. Oriel refuses instead of shipping that.
 
 Leaving `toolbarButtons()` unset gives you Filament v5's own six default groups: formatting (`bold`, `italic`, `underline`, `strike`, `subscript`, `superscript`, `link`), headings (`h2`, `h3`), alignment (`alignStart`, `alignCenter`, `alignEnd`), blocks (`blockquote`, `codeBlock`, `bulletList`, `orderedList`), a fifth group carrying `table` alone, or `table` and `attachFiles` once attachments are configured, and finally `undo` and `redo`.
 
@@ -61,6 +61,93 @@ RichEditor::make('body')
 Once the toolbar carries `table`, the editing surface also gets eleven floating operations for working a cell: `tableAddColumnBefore`, `tableAddColumnAfter`, `tableDeleteColumn`, `tableAddRowBefore`, `tableAddRowAfter`, `tableDeleteRow`, `tableMergeCells`, `tableSplitCell`, `tableToggleHeaderRow`, `tableToggleHeaderCell`, and `tableDelete`. This is Filament v5's own `table` floating toolbar, carried over unchanged.
 
 These are not configurable. There is no setter for them the way there is for `toolbarButtons()`: they travel as a fixed set whenever `table` is reachable, and not at all otherwise. v5 exposes a general `floatingToolbars()` for this kind of thing; Oriel does not extend that seam to this one.
+
+## Headings, marks and blocks beyond the default toolbar
+
+None of these are in Filament v5's default toolbar, and none are in this one; name them in `toolbarButtons()` to get them.
+
+- **`h4`, `h5` and `h6`** join `h1`, `h2` and `h3`. The editor reads and writes all six levels, so a document with a level-five heading is never flattened by an edit, whichever tools the toolbar carries.
+- **`highlight`** and **`small`** are marks, stored as `<mark>` and `<small>`.
+- **`lead`** wraps paragraphs in an introduction block, stored as `<div class="oriel-lead">`. Filament v5 stores `class="lead"`; the `oriel-` prefix keeps a stored token from colliding with a class your own page already styles, the same reason the alignment classes carry it.
+- **`details`** wraps the selection in a collapsible block, stored as a native `<details>` with a `<summary>` and a `<div data-type="detailsContent">`. Pressed inside one, it takes the block off again.
+- **`grid`** opens a panel that inserts a column layout: two to five equal columns, or two columns of different widths (one to three, three to one and so on), and the breakpoint from which they sit side by side. **`gridDelete`** removes the layout the caret is in, and says it has nothing to act on, while staying focusable, when the caret is outside one. A grid is stored as `<div class="oriel-grid" data-cols="3" data-from-breakpoint="md">` holding `<div class="oriel-grid-col" data-col-span="1">` children, and the stylesheet draws it; the column count and each span are numbers from one to twelve. Below the breakpoint the columns stack, and `default` keeps them side by side at every width.
+
+The stored shapes are plain attributes rather than the styles Filament v5 writes beside them, because the display door allows no layout style at all (see [Security](#security)).
+
+## Text colours
+
+The `textColor` tool opens a panel of swatches. By default the palette is Filament v5's: its twenty-six Tailwind colours, the 600 shade in light mode and the 400 shade in dark mode. Declare your own with `textColors()`, in either of v5's two forms:
+
+```php
+use Oriel\Oriel\RichContent\TextColor;
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
+
+RichEditor::make('body')
+    ->toolbarButtons([['bold', 'italic', 'textColor']])
+    ->textColors([
+        'brand' => TextColor::make('Brand', '#0ea5e9'),
+        'warning' => TextColor::make('Warning', '#f59e0b', darkColor: '#fbbf24'),
+        ...TextColor::getDefaults(),
+    ])
+```
+
+A `TextColor` is keyed by the name the editor stores in `data-color`. A plain colour can be keyed to its label instead, `['#ef4444' => 'Red']`, and the colour is then its own stored name. `customTextColors()` adds a colour picker beside the swatches, and a picked colour is stored as its own value.
+
+A colour is a hex (`#0ea5e9`, with or without alpha), a keyword, or `rgb`, `hsl`, `hwb`, `lab`, `lch`, `oklab`, `oklch` or `color` with numeric arguments. Anything else is refused when the palette is declared, because the display door would drop it: v5 accepts any string and writes it into a style, where Oriel's belt keeps only what a custom property can safely hold.
+
+What is stored is `<span class="oriel-color" data-color="brand" style="--color: #0ea5e9; --dark-color: #0ea5e9">`. The name is what matters: where the content is displayed, the style is written again from the name, so editing the palette restyles content written before the edit, and a style a reader added by hand is removed rather than filtered. Pass the same palette to `html()` on an entry or a column, or to the renderer, for the colours to match your editor; without one, v5's defaults apply, and a name that is itself a colour paints as itself:
+
+```php
+use Oriel\Oriel\RichContent\RichContentRenderer;
+use Oriel\Oriel\RichContent\TextColor;
+
+public function render(Project $project): string
+{
+    return (new RichContentRenderer)
+        ->textColors(['brand' => TextColor::make('Brand', '#0ea5e9')])
+        ->render($project->body);
+}
+```
+
+Dark mode follows your page's `dark` class, as the rest of the renderer does. A mail or a PDF has no dark mode, so it gets the light shade.
+
+## Images: resizing and alt text
+
+`resizableImages()` puts drag handles on the selected image and a width field in a panel above the editing surface, the keyboard alternative to dragging. A resize is stored as `width` and `height` attributes, plain numbers, never a style: a drag that commits a fraction is rounded, and a value that is not a plain positive number up to 10,000 is dropped when the content is displayed, so no stored document can paint an image across the page.
+
+`editableImageAlt()` adds an alt text field to the same panel for the selected image, up to the 1,000 characters v5 allows. v5 offers alt editing through its attach tool with no switch; here it is opt in, because the panel's labels would otherwise travel with every editor that can attach, which would change the wire of every editor already shipped. An attachment's alt text is still its file's name when it is inserted, and an alt a reader clears is stored as `alt=""`, which marks the image decorative: the field is the reader's decision to make.
+
+## Keeping the toolbar in view
+
+`stickyToolbar()` holds the toolbar at the top of the scroll viewport while a long document scrolls beneath it, and `stickyPanels()` does the same for the panels beneath it (merge tags, colours, columns, images). Each is independent, and both sit under the toolbar when both are on. v5's panels sit beside the content in a wide container; here they dock above the surface at every width, so what stays in view is that dock. `stickyOffset()` takes the distance from the top for a page with its own fixed header: a length such as `'4rem'` or `'64px'`, or a bare custom property such as `'var(--topbar-height)'`. Anything else is refused, because the value reaches a style. v5 measures a panel's topbar or modal header on its own; here you name it.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
+
+RichEditor::make('body')
+    ->stickyToolbar()
+    ->stickyPanels()
+    ->stickyOffset('4rem')
+```
+
+## Reading the content as plain text
+
+For a mail's text part, a notification or a search index, `toText()` on the renderer answers the content as plain text, with merge tags resolved, read from what the belts left, so nothing hostile reaches it:
+
+```php
+use Oriel\Oriel\RichContent\RichContentRenderer;
+
+public function textPart(Project $project): string
+{
+    return (new RichContentRenderer)->mergeTags(['name' => $project->name])->toText($project->body);
+}
+```
+
+Blocks are separated by a blank line, a list is one block with an item per line, a table is one block with a row per line and a tab between cells, and a hard break is a newline. It reads the same 20,000 bytes the display door reads.
+
+## Wording the upload line
+
+`uploadingFileMessage()` words the line shown while an attachment uploads, v5's name. Left unset, the language file's line is used.
 
 ## Accepting attachments
 
@@ -200,7 +287,7 @@ public function render(Project $project): string
 }
 ```
 
-**Every value passes the sanitizer.** Tags are resolved before the two belts under [Security](#security) run, so an `Htmlable` value is held to the same allow-list as the stored content: a link survives, a script does not, and a class outside the four alignment tokens is removed.
+**Every value passes the sanitizer.** Tags are resolved before the two belts under [Security](#security) run, so an `Htmlable` value is held to the same allow-list as the stored content: a link survives, a script does not, and a class outside the allowed tokens is removed.
 
 **A reader can place any tag, not only the ones the editor offered.** The vocabulary is a convenience, never a boundary: whoever writes the content can reference every key in the map you display it with. So a map must hold only values that the people who can write the content and see its rendering may read.
 
@@ -247,12 +334,14 @@ TextEntry::make('body')->html()
 
 See [Infolists](../17-infolists.md#displaying-rich-content) and [Columns](../10-tables/02-columns.md#displaying-rich-content) for the full `html()` contract; what matters here is what it protects against.
 
-Two independent belts stand between the stored string and the page:
+Two independent belts, and a filter on the attributes the tail tools write, stand between the stored string and the page:
 
 1. **An allow-list sanitizer.** Every element the toolbar above can actually produce (headings, formatting marks, lists, quotes, tables) is on a vetted safe-element list that carries no `script`, no `iframe`, and no `on*` handler at all. Link `href`s are limited to `http`, `https`, and `mailto`; image and other media `src`s to `http` and `https`; and every link gets `rel="noopener noreferrer"` forced onto it, since the rendered content sits inside your own page. This is the belt that stops execution: a `<script>` block, an `onclick`, a `javascript:` link, all come out either dropped or reduced to inert text.
 2. **A class filter.** Alignment is the one tool in the toolbar whose output would otherwise fall outside that allow-list: `text-align` is a `style` property, and `style` carries no elements on it at all. Rather than opening `style` up, which is what Filament v5 does, and which its own documentation marks as an accepted risk since the sanitizer cannot parse CSS and something like `position: fixed` survives, Oriel's editor emits a `class` instead. A second sanitizer filters that attribute down to exactly four literal tokens: `oriel-align-start`, `oriel-align-center`, `oriel-align-end`, and `oriel-align-justify`. This is the belt that stops a reader reaching your host page's own compiled utility classes: something like `fixed inset-0 z-50 bg-red-500` executes nothing, so the allow-list has no objection to it, and yet it paints a full-screen overlay out of classes the sanitizer never wrote. The class filter is what closes that door; the allow-list does not.
 
-Neither belt is load-bearing on its own, and neither is configurable. This configuration *is* the security boundary, so the only thing a setter could do to it is weaken it, which is the same reasoning MarkdownEditor already refuses `commonMarkOptions()` on.
+3. **An attribute filter.** The tail's tools write attributes the stylesheet or the browser acts on, so each is allowed on one element and filtered to the shape the editor emits. A colour span's `style` is exactly two custom properties, `--color` and `--dark-color`, each a colour as described under [Text colours](#text-colours), and no other element may carry a `style` at all. `data-color` is a name or a colour. A grid's `data-cols` and a column's `data-col-span` are one to twelve, its `data-from-breakpoint` one of `default`, `sm`, `md`, `lg`, `xl` and `2xl`, and `data-type` is exactly `detailsContent` on a `div`. An image's `width` and `height` are plain positive numbers up to 10,000, where Symfony's own list takes any string, and its `alt` is cut to 1,000 characters. The class filter gained four tokens beside the alignment ones, `oriel-lead`, `oriel-color`, `oriel-grid` and `oriel-grid-col`, each kept only on the element the editor writes it to. The attribute filter is also a separate belt in the sense the mutation check measured: removing it fails only its own tests.
+
+None of the belts is load-bearing on its own, and none is configurable. This configuration *is* the security boundary, so the only thing a setter could do to it is weaken it, which is the same reasoning MarkdownEditor already refuses `commonMarkOptions()` on.
 
 Blank content renders as blank rather than as an empty tag, so an untouched editor produces no stray markup at all.
 
@@ -280,17 +369,17 @@ $content = fake()->orielRichContent()
     ->toHtml();
 ```
 
-You can generate a complete article using `article()`. An article starts with an introductory paragraph followed by sections with level-two headings, and the `depth` argument recursively adds nested sections at the next heading level:
+You can generate a complete article using `article()`. An article starts with a lead introduction followed by sections with level-two headings, and the `depth` argument recursively adds nested sections at the next heading level:
 
 ```php
 $content = fake()->orielRichContent()->article(depth: 2)->toHtml();
 ```
 
-The editor's own StarterKit is configured for heading levels 1 to 3, so a `depth` that would need a level past 3 throws rather than silently produce a heading the editor cannot show; `heading()` carries the same 1-to-3 ceiling on its own `$level` argument. This is narrower than Filament v5, whose document model goes to level 6.
+`heading()` takes a level from 1 to 6, the levels the editor is configured for, so an article can nest as deep as its `depth` of five.
 
-You can generate the following block content: `heading()`, `paragraphs()`, `bulletList()`, `orderedList()`, `blockquote()`, `codeBlock()`, `horizontalRule()`, `table()`, `image()` for an image with a URL, and `fileAttachment()` for an existing attachment's disk, path and visibility.
+You can generate the following block content: `heading()`, `paragraphs()`, `lead()`, `bulletList()`, `orderedList()`, `blockquote()`, `codeBlock()`, `horizontalRule()`, `table()`, `grid()` for a column layout, `details()` for a collapsible block, `image()` for an image with a URL (give it `displayWidth` and `displayHeight` for a resized one), and `fileAttachment()` for an existing attachment's disk, path and visibility.
 
-`paragraphs()` can generate links and the `bold`, `italic`, `underline`, `strike`, `subscript`, `superscript`, and `code` marks, every one the toolbar carries:
+`paragraphs()` can generate links and the `bold`, `italic`, `underline`, `strike`, `subscript`, `superscript`, `code`, `small` and `highlight` marks, every one the toolbar carries:
 
 ```php
 $content = fake()->orielRichContent()
@@ -298,7 +387,7 @@ $content = fake()->orielRichContent()
     ->toHtml();
 ```
 
-`textAlignment()` applies one of the four alignment classes to a random heading or paragraph, and `hardBreak()` inserts a line break into one.
+`textAlignment()` applies one of the four alignment classes to a random heading or paragraph, `hardBreak()` inserts a line break into one, and `textColor()` colours a few words of the last paragraph with a name drawn from the field's own palette, or v5's defaults. `toText()` answers the generated content as plain text, through the same door as the rendered HTML.
 
 `fileAttachment()` takes the disk, path and visibility of a file your application already stored, and encodes the same `data-id` `saveUploadedFileAttachment()` would have written, so the generated image re-signs and renders exactly as a real upload's does:
 
@@ -346,7 +435,7 @@ All random values, including which alignment, which words, and which merge tag, 
 
 ### Hostile mode
 
-By default the faker generates only well-formed content, exactly what Filament v5's faker generates, so it never reaches either belt under [Security](#security) on its own. `hostile()` mixes the whole belt-stripped catalogue into the generated value instead, a `<script>`, an `on*` handler, a `javascript:` link, a disallowed `style` or `class`, `srcset`, a `data:` or `javascript:` image, an `<iframe>`, and an `<svg onload>` among them, so a test asserting the belts actually strip something has real hostile content to assert against:
+By default the faker generates only well-formed content, exactly what Filament v5's faker generates, so it never reaches a belt under [Security](#security) on its own. `hostile()` mixes the whole belt-stripped catalogue into the generated value instead, a `<script>`, an `on*` handler, a `javascript:` link, a disallowed `style` or `class`, `srcset`, a `data:` or `javascript:` image, an `<iframe>`, an `<svg onload>`, a colour span with an injected declaration, a custom property carrying a `url()`, a page-sized image, a grid outside its twelve tracks, a scoped class on the wrong element and a stray `data-type` among them, so a test asserting the belts actually strip something has real hostile content to assert against:
 
 ```php
 $faker = fake()->orielRichContent()->hostile()->paragraphs(1);
@@ -362,13 +451,15 @@ This is a deliberate divergence from Filament v5, whose faker has no hostile mod
 
 ### What the faker refuses
 
-Every `RichContentFaker` member built on a concept this editor does not have throws a `LogicException` naming what is missing, rather than silently generating markup the editor could never produce: `lead()` (no lead paragraph style; an article's introduction is a plain paragraph instead), `textColor()`, `mention()` and `mentions()`, `customBlock()`, `grid()`, `details()`, the raw `block()` and `inline()` node escape hatches (there is no document tree to splice a node into), `toArray()` and `toValue()` (no JSON storage mode, see [above](#the-state-is-html-stored-verbatim)), and `toText()` (`RichContentRenderer` has no plain-text extraction). `paragraphs()` also drops Filament v5's `small` and `highlight` marks, which the toolbar does not carry.
+Every `RichContentFaker` member built on a concept this editor does not have throws a `LogicException` naming what is missing, rather than silently generating markup the editor could never produce: `mention()` and `mentions()`, `customBlock()`, the raw `block()` and `inline()` node escape hatches (there is no document tree to splice a node into), and `toArray()` and `toValue()` (no JSON storage mode, see [above](#the-state-is-html-stored-verbatim)).
 
 ## What Filament v5 has that this does not
 
 - **`json()`.** v5's opt-in ProseMirror-document storage mode. Oriel does not offer it: taking it would make the field compound (a nested document tree does not fit a single string of form state), it would put a document model in front of your `FormRequest`, and it would need a PHP-side document model this field exists specifically without.
 - **`linkProtocols()`.** v5 lets you widen the schemes a link may carry, and ships `ftp`, `tel`, `sms`, `cid`, and `xmpp` among its own defaults. Here the scheme allow-list is itself the security boundary and it lives in the renderer, so the only interesting thing a setter could do is widen it, which is refused for the same reason MarkdownEditor refuses `commonMarkOptions()`.
 - **`length()`, `minLength()`, `maxLength()`.** Oriel fields carry no validation rules on the wire at all; see [Validation](#validation) above for the plain-text-versus-HTML character count difference worth knowing about instead.
-- **`customBlocks()` and its block controls, `mentions()`, `plugins()`, `tools()`, `floatingToolbars()`, `textColors()`, `customTextColors()`, `resizableImages()`, `stickyToolbar()`, `stickyPanels()`, `runCommands()` and `uploadingFileMessage()`.** Filed rather than built, because each needs machinery this field does not carry; the largest of them rests on nine separate framework primitives in v5.
-- **`preventFileAttachmentPathTampering()`.** Not needed: an attachment id cannot be forged, so there is no path to tamper with.
+- **Custom blocks and their controls: `customBlocks()`, `customBlocksGrid()`, `minimalCustomBlockControls()` and `searchableCustomBlocks()`.** Refused. A custom block is a PHP class with its own views, rendered through a document round trip that an HTML-string state has no model for, and it rests on nine framework primitives Oriel does not own. No consumer asked for it. Each method throws naming that ground.
+- **`mentions()`.** Refused. It needs a provider contract and two search endpoints Oriel does not expose, and no consumer asked for it.
+- **`plugins()`, `tools()`, `floatingToolbars()` and `runCommands()`.** Refused. The plugin seam had custom blocks and mentions as its only consumers, so with both refused it would be dead code. The table toolbar stays docked, because a menu that appears on selection is invisible to axe, and `runCommands()` drives a live editor held by a server component, which Oriel does not keep between requests.
+- **`preventFileAttachmentPathTampering()`, `saveUploadedFileAttachmentUsing()` and the two `...FromAnotherRecordUsing()` hooks.** Not carried: an attachment id cannot be forged, so there is no path to tamper with, the endpoint is your own route and `saveUploadedFileAttachment()` is the one call it makes, and an id names a file rather than a record, so content pasted between records needs no copy or lookup. v5's deprecated aliases of two of these are not carried either.
 - **The dropdown toolbar group.** Not reproduced, because v5's own version of it is not fully keyboard accessible: it renders as a menu whose items are all removed from the tab order with no arrow key to move between them, promising a keyboard model that is not actually there. Reproducing the group would mean reproducing that gap too.

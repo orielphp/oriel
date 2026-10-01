@@ -1,0 +1,149 @@
+# ADR-0128: The rich editor tail, with two refusals
+
+Status: accepted
+
+Date: 2026-10-02
+
+## Terms used in this record
+
+- **The tail**: what was left of the rich editor row after merge tags and private image delivery shipped (ADR-0110): text colours, resizable images, alt text editing, the sticky toolbar and panels, the `h4` to `h6` headings, `highlight`, `small`, `lead`, the `details` and `grid` nodes, and the renderer's plain text reading.
+- **The display door**: `RichContentRenderer`, the one place where stored markup becomes markup on a page. Every path out of storage goes through it.
+- **The belts**: the filters the display door applies to what a reader stored. Belt one is the allow-list sanitizer (`symfony/html-sanitizer`, narrowed). Belt two is the class filter (`AlignmentClassSanitizer`). This record adds belt three, the attribute filter (`ContentAttributeSanitizer`), which checks the VALUE of every attribute the tail's tools write.
+- **A scoped token**: a class value the class filter keeps only on one named element. `oriel-grid` on a `div` survives; on a `span` it is dropped like any host utility.
+- **A colour span**: the mark a text colour is stored as, `<span class="oriel-color" data-color="brand" style="--color: #0ea5e9; --dark-color: #38bdf8">`. The `data-color` is the palette name (or a colour that is its own name) and the style is two custom properties the stylesheet reads.
+- **The second reading**: the editor parsing a stored document with Tiptap's schema. It is a second reader of the value the display door reads, so it applies the same table (`richContentBelt.ts`), which is why a value the display door would drop does not survive an edit.
+
+## Context
+
+ADR-0125 elected the rich editor's whole tail as the third of its twelve builds ("Whole tail (M-L)") and left one question open: custom blocks (L) and mentions (M) were refused on no measured demand, so the maintainer was asked to ship them, refuse them so the row could settle, or keep the row partial. The orchestrator's verdict, carried into this session's brief, was to refuse both. The maintainer's paste carried no override, so both are refused here.
+
+The brief and the records disagreed in four places, reported as found:
+
+1. **The brief says the mentions provider was refused at ADR-0085.** ADR-0085 refused one method of it, `MentionProvider::extraAttributes()`, inside the attribute bag's audit (its table row for that method reads zero demand), and noted that `mentions()` was already named unported. It did not refuse the provider contract. Mentions are therefore refused here on the grounds ADR-0057 filed with a size (a provider contract, a suggestion UI, a PHP node type, two exposed search endpoints) and on the consumer measurement below, not on an ADR-0085 refusal.
+2. **The brief says `fontFamily` might reach this row.** It does not. v5.9.0's `RichEditor.php` has no font family member (zero hits, with a positive control: `textColors` has them), and the Text row's `fontFamily()` is a display tuner already built there.
+3. **The brief says the tiptap pin is 3.31.4 in both locks.** Both lockfiles resolve every `@tiptap/*` package to 3.31.4 (checked, thirty-one packages in each); the declared range everywhere is `^3.31.2`, and the two new packages are declared the same.
+4. **The brief names the block controls as folded into custom blocks.** Confirmed: `minimalCustomBlockControls()`, `customBlocksGrid()`, `searchableCustomBlocks()` and the block icons have no meaning without a custom block, so they are refused with it.
+
+One more correction landed in the housekeeping part: the FileUpload parity row said the code refused "eight more" Livewire hooks after `saveUploadedFileUsing()`. `FileUpload.php` refuses seven in all, so the row now says six more, and the technically constrained table states why FileUpload stays in it (the transport constraint stands).
+
+## Research decay: Filament v5, re-verified
+
+v5.9.0 (`222ece3031c5e3d93f215bf82daff261b358061d`) is the latest stable tag by `git ls-remote --tags`, unchanged since ADR-0110 re-confirmed it. Everything below was read from a fresh clone of that tag.
+
+The residue was derived by diffing v5's public `RichEditor` surface (the class, `HasFileAttachments` and `InteractsWithToolbarButtons`) against Oriel's: 73 names v5 has that Oriel did not, most of them internal getters. The setters among them, and what each became, are the member table below. Ground-bearing citations:
+
+- **Text colours** are a `textColor` mark (`rich-editor/extension-text-color.js`) that writes `class="color"`, `data-color` and a style of two custom properties, and a PHP twin (`TextColorExtension.php`) that regenerates that style from the name at conversion and at render, falling to `Str::sanitizeCssColor()` (`SupportServiceProvider.php:383-413`) for a name the palette lacks. `textColors()` takes `TextColor` objects keyed by name or a colour keyed to its label (`RichEditor.php:1559-1600`; the string form is `TextColor::make($color, $name)`, the colour as the stored name). The default palette is `Color::all()`, 26 palettes at the 600 and 400 shades, which v5.9.0 grew by four.
+- **Resizable images** are Tiptap's own `resize` option on the Image extension (`rich-editor/extensions.js:101-105`); v5's image extension writes `width` and `height` and a style beside each (`extension-image.js`), and its PHP twin bounds the length before interpolating it (`ImageExtension.php`).
+- **Alt text** is edited through the attach action when an image is selected (`RichEditor.php:355`, `AttachFilesAction.php`), capped at 1,000 characters.
+- **Sticky**: `stickyToolbar()`, `stickyPanels()` and `stickyOffset()` (`RichEditor.php:1290-1321`) toggle classes and a CSS variable (`rich-editor.js:131-170`, `rich-editor.css:3-17`).
+- **The grid** stores `class="grid-layout"`, `data-cols`, `data-from-breakpoint` and a style (`extension-grid.js`, `GridExtension.php`); **details** is `@tiptap/extension-details` with a summary and a `div[data-type="detailsContent"]`; **lead** is `div.lead`; **small** is `<small>`; **highlight** is `@tiptap/extension-highlight`.
+- **`toText()`** resolves merge tags, flattens them and asks the document for its text (`RichContentRenderer.php:585-592`).
+
+## The refusals, written first
+
+**Custom blocks (L), with `customBlocks()`, `customBlocksGrid()`, `minimalCustomBlockControls()` and `searchableCustomBlocks()`.** Refused. A custom block is a PHP class with its own views, and v5 renders it through a document round trip: a Tiptap node with a JSON configuration, a renderer pass that substitutes the block's view, a modal action with three insertion branches and a node view wired to editor commands. ADR-0057 counted nine framework primitives under it that Oriel does not own, and its state is an HTML string with no document tree to carry a block's configuration. The consumer measurement below found no use of it.
+
+**Mentions (M), with `mentions()`.** Refused. It needs a provider contract with a search method, a suggestion list, a PHP node type and two exposed search endpoints. Oriel has an options route for selects, but the provider contract and the node are new, and nothing asked for them.
+
+**The plugin seam: `plugins()`, `tools()`, `floatingToolbars()` and `runCommands()`.** Refused rather than merely filed, because the seam's only would-be consumers are the two refusals above, and a seam with none is dead code (ADR-0110 D5 said the same of it). `floatingToolbars()` is also refused on its own ground: the table toolbar is docked because a menu that appears on selection is invisible to axe (ADR-0057 D3). `runCommands()` drives a live editor held by a server component, which Oriel does not keep between requests.
+
+**Standing refusals, now thrown by name.** `json()` (ADR-0057 D2), `linkProtocols()` (the scheme allow-list is the security boundary), `preventFileAttachmentPathTampering()` (an id cannot be forged, ADR-0110), `saveUploadedFileAttachmentUsing()` (the endpoint is the application's, ADR-0056 D3) and the two `...FromAnotherRecordUsing()` hooks (an id names a file, not a record). Before this record these were absent, so a Filament author's call died as an undefined method. Each now throws `InvalidArgumentException` naming the field and the ground, as ADR-0127 did for FileUpload. v5's deprecated aliases of two of them are not carried.
+
+**Measured demand.** The consumer's rich text editor is CKEditor, configured in `resources/assets/js/src/lib/components/Shared/editor/ckeditor/cke-config.ts` and its siblings (read only). Searching that directory: mentions 0 files, custom blocks 0, details 0, highlight 0, sticky 0. The positive controls found the search working: heading in three files, and `ImageResize`, `ImageResizeHandles` and the alt text plugin in `cke-config.ts`. (A font colour hit is an icon file, not a tool.) So the consumer resizes images, edits alt text and offers `h4` to `h6`, all built here, and asks for neither refusal; text colours, highlight, details and the grid are built on the election, not on consumer demand. Falsifier: a consumer asking for custom blocks re-sizes the row to L and mentions to M, and the plugin seam rides whichever is built first.
+
+## Member verdicts
+
+| Member | Size | Verdict | Where |
+| --- | --- | --- | --- |
+| `textColors()`, `TextColor`, `customTextColors()`, the `textColor` tool and its panel | S-M | BUILT | D1 |
+| `RichContentRenderer::textColors()` and `html()->textColors()` | S | BUILT | D1 |
+| `resizableImages()` | S-M | BUILT | D3 |
+| Alt text editing on an existing image | S | BUILT, opt in as `editableImageAlt()` | D4 |
+| `stickyToolbar()`, `stickyPanels()`, `stickyOffset()` | S | BUILT | D5 |
+| `h4`, `h5`, `h6`, `highlight`, `small`, `lead` | S each | BUILT | D2 |
+| The `details` node and tool | S-M | BUILT | D2 |
+| The `grid` node, its panel and `gridDelete` | M | BUILT | D2 |
+| `RichContentRenderer::toText()` and the faker's `toText()` | S | BUILT | D6 |
+| `uploadingFileMessage()` | XS | BUILT | docs |
+| The fakers' `textColor()`, `lead()`, `grid()`, `details()`, headings 4 to 6, `small` and `highlight` marks, resized images, `toText()`, and a hostile catalogue that knows every new attribute | S | BUILT | tests |
+| Custom blocks and their controls | L | REFUSED | above |
+| Mentions | M | REFUSED | above |
+| `plugins()`, `tools()`, `floatingToolbars()`, `runCommands()` | n/a | REFUSED | above |
+| `json()`, `linkProtocols()`, the attachment hooks | n/a | REFUSED, now by name | above |
+| `fontFamily` | n/a | NOT A MEMBER (v5 has none) | Context |
+
+Every member is built or refused with a ground. Nothing is filed, so the row has no open member.
+
+## Decisions
+
+### D1: text colours are stored as v5 stores them, resolved at display, and held to an exact style
+
+The stored value is v5's colour span with the `oriel-` prefix on its class: `<span class="oriel-color" data-color="NAME" style="--color: LIGHT; --dark-color: DARK">`. `LIGHT` and `DARK` come from the palette entry, or from the name itself when it is a colour (a custom pick).
+
+Where the content is displayed, the display door writes the style again from the name: it removes whatever style the span arrived with and generates the pair from the palette (`textColors()` on the renderer, an entry or a column, defaulting to v5's palette), falling to the name as a colour as v5 does. So editing a palette restyles old content, a reader's own style is replaced rather than filtered, and a name that is neither in the palette nor a colour paints nothing. The belt then keeps only the exact pair on a `span`, so even a span the pass did not reach cannot carry another declaration.
+
+A colour is a hex, a bare keyword of up to twenty letters, or one of `rgb`, `rgba`, `hsl`, `hsla`, `hwb`, `lab`, `lch`, `oklab`, `oklch` and `color` with numeric arguments (`CssColor`). v5's `Str::sanitizeCssColor()` allows anything inside the parentheses but `( ) ; : " '`, which admits a brace, a backslash escape and a comment opener into a style attribute; the arguments here are the characters a colour's numbers and separators are made of, and nothing else. A palette entry the belt would drop is refused when the palette is declared.
+
+The colour span is also the one place a `style` attribute passes any belt in Oriel. That reverses a sentence ADR-0057 D5 wrote ("nothing allows `style` at all"), and it is the reason this record has a third belt: `style` on one element, as one exact string of two custom properties that paint a colour and nothing else, is a narrower surface than v5's `style` everywhere, and it is mutation checked below.
+
+### D2: the new marks and nodes store attributes, never layout styles
+
+`h4` to `h6`, `highlight` (`<mark>`) and `small` (`<small>`) need nothing from the belts: Symfony's safe set already carries them. The editor reads and writes all six heading levels whatever the toolbar carries, so an edit never flattens a stored `h5`.
+
+`lead` is `<div class="oriel-lead">`, v5's `class="lead"` behind the prefix the alignment classes carry. A bare `lead` collides with a class a host page already styles; a v5 document migrated in loses its lead on display, and says so under Divergences.
+
+`details` is a native `<details>` with a `<summary>` and a `div[data-type="detailsContent"]`. Tiptap's package draws a toggle button in the editor, and the editor does not persist `open`, so a stored block renders collapsed.
+
+`grid` is `<div class="oriel-grid" data-cols="N" data-from-breakpoint="B">` holding `<div class="oriel-grid-col" data-col-span="S">`. v5 also writes `style` for the track list and each span; here the numbers alone travel, one to twelve, because the stylesheet holds a rule for each, and a style is what the belt refuses. The stylesheet copies each number into a custom property and applies the track list and the spans only from the breakpoint the grid names, because `span 3` on a one column grid invents columns.
+
+### D3: a resize is two attributes, and the keyboard has a field for it
+
+`resizableImages()` turns on Tiptap's own resize handles with the aspect ratio preserved. v5 writes `width` and `height` and a style for each; here the attributes alone are stored, as plain numbers: a drag commits fractions, which the editor rounds, and `1e3`, a percentage or a unit is refused on read as the belt refuses it on display. Symfony's safe set allows `width` and `height` on every element with no check of the value, so a stored `width="100000"` already painted a page-covering image before this record; the attribute filter now narrows it on `img` (a positive number up to 10,000) and leaves a table cell's width to Symfony.
+
+A drag is not operable from a keyboard (WCAG 2.5.7). The image panel therefore carries a width field, which sets `width` and clears `height` so the browser keeps the ratio. That is an accessibility improvement over v5, which offers handles alone.
+
+### D4: alt editing is opt in, because the wire is frozen
+
+v5 edits an image's alt through its attach tool with no switch. Here the same control needs labels, and labels travel in the field's `translations`, so making it default would change the serialization of every editor that can attach: `nodes/rich-editor-attachments.json` would no longer match, and fixtures are never adjusted to make code pass. So `editableImageAlt()` is opt in and the labels travel only with it (or with `resizableImages()`, for the panel heading and width). A test pins that a field which merely attaches ships exactly what it did. The alt is capped at v5's 1,000 characters on the way in and again at the belt, counted in characters. A cleared alt is stored as `alt=""`, which marks the image decorative: the field is the reader's decision, which ADR-0057's amendment said Oriel cannot make for them.
+
+### D5: sticky is a position, and the panels dock beneath the toolbar
+
+`stickyToolbar()` and `stickyPanels()` set `position: sticky` on the toolbar and on the panel dock, each over an opaque background (the toolbar paints a translucent one that would show the text scrolling under it). `stickyOffset()` is a length (`4rem`, `64px`) or a bare custom property (`var(--topbar-height)`) and is refused otherwise, because it reaches a style attribute. When both stick, the dock sits under the toolbar by its measured height. v5's panels sit beside the content in a wide container; Oriel's dock above the surface at every width (ADR-0110), so what stays in view is the dock.
+
+### D6: `toText()` reads what the belts left
+
+`RichContentRenderer::toText()` renders through the display door and extracts text from the sanitized output, so nothing hostile reaches a mail's text part. Blocks are separated by a blank line, a list is one block with an item per line, a table is a row per line with tabs between cells, and a hard break is a newline. It resolves merge tags as v5's `toText()` does, and reads the same 20,000 bytes.
+
+### D7: two tiptap packages join the family, and there is no seventh exception
+
+`@tiptap/extension-highlight` and `@tiptap/extension-details` are optional peers of the renderer at the family's range (`^3.31.2`, resolving to 3.31.4 in both lockfiles), loaded by the same dynamic import, and `check:externals` proves they stay out of `dist`. `@tiptap/extension-details` names `@tiptap/extension-text-style` as a peer of its own, which npm installs although nothing imports it; the docs say so. This is inside the ADR-0057 D1 exception (the Tiptap family), so the six rule-2 exceptions stay six.
+
+## THE TRUST STATEMENT
+
+It extends ADR-0057's and ADR-0110's. Stored content is still assumed to hold whatever an attacker could post, and every path out still goes through the display door. What this record adds is attributes, each of them a new input, so each is listed with the element it may land on, the value it may carry, and what a reader who controls it gains.
+
+| Attribute | Element | Kept when | What a reader gains by controlling it |
+| --- | --- | --- | --- |
+| `style` | `span` | exactly `--color: C; --dark-color: C`, each a colour (`CssColor`) | a text colour, in either mode |
+| `data-color` | `span` | a name of up to 32 lower case letters, digits, dashes and underscores, or a colour | which palette entry the pass resolves, or a colour of their own |
+| `data-cols`, `data-col-span` | `div` | one to twelve, plain digits | a column count the stylesheet defines |
+| `data-from-breakpoint` | `div` | `default`, `sm`, `md`, `lg`, `xl`, `2xl` | where a grid stops stacking |
+| `data-type` | `div` | exactly `detailsContent` | nothing: it names the details body |
+| `width`, `height` | `img` | a positive number up to 10,000 | an image's size, bounded |
+| `alt` | `img` | cut to 1,000 characters | reader text, escaped by the serializer |
+| `class` tokens | the element in the scope map | `oriel-lead` and `oriel-grid` and `oriel-grid-col` on `div`, `oriel-color` on `span` | the stylesheet's rule for that token and nothing else |
+
+A reader gains no layout, no `position`, no `url()`, no host utility class and no script from any of them. The pass that rewrites a colour span's style runs before the belts, as merge tag resolution does, so what the belts check is what was generated.
+
+What the application must know: a colour name a reader places resolves against whatever palette the display passes, so a palette must hold only colours it is willing to show for any name.
+
+## Divergences from v5
+
+- A colour, lead, grid and details are stored under `oriel-` classes and data attributes, with no layout style. A v5 document migrated in keeps its text and loses its lead, colour class and grid on display until re-saved through this editor.
+- A colour is held to a narrower grammar than v5's.
+- A resize and a grid store attributes, not styles.
+- The image panel has a width field; v5 has handles alone.
+- Alt editing is opt in (`editableImageAlt()`), where v5's is always on with the attach tool.
+- `stickyOffset()` takes a length or a bare custom property; v5 measures a panel's topbar or modal header itself and takes an arbitrary string.
+- The grid's insert form is a docked panel, not a modal.
+- The refused members throw by name where v5 has them.
