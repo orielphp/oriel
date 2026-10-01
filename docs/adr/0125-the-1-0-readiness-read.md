@@ -1,0 +1,110 @@
+# ADR-0125: The 1.0 readiness read
+
+Status: accepted for the elected bins and the checklist. The 1.0 definition in D5 is put and awaits the maintainer's acceptance or amendment.
+
+Date: 2026-10-01
+
+## Terms used in this record
+
+- **The gap**: the `missing` and `partial` rows of `docs/filament-parity.md`. Sixteen after this session, and the same sixteen rows as the 1.0 gap map (`docs/gap-to-one.md`), which a test checks.
+- **SHIP**: the row is built before the 1.0 tag.
+- **PARK**: the row stays a gap row but is not needed for the tag. A 1.0 user has a workaround, and the row is recorded so it is not forgotten.
+- **REFUSE**: the row is decided against, with a stated ground.
+- **A measurement slice**: a read-only subagent measuring one question. Every number it returned is labelled agent measured here, and every negative claim it made was re-run with a positive control before it was used.
+
+## Context
+
+The release posture (`docs/adr/README.md`, Release posture) says Oriel has not released 1.0 and that the bar is feature completeness against Filament v5. The board reads 264 rows: 175 full, 11 partial, 6 missing, 25 rejected, 22 settled and 25 oriel-only, measured with `dev/ParityParser.php` before this session. This session asks one question, what stands between that board and 1.0, and answers it row by row, then as a release checklist, then as one definition the maintainer can accept.
+
+Start state, flagged first. 466 commits were unpushed (oriel 250, oriel-vue3 102, oriel-playground 114) and the brief carried no push authorization, so no session pushed. The suites ran at the start: oriel 5172 passed, oriel-vue3 2162 passed with 1 skipped, oriel-playground 632 passed outside the browser suite. The dark browser run, which the previous session owed, ran at those heads: 958 tests, 952 passed, 6 skipped, 0 failed, and the axe verifier reported "7 documented exceptions, all still matching, over 453 scans". Filament v5 stable was re-confirmed as v5.9.0 (`222ece3`) by `git ls-remote` and a fresh clone, unmoved since the last read.
+
+## Decision
+
+### D1. The elected bins
+
+Demand was measured in the consumer by pattern shape only (the consumer does not use Oriel, so demand means its own screens that need the capability) and in the playground. Sizes were re-derived against the fresh v5.9.0 clone. The maintainer elected every row, and the verdicts below are verbatim.
+
+| Row | Size | Bin elected |
+| --- | --- | --- |
+| Component key() plus assertion/targeting | XS, done | SHIP (finished this session, row now `settled`) |
+| Responsive table layout | M-L | SHIP, whole row, no split |
+| FileUpload | M-L | SHIP, whole row including the image editor |
+| RichEditor | M-L | SHIP, whole tail |
+| Resources (record title) | S | SHIP |
+| FusedGroup | L | SHIP |
+| SelectColumn (editable select) | M | SHIP |
+| ColumnGroup | M | SHIP |
+| inlineLabel() cascade | S-M by the measurement slice, S in the map | SHIP |
+| MorphToSelect | S-M by the measurement slice, S in the map | SHIP |
+| extraAttributes() passthrough | L (was M, moved on its own falsifier) | SHIP |
+| RelationManagers | L in the map, M-L by the measurement slice | SHIP |
+| Nested resources | L | SHIP |
+| Filter form layout | M-L in the map, M by the measurement slice | PARK |
+| Deferred loading inside repeater items and builder blocks | L | PARK |
+| CodeEditor | L | PARK |
+| ModalTableSelect inside a modal, repeater item or builder block | L | PARK |
+
+Verdicts verbatim. Slate: "Ship more", then rows 6 to 9: "6 FusedGroup (L),7 SelectColumn (M),8 ColumnGroup (M)", rows 10 to 13: "10 inlineLabel() (S-M),13 MorphToSelect (S-M)", rows 14 to 17: "15 extraAttributes() (L),16 RelationManagers (M-L),17 Nested resources (L)". FileUpload: "Whole row incl. imageEditor". RichEditor: "Whole tail (M-L)". Responsive table layout: "Ship whole, no split (Recommended)".
+
+The board is 13 SHIP (one finished), 4 PARK and 0 REFUSE, which is 17 rows. Twelve rows remain to build: 3 S, 2 M, 3 M-L and 4 L.
+
+The measured demand behind the bins, all agent measured. The consumer's tables hide columns by priority through 708 column classes, which is the strongest demand on the slate (Responsive table layout). Its uploader is used by 31 Vue files and its editor resizes images, edits alt text and offers h4 to h6 (FileUpload, RichEditor). Nothing in the consumer needs a code editor, a filter form with sections, or deferral inside a repeater item. FusedGroup has two legacy screens and Nested resources has none, so the election builds both without consumer demand, and reverses the ADR-0106 refusals of both at L. That is the maintainer's election, recorded as such.
+
+Three rows have scope the election does not yet settle, and they are open questions below: the RichEditor tail leaves custom blocks and mentions open, RelationManagers carries a through-relation member that reads as a refusal, and FileUpload's image editor needs a fifth vendored dependency decision.
+
+### D2. The posture amendment
+
+The release posture said every `missing` and `partial` row is pre-1.0 work, and warned that a word quietly moving rows out of that set changes what 1.0 means. Parking four rows is that move, so it is made out loud here. **The 1.0 bar is the gap minus the four PARK rows, which keep their `missing` or `partial` status so the dashboard stays honest and the set test stays true.** The `rejected` and `settled` rows are unchanged decisions. Nothing new is refused by this record.
+
+### D3. The release checklist
+
+DONE means finished and verified. OWED means work with a size. MAINTAINER'S means only the maintainer can do it.
+
+| Item | State | Class |
+| --- | --- | --- |
+| Push all three repositories in order oriel, oriel-vue3, oriel-playground (474 unpushed after this session: 255, 103, 116) | Sessions never push | MAINTAINER'S |
+| Playground CI red since 2026-09-18 | Origin's playground calls an option origin's oriel now rejects (`columnManagerResetActionPosition()` beside the modal layout), and its two browser failures needed a renderer commit that reached main four days later. The local playground already fixed the first. One failure (the info toast timeout) is not explained by the log, so re-read CI after the push | MAINTAINER'S, then re-read |
+| Dependabot gate | Verified on real Dependabot runs for the Dependabot pull request branch, in both repositories. Still unverified: the fork pull request skip, the lapsed token guard, and the renderer's no-secret reduced lane. The stale "untested path" comments now say so | DONE for the verified branch, OWED XS for the rest (needs a maintainer-issued trigger) |
+| vitest moderates | Not a vitest bug. Local npm 10.9.8 crashes with "Cannot read properties of null (reading 'edgesOut')" on any lock change, so the fix (vitest 4.1.11, and a dev-time `brace-expansion` high) rides open Dependabot pull request #6 on the renderer | MAINTAINER'S (merge after the push) |
+| Vendored pins and advisories | tiptap family 3.31.3, noUiSlider 15.8.1, EasyMDE 2.21.0, chart.js 4.5.1 and vue-currency-input 3.2.2 are all at their latest with no open advisory (agent measured, `npm audit` and the GitHub advisory API) | DONE |
+| `league/commonmark` | Two advisories published 2026-09-30, one reachable. Floor moved to `^2.10.2`, playground lock refreshed to 2.10.3 (audit finding L19) | DONE |
+| Laravel debug page advisory (low) | Cleared by open Dependabot pull request #7 on the playground, which also needs the push first | MAINTAINER'S |
+| Protocol | Version 1, never bumped, and not declared frozen anywhere. See D4 | OWED S, needs an election |
+| Docs completeness | Every shipped builder has a page. This session added the schema assertions page. Still without a page: the three import lifecycle events. `docs/01-introduction.md` and `README.md` carry stale project status text (agent measured) | OWED XS |
+| CHANGELOG | A 77 byte stub. The release workflow writes the file from the release notes, so the work is the 1.0 notes: a capability list by domain, current state only, derived from the `Whole` paragraphs of `docs/parity-summary.md` | OWED S |
+| Security statement | `docs/security-audit.md` baseline line: nothing critical, high or medium open, L8 filed at M, 13 information items, L19 fixed this session. Two stale lines about L16 were corrected | DONE |
+| Licences and notices | No NOTICE or third party file exists. Bundled shadcn-vue source needs its MIT notice (S). `styles/oriel.css` restates noUiSlider's CSS and needs its copyright line (S). `styles/tokens.css:2-3` imports `tw-animate-css` and `shadcn-vue/tailwind.css`, which the renderer does not declare, so the stylesheet fails to resolve in a host without them (S, a packaging defect). The peer packages need a table row each (XS). The playground has no LICENSE file and is not published | OWED S |
+| Package metadata | `oriel/oriel` carried the description "This is my package oriel" and a homepage under the wrong organization. Both fixed. `@oriel/vue3` is `0.0.0` with no repository, homepage or keywords fields | OWED XS, and the version is MAINTAINER'S |
+| Branch ruleset | The recorded revisit trigger is a 1.0 release: provision the ruleset, a required status check and CODEOWNERS in all three repositories. It needs a paid plan or public repositories | MAINTAINER'S |
+| Tag and publish | Tag the release, claim the `@oriel` npm scope, submit `oriel/oriel` to Packagist | MAINTAINER'S |
+
+### D4. What a protocol freeze would mean
+
+The wire protocol is at version 1 and has never been bumped. The integer bumps only on a breaking change (ADR-0002), and nothing in the records declares version 1 frozen. After a 1.0 freeze, renaming or removing a key, changing a prop's meaning or changing a default would force version 2, and a renderer rejects any version it does not support (`oriel-vue3/src/components/OrielRenderer.ts:27`), so a bump strands old clients with no negotiation.
+
+The additions since the freeze, all additive and all read by the renderer: `withheld` (ADR-0099, 0103, 0116), the reserved row key `_hiddenActions` (ADR-0080), the action prop `formless` (ADR-0114, 0116), the request member `outerRecord` (ADR-0118), and the sealed `arguments` prop with its `_oriel_arguments` request member (ADR-0117). An old renderer ignores each, which is silent rather than a crash, and for `_hiddenActions` and `arguments` the silence shows a row action the server meant to hide or refuses the request.
+
+Four breaking changes shipped inside version 1 without a bump (ADR-0018 D8, ADR-0028 L4, ADR-0112 D1, ADR-0030's deferred filter default), while `docs/01-introduction.md:25` says changes within version 1 are additive. Four things the 1.0 definition should settle, each agent measured and confirmed against the cited source: say so honestly or reset 1.0 as the clean baseline, write the reserved key and request member list into the protocol document, pick one underscore rule, and state that the server and renderer ship in lockstep because an old renderer silently drops `withheld`.
+
+### D5. The 1.0 definition, as put
+
+Oriel 1.0 is everything Oriel ships today plus twelve more rows the maintainer elected to build before the tag. Three are small: the record title on a Resource, the label beside a field, and async search for the polymorphic picker. Two are medium: the editable select column's relationship options with its small setters, and grouped table headers. Three are medium to large: responsive tables, the whole file upload row with its image editor, and the whole rich editor tail. Four are large: fused field groups, the remaining extra attribute surfaces, nested relation managers, and nested resources. One more row, the schema assertion helpers, was finished in this session. Four rows are parked past 1.0 because each is costly and a 1.0 user has a workaround, not because nothing could use it: free form filter form layout (filters still lay out in nine of v5's ten placements), deferred loading inside repeater items and builder blocks (the whole repeater can defer, and the refusal is loud), the code editor (a plain textarea, with the read only code view for display), and a table picker inside a modal or repeater row (a searchable relationship select works there). Nothing new is refused, and the rejected and settled rows stand. So the 1.0 bar is every missing and partial row except the four parked ones, which stay recorded as gap rows. Between here and the tag the work is the twelve build rows (about ten sessions at the recent pace of one large or two medium rows per session, an estimate), the owed checklist items (notices, the stylesheet dependencies, the protocol list, the release notes, about two sessions, an estimate), and what only the maintainer can do: push the three repositories in order, tag, and publish to Packagist and npm.
+
+The adversarial check of this paragraph (one subagent, read only) found these problems, and each is handled above or below. The first draft said the parked four were parked because nothing measured uses them, but FusedGroup, Nested resources and one Responsive member have equally zero demand and were elected, so the reason is now cost plus a workaround. The bar change needs a posture amendment, which D2 makes. Two of the draft's premises were wrong: L16 was already fixed (the audit contradicted itself and is corrected), and the draft's push order lacked "each repository landed before the next one's CI starts". The agent's docs claim that four entry types and the Testable helpers lack pages was partly refuted by a re-run with a positive control (they are named in the docs), while the import events are not, which is why they are an OWED item. The remaining findings are the open questions.
+
+## Consequences
+
+Two stale cells were corrected and one stale size moved: the MorphToSelect residue (the toggle button type picker already shipped), the deferred loading line citations, and `extraAttributes()` from M to L on its own falsifier. The truncated cell ceiling in `tests/GapToOneTest.php` ratchets down from 6 to 4 by rewriting the ColumnGroup and Resources cells whole.
+
+## Open questions
+
+1. RichEditor's whole tail: custom blocks (L) and mentions (M) are refused today on no measured demand. Ship them too, refuse them so the row can become `settled`, or keep the row `partial`? Recommendation: refuse both, and say so.
+2. RelationManagers: the through-relation member (HasManyThrough and HasOneThrough) is a refuse candidate, because nothing can be created through one. Refuse it so only nested-in-nested remains? Recommendation: refuse.
+3. FileUpload's image editor needs cropperjs, a fifth vendored dependency exception under the renderer's standing rule. Elect the dependency, or build a hand rolled cropper? Recommendation: elect the dependency as an optional peer, as the other four are.
+4. Protocol: say version 1 carried four unversioned breaks and declare the current shape the 1.0 baseline, or reword the docs only? Recommendation: declare it and write the reserved name and request member list into the protocol document.
+5. Which maintainer trigger closes the Dependabot gate's three unverified branches (a rebase request on an open pull request covers the first, nothing a session can trigger covers a fork pull request)?
+
+## References
+
+- ADR-0002 (protocol v1), ADR-0023 (CI and release policy), ADR-0056, 0057, 0059, 0076 and 0105 (the five vendored exceptions), ADR-0106 (the FusedGroup and Nested resources refusals this record reverses), ADR-0123 and 0124 (the audit state this record's checklist reads).
+- `docs/gap-to-one.md`, `docs/filament-parity.md`, `docs/security-audit.md` (L19), `docs/25-testing-schemas.md`.
