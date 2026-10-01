@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Auth\Access\Response;
 use Illuminate\Auth\GenericUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -618,6 +619,27 @@ it('lets a Gate::before() that says nothing, or yes, leave an unanswered ability
     expect($request($this, $f)->status())->toBeLessThan(400)
         ->and($landed($f))->toBeTrue();
 })->with([null, true]);
+
+it('honours a Gate::before() that answers with a Response where no policy answers', function (): void {
+    $f = paFixture();
+    paPolicy('none');
+    Gate::before(fn (): Response => Response::deny('Frozen.'));
+
+    $this->delete("/pa-projects/{$f['p']}")->assertForbidden();
+    expect(PaProject::find($f['p']))->not->toBeNull();
+});
+
+it('asks the parent\'s update before a manager import or its upload, ahead of finding the action', function (string $path): void {
+    $f = paFixture();
+    paPolicy('allows');
+    paDeny(PaProject::class, ['update']);
+
+    $this->postJson("/pa-projects/{$f['p']}/members/{$path}")->assertForbidden();
+
+    paDeny(PaProject::class, []);
+
+    $this->postJson("/pa-projects/{$f['p']}/members/{$path}")->assertNotFound();
+})->with(['import/nothing', 'import/nothing/upload']);
 
 it('reads Laravel\'s before callbacks through a method that still exists', function (): void {
     expect(method_exists(Illuminate\Auth\Access\Gate::class, 'callBeforeCallbacks'))->toBeTrue();
