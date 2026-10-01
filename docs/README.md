@@ -98,6 +98,10 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Extending Oriel](09-extending.md)
 - [Extra attributes](22-extra-attributes.md)
 
+## Testing
+
+- [Testing a schema](25-testing-schemas.md)
+
 ## Configuration and localization
 
 - [Global configuration](11-global-configuration.md)
