@@ -205,13 +205,78 @@ Where the thumbnail comes from depends on which kind of file it is. A file just 
 
 The thumbnail is decorative. The filename beside it is the row's accessible name already, so the image carries an empty `alt` rather than making a screen reader announce the same file twice.
 
-## Not shipped yet
+## The panel
 
-The image editor, direct-to-cloud uploads, chunked uploads for very large files, and reordering a multiple field are all absent. The reasoning, including which of them are blocked rather than merely unbuilt, is in [ADR-0042](../adr/0042-file-upload.md).
+`panelLayout()` takes `integrated`, `compact`, `circle`, `compact circle` or `grid`, with `compact` the default. `panelAspectRatio()` and `itemPanelAspectRatio()` take a ratio written `1:1` or `1/1` (the item one also takes a number), `imagePreviewHeight()` takes a CSS length such as `120px` or `8rem`, and `placeholder()` replaces the drop zone's main line. A length or ratio in any other shape is refused when the field serializes, because the value lands in a style attribute.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+
+FileUpload::make('photos')
+    ->uploadUrl(fn (): string => route('projects.upload', absolute: false))
+    ->multiple()
+    ->reorderable()
+    ->openable()
+    ->downloadable()
+    ->panelLayout('grid')
+    ->itemPanelAspectRatio('1:1')
+    ->imagePreviewHeight('120px')
+    ->maxParallelUploads(2)
+    ->appendFiles()
+```
+
+`previewable()`, `deletable()` and `pasteable()` default to on and are switched off with `false`. `openable()` and `downloadable()` add a link to each file, and a file that is active content (an SVG or an HTML page) never gets the open link, because a public disk would serve it inline from your origin. `reorderable()` adds move up and move down controls, and `appendFiles()` keeps earlier files when more are chosen. Both are refused on a single file field. `maxParallelUploads()` caps how many uploads run at once.
+
+## Avatars and image rules
+
+`avatar()` is a bundle: an image field that crops to a square, resizes to 500 by 500 without upscaling, and draws as a circle.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+
+FileUpload::make('avatar')
+    ->uploadUrl(fn (): string => route('profile.avatar', absolute: false))
+    ->avatar()
+```
+
+The pieces are available on their own. `imageAspectRatio()` takes one ratio or a list. `automaticallyCropImagesToAspectRatio()` crops to the first one and is refused when there is none. `automaticallyResizeImagesMode()` takes `cover`, `contain` or `force`, and `automaticallyResizeImagesToWidth()` and `automaticallyResizeImagesToHeight()` take whole numbers (numeric strings too). `automaticallyUpscaleImagesWhenResizing()` and `orientImagesFromExif()` default to on. All of this runs in the browser before the upload, so the endpoint still validates what it receives.
+
+## The image editor
+
+`imageEditor()` adds an Edit button to each image. It opens a dialog that crops, rotates, flips and zooms the image, then uploads the result as a new file through the same endpoint, so the file is validated again like any other.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
+
+FileUpload::make('banner')
+    ->uploadUrl(fn (): string => route('profile.banner', absolute: false))
+    ->imageAspectRatio('16:9')
+    ->automaticallyOpenImageEditorForAspectRatio()
+    ->automaticallyResizeImagesMode('contain')
+    ->automaticallyResizeImagesToWidth(1280)
+    ->orientImagesFromExif(false)
+    ->editableSvgs(false)
+```
+
+`circleCropper()` draws a circular crop guide, `imageEditorMode()` takes 1, 2 or 3 (the cropper's view modes), `imageEditorEmptyFillColor()` takes a hex, `rgb()`, `hsl()` or named colour, and `imageEditorAspectRatioOptions()` lists the ratios the dialog offers, with `null` meaning no fixed ratio. The dialog offers a choice only when two or more ratios end up on the list, counting the automatic crop ratio.
+
+`automaticallyOpenImageEditorForAspectRatio()` opens the dialog as soon as a picked image does not fit, and implies `imageEditor()`. It needs a single file field with exactly one `imageAspectRatio()`, and the field refuses to serialize otherwise.
+
+The dialog's viewport follows v5: the resize target (scaled to the dialog's 360 pixel width) first, then the crop ratio, then `imageEditorViewportWidth()` and `imageEditorViewportHeight()`. Editing an SVG saves a PNG, so `confirmSvgEditing()` asks first and `editableSvgs(false)` turns SVG editing off.
+
+## Not carried
+
+Direct-to-cloud uploads and chunked uploads for very large files are absent. The endpoint is yours, so a large file strategy is yours too. Several v5 setters exist only to throw, so a port from Filament fails where it is written:
+
+- `directory()`, `storeFiles()`, `storeFileNamesIn()`, `preserveFilenames()`, `moveFiles()`, `fetchFileInformation()` and `preventFilePathTampering()`, because the token binds the path and your claim handler decides where and under what name a file is stored.
+- `saveUploadedFileUsing()`, `getUploadedFileNameForStorageUsing()`, `getUploadedFileUsing()`, `getOpenableFileUrlUsing()`, `getDownloadableFileUrlUsing()`, `reorderUploadedFilesUsing()`, `deleteUploadedFileUsing()` and `mimeTypeMap()`, because each is a Livewire round trip or FilePond type detection Oriel has no counterpart of.
+- `loadingIndicatorPosition()`, `removeUploadedFileButtonPosition()`, `uploadButtonPosition()` and `uploadProgressIndicatorPosition()`, because FilePond's layout engine places those and Oriel's panel is its own flow.
+
+The reasoning for the rest is in [ADR-0042](../adr/0042-file-upload.md) and [ADR-0127](../adr/0127-the-file-upload-whole.md).
 
 ## Where this differs from Filament
 
-Filament's `FileUpload` runs on Livewire, which owns an upload endpoint and keeps a live server-side component between requests. Several of its conveniences come from exactly that and cannot be reproduced by a framework with neither: rules declared on the field enforced at upload time, reordering files that have not been saved, and `storeFiles(false)` handing your save step a live temporary-file object.
+Filament's `FileUpload` runs on Livewire, which owns an upload endpoint and keeps a live server-side component between requests. Several of its conveniences come from exactly that and cannot be reproduced by a framework with neither: rules declared on the field enforced at upload time, and `storeFiles(false)` handing your save step a live temporary-file object.
 
 **Removing never deletes.** This is a permanent contract, not a gap waiting to be closed. Taking a file out of the field drops its token from form state and nothing else. An unclaimed temporary file is the sweep's business, and a file the record still points at belongs to the record until a submit says otherwise — so a reader who removes a file and then abandons the page has changed nothing.
 
