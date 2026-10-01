@@ -33,6 +33,8 @@ An interface or a parent class the record also satisfies is the container's to a
 | `formatStateUsing()` | every column (`TextColumn`) | `state`, `record`, `column` |
 | `recordUrl()` | `Table` | `record` |
 | `openRecordUrlInNewTab()` | `Table` | none, evaluated once for the whole table |
+| `stackedOnMobile()`, `contentGrid()` | `Table` | none, evaluated once for the whole table |
+| `hiddenFrom()`, `visibleFrom()` | every column and layout container | none, evaluated once for the whole table |
 
 A closure with no available named values still runs, and still resolves through the container for a class hinted parameter, such as `fn (Request $request) => ...`. It simply has nothing to match by name, since none of those props vary per record.
 

@@ -80,6 +80,8 @@ SavedView::make('9', 'Just the essentials')
 
 Column layout normally lives in the reader's own browser storage (see [Column manager](06-column-manager.md)), and that stays true. A view is the opt-in way to attach a copy of it to something named and shareable. When a reader applies a view that carries a layout, that layout wins and becomes their stored layout, so the two never disagree afterwards.
 
+A view records the reader's choices and never the screen's. A column that a [breakpoint takes off](15-responsive-tables.md) is not in a view's hidden list unless the reader also switched it off, because a view travels to another reader on another screen, and a column hidden because one screen was narrow would arrive hidden on a wide one.
+
 Calling `columns([], [])` is not the same as leaving it out. Passing two empty lists means "use the columns as declared", which is how a view resets a reader's customisation. Leaving it out means the view says nothing about columns and the reader keeps theirs.
 
 ## Letting a reader save the view they are looking at
