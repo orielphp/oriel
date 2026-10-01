@@ -35,7 +35,7 @@ final class RelationManagerController
     {
         [$manager, $resource] = $this->context($request);
 
-        $parent = $manager::resolveParent($resource, $request);
+        $parent = $this->writableParent($manager, $resource, $request);
 
         $manager::authorizeMutation($parent, 'create');
 
@@ -78,7 +78,7 @@ final class RelationManagerController
     {
         [$manager, $resource, $action] = $this->importContext($request);
 
-        return $manager::getTable($manager::resolveParent($resource, $request))->import($action, $request);
+        return $manager::getTable($this->writableParent($manager, $resource, $request))->import($action, $request);
     }
 
     /** An import action's file, before the submit names it. */
@@ -86,7 +86,7 @@ final class RelationManagerController
     {
         [$manager, $resource, $action] = $this->importContext($request);
 
-        return $manager::getTable($manager::resolveParent($resource, $request))->receiveImportUpload($action, $request);
+        return $manager::getTable($this->writableParent($manager, $resource, $request))->receiveImportUpload($action, $request);
     }
 
     /** An import action's example file. */
@@ -143,7 +143,7 @@ final class RelationManagerController
     {
         [$manager, $resource] = $this->context($request);
 
-        $parent = $manager::resolveParent($resource, $request);
+        $parent = $this->writableParent($manager, $resource, $request);
         $record = $manager::resolveRecord($parent, $this->childKey($request));
 
         $manager::authorizeMutation($parent, 'update', $record);
@@ -191,7 +191,7 @@ final class RelationManagerController
     {
         [$manager, $resource] = $this->context($request);
 
-        $parent = $manager::resolveParent($resource, $request);
+        $parent = $this->writableParent($manager, $resource, $request);
         $relation = $manager::getPivotRelationship($parent, 'the attach route');
 
         $manager::authorizeMutation($parent, 'attach');
@@ -238,12 +238,10 @@ final class RelationManagerController
     {
         [$manager, $resource] = $this->context($request);
 
-        $parent = $manager::resolveParent($resource, $request);
+        $parent = $this->writableParent($manager, $resource, $request);
         $relation = $manager::getPivotRelationship($parent, 'the detach route');
 
-        $this->authorizeMember($manager, $parent, 'detach', $this->childKey($request));
-
-        $manager::handleDetach($relation, [$this->childKey($request)]);
+        $manager::handleDetach($relation, $this->memberKeys($manager, $parent, 'detach', $this->childKey($request)));
         $manager::sendDetachedNotification();
 
         return $manager::redirectAfterMutation($resource, $parent);
@@ -253,7 +251,7 @@ final class RelationManagerController
     {
         [$manager, $resource] = $this->context($request);
 
-        $parent = $manager::resolveParent($resource, $request);
+        $parent = $this->writableParent($manager, $resource, $request);
         $relation = $manager::getPivotRelationship($parent, 'the bulk detach route');
 
         $manager::authorizeMutation($parent, 'detachAny');
@@ -275,7 +273,7 @@ final class RelationManagerController
     {
         [$manager, $resource] = $this->context($request);
 
-        $parent = $manager::resolveParent($resource, $request);
+        $parent = $this->writableParent($manager, $resource, $request);
         $relation = $manager::getForeignKeyRelationship($parent, 'the associate route');
 
         $manager::authorizeMutation($parent, 'associate');
@@ -292,12 +290,10 @@ final class RelationManagerController
     {
         [$manager, $resource] = $this->context($request);
 
-        $parent = $manager::resolveParent($resource, $request);
+        $parent = $this->writableParent($manager, $resource, $request);
         $relation = $manager::getForeignKeyRelationship($parent, 'the dissociate route');
 
-        $this->authorizeMember($manager, $parent, 'dissociate', $this->childKey($request));
-
-        $manager::handleDissociate($relation, [$this->childKey($request)]);
+        $manager::handleDissociate($relation, $this->memberKeys($manager, $parent, 'dissociate', $this->childKey($request)));
         $manager::sendDissociatedNotification();
 
         return $manager::redirectAfterMutation($resource, $parent);
@@ -307,7 +303,7 @@ final class RelationManagerController
     {
         [$manager, $resource] = $this->context($request);
 
-        $parent = $manager::resolveParent($resource, $request);
+        $parent = $this->writableParent($manager, $resource, $request);
         $relation = $manager::getForeignKeyRelationship($parent, 'the bulk dissociate route');
 
         $manager::authorizeMutation($parent, 'dissociateAny');
@@ -376,7 +372,7 @@ final class RelationManagerController
     {
         [$manager, $resource] = $this->context($request);
 
-        $parent = $manager::resolveParent($resource, $request);
+        $parent = $this->writableParent($manager, $resource, $request);
 
         $record = $manager::resolveRecord($parent, $this->childKey($request));
 
@@ -398,7 +394,7 @@ final class RelationManagerController
     {
         [$manager, $resource] = $this->context($request);
 
-        $parent = $manager::resolveParent($resource, $request);
+        $parent = $this->writableParent($manager, $resource, $request);
 
         $manager::authorizeMutation($parent, 'deleteAny');
 
@@ -503,21 +499,41 @@ final class RelationManagerController
     }
 
     /**
-     * Asks the policy about the child a detach or dissociate names. A key outside the relation is
-     * not a row to authorize: the write is scoped to the relation and does nothing, so the request
-     * keeps answering as it always did and tells a reader nothing about a row of another parent.
+     * The parent a write acts under. v5 reaches a relation manager only from the owner's edit page,
+     * so the owner's `update` is asked first, through the resource's own hook.
      *
      * @param  class-string<RelationManager>  $manager
+     * @param  class-string<resource>  $resource
      */
-    private function authorizeMember(string $manager, Model $parent, string $ability, string $key): void
+    private function writableParent(string $manager, string $resource, Request $request): Model
+    {
+        $parent = $manager::resolveParent($resource, $request);
+
+        $resource::authorizeMutation('update', $parent);
+
+        return $parent;
+    }
+
+    /**
+     * The keys a detach or dissociate may write, after the policy has answered for the child. A key
+     * the relation does not hold, or holds only behind a global scope, is not a row to authorize:
+     * it writes nothing and the request answers as it always did, so a reader learns nothing about
+     * a row of another parent and no write reaches a row the policy was never asked about.
+     *
+     * @param  class-string<RelationManager>  $manager
+     * @return list<string>
+     */
+    private function memberKeys(string $manager, Model $parent, string $ability, string $key): array
     {
         try {
             $record = $manager::resolveRecord($parent, $key);
         } catch (ModelNotFoundException) {
-            return;
+            return [];
         }
 
         $manager::authorizeMutation($parent, $ability, $record);
+
+        return [$key];
     }
 
     private function childKey(Request $request): string
