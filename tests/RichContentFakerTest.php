@@ -6,9 +6,11 @@ use Dom\Element;
 use Dom\HTMLDocument;
 use Faker\Factory;
 use Illuminate\Support\Traits\Macroable;
+use Oriel\Oriel\RichContent\AlignmentClassSanitizer;
 use Oriel\Oriel\RichContent\FileAttachmentId;
 use Oriel\Oriel\RichContent\RichContentFaker;
 use Oriel\Oriel\RichContent\RichContentRenderer;
+use Oriel\Oriel\RichContent\TextColor;
 use Oriel\Oriel\Schema\Components\Fields\RichEditor;
 
 /**
@@ -33,13 +35,14 @@ function richElements(string $html, string $selector): array
 // ---------------------------------------------------------------------------
 
 it('generates headings at the levels the editor is configured for, and refuses the rest', function () {
-    $faker = new RichContentFaker(Factory::create());
+    foreach ([1, 3, 4, 6] as $level) {
+        expect(richElements((new RichContentFaker(Factory::create()))->heading($level)->toHtml(), 'h'.$level))->toHaveCount(1);
+    }
 
-    expect(richElements($faker->heading(1)->toHtml(), 'h1'))->toHaveCount(1);
-    expect(richElements((new RichContentFaker(Factory::create()))->heading(3)->toHtml(), 'h3'))->toHaveCount(1);
-
-    expect(fn () => (new RichContentFaker(Factory::create()))->heading(4))
-        ->toThrow(InvalidArgumentException::class, 'between 1 and 3');
+    expect(fn () => (new RichContentFaker(Factory::create()))->heading(0))
+        ->toThrow(InvalidArgumentException::class, 'between 1 and 6')
+        ->and(fn () => (new RichContentFaker(Factory::create()))->heading(7))
+        ->toThrow(InvalidArgumentException::class, 'between 1 and 6');
 });
 
 it('generates paragraphs with every mark the editor carries', function () {
@@ -176,7 +179,7 @@ it('rejects an alignment outside the four the editor supports', function () {
 });
 
 // ---------------------------------------------------------------------------
-// Refusals: concepts Oriel's rich editor does not have (ADR-0057 Filed)
+// Refusals: concepts Oriel's rich editor does not have (ADR-0128)
 // ---------------------------------------------------------------------------
 
 it('refuses every member built on a concept the rich editor does not have', function (string $method, string $fragment) {
@@ -184,29 +187,24 @@ it('refuses every member built on a concept the rich editor does not have', func
 
     expect(fn () => $faker->{$method}())->toThrow(LogicException::class, $fragment);
 })->with([
-    ['lead', 'lead paragraph style'],
-    ['textColor', 'text color mark'],
     ['mention', 'mentions'],
     ['mentions', 'mentions'],
     ['customBlock', 'custom blocks'],
-    ['grid', 'grid node'],
-    ['details', 'details node'],
     ['block', 'node tree'],
     ['inline', 'node tree'],
     ['toArray', 'JSON storage mode'],
     ['toValue', 'JSON storage mode'],
-    ['toText', 'plain-text extraction'],
 ]);
 
 // ---------------------------------------------------------------------------
 // Article assembly
 // ---------------------------------------------------------------------------
 
-it('builds an article as a plain paragraph introduction plus headed sections, not a lead', function () {
+it('builds an article as a lead introduction plus headed sections, as v5\'s does', function () {
     $html = (new RichContentFaker(Factory::create()))->article()->toHtml();
 
     expect(richElements($html, 'h2'))->not->toBeEmpty()
-        ->and($html)->not->toContain('<lead>')
+        ->and(richElements($html, 'div.oriel-lead > p'))->not->toBeEmpty()
         ->and(richElements($html, 'p'))->not->toBeEmpty();
 });
 
@@ -215,11 +213,11 @@ it('rejects an article depth outside 1 to 5', function () {
         ->and(fn () => (new RichContentFaker(Factory::create()))->article(depth: 6))->toThrow(InvalidArgumentException::class);
 });
 
-it('throws, rather than silently mis-render, once a deep article would need a heading level the editor lacks', function () {
-    // depth 3 nests to heading level 4, one past the editor's h1-h3 ceiling: a recorded
-    // divergence from v5, whose document model has levels up to h6.
-    expect(fn () => (new RichContentFaker(Factory::create()))->article(depth: 3))
-        ->toThrow(InvalidArgumentException::class, 'between 1 and 3');
+it('builds a deep article down to h6, now that the editor carries the levels', function () {
+    // depth 5 nests to heading level 6. It threw at depth 3 while the editor stopped at h3.
+    $html = (new RichContentFaker(Factory::create()))->article(depth: 5)->toHtml();
+
+    expect(richElements($html, 'h2'))->not->toBeEmpty();
 });
 
 // ---------------------------------------------------------------------------
@@ -277,9 +275,10 @@ dataset('rich hostile catalogue', [
         iterator_to_array($rendered->querySelectorAll('*')),
         fn (Element $node): bool => $node->getAttribute('style') !== null,
     )],
-    'a class outside the four alignment tokens' => ['class="not-an-alignment-class"', fn (HTMLDocument $rendered) => array_filter(
+    'a class outside the allowed tokens' => ['class="not-an-alignment-class"', fn (HTMLDocument $rendered) => array_filter(
         iterator_to_array($rendered->querySelectorAll('*')),
-        fn (Element $node): bool => $node->getAttribute('class') !== null && ! str_starts_with($node->getAttribute('class'), 'oriel-align-'),
+        fn (Element $node): bool => $node->getAttribute('class') !== null
+            && array_diff(preg_split('/\s+/', $node->getAttribute('class')) ?: [], AlignmentClassSanitizer::ALLOWED, array_keys(AlignmentClassSanitizer::SCOPED)) !== [],
     )],
     'srcset' => ['srcset=', fn (HTMLDocument $rendered) => array_filter(
         iterator_to_array($rendered->querySelectorAll('img')),
@@ -295,6 +294,24 @@ dataset('rich hostile catalogue', [
     )],
     'an <iframe>' => ['<iframe', fn (HTMLDocument $rendered) => iterator_to_array($rendered->querySelectorAll('iframe'))],
     'an <svg onload>' => ['<svg onload', fn (HTMLDocument $rendered) => iterator_to_array($rendered->querySelectorAll('svg'))],
+    'a colour span with an injected declaration' => ['data-color="red;position:fixed"', fn (HTMLDocument $rendered) => array_filter(
+        iterator_to_array($rendered->querySelectorAll('span')),
+        fn (Element $span): bool => $span->hasAttribute('style') || $span->hasAttribute('data-color'),
+    )],
+    'a custom property carrying a url' => ['url(https://evil.example/x)', fn (HTMLDocument $rendered) => array_filter(
+        iterator_to_array($rendered->querySelectorAll('*')),
+        fn (Element $node): bool => str_contains((string) $node->getAttribute('style'), 'url('),
+    )],
+    'a page-sized image' => ['width="100000"', fn (HTMLDocument $rendered) => array_filter(
+        iterator_to_array($rendered->querySelectorAll('img')),
+        fn (Element $img): bool => $img->hasAttribute('width') || $img->hasAttribute('height'),
+    )],
+    'a grid outside its twelve tracks' => ['data-cols="99"', fn (HTMLDocument $rendered) => array_filter(
+        iterator_to_array($rendered->querySelectorAll('div')),
+        fn (Element $div): bool => $div->hasAttribute('data-cols') || $div->hasAttribute('data-col-span') || $div->hasAttribute('data-from-breakpoint'),
+    )],
+    'a scoped class on the wrong element' => ['class="oriel-grid oriel-lead"', fn (HTMLDocument $rendered) => iterator_to_array($rendered->querySelectorAll('p.oriel-grid, p.oriel-lead'))],
+    'a stray data-type' => ['data-type="other"', fn (HTMLDocument $rendered) => iterator_to_array($rendered->querySelectorAll('[data-type]'))],
 ]);
 
 it('generates none of the hostile catalogue by default', function () {
@@ -321,4 +338,81 @@ it('leaves hostile mode off by default, and toggles off again when passed false'
 
     $faker->hostile()->hostile(false);
     expect($faker->paragraphs(1)->toHtml())->not->toContain('<script');
+});
+
+// ---------------------------------------------------------------------------
+// The tail members (ADR-0128)
+// ---------------------------------------------------------------------------
+
+it('generates a lead, details and a grid that the display door keeps whole', function () {
+    $faker = (new RichContentFaker(Factory::create()))->lead(2)->details(2)->grid([1, 2], 'md');
+    $rendered = $faker->toRenderedHtml();
+
+    expect(richElements($rendered, 'div.oriel-lead > p'))->toHaveCount(2)
+        ->and(richElements($rendered, 'details > summary'))->toHaveCount(1)
+        ->and(richElements($rendered, 'details > div[data-type="detailsContent"] > p'))->toHaveCount(2)
+        ->and(richElements($rendered, 'div.oriel-grid[data-cols="3"][data-from-breakpoint="md"] > div.oriel-grid-col'))->toHaveCount(2)
+        ->and(richElements($rendered, 'div.oriel-grid-col[data-col-span="2"]'))->toHaveCount(1);
+});
+
+it('refuses a lead, a grid or a details block it could not write whole', function (Closure $call) {
+    expect($call)->toThrow(InvalidArgumentException::class);
+})->with([
+    'a lead of none' => [fn () => (new RichContentFaker(Factory::create()))->lead(0)],
+    'details of none' => [fn () => (new RichContentFaker(Factory::create()))->details(0)],
+    'a grid of none' => [fn () => (new RichContentFaker(Factory::create()))->grid([])],
+    'a column span of none' => [fn () => (new RichContentFaker(Factory::create()))->grid([1, 0])],
+    'a grid past twelve tracks' => [fn () => (new RichContentFaker(Factory::create()))->grid([6, 7])],
+    'an unknown breakpoint' => [fn () => (new RichContentFaker(Factory::create()))->grid([1, 1], 'evil')],
+]);
+
+it('writes a colour span over words of the last paragraph that survives the belts with both shades', function () {
+    $faker = (new RichContentFaker(Factory::create()))->paragraphs(1)->textColor('blue');
+    $span = richElements($faker->toRenderedHtml(), 'p > span.oriel-color')[0] ?? null;
+
+    expect($span)->not->toBeNull()
+        ->and($span->getAttribute('data-color'))->toBe('blue')
+        ->and($span->getAttribute('style'))->toBe('--color: oklch(0.546 0.245 262.881); --dark-color: oklch(0.707 0.165 254.624)');
+});
+
+it('draws a colour from the field\'s own palette, and accepts a colour of its own', function () {
+    $field = RichEditor::make('body')->textColors(['brand' => TextColor::make('Brand', '#123456', '#abcdef')]);
+
+    $drawn = (new RichContentFaker(Factory::create(), $field))->paragraphs(1)->textColor()->toHtml();
+
+    expect($drawn)->toContain('data-color="brand"')->toContain('--color: #123456; --dark-color: #abcdef');
+
+    $own = (new RichContentFaker(Factory::create()))->paragraphs(1)->textColor('#0ea5e9')->toHtml();
+
+    expect($own)->toContain('data-color="#0ea5e9"')->toContain('--color: #0ea5e9; --dark-color: #0ea5e9');
+
+    expect(fn () => (new RichContentFaker(Factory::create()))->paragraphs(1)->textColor('red;position:fixed'))
+        ->toThrow(InvalidArgumentException::class);
+});
+
+it('generates the small and highlight marks, and a resized image', function () {
+    $html = (new RichContentFaker(Factory::create()))
+        ->paragraphs(1, small: true, highlight: true)
+        ->image(url: 'https://example.com/a.png', alt: 'A', displayWidth: 320, displayHeight: 180)
+        ->toRenderedHtml();
+
+    expect(richElements($html, 'small'))->toHaveCount(1)
+        ->and(richElements($html, 'mark'))->toHaveCount(1)
+        ->and(richElements($html, 'img[width="320"][height="180"]'))->toHaveCount(1);
+
+    expect(fn () => (new RichContentFaker(Factory::create()))->image(displayWidth: 0))->toThrow(InvalidArgumentException::class);
+});
+
+it('reads its own content as plain text through the display door', function () {
+    $text = (new RichContentFaker(Factory::create()))->heading(2)->paragraphs(2)->bulletList(2)->toText();
+
+    expect($text)->not->toContain('<')
+        ->and(substr_count($text, "\n\n"))->toBeGreaterThanOrEqual(3);
+});
+
+it('keeps hostile content out of its plain text', function () {
+    $text = (new RichContentFaker(Factory::create()))->hostile()->paragraphs(1)->toText();
+
+    expect($text)->not->toContain('alert(1)')
+        ->and($text)->not->toContain('position:fixed');
 });

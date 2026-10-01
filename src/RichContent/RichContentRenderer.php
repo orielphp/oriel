@@ -62,10 +62,12 @@ final readonly class RichContentRenderer
     /**
      * @param  array<array-key, mixed>|Closure  $mergeTags  see mergeTags()
      * @param  ?Closure  $fileAttachmentUrl  see getFileAttachmentUrlUsing()
+     * @param  array<array-key, mixed>|Closure|null  $textColors  see textColors()
      */
     public function __construct(
         private array|Closure $mergeTags = [],
         private ?Closure $fileAttachmentUrl = null,
+        private array|Closure|null $textColors = null,
     ) {
         $this->sanitizer = new HtmlSanitizer($this->allowList());
     }
@@ -81,6 +83,20 @@ final readonly class RichContentRenderer
     public function mergeTags(array|Closure $tags): static
     {
         return clone ($this, ['mergeTags' => $tags]);
+    }
+
+    /**
+     * v5's name and forms: a palette keyed by the name the editor stores, whose values are
+     * `TextColor` objects, or a colour keyed to its label. A colour span's stored name resolves
+     * against it, and with no palette against v5's defaults, so a palette change restyles old
+     * content. A name the palette lacks is read as a colour of its own, as v5 does, and one that
+     * is neither paints nothing. A Closure is evaluated only when the content carries a colour.
+     *
+     * @param  array<array-key, mixed>|Closure|null  $colors
+     */
+    public function textColors(array|Closure|null $colors): static
+    {
+        return clone ($this, ['textColors' => $colors]);
     }
 
     /**
@@ -107,9 +123,18 @@ final readonly class RichContentRenderer
         // Cut at a character boundary twice: before resolving, so the parse is bounded as the
         // sanitizer's is, and after, so the sanitizer's byte cut never splits a character, which
         // blanks the whole document.
-        $resolved = $this->resolve(mb_strcut($html, 0, self::MAX_INPUT_LENGTH, 'UTF-8'), resolvesMergeTags: true);
+        $resolved = $this->resolve(mb_strcut($html, 0, self::MAX_INPUT_LENGTH, 'UTF-8'), display: true);
 
         return $this->sanitizer->sanitize(mb_strcut($resolved, 0, self::MAX_INPUT_LENGTH, 'UTF-8'));
+    }
+
+    /**
+     * The content as plain text, v5's `toText()`: merge tags resolved and flattened to text, and
+     * read from what the belts left, so no hostile markup reaches a mail's text part either.
+     */
+    public function toText(string $html): string
+    {
+        return PlainTextExtractor::extract($this->render($html));
     }
 
     /**
@@ -118,7 +143,7 @@ final readonly class RichContentRenderer
      */
     public function resolveFileAttachmentUrls(string $html): string
     {
-        return strlen($html) > self::EDIT_SURFACE_LIMIT ? $html : $this->resolve($html, resolvesMergeTags: false);
+        return strlen($html) > self::EDIT_SURFACE_LIMIT ? $html : $this->resolve($html, display: false);
     }
 
     /** The URL a verified attachment id resolves to without a callback. */
@@ -132,14 +157,17 @@ final readonly class RichContentRenderer
             : $storage->url($path);
     }
 
-    private function resolve(string $html, bool $resolvesMergeTags): string
+    private function resolve(string $html, bool $display): string
     {
         // Attribute names, which no character reference can spell, so the check cannot miss what
         // the parser below would find.
-        $mergeTags = $resolvesMergeTags && $this->mergeTags !== [] && stripos($html, 'data-type') !== false;
+        $mergeTags = $display && $this->mergeTags !== [] && stripos($html, 'data-type') !== false;
         $attachments = stripos($html, 'data-id') !== false;
+        // `style` too: a reader's own style on a colour span is removed by the pass, never merely
+        // filtered, and that needs the pass to run when a span carries one without a name.
+        $colors = $display && (stripos($html, 'data-color') !== false || stripos($html, 'style') !== false);
 
-        if (! $mergeTags && ! $attachments) {
+        if (! $mergeTags && ! $attachments && ! $colors) {
             return $html;
         }
 
@@ -158,6 +186,10 @@ final readonly class RichContentRenderer
 
         if ($attachments) {
             $this->resolveAttachments($body);
+        }
+
+        if ($colors) {
+            $this->resolveTextColors($body);
         }
 
         return $body->innerHTML;
@@ -229,6 +261,48 @@ final readonly class RichContentRenderer
                 iterator_to_array($value->childNodes),
             )));
         }
+    }
+
+    /**
+     * Writes each colour span's style from its stored name, whatever style it arrived with: the
+     * reader's is removed first, so the belt that follows only ever sees what was generated here.
+     * The same selector the editor parses with. Only the display door runs this; the edit surface
+     * paints from its own palette.
+     */
+    private function resolveTextColors(Element $body): void
+    {
+        $spans = $body->querySelectorAll('span.oriel-color');
+
+        if ($spans->length === 0) {
+            return;
+        }
+
+        $palette = $this->textColors === null
+            ? TextColor::getDefaults()
+            : TextColor::normalize($this->textColorPalette(), 'RichContentRenderer');
+
+        foreach ($spans as $span) {
+            $span->removeAttribute('style');
+
+            $name = $span->getAttribute('data-color');
+            $light = $name === null ? null : ($palette[$name] ?? null)?->getColor() ?? CssColor::sanitize($name);
+
+            if ($name === null || $light === null) {
+                continue;
+            }
+
+            $dark = ($palette[$name] ?? null)?->getDarkColor() ?? $light;
+
+            $span->setAttribute('style', sprintf('--color: %s; --dark-color: %s', $light, $dark));
+        }
+    }
+
+    /** @return array<array-key, mixed> */
+    private function textColorPalette(): array
+    {
+        $colors = $this->textColors instanceof Closure ? ($this->textColors)() : $this->textColors;
+
+        return is_array($colors) ? $colors : TextColor::getDefaults();
     }
 
     /**
@@ -325,6 +399,16 @@ final readonly class RichContentRenderer
             // never runs.
             ->allowAttribute('class', allowedElements: '*')
             ->withAttributeSanitizer(new AlignmentClassSanitizer)
+            // The tail tools' attributes, each on the one element the editor writes it to and
+            // filtered to its shape (ContentAttributeSanitizer). `width`, `height` and `alt`
+            // are already Symfony's; the sanitizer narrows the image's.
+            ->allowAttribute('style', allowedElements: ['span'])
+            ->allowAttribute('data-color', allowedElements: ['span'])
+            ->allowAttribute('data-cols', allowedElements: ['div'])
+            ->allowAttribute('data-col-span', allowedElements: ['div'])
+            ->allowAttribute('data-from-breakpoint', allowedElements: ['div'])
+            ->allowAttribute('data-type', allowedElements: ['div'])
+            ->withAttributeSanitizer(new ContentAttributeSanitizer)
             // Rendered content is displayed inside the host page, so a link that
             // opens a new tab gets the opener severed for it.
             ->forceAttribute('a', 'rel', 'noopener noreferrer');
