@@ -550,7 +550,7 @@ final class RichContentFaker extends ContentFaker
      * allowed tokens, `srcset`, `data:` and `javascript:` media, an `<iframe>`, and an
      * `<svg onload>`, and each tail attribute at a value the belt refuses: a colour span with an
      * injected declaration, a custom property carrying a `url()`, a page-sized image, a grid
-     * outside its twelve tracks, a scoped token on the wrong element, and a stray `data-type`.
+     * outside its twelve tracks, a scoped token on the wrong element, a stray `data-type`, and the elements that change how the rest of a document parses or moves.
      */
     private function hostileCatalogue(): string
     {
@@ -569,6 +569,7 @@ final class RichContentFaker extends ContentFaker
             .'<p><img src="https://example.com/a.png" alt="hostile" width="100000" height="100000"></p>'
             .'<div class="oriel-grid" data-cols="99" data-from-breakpoint="evil"><div class="oriel-grid-col" data-col-span="0"><p>hostile grid</p></div></div>'
             .'<p class="oriel-grid oriel-lead">hostile scoped class</p>'
-            .'<div data-type="other"><p>hostile data-type</p></div>';
+            .'<div data-type="other"><p>hostile data-type</p></div>'
+            .'<xmp>hostile raw</xmp><listing>hostile raw</listing><template><p>hostile template</p></template><marquee>hostile motion</marquee>';
     }
 }

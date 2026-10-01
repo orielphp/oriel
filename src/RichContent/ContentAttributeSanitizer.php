@@ -13,7 +13,8 @@ use Symfony\Component\HtmlSanitizer\Visitor\AttributeSanitizer\AttributeSanitize
  * to the shape the editor emits. An attribute reaches the page only through this class or
  * through Symfony's own list.
  *
- * - `style` on a `span`: exactly `--color: <colour>; --dark-color: <colour>`, which is v5's colour
+ * - `style` on a `span`: exactly `--color: <colour>; --dark-color: <colour>`, with at most the one
+ *   trailing semicolon Tiptap writes, which is v5's colour
  *   span minus every other declaration. A custom property paints nothing until the stylesheet's
  *   `.oriel-color` rule reads it, so what this admits is a colour and no layout, no `url()`, no
  *   `position`. Anywhere else `style` stays refused.
@@ -84,7 +85,9 @@ final readonly class ContentAttributeSanitizer implements AttributeSanitizerInte
     /** The exact pair of custom properties, in order, or nothing. */
     private static function colorStyle(string $value): ?string
     {
-        if (preg_match('/^--color: ([^;]+); --dark-color: ([^;]+)$/D', $value, $parts) !== 1) {
+        // One optional trailing semicolon: Tiptap's own merge writes it after the second property,
+        // so the editor's stored style is this shape and nothing wider.
+        if (preg_match('/^--color: ([^;]+); --dark-color: ([^;]+);?$/D', $value, $parts) !== 1) {
             return null;
         }
 

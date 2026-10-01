@@ -312,6 +312,7 @@ dataset('rich hostile catalogue', [
     )],
     'a scoped class on the wrong element' => ['class="oriel-grid oriel-lead"', fn (HTMLDocument $rendered) => iterator_to_array($rendered->querySelectorAll('p.oriel-grid, p.oriel-lead'))],
     'a stray data-type' => ['data-type="other"', fn (HTMLDocument $rendered) => iterator_to_array($rendered->querySelectorAll('[data-type]'))],
+    'a parser mode or moving element' => ['<xmp>hostile raw</xmp>', fn (HTMLDocument $rendered) => iterator_to_array($rendered->querySelectorAll('xmp, listing, template, marquee, plaintext'))],
 ]);
 
 it('generates none of the hostile catalogue by default', function () {

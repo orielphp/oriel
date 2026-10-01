@@ -311,7 +311,7 @@ it('lets the belt alone hold a colour span that resolution did not touch, which 
     // A span with no class is not resolved, so only the sanitizer can stand between the reader and
     // this style. The exact shape passes; the same shape with one extra byte does not.
     $keeps = tailFind(tailRender('<p><span style="--color: #fff; --dark-color: #000">x</span></p>'), 'span')[0];
-    $drops = tailFind(tailRender('<p><span style="--color: #fff; --dark-color: #000;">x</span></p>'), 'span')[0];
+    $drops = tailFind(tailRender('<p><span style="--color: #fff; --dark-color: #000;;">x</span></p>'), 'span')[0];
 
     expect($keeps->getAttribute('style'))->toBe('--color: #fff; --dark-color: #000')
         ->and($drops->hasAttribute('style'))->toBeFalse();
@@ -592,6 +592,84 @@ it('refuses each member the tail leaves out, by name and with its ground', funct
 it('refuses the custom blocks tool and the mention vocabulary the same way a toolbar names them', function () {
     expect(fn () => RichEditor::make('body')->toolbarButtons([['customBlocks']]))
         ->toThrow(InvalidArgumentException::class, 'customBlocks');
+});
+
+// ---------------------------------------------------------------------------
+// Found by the adversarial review (ADR-0128): each pinned red first
+// ---------------------------------------------------------------------------
+
+it('reads a nested table once, and in time proportional to its depth', function () {
+    $nested = fn (int $depth): string => str_repeat('<table><tr><td>x', $depth).str_repeat('</td></tr></table>', $depth);
+
+    // The review's n=2 repro read "x x\nx": the inner row was collected by the outer table's
+    // descendant query and again by the recursion, doubling per level.
+    expect((new RichContentRenderer)->toText($nested(2)))->toBe('x x');
+
+    $start = hrtime(true);
+    $text = (new RichContentRenderer)->toText($nested(30));
+
+    expect(strlen($text))->toBeLessThan(200)
+        ->and((hrtime(true) - $start) / 1e9)->toBeLessThan(1.0);
+});
+
+it('keeps the tail of a document the colour pass grows, rather than cutting it off', function () {
+    $span = static fn (int $n): string => '<p>Word '.$n.' <span class="oriel-color" data-color="red">hot '.$n.'</span></p>';
+    $stored = implode('', array_map($span, range(1, 168))).'<p>THE-END</p>';
+
+    expect(strlen($stored))->toBeLessThan(20_000);
+
+    $html = tailRender($stored);
+
+    // Colours are given up before content is: the end of the document survives the growth.
+    expect($html)->toContain('THE-END')
+        ->and(strlen($html))->toBeLessThanOrEqual(20_000)
+        // POSITIVE CONTROL: with room to spare, a span is coloured.
+        ->and(tailRender($span(1)))->toContain('--color: oklch(');
+});
+
+it('reads a data-color exactly as the editor does, so a padded name paints nothing', function (string $name) {
+    $html = tailRender('<p><span class="oriel-color" data-color="'.$name.'">x</span></p>');
+    $span = tailFind($html, 'span')[0];
+
+    expect($span->hasAttribute('style'))->toBeFalse()
+        ->and($span->hasAttribute('data-color'))->toBeFalse();
+})->with([
+    'a leading space' => [' red'],
+    'a trailing tab' => ['red&#9;'],
+    'a padded functional colour' => ['rgb(1 2 3) '],
+]);
+
+it('keeps the one trailing semicolon Tiptap writes after a colour span\'s style, and no other', function (string $style, bool $kept) {
+    $span = tailFind(tailRender('<p><span style="'.$style.'">x</span></p>'), 'span')[0];
+
+    expect($span->hasAttribute('style'))->toBe($kept);
+})->with([
+    'the exact pair' => ['--color: #fff; --dark-color: #000', true],
+    'the pair with Tiptap\'s semicolon' => ['--color: #fff; --dark-color: #000;', true],
+    'two semicolons' => ['--color: #fff; --dark-color: #000;;', false],
+    'a semicolon and a declaration' => ['--color: #fff; --dark-color: #000; position: fixed', false],
+    'a trailing space after the semicolon' => ['--color: #fff; --dark-color: #000; ', false],
+]);
+
+it('drops the elements that change how the rest of a document parses or moves', function (string $element, bool $closes) {
+    $html = tailRender('<p>before</p>'.$element.'<p>after</p>');
+
+    // `plaintext` never closes, so the parser puts everything after it inside it and the drop takes
+    // that too; the output is what matters, and it no longer carries an element a downstream reader
+    // (a mail, a page rendered on the server) would let swallow its own footer.
+    expect($html)->not->toContain(strtolower(strtok(ltrim($element, '<'), '> ')))
+        ->and($html)->toContain('before')
+        ->and(str_contains($html, 'after'))->toBe($closes);
+})->with([
+    'plaintext' => ['<plaintext>swallowed', false],
+    'xmp' => ['<xmp>raw</xmp>', true],
+    'listing' => ['<listing>raw</listing>', true],
+    'template' => ['<template><p>t</p></template>', true],
+    'marquee' => ['<marquee>moving</marquee>', true],
+]);
+
+it('renders a toolbar element beside the dropped ones, which is the control', function () {
+    expect(tailRender('<pre><code>kept</code></pre><blockquote><p>q</p></blockquote>'))->toContain('<pre>')->toContain('<blockquote>');
 });
 
 // ---------------------------------------------------------------------------
