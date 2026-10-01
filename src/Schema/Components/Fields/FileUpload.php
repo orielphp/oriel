@@ -692,7 +692,10 @@ final class FileUpload extends Field
         }
 
         if ($cropRatio !== null) {
-            return (int) explode(':', $cropRatio)[$axis === 'Width' ? 0 : 1];
+            [$ratioWidth, $ratioHeight] = array_map(floatval(...), explode(':', $cropRatio));
+            $scale = floor($ratioWidth) === $ratioWidth && floor($ratioHeight) === $ratioHeight ? 1 : 100;
+
+            return max(1, (int) round(($axis === 'Width' ? $ratioWidth : $ratioHeight) * $scale));
         }
 
         $explicit = $props['imageEditorViewport'.$axis] ?? null;

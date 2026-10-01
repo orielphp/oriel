@@ -176,6 +176,12 @@ describe('image editor', function (): void {
         }
     });
 
+    it('keeps a decimal ratio in the viewport instead of truncating it to a square', function (): void {
+        $props = wholeProps(wholeUpload()->imageEditor()->imageAspectRatio('1.5:1')->automaticallyCropImagesToAspectRatio());
+
+        expect($props['imageEditorViewportWidth'] / $props['imageEditorViewportHeight'])->toBe(1.5);
+    });
+
     it('derives the viewport from the resize target, then the crop ratio, then the explicit value', function (): void {
         $resize = wholeProps(wholeUpload()->imageEditor()->automaticallyResizeImagesToWidth(1280)->automaticallyResizeImagesToHeight(720)
             ->imageEditorViewportWidth(10)->imageEditorViewportHeight(10));
