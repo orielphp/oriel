@@ -13,6 +13,7 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
 use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -142,4 +143,17 @@ it('refuses a record condition on a wizard control, and takes a plain one', func
     expect(fn () => Wizard::make()->nextAction(fn (Action $action): Action => $action->hiddenForRecord(fn (): bool => false)))->toThrow(LogicException::class, "wizard's nextAction control")
         ->and(fn () => Wizard::make()->previousAction(fn (Action $action): Action => $action->visibleForRecord(fn (): bool => true)))->toThrow(LogicException::class, "wizard's previousAction control")
         ->and(Wizard::make()->nextAction(fn (Action $action): Action => $action->label('Continue')))->toBeInstanceOf(Component::class);
+});
+
+it('refuses a record condition on a table header or toolbar action, and takes it on a row action', function (): void {
+    $make = static fn (): Action => Action::make('Archive')->key('archive')->action('/rcot/archive');
+    $table = static fn (): Table => Table::make('t')->records([['name' => 'Row']])->columns([TextColumn::make('name')]);
+
+    expect(fn () => $table()->headerActions([$make()->visibleForRecord(fn (): bool => true)]))->toThrow(LogicException::class, 'in the table header')
+        ->and(fn () => $table()->headerActions([ActionGroup::make([$make()->hiddenForRecord(fn (): bool => false)])]))->toThrow(LogicException::class, 'in the table header')
+        ->and(fn () => $table()->toolbarActions([$make()->hiddenForRecord(fn (): bool => false)]))->toThrow(LogicException::class, 'in the table toolbar')
+        ->and(fn () => $table()->toolbarActions([BulkAction::make('Purge')->key('purge')->action('/rcot/purge')->visibleForRecord(fn (): bool => true)]))->toThrow(LogicException::class, 'in the table toolbar')
+        ->and($table()->headerActions([$make()->hidden(fn (): bool => false)]))->toBeInstanceOf(Table::class)
+        ->and($table()->toolbarActions([$make()->visible(fn (): bool => true)]))->toBeInstanceOf(Table::class)
+        ->and($table()->recordActions([$make()->visibleForRecord(fn (): bool => true)->hiddenForRecord(fn (): bool => false)]))->toBeInstanceOf(Table::class);
 });
