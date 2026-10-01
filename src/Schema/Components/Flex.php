@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
 use Oriel\Oriel\Schema\Concerns\EntanglesStateWithSingularRelationship;
+use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
 use Oriel\Oriel\Schema\Support\FlexVocabulary;
@@ -22,6 +23,7 @@ final class Flex extends Component implements CanEntangleWithSingularRelationshi
 {
     use CanDeferLoading;
     use EntanglesStateWithSingularRelationship;
+    use HasInlineLabel;
 
     /**
      * An empty row fails fast; the default exists only for the base make() signature.

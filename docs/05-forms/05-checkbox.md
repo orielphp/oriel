@@ -51,6 +51,8 @@ Checkbox::make('terms')
     ->inline(false)
 ```
 
+Under an `inlineLabel()` container the label moves to its own column and the box sits beside it in the wide one, so `inline()` has no effect on that field. See [Field chrome](27-field-chrome.md#putting-labels-beside-their-fields).
+
 There is no `accepted()`. Filament's is a validation rule rather than a presentation option, so it belongs in your FormRequest as `'terms' => 'accepted'`. See [Validation](07-validation.md).
 
 Design rationale: [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md).

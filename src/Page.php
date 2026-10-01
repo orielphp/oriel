@@ -954,7 +954,7 @@ abstract class Page
                 }
             }
 
-            return $form->toNode();
+            return $form->toNodeWithin($ancestors);
         }
 
         return null;

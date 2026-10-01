@@ -1,0 +1,41 @@
+{
+    "type": "section",
+    "props": {
+        "heading": "Account"
+    },
+    "children": [
+        {
+            "type": "text-input",
+            "props": {
+                "name": "name",
+                "label": "Name",
+                "required": true,
+                "inlineLabel": true
+            }
+        },
+        {
+            "type": "text-input",
+            "props": {
+                "name": "vat",
+                "label": "VAT",
+                "hint": "EU only",
+                "inlineLabel": true
+            }
+        },
+        {
+            "type": "toggle",
+            "props": {
+                "name": "newsletter",
+                "label": "Newsletter",
+                "inlineLabel": true
+            }
+        },
+        {
+            "type": "text-input",
+            "props": {
+                "name": "stacked",
+                "label": "Stacked"
+            }
+        }
+    ]
+}

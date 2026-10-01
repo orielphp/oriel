@@ -826,7 +826,51 @@ abstract class Component
      */
     public function toNode(): array
     {
-        return $this->toNodeGuarded([]);
+        return $this->toNodeGuarded([], null);
+    }
+
+    /**
+     * A subtree serialized as its own root, seeded with what its ancestors cascade, so an answer
+     * that replaces a node carries the same props the full page gave it.
+     *
+     * @param  list<Component>  $ancestors  Outermost first.
+     * @return array<string, mixed>
+     */
+    public function toNodeWithin(array $ancestors): array
+    {
+        $inlineLabel = null;
+
+        foreach ($ancestors as $ancestor) {
+            $inlineLabel = $ancestor->resolveInlineLabel($inlineLabel);
+        }
+
+        return $this->toNodeGuarded([], $inlineLabel);
+    }
+
+    /** The author's setting on a component that offers inlineLabel(); the base declares none. */
+    protected function declaredInlineLabel(): bool|Closure|null
+    {
+        return null;
+    }
+
+    /** Whether this component draws a label that can sit beside its content. */
+    protected function drawsInlineLabel(): bool
+    {
+        return false;
+    }
+
+    /** Its own setting if it resolves to one, else what the container above cascades. */
+    private function resolveInlineLabel(?bool $inherited): ?bool
+    {
+        $declared = $this->declaredInlineLabel();
+
+        if ($declared === null) {
+            return $inherited;
+        }
+
+        $own = $this->evaluate($declared, $this->evaluationBag());
+
+        return $own === null ? $inherited : (bool) $own;
     }
 
     /**
@@ -1033,9 +1077,10 @@ abstract class Component
      * stack.
      *
      * @param  array<int, true>  $ancestors  Object ids currently being serialized.
+     * @param  bool|null  $inlineLabel  What the container above cascades.
      * @return array<string, mixed>
      */
-    private function toNodeGuarded(array $ancestors): array
+    private function toNodeGuarded(array $ancestors, ?bool $inlineLabel): array
     {
         $id = spl_object_id($this);
 
@@ -1044,6 +1089,7 @@ abstract class Component
         }
 
         $ancestors[$id] = true;
+        $inlineLabel = $this->resolveInlineLabel($inlineLabel);
 
         $node = ['type' => $this->type()];
 
@@ -1052,6 +1098,11 @@ abstract class Component
         }
 
         $props = $this->resolveProps();
+
+        if ($inlineLabel === true && $this->drawsInlineLabel()) {
+            $props['inlineLabel'] = true;
+        }
+
         $withheld = $this->withheldTrigger();
 
         if ($withheld !== null) {
@@ -1068,7 +1119,7 @@ abstract class Component
         }
 
         $slots = array_filter(
-            array_map(fn (array $components): array => self::toNodes($components, $ancestors), $this->slots),
+            array_map(fn (array $components): array => self::toNodes($components, $ancestors, $inlineLabel), $this->slots),
             static fn (array $nodes): bool => $nodes !== [],
         );
 
@@ -1083,7 +1134,7 @@ abstract class Component
             return $node;
         }
 
-        $children = self::toNodes($this->children, $ancestors);
+        $children = self::toNodes($this->children, $ancestors, $inlineLabel);
 
         if ($children !== []) {
             $node['children'] = $children;
@@ -1108,10 +1159,10 @@ abstract class Component
      * @param  array<int, true>  $ancestors
      * @return list<array<string, mixed>>
      */
-    private static function toNodes(array $components, array $ancestors): array
+    private static function toNodes(array $components, array $ancestors, ?bool $inlineLabel): array
     {
         $visible = array_filter($components, static fn (Component $component): bool => $component->isVisible());
 
-        return array_values(array_map(static fn (Component $component): array => $component->toNodeGuarded($ancestors), $visible));
+        return array_values(array_map(static fn (Component $component): array => $component->toNodeGuarded($ancestors, $inlineLabel), $visible));
     }
 }

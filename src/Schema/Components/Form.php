@@ -22,6 +22,7 @@ use Oriel\Oriel\Schema\Components\Form\Concerns\CanBeValidated;
 use Oriel\Oriel\Schema\Components\Form\Concerns\CanSaveWithoutNavigating;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
 use Oriel\Oriel\Schema\Concerns\FindsSelectFields;
+use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
@@ -35,6 +36,7 @@ final class Form extends Component
     use CanBeValidated;
     use CanSaveWithoutNavigating;
     use FindsSelectFields;
+    use HasInlineLabel;
 
     /**
      * The request attribute a resource page's save handler sets before its FormRequest resolves,

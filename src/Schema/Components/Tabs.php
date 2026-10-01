@@ -8,6 +8,7 @@ use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
+use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 
 /**
@@ -17,6 +18,7 @@ use Oriel\Oriel\Schema\Concerns\HasLabel;
  */
 final class Tabs extends Component
 {
+    use HasInlineLabel;
     use HasLabel;
 
     public static function make(?string $label = null): static

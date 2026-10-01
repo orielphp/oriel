@@ -8,6 +8,7 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
 use Oriel\Oriel\Schema\Concerns\EntanglesStateWithSingularRelationship;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
+use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
 
@@ -17,6 +18,7 @@ final class Grid extends Component implements CanEntangleWithSingularRelationshi
     use CanDeferLoading;
     use EntanglesStateWithSingularRelationship;
     use HasColumns;
+    use HasInlineLabel;
 
     /**
      * @param  int|array<string, int|null>  $columns

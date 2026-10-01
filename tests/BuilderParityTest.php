@@ -1800,6 +1800,24 @@ function fixtureBuilders(): array
             ->helperText('A few sentences is plenty.')
             ->rows(6)
             ->required(),
+        // The cascade at the wire: the section declares it once and every field under it carries
+        // `inlineLabel: true`, the toggle and the hinted field included, while the field that opted
+        // out carries nothing. The section itself carries nothing either.
+        'nodes/inline-label.json' => fn (): Component => Section::make('Account')
+            ->inlineLabel()
+            ->schema([
+                TextInput::make('name')->label('Name')->required(),
+                TextInput::make('vat')->label('VAT')->hint('EU only'),
+                Toggle::make('newsletter')->label('Newsletter'),
+                TextInput::make('stacked')->label('Stacked')->inlineLabel(false),
+            ]),
+        'nodes/inline-label-entry.json' => fn (): Component => Infolist::make()
+            ->inlineLabel()
+            ->record(['name' => 'Ada', 'role' => 'Admin'])
+            ->schema([
+                TextEntry::make('name')->label('Name'),
+                TextEntry::make('role')->label('Role')->inlineLabel(false),
+            ]),
         'nodes/toggle.json' => fn (): Component => Toggle::make('notifications')
             ->label('Enable notifications')
             ->default(),
