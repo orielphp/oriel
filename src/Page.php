@@ -185,6 +185,16 @@ abstract class Page
 
         $extra = $this->extraProps();
 
+        foreach (['envelope', 'title'] as $framework) {
+            if (array_key_exists($framework, $extra)) {
+                throw new RuntimeException(sprintf(
+                    '%s::extraProps() declares the reserved "%s" prop, which the page owns and extra props are spread after. Rename the extra prop.',
+                    static::class,
+                    $framework,
+                ));
+            }
+        }
+
         if (array_key_exists(self::REGIONS_PROP, $extra)) {
             throw new RuntimeException(sprintf(
                 '%s::extraProps() declares the reserved "%s" prop. Regions are declared through regions(); rename the extra prop.',

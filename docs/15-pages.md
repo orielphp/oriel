@@ -74,7 +74,7 @@ class UsersPage extends Page
 
 ## Merging extra props
 
-If a page needs a prop beside the envelope and the title, return it from `extraProps()`. The array is merged into the Inertia response, so an application specific prop such as a breadcrumb trail reaches the page component without dropping back to a hand wired controller.
+If a page needs a prop beside the envelope and the title, return it from `extraProps()`. The array is merged into the Inertia response, so an application specific prop such as a breadcrumb trail reaches the page component without dropping back to a hand wired controller. The page's own props are refused by name (`envelope`, `title`, `regions`, `actionScope` and `formScope`), since an extra prop of one of those names would replace the framework's.
 
 ```php
 use Oriel\Oriel\Page;
