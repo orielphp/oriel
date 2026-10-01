@@ -185,6 +185,8 @@ The group label on the repeatable itself takes the same flag. Form fields carry 
 
 For a repeatable specifically, `table()` below is usually the better answer: it is what Filament reaches for now, and it keeps every cell labelled at a narrow width where `hiddenLabel()` would leave the rows unreadable.
 
+`inlineLabel()` puts the label in a left column and the value beside it, on the infolist or any container inside it, with an entry's own setting winning. See [Field chrome](05-forms/27-field-chrome.md#putting-labels-beside-their-fields) for the cascade and what it composes with.
+
 ### A repeatable that reads as a table
 
 `table()` renders the items as rows under column headings instead of as stacked label and value pairs. Pass one `TableColumn` per child entry; they pair by position, so the first entry of every item lands under the first heading.

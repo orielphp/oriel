@@ -14,6 +14,7 @@ use Oriel\Oriel\Schema\Concerns\Display\HasDisplayPresentation;
 use Oriel\Oriel\Schema\Concerns\Display\ResolvesDisplayState;
 use Oriel\Oriel\Schema\Concerns\Display\SerializesDisplayValue;
 use Oriel\Oriel\Schema\Concerns\HasExtraContent;
+use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use RuntimeException;
 
 /**
@@ -42,6 +43,7 @@ abstract class Entry extends Component
     use HasDisplayLabel;
     use HasDisplayPresentation;
     use HasExtraContent;
+    use HasInlineLabel;
     use ResolvesDisplayState;
     use SerializesDisplayValue;
 
@@ -123,6 +125,11 @@ abstract class Entry extends Component
         $this->hiddenLabel = $condition;
 
         return $this;
+    }
+
+    protected function drawsInlineLabel(): bool
+    {
+        return true;
     }
 
     /** An entry names its attribute `name`, matching v5's HasName. */

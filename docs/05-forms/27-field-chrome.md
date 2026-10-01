@@ -115,6 +115,54 @@ TextInput::make('slug')
     ->helperText('Lowercase letters, numbers and hyphens only.');
 ```
 
+## Putting labels beside their fields
+
+`inlineLabel()` draws a field's label in a column to the left of its control instead of above it, the layout of a settings page. Call it on a container and it reaches every field and infolist entry beneath it, however deeply they are nested.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Fields\Toggle;
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('Account')
+    ->inlineLabel()
+    ->schema([
+        TextInput::make('name')->label('Name')->required(),
+        TextInput::make('vat')->label('VAT')->hint('EU only'),
+        Toggle::make('newsletter')->label('Newsletter'),
+    ]);
+```
+
+A field's own setting wins over its container's, and the nearest container wins over a farther one. `inlineLabel(false)` on a field keeps that one stacked inside an inline section, `inlineLabel()` on a field makes it inline inside a stacked one, and `inlineLabel(null)` declares nothing, so the container decides. Every container takes it (a form, a section, a fieldset, a grid, a flex row, a tab, a wizard step, an infolist), and so does a repeater, whose item fields inherit it.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('Account')
+    ->inlineLabel()
+    ->schema([
+        TextInput::make('name')->label('Name'),
+        TextInput::make('notes')->label('Notes')->inlineLabel(false),
+    ]);
+```
+
+Like every other chrome setting it accepts a closure, resolved once when the schema is built. A closure that returns `null` falls through to the container.
+
+The label column is a third of the row and the control takes the rest. Below the `sm` breakpoint (640px) the two stack, so a phone reads the same page as a field without the setting. The label stays a real `<label>` pointing at the control, so a screen reader announces the same name in both layouts.
+
+It composes with the rest of the field's furniture as follows.
+
+- The required marker, the hint and the four label positions (`aboveLabel()`, `beforeLabel()`, `afterLabel()`, `belowLabel()`) stay with the label in its column. A hint wraps beneath the label when the column is narrow.
+- The helper text, the error message, the four content positions and the two error message positions stay with the control, in the wide column, so an error lands under the control it describes.
+- `hiddenLabel()` keeps the label as the accessible name and hides it, and the label column stays in place, so a field without a visible label lines up with its siblings.
+- The label lines up with the control's first row. Filament centres a toggle's and a checkbox's label against the whole content column, so the label drifts away from the control when an error appears beneath it. Oriel keeps it level with the control instead, and offers no alignment option, because Filament's is not an author setting either.
+- A toggle or a checkbox with an inline label draws its control in the wide column, level with the label, rather than before the label. Filament does the same: an inline label cancels an inline control, and `inline()` has no effect on that field while the label is beside it.
+
+Infolist entries take the same setting on the same terms, with the label in the left column and the value in the right.
+
+A checkbox list, a rich editor, a repeater, a builder and a rule builder draw their own heading and ignore `inlineLabel()`: the label stays above them. A hidden field draws nothing and is never marked.
+
 ## What a reader is told
 
 The frame associates the helper text and the error message with the control through `aria-describedby`, so a screen reader announces the field, then what it wants, then what is wrong with it. You do not wire anything up for this to happen. It follows from declaring `helperText()` and from validation failing.

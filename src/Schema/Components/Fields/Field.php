@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\HasExtraContent;
+use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\FormState;
@@ -25,6 +26,7 @@ abstract class Field extends Component
     use Concerns\HasErrorMessageContent;
     use Concerns\HasHint;
     use HasExtraContent;
+    use HasInlineLabel;
     use HasLabel;
 
     /**
@@ -51,6 +53,11 @@ abstract class Field extends Component
         $field->configure();
 
         return $field;
+    }
+
+    protected function drawsInlineLabel(): bool
+    {
+        return true;
     }
 
     public function name(string $name): static

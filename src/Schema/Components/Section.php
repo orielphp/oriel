@@ -13,6 +13,7 @@ use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
 use Oriel\Oriel\Schema\Concerns\EntanglesStateWithSingularRelationship;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Concerns\HasContainerIcon;
+use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
 
@@ -29,6 +30,7 @@ final class Section extends Component implements CanEntangleWithSingularRelation
     use EntanglesStateWithSingularRelationship;
     use HasColumns;
     use HasContainerIcon;
+    use HasInlineLabel;
 
     public static function make(?string $heading = null): static
     {

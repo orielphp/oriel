@@ -10,6 +10,7 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
+use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 use Oriel\Oriel\Schema\Contracts\DefersLoading;
 
@@ -26,6 +27,7 @@ final class Step extends Component implements DefersLoading
 {
     use CanDeferLoading;
     use HasColumns;
+    use HasInlineLabel;
     use HasLabel;
 
     /**
