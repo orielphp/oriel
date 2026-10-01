@@ -455,6 +455,18 @@ abstract class Resource
     }
 
     /**
+     * The policy check the five write handlers (store, update, destroy, restore, forceDestroy) run
+     * before they write, with v5's ability names: `create`, `update`, `delete`, `restore`,
+     * `forceDelete`. `$record` is the resolved row, null for `create`. The model's policy answers
+     * when it declares the method; with no policy, or no such method, nothing is asked, as in v5.
+     * Override to answer differently, or to opt a resource out with an empty body.
+     */
+    public static function authorizeMutation(string $ability, ?Model $record = null): void
+    {
+        PolicyCheck::authorize($ability, $record ?? static::getModel());
+    }
+
+    /**
      * The v5-named hooks. v5 puts these on its generated per-resource page classes; Oriel has one
      * class, so they live here as overridable statics around the default store and update
      * handlers.

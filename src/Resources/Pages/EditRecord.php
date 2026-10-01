@@ -64,6 +64,8 @@ class EditRecord extends Page
         $resource = $this->resource($request);
         $record = $this->resolveRouteRecord($resource, $request);
 
+        $resource::authorizeMutation('update', $record);
+
         Form::shareRequestContext($request, Operation::Edit, $record);
 
         if ($request->isAttemptingPrecognition()) {
@@ -97,7 +99,11 @@ class EditRecord extends Page
     {
         $resource = $this->resource($request);
 
-        $this->resolveRouteRecord($resource, $request)->delete();
+        $record = $this->resolveRouteRecord($resource, $request);
+
+        $resource::authorizeMutation('delete', $record);
+
+        $record->delete();
 
         Notification::make()
             ->title($this->chrome('resources.deleted'))
@@ -124,6 +130,8 @@ class EditRecord extends Page
         $resource = $this->resource($request);
         $record = $this->resolveRouteRecord($resource, $request);
 
+        $resource::authorizeMutation('restore', $record);
+
         if (! method_exists($record, 'restore')) {
             throw new RuntimeException(sprintf('%s cannot be restored: it does not use the SoftDeletes trait.', $record::class));
         }
@@ -146,6 +154,8 @@ class EditRecord extends Page
     {
         $resource = $this->resource($request);
         $record = $this->resolveRouteRecord($resource, $request);
+
+        $resource::authorizeMutation('forceDelete', $record);
 
         if (! method_exists($record, 'trashed')) { // the SoftDeletes marker: Model itself has forceDelete()
             throw new RuntimeException(sprintf('%s cannot be force deleted: it does not use the SoftDeletes trait.', $record::class));

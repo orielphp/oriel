@@ -36,6 +36,8 @@ final class RelationManagerController
 
         $parent = $manager::resolveParent($resource, $request);
 
+        $manager::authorizeMutation($parent, 'create');
+
         Form::shareRequestContext($request, Operation::Create, null);
 
         if ($request->isAttemptingPrecognition()) {
@@ -143,6 +145,8 @@ final class RelationManagerController
         $parent = $manager::resolveParent($resource, $request);
         $record = $manager::resolveRecord($parent, $this->childKey($request));
 
+        $manager::authorizeMutation($parent, 'update', $record);
+
         Form::shareRequestContext($request, Operation::Edit, $record);
 
         if ($request->isAttemptingPrecognition()) {
@@ -189,6 +193,8 @@ final class RelationManagerController
         $parent = $manager::resolveParent($resource, $request);
         $relation = $manager::getPivotRelationship($parent, 'the attach route');
 
+        $manager::authorizeMutation($parent, 'attach');
+
         if ($request->isAttemptingPrecognition()) {
             $attachRequest = $manager::getAttachRequest();
 
@@ -234,6 +240,8 @@ final class RelationManagerController
         $parent = $manager::resolveParent($resource, $request);
         $relation = $manager::getPivotRelationship($parent, 'the detach route');
 
+        $manager::authorizeMutation($parent, 'detach', $manager::resolveRecord($parent, $this->childKey($request)));
+
         $manager::handleDetach($relation, [$this->childKey($request)]);
         $manager::sendDetachedNotification();
 
@@ -246,6 +254,9 @@ final class RelationManagerController
 
         $parent = $manager::resolveParent($resource, $request);
         $relation = $manager::getPivotRelationship($parent, 'the bulk detach route');
+
+        $manager::authorizeMutation($parent, 'detachAny');
+
         $table = $manager::getTable($parent);
 
         $keys = $this->selectedKeys($request, $table);
@@ -266,6 +277,8 @@ final class RelationManagerController
         $parent = $manager::resolveParent($resource, $request);
         $relation = $manager::getForeignKeyRelationship($parent, 'the associate route');
 
+        $manager::authorizeMutation($parent, 'associate');
+
         $request->validate(['recordId' => ['required']]);
 
         $manager::handleAssociate($relation, $this->recordKeys($request));
@@ -281,6 +294,8 @@ final class RelationManagerController
         $parent = $manager::resolveParent($resource, $request);
         $relation = $manager::getForeignKeyRelationship($parent, 'the dissociate route');
 
+        $manager::authorizeMutation($parent, 'dissociate', $manager::resolveRecord($parent, $this->childKey($request)));
+
         $manager::handleDissociate($relation, [$this->childKey($request)]);
         $manager::sendDissociatedNotification();
 
@@ -293,6 +308,9 @@ final class RelationManagerController
 
         $parent = $manager::resolveParent($resource, $request);
         $relation = $manager::getForeignKeyRelationship($parent, 'the bulk dissociate route');
+
+        $manager::authorizeMutation($parent, 'dissociateAny');
+
         $table = $manager::getTable($parent);
 
         $keys = $this->selectedKeys($request, $table);
@@ -359,7 +377,11 @@ final class RelationManagerController
 
         $parent = $manager::resolveParent($resource, $request);
 
-        $manager::resolveRecord($parent, $this->childKey($request))->delete();
+        $record = $manager::resolveRecord($parent, $this->childKey($request));
+
+        $manager::authorizeMutation($parent, 'delete', $record);
+
+        $record->delete();
         $manager::sendDeletedNotification();
 
         return $manager::redirectAfterMutation($resource, $parent);
@@ -376,6 +398,9 @@ final class RelationManagerController
         [$manager, $resource] = $this->context($request);
 
         $parent = $manager::resolveParent($resource, $request);
+
+        $manager::authorizeMutation($parent, 'deleteAny');
+
         $table = $manager::getTable($parent);
 
         $relation = $manager::getRelationship($parent);

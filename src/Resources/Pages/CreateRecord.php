@@ -52,6 +52,8 @@ class CreateRecord extends Page
     {
         $resource = $this->resource($request);
 
+        $resource::authorizeMutation('create');
+
         Form::shareRequestContext($request, Operation::Create, null);
 
         if ($request->isAttemptingPrecognition()) {
