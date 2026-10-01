@@ -191,6 +191,7 @@ final class Table extends Component implements DefersLoading
         $this->guardRecordActionsPosition();
         $this->assertRecordActionsBindNoKeys();
         $this->assertRecordVisibilityIsAddressable();
+        $this->assertActionKeysAreUnique();
         $this->assertGroupsOnlyRendersSomething();
         $this->assertDefaultPageOptionIsOffered();
         $this->assertPaginationModeIsDrawable();
