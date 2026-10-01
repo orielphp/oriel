@@ -9,6 +9,8 @@ use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\ActionGroup;
+use Oriel\Oriel\Schema\Components\ExportAction;
+use Oriel\Oriel\Schema\Components\ExportBulkAction;
 use Oriel\Oriel\Schema\Enums\Alignment;
 use Oriel\Oriel\Schema\Enums\RecordActionsPosition;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
@@ -243,6 +245,49 @@ trait HasRecordActions
                     $key,
                 ));
             }
+        }
+    }
+
+    /** One key names one action in a scope; the later would silently replace the earlier. */
+    private function assertActionKeysAreUnique(): void
+    {
+        $exports = array_filter(
+            self::flattenRecordActions([...$this->headerActions, ...$this->toolbarActions]),
+            static fn (Action|ActionGroup $action): bool => $action instanceof ExportAction || $action instanceof ExportBulkAction,
+        );
+
+        foreach ([
+            'header' => $this->headerActions,
+            'toolbar' => $this->toolbarActions,
+            'row' => $this->recordActions,
+        ] as $scope => $actions) {
+            $this->assertKeysAreUnique($scope, self::flattenRecordActions($actions));
+        }
+
+        $this->assertKeysAreUnique('export', $exports);
+    }
+
+    /** @param  list<Action|ActionGroup>  $actions */
+    private function assertKeysAreUnique(string $scope, array $actions): void
+    {
+        $seen = [];
+
+        foreach ($actions as $action) {
+            $key = $action->keyValue();
+
+            if ($key === null) {
+                continue;
+            }
+
+            if (isset($seen[$key])) {
+                throw new InvalidArgumentException(sprintf(
+                    'Two %s actions share the key "%s", so one would silently replace the other. Give one of them a distinct key().',
+                    $scope,
+                    $key,
+                ));
+            }
+
+            $seen[$key] = true;
         }
     }
 
