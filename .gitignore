@@ -28,6 +28,7 @@ _ide_helper_models.php
 docs/filament-parity.html
 
 # Misc
+/storage
 phpunit.xml
 phpstan.neon
 testbench.yaml
