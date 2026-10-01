@@ -22,6 +22,9 @@ use PHPUnit\Framework\Assert;
  * exist". `assertSchemaComponentHidden()` would read as proof a node was rendered but concealed
  * when it proves only that nothing was sent.
  *
+ * A component is addressed by its `name` prop, and a component with no name (a Section, a Grid, a
+ * Text) by the `key()` its author gave it, which v5 uses for everything.
+ *
  * A `hidden` field is different and is found normally: it is on the wire and carries a value, it
  * simply draws nothing.
  */
@@ -149,6 +152,30 @@ final class SchemaAssertions
     }
 
     /**
+     * v5's `assertSchemaComponentStateNotSet()`: the component exists and its serialized `default`
+     * differs from `$state`.
+     *
+     * @param  array<string, mixed>  $schema
+     */
+    public static function assertSchemaComponentStateNotSet(array $schema, string $name, mixed $state): void
+    {
+        $component = self::schemaComponent($schema, $name);
+
+        Assert::assertNotNull(
+            $component,
+            sprintf('Failed asserting state for [%s]: no schema component of that name exists.', $name),
+        );
+
+        $props = is_array($component['props'] ?? null) ? $component['props'] : [];
+
+        Assert::assertNotEquals(
+            $state,
+            $props['default'] ?? null,
+            sprintf('Failed asserting that [%s] does not carry the given state.', $name),
+        );
+    }
+
+    /**
      * Every addressable name beneath `$schema`, which makes a failed existence assertion
      * diagnosable.
      *
@@ -181,14 +208,15 @@ final class SchemaAssertions
     private static function nameOf(array $schema): ?string
     {
         $props = $schema['props'] ?? null;
+        $name = is_array($props) ? ($props['name'] ?? null) : null;
 
-        if (! is_array($props)) {
-            return null;
+        if (is_string($name)) {
+            return $name;
         }
 
-        $name = $props['name'] ?? null;
+        $key = $schema['key'] ?? null;
 
-        return is_string($name) ? $name : null;
+        return is_string($key) ? $key : null;
     }
 
     /**
