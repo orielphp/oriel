@@ -1,0 +1,44 @@
+{
+    "children": [
+        {
+            "props": {
+                "appendFiles": true,
+                "downloadable": true,
+                "imagePreviewHeight": "120px",
+                "itemPanelAspectRatio": 1,
+                "label": "Photos",
+                "maxParallelUploads": 2,
+                "multiple": true,
+                "name": "photos",
+                "openable": true,
+                "panelLayout": "grid",
+                "reorderable": true,
+                "translations": {
+                    "browse": "Choose a file",
+                    "cancel": "Cancel upload of :name",
+                    "download": "Download :name",
+                    "drop": "or drop it here",
+                    "failed": "That file could not be uploaded. Try again.",
+                    "move_down": "Move :name down",
+                    "move_up": "Move :name up",
+                    "open": "Open :name",
+                    "remove": "Remove :name",
+                    "too_large": "That file is larger than :max.",
+                    "too_many": "You can attach at most :max files.",
+                    "uploading": "Uploading :name",
+                    "wrong_type": "That file type is not accepted."
+                },
+                "uploadUrl": "/oriel-gallery/photos"
+            },
+            "type": "file-upload"
+        }
+    ],
+    "props": {
+        "action": "/oriel-gallery",
+        "submitLabel": "Submit",
+        "translations": {
+            "orphanErrors": "This form could not be saved, and the problem below is not shown beside any field on this page."
+        }
+    },
+    "type": "form"
+}
