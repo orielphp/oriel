@@ -149,7 +149,7 @@ public static function mutateFormDataBeforeSave(array $data): array
 
 ## Editing a record that already has a file
 
-Call `disk()` and the field does the rest. When the form is filled from a record, Oriel mints a **retained** token for the stored path and sends a descriptor beside it, so the edit page draws the filename and a link with no extra request at all. If the reader leaves the field alone, that token comes back, `claim()` returns the same path, and no bytes move.
+Call `disk()` and the field does the rest. When the form is filled from a record, Oriel mints a **retained** token for the stored path and sends a descriptor beside it, so the edit page draws the filename (a link under `openable()`) and a thumbnail with no extra request at all. If the reader leaves the field alone, that token comes back, `claim()` returns the same path, and no bytes move.
 
 If your file lives somewhere `disk()` cannot describe, build the descriptors yourself and hand them over with `files()`.
 
@@ -193,6 +193,8 @@ Choosing a file starts an upload immediately, with a progress bar and a cancel c
 
 Files can be dropped onto the field, and the file input is always there in the tab order underneath: drag and drop is the accelerator, and the input is the control.
 
+A save pressed while a file is still being cropped or uploaded waits for it, so the token the form carries is the new file's and not the empty value it had a moment before.
+
 An upload that the endpoint rejects says so beside that file and leaves the rest of the field working — it is not a form validation error, so it never lands in the error bag. An expired session or a rate limit says what it is instead, through the same shared messages every other Oriel request uses.
 
 `acceptedFileTypes()`, `maxSize()` and `maxFiles()` also refuse a file in the browser before spending a request. That is a courtesy, not the enforcement. The endpoint is the enforcement.
@@ -225,7 +227,7 @@ FileUpload::make('photos')
     ->appendFiles()
 ```
 
-`previewable()`, `deletable()` and `pasteable()` default to on and are switched off with `false`. `openable()` and `downloadable()` add a link to each file, and a file that is active content (an SVG or an HTML page) never gets the open link, because a public disk would serve it inline from your origin. `reorderable()` adds move up and move down controls, and `appendFiles()` keeps earlier files when more are chosen. Both are refused on a single file field. `maxParallelUploads()` caps how many uploads run at once.
+`previewable()`, `deletable()` and `pasteable()` default to on and are switched off with `false`. `openable()` and `downloadable()` add a link to each file, and a file that is active content (an SVG or an HTML page) never gets the open link, because a public disk would serve it inline from your origin. `reorderable()` adds move up and move down controls, and `appendFiles()` puts files chosen later after the earlier ones, where without it new files lead the list, as in v5. Both are refused on a single file field. `maxParallelUploads()` caps how many uploads run at once.
 
 ## Avatars and image rules
 
