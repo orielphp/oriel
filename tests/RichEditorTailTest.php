@@ -665,7 +665,7 @@ it('keeps the one trailing semicolon Tiptap writes after a colour span\'s style,
     'a trailing space after the semicolon' => ['--color: #fff; --dark-color: #000; ', false],
 ]);
 
-it('drops the elements that change how the rest of a document parses or moves', function (string $element, bool $closes) {
+it('drops each element that changes how a downstream reader parses what follows, and the tail a never-closing one swallows stays absent', function (string $element, bool $closes) {
     $html = tailRender('<p>before</p>'.$element.'<p>after</p>');
 
     // `plaintext` never closes, so the parser puts everything after it inside it and the drop takes

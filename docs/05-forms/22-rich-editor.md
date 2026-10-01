@@ -343,6 +343,8 @@ Two independent belts, and a filter on the attributes the tail tools write, stan
 
 None of the belts is load-bearing on its own, and none is configurable. This configuration *is* the security boundary, so the only thing a setter could do to it is weaken it, which is the same reasoning MarkdownEditor already refuses `commonMarkOptions()` on.
 
+A document Filament v5 wrote keeps its look on display. v5 stores `class="lead"` on a `div`, `class="color"` on a colour span, and `class="grid-layout"` and `class="grid-layout-col"` on a grid and its columns, and the class filter reads each of those four names as the Oriel token that does the same job (`oriel-lead`, `oriel-color`, `oriel-grid`, `oriel-grid-col`) on the same element the Oriel token is allowed on. The mapping happens when the markup is rendered. The stored string is not rewritten, so the old class names stay in your column until a reader edits and saves the document. Any other class, including a near name such as `color-red` or `leader`, is dropped as before, and a host utility written beside an alias is dropped with it.
+
 Blank content renders as blank rather than as an empty tag, so an untouched editor produces no stray markup at all.
 
 The renderer reads the first 20,000 bytes of the stored HTML, as Filament v5's does, and cuts at a character boundary; a longer document displays its opening part. The limit is what keeps a hostile document from costing the server a slow parse, and it covers merge tag values too, which are resolved within it: once the resolved tags have filled the limit, the tags after them are dropped rather than copied, so a large value costs one copy of memory and not one per tag.

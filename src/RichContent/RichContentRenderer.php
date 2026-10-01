@@ -34,7 +34,7 @@ use Throwable;
  * path out goes through this class. v5 takes the same posture in its docs
  * (`packages/forms/docs/10-rich-editor.md`).
  *
- * Two independent belts. The allow-list is `symfony/html-sanitizer` on `allowSafeElements()` (no
+ * Three independent belts. The allow-list is `symfony/html-sanitizer` on `allowSafeElements()` (no
  * `script`, `iframe` or `on*` handler), with link schemes narrowed to http, https and mailto and
  * media schemes to http and https, dropping the `data:` URIs Symfony and v5 permit; it stops
  * execution. The class filter (`AlignmentClassSanitizer`) allows `class` so alignment survives
