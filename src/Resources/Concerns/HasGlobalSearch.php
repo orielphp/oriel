@@ -16,9 +16,9 @@ use Oriel\Oriel\Search\GlobalSearchResultAction;
 /**
  * The per-Resource global search surface, under Filament v5's names from
  * `Resources/Resource/Concerns/HasGlobalSearch.php`. A resource participates when
- * `getGloballySearchableAttributes()` returns something. v5 derives that default from
- * `$recordTitleAttribute`; Oriel has no such property, so the default is empty and declaring the
- * attributes is the opt-in. `$isGloballySearchable` is the explicit off switch, as in v5.
+ * `getGloballySearchableAttributes()` returns something. That defaults to the resource's record
+ * title attribute, as v5's does, so a resource with neither declares nothing and stays out;
+ * `$isGloballySearchable` is the explicit off switch, as in v5.
  *
  * @phpstan-require-extends \Oriel\Oriel\Resources\Resource
  */
@@ -39,7 +39,9 @@ trait HasGlobalSearch
      */
     public static function getGloballySearchableAttributes(): array
     {
-        return [];
+        $titleAttribute = static::getRecordTitleAttribute();
+
+        return $titleAttribute === null ? [] : [$titleAttribute];
     }
 
     /**
@@ -76,6 +78,10 @@ trait HasGlobalSearch
 
     public static function getGlobalSearchResultTitle(Model $record): string
     {
+        if (static::hasRecordTitle()) {
+            return static::getRecordTitle($record);
+        }
+
         $attributes = static::getGloballySearchableAttributes();
 
         $title = $attributes === [] ? null : data_get($record, $attributes[0]);

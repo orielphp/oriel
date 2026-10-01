@@ -37,6 +37,20 @@ trait InteractsWithRecord
     }
 
     /**
+     * What the page calls its record: the resource's record title when it declares one, else the
+     * model label the page titles have always carried. v5 falls back to the title-cased label
+     * here; Oriel's lowercase one is ADR-0029's shipped wording and is left as it is.
+     */
+    public function getRecordTitle(): string
+    {
+        $resource = $this->resource($this->request());
+
+        return $resource::hasRecordTitle()
+            ? $resource::getRecordTitle($this->getRecord())
+            : $resource::getModelLabel();
+    }
+
+    /**
      * The mutation handlers are plain controller methods, so they pass their
      * own request rather than reaching for Page::request().
      *

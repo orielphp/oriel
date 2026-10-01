@@ -314,6 +314,29 @@ The hooks added members to the four pages: `getHeading()`, `getSubheading()`, `$
 
 Everything textual derives from `$model` and is overridable. `getModelLabel()` is the lowercased headline of the model basename (`Project` becomes `project`), `getPluralModelLabel()` pluralizes it, and the page titles follow: the list page is the title cased plural, create is `Create {label}`, edit is `Edit {label}`. Override with `protected static ?string $modelLabel`, `$pluralModelLabel`, or `$slug`. The submit labels are `Create` and `Save changes`, and a `submitLabel()` call in your `form()` overrides them.
 
+### The record title
+
+A resource can name its records. Declare the attribute that does it, as Filament v5 does:
+
+```php
+use Oriel\Oriel\Resources\Resource;
+
+final class ProjectResource extends Resource
+{
+    protected static ?string $model = Project::class;
+
+    protected static ?string $recordTitleAttribute = 'name';
+}
+```
+
+`getRecordTitle(?Model $record)` then returns that attribute's value, and falls back to the model label when there is no record, no attribute, or nothing readable in the attribute (a null, or a blank string, which Filament v5 would print as an empty title). `hasRecordTitle()` says whether an attribute is declared. Override `getRecordTitle()` to compose a title from more than one column, and every place below follows.
+
+Three places name a record through it. The edit and view pages read `Edit Renderer audit` and `View Renderer audit` instead of `Edit project`, in the browser title and in the heading. Global search takes the attribute as its default searchable attribute and the title as its default result title, so a resource that declares a record title joins global search without a `getGloballySearchableAttributes()` of its own, and `protected static bool $isGloballySearchable = false` keeps it out. A resource without a record title is unchanged: its pages keep the lowercase model label and it stays out of search until it declares attributes. The create page names no record and is unchanged either way.
+
+Two things v5 uses a record title for are not drawn. Breadcrumbs are navigation chrome Oriel leaves to the application (see [Pages](15-pages.md)). Row action modal headings are yours: Oriel ships no record action with a default heading, so a `modalHeading()` closure that wants the title takes `$record` and calls `ProjectResource::getRecordTitle($record)`.
+
+v5 also title cases the model label when a resource has no record title (`Edit Project`). Oriel keeps the lowercase label its pages have always used, so declaring a record title is the way to a capitalised page title.
+
 ## Customizing the pages
 
 `getPages()` names the page class serving each screen. The shipped generic pages (`ListRecords`, `CreateRecord`, `EditRecord` under `Oriel\Oriel\Resources\Pages`) serve any resource; subclass one and repoint `getPages()` when you need a different `getRedirectUrl()` or a reshaped `content()`:
