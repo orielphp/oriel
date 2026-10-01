@@ -92,6 +92,7 @@ function docSnippetSkips(): array
         '05-forms/16-reactivity.md#e2799342c8' => 'missing-context:reactive-form', // 05-forms/16-reactivity.md:9
         '05-forms/29-morph-to-select.md#3a05529ba7' => 'missing-context:reactive-form', // 05-forms/29-morph-to-select.md:46
         '05-forms/29-morph-to-select.md#59f85e05c1' => 'missing-context:reactive-form', // 05-forms/29-morph-to-select.md:83
+        '05-forms/29-morph-to-select.md#1ed1e7d05c' => 'missing-context:reactive-form', // 05-forms/29-morph-to-select.md:146
         '07-notifications.md#5573dbf2b7' => 'missing-context:table-no-datasource', // 07-notifications.md:325
         '10-tables/01-getting-started.md#0b36371dac' => 'missing-context:table-no-columns', // 10-tables/01-getting-started.md:444
         '10-tables/03-searching-and-filtering.md#80bef339de' => 'missing-context:table-no-datasource', // 10-tables/03-searching-and-filtering.md:115

@@ -95,13 +95,74 @@ MorphToSelect::make('assignable')
 
 Only the KIND half changes. The record selector below it stays a select, because the records behind a kind are unbounded where the kinds themselves are a short list you wrote. `searchable()` still reaches the record selector and is not forwarded to the buttons, which have nothing to search.
 
+## Searching a type's records on the server
+
+A type that names a `titleAttribute()` reads its records from its model instead of carrying them. On a `searchable()` picker its records are searched through the resource's options route as the reader types, so a type with thousands of records costs nothing on the wire. A type with `options()` keeps embedding them, and the two kinds mix freely in one picker:
+
+```php
+use App\Models\Team;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Components\Fields\MorphToSelect;
+use Oriel\Oriel\Schema\Components\Fields\MorphToSelect\Type;
+
+MorphToSelect::make('assignable')
+    ->label('Assigned to')
+    ->searchable()
+    ->types([
+        Type::make(User::class)
+            ->label('Person')
+            ->titleAttribute('name')
+            ->searchColumns(['name', 'email'])
+            ->modifyOptionsQueryUsing(fn (Builder $query) => $query->whereNull('deactivated_at')),
+        Type::make(Team::class)
+            ->label('Team')
+            ->options(Team::pluck('name', 'id')->all()),
+    ])
+```
+
+The search runs where the type says and nowhere else. It matches `searchColumns()`, or the title attribute when you name none, with the term escaped so that `%` and `_` match themselves. It runs `modifyOptionsQueryUsing()` on the server, so a record your scope excludes is never offered. It returns at most `optionsLimit()` records, 50 unless you say otherwise, unless your own query sets a limit of its own. `getOptionLabelFromRecordUsing()` labels each record from the model instead of the title attribute, and `getSearchResultsUsing()` replaces the whole search with your closure, which receives the term as `$search` and owns its own limit.
+
+### How the route knows which type to search
+
+The record selector's options URL carries the type the reader chose as `type`, for example `/tasks/options/assignable_id?type=user`. The server rebuilds that URL whenever the type changes, through the ordinary reactive round trip, so the browser sends what the server gave it and knows nothing about types.
+
+The server reads `type` as an alias and looks it up among the types you declared. It never treats it as a class or a table. An alias you did not declare, an empty one, a class name where your morph map stores a short alias, and the alias of a type that embeds its options all answer 404, exactly as a request for a field that does not exist does. A picker the page hides, or a kind selector it hides or disables, answers 404 too.
+
+The options route exists on resources and relation managers. On a page form, give a searchable picker types with `options()`, or leave it unsearchable: a `titleAttribute()` type on a picker that is not `searchable()` carries its first `optionsLimit()` records on the wire instead.
+
+### The stored record on an edit screen
+
+An edit screen shows the stored record's label even when no search would have listed it. The label is resolved through the type's own query, `modifyOptionsQueryUsing()` included, so a stored key the scope now excludes shows as its raw value rather than leaking a label. `getOptionLabelUsing()` replaces that lookup with your closure, which receives the key as `$value`.
+
+### Validation
+
+Once a type reads its model, the record selector's value is an open set, so it validates against the chosen type rather than a fixed list: the key must be one the type's query returns, `modifyOptionsQueryUsing()` included. A type with `options()` still validates against its options, and with no type chosen only an empty key passes. Your `FormRequest` keeps its own rule for the `_type` column, as above.
+
+## Changing the two selectors
+
+`modifyTypeSelectUsing()` receives the kind selector, as `$select`, or as `$toggleButtons` when it is drawn as buttons, and `modifyKeySelectUsing()` receives the record selector as `$select`. Each returns the field it was given:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\MorphToSelect;
+use Oriel\Oriel\Schema\Components\Fields\MorphToSelect\Type;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+MorphToSelect::make('assignable')
+    ->types([
+        Type::make(User::class)->alias('user')->label('Person')->options([1 => 'Ada Lovelace']),
+    ])
+    ->modifyKeySelectUsing(fn (Select $select) => $select->placeholder('Choose a person'))
+```
+
+Both run once, when the selectors are built, before any form state exists, so a closure there cannot read `$get`. Filament runs them on every render.
+
 ## What is not here
 
-The records are embedded on the wire, so there is no search endpoint behind the second selector and no request is made to fill it. Use it where each type has a readable number of records. Async options for the record selector are not built.
+`preload()`, `native()`, `allowHtml()` and Filament's separate searching message are absent. The first is what a type without `searchable()` already does, and Oriel's select refuses it without a relationship; the second is derived on the client here rather than set by a flag; the third is the standing refusal on author markup; and the fourth has no Oriel equivalent.
 
-`preload()`, `native()`, `allowHtml()` and Filament's separate searching message are absent. The first would throw from inside a guard about relationships, which this field does not use; the second is derived on the client here rather than set by a flag; the third is the standing refusal on author markup; and the fourth has no Oriel equivalent.
+`types()` takes an array and not a closure, because the declared aliases are what the options route checks a request against, and they have to be known without any form state. A type's own `modifyKeySelectUsing()` and `forceSearchCaseInsensitive()` are not built yet.
 
-
-Design rationale: [ADR-0092 The polymorphic picker](../adr/0092-the-polymorphic-picker.md), [ADR-0048 Field conditionality and reactive state](../adr/0048-field-conditionality-and-reactive-state.md), and [ADR-0031 Select breadth](../adr/0031-select-breadth.md).
+Design rationale: [ADR-0092 The polymorphic picker](../adr/0092-the-polymorphic-picker.md), [ADR-0048 Field conditionality and reactive state](../adr/0048-field-conditionality-and-reactive-state.md), and [ADR-0031 Select breadth](../adr/0031-select-breadth.md), and [ADR-0121 The audit's medium findings](../adr/0121-the-audits-medium-findings.md) for the options route's visibility gate.
 
 Related pages: [Select](04-select.md), [Reactivity](16-reactivity.md), [Validation](07-validation.md).
