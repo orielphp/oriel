@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Resources\RelationManagers;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\JsonResponse;
@@ -240,7 +241,7 @@ final class RelationManagerController
         $parent = $manager::resolveParent($resource, $request);
         $relation = $manager::getPivotRelationship($parent, 'the detach route');
 
-        $manager::authorizeMutation($parent, 'detach', $manager::resolveRecord($parent, $this->childKey($request)));
+        $this->authorizeMember($manager, $parent, 'detach', $this->childKey($request));
 
         $manager::handleDetach($relation, [$this->childKey($request)]);
         $manager::sendDetachedNotification();
@@ -294,7 +295,7 @@ final class RelationManagerController
         $parent = $manager::resolveParent($resource, $request);
         $relation = $manager::getForeignKeyRelationship($parent, 'the dissociate route');
 
-        $manager::authorizeMutation($parent, 'dissociate', $manager::resolveRecord($parent, $this->childKey($request)));
+        $this->authorizeMember($manager, $parent, 'dissociate', $this->childKey($request));
 
         $manager::handleDissociate($relation, [$this->childKey($request)]);
         $manager::sendDissociatedNotification();
@@ -499,6 +500,24 @@ final class RelationManagerController
             static fn (mixed $key): int|string => is_int($key) ? $key : (string) $key,
             array_filter($values, static fn (mixed $key): bool => is_int($key) || is_string($key)),
         ));
+    }
+
+    /**
+     * Asks the policy about the child a detach or dissociate names. A key outside the relation is
+     * not a row to authorize: the write is scoped to the relation and does nothing, so the request
+     * keeps answering as it always did and tells a reader nothing about a row of another parent.
+     *
+     * @param  class-string<RelationManager>  $manager
+     */
+    private function authorizeMember(string $manager, Model $parent, string $ability, string $key): void
+    {
+        try {
+            $record = $manager::resolveRecord($parent, $key);
+        } catch (ModelNotFoundException) {
+            return;
+        }
+
+        $manager::authorizeMutation($parent, $ability, $record);
     }
 
     private function childKey(Request $request): string
