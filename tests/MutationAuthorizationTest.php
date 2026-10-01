@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\DB;
@@ -81,7 +82,10 @@ class PaRequest extends FormRequest
     }
 }
 
-/** Answers every ability the mutation handlers can ask, from two static lists the test sets. */
+/**
+ * Answers every ability the mutation handlers can ask, from two static lists each model's subclass
+ * keeps for itself, so a test can refuse the child's ability and allow the parent's.
+ */
 class PaPolicy
 {
     /** @var list<string> */
@@ -92,11 +96,11 @@ class PaPolicy
 
     private function decide(string $ability, Model|string $record): bool
     {
-        if (in_array($ability, self::$denied, true)) {
+        if (in_array($ability, static::$denied, true)) {
             return false;
         }
 
-        return ! ($record instanceof Model && ($record->getAttribute('name') === (self::$deniedRecords[$ability] ?? null)));
+        return ! ($record instanceof Model && ($record->getAttribute('name') === (static::$deniedRecords[$ability] ?? null)));
     }
 
     public function create(?object $user): bool
@@ -160,6 +164,27 @@ class PaPolicy
     }
 }
 
+class PaProjectPolicy extends PaPolicy
+{
+    public static array $denied = [];
+
+    public static array $deniedRecords = [];
+}
+
+class PaMemberPolicy extends PaPolicy
+{
+    public static array $denied = [];
+
+    public static array $deniedRecords = [];
+}
+
+class PaTagPolicy extends PaPolicy
+{
+    public static array $denied = [];
+
+    public static array $deniedRecords = [];
+}
+
 /** A policy that exists but answers none of the mutation abilities. */
 class PaPrefillOnlyPolicy
 {
@@ -201,7 +226,7 @@ class PaProjectResource extends Resource
     /** @return list<class-string> */
     protected static function recordRouteBindingWithoutScopes(): array
     {
-        return [Illuminate\Database\Eloquent\SoftDeletingScope::class];
+        return [SoftDeletingScope::class];
     }
 }
 
@@ -249,31 +274,52 @@ class PaOptOutMembersRelationManager extends PaMembersRelationManager
     public static function authorizeMutation(Model $parent, string $ability, ?Model $record = null): void {}
 }
 
+const PA_ABILITIES = ['create', 'update', 'delete', 'deleteAny', 'restore', 'forceDelete', 'attach', 'detach', 'detachAny', 'associate', 'dissociate', 'dissociateAny'];
+
+/** @return array<class-string<Model>, class-string<PaPolicy>> */
+function paPolicies(): array
+{
+    return [PaProject::class => PaProjectPolicy::class, PaMember::class => PaMemberPolicy::class, PaTag::class => PaTagPolicy::class];
+}
+
 /**
+ * Registers a policy for each model: `allows` answers yes to everything, `denies` no to everything,
+ * `prefill-only` declares none of the mutation methods, `none` registers nothing.
+ *
  * @param  'allows'|'denies'|'none'|'prefill-only'  $variant
  */
 function paPolicy(string $variant): void
 {
-    PaPolicy::$denied = [];
-    PaPolicy::$deniedRecords = [];
+    foreach (paPolicies() as $model => $policy) {
+        $policy::$denied = $variant === 'denies' ? PA_ABILITIES : [];
+        $policy::$deniedRecords = [];
 
-    $policy = match ($variant) {
-        'none' => null,
-        'prefill-only' => PaPrefillOnlyPolicy::class,
-        default => PaPolicy::class,
-    };
-
-    if ($variant === 'denies') {
-        PaPolicy::$denied = ['create', 'update', 'delete', 'deleteAny', 'restore', 'forceDelete', 'attach', 'detach', 'detachAny', 'associate', 'dissociate', 'dissociateAny'];
+        match ($variant) {
+            'none' => null,
+            'prefill-only' => Gate::policy($model, PaPrefillOnlyPolicy::class),
+            default => Gate::policy($model, $policy),
+        };
     }
+}
 
-    if ($policy === null) {
-        return;
-    }
+/** Refuses every ability on the children and none on the parent, so only a child's answer can matter. */
+function paChildrenDeny(): void
+{
+    paPolicy('allows');
+    paDeny(PaMember::class, PA_ABILITIES);
+    paDeny(PaTag::class, PA_ABILITIES);
+}
 
-    foreach ([PaProject::class, PaMember::class, PaTag::class] as $model) {
-        Gate::policy($model, $policy);
-    }
+/** @param  class-string<Model>  $model */
+function paDeny(string $model, array $abilities): void
+{
+    paPolicies()[$model]::$denied = $abilities;
+}
+
+/** @param  class-string<Model>  $model */
+function paDenyRecord(string $model, string $ability, string $name): void
+{
+    paPolicies()[$model]::$deniedRecords = [$ability => $name];
 }
 
 /**
@@ -397,18 +443,33 @@ beforeEach(function (): void {
 });
 
 afterEach(function (): void {
-    PaPolicy::$denied = [];
-    PaPolicy::$deniedRecords = [];
+    foreach (paPolicies() as $policy) {
+        $policy::$denied = [];
+        $policy::$deniedRecords = [];
+    }
+
+    PaTag::clearBootedModels();
     Schema::dropIfExists('pa_project_tag');
     Schema::dropIfExists('pa_tags');
     Schema::dropIfExists('pa_members');
     Schema::dropIfExists('pa_projects');
 });
 
+/** @return class-string<Model> the model whose policy answers a handler's own ability */
+function paModelOf(string $handler): string
+{
+    return match (explode(' ', $handler)[0]) {
+        'resource' => PaProject::class,
+        'members' => PaMember::class,
+        'tags' => PaTag::class,
+    };
+}
+
 it('answers 403 and writes nothing when the policy denies the ability', function (string $name): void {
-    [, $request, $landed] = paHandlers()[$name];
+    [$ability, $request, $landed] = paHandlers()[$name];
     $f = paFixture();
-    paPolicy('denies');
+    paPolicy('allows');
+    paDeny(paModelOf($name), [$ability]);
 
     $request($this, $f)->assertForbidden();
 
@@ -442,16 +503,11 @@ it('keeps answering 200 where the policy has no method for the ability, as v5 do
         ->and($landed($f))->toBeTrue();
 })->with(array_keys(paHandlers()));
 
-it('asks the ability v5 maps to the action, and only that one', function (string $name): void {
+it('asks the ability named for the action, and only that one', function (string $name): void {
     [$ability, $request, $landed] = paHandlers()[$name];
     $f = paFixture();
     paPolicy('allows');
-    PaPolicy::$denied = [$ability];
-
-    $request($this, $f)->assertForbidden();
-    expect($landed($f))->toBeFalse();
-
-    PaPolicy::$denied = array_values(array_diff(['create', 'update', 'delete', 'deleteAny', 'restore', 'forceDelete', 'attach', 'detach', 'detachAny', 'associate', 'dissociate', 'dissociateAny'], [$ability]));
+    paDeny(paModelOf($name), array_values(array_diff(PA_ABILITIES, [$ability])));
 
     expect($request($this, $f)->status())->toBeLessThan(400)
         ->and($landed($f))->toBeTrue();
@@ -461,6 +517,7 @@ it('answers 404 for a row outside the scope even when the policy denies everythi
     $request = paScopedOut()[$name];
     $f = paFixture();
     paPolicy('denies');
+    paDeny(PaProject::class, str_starts_with($name, 'resource') ? PA_ABILITIES : array_values(array_diff(PA_ABILITIES, ['update'])));
 
     $request($this, $f)->assertNotFound();
 })->with(array_keys(paScopedOut()));
@@ -475,25 +532,37 @@ it('answers 404 for a row outside the scope when no policy is registered, so the
 
 it('leaves a detach or dissociate of a row outside the relation the silent no-op it was, whatever the policy says', function (string $variant): void {
     $f = paFixture();
-    paPolicy($variant);
+    $variant === 'child-denies' ? paChildrenDeny() : paPolicy($variant);
 
     $this->delete("/pa-projects/{$f['p']}/members/{$f['foreign']}/dissociate")->assertRedirect();
     $this->delete("/pa-projects/{$f['p']}/tags/{$f['foreignTag']}/detach")->assertRedirect();
 
     expect(PaMember::find($f['foreign'])->project_id)->not->toBeNull()
         ->and(DB::table('pa_project_tag')->where('tag_id', $f['foreignTag'])->exists())->toBeTrue();
-})->with(['denies', 'allows', 'none']);
+})->with(['child-denies', 'allows', 'none']);
+
+it('writes nothing for a detach or dissociate of a row the relation holds only behind a global scope', function (string $variant): void {
+    PaTag::addGlobalScope('visible', fn ($query) => $query->where('name', '!=', 'hidden'));
+    $f = paFixture();
+    $hidden = PaTag::withoutGlobalScopes()->create(['name' => 'hidden']);
+    PaProject::find($f['p'])->tags()->withoutGlobalScopes()->attach($hidden->id);
+    $variant === 'child-denies' ? paChildrenDeny() : paPolicy($variant);
+
+    $this->delete("/pa-projects/{$f['p']}/tags/{$hidden->id}/detach")->assertRedirect();
+
+    expect(DB::table('pa_project_tag')->where(['project_id' => $f['p'], 'tag_id' => $hidden->id])->exists())->toBeTrue();
+})->with(['child-denies', 'allows', 'none']);
 
 it('hands the resolved record to a per record ability', function (string $name, string $ability, string $victim): void {
     [, $request, $landed] = paHandlers()[$name];
     $f = paFixture();
     paPolicy('allows');
-    PaPolicy::$deniedRecords = [$ability => $victim];
+    paDenyRecord(paModelOf($name), $ability, $victim);
 
     $request($this, $f)->assertForbidden();
     expect($landed($f))->toBeFalse();
 
-    PaPolicy::$deniedRecords = [$ability => 'Somebody else'];
+    paDenyRecord(paModelOf($name), $ability, 'Somebody else');
 
     expect($request($this, $f)->status())->toBeLessThan(400)
         ->and($landed($f))->toBeTrue();
@@ -508,6 +577,52 @@ it('hands the resolved record to a per record ability', function (string $name, 
     'tags detach' => ['tags detach', 'detach', 'red'],
 ]);
 
+it('asks the parent\'s update before a manager writes, as v5 reaches a manager only from the owner\'s edit page', function (string $name): void {
+    [, $request, $landed] = paHandlers()[$name];
+    $f = paFixture();
+    paPolicy('allows');
+    paDeny(PaProject::class, ['update']);
+
+    $request($this, $f)->assertForbidden();
+
+    expect($landed($f))->toBeFalse();
+})->with(array_values(array_filter(array_keys(paHandlers()), fn (string $name): bool => ! str_starts_with($name, 'resource'))));
+
+it('does not ask the parent\'s update for the resource\'s own other writes', function (string $name): void {
+    [, $request, $landed] = paHandlers()[$name];
+    $f = paFixture();
+    paPolicy('allows');
+    paDeny(PaProject::class, ['update']);
+
+    expect($request($this, $f)->status())->toBeLessThan(400)
+        ->and($landed($f))->toBeTrue();
+})->with(['resource store', 'resource destroy', 'resource restore', 'resource forceDelete']);
+
+it('lets a Gate::before() refusal stand where no policy answers, as v5 does', function (string $name): void {
+    [, $request, $landed] = paHandlers()[$name];
+    $f = paFixture();
+    paPolicy('none');
+    Gate::before(fn (): bool => false);
+
+    $request($this, $f)->assertForbidden();
+
+    expect($landed($f))->toBeFalse();
+})->with(['resource destroy', 'members destroy', 'tags attach', 'resource store']);
+
+it('lets a Gate::before() that says nothing, or yes, leave an unanswered ability allowed', function (?bool $verdict): void {
+    [, $request, $landed] = paHandlers()['resource destroy'];
+    $f = paFixture();
+    paPolicy('none');
+    Gate::before(fn (): ?bool => $verdict);
+
+    expect($request($this, $f)->status())->toBeLessThan(400)
+        ->and($landed($f))->toBeTrue();
+})->with([null, true]);
+
+it('reads Laravel\'s before callbacks through a method that still exists', function (): void {
+    expect(method_exists(Illuminate\Auth\Access\Gate::class, 'callBeforeCallbacks'))->toBeTrue();
+});
+
 it('fails closed for a guest when the policy method needs a user, and answers a nullable one', function (): void {
     $f = paFixture();
     Gate::policy(PaProject::class, PaUserOnlyPolicy::class);
@@ -517,15 +632,15 @@ it('fails closed for a guest when the policy method needs a user, and answers a 
     $this->delete("/pa-projects/{$f['p']}")->assertForbidden();
     expect(PaProject::find($f['p']))->not->toBeNull();
 
-    Gate::policy(PaProject::class, PaPolicy::class);
-    PaPolicy::$denied = [];
+    paPolicy('allows');
     $this->delete("/pa-projects/{$f['p']}")->assertRedirect();
     expect(PaProject::find($f['p']))->toBeNull();
 });
 
 it('refuses a denied create before validating the body, under Precognition too', function (): void {
     paFixture();
-    paPolicy('denies');
+    paPolicy('allows');
+    paDeny(PaProject::class, ['create']);
 
     $this->withHeaders(['Precognition' => 'true'])->post('/pa-projects', [])->assertForbidden();
     $this->post('/pa-projects', [])->assertForbidden();
@@ -548,12 +663,13 @@ it('lets a relation manager opt out by overriding authorizeMutation()', function
     PaOptOutResource::routes();
     PaOptOutMembersRelationManager::routes(PaOptOutResource::class);
     $f = paFixture();
-    paPolicy('denies');
+    paPolicy('allows');
+    paDeny(PaMember::class, PA_ABILITIES);
 
     $this->delete("/pa-open-projects/{$f['p']}/members/{$f['m']}")->assertRedirect();
     expect(PaMember::find($f['m']))->toBeNull();
 
-    $this->delete("/pa-projects/{$f['p']}/members/{$f['foreign']}")->assertNotFound();
+    $this->delete("/pa-open-projects/{$f['p']}/members/{$f['foreign']}")->assertNotFound();
 
     $other = PaMember::create(['name' => 'Other', 'project_id' => $f['p']]);
     $this->delete("/pa-projects/{$f['p']}/members/{$other->id}")->assertForbidden();

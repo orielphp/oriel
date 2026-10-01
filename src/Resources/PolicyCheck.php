@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Resources;
 
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
+use ReflectionMethod;
 
 /**
  * v5's default for a resource action: the model's policy answers the ability when it declares that
- * method, and nothing is asked when there is no policy or the policy lacks the method.
+ * method. With no policy, or a policy without the method, nothing is asked beyond what v5 still
+ * asks there, a `Gate::before()` callback that refuses.
  */
 final class PolicyCheck
 {
@@ -20,10 +24,32 @@ final class PolicyCheck
     {
         $policy = Gate::getPolicyFor($subject);
 
-        if (! is_object($policy) || ! method_exists($policy, $ability)) {
+        if (is_object($policy) && method_exists($policy, $ability)) {
+            Gate::inspect($ability, [$subject])->authorize();
+
             return;
         }
 
-        Gate::inspect($ability, [$subject])->authorize();
+        self::authorizeBeforeCallbacks($ability, $subject);
+    }
+
+    /**
+     * Laravel exposes no public way to ask only the before callbacks, and v5 reads the protected
+     * method too. A guard test pins that it still exists.
+     *
+     * @param  Model|class-string<Model>  $subject
+     */
+    private static function authorizeBeforeCallbacks(string $ability, Model|string $subject): void
+    {
+        $user = auth()->user();
+        $gate = Gate::forUser($user);
+
+        $result = (new ReflectionMethod($gate, 'callBeforeCallbacks'))->invoke($gate, $user, $ability, [$subject]);
+
+        match (true) {
+            $result === false => throw new AuthorizationException,
+            $result instanceof Response => $result->authorize(),
+            default => null,
+        };
     }
 }
