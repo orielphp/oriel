@@ -170,3 +170,54 @@ Clean probe classes, each executed: about sixty XSS and mutation XSS vectors wit
 - **Tiptap writes a trailing semicolon after a merged style**, in Chromium as in happy-dom. The first unit tests had stripped it, which hid it; the browser test asserting the stored string is what showed it.
 - **`article()` threw at depth 3** while the editor stopped at `h3`: depth 3 nests to level 4. It no longer does.
 - **`StarterKit` appends an empty paragraph after a heading or a wrapped block** (its trailing node). The tests expect it.
+
+## Verification
+
+- Core: 5,448 tests (5,257 at session start), PHPStan level 9 and Pint clean. Renderer: 2,386 passing and 1 skipped (2,289 and 1), typecheck, lint and all three build guards, with the new class literals added to `check:classes`. Playground: 648 outside the browser suite (642), Pint, Prettier, PHPStan, vue-tsc and ESLint clean.
+- Browser suite, whole, both modes, at the final heads: 1,025 tests, 1,019 passing and 6 skipped, in light and again with `ORIEL_AXE_MODE=dark` (the lazy baseline taken before the first UI change was 1,000, 994 and 6), and the axe verifier found its 7 documented exceptions all still matching over 487 scans in each mode (477 at baseline).
+- Red first: the new core tests run against the pre-tail source in a copy of the tree failed 134 of 202 (the 68 that passed are the absent-assertions and the behaviours that already held, each beside a positive control that failed). The renderer's new modules did not exist at the base, so their tests failed at import.
+- Fixtures: two added (`nodes/rich-editor-tail.json`, `nodes/text-entry-html-text-colors.json`), generated from the server's own output, and none modified or removed against the session's base commit; `nodes/rich-editor-attachments.json` still matches byte for byte, which is what D4's opt in protects. The wire protocol and its schema are unchanged: no new reserved name, and the state is still one HTML string.
+- Rule 6, live on the running site, because the save and the attachment upload are CSRF-bearing writes the test layers exempt: a real click saved coloured content, a width and an alt (the request was the POST the framework makes and the redirect read back 200), an attachment uploaded through the real endpoint inserted an image with its signed id, and the displayed image loaded through the signed route at the saved width. The same write with no token and no origin headers answered 419, and with a cross-site header 419 (a same-origin write passes on Laravel 13's origin check, so the 419 control had to leave the browser). The uploaded file was deleted by exact name afterwards, and no table was written.
+- Visual, light and dark at 1280 and at 390: the toolbar wraps at 390 without a horizontal scroll, the colour and columns panels dock above the surface, the swatches use each mode's shade, the columns draw with dashed edges in the editor. The review changed one thing: the details toggle was drawn as a bordered flag and is now a triangle.
+
+## Mutation checks
+
+Run against committed work, one mutant at a time, restored from a backup and verified by hash. Core (16 mutants, 142 to 169 tests each):
+
+| Mutant | Red | Reached by |
+| --- | --- | --- |
+| the colour style accepts any value | 7 | the style shape tests |
+| belt three removed | 43 | the style, `data-color`, grid, details, image and alt tests |
+| belt one weakened (`script` allowed) | 7 | the execution matrix and the hostile catalogue |
+| belt two removed (no class filter) | 13 | the class and scoped token tests |
+| scoped tokens allowed on every element | 4 | the scope tests |
+| the colour pass keeps a reader's style | 2 | the unresolvable name tests |
+| the colour grammar admits a semicolon | 1 | a semicolon inside a function (a survivor, then killed) |
+| an image dimension has no cap | 3 | `10001`, `99999` and `10000.5` (a survivor, then killed) |
+| `toText()` reads the raw content | 4 | the hostile text tests |
+| the colour pass runs only on a name or style in the string | 1 | the merge tag value test |
+| `toText()` reads descendant rows again | 1 | the nested table test |
+| `plaintext` allowed | 1 | the parser mode elements |
+| colour growth unbudgeted | 1 | the 168 span document |
+| a padded `data-color` resolved | 3 | the padded name tests |
+| `mentions()` no longer refuses | 1 | the refusal dataset |
+| the hostile catalogue loses its grid | 1 | the hostile dataset's positive control |
+| palette key validation removed | 2 | a `TextColor` under a bad key (a survivor, then killed) |
+| trailing semicolons unbounded | 2 | the style shape tests |
+
+The three belts fail disjoint sets except two aggregate tests that span belts (the hostile catalogue and the `Htmlable` merge value), which is the asymmetric evidence a claim of three belts has to produce.
+
+Renderer (8 mutants over the belt table and the extensions): the colour grammar accepting anything (20 red), converting a dimension before checking it (the `1e3` case), an unvalidated grid count, `setTextColor` and `insertGrid` without their guards, an unclamped alt, the lead read under v5's bare class, and the palette read without an own-key check, which survived until a test polluted `Object.prototype.color` and then died.
+
+Browser layer, four mutants applied together and caught by different tests, each proven in the served bundles after rebuilding the renderer and the playground (rule 8): the sticky toolbar's class removed (the served literal went 1 to 0, and the sticky test went red), the inactive delete button's `aria-disabled` removed (the delete test), the colour mark's style omitted (the two stored string tests), and the stylesheet's `md` breakpoint moved from 48rem to 80rem (the served rule went from `width>=48rem` 1 to 0 and the breakpoint test went red). Restoring all four and rebuilding reproduced the original served chunk byte for byte (sha256 `dc2eb02cf909` before, and again after), and the whole file passed.
+
+## Filed, with sizes
+
+Nothing. Every member is built or refused with a ground. Falsifier: a consumer asking for custom blocks (L) or mentions (M) reopens the row, and the plugin seam rides whichever is built first.
+
+## Consequences
+
+- Two fixtures added; no frozen fixture changed. The `rich-editor` node gains optional `textColors`, `customTextColors`, `resizableImages`, `editableImageAlt`, `stickyToolbar`, `stickyPanels` and `stickyOffset`, each omitted at its default, and its `translations` gain keys only with the tool that uses them.
+- `@tiptap/extension-highlight` and `@tiptap/extension-details` join the optional peers at the family range.
+- `RichContentRenderer` gains `textColors()` and `toText()`, `TextEntry` and `TextColumn` gain `textColors()` beside `html()`, and `TextColor` is the palette's value object.
+- The playground gains `/oriel-rich-tail`, a form with every tool and a section that reads the saved content back through the display door, kept in the session and never in a table.
