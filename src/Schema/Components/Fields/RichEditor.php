@@ -61,6 +61,8 @@ final class RichEditor extends TextField
 
     private string|Closure|null $noMergeTagSearchResultsMessage = null;
 
+    private string|Closure|null $uploadingFileMessage = null;
+
     private string|Closure|null $fileAttachmentsDisk = null;
 
     private string|Closure|null $fileAttachmentsDirectory = null;
@@ -304,6 +306,21 @@ final class RichEditor extends TextField
         return is_string($message) ? $message : $this->chrome('forms.rich_noMergeTagSearchResults');
     }
 
+    /** v5's name: the line shown while an attachment uploads. */
+    public function uploadingFileMessage(string|Closure|null $message): static
+    {
+        $this->uploadingFileMessage = $message;
+
+        return $this;
+    }
+
+    public function getUploadingFileMessage(): string
+    {
+        $message = $this->evaluate($this->uploadingFileMessage);
+
+        return is_string($message) ? $message : $this->chrome('forms.rich_attaching');
+    }
+
     public function fileAttachmentsDisk(string|Closure|null $disk): static
     {
         $this->fileAttachmentsDisk = $disk;
@@ -442,7 +459,7 @@ final class RichEditor extends TextField
         $props['translations'] = [
             'toolbar' => $this->chrome('forms.rich_toolbar'),
             'attachment_failed' => $this->chrome('forms.rich_attachment_failed'),
-            'attaching' => $this->chrome('forms.rich_attaching'),
+            'attaching' => $this->getUploadingFileMessage(),
             'wrong_type' => $this->chrome('forms.file_upload_wrong_type'),
             ...$this->buttonTranslations(),
             ...$this->tableToolTranslations(),
@@ -610,5 +627,93 @@ final class RichEditor extends TextField
     protected function attachmentMessageKey(string $suffix): string
     {
         return 'oriel::forms.rich_'.$suffix;
+    }
+
+    /**
+     * Refused by name, with the ground, so a Filament author's call fails where it is made instead
+     * of as an undefined method (ADR-0128). Each ground is recorded there beside the member.
+     */
+    public function customBlocks(mixed ...$arguments): never
+    {
+        throw $this->refusal(__FUNCTION__, self::CUSTOM_BLOCKS);
+    }
+
+    public function customBlocksGrid(mixed ...$arguments): never
+    {
+        throw $this->refusal(__FUNCTION__, self::CUSTOM_BLOCKS);
+    }
+
+    public function minimalCustomBlockControls(mixed ...$arguments): never
+    {
+        throw $this->refusal(__FUNCTION__, self::CUSTOM_BLOCKS);
+    }
+
+    public function searchableCustomBlocks(mixed ...$arguments): never
+    {
+        throw $this->refusal(__FUNCTION__, self::CUSTOM_BLOCKS);
+    }
+
+    public function mentions(mixed ...$arguments): never
+    {
+        throw $this->refusal(__FUNCTION__, 'mentions need a provider contract and two search endpoints Oriel does not expose, and no consumer asked for them.');
+    }
+
+    public function plugins(mixed ...$arguments): never
+    {
+        throw $this->refusal(__FUNCTION__, self::SEAM);
+    }
+
+    public function tools(mixed ...$arguments): never
+    {
+        throw $this->refusal(__FUNCTION__, self::SEAM);
+    }
+
+    public function floatingToolbars(mixed ...$arguments): never
+    {
+        throw $this->refusal(__FUNCTION__, 'the table toolbar is docked, because a menu that appears on selection is invisible to axe, and the seam it would configure has no consumer (ADR-0057 D3).');
+    }
+
+    public function runCommands(mixed ...$arguments): never
+    {
+        throw $this->refusal(__FUNCTION__, 'it drives a live editor held by a server component, and Oriel holds no component between requests.');
+    }
+
+    public function json(mixed ...$arguments): never
+    {
+        throw $this->refusal(__FUNCTION__, 'document storage would make the field compound and put a document model in front of the FormRequest (ADR-0057 D2).');
+    }
+
+    public function linkProtocols(mixed ...$arguments): never
+    {
+        throw $this->refusal(__FUNCTION__, 'the scheme allow-list is the security boundary, so the only thing a setter could do is widen it.');
+    }
+
+    public function preventFileAttachmentPathTampering(mixed ...$arguments): never
+    {
+        throw $this->refusal(__FUNCTION__, 'an attachment id cannot be forged, so there is no path to tamper with (ADR-0110).');
+    }
+
+    public function saveUploadedFileAttachmentUsing(mixed ...$arguments): never
+    {
+        throw $this->refusal(__FUNCTION__, 'the endpoint is the application\'s own route, and saveUploadedFileAttachment() is the one call it makes (ADR-0056 D3).');
+    }
+
+    public function saveFileAttachmentFromAnotherRecordUsing(mixed ...$arguments): never
+    {
+        throw $this->refusal(__FUNCTION__, 'an attachment id names a file, not a record, so content pasted between records needs no copy (ADR-0110).');
+    }
+
+    public function getFileAttachmentUrlFromAnotherRecordUsing(mixed ...$arguments): never
+    {
+        throw $this->refusal(__FUNCTION__, 'an attachment id names a file, not a record, so content pasted between records needs no lookup (ADR-0110).');
+    }
+
+    private const string CUSTOM_BLOCKS = 'a custom block is a PHP class with its own views rendered through a document round trip the HTML-string state has no model for, it rests on nine framework primitives Oriel does not own, and no consumer asked for it.';
+
+    private const string SEAM = 'the plugin seam had custom blocks and mentions as its only consumers, and both are refused, so a seam with none would be dead code.';
+
+    private function refusal(string $method, string $ground): InvalidArgumentException
+    {
+        return new InvalidArgumentException(sprintf('RichEditor::%s() is not carried on rich editor "%s": %s', $method, $this->stateKey(), $ground));
     }
 }

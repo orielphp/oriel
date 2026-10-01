@@ -1,0 +1,116 @@
+{
+    "type": "rich-editor",
+    "props": {
+        "name": "body",
+        "label": "Body",
+        "fileAttachmentsUrl": "/projects/1/rich/attachments",
+        "toolbarButtons": [
+            [
+                "bold",
+                "link",
+                "textColor",
+                "highlight",
+                "small"
+            ],
+            [
+                "h2",
+                "h3",
+                "h4",
+                "lead"
+            ],
+            [
+                "blockquote",
+                "details",
+                "grid",
+                "gridDelete"
+            ],
+            [
+                "table",
+                "attachFiles"
+            ],
+            [
+                "undo",
+                "redo"
+            ]
+        ],
+        "textColors": {
+            "brand": {
+                "label": "Brand",
+                "color": "#0ea5e9",
+                "darkColor": "#38bdf8"
+            },
+            "warning": {
+                "label": "Warning",
+                "color": "#f59e0b"
+            }
+        },
+        "customTextColors": true,
+        "resizableImages": true,
+        "editableImageAlt": true,
+        "stickyToolbar": true,
+        "stickyPanels": true,
+        "stickyOffset": "4rem",
+        "translations": {
+            "toolbar": "Formatting",
+            "attachment_failed": "That attachment could not be uploaded. Try again.",
+            "attaching": "One moment",
+            "wrong_type": "That file type is not accepted.",
+            "bold": "Bold",
+            "link": "Link",
+            "textColor": "Text colour",
+            "highlight": "Highlight",
+            "small": "Small text",
+            "h2": "Heading 2",
+            "h3": "Heading 3",
+            "h4": "Heading 4",
+            "lead": "Lead paragraph",
+            "blockquote": "Quote",
+            "details": "Collapsible details",
+            "grid": "Columns",
+            "gridDelete": "Delete columns",
+            "table": "Table",
+            "attachFiles": "Attach a file",
+            "undo": "Undo",
+            "redo": "Redo",
+            "tableToolbar": "Table",
+            "tableAddColumnBefore": "Insert column before",
+            "tableAddColumnAfter": "Insert column after",
+            "tableDeleteColumn": "Delete column",
+            "tableAddRowBefore": "Insert row above",
+            "tableAddRowAfter": "Insert row below",
+            "tableDeleteRow": "Delete row",
+            "tableMergeCells": "Merge cells",
+            "tableSplitCell": "Split cell",
+            "tableToggleHeaderRow": "Toggle header row",
+            "tableToggleHeaderCell": "Toggle header cell",
+            "tableDelete": "Delete table",
+            "textColorRemove": "Remove colour",
+            "textColorCustom": "Custom colour",
+            "gridPreset": "Layout",
+            "gridPresetPlaceholder": "Choose a layout",
+            "gridFromBreakpoint": "Side by side from",
+            "gridColumns": "Number of columns",
+            "gridAsymmetric": "Two columns of different widths",
+            "gridStartSpan": "First column width",
+            "gridEndSpan": "Second column width",
+            "gridInsert": "Insert columns",
+            "gridPresetTwo": "Two columns",
+            "gridPresetThree": "Three columns",
+            "gridPresetFour": "Four columns",
+            "gridPresetFive": "Five columns",
+            "gridPresetTwoStartThird": "Two columns, narrow first (1:2)",
+            "gridPresetTwoEndThird": "Two columns, narrow last (2:1)",
+            "gridPresetTwoStartFourth": "Two columns, narrow first (1:3)",
+            "gridPresetTwoEndFourth": "Two columns, narrow last (3:1)",
+            "gridBreakpointDefault": "Always",
+            "gridBreakpointSm": "Small screens",
+            "gridBreakpointMd": "Medium screens",
+            "gridBreakpointLg": "Large screens",
+            "gridBreakpointXl": "Extra large screens",
+            "gridBreakpoint2xl": "2x large screens",
+            "imageToolbar": "Image",
+            "imageAlt": "Alt text",
+            "imageWidth": "Width in pixels"
+        }
+    }
+}
