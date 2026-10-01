@@ -117,6 +117,24 @@ class RbOffsetResource extends RbQueryResource
     }
 }
 
+class RbSearchResource extends RbQueryResource
+{
+    /** @return list<string> */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name'];
+    }
+}
+
+class RbLimitedSearchResource extends RbLimitedResource
+{
+    /** @return list<string> */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name'];
+    }
+}
+
 class RbRecordsResource extends RbQueryResource
 {
     public static function table(Table $table): Table
@@ -211,4 +229,20 @@ it('refuses to scope a record lookup by a table query that limits its rows', fun
     expect(fn () => RbLimitedResource::resolveRecord($this->mine->id))->toThrow(LogicException::class, 'limits its query');
 
     expect(fn () => RbOffsetResource::resolveRecord($this->mine->id))->toThrow(LogicException::class, 'limits its query');
+});
+
+it('lists in global search only the records the list scopes in, so a result never 404s on open', function (): void {
+    RbSearchResource::routes();
+    $other = RbProject::create(['name' => 'Mineral', 'owner' => 'other']);
+
+    $titles = static fn (string $term): array => array_map(static fn ($result): string => $result->title, RbSearchResource::getGlobalSearchResults($term));
+
+    expect($titles('Mine'))->toBe(['Mine'])
+        ->and($titles('Theirs'))->toBe([]);
+
+    $this->get("/rb-searches/{$other->id}/edit", ['X-Inertia' => 'true'])->assertNotFound();
+});
+
+it('refuses a global search over a table that limits its query, naming the search override', function (): void {
+    expect(fn () => RbLimitedSearchResource::getGlobalSearchResults('Mine'))->toThrow(LogicException::class, 'getGlobalSearchEloquentQuery');
 });

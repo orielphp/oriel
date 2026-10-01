@@ -54,16 +54,16 @@ trait HasGlobalSearch
     }
 
     /**
-     * The query global search runs, which is NOT necessarily the query the
-     * resource's table runs. Override to scope; the docs name this as the seam
-     * an application forgets at its peril, because the search endpoint reaches
-     * across every registered resource at once.
+     * The query global search runs: the model's own, limited to the keys the resource's list table
+     * selects, as v5 shares getEloquentQuery() between its list and its search, so a record the
+     * list scopes out does not appear here to 404 on open. Override to widen or narrow it; the
+     * search endpoint reaches across every registered resource at once.
      *
      * @return Builder<covariant Model>
      */
     public static function getGlobalSearchEloquentQuery(): Builder
     {
-        return static::getModel()::query();
+        return static::listedRecordsQuery([], isResolvingRecord: false, override: 'getGlobalSearchEloquentQuery');
     }
 
     /**

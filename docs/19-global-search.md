@@ -201,9 +201,9 @@ A result action is not a form and cannot open one. There is no `requiresConfirma
 
 ## Scoping, and the mistake to avoid
 
-Global search runs `getGlobalSearchEloquentQuery()`, which defaults to an unscoped query over the resource's model.
+Global search runs `getGlobalSearchEloquentQuery()`, which defaults to the model's own query limited to the keys the resource's list table selects, so a record the list scopes out is not a search result that then 404s on open. A table fed by `records()` has no query, and the default is the model's own. A table query with a `limit()` or `offset()` is refused with a message naming this method, since a limited list cannot say which records may be searched.
 
-**This is the seam to get right.** The endpoint reaches across every registered resource in one request, so a resource that does not scope its search query exposes every row of that model to anyone who can reach the endpoint, whatever the resource's own pages do. Table scoping does not apply here: the table's query and the search query are separate.
+**This is the seam to get right.** The endpoint reaches across every registered resource in one request, so a resource that widens its search query exposes rows of that model to anyone who can reach the endpoint, whatever the resource's own pages do. The table's scope applies by default, the same way it applies to opening a record; an override replaces it, so keep the scope when you add to the query.
 
 ```php
 public static function getGlobalSearchEloquentQuery(): Builder

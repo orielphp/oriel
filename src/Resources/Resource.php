@@ -402,16 +402,30 @@ abstract class Resource
      */
     protected static function recordRouteBindingQuery(): Builder
     {
-        $without = static::recordRouteBindingWithoutScopes();
+        return static::listedRecordsQuery(static::recordRouteBindingWithoutScopes(), isResolvingRecord: true);
+    }
+
+    /**
+     * The model's own query limited to the keys the list table's scoped query selects, so what a
+     * lookup or a search may reach is what the list may draw. `$without` are scopes dropped from
+     * both the model query and the table's. A table fed by `records()` has no query and the model's
+     * own is returned.
+     *
+     * @param  list<class-string<Scope<covariant Model>>>  $without
+     * @param  string  $override  the method an author overrides to say what may be reached instead
+     * @return Builder<covariant Model>
+     */
+    protected static function listedRecordsQuery(array $without, bool $isResolvingRecord, string $override = 'recordRouteBindingQuery'): Builder
+    {
         $binding = static::getModel()::query()->withoutGlobalScopes($without);
-        $listed = static::getTable()->getQuery(isResolvingRecord: true);
+        $listed = static::getTable()->getQuery(isResolvingRecord: $isResolvingRecord);
 
         if ($listed === null) {
             return $binding;
         }
 
         if ($listed->getQuery()->limit !== null || $listed->getQuery()->offset !== null) {
-            throw new LogicException(sprintf('The table of %s limits its query, so the rows it lists cannot scope a record lookup. Override recordRouteBindingQuery() to say which records may be opened.', static::class));
+            throw new LogicException(sprintf('The table of %s limits its query, so the rows it lists cannot scope a record lookup. Override %s() to say which records may be reached.', static::class, $override));
         }
 
         $key = $binding->getModel()->getQualifiedKeyName();
