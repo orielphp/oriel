@@ -107,6 +107,8 @@ trait InteractsWithHeader
 
         $actions = $this->getHeaderActions();
 
+        Action::refuseRecordConditionsAt($actions, 'in the page header');
+
         // v5's record page hands its actions the page's record.
         if (method_exists($this, 'getRecord')) {
             $record = $this->getRecord();

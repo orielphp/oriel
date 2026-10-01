@@ -761,6 +761,50 @@ class Action extends Component
     }
 
     /**
+     * Refuses visibleForRecord() and hiddenForRecord() on actions drawn where no table asks them:
+     * a page's header or body, a repeater or builder item, a wizard's step control. A silent
+     * no-op would be a lie, as ADR-0122 D13 found for an action a modal draws.
+     *
+     * @internal
+     *
+     * @param  iterable<Component>  $drawn  actions and groups, groups searched at any depth
+     *
+     * @throws LogicException
+     */
+    public static function refuseRecordConditionsAt(iterable $drawn, string $where): void
+    {
+        $pending = [...$drawn];
+
+        while (($next = array_shift($pending)) !== null) {
+            if ($next instanceof ActionGroup) {
+                array_push($pending, ...$next->componentChildren());
+
+                continue;
+            }
+
+            if ($next instanceof self && $next->declaresRecordConditions() && ! $next->drawsTable()) {
+                throw new LogicException(sprintf(
+                    'The action "%s" is drawn %s and declares visibleForRecord() or hiddenForRecord(), which only a table asks, once per row, of the row actions it draws; here it would never run. Use visible() or hidden() instead.',
+                    $next->reactiveScopeLabel(),
+                    $where,
+                ));
+            }
+        }
+    }
+
+    /** A table in this action's modal is the one case a page asks the conditions of a non-row action: a round trip from it names the outer row. */
+    private function drawsTable(): bool
+    {
+        foreach ($this->subtreeComponents() as $component) {
+            if ($component instanceof Table) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * visibleForRecord() and hiddenForRecord() are asked where a table draws its row actions, once
      * per row. An action a modal draws is never asked them, so the condition would silently do
      * nothing; visible() and hidden() read the row a modal lends instead.

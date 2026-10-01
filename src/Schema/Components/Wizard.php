@@ -231,6 +231,8 @@ final class Wizard extends Component
             throw new InvalidArgumentException(sprintf('A %s() closure returns the Action it was given, modified; it returned %s.', $setter, get_debug_type($resolved)));
         }
 
+        Action::refuseRecordConditionsAt([$resolved], sprintf('as the wizard\'s %s control', $setter));
+
         /** @var array<string, mixed> $props */
         $props = $resolved->toNode()['props'] ?? [];
 
