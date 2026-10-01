@@ -112,3 +112,7 @@ Two stale cells were corrected and one stale size moved: the MorphToSelect resid
 ## Amendment (2026-10-01): the first elected build shipped, and the protocol declaration executed
 
 Open question 4 executed as option A, recorded in the ADR-0002 amendment of this date: protocol version 1 is frozen at the 1.0 tag, and the 40 reserved names are listed and guarded in `docs/26-the-wire-protocol.md`. The responsive table layout, the first of the twelve builds, shipped whole in ADR-0126 and the row is `full`, so eleven builds remain: 3 S, 2 M, 2 M-L and 4 L.
+
+## Amendment (2026-10-02): the file upload shipped whole
+
+ADR-0127 built the second elected member whole, with the image editor. Ten builds remain for 1.0: 3 S, 2 M, 1 M-L and 4 L.

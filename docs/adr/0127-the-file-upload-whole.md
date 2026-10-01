@@ -32,7 +32,7 @@ An uploaded file is untrusted input at every step, and the image editor is the f
 
 **T4. A link to a stored file is a belt, not a passthrough.** A descriptor's `url` reaches an `href`, an `img` source and a fetch. It is server-written for a stored file, but `files()` accepts an application's own descriptors, so a `javascript:` or `data:` URL must not become a live link. The renderer accepts `http:`, `https:`, `blob:` and a relative path, and nothing else, the same three-scheme discipline the rich editor's links keep (ADR-0057, the 2026-08-17 audit's L1). Opening is a second belt: a file that is active content (`image/svg+xml`, `text/html`, `application/xhtml+xml`, `text/xml`) gets no open link even when `openable()` is set, because a public disk serves it inline from the application's origin and an SVG with a script is then a stored cross-site script. It stays previewable (an `img` never runs script) and downloadable (the `download` attribute saves it rather than rendering it). This is a divergence from v5, which opens whatever it is given.
 
-**T5. Private visibility rides the delivery that already exists.** A private disk's preview, open and download links are the signed temporary URLs `Upload::retain()` already mints (`urlFor()`), expiring on `oriel.uploads.preview_ttl`; ADR-0110's signed attachment delivery is the same posture for rich content and needs no change here. A just-picked file has no server URL at all (it sits in the temporary store), so its preview, open and download come from the reader's own object URL in the same page, and nothing about an unclaimed file is ever addressable by anyone else. Editing a stored image fetches its descriptor URL with same-origin credentials only; a cross-origin file that refuses the fetch says so in the field and is not edited, and the failure is never swallowed into a blank canvas.
+**T5. Private visibility rides the delivery that already exists.** A private disk's preview, open and download links are the signed temporary URLs `Upload::retain()` already mints (`urlFor()`), expiring on `oriel.uploads.preview_ttl`; ADR-0110's signed attachment delivery is the same posture for rich content and needs no change here. A just-picked file has no server URL at all (it sits in the temporary store), so its preview, open and download come from the reader's own object URL in the same page, and nothing about an unclaimed file is ever addressable by anyone else. Editing a stored image loads its descriptor URL straight into an `img` (the non-visit seam forbids a new network call, and Inertia's http client forces text responses, so a fetch was never on offer); a URL the scheme belt refuses, or an image the browser cannot load, says so beside the file and is not edited, and the failure is never swallowed into a blank canvas.
 
 **T6. An image is decoded by the browser's own decoder and drawn to a canvas, never parsed by Oriel.** cropperjs reads pixels from an `img`; the EXIF, resize and crop work uses `createImageBitmap` and `canvas`. No library of ours parses a file format. An SVG is loaded through an `img` (which does not run its script), drawn to a canvas, and saved as a PNG, which is also what v5 does, so an edited SVG leaves the system as a raster.
 
@@ -54,3 +54,42 @@ Derived at the clone and decided here, with the line each rests on. BUILD means 
 | `directory()`, `storeFiles()`, `storeFileNamesIn()`, `preserveFilenames()`, `moveFiles()`, `fetchFileInformation()`, `preventFilePathTampering()` | REFUSE | T8; the token binds the path and the claim handler owns the rest |
 | `saveUploadedFileUsing()`, `getUploadedFileNameForStorageUsing()`, `getUploadedFileUsing()`, `getOpenableFileUrlUsing()`, `getDownloadableFileUrlUsing()`, `reorderUploadedFilesUsing()`, `deleteUploadedFileUsing()`, `mimeTypeMap()` | REFUSE | each is a Livewire round trip or FilePond type detection Oriel has no counterpart of; a descriptor carries what they computed |
 | direct-to-cloud and chunked uploads | REFUSE | unchanged from ADR-0042: the endpoint is the application's |
+
+## Decisions
+
+**D1. cropperjs 1.6.2 is the sixth vendored exception.** Pinned exactly, an optional peer and devDependency, external in `vite.config.ts`, lazily imported by `OrielImageEditor.vue` alone (a walk-test fails on any other importer), a named console error when the package is missing, its stylesheet restated on tokens under `.oriel-image-editor`, and `check:externals` extended so a bundled cropper source region fails the build. The CLI side-effect sweep found nothing else in the lock moved.
+
+**D2. The panel, the image rules and the editor ship as wire props on the existing `file-upload` node.** No new node, no new route, no new token kind (T2). Server validation lives in `resolveProps`: lengths and ratios are parsed there, so a bad value fails where the author wrote it. Nineteen v5 members are refused by name (T8 and the verdict table).
+
+**D3. The save waits for work in flight.** A form context exposes `trackWork`, a field registers an in-flight pick, crop or upload with it, and the form's send waits until the count is zero. Work is tracked from the pick, not from the request, because a save made while the reader was still cropping used to leave before the upload registered and carried no token.
+
+**D4. Order and links follow v5 where v5 is right.** New files lead a multiple list unless `appendFiles()`; an open link exists only under `openable()`; a stored image is editable from its own URL.
+
+**D5. Divergences from v5, recorded.** Active content gets no open link (T4). A name handed to the browser as a filename is stripped of separators and control characters (T3). An edited SVG leaves as a PNG, as in v5. The four FilePond position setters are refused instead of accepted and ignored.
+
+## Verification
+
+Core: `FileUploadWholeTest` (24) pins every setter, every refusal and every validation; `BuilderParityTest` covers the two new fixtures; `PageTest` pins the 0b refusal of `envelope` and `title`. Renderer: `file-upload-whole.test.ts` (25), `image-editor.test.ts` and `editedFileName.test.ts`. Playground: `GalleryUploadTest` (8 Feature pins on the route and the claim) and `OrielGalleryTest` (12 browser tests, the requests recorded in the page because the harness cannot attach a local file or parse multipart).
+
+Rule 6 was proven live, not by Pest: the real upload route with the real CSRF header (and the 419 control with the token withheld), the claim onto a real disk and the database write-and-restore, with the disk returned to its session-start state.
+
+## Mutation checks
+
+Run against committed work, reverted from file backups, each observed red at the served level. The results are recorded in the session report and the memory record.
+
+## Review
+
+An adversarial review of the upload, edit and delivery path ran against the committed work. Its findings and their fixes are recorded in the amendment below.
+
+## Consequences
+
+The file upload row is `settled`. Ten of ADR-0125's builds remain for 1.0 (3 S, 2 M, 1 M-L, 4 L). The upload surface and the cropperjs dependency are standing rows in `docs/security-audit.md`.
+
+## Open questions
+
+1. Direct-to-cloud and chunked uploads remain refused (ADR-0042): an application that needs them owns its endpoint.
+2. Viewport-hidden and EXIF-orientation edge cases beyond the browser's own decoder are the decoder's, not ours.
+
+## References
+
+ADR-0042 (the upload token), ADR-0057 (link belts), ADR-0110 (private delivery), ADR-0125 (the readiness read), ADR-0126, `docs/security-audit.md`, `docs/26-the-wire-protocol.md`.
