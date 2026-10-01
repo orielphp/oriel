@@ -142,11 +142,16 @@ final class PlainTextExtractor
         return implode("\n", array_filter($items, static fn (string $item): bool => $item !== ''));
     }
 
+    /**
+     * The table's own rows. A nested table's rows belong to the nested table, which the cell's
+     * recursion reaches once: a descendant query here would collect them again, and read a table
+     * nested n deep 2^n times.
+     */
     private static function table(Element $table): string
     {
         $rows = [];
 
-        foreach ($table->querySelectorAll('tr') as $row) {
+        foreach (self::ownRows($table) as $row) {
             $cells = [];
 
             foreach ($row->childNodes as $cell) {
@@ -159,6 +164,28 @@ final class PlainTextExtractor
         }
 
         return implode("\n", $rows);
+    }
+
+    /** @return list<Element> */
+    private static function ownRows(Element $table): array
+    {
+        $rows = [];
+
+        foreach ($table->childNodes as $child) {
+            if (! $child instanceof Element) {
+                continue;
+            }
+
+            $tag = strtolower($child->localName);
+
+            if ($tag === 'tr') {
+                $rows[] = $child;
+            } elseif (in_array($tag, ['thead', 'tbody', 'tfoot'], true)) {
+                array_push($rows, ...self::ownRows($child));
+            }
+        }
+
+        return $rows;
     }
 
     /** Browser whitespace: runs collapse to one space, a break stays a newline, edges go. */

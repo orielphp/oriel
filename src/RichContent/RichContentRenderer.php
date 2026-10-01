@@ -267,9 +267,15 @@ final readonly class RichContentRenderer
 
     /**
      * Writes each colour span's style from its stored name, whatever style it arrived with: the
-     * reader's is removed first, so the belt that follows only ever sees what was generated here.
-     * The same selector the editor parses with. Only the display door runs this; the edit surface
+     * reader's is removed first, so the belt that follows only sees what was generated here. (A
+     * style on any other span is the belt's to keep or drop; it holds the same exact shape.) The
+     * same selector the editor parses with, and a name is read exactly as the editor reads it, so a
+     * padded one paints nothing on either side. Only the display door runs this; the edit surface
      * paints from its own palette.
+     *
+     * A span gains about eighty bytes of style, and the document is cut at the sanitizer's limit
+     * after this, so the pass spends only the room the cut leaves: past it a span stays unstyled,
+     * where the alternative was losing the end of the document.
      */
     private function resolveTextColors(Element $body): void
     {
@@ -283,19 +289,34 @@ final readonly class RichContentRenderer
             ? TextColor::getDefaults()
             : TextColor::normalize($this->textColorPalette(), 'RichContentRenderer');
 
+        $room = self::MAX_INPUT_LENGTH - strlen($body->innerHTML);
+
         foreach ($spans as $span) {
+            $old = $span->getAttribute('style');
             $span->removeAttribute('style');
+            $room += $old === null ? 0 : strlen($old) + 9;
 
             $name = $span->getAttribute('data-color');
-            $light = $name === null ? null : ($palette[$name] ?? null)?->getColor() ?? CssColor::sanitize($name);
 
-            if ($name === null || $light === null) {
+            if ($name === null || ! TextColor::isStorableName($name)) {
                 continue;
             }
 
-            $dark = ($palette[$name] ?? null)?->getDarkColor() ?? $light;
+            $light = ($palette[$name] ?? null)?->getColor() ?? CssColor::sanitize($name);
 
-            $span->setAttribute('style', sprintf('--color: %s; --dark-color: %s', $light, $dark));
+            if ($light === null) {
+                continue;
+            }
+
+            $style = sprintf('--color: %s; --dark-color: %s', $light, ($palette[$name] ?? null)?->getDarkColor() ?? $light);
+            $cost = strlen($style) + 9;
+
+            if ($cost > $room) {
+                continue;
+            }
+
+            $room -= $cost;
+            $span->setAttribute('style', $style);
         }
     }
 
@@ -388,6 +409,15 @@ final readonly class RichContentRenderer
             // `srcset` to the `src` the media schemes check and a private attachment re-signs.
             ->dropAttribute('srcset', '*')
             ->dropElement('source')
+            // Elements the toolbar cannot produce that change how the REST of a document parses or
+            // moves: `plaintext` never closes, so a mail or a server-rendered page loses everything
+            // after it, `xmp`, `listing` and `template` switch the parser's mode or hide their
+            // content, and `marquee` moves text no reader asked to move.
+            ->dropElement('plaintext')
+            ->dropElement('xmp')
+            ->dropElement('listing')
+            ->dropElement('template')
+            ->dropElement('marquee')
             ->allowLinkSchemes(['http', 'https', 'mailto'])
             ->allowMediaSchemes(['http', 'https'])
             // A relative URL carries no scheme, so it cannot be `javascript:`, and Symfony checks
