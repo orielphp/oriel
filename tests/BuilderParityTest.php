@@ -140,6 +140,7 @@ use Oriel\Oriel\Schema\QueryBuilder\RelationshipConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\SelectConstraint;
 use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
 use Oriel\Oriel\Schema\Support\Countries;
+use Oriel\Oriel\Schema\Support\FormState;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 use Oriel\Oriel\Tests\Fixtures\FixtureProject;
 use Oriel\Oriel\Tests\Fixtures\FixtureProjectsTable;
@@ -1277,6 +1278,22 @@ function fixtureBuilders(): array
                         MorphToSelectType::make(FixtureTask::class)->label('Task'),
                     ]),
             ]),
+        // A type that reads its model, chosen, on a searchable picker: the key select carries the
+        // options route with the type as `type` on its url and no embedded records. The url is set
+        // by hand here because no resource injects one outside a resource.
+        'nodes/morph-to-select-async.json' => fn (): Component => Form::make('/tasks')
+            ->reactive('/tasks/_oriel/reactive')
+            ->schema([
+                MorphToSelect::make('assignable')
+                    ->label('Assigned to')
+                    ->searchable()
+                    ->modifyKeySelectUsing(fn (Select $select): Select => $select->optionsUrl('/tasks/options/assignable_id'))
+                    ->types([
+                        MorphToSelectType::make(FixtureProject::class)->alias('project')->label('Project')->titleAttribute('name'),
+                        MorphToSelectType::make(FixtureTask::class)->alias('task')->label('Task')->options([7 => 'Ship it']),
+                    ]),
+            ])
+            ->state(FormState::make(['assignable_type' => 'project'])),
         // steps() as the whole modal body. Exactly one wizard node is the schema, which lets the
         // renderer infer that the body owns the footer.
         'nodes/action-steps.json' => fn (): Component => Action::make('Start the setup')

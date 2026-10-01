@@ -5,12 +5,19 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields\MorphToSelect;
 
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
 /**
  * One candidate type of a polymorphic relation, v5's MorphToSelect\Type. The candidates are
  * author-supplied in both frameworks. The alias is what the `_type` column stores; it defaults to
  * the model's getMorphClass(), so a morph map's short alias applies automatically.
+ *
+ * A type either embeds its records through options(), or reads them from its model through
+ * titleAttribute() (or a search closure), as v5's does. The second kind is searched through the
+ * options route when the picker is searchable; the picker owns that search, this class only holds
+ * the declaration.
  */
 final class Type
 {
@@ -20,6 +27,19 @@ final class Type
     private ?string $alias = null;
 
     private ?string $label = null;
+
+    private ?string $titleAttribute = null;
+
+    /** @var list<string>|null */
+    private ?array $searchColumns = null;
+
+    private ?Closure $modifyOptionsQueryUsing = null;
+
+    private ?Closure $getOptionLabelFromRecordUsing = null;
+
+    private ?Closure $getSearchResultsUsing = null;
+
+    private ?Closure $getOptionLabelUsing = null;
 
     /**
      * @param  class-string  $model
@@ -59,6 +79,58 @@ final class Type
     {
         $this->options = $options;
 
+        return $this->guardSource();
+    }
+
+    /** v5's: the column that labels a record, read from the model rather than embedded. */
+    public function titleAttribute(?string $name): self
+    {
+        $this->titleAttribute = $name;
+
+        return $this->guardSource();
+    }
+
+    /**
+     * v5's: the columns a search matches, the title attribute when unset. A dot traverses a
+     * relation or a JSON column, as every Oriel option search does.
+     *
+     * @param  list<string>|null  $columns
+     */
+    public function searchColumns(?array $columns): self
+    {
+        $this->searchColumns = $columns;
+
+        return $this;
+    }
+
+    /** v5's: shapes the type's query, with `query` injected; it runs on the server only. */
+    public function modifyOptionsQueryUsing(?Closure $callback): self
+    {
+        $this->modifyOptionsQueryUsing = $callback;
+
+        return $this;
+    }
+
+    public function getOptionLabelFromRecordUsing(?Closure $callback): self
+    {
+        $this->getOptionLabelFromRecordUsing = $callback;
+
+        return $this->guardSource();
+    }
+
+    /** v5's: replaces the whole search, with `search` injected. It owns its own limit. */
+    public function getSearchResultsUsing(?Closure $callback): self
+    {
+        $this->getSearchResultsUsing = $callback;
+
+        return $this->guardSource();
+    }
+
+    /** v5's: the stored key's label when no list holds it, with `value` injected. */
+    public function getOptionLabelUsing(?Closure $callback): self
+    {
+        $this->getOptionLabelUsing = $callback;
+
         return $this;
     }
 
@@ -95,5 +167,88 @@ final class Type
     public function resolvedOptions(): array|Closure
     {
         return $this->options ?? [];
+    }
+
+    /** Whether the records come from the model rather than from options(). */
+    public function readsModel(): bool
+    {
+        return $this->titleAttribute !== null || $this->getOptionLabelFromRecordUsing !== null || $this->getSearchResultsUsing !== null;
+    }
+
+    /** Whether a list can be built without a search term, which a search closure alone cannot. */
+    public function listsWithoutSearch(): bool
+    {
+        return $this->titleAttribute !== null || $this->getOptionLabelFromRecordUsing !== null;
+    }
+
+    public function searchClosure(): ?Closure
+    {
+        return $this->getSearchResultsUsing;
+    }
+
+    public function labelClosure(): ?Closure
+    {
+        return $this->getOptionLabelUsing;
+    }
+
+    public function queryModifier(): ?Closure
+    {
+        return $this->modifyOptionsQueryUsing;
+    }
+
+    /**
+     * The columns a search matches, v5's `$searchColumns ?? [$titleAttribute]`.
+     *
+     * @return list<string>
+     */
+    public function resolvedSearchColumns(): array
+    {
+        if ($this->searchColumns !== null) {
+            return $this->searchColumns;
+        }
+
+        if ($this->titleAttribute === null) {
+            throw new InvalidArgumentException(sprintf('The morph-to type "%s" labels its records through getOptionLabelFromRecordUsing() with no title attribute, so its search has no column to match. Name the columns with searchColumns([...]).', $this->model));
+        }
+
+        return [$this->titleAttribute];
+    }
+
+    /** A record's label: the closure, else the title attribute, as v5 reads it. */
+    public function labelFor(Model $record): string
+    {
+        if ($this->getOptionLabelFromRecordUsing !== null) {
+            $label = ($this->getOptionLabelFromRecordUsing)($record);
+
+            return is_scalar($label) ? (string) $label : '';
+        }
+
+        $label = data_get($record, str_replace('->', '.', (string) $this->titleAttribute));
+
+        return is_scalar($label) ? (string) $label : '';
+    }
+
+    /**
+     * Ordered by the title attribute when nothing else orders it, as v5 orders it.
+     *
+     * @param  Builder<covariant Model>  $query
+     * @return Builder<covariant Model>
+     */
+    public function ordered(Builder $query): Builder
+    {
+        if ($this->titleAttribute !== null && ($query->getQuery()->orders ?? []) === []) {
+            $query->orderBy(str_contains($this->titleAttribute, '->') ? $this->titleAttribute : $query->qualifyColumn($this->titleAttribute));
+        }
+
+        return $query;
+    }
+
+    private function guardSource(): self
+    {
+        if ($this->options !== null && $this->readsModel()) {
+            throw new InvalidArgumentException(sprintf('The morph-to type "%s" declares both options() and a model source (titleAttribute(), getOptionLabelFromRecordUsing() or getSearchResultsUsing()); a type embeds its records or reads them from its model, not both.', $this->model));
+        }
+
+        return $this;
     }
 }

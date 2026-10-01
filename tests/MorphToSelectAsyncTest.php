@@ -1,0 +1,406 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+use Oriel\Oriel\Resources\Pages\EditRecord;
+use Oriel\Oriel\Resources\Pages\ListRecords;
+use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\MorphToSelect;
+use Oriel\Oriel\Schema\Components\Fields\MorphToSelect\Type;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
+use Oriel\Oriel\Schema\Support\FormState;
+
+/*
+ * The key select's async options. The options route carries the type selector's state as `type`,
+ * and the server resolves it against the declared types by alias and nothing else: a class name,
+ * an undeclared alias, an embedded type's alias or an empty one answers 404, as an undeclared
+ * field does. The search runs the type's own query, LIKE-escaped, limited, over its declared
+ * columns only, and the ADR-0121 gate holds for the key select's ancestors and for the type
+ * selector beside it.
+ */
+class MtsPerson extends Model
+{
+    protected $table = 'mts_people';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+class MtsTeam extends Model
+{
+    protected $table = 'mts_teams';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+class MtsTask extends Model
+{
+    protected $table = 'mts_tasks';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+function mtsPerson(): Type
+{
+    return Type::make(MtsPerson::class)
+        ->alias('person')
+        ->label('Person')
+        ->titleAttribute('name')
+        ->modifyOptionsQueryUsing(fn (Builder $query): Builder => $query->where('archived', false));
+}
+
+function mtsTeam(): Type
+{
+    return Type::make(MtsTeam::class)->alias('team')->label('Team')->options([1 => 'Embedded Platform']);
+}
+
+function mtsPicker(string $name): MorphToSelect
+{
+    return MorphToSelect::make($name)->searchable()->types([mtsPerson(), mtsTeam()]);
+}
+
+class MtsUpdateRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /** @return array<string, mixed> */
+    public function rules(): array
+    {
+        return [];
+    }
+}
+
+class MtsTaskResource extends Resource
+{
+    protected static ?string $model = MtsTask::class;
+
+    protected static ?string $slug = 'mts-tasks';
+
+    protected static ?string $updateRequest = MtsUpdateRequest::class;
+
+    public static int $limit = 50;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            mtsPicker('assignable')->optionsLimit(static::$limit),
+            MorphToSelect::make('owner')->searchable()->types([
+                mtsPerson()->searchColumns(['name', 'email']),
+                Type::make(MtsTeam::class)->alias('team')->titleAttribute('name'),
+            ]),
+            mtsPicker('hidden_pick')->hidden(),
+            mtsPicker('typeless')->modifyTypeSelectUsing(fn (Select $select): Select => $select->hidden()),
+            mtsPicker('locked')->modifyTypeSelectUsing(fn (Select $select): Select => $select->disabled()),
+            mtsPicker('state_locked')->modifyTypeSelectUsing(fn (Select $select): Select => $select->disabled(fn (Get $get): bool => true)),
+            mtsPicker('key_locked')->modifyKeySelectUsing(fn (Select $select): Select => $select->disabled()),
+            MorphToSelect::make('custom')->searchable()->types([
+                Type::make(MtsPerson::class)->alias('person')
+                    ->getSearchResultsUsing(fn (string $search): array => ['c-'.$search => 'Custom '.$search])
+                    ->getOptionLabelUsing(fn (mixed $value): string => 'Label for '.$value),
+            ]),
+            MorphToSelect::make('labelled')->searchable()->types([
+                mtsPerson()->getOptionLabelFromRecordUsing(fn (MtsPerson $record): string => strtoupper((string) $record->getAttribute('name'))),
+            ]),
+        ]);
+    }
+
+    /** @return array<string, class-string> */
+    public static function getPages(): array
+    {
+        return ['index' => ListRecords::class, 'edit' => EditRecord::class];
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(MtsTask::query())->columns([TextColumn::make('id')])
+            ->recordActions([
+                Action::make('Reassign')->key('reassign')->action('/mts-tasks/{key}/reassign')->schema([mtsPicker('row_pick')]),
+            ]);
+    }
+}
+
+function mtsKeySelect(array $state, ?MtsTask $record = null): array
+{
+    $form = MtsTaskResource::form(Form::make('/mts-tasks'))->reactive('/mts-tasks/_oriel/reactive');
+    $form->record($record);
+    MtsTaskResource::prepareForm($form);
+    $form->state(FormState::make($state));
+
+    return $form->toNode()['children'][0]['children'][1]['props'];
+}
+
+beforeEach(function (): void {
+    Schema::create('mts_people', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+        $table->string('email')->nullable();
+        $table->string('note')->nullable();
+        $table->boolean('archived')->default(false);
+    });
+    Schema::create('mts_teams', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+    Schema::create('mts_tasks', function (Blueprint $table): void {
+        $table->id();
+        $table->nullableMorphs('assignable');
+        $table->nullableMorphs('owner');
+    });
+
+    MtsPerson::insert([
+        ['id' => 1, 'name' => 'Ada Lovelace', 'email' => 'ada@example.test', 'note' => 'needle', 'archived' => false],
+        ['id' => 2, 'name' => 'Grace Hopper', 'email' => 'grace@example.test', 'note' => null, 'archived' => false],
+        ['id' => 3, 'name' => 'Archived Adams', 'email' => null, 'note' => null, 'archived' => true],
+        ['id' => 4, 'name' => '100% Ada', 'email' => null, 'note' => null, 'archived' => false],
+    ]);
+    MtsTeam::insert([['id' => 1, 'name' => 'Platform'], ['id' => 2, 'name' => 'Design']]);
+    MtsTask::insert([['id' => 1, 'assignable_type' => 'person', 'assignable_id' => 2, 'owner_type' => 'person', 'owner_id' => 1]]);
+
+    MtsTaskResource::$limit = 50;
+    MtsTaskResource::routes();
+});
+
+afterEach(function (): void {
+    Schema::dropIfExists('mts_people');
+    Schema::dropIfExists('mts_teams');
+    Schema::dropIfExists('mts_tasks');
+});
+
+// ---- the wire: the discriminator rides the existing optionsUrl ----
+
+it('points the key select at the options route with the chosen type as the discriminator', function () {
+    $key = mtsKeySelect(['assignable_type' => 'person']);
+
+    expect($key['optionsUrl'])->toBe('/mts-tasks/options/assignable_id?type=person')
+        ->and($key)->not->toHaveKey('disabled');
+});
+
+// The positive control for the URL above, and its two suppressions: an embedded type rides the
+// node with no URL, and no type at all has nothing to search.
+it('carries no options URL for an embedded type, nor before a type is chosen', function () {
+    $team = mtsKeySelect(['assignable_type' => 'team']);
+    $none = mtsKeySelect([]);
+
+    expect($team)->not->toHaveKey('optionsUrl')
+        ->and($team['options'])->toBe([['value' => 1, 'label' => 'Embedded Platform']])
+        ->and($none)->not->toHaveKey('optionsUrl')
+        ->and($none['disabled'])->toBeTrue();
+});
+
+it('appends the discriminator after a query the url already carries, as a row action url does', function () {
+    $field = mtsPicker('assignable')->modifyKeySelectUsing(fn (Select $select): Select => $select->optionsUrl('/mts-tasks/options/assignable_id?action=reassign&row=1'));
+    $form = Form::make('/tasks')->reactive('/r')->schema([$field])->state(FormState::make(['assignable_type' => 'person']));
+
+    expect($form->toNode()['children'][0]['children'][1]['props']['optionsUrl'])->toBe('/mts-tasks/options/assignable_id?action=reassign&row=1&type=person');
+
+    $this->get('/mts-tasks/options/row_pick_id?action=reassign&row=1&type=person&search=ada')
+        ->assertOk()
+        ->assertExactJson([['value' => 4, 'label' => '100% Ada'], ['value' => 1, 'label' => 'Ada Lovelace']]);
+});
+
+// An edit names a record no first page need hold: the label resolves through the type's own query.
+it('labels the stored key on an edit through the type, without the key being in any page', function () {
+    $key = mtsKeySelect(['assignable_type' => 'person', 'assignable_id' => 2], MtsTask::query()->find(1));
+
+    expect($key['selectedOptions'])->toBe([['value' => 2, 'label' => 'Grace Hopper']])
+        ->and($key['options'])->toBe([]);
+});
+
+it('labels through the type modifyOptionsQueryUsing, so an out-of-scope key gets no label', function () {
+    $key = mtsKeySelect(['assignable_type' => 'person', 'assignable_id' => 3]);
+
+    expect($key)->not->toHaveKey('selectedOptions');
+});
+
+// ---- the route ----
+
+it('searches the chosen type through the options route', function () {
+    $this->get('/mts-tasks/options/assignable_id?type=person&search=ada')
+        ->assertOk()
+        ->assertExactJson([['value' => 4, 'label' => '100% Ada'], ['value' => 1, 'label' => 'Ada Lovelace']]);
+});
+
+it('answers the discriminator rather than the record the edit route names', function () {
+    $this->get('/mts-tasks/options/owner_id/1?type=team&search=plat')
+        ->assertOk()
+        ->assertExactJson([['value' => 1, 'label' => 'Platform']]);
+
+    $this->get('/mts-tasks/options/owner_id/1?type=person&search=grace')
+        ->assertOk()
+        ->assertExactJson([['value' => 2, 'label' => 'Grace Hopper']]);
+});
+
+it('runs modifyOptionsQueryUsing on the server, so an archived record is never offered', function () {
+    $this->get('/mts-tasks/options/assignable_id?type=person&search=adams')->assertOk()->assertExactJson([]);
+    // Positive control: the same term finds the record on a type with no scope.
+    $this->get('/mts-tasks/options/assignable_id?type=person&search=grace')->assertOk()->assertJsonCount(1);
+});
+
+it('escapes the search term, so a wildcard matches itself', function () {
+    $this->get('/mts-tasks/options/assignable_id?type=person&search=%25')
+        ->assertOk()
+        ->assertExactJson([['value' => 4, 'label' => '100% Ada']]);
+
+    $this->get('/mts-tasks/options/assignable_id?type=person&search=_')->assertOk()->assertExactJson([]);
+});
+
+it('searches the declared columns and no other', function () {
+    // `note` is on the table and declared nowhere.
+    $this->get('/mts-tasks/options/owner_id?type=person&search=needle')->assertOk()->assertExactJson([]);
+    // Positive control: a declared searchColumns() entry matches.
+    $this->get('/mts-tasks/options/owner_id?type=person&search=grace%40')->assertOk()->assertExactJson([['value' => 2, 'label' => 'Grace Hopper']]);
+    // The title attribute alone, where searchColumns() is not declared.
+    $this->get('/mts-tasks/options/assignable_id?type=person&search=grace%40')->assertOk()->assertExactJson([]);
+});
+
+it('limits the results on the server, at 50 by default and at optionsLimit()', function () {
+    MtsPerson::insert(array_map(fn (int $i): array => ['name' => "Bulk {$i}", 'archived' => false], range(1, 60)));
+
+    $this->get('/mts-tasks/options/assignable_id?type=person&search=bulk')->assertOk()->assertJsonCount(50);
+
+    MtsTaskResource::$limit = 3;
+
+    $this->get('/mts-tasks/options/assignable_id?type=person&search=bulk')->assertOk()->assertJsonCount(3);
+});
+
+it('refuses every discriminator that is not a declared async type alias', function (string $query) {
+    $this->get("/mts-tasks/options/assignable_id?search=a{$query}")->assertNotFound();
+})->with([
+    'missing' => [''],
+    'empty' => ['&type='],
+    'undeclared' => ['&type=robot'],
+    'a class name in the alias slot' => ['&type='.urlencode(MtsPerson::class)],
+    'an undeclared class' => ['&type='.urlencode(MtsTask::class)],
+    'a table name' => ['&type=mts_people'],
+    'an embedded type' => ['&type=team'],
+    'an array' => ['&type[]=person'],
+    'a case variant' => ['&type=Person'],
+]);
+
+it('answers 404 for a hidden picker, and 200 for the visible control beside it', function () {
+    $this->get('/mts-tasks/options/hidden_pick_id?type=person&search=ada')->assertNotFound();
+    $this->get('/mts-tasks/options/assignable_id?type=person&search=ada')->assertOk();
+});
+
+it('answers 404 when the type selector is hidden or disabled without state', function (string $field) {
+    $this->get("/mts-tasks/options/{$field}?type=person&search=ada")->assertNotFound();
+})->with(['typeless_id', 'locked_id', 'key_locked_id']);
+
+// A type selector disabled by a closure over $get is the reader's own interface logic, which the
+// route has no state to ask (ADR-0121 D1), so it answers like an enabled one.
+it('answers when the type selector is disabled by a state-reading closure', function () {
+    $this->get('/mts-tasks/options/state_locked_id?type=person&search=ada')->assertOk()->assertJsonCount(2);
+});
+
+it('serves a type getSearchResultsUsing() with the term, and labels through its getOptionLabelUsing()', function () {
+    $this->get('/mts-tasks/options/custom_id?type=person&search=zed')
+        ->assertOk()
+        ->assertExactJson([['value' => 'c-zed', 'label' => 'Custom zed']]);
+
+    $form = MtsTaskResource::form(Form::make('/mts-tasks'))->reactive('/r');
+    MtsTaskResource::prepareForm($form);
+    $form->state(FormState::make(['custom_type' => 'person', 'custom_id' => 'c-9']));
+
+    $fieldsets = array_values(array_filter($form->toNode()['children'], fn (array $node): bool => ($node['children'][1]['props']['name'] ?? null) === 'custom_id'));
+
+    expect($fieldsets[0]['children'][1]['props']['selectedOptions'])->toBe([['value' => 'c-9', 'label' => 'Label for c-9']]);
+});
+
+it('labels search results through getOptionLabelFromRecordUsing()', function () {
+    $this->get('/mts-tasks/options/labelled_id?type=person&search=grace')
+        ->assertOk()
+        ->assertExactJson([['value' => 2, 'label' => 'GRACE HOPPER']]);
+});
+
+// ---- validation: the async key must be one the chosen type's query returns ----
+
+it('validates an async key against the chosen type query, and an embedded one against its options', function () {
+    $validate = function (array $body): array {
+        $form = MtsTaskResource::form(Form::make('/mts-tasks'));
+        $request = Request::create('/mts-tasks', 'POST', $body);
+
+        $rules = array_intersect_key($form->getValidationRules($request), array_flip(['assignable_type', 'assignable_id']));
+
+        return Validator::make($body, $rules)->validate();
+    };
+
+    expect($validate(['assignable_type' => 'person', 'assignable_id' => 2]))->toBe(['assignable_type' => 'person', 'assignable_id' => 2])
+        ->and($validate(['assignable_type' => 'team', 'assignable_id' => 1]))->toBe(['assignable_type' => 'team', 'assignable_id' => 1])
+        ->and($validate(['assignable_type' => null, 'assignable_id' => null]))->toBe(['assignable_type' => null, 'assignable_id' => null])
+        ->and(fn () => $validate(['assignable_type' => 'person', 'assignable_id' => 3]))->toThrow(ValidationException::class)
+        ->and(fn () => $validate(['assignable_type' => 'person', 'assignable_id' => 99]))->toThrow(ValidationException::class)
+        ->and(fn () => $validate(['assignable_type' => 'team', 'assignable_id' => 2]))->toThrow(ValidationException::class)
+        ->and(fn () => $validate(['assignable_type' => null, 'assignable_id' => 2]))->toThrow(ValidationException::class);
+});
+
+// ---- the builder ----
+
+it('embeds a query-backed type capped at optionsLimit when the picker is not searchable, with no route', function () {
+    $field = MorphToSelect::make('assignable')->optionsLimit(1)->types([mtsPerson()]);
+    $form = Form::make('/tasks')->reactive('/tasks/_oriel/reactive')->schema([$field])
+        ->state(FormState::make(['assignable_type' => 'person']));
+
+    $key = $form->toNode()['children'][0]['children'][1]['props'];
+
+    expect($key['options'])->toBe([['value' => 4, 'label' => '100% Ada']])
+        ->and($key)->not->toHaveKey('optionsUrl');
+});
+
+it('hands the two selects to modifyTypeSelectUsing() and modifyKeySelectUsing()', function () {
+    $field = MorphToSelect::make('assignable')
+        ->types([mtsTeam()])
+        ->modifyTypeSelectUsing(fn (Select $select): Select => $select->placeholder('Pick a kind'))
+        ->modifyKeySelectUsing(fn (Select $select): Select => $select->placeholder('Pick a record'));
+
+    $children = Form::make('/tasks')->reactive('/r')->schema([$field])->toNode()['children'][0]['children'];
+
+    expect($children[0]['props']['placeholder'])->toBe('Pick a kind')
+        ->and($children[1]['props']['placeholder'])->toBe('Pick a record');
+});
+
+it('hands the toggle bar to modifyTypeSelectUsing() as toggleButtons', function () {
+    $field = MorphToSelect::make('assignable')
+        ->typeSelectToggleButtons()
+        ->types([mtsTeam()])
+        ->modifyTypeSelectUsing(fn (ToggleButtons $toggleButtons): ToggleButtons => $toggleButtons->inline(false));
+
+    expect(Form::make('/tasks')->reactive('/r')->schema([$field])->toNode()['children'][0]['children'][0]['props'])->not->toHaveKey('inline');
+});
+
+it('refuses a type that declares both embedded options and a title attribute', function () {
+    expect(fn () => Type::make(MtsPerson::class)->options([1 => 'A'])->titleAttribute('name'))
+        ->toThrow(InvalidArgumentException::class, 'both');
+    expect(fn () => Type::make(MtsPerson::class)->titleAttribute('name')->options([1 => 'A']))
+        ->toThrow(InvalidArgumentException::class, 'both');
+});
+
+it('refuses a search-only type on a picker that is not searchable', function () {
+    $field = MorphToSelect::make('assignable')->types([
+        Type::make(MtsPerson::class)->alias('person')->getSearchResultsUsing(fn (): array => []),
+    ]);
+
+    expect(fn () => Form::make('/tasks')->reactive('/r')->schema([$field])->state(FormState::make(['assignable_type' => 'person']))->toNode())
+        ->toThrow(InvalidArgumentException::class, 'searchable()');
+});

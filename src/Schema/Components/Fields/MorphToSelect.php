@@ -5,13 +5,20 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\MorphToSelect\Type;
+use Oriel\Oriel\Schema\Components\Fields\Rules\InQuery;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Utilities\Set;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
+use Oriel\Oriel\Schema\Support\OptionList;
+use Oriel\Oriel\Schema\Support\OptionSearch;
 
 /**
  * A type select plus a key select for a polymorphic relation. Like v5's, it is a fieldset wrapping
@@ -21,9 +28,12 @@ use Oriel\Oriel\Schema\Concerns\HasLabel;
  * reading a live relation as v5 does, so the field works outside resource pages; columnNames()
  * overrides them.
  *
- * Refused: `preload()` (the options are embedded), `native()` (the renderer derives its
- * presentation), `allowHtml()` (markup is never passed through) and `searchingMessage()` (no Oriel
- * equivalent). Async search for the key select is not built.
+ * A type that reads its model is searched through the options route when the picker is
+ * searchable. The url carries the type selector's state as `type`, and the search resolves it
+ * against the declared aliases alone, so a client never names a class.
+ *
+ * Refused: `preload()`, `native()` (the renderer derives its presentation), `allowHtml()` (markup is
+ * never passed through) and `searchingMessage()` (no Oriel equivalent).
  */
 final class MorphToSelect extends Component
 {
@@ -42,6 +52,12 @@ final class MorphToSelect extends Component
     private bool|Closure $searchable = false;
 
     private bool|Closure $typeSelectToggleButtons = false;
+
+    private int|Closure $optionsLimit = 50;
+
+    private ?Closure $modifyTypeSelectUsing = null;
+
+    private ?Closure $modifyKeySelectUsing = null;
 
     private ?string $relationship = null;
 
@@ -100,12 +116,43 @@ final class MorphToSelect extends Component
         return $this;
     }
 
-    /** Client-side filtering on both selects, over the embedded options. */
+    /**
+     * Client-side filtering over embedded options; a type that reads its model is searched on the
+     * server instead.
+     */
     public function searchable(bool|Closure $condition = true): static
     {
         $this->searchable = $condition;
 
+        return $this->rebuild();
+    }
+
+    /** v5's default of 50: the cap on a type's search, and on its list when not searchable. */
+    public function optionsLimit(int|Closure $limit): static
+    {
+        $this->optionsLimit = $limit;
+
         return $this;
+    }
+
+    /**
+     * v5's: receives the type half as `select`, or as `toggleButtons` under
+     * typeSelectToggleButtons(), and returns it. Evaluated once, when the halves are built, with
+     * no form state.
+     */
+    public function modifyTypeSelectUsing(?Closure $callback): static
+    {
+        $this->modifyTypeSelectUsing = $callback;
+
+        return $this->rebuild();
+    }
+
+    /** v5's: receives the key half as `select` and returns it, evaluated as above. */
+    public function modifyKeySelectUsing(?Closure $callback): static
+    {
+        $this->modifyKeySelectUsing = $callback;
+
+        return $this->rebuild();
     }
 
     /**
@@ -177,16 +224,17 @@ final class MorphToSelect extends Component
      */
     private function selects(): array
     {
-        $types = $this->types;
         $keyColumn = $this->keyColumn();
         $typeColumn = $this->typeColumn();
         $byAlias = [];
 
-        foreach ($types as $type) {
+        foreach ($this->types as $type) {
             $byAlias[$type->resolvedAlias()] = $type;
         }
 
-        $chosen = static fn (mixed $value): string => is_scalar($value) ? (string) $value : '';
+        $chosen = static fn (Get $get): ?Type => $byAlias[self::alias($get($typeColumn))] ?? null;
+        $searchesServer = $this->evaluate($this->searchable) === true
+            && array_filter($byAlias, static fn (Type $type): bool => $type->readsModel()) !== [];
 
         $typeSelect = $this->evaluate($this->typeSelectToggleButtons) === true
             ? ToggleButtons::make($typeColumn)
@@ -216,17 +264,180 @@ final class MorphToSelect extends Component
                     $set($keyColumn, null);
                 });
 
+        $typeSelect = $this->modified($this->modifyTypeSelectUsing, $typeSelect, ['select' => $typeSelect, 'toggleButtons' => $typeSelect]);
+
         $keySelect = Select::make($keyColumn)
-            ->label(fn (Get $get): string => ($byAlias[$chosen($get($typeColumn))] ?? null)?->resolvedLabel() ?? $this->chrome('forms.morph_to_select_key'))
+            ->label(fn (Get $get): string => $chosen($get)?->resolvedLabel() ?? $this->chrome('forms.morph_to_select_key'))
             ->hiddenLabel()
-            ->options(fn (Get $get): array|Closure => ($byAlias[$chosen($get($typeColumn))] ?? null)?->resolvedOptions() ?? [])
-            ->required(fn (Get $get): bool => $this->evaluate($this->required) === true && ($byAlias[$chosen($get($typeColumn))] ?? null) !== null)
+            ->options(fn (Get $get): array|Closure => $this->embeddedOptions($chosen($get), $searchesServer))
+            ->getOptionLabelUsing(fn (Get $get, mixed $value): ?string => $this->labelOf($chosen($get), $value))
+            ->required(fn (Get $get): bool => $this->evaluate($this->required) === true && $chosen($get) !== null)
             ->searchable(fn (): bool => $this->evaluate($this->searchable) === true)
             // Disabled rather than hidden (v5 hides it and adds dehydratedWhenHidden()), and still
             // written: clearing the type must clear the key, and with no options only null passes.
-            ->disabled(fn (Get $get): bool => ($byAlias[$chosen($get($typeColumn))] ?? null) === null)
+            ->disabled(fn (Get $get): bool => $chosen($get) === null)
             ->dehydrated();
 
-        return [$typeSelect, $keySelect];
+        if ($searchesServer) {
+            $keySelect
+                ->getSearchResultsUsing(fn (string $search, Request $request): array => $this->search($typeSelect, $byAlias, $request->query('type'), $search))
+                ->optionsUrlQueryUsing(fn (Get $get): ?array => $chosen($get)?->readsModel() === true ? ['type' => self::alias($get($typeColumn))] : null)
+                // The search makes the key an open set, so no `in` is derived; this is its
+                // replacement, scoped to the chosen type as the options are.
+                ->rule(fn (Get $get): mixed => $this->keyRule($chosen($get)));
+        }
+
+        return [$typeSelect, $this->modified($this->modifyKeySelectUsing, $keySelect, ['select' => $keySelect])];
+    }
+
+    private static function alias(mixed $value): string
+    {
+        return is_string($value) || is_int($value) ? (string) $value : '';
+    }
+
+    /**
+     * @param  array<string, mixed>  $named
+     */
+    private function modified(?Closure $callback, Field $field, array $named): Field
+    {
+        $result = $callback === null ? null : $this->evaluate($callback, $named);
+
+        return $result instanceof Field ? $result : $field;
+    }
+
+    /**
+     * What rides the node: a type's own options, a model type's records when nothing searches the
+     * server, and nothing for a model type the options route searches.
+     *
+     * @return array<array-key, mixed>|Closure
+     */
+    private function embeddedOptions(?Type $type, bool $searchesServer): array|Closure
+    {
+        if ($type === null) {
+            return [];
+        }
+
+        if (! $type->readsModel()) {
+            return $type->resolvedOptions();
+        }
+
+        if ($searchesServer) {
+            return [];
+        }
+
+        if (! $type->listsWithoutSearch()) {
+            throw new InvalidArgumentException(sprintf('The morph-to type "%s" declares only getSearchResultsUsing(), which needs a search term, on a picker that is not searchable(). Make the picker searchable(), or give the type a titleAttribute().', $type->model()));
+        }
+
+        return $this->pairs($type, $type->ordered($this->query($type))->limit($this->limit()));
+    }
+
+    /**
+     * The options route's answer for the key select. The type comes from the declared aliases and
+     * nothing else; an alias that is missing, undeclared or names an embedded type, or a type
+     * selector the page hides or disables, answers 404 as an undeclared field does.
+     *
+     * @param  array<string, Type>  $byAlias
+     * @return list<array{value: mixed, label: mixed}>
+     */
+    private function search(Field $typeSelect, array $byAlias, mixed $alias, string $search): array
+    {
+        abort_if($typeSelect->isHiddenWithoutState() || $typeSelect->isDisabledWithoutState(), 404);
+
+        $type = is_string($alias) && $alias !== '' ? ($byAlias[$alias] ?? null) : null;
+
+        abort_unless($type?->readsModel() === true, 404);
+
+        $closure = $type->searchClosure();
+
+        if ($closure !== null) {
+            $results = $this->evaluate($closure, ['search' => $search]);
+
+            return is_array($results) ? OptionList::normalize($results) : [];
+        }
+
+        $query = OptionSearch::apply(
+            $this->query($type),
+            $type->resolvedSearchColumns(),
+            $search,
+            sprintf('search column on the morph-to type "%s"', $type->model()),
+        );
+
+        // An author's own limit stands, as in v5; otherwise optionsLimit() caps the answer.
+        if ($query->getQuery()->limit === null) {
+            $query->limit($this->limit());
+        }
+
+        return $this->pairs($type, $type->ordered($query));
+    }
+
+    private function labelOf(?Type $type, mixed $value): ?string
+    {
+        if ($type === null || ! $type->readsModel()) {
+            return null;
+        }
+
+        $closure = $type->labelClosure();
+
+        if ($closure !== null) {
+            $label = $this->evaluate($closure, ['value' => $value]);
+
+            return is_scalar($label) ? (string) $label : null;
+        }
+
+        if (! $type->listsWithoutSearch()) {
+            return null;
+        }
+
+        $query = $this->query($type);
+        $record = $query->whereKey($value)->first();
+
+        return $record instanceof Model ? $type->labelFor($record) : null;
+    }
+
+    private function keyRule(?Type $type): mixed
+    {
+        if ($type === null) {
+            return Rule::in([]);
+        }
+
+        if (! $type->readsModel()) {
+            $options = $type->resolvedOptions();
+
+            return Rule::in(array_column(OptionList::normalize(is_array($options) ? $options : []), 'value'));
+        }
+
+        return new InQuery(fn (): Builder => $this->query($type), $this->query($type)->getModel()->getQualifiedKeyName());
+    }
+
+    /**
+     * The type's model query with modifyOptionsQueryUsing() applied, server side.
+     *
+     * @return Builder<covariant Model>
+     */
+    private function query(Type $type): Builder
+    {
+        $model = $type->model();
+        $query = $model::query();
+
+        return $this->evaluateBuilder($type->queryModifier(), ['query' => $query], $query, 'modifyOptionsQueryUsing');
+    }
+
+    /**
+     * @param  Builder<covariant Model>  $query
+     * @return list<array{value: mixed, label: string}>
+     */
+    private function pairs(Type $type, Builder $query): array
+    {
+        return array_values($query->get()
+            ->map(static fn (Model $record): array => ['value' => $record->getKey(), 'label' => $type->labelFor($record)])
+            ->all());
+    }
+
+    private function limit(): int
+    {
+        $limit = $this->evaluate($this->optionsLimit);
+
+        return is_numeric($limit) ? (int) $limit : 50;
     }
 }

@@ -53,6 +53,8 @@ final class Select extends Field implements CanSaveThroughRelationship
 
     private ?Closure $getOptionLabelsUsing = null;
 
+    private ?Closure $optionsUrlQueryUsing = null;
+
     private int|Closure $optionsLimit = 50;
 
     /**
@@ -358,6 +360,20 @@ final class Select extends Field implements CanSaveThroughRelationship
         return $this;
     }
 
+    /**
+     * Query parameters appended to the serialized optionsUrl, resolved with the form's state, so
+     * a search can carry what the reader chose elsewhere (MorphToSelect's type). Null drops the
+     * url, leaving the embedded options. Not v5's: v5 reads the state on the live component.
+     *
+     * @internal
+     */
+    public function optionsUrlQueryUsing(Closure $callback): static
+    {
+        $this->optionsUrlQueryUsing = $callback;
+
+        return $this;
+    }
+
     /** The multiple() twin, with `values` injected, returning a value-to-label map. */
     public function getOptionLabelsUsing(Closure $callback): static
     {
@@ -491,14 +507,16 @@ final class Select extends Field implements CanSaveThroughRelationship
 
         $props = $this->withNormalizedOptions($props);
 
+        if ($this->getSearchResultsUsing !== null && ! array_key_exists('optionsUrl', $props)) {
+            throw new InvalidArgumentException(sprintf('The select "%s" declares getSearchResultsUsing() outside a resource context; the closure needs the resource options route to serve it, or use optionsUrl() with your own route.', $this->fieldName()));
+        }
+
+        $props = $this->withOptionsUrlQuery($props);
+
         $multiple = (bool) ($props['multiple'] ?? false);
         $combobox = $multiple || (bool) ($props['searchable'] ?? false) || array_key_exists('optionsUrl', $props);
 
         $this->guardDefaultShape($props, $multiple);
-
-        if ($this->getSearchResultsUsing !== null && ! array_key_exists('optionsUrl', $props)) {
-            throw new InvalidArgumentException(sprintf('The select "%s" declares getSearchResultsUsing() outside a resource context; the closure needs the resource options route to serve it, or use optionsUrl() with your own route.', $this->fieldName()));
-        }
 
         $selected = $this->resolveSelectedOptions($props, $multiple);
 
@@ -523,6 +541,29 @@ final class Select extends Field implements CanSaveThroughRelationship
         }
 
         return $props + $this->affixProps();
+    }
+
+    /**
+     * @param  array<string, mixed>  $props
+     * @return array<string, mixed>
+     */
+    private function withOptionsUrlQuery(array $props): array
+    {
+        if ($this->optionsUrlQueryUsing === null || ! is_string($props['optionsUrl'] ?? null)) {
+            return $props;
+        }
+
+        $query = $this->evaluate($this->optionsUrlQueryUsing);
+
+        if (! is_array($query)) {
+            unset($props['optionsUrl']);
+
+            return $props;
+        }
+
+        $props['optionsUrl'] .= (str_contains($props['optionsUrl'], '?') ? '&' : '?').http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+
+        return $props;
     }
 
     /** Non-null: every caller interpolates it into a message. */
