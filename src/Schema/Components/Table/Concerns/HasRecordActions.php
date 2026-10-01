@@ -251,10 +251,10 @@ trait HasRecordActions
     /** One key names one action in a scope; the later would silently replace the earlier. */
     private function assertActionKeysAreUnique(): void
     {
-        $exports = array_filter(
+        $exports = array_values(array_filter(
             self::flattenRecordActions([...$this->headerActions, ...$this->toolbarActions]),
             static fn (Action|ActionGroup $action): bool => $action instanceof ExportAction || $action instanceof ExportBulkAction,
-        );
+        ));
 
         foreach ([
             'header' => $this->headerActions,
