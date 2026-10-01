@@ -16,20 +16,17 @@ use Oriel\Oriel\Schema\Components\Fields\RichEditor;
  * v5's `RichContentFaker`, ported onto ADR-0057's HTML-string state rather than a TipTap document:
  * Oriel's rich editor has no server-side document model, so this faker writes the HTML string the
  * editor itself would emit directly, in the shape read off `OrielRichEditor.vue`'s extensions
- * (StarterKit at heading levels 1-3, subscript, superscript, the class-based text-align, the
- * `data-id` image, the table kit, and the merge-tag span), rather than building a node tree and
- * converting it.
+ * (StarterKit at heading levels 1-6, subscript, superscript, highlight, small, the class-based
+ * text-align, the colour span, the lead, grid and details blocks, the `data-id` image, the table
+ * kit, and the merge-tag span), rather than building a node tree and converting it.
  *
  * `toHtml()` is the unsanitized stored value (v5's contract: verbatim, matching ADR-0057 D2).
- * `toRenderedHtml()` is the display door, `RichContentRenderer`, both belts included.
+ * `toRenderedHtml()` is the display door, `RichContentRenderer`, both belts included, and
+ * `toText()` is its plain-text reading of the same value.
  *
- * Refused, because Oriel has no such concept (ADR-0057's Filed section): `lead()` (no lead
- * paragraph style; `article()`'s introduction is a plain paragraph, as v5's own `MarkdownFaker`
- * substitutes when its format has no lead either), `textColor()`, `mention()`/`mentions()`,
- * `customBlock()`, `grid()`, `details()`, the raw `block()`/`inline()` node escape hatches (there is
- * no node tree to splice one into), and JSON mode (`toArray()`/`toValue()`, ADR-0057 D2). `toText()`
- * is refused too: `RichContentRenderer` has no plain-text extraction to run it through. `paragraphs()`
- * drops v5's `small` and `highlight` marks, concepts the editor does not carry.
+ * Refused, because Oriel has no such concept (ADR-0128): `mention()`/`mentions()`, `customBlock()`,
+ * the raw `block()`/`inline()` node escape hatches (there is no node tree to splice one into), and
+ * JSON mode (`toArray()`/`toValue()`, ADR-0057 D2).
  */
 final class RichContentFaker extends ContentFaker
 {
@@ -70,8 +67,7 @@ final class RichContentFaker extends ContentFaker
 
     protected function addArticleIntroduction(): void
     {
-        // Not lead(): Oriel's rich editor has no lead paragraph style (ADR-0057 Filed).
-        $this->paragraphs();
+        $this->lead();
     }
 
     protected function addArticleHeading(int $level): void
@@ -84,11 +80,11 @@ final class RichContentFaker extends ContentFaker
         $this->paragraphs($count, $links, $bold, $italic);
     }
 
-    /** Levels 1-3 only: the editor's StarterKit is configured with no others (`OrielRichEditor.vue`). */
+    /** Levels 1-6, the range the editor's StarterKit is configured for. */
     public function heading(int $level = 2): static
     {
-        if ($level < 1 || $level > 3) {
-            throw new InvalidArgumentException('Heading level must be between 1 and 3, the only levels the rich editor is configured for.');
+        if ($level < 1 || $level > 6) {
+            throw new InvalidArgumentException('Heading level must be between 1 and 6, the levels the rich editor is configured for.');
         }
 
         $text = e($this->makeHeadingText());
@@ -107,13 +103,15 @@ final class RichContentFaker extends ContentFaker
         bool $subscript = false,
         bool $superscript = false,
         bool $code = false,
+        bool $small = false,
+        bool $highlight = false,
     ): static {
         if ($count < 0) {
             throw new InvalidArgumentException('Paragraph count must be at least 0.');
         }
 
         for ($paragraph = 0; $paragraph < $count; $paragraph++) {
-            $this->content[] = ['tag' => 'p', 'html' => $this->makeParagraphHtml($links, $bold, $italic, $underline, $strike, $subscript, $superscript, $code)];
+            $this->content[] = ['tag' => 'p', 'html' => $this->makeParagraphHtml($links, $bold, $italic, $underline, $strike, $subscript, $superscript, $code, $small, $highlight)];
         }
 
         return $this;
@@ -216,17 +214,26 @@ final class RichContentFaker extends ContentFaker
         return $this;
     }
 
-    /** No width or height: the adapter's `setImage()` writes only `src`, `alt` and `data-id`. */
-    public function image(?string $url = null, ?string $alt = null, int $width = 1280, int $height = 720): static
+    /**
+     * `$width` and `$height` size the placeholder the URL serves. No `width` or `height` attribute
+     * is written unless `$displayWidth` or `$displayHeight` is given, which is what a resized image
+     * carries: `setImage()` writes only `src`, `alt` and `data-id`, and a resize adds the sizes.
+     */
+    public function image(?string $url = null, ?string $alt = null, int $width = 1280, int $height = 720, ?int $displayWidth = null, ?int $displayHeight = null): static
     {
         if ($width < 1 || $height < 1) {
             throw new InvalidArgumentException('Image width and height must be at least 1.');
         }
 
+        if (($displayWidth !== null && $displayWidth < 1) || ($displayHeight !== null && $displayHeight < 1)) {
+            throw new InvalidArgumentException('Image display width and height must be at least 1.');
+        }
+
         $url ??= $this->makeImageUrl($width, $height);
         $alt ??= $this->faker->sentence();
+        $size = ($displayWidth === null ? '' : sprintf(' width="%d"', $displayWidth)).($displayHeight === null ? '' : sprintf(' height="%d"', $displayHeight));
 
-        $this->content[] = ['tag' => 'p', 'html' => sprintf('<p><img src="%s" alt="%s"></p>', e($url), e($alt))];
+        $this->content[] = ['tag' => 'p', 'html' => sprintf('<p><img src="%s" alt="%s"%s></p>', e($url), e($alt), $size)];
 
         return $this;
     }
@@ -286,7 +293,7 @@ final class RichContentFaker extends ContentFaker
             throw new InvalidArgumentException('Text alignment must be start, center, end, or justify.');
         }
 
-        $eligible = array_keys(array_filter($this->content, fn (array $block): bool => in_array($block['tag'], ['h1', 'h2', 'h3', 'p'], true)));
+        $eligible = array_keys(array_filter($this->content, fn (array $block): bool => in_array($block['tag'], ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p'], true)));
 
         if ($eligible === []) {
             $this->paragraphs();
@@ -309,39 +316,124 @@ final class RichContentFaker extends ContentFaker
         return $this;
     }
 
-    public function lead(): never
+    /** v5's `lead()`: an introduction block of one or more paragraphs. */
+    public function lead(int $paragraphs = 1): static
     {
-        throw new LogicException('Oriel\'s rich editor has no lead paragraph style (ADR-0057 Filed); use paragraphs() instead.');
+        if ($paragraphs < 1) {
+            throw new InvalidArgumentException('Lead paragraph count must be at least 1.');
+        }
+
+        $inner = '';
+
+        for ($paragraph = 0; $paragraph < $paragraphs; $paragraph++) {
+            $inner .= '<p>'.e($this->makeParagraphText()).'.</p>';
+        }
+
+        $this->content[] = ['tag' => 'div', 'html' => "<div class=\"oriel-lead\">{$inner}</div>"];
+
+        return $this;
     }
 
-    public function textColor(): never
+    /**
+     * v5's `textColor()`: a colour span over some words of the last paragraph. The name is drawn
+     * from the field's own palette, or v5's defaults, and the span is written as the editor writes
+     * it, name and both shades.
+     */
+    public function textColor(?string $color = null): static
     {
-        throw new LogicException('Oriel\'s rich editor has no text color mark (ADR-0057 Filed); not built.');
+        $palette = $this->field?->getTextColors() ?? TextColor::getDefaults();
+
+        if ($color === null) {
+            $names = array_keys($palette);
+            $color = (string) $names[$this->faker->numberBetween(0, count($names) - 1)];
+        }
+
+        $shades = isset($palette[$color]) ? $palette[$color] : null;
+        $light = $shades?->getColor() ?? CssColor::sanitize($color);
+
+        if ($light === null || ! TextColor::isStorableName($color)) {
+            throw new InvalidArgumentException(sprintf('"%s" is neither a colour in the palette nor a colour the rich content belt carries.', $color));
+        }
+
+        $this->insertIntoLastParagraph(sprintf(
+            '<span class="oriel-color" data-color="%s" style="--color: %s; --dark-color: %s">%s</span>',
+            e($color),
+            e($light),
+            e($shades?->getDarkColor() ?? $light),
+            e($this->words(1, 3)),
+        ));
+
+        return $this;
+    }
+
+    /**
+     * v5's `grid()`: one column per entry, each entry that column's span, collapsing to one column
+     * below `$breakpoint` (`default` for always side by side).
+     *
+     * @param  list<int>  $columns
+     */
+    public function grid(array $columns = [1, 1], string $breakpoint = 'lg'): static
+    {
+        if ($columns === []) {
+            throw new InvalidArgumentException('A grid must contain at least one column.');
+        }
+
+        if (! in_array($breakpoint, ContentAttributeSanitizer::BREAKPOINTS, true)) {
+            throw new InvalidArgumentException(sprintf('A grid breakpoint is one of [%s].', implode(', ', ContentAttributeSanitizer::BREAKPOINTS)));
+        }
+
+        $tracks = 0;
+        $columnsHtml = '';
+
+        foreach ($columns as $span) {
+            if ($span < 1) {
+                throw new InvalidArgumentException('Grid column spans must be at least 1.');
+            }
+
+            $tracks += $span;
+            $columnsHtml .= sprintf('<div class="oriel-grid-col" data-col-span="%d"><p>%s.</p></div>', $span, e($this->makeParagraphText()));
+        }
+
+        if ($tracks > ContentAttributeSanitizer::MAX_GRID_TRACKS) {
+            throw new InvalidArgumentException(sprintf('A grid spans at most %d tracks, and these columns span %d.', ContentAttributeSanitizer::MAX_GRID_TRACKS, $tracks));
+        }
+
+        $this->content[] = ['tag' => 'div', 'html' => sprintf('<div class="oriel-grid" data-cols="%d" data-from-breakpoint="%s">%s</div>', $tracks, e($breakpoint), $columnsHtml)];
+
+        return $this;
+    }
+
+    /** v5's `details()`: a summary and one or more paragraphs behind it. */
+    public function details(int $paragraphs = 1): static
+    {
+        if ($paragraphs < 1) {
+            throw new InvalidArgumentException('Details paragraph count must be at least 1.');
+        }
+
+        $inner = '';
+
+        for ($paragraph = 0; $paragraph < $paragraphs; $paragraph++) {
+            $inner .= '<p>'.e($this->makeParagraphText()).'.</p>';
+        }
+
+        $this->content[] = ['tag' => 'details', 'html' => '<details><summary>'.e(rtrim($this->faker->sentence(), '.')).'</summary><div data-type="detailsContent">'.$inner.'</div></details>'];
+
+        return $this;
     }
 
     public function mention(): never
     {
-        throw new LogicException('Oriel\'s rich editor has no mentions (ADR-0057 Filed); not built.');
+        throw new LogicException('Oriel\'s rich editor has no mentions (ADR-0128 refuses them); not built.');
     }
 
     public function mentions(): never
     {
-        throw new LogicException('Oriel\'s rich editor has no mentions (ADR-0057 Filed); not built.');
+        throw new LogicException('Oriel\'s rich editor has no mentions (ADR-0128 refuses them); not built.');
     }
 
     public function customBlock(): never
     {
-        throw new LogicException('Oriel\'s rich editor has no custom blocks (ADR-0057 Filed); not built.');
-    }
-
-    public function grid(): never
-    {
-        throw new LogicException('Oriel\'s rich editor has no grid node (ADR-0057 Filed); not built.');
-    }
-
-    public function details(): never
-    {
-        throw new LogicException('Oriel\'s rich editor has no details node (ADR-0057 Filed); not built.');
+        throw new LogicException('Oriel\'s rich editor has no custom blocks (ADR-0128 refuses them); not built.');
     }
 
     public function block(): never
@@ -364,9 +456,10 @@ final class RichContentFaker extends ContentFaker
         throw new LogicException('Oriel\'s rich editor has no JSON storage mode (ADR-0057 D2); use toHtml().');
     }
 
-    public function toText(): never
+    /** The display door's plain-text reading, merge tags resolved and the belts applied. */
+    public function toText(): string
     {
-        throw new LogicException('RichContentRenderer has no plain-text extraction; not built.');
+        return ($this->renderer ?? new RichContentRenderer)->toText($this->toHtml());
     }
 
     public function renderUsing(RichContentRenderer $renderer): static
@@ -420,7 +513,7 @@ final class RichContentFaker extends ContentFaker
         return null;
     }
 
-    private function makeParagraphHtml(bool $links, bool $bold, bool $italic, bool $underline, bool $strike, bool $subscript, bool $superscript, bool $code): string
+    private function makeParagraphHtml(bool $links, bool $bold, bool $italic, bool $underline, bool $strike, bool $subscript, bool $superscript, bool $code, bool $small, bool $highlight): string
     {
         $html = '<p>'.e($this->makeParagraphText()).'.';
 
@@ -432,6 +525,8 @@ final class RichContentFaker extends ContentFaker
             'sub' => $subscript,
             'sup' => $superscript,
             'code' => $code,
+            'small' => $small,
+            'mark' => $highlight,
         ];
 
         foreach ($marks as $tag => $isEnabled) {
@@ -452,8 +547,10 @@ final class RichContentFaker extends ContentFaker
     /**
      * The belts' whole catalogue, mixed into one value so a hostile-mode test reaches both: a
      * `<script>`, an `on*` handler, a `javascript:` link, a `style` attribute, a class outside the
-     * four alignment tokens, `srcset`, `data:` and `javascript:` media, an `<iframe>`, and an
-     * `<svg onload>`.
+     * allowed tokens, `srcset`, `data:` and `javascript:` media, an `<iframe>`, and an
+     * `<svg onload>`, and each tail attribute at a value the belt refuses: a colour span with an
+     * injected declaration, a custom property carrying a `url()`, a page-sized image, a grid
+     * outside its twelve tracks, a scoped token on the wrong element, and a stray `data-type`.
      */
     private function hostileCatalogue(): string
     {
@@ -466,6 +563,12 @@ final class RichContentFaker extends ContentFaker
             .'<p><img src="data:image/png;base64,AAAA" alt="hostile"></p>'
             .'<p><img src="javascript:alert(1)" alt="hostile"></p>'
             .'<iframe src="https://evil.example"></iframe>'
-            .'<svg onload="alert(1)"></svg>';
+            .'<svg onload="alert(1)"></svg>'
+            .'<p><span class="oriel-color" data-color="red;position:fixed" style="position:fixed;inset:0">hostile colour</span></p>'
+            .'<p><span style="--color: url(https://evil.example/x); --dark-color: #fff">hostile property</span></p>'
+            .'<p><img src="https://example.com/a.png" alt="hostile" width="100000" height="100000"></p>'
+            .'<div class="oriel-grid" data-cols="99" data-from-breakpoint="evil"><div class="oriel-grid-col" data-col-span="0"><p>hostile grid</p></div></div>'
+            .'<p class="oriel-grid oriel-lead">hostile scoped class</p>'
+            .'<div data-type="other"><p>hostile data-type</p></div>';
     }
 }

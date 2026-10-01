@@ -22,8 +22,8 @@ use Oriel\Oriel\RichContent\RichContentRenderer;
  * The cell is `{html: ...}`. A cell carrying `html` is markup and one carrying `value` is data and
  * is escaped. The two keys never appear together, so the renderer never has to choose.
  *
- * `mergeTags()` and `getFileAttachmentUrlUsing()` are v5's model-attribute settings, landed here
- * for the same reason: the builder says what v5 reads off the model.
+ * `mergeTags()`, `textColors()` and `getFileAttachmentUrlUsing()` are v5's model-attribute
+ * settings, landed here for the same reason: the builder says what v5 reads off the model.
  */
 trait RendersHtmlState
 {
@@ -33,6 +33,9 @@ trait RendersHtmlState
     protected array|Closure|null $mergeTags = null;
 
     protected ?Closure $getFileAttachmentUrlUsing = null;
+
+    /** @var array<array-key, mixed>|Closure|null */
+    protected array|Closure|null $textColors = null;
 
     /**
      * Renders the value as rich content: the stored markup is sanitized on the server and reaches
@@ -56,6 +59,20 @@ trait RendersHtmlState
     public function mergeTags(array|Closure|null $tags): static
     {
         $this->mergeTags = $tags;
+
+        return $this;
+    }
+
+    /**
+     * The palette stored text colours resolve against, as on the editor: `TextColor` objects keyed
+     * by name, or a colour keyed to its label. Without it v5's defaults apply, and a name that is
+     * a colour paints as itself.
+     *
+     * @param  array<array-key, mixed>|Closure|null  $colors
+     */
+    public function textColors(array|Closure|null $colors): static
+    {
+        $this->textColors = $colors;
 
         return $this;
     }
@@ -104,6 +121,7 @@ trait RendersHtmlState
             // Lazy: a map that reads relations costs nothing on a row whose content has no tag.
             ->mergeTags($this->mergeTags === null ? [] : fn (): array => $this->mergeTagValues($injections))
             ->getFileAttachmentUrlUsing($callback === null ? null : fn (string $file): mixed => $this->evaluate($callback, [...$injections, 'file' => $file]))
+            ->textColors($this->textColors === null ? null : fn (): mixed => $this->evaluate($this->textColors, $injections))
             ->render($markup);
 
         if ($rendered === '') {
@@ -146,8 +164,8 @@ trait RendersHtmlState
     protected function guardHtmlCombinations(): void
     {
         if (! $this->isHtml()) {
-            if ($this->mergeTags !== null || $this->getFileAttachmentUrlUsing !== null) {
-                throw new InvalidArgumentException(sprintf('mergeTags() and getFileAttachmentUrlUsing() on "%s" act on rich content, so they need html().', $this->stateKey()));
+            if ($this->mergeTags !== null || $this->textColors !== null || $this->getFileAttachmentUrlUsing !== null) {
+                throw new InvalidArgumentException(sprintf('mergeTags(), textColors() and getFileAttachmentUrlUsing() on "%s" act on rich content, so they need html().', $this->stateKey()));
             }
 
             return;

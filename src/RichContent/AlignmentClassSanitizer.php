@@ -22,6 +22,12 @@ use Symfony\Component\HtmlSanitizer\Visitor\AttributeSanitizer\AttributeSanitize
  *
  * The belts are asymmetric, as mutation measured: without the allow-list a `<script>` gets
  * through; without this one an overlay does. Neither is removable.
+ *
+ * The four alignment tokens may sit on any element. The four the tail tools add (ADR-0128) are
+ * SCOPED: each is kept only on the element the editor writes it to, so `oriel-grid` on a `span`
+ * or `oriel-color` on a `div` is dropped like any host utility. The scope is narrower than the
+ * stylesheet strictly needs, on purpose: a token that cannot land on an element has no rule to
+ * misfire there.
  */
 final readonly class AlignmentClassSanitizer implements AttributeSanitizerInterface
 {
@@ -37,6 +43,19 @@ final readonly class AlignmentClassSanitizer implements AttributeSanitizerInterf
         'oriel-align-center',
         'oriel-align-end',
         'oriel-align-justify',
+    ];
+
+    /**
+     * Token to the elements that may carry it. `lead` and the grid wrap blocks, so they are
+     * `div`; the colour is a mark, so it is `span`.
+     *
+     * @var array<string, list<string>>
+     */
+    public const array SCOPED = [
+        'oriel-lead' => ['div'],
+        'oriel-color' => ['span'],
+        'oriel-grid' => ['div'],
+        'oriel-grid-col' => ['div'],
     ];
 
     /**
@@ -69,7 +88,8 @@ final readonly class AlignmentClassSanitizer implements AttributeSanitizerInterf
     {
         $kept = array_values(array_filter(
             preg_split('/\s+/', trim($value)) ?: [],
-            static fn (string $token): bool => in_array($token, self::ALLOWED, true),
+            static fn (string $token): bool => in_array($token, self::ALLOWED, true)
+                || in_array($element, self::SCOPED[$token] ?? [], true),
         ));
 
         return $kept === [] ? null : implode(' ', $kept);

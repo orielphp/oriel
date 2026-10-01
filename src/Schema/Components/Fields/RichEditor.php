@@ -9,6 +9,7 @@ use Illuminate\Http\UploadedFile;
 use InvalidArgumentException;
 use Oriel\Oriel\RichContent\FileAttachmentId;
 use Oriel\Oriel\RichContent\RichContentRenderer;
+use Oriel\Oriel\RichContent\TextColor;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasFileAttachments;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\InteractsWithToolbarButtons;
 use RuntimeException;
@@ -21,13 +22,16 @@ use RuntimeException;
  *
  * Merge tags are stored as v5 stores them, `<span data-type="mergeTag" data-id="…"></span>` with
  * no label, and resolve where the content is displayed. A private attachment carries an encrypted
- * `data-id` and gets a fresh temporary URL each time it is filled or displayed.
+ * `data-id` and gets a fresh temporary URL each time it is filled or displayed. A text colour is a
+ * `span` carrying its palette name in `data-color`, resolved to a colour where the content is
+ * displayed; a resized image carries `width` and `height` attributes, never a style.
  *
- * Not ported: `json()` storage (a compound state and a document model); `linkProtocols()` (the
- * scheme allow-list is the security boundary); v5's length rules (they count plain text; a
- * FormRequest `max:` here counts HTML); custom blocks, mentions, plugins, floating toolbars, text
- * colours, resizable images and the other extension points; the dropdown toolbar group (v5's is a
- * `role="menu"` with no keyboard model).
+ * Not ported, each on a recorded ground (ADR-0128): `json()` storage (a compound state and a
+ * document model); `linkProtocols()` (the scheme allow-list is the security boundary); v5's length
+ * rules (they count plain text; a FormRequest `max:` here counts HTML); custom blocks with their
+ * controls, mentions, and the plugin seam they would have been the consumers of; floating
+ * toolbars (the table's is docked); the dropdown toolbar group (v5's is a `role="menu"` with no
+ * keyboard model).
  */
 final class RichEditor extends TextField
 {
@@ -41,11 +45,12 @@ final class RichEditor extends TextField
      * @var list<string>
      */
     public const array BUTTONS = [
-        'bold', 'italic', 'underline', 'strike', 'subscript', 'superscript', 'code', 'link',
-        'h1', 'h2', 'h3', 'paragraph',
+        'bold', 'italic', 'underline', 'strike', 'subscript', 'superscript', 'code', 'link', 'textColor',
+        'h1', 'h2', 'h3', 'paragraph', 'h4', 'h5', 'h6',
         'alignStart', 'alignCenter', 'alignEnd', 'alignJustify',
         'blockquote', 'codeBlock', 'bulletList', 'orderedList', 'horizontalRule',
-        'table', 'attachFiles', 'mergeTags',
+        'highlight', 'small', 'lead',
+        'table', 'attachFiles', 'mergeTags', 'grid', 'gridDelete', 'details',
         'clearFormatting', 'undo', 'redo',
     ];
 
@@ -63,6 +68,21 @@ final class RichEditor extends TextField
     private string|Closure|null $fileAttachmentsVisibility = null;
 
     private ?Closure $getFileAttachmentUrlUsing = null;
+
+    /** @var array<array-key, mixed>|Closure|null */
+    private array|Closure|null $textColors = null;
+
+    private bool|Closure $customTextColors = false;
+
+    private bool|Closure $resizableImages = false;
+
+    private bool|Closure $editableImageAlt = false;
+
+    private bool|Closure $stickyToolbar = false;
+
+    private bool|Closure $stickyPanels = false;
+
+    private string|Closure|null $stickyOffset = null;
 
     /**
      * v5's table floating toolbar, not configurable: it travels whole when the toolbar carries
@@ -123,7 +143,139 @@ final class RichEditor extends TextField
         return $normalized;
     }
 
-    /** v5's name. Only `mergeTags` exists here, since custom blocks are not built. */
+    /**
+     * v5's two forms: `TextColor` objects keyed by the name the editor stores, or a colour keyed
+     * to its label (the colour is then its own stored name). Defaults to v5's Tailwind palette.
+     * Every colour and name is checked here, because the display door drops what the belt would
+     * not carry.
+     *
+     * @param  array<array-key, mixed>|Closure|null  $colors
+     */
+    public function textColors(array|Closure|null $colors): static
+    {
+        $this->textColors = $colors;
+
+        return $this;
+    }
+
+    /**
+     * The palette the picker offers.
+     *
+     * @return array<string, TextColor>
+     */
+    public function getTextColors(): array
+    {
+        $colors = $this->evaluate($this->textColors);
+
+        if ($colors === null) {
+            return TextColor::getDefaults();
+        }
+
+        if (! is_array($colors)) {
+            throw new InvalidArgumentException(sprintf('textColors() on rich editor "%s" must resolve to an array.', $this->stateKey()));
+        }
+
+        return TextColor::normalize($colors, sprintf('rich editor "%s"', $this->stateKey()));
+    }
+
+    /** v5's name: a colour picker beside the palette, whose pick is stored as its own value. */
+    public function customTextColors(bool|Closure $condition = true): static
+    {
+        $this->customTextColors = $condition;
+
+        return $this;
+    }
+
+    public function hasCustomTextColors(): bool
+    {
+        return (bool) $this->evaluate($this->customTextColors);
+    }
+
+    /** v5's name: drag handles on the selected image, and a width field for those who cannot drag. */
+    public function resizableImages(bool|Closure $condition = true): static
+    {
+        $this->resizableImages = $condition;
+
+        return $this;
+    }
+
+    public function hasResizableImages(): bool
+    {
+        return (bool) $this->evaluate($this->resizableImages);
+    }
+
+    /**
+     * An alt text field on the selected image, so an attachment's name-as-alt (or a stored image's
+     * missing one) can be corrected afterwards. v5 offers this through its attach tool with no
+     * switch; here it is opt-in, because its labels would otherwise travel with every editor that
+     * can attach, changing the wire of every existing one.
+     */
+    public function editableImageAlt(bool|Closure $condition = true): static
+    {
+        $this->editableImageAlt = $condition;
+
+        return $this;
+    }
+
+    public function hasEditableImageAlt(): bool
+    {
+        return (bool) $this->evaluate($this->editableImageAlt);
+    }
+
+    /** v5's name: the toolbar stays in view while a long document scrolls beneath it. */
+    public function stickyToolbar(bool|Closure $condition = true): static
+    {
+        $this->stickyToolbar = $condition;
+
+        return $this;
+    }
+
+    public function hasStickyToolbar(): bool
+    {
+        return (bool) $this->evaluate($this->stickyToolbar);
+    }
+
+    /** v5's name: the docked panels stay in view too. */
+    public function stickyPanels(bool|Closure $condition = true): static
+    {
+        $this->stickyPanels = $condition;
+
+        return $this;
+    }
+
+    public function hasStickyPanels(): bool
+    {
+        return (bool) $this->evaluate($this->stickyPanels);
+    }
+
+    /**
+     * v5's name: the distance from the top of the scroll viewport the sticky toolbar holds, for a
+     * page with its own fixed header. A length (`4rem`, `64px`) or a bare custom property
+     * (`var(--topbar-height)`); anything else is refused, because the value reaches a style.
+     */
+    public function stickyOffset(string|Closure|null $offset): static
+    {
+        $this->stickyOffset = $offset;
+
+        return $this;
+    }
+
+    public function getStickyOffset(): ?string
+    {
+        $offset = $this->evaluate($this->stickyOffset);
+
+        if ($offset === null) {
+            return null;
+        }
+
+        if (! is_string($offset) || preg_match('/^(?:0|[0-9]+(?:\.[0-9]+)?(?:px|rem|em|vh|%)|var\(--[a-zA-Z0-9_-]+\))$/D', $offset) !== 1) {
+            throw new InvalidArgumentException(sprintf('stickyOffset() on rich editor "%s" takes a length such as "4rem" or "64px", or a custom property such as "var(--topbar-height)", not "%s".', $this->stateKey(), is_string($offset) ? $offset : get_debug_type($offset)));
+        }
+
+        return $offset;
+    }
+
+    /** v5's name. Only `mergeTags` exists here, since custom blocks are refused (ADR-0128). */
     public function activePanel(string|Closure|null $panel): static
     {
         $this->activePanel = $panel;
@@ -276,6 +428,8 @@ final class RichEditor extends TextField
             $props['mergeTags'] = $mergeTags;
         }
 
+        $props = [...$props, ...$this->tailProps()];
+
         if ($panel !== null) {
             $props['activePanel'] = $panel;
         }
@@ -292,6 +446,7 @@ final class RichEditor extends TextField
             'wrong_type' => $this->chrome('forms.file_upload_wrong_type'),
             ...$this->buttonTranslations(),
             ...$this->tableToolTranslations(),
+            ...$this->tailTranslations(),
             ...($mergeTags === [] ? [] : [
                 'mergeTags' => $this->chrome('forms.rich_mergeTags'),
                 'closePanel' => $this->chrome('forms.rich_closePanel'),
@@ -300,6 +455,86 @@ final class RichEditor extends TextField
         ];
 
         return $props;
+    }
+
+    /**
+     * What the tail tools need on the wire, each only when something in the field uses it.
+     *
+     * @return array<string, mixed>
+     */
+    private function tailProps(): array
+    {
+        $props = [];
+
+        if ($this->hasToolbarButton('textColor')) {
+            $props['textColors'] = array_map(
+                static fn (TextColor $color): array => [
+                    'label' => $color->getLabel(),
+                    'color' => $color->getColor(),
+                    ...($color->getDarkColor() === $color->getColor() ? [] : ['darkColor' => $color->getDarkColor()]),
+                ],
+                $this->getTextColors(),
+            );
+
+            if ($this->hasCustomTextColors()) {
+                $props['customTextColors'] = true;
+            }
+        }
+
+        if ($this->hasResizableImages()) {
+            $props['resizableImages'] = true;
+        }
+
+        if ($this->hasEditableImageAlt()) {
+            $props['editableImageAlt'] = true;
+        }
+
+        if ($this->hasStickyToolbar()) {
+            $props['stickyToolbar'] = true;
+        }
+
+        if ($this->hasStickyPanels()) {
+            $props['stickyPanels'] = true;
+        }
+
+        $offset = $this->getStickyOffset();
+
+        if ($offset !== null) {
+            $props['stickyOffset'] = $offset;
+        }
+
+        return $props;
+    }
+
+    /**
+     * Chrome for the panels the tail adds, shipped only with the tool that opens each: the text
+     * colour panel, the columns panel, and the image panel, which a field draws only when it asked
+     * for alt editing or resizing (so an editor that merely attaches ships exactly what it did).
+     *
+     * @return array<string, string>
+     */
+    private function tailTranslations(): array
+    {
+        $keys = [
+            ...($this->hasToolbarButton('textColor') ? ['textColorRemove', 'textColorCustom'] : []),
+            ...($this->hasToolbarButton('grid') ? [
+                'gridPreset', 'gridPresetPlaceholder', 'gridFromBreakpoint', 'gridColumns', 'gridAsymmetric', 'gridStartSpan', 'gridEndSpan', 'gridInsert',
+                'gridPresetTwo', 'gridPresetThree', 'gridPresetFour', 'gridPresetFive',
+                'gridPresetTwoStartThird', 'gridPresetTwoEndThird', 'gridPresetTwoStartFourth', 'gridPresetTwoEndFourth',
+                'gridBreakpointDefault', 'gridBreakpointSm', 'gridBreakpointMd', 'gridBreakpointLg', 'gridBreakpointXl', 'gridBreakpoint2xl',
+            ] : []),
+            ...($this->hasEditableImageAlt() || $this->hasResizableImages() ? ['imageToolbar'] : []),
+            ...($this->hasEditableImageAlt() ? ['imageAlt'] : []),
+            ...($this->hasResizableImages() ? ['imageWidth'] : []),
+        ];
+
+        $labels = [];
+
+        foreach ($keys as $key) {
+            $labels[$key] = $this->chrome('forms.rich_'.$key);
+        }
+
+        return $labels;
     }
 
     /** A private attachment's stored URL has expired by the next visit, so each fill re-signs it. */
