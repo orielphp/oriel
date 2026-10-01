@@ -22,7 +22,7 @@ Oriel is split across three repositories:
 
 ## Project status
 
-Oriel is before its 1.0 release. The wire protocol is at version 1, a plain integer that appears in every envelope. Within version 1, changes are additive: new components, new options, and new node types can arrive without breaking an older renderer, which ignores what it does not recognize. The integer only increases when a change would break that compatibility. Expect the PHP API to still shift as the framework grows, and pin to a known checkout while it does.
+Oriel is before its 1.0 release. The wire protocol is at version 1, a plain integer that appears in every envelope, and version 1 is declared frozen as of the 1.0 tag. Everything before the tag was pre-release, and a few changes in that period were breaking without the integer moving. From the tag, changes within version 1 are additive: new components, new options, and new node types can arrive without breaking an older renderer, which ignores what it does not recognize, and a change that would break that compatibility bumps the integer. [The wire protocol](26-the-wire-protocol.md) lists the names Oriel reserves. Expect the PHP API to still shift as the framework grows, and pin to a known checkout while it does.
 
 Some capabilities are planned but not yet built, and this is the one page that mentions them. Tables, a richer set of effects beyond a flashed notification and a redirect, generated TypeScript types from the protocol, and a higher level page abstraction are all on the roadmap. Everything else in these docs describes what exists today, and if a feature is not documented in a feature page, treat it as not yet available.
 

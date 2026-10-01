@@ -9,6 +9,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [Introduction](01-introduction.md)
 - [Installation](02-installation.md)
 - [Rendering schemas](03-rendering-schemas.md)
+- [The wire protocol](26-the-wire-protocol.md)
 - [Pages](15-pages.md)
 - [Resources](16-resources.md)
 - [Relation managers](18-relation-managers.md)

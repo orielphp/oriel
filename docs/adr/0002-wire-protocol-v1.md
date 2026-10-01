@@ -104,3 +104,13 @@ Fixture parity is structural equality of parsed JSON, not byte equality, since P
 - ADR-0005: table payloads.
 - ADR-0006: action effects vocabulary.
 - ADR-0007: TypeScript generation from the protocol schema.
+
+## Amendment (2026-10-01): version 1 is frozen at 1.0, and the reserved names are listed
+
+ADR-0125 D4 found that protocol version 1 was never declared frozen, and that four breaking changes shipped inside it without a bump (ADR-0018 D8, ADR-0028 L4, ADR-0112 D1, and ADR-0030's deferred filter default) while the introduction said changes within version 1 are additive. Open question 4 asked whether to say so and declare the current shape the baseline, or to reword the introduction only. The brief that opened the session put option A, and it executes: "A executes same-session (S)".
+
+The decision. Protocol version 1 is frozen as of the 1.0 tag. Everything before the tag was pre-release, and the integer did not bump. From the tag, a change within version 1 is additive, and a change that removes or renames a key, changes a prop's meaning or changes a default bumps the integer to 2. The sentence in the introduction was true of the design and false of the history, and it is now true of both from the tag onward.
+
+The reserved names are written into [the wire protocol page](../26-the-wire-protocol.md), 40 of them, derived from this record and every record since that added a reserved key, prop or request member. The protocol schema declares seven of the 40 (the two envelope keys and the five node keys) and cannot declare the other thirty three, which travel inside `props`, beside the envelope as page props, or in a request. `tests/ProtocolReservedNamesTest.php` reads the source for protocol constants and underscore literals and fails when one is not on the page, and fails when a listed name is no longer in the source or the schema. It cannot see a reserved name written as a bare literal with no underscore and no constant, so that shape still needs its row added by hand.
+
+Two findings the inventory made. The row keys are six, not five: `_key`, `_url`, `_selectable`, `_class`, `_hiddenActions` and `_label`. And `Page::extraProps()` refuses `regions`, `actionScope` and `formScope` but not `envelope` or `title`, which the page spreads last, so an application's extra prop of either name replaces the framework's. That is listed as reserved on the page and filed as an open question, since a refusal is a behavior change outside this amendment.
