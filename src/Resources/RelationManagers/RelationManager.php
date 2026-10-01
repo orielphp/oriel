@@ -24,6 +24,7 @@ use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\OmittedRoutes;
+use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
@@ -593,6 +594,19 @@ abstract class RelationManager
                 $model->setRelation($accessor, $relation->newExistingPivot($attributes));
             }
         });
+    }
+
+    /**
+     * The policy check the controller's write handlers run before they write, with v5's ability
+     * names against the related model's policy: `create`, `update`, `delete`, `deleteAny`,
+     * `attach`, `detach`, `detachAny`, `associate`, `dissociate`, `dissociateAny`. `$record` is the
+     * child resolved through the parent, null for the abilities that name no row. With no policy,
+     * or none declaring the method, nothing is asked, as in v5. Override to answer differently, or
+     * to opt a manager out with an empty body.
+     */
+    public static function authorizeMutation(Model $parent, string $ability, ?Model $record = null): void
+    {
+        PolicyCheck::authorize($ability, $record ?? static::getRelationship($parent)->getRelated()::class);
     }
 
     /**
