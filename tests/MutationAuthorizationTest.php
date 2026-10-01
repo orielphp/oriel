@@ -364,8 +364,6 @@ function paScopedOut(): array
         'resource forceDelete of a missing row' => fn ($t, $f) => $t->delete('/pa-projects/9999/force'),
         'members update of another parent\'s row' => fn ($t, $f) => $t->put("/pa-projects/{$f['p']}/members/{$f['foreign']}", ['name' => 'X']),
         'members destroy of another parent\'s row' => fn ($t, $f) => $t->delete("/pa-projects/{$f['p']}/members/{$f['foreign']}"),
-        'members dissociate of another parent\'s row' => fn ($t, $f) => $t->delete("/pa-projects/{$f['p']}/members/{$f['foreign']}/dissociate"),
-        'tags detach of another parent\'s row' => fn ($t, $f) => $t->delete("/pa-projects/{$f['p']}/tags/{$f['foreignTag']}/detach"),
         'members store under a missing parent' => fn ($t, $f) => $t->post('/pa-projects/9999/members', ['name' => 'X']),
     ];
 }
@@ -474,6 +472,17 @@ it('answers 404 for a row outside the scope when no policy is registered, so the
 
     $request($this, $f)->assertNotFound();
 })->with(array_keys(paScopedOut()));
+
+it('leaves a detach or dissociate of a row outside the relation the silent no-op it was, whatever the policy says', function (string $variant): void {
+    $f = paFixture();
+    paPolicy($variant);
+
+    $this->delete("/pa-projects/{$f['p']}/members/{$f['foreign']}/dissociate")->assertRedirect();
+    $this->delete("/pa-projects/{$f['p']}/tags/{$f['foreignTag']}/detach")->assertRedirect();
+
+    expect(PaMember::find($f['foreign'])->project_id)->not->toBeNull()
+        ->and(DB::table('pa_project_tag')->where('tag_id', $f['foreignTag'])->exists())->toBeTrue();
+})->with(['denies', 'allows', 'none']);
 
 it('hands the resolved record to a per record ability', function (string $name, string $ability, string $victim): void {
     [, $request, $landed] = paHandlers()[$name];
