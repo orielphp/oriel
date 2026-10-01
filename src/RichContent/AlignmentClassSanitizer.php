@@ -59,6 +59,21 @@ final readonly class AlignmentClassSanitizer implements AttributeSanitizerInterf
     ];
 
     /**
+     * The classes v5's editor writes, read as the Oriel token that does the same job. A v5
+     * document keeps its stored markup; only the rendered output carries the Oriel token, so the
+     * alias lives and dies on the read side. Each alias inherits the scope of its token, and the
+     * mapped token is what survives, so a v5 name never reaches the page itself.
+     *
+     * @var array<string, string>
+     */
+    public const array ALIASES = [
+        'lead' => 'oriel-lead',
+        'color' => 'oriel-color',
+        'grid-layout' => 'oriel-grid',
+        'grid-layout-col' => 'oriel-grid-col',
+    ];
+
+    /**
      * Every element: alignment applies to paragraphs and headings alike, and
      * scoping by element would only add a second list to keep in step.
      *
@@ -86,11 +101,16 @@ final readonly class AlignmentClassSanitizer implements AttributeSanitizerInterf
      */
     public function sanitizeAttribute(string $element, string $attribute, string $value, HtmlSanitizerConfig $config): ?string
     {
-        $kept = array_values(array_filter(
+        $tokens = array_map(
+            static fn (string $token): string => self::ALIASES[$token] ?? $token,
             preg_split('/\s+/', trim($value)) ?: [],
+        );
+
+        $kept = array_values(array_unique(array_filter(
+            $tokens,
             static fn (string $token): bool => in_array($token, self::ALLOWED, true)
                 || in_array($element, self::SCOPED[$token] ?? [], true),
-        ));
+        )));
 
         return $kept === [] ? null : implode(' ', $kept);
     }
