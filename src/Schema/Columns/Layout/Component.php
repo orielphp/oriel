@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Columns\Layout;
 use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Columns\Column;
+use Oriel\Oriel\Schema\Columns\Concerns\CanBeHiddenResponsively;
 use Oriel\Oriel\Schema\Concerns\Configurable;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
 
@@ -27,6 +28,7 @@ use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
  */
 abstract class Component
 {
+    use CanBeHiddenResponsively;
     use Configurable;
     use EvaluatesClosures;
 
@@ -195,6 +197,8 @@ abstract class Component
         if (! (bool) $this->evaluate($this->grow)) {
             $container['grow'] = false;
         }
+
+        $container += $this->responsiveProps();
 
         // A child the author's condition hid is not in this request's tree. Filtered here as well
         // as at the table's top level, because a container is where a hidden column would

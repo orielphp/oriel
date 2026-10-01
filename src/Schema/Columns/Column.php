@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Columns;
 use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Columns\Concerns\CanAggregateRelatedModels;
+use Oriel\Oriel\Schema\Columns\Concerns\CanBeHiddenResponsively;
 use Oriel\Oriel\Schema\Columns\Concerns\CanBeSummarized;
 use Oriel\Oriel\Schema\Columns\Contracts\Editable;
 use Oriel\Oriel\Schema\Concerns\Configurable;
@@ -35,6 +36,7 @@ use Oriel\Oriel\Schema\Support\SortExpression;
 abstract class Column
 {
     use CanAggregateRelatedModels;
+    use CanBeHiddenResponsively;
     use CanBeSummarized;
     use CanFormatState;
     use Configurable;
@@ -568,6 +570,8 @@ abstract class Column
         if (! (bool) $this->evaluate($this->grow)) {
             $column['grow'] = false;
         }
+
+        $column += $this->responsiveProps();
 
         // A static cell url rides the column definition; a Closure one is per record and rides the
         // cell (cellDecoration), as tooltip() splits. urlInNewTab is column-wide either way.
