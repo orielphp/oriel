@@ -1,0 +1,14 @@
+{
+    "type": "infolist",
+    "children": [
+        {
+            "type": "text-entry",
+            "props": {
+                "label": "Body",
+                "value": {
+                    "html": "<p><span class=\"oriel-color\" data-color=\"brand\" style=\"--color: #0ea5e9; --dark-color: #38bdf8\">brand</span> <span class=\"oriel-color\" data-color=\"no-such-name\">stray</span></p><div class=\"oriel-grid\" data-from-breakpoint=\"md\"><div class=\"oriel-grid-col\" data-col-span=\"1\"><p>column</p></div></div><p><img src=\"https://example.com/a.png\" alt=\"photo\" height=\"320\" /></p><details><summary>More</summary><div data-type=\"detailsContent\"><p>inside</p></div></details>"
+                }
+            }
+        }
+    ]
+}

@@ -17,6 +17,7 @@ use Oriel\Oriel\Exports\Models\Export;
 use Oriel\Oriel\Imports\ImportColumn;
 use Oriel\Oriel\Imports\Importer;
 use Oriel\Oriel\Imports\Models\Import;
+use Oriel\Oriel\RichContent\TextColor;
 use Oriel\Oriel\Schema\Columns\CheckboxColumn;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
 use Oriel\Oriel\Schema\Columns\IconColumn;
@@ -1737,6 +1738,30 @@ function fixtureBuilders(): array
             ->label('Body')
             ->mergeTags(['name' => 'Full name', 'today' => "Today's date"])
             ->activePanel('mergeTags'),
+        // The tail's settings together (ADR-0128): the tools, a palette with a custom shade pair,
+        // custom colours, resizing, alt editing, the sticky settings and an uploading line. A field
+        // that merely attaches ships none of it, which nodes/rich-editor-attachments.json pins.
+        'nodes/rich-editor-tail.json' => fn (): Component => RichEditor::make('body')
+            ->label('Body')
+            ->toolbarButtons([
+                ['bold', 'link', 'textColor', 'highlight', 'small'],
+                ['h2', 'h3', 'h4', 'lead'],
+                ['blockquote', 'details', 'grid', 'gridDelete'],
+                ['table', 'attachFiles'],
+                ['undo', 'redo'],
+            ])
+            ->textColors([
+                'brand' => TextColor::make('Brand', '#0ea5e9', '#38bdf8'),
+                'warning' => TextColor::make('Warning', '#f59e0b'),
+            ])
+            ->customTextColors()
+            ->resizableImages()
+            ->editableImageAlt()
+            ->stickyToolbar()
+            ->stickyPanels()
+            ->stickyOffset('4rem')
+            ->uploadingFileMessage('One moment')
+            ->fileAttachmentsUsing('/projects/1/rich/attachments'),
         // A security assertion as well as a shape: the record's body carries a <script> and the
         // fixture does not, because html() sanitizes at serialization. A fixture that passed with
         // the script present would be the regression.
@@ -1744,6 +1769,20 @@ function fixtureBuilders(): array
             ->record(['body' => '<h2 class="oriel-align-center">Kickoff</h2><p>Ship <strong>early</strong>.</p><script>alert(1)</script>'])
             ->schema([
                 TextEntry::make('body')->label('Body')->html(),
+            ]),
+        // The tail's belts at the wire: a colour span arrives with the style the display door wrote
+        // from its name (the reader's own style gone), a name the palette lacks arrives bare, a
+        // grid outside its twelve tracks and a page-sized image lose the attribute and keep the
+        // element, a class on the wrong element is dropped, and the details block arrives whole.
+        'nodes/text-entry-html-text-colors.json' => fn (): Component => Infolist::make()
+            ->record(['body' => '<p><span class="oriel-color" data-color="brand" style="position:fixed;inset:0">brand</span> <span class="oriel-color" data-color="no-such-name">stray</span></p>'
+                .'<div class="oriel-grid" data-cols="99" data-from-breakpoint="md"><div class="oriel-grid-col" data-col-span="1"><p>column</p></div></div>'
+                .'<p class="oriel-lead"><img src="https://example.com/a.png" alt="photo" width="100000" height="320"></p>'
+                .'<details><summary>More</summary><div data-type="detailsContent"><p>inside</p></div></details>'])
+            ->schema([
+                TextEntry::make('body')->label('Body')->html()->textColors([
+                    'brand' => TextColor::make('Brand', '#0ea5e9', '#38bdf8'),
+                ]),
             ]),
         // The trust statement at the wire: a text value arrives escaped, an Htmlable one arrives
         // through both belts (its script gone, its link severed from the opener), and a tag the

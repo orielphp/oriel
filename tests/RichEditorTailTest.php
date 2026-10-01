@@ -517,6 +517,49 @@ it('evaluates the sticky settings as closures', function () {
 });
 
 // ---------------------------------------------------------------------------
+// The upload message, and the members refused by name
+// ---------------------------------------------------------------------------
+
+it('lets the field word its uploading line, and ships the language file\'s otherwise', function () {
+    $default = tailProps(RichEditor::make('body')->toolbarButtons([['attachFiles']])->fileAttachmentsUsing('/a'))['translations']['attaching'];
+    $set = tailProps(RichEditor::make('body')->toolbarButtons([['attachFiles']])->fileAttachmentsUsing('/a')->uploadingFileMessage('One moment'))['translations']['attaching'];
+    $closure = tailProps(RichEditor::make('body')->toolbarButtons([['attachFiles']])->fileAttachmentsUsing('/a')->uploadingFileMessage(fn (): string => 'Hang on'))['translations']['attaching'];
+
+    expect($default)->toBe('Attaching :name')
+        ->and($set)->toBe('One moment')
+        ->and($closure)->toBe('Hang on')
+        ->and(RichEditor::make('body')->uploadingFileMessage(null)->getUploadingFileMessage())->toBe('Attaching :name');
+});
+
+it('refuses each member the tail leaves out, by name and with its ground', function (string $method, string $fragment) {
+    expect(fn () => RichEditor::make('body')->{$method}([]))
+        ->toThrow(InvalidArgumentException::class, 'RichEditor::'.$method.'() is not carried on rich editor "body"')
+        ->and(fn () => RichEditor::make('body')->{$method}([]))
+        ->toThrow(InvalidArgumentException::class, $fragment);
+})->with([
+    ['customBlocks', 'custom block'],
+    ['customBlocksGrid', 'custom block'],
+    ['minimalCustomBlockControls', 'custom block'],
+    ['searchableCustomBlocks', 'custom block'],
+    ['mentions', 'provider contract'],
+    ['plugins', 'plugin seam'],
+    ['tools', 'plugin seam'],
+    ['floatingToolbars', 'docked'],
+    ['runCommands', 'live editor'],
+    ['json', 'compound'],
+    ['linkProtocols', 'security boundary'],
+    ['preventFileAttachmentPathTampering', 'cannot be forged'],
+    ['saveUploadedFileAttachmentUsing', 'application\'s own route'],
+    ['saveFileAttachmentFromAnotherRecordUsing', 'names a file'],
+    ['getFileAttachmentUrlFromAnotherRecordUsing', 'names a file'],
+]);
+
+it('refuses the custom blocks tool and the mention vocabulary the same way a toolbar names them', function () {
+    expect(fn () => RichEditor::make('body')->toolbarButtons([['customBlocks']]))
+        ->toThrow(InvalidArgumentException::class, 'customBlocks');
+});
+
+// ---------------------------------------------------------------------------
 // toText()
 // ---------------------------------------------------------------------------
 
