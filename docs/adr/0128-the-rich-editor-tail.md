@@ -147,3 +147,26 @@ What the application must know: a colour name a reader places resolves against w
 - `stickyOffset()` takes a length or a bare custom property; v5 measures a panel's topbar or modal header itself and takes an arbitrary string.
 - The grid's insert form is a docked panel, not a modal.
 - The refused members throw by name where v5 has them.
+
+## Adversarial review
+
+One Opus pass over the committed sanitizer path (the three belts, the colour pass, the colour grammar, the plain text extractor and the editor's second reading), told to break it with executed probes and to report only what it confirmed. Its numbers are agent measured; every finding was re-run here before it was fixed, and each fix was pinned red first.
+
+| | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| F1 | `toText()` read a table nested n deep 2^n times (the outer table's descendant query collected the inner rows, then the recursion collected them again): about 6.6 s and 8 MB of output at n=22, and the inner text appeared twice | major | read a table's own rows only |
+| F2 | The colour pass grew styleless content by about 80 bytes a span before the second 20,000 byte cut, so a document well under the limit lost its tail (168 spans: the end of the document was gone) | minor | the pass spends only the room the cut leaves, so a span stays unstyled before content is lost |
+| F3 | The display door trimmed a padded `data-color` (` red`) and painted it as the keyword, where the editor refuses it and drops the colour on the next save | minor | the pass reads a name exactly as the editor does |
+| F4 | `<plaintext>` and `<xmp>` survived Symfony's safe set (pre-existing): `plaintext` never closes, so a mail or a page rendered on the server lost everything after it, and the re-render was not idempotent | minor, pre-existing | the allow-list drops `plaintext`, `xmp`, `listing`, `template` and `marquee` |
+| F5 | The editor's stored colour style carries a trailing semicolon (Tiptap's merge writes it; Chromium too, which the browser suite shows) so it never matched the belt's exact shape; no display impact, since the pass regenerates it | nit | the belt accepts the one trailing semicolon and no other |
+| F6 | A reader's style on a `span` without the colour class is filtered, not removed, which a comment claimed | nit | the comment says what is true: the pass owns colour spans, the belt holds every other span to the same shape |
+| F7 | Two client commands (`setTextColor`, `insertGrid`) bypassed the belt table, though no UI reaches them | nit | both refuse what the belt would drop |
+
+Clean probe classes, each executed: about sixty XSS and mutation XSS vectors with and without a leading colour span (noscript, template, svg and math namespaces, foreignObject, form nesting, comments, duplicate and upper case attributes, character references in class, style and `data-color`, NUL, `javascript:` variants, details toggles, table foster parenting); CSS injection through `\`, `/*`, `;`, `!`, `url(`, `var(`, newlines and unicode whitespace in a style, a `data-color` or a palette value; the class filter on the wrong element, upper case, entity-encoded separators and prototype-shaped tokens; width, height, grid and alt bypasses (leading zeros, `+`, exponents, hex, fullwidth and Arabic-Indic digits, `-0`, the 10,000 boundary, alt at 1,000 and 1,001 code points in `é`, emoji and combining marks, invalid UTF-8); depth and size at 20,000 bytes for render and `toText()` (all but F1 under 40 ms); `toText()` leaks (script, style, textarea, title, noscript, template, select, iframe, svg, math and comments never appear; `Htmlable` values are sanitized); and a differential of 50,107 generated strings between the PHP and TypeScript tables for colours, names, dimensions, tracks, breakpoints and the alt clamp, with zero differences, and the other direction (538 colour styles and 20,004 rounded dimensions the TypeScript wrote, all kept by the PHP belt). Not covered by that pass: private attachment ids (decoding needs Laravel's encrypter), and a real browser parse (it used a different HTML parser); the playground's browser matrix covers both.
+
+## Found in passing
+
+- **A sticky toolbar needs an ancestor that does not clip overflow, and a Section's card does.** The vendored card is `overflow: hidden`, which makes it the scroll container `position: sticky` sticks to, so a sticky toolbar inside a contained section never stuck (measured: the toolbar scrolled away with the page). `contained(false)` on the section (v5's name; the renderer already gives it `overflow: visible`) is the existing answer, and the playground demo uses it. The docs say so beside `stickyToolbar()`.
+- **Tiptap writes a trailing semicolon after a merged style**, in Chromium as in happy-dom. The first unit tests had stripped it, which hid it; the browser test asserting the stored string is what showed it.
+- **`article()` threw at depth 3** while the editor stopped at `h3`: depth 3 nests to level 4. It no longer does.
+- **`StarterKit` appends an empty paragraph after a heading or a wrapped block** (its trailing node). The tests expect it.
