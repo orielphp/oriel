@@ -18,6 +18,7 @@ use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Columns\Layout\Component as LayoutComponent;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Table\Concerns\CanBeStackedOnMobile;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanBeStriped;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanGroupRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\CanImportRecords;
@@ -28,6 +29,7 @@ use Oriel\Oriel\Schema\Components\Table\Concerns\CanSortRecords;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasArguments;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasColumnManager;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasColumns;
+use Oriel\Oriel\Schema\Components\Table\Concerns\HasContentGrid;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasEditableColumns;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasEmptyState;
 use Oriel\Oriel\Schema\Components\Table\Concerns\HasFilterLayout;
@@ -91,6 +93,7 @@ final class Table extends Component implements DefersLoading
     /** Whether something above it in the row's modal is asked its visibility of that row. */
     private bool|Closure $asksOuterRow = false;
 
+    use CanBeStackedOnMobile;
     use CanBeStriped;
     use CanDeferLoading;
     use CanGroupRecords;
@@ -104,6 +107,7 @@ final class Table extends Component implements DefersLoading
     use HasArguments;
     use HasColumnManager;
     use HasColumns;
+    use HasContentGrid;
     use HasEditableColumns;
     use HasEmptyState;
     use HasFilterLayout;
@@ -188,6 +192,8 @@ final class Table extends Component implements DefersLoading
         // columns().
         $this->guardLayoutColumns();
         $this->guardStriping();
+        $this->guardStackedOnMobile();
+        $this->guardContentGrid();
         $this->guardRecordActionsPosition();
         $this->assertRecordActionsBindNoKeys();
         $this->assertRecordVisibilityIsAddressable();
@@ -319,6 +325,16 @@ final class Table extends Component implements DefersLoading
         // branches.
         if ($this->hasColumnsLayout()) {
             $props['columnsLayout'] = true;
+        }
+
+        if ($this->isStackedOnMobile()) {
+            $props['stackedOnMobile'] = true;
+        }
+
+        $contentGrid = $this->resolvedContentGrid();
+
+        if ($contentGrid !== null) {
+            $props['contentGrid'] = $contentGrid;
         }
 
         if ($this->hasReorderableColumns()) {

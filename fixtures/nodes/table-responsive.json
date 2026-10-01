@@ -1,0 +1,94 @@
+{
+    "props": {
+        "columns": [
+            {
+                "hiddenFrom": "md",
+                "key": "code",
+                "label": "Code"
+            },
+            {
+                "key": "name",
+                "label": "Member",
+                "searchable": true,
+                "sortable": true
+            },
+            {
+                "badge": true,
+                "key": "plan",
+                "label": "Plan",
+                "visibleFrom": "sm"
+            },
+            {
+                "hiddenFrom": "2xl",
+                "key": "joined",
+                "label": "Joined",
+                "visibleFrom": "md"
+            },
+            {
+                "key": "seats",
+                "label": "Seats",
+                "visibleFrom": "lg"
+            }
+        ],
+        "emptyStateHeading": "No records",
+        "id": "responsive-members",
+        "pagination": {
+            "lastPage": 1,
+            "page": 1,
+            "pageOptions": [
+                5,
+                10,
+                25,
+                50
+            ],
+            "perPage": 10,
+            "total": 2
+        },
+        "rows": [
+            {
+                "_key": "1",
+                "_url": "/members/1",
+                "code": "AL-01",
+                "joined": "2026-03-02",
+                "name": "Ada Lovelace",
+                "plan": "Pro",
+                "seats": 4
+            },
+            {
+                "_key": "2",
+                "_url": "/members/2",
+                "code": "GH-02",
+                "joined": "2026-04-19",
+                "name": "Grace Hopper",
+                "plan": "Free",
+                "seats": 1
+            }
+        ],
+        "search": {
+            "enabled": true
+        },
+        "stackedOnMobile": true,
+        "summaries": [
+            {
+                "heading": "Total",
+                "values": {
+                    "seats": "5"
+                }
+            }
+        ],
+        "translations": {
+            "filteredEmptyDescription": "No records match your search or filters. Reset them to see every record.",
+            "filteredEmptyHeading": "No records match",
+            "filteredEmptyReset": "Reset",
+            "paginationMore": "More pages",
+            "paginationNext": "Next page",
+            "paginationPrevious": "Previous page",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "perPage": "Rows per page",
+            "perPageAll": "All",
+            "search": "Search",
+            "summary": "Summary"
+        }
+    },
+    "type": "table"
+}

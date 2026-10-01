@@ -1,0 +1,68 @@
+{
+    "props": {
+        "columns": [
+            {
+                "children": [
+                    {
+                        "key": "name",
+                        "label": "Project",
+                        "weight": "bold"
+                    },
+                    {
+                        "children": [
+                            {
+                                "key": "owner",
+                                "label": "Owner"
+                            }
+                        ],
+                        "grow": false,
+                        "type": "stack",
+                        "visibleFrom": "lg"
+                    }
+                ],
+                "from": "md",
+                "type": "split"
+            }
+        ],
+        "columnsLayout": true,
+        "contentGrid": {
+            "md": 2,
+            "xl": 3
+        },
+        "emptyStateHeading": "No records",
+        "id": "responsive-cards",
+        "pagination": {
+            "lastPage": 1,
+            "page": 1,
+            "pageOptions": [
+                5,
+                10,
+                25,
+                50
+            ],
+            "perPage": 10,
+            "total": 2
+        },
+        "rows": [
+            {
+                "_key": "1",
+                "name": "Apollo",
+                "owner": "Ada Lovelace"
+            },
+            {
+                "_key": "2",
+                "name": "Gemini",
+                "owner": "Grace Hopper"
+            }
+        ],
+        "translations": {
+            "paginationMore": "More pages",
+            "paginationNext": "Next page",
+            "paginationPrevious": "Previous page",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "perPage": "Rows per page",
+            "perPageAll": "All"
+        }
+    },
+    "type": "table"
+}

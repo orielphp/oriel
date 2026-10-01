@@ -1587,6 +1587,11 @@ function fixtureBuilders(): array
         'pages/view-record.json' => fn (): Envelope => viewRecordPage(),
         'nodes/table-summaries.json' => fn (): Component => summarizedProjectsTable(),
         'nodes/table-layout-columns.json' => fn (): Component => layoutColumnsInboxTable(),
+        // The responsive table: the two breakpoint keys on columns and containers, the stacking flag
+        // and the grid map. Two fixtures because they answer two questions, which columns the screen
+        // draws and how the records are arranged.
+        'nodes/table-responsive.json' => fn (): Component => responsiveMembersTable(),
+        'nodes/table-content-grid.json' => fn (): Component => responsiveCardsTable(),
         'nodes/table-filter-searchable.json' => fn (): Component => searchableFilterMembersTable(),
         'nodes/table-grouped-actions.json' => fn (): Component => groupedActionsMembersTable(),
         'nodes/table-record-url.json' => fn (): Component => recordUrlMembersTable(),
@@ -2210,6 +2215,49 @@ function layoutColumnsInboxTable(): Table
                 'channel' => 'database',
                 'reference' => 'DPL-0097',
             ],
+        ]);
+}
+
+/**
+ * The responsive headed table (ADR-0126): a compact code that only a phone needs, a name that is
+ * always there, and three columns that arrive at sm, md and lg. A column that leaves and one that
+ * arrives ride the same two keys, and the table says once that it stacks.
+ */
+function responsiveMembersTable(): Table
+{
+    return Table::make('responsive-members')
+        ->stackedOnMobile()
+        ->recordUrl(static fn (array $record): string => '/members/'.$record['_key'])
+        ->columns([
+            TextColumn::make('code')->label('Code')->hiddenFrom('md'),
+            TextColumn::make('name')->label('Member')->searchable()->sortable(),
+            TextColumn::make('plan')->label('Plan')->badge()->visibleFrom('sm'),
+            TextColumn::make('joined')->label('Joined')->visibleFrom('md')->hiddenFrom('2xl'),
+            TextColumn::make('seats')->label('Seats')->visibleFrom('lg')->summarize(Sum::make()),
+        ])
+        ->records([
+            ['_key' => '1', 'code' => 'AL-01', 'name' => 'Ada Lovelace', 'plan' => 'Pro', 'joined' => '2026-03-02', 'seats' => 4],
+            ['_key' => '2', 'code' => 'GH-02', 'name' => 'Grace Hopper', 'plan' => 'Free', 'joined' => '2026-04-19', 'seats' => 1],
+        ]);
+}
+
+/**
+ * The records as a grid of cards: the grid map, and a container the screen takes off, which
+ * carries the same two keys a column does.
+ */
+function responsiveCardsTable(): Table
+{
+    return Table::make('responsive-cards')
+        ->contentGrid(['md' => 2, 'xl' => 3])
+        ->columns([
+            Split::make([
+                TextColumn::make('name')->label('Project')->weight('bold'),
+                LayoutStack::make([TextColumn::make('owner')->label('Owner')])->visibleFrom('lg')->grow(false),
+            ])->from('md'),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Apollo', 'owner' => 'Ada Lovelace'],
+            ['_key' => '2', 'name' => 'Gemini', 'owner' => 'Grace Hopper'],
         ]);
 }
 
