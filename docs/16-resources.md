@@ -63,7 +63,7 @@ Route::middleware(['auth'])->group(function () {
 
 This registers the named routes `{slug}.{index,create,store,edit,update,destroy}`, one set per declared page (see "Resources with modal editing" below for the index-only shape), with paths under the slug (pass a prefix to change the path without changing the names, for example `ProjectResource::routes('admin/projects')`). The slug derives from the class name (`ProjectResource` becomes `projects`) and is overridable with `protected static ?string $slug`. Registration must run when `route:cache` does, which a routes file satisfies; registering from a service provider's `boot()` would be silently skipped once the route cache is active. The parameter names `record` and `resource` are reserved on resource routes.
 
-The mutation routes are bound whether or not an action points at them, because the action that reaches a route lives on a table or page the resource cannot see. Route middleware and policies own who may call them (see "Authorizing a resource"). A resource that draws no delete, restore or force delete action can leave the route unbound with `ProjectResource::routes(except: ['destroy', 'restore', 'forceDelete'])`, and `getUrl()` style helpers then have nothing to point at. An unknown name is refused at registration.
+The mutation routes are bound whether or not an action points at them, because the action that reaches a route lives on a table or page the resource cannot see. The write routes ask the model's policy before they write (see "Authorizing a resource"), and route middleware owns who may reach the rest. A resource that draws no delete, restore or force delete action can leave the route unbound with `ProjectResource::routes(except: ['destroy', 'restore', 'forceDelete'])`, and `getUrl()` style helpers then have nothing to point at. An unknown name is refused at registration.
 
 Pages link to each other through `getUrl()`, so nothing hardcodes a path:
 
@@ -374,7 +374,34 @@ The list page itself builds through `getTable()`, so a bulk route and the render
 
 ## Authorizing a resource
 
-Oriel has no authorization builder, and that is the intended path rather than a gap waiting to be filled. Everything Filament's per resource authorization does resolves to Laravel's `Gate` and to model policies underneath, so the wiring already exists in your application and a second copy of it inside Oriel would add naming rather than capability. Guard the route group, and let policies decide the rest:
+Oriel has no authorization builder, and that is the intended path rather than a gap waiting to be filled. Everything Filament's per resource authorization does resolves to Laravel's `Gate` and to model policies underneath, so the wiring already exists in your application and a second copy of it inside Oriel would add naming rather than capability. Guard the route group, and let policies decide the rest.
+
+The five write routes a resource binds ask the model's policy before they write, with Filament v5's ability names:
+
+| Route | Policy method | Arguments |
+| --- | --- | --- |
+| `store` | `create` | the user |
+| `update` | `update` | the user and the record |
+| `destroy` | `delete` | the user and the record |
+| `restore` | `restore` | the user and the record |
+| `forceDelete` | `forceDelete` | the user and the record |
+
+The record is resolved first, so a row outside the resource's scope answers 404 whatever the policy says, and a row inside it answers 403 when the policy refuses. A denied request writes nothing and, for `store` and `update`, is refused before the form request validates, a Precognition request included. A model with no policy, or a policy that does not declare the method, allows the request, as Filament does by default, so an application that never wrote a policy keeps working and one that did starts being asked. The check asks Laravel's default guard through `Gate`, and a policy method that needs a signed in user refuses a guest. It does not consult `Gate::before()` on its own when no policy exists, which Filament does.
+
+To answer differently, or to opt a resource out, override `authorizeMutation()`:
+
+```php
+use Illuminate\Database\Eloquent\Model;
+
+public static function authorizeMutation(string $ability, ?Model $record = null): void
+{
+    // an empty body opts the resource out of the check
+}
+```
+
+Reading routes, the reactive re-evaluation routes and your own action routes are not asked, as in Filament: a table's inline editable columns, a row action posting to your controller and a reorder all stay yours to authorize. The export and import routes answer only for a visible, enabled action of that key.
+
+Guard the route group the way you always did:
 
 ```php
 use App\Models\User;
