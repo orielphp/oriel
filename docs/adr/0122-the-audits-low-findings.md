@@ -62,4 +62,4 @@ Three Opus reviewers ran by execution against the committed fixes and found seve
 
 ## Amendments
 
-None yet.
+**2026-10-01, D10 corrected (ADR-0123).** The cause D10 gave, that the mapper reads the upload through an action instance with another key or url, does not hold: the four instances carry the same importer, key and url. The reverted binding failed the browser tests because the playground's browser harness minted an importer only token. L16 is fixed by binding the token to the importer, key and url, with the harness minting the real binding.
