@@ -75,11 +75,31 @@ Rule 6 was proven live, not by Pest: the real upload route with the real CSRF he
 
 ## Mutation checks
 
-Run against committed work, reverted from file backups, each observed red at the served level. The results are recorded in the session report and the memory record.
+Run against committed work, each hunk reverted by hand or from a file backup, never by a checkout.
+
+| Mutation | Layer | Result |
+| --- | --- | --- |
+| `Page::extraProps()` refusal of `envelope` and `title` emptied | core | `PageTest` 3 red |
+| the queued-upload abort guard in `send()` disabled | renderer | 1 red |
+| an edit swaps the original in whether or not the new file settled | renderer | 2 red |
+| `maxFiles` counts settled rows only | renderer | 1 red |
+| the URL belt admits `javascript:` | renderer | 3 red |
+| the gallery's pre-claim presence check removed, and neutered inside its loop | playground Feature | 1 red each |
+| `sendWhenArrived` never waits (D3) | renderer rebuilt, playground rebuilt, served | the browser test red, green again after the restore and a rebuild of both |
 
 ## Review
 
-An adversarial review of the upload, edit and delivery path ran against the committed work. Its findings and their fixes are recorded in the amendment below.
+An adversarial review of the upload, edit and delivery path ran against the committed work and found nine items. Each is fixed red-first unless noted.
+
+1. A cancelled upload that was still queued was sent anyway (Inertia's client ignores an already-aborted signal). `send()` now returns first.
+2. An edit dropped the stored original before the replacement existed, so a refused or rejected edit lost the file at the next save. The original now stays until the new row settles.
+3. The edited file skipped the ratio, crop and resize belts (T1 promised them). It now goes through `prepare()`, which also applies `automaticallyUpscaleImagesWhenResizing(false)`.
+4. `maxFiles` counted settled rows only, so picks made during an upload overshot. Uploading rows now count.
+5. The playground's save claimed field by field, so a refused save had already moved files and the retry was a 500. Every token is now checked before any claim, and `photos.*` is `distinct`.
+6. The active-content belt was a denylist that failed open. A missing type, any `+xml`, `xml`, `html` or `svg` type now counts as active.
+7. cropperjs fetched and parsed the image itself (`checkOrientation`, `checkCrossOrigin`), against T6 and the non-visit seam. Both are off.
+8. A decimal ratio such as `1.5:1` truncated to a square viewport. It is scaled now.
+9. The auto-open path does not consult `editableSvgs` and `confirmSvgEditing`, which only matters where `createImageBitmap` decodes an SVG blob. Filed, not fixed. Unicode bidi format characters are now stripped from file names too.
 
 ## Consequences
 
