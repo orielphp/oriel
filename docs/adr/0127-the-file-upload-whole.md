@@ -1,0 +1,56 @@
+# ADR-0127: The file upload, whole, with the image editor
+
+Status: accepted
+
+Date: 2026-10-02
+
+## Terms used in this record
+
+- **The upload token**: the signed string an application's upload route returns for a stored file, and the only value a `FileUpload` field ever holds (ADR-0042). A pending token names a file in the temporary store; a retained token names a file the record already holds.
+- **The endpoint**: the application's own upload route. Oriel registers none. It validates the file, stores it through `Upload::receive()` and answers with a descriptor.
+- **A descriptor**: the small object (`value`, `name`, `size`, `mime`, `url`) the endpoint returns and a record's stored files are shown with.
+- **The image editor**: a dialog that crops, rotates, flips and zooms an image before it is attached, drawn by cropperjs.
+- **The wrapping module**: the one renderer file that imports cropperjs. Nothing else may.
+- **Active content**: a file type a browser runs when it is opened as a page, such as `image/svg+xml` and `text/html`.
+- **A write setting**: a v5 setter that decides where or under what name a file is stored (`directory()`, `preserveFilenames()`, `storeFiles()` and their kin).
+
+## Context
+
+ADR-0125 elected the file upload to ship whole, "Whole row incl. imageEditor", second in demand order (the consumer's uploader is used by 31 Vue files and its editor resizes images). The parity row was `partial` and its map cell named no residue, so the residue is derived here at a fresh clone of v5.9.0 (222ece3, unchanged since the last verification, so no tag window to inventory).
+
+v5's family is two classes. `packages/forms/src/Components/BaseFileUpload.php` carries the storage and behavior members (`disk`, `directory`, `visibility`, `multiple`, `acceptedFileTypes`, `maxSize`, `minSize`, `maxFiles`, `minFiles`, `deletable`, `downloadable`, `openable`, `reorderable`, `pasteable`, `previewable`, `maxParallelUploads`, `preserveFilenames`, `moveFiles`, `fetchFileInformation`, `storeFiles`, `storeFileNamesIn`, `preventFilePathTampering` and nine `*Using` hooks). `FileUpload.php` (1211 lines) carries the presentation and the editor (`avatar`, `image`, `appendFiles`, `panelLayout`, `panelAspectRatio`, `itemPanelAspectRatio`, `imagePreviewHeight`, four position setters, the crop and resize and EXIF family, and the eleven `imageEditor*` members at `:443-525`). The client is `resources/js/components/file-upload.js` (1166 lines), which runs FilePond with nine plugins and cropperjs (`:2`). Its editor is the dialog the trust story below is about: `initEditor()` builds a `Cropper` with `viewMode`, `autoCropArea: 1`, `wheelZoomRatio: 0.02` and the viewport's aspect ratio (`:736-763`), and `saveEditor()` (`:944-1040`) takes `getCroppedCanvas()`, removes the file from the pond and adds a new `File` named `{name}-v{n}.{ext}` back, an SVG becoming a PNG.
+
+## The trust story, written before the code
+
+An uploaded file is untrusted input at every step, and the image editor is the first place the browser alters a file the server will later hold. Each claim below is a line the build must keep, and each has a test or a measurement named beside it in the verification section.
+
+**T1. The browser never claims bytes. The editor's output is a new upload.** The cropped canvas becomes a new `File` and goes to the same endpoint as any other file, through the same non-visit seam, with the same CSRF header. The server learns of edited bytes only by receiving them there, so the file is validated again by the application's own rules (`mimes`, `max`, `dimensions`), content-sniffed again by `store()`, and capped again, exactly as if the reader had chosen it from disk. The renderer repeats its pre-flight refusal on the edited file as an affordance, never as the check. The original pending token is dropped from form state and its temporary file is `oriel:prune-uploads`'s to sweep; a retained file is untouched until the application's save says otherwise.
+
+**T2. No new route, no new token kind, no new belt to forget.** Editing needs nothing on the server that did not exist, which is the point: the one way bytes enter is the one route the application already guards. A new Oriel-owned route to receive edited bytes would be a second door to the same room. Token binding (field name, expiry, purpose key, the security audit L6 key derivation) is unchanged, and an edited file's token is bound to the field it was uploaded for like any other.
+
+**T3. A name is a label, never a path.** The reader's file name travels in the descriptor for display only; storage names are random with the sniffed extension (`Upload::storageName()`, security audit H1). The editor builds `{stem}-v{n}.{ext}` from the original's name, so it takes the same untrusted string and writes it nowhere that matters: it is a `File` name, which the endpoint reads as `getClientOriginalName()` for the descriptor, and which a download link carries as the `download` attribute. The renderer strips path separators and control characters from any name it hands the browser as a filename, and a test posts `../../x.png`, a name with a newline and a name of 300 characters.
+
+**T4. A link to a stored file is a belt, not a passthrough.** A descriptor's `url` reaches an `href`, an `img` source and a fetch. It is server-written for a stored file, but `files()` accepts an application's own descriptors, so a `javascript:` or `data:` URL must not become a live link. The renderer accepts `http:`, `https:`, `blob:` and a relative path, and nothing else, the same three-scheme discipline the rich editor's links keep (ADR-0057, the 2026-08-17 audit's L1). Opening is a second belt: a file that is active content (`image/svg+xml`, `text/html`, `application/xhtml+xml`, `text/xml`) gets no open link even when `openable()` is set, because a public disk serves it inline from the application's origin and an SVG with a script is then a stored cross-site script. It stays previewable (an `img` never runs script) and downloadable (the `download` attribute saves it rather than rendering it). This is a divergence from v5, which opens whatever it is given.
+
+**T5. Private visibility rides the delivery that already exists.** A private disk's preview, open and download links are the signed temporary URLs `Upload::retain()` already mints (`urlFor()`), expiring on `oriel.uploads.preview_ttl`; ADR-0110's signed attachment delivery is the same posture for rich content and needs no change here. A just-picked file has no server URL at all (it sits in the temporary store), so its preview, open and download come from the reader's own object URL in the same page, and nothing about an unclaimed file is ever addressable by anyone else. Editing a stored image fetches its descriptor URL with same-origin credentials only; a cross-origin file that refuses the fetch says so in the field and is not edited, and the failure is never swallowed into a blank canvas.
+
+**T6. An image is decoded by the browser's own decoder and drawn to a canvas, never parsed by Oriel.** cropperjs reads pixels from an `img`; the EXIF, resize and crop work uses `createImageBitmap` and `canvas`. No library of ours parses a file format. An SVG is loaded through an `img` (which does not run its script), drawn to a canvas, and saved as a PNG, which is also what v5 does, so an edited SVG leaves the system as a raster.
+
+**T7. The vendored dependency is bounded.** cropperjs is the sixth standing-rule-2 exception, after EasyMDE, Tiptap, chart.js, vue-currency-input and noUiSlider. It is pinned exactly, an optional peer, external, lazily imported behind one wrapping module that a test walks `src/` to enforce, its stylesheet restated rather than imported, and a host that has not installed it gets a named console error instead of an unhandled rejection. See D1.
+
+**T8. A write setting is refused, because the application owns the claim.** v5 decides a stored file's directory, name and disk inside the component. Oriel's claim handler is the application's own line (`Upload::claim($token, $field, $disk, $directory)`), the only place that knows whether a file is shared, versioned or retained. A setter that sets those things on the wire would be inert, and an inert control is a lie, so each is refused by name at the call.
+
+## Member verdicts
+
+Derived at the clone and decided here, with the line each rests on. BUILD means it ships in this record; REFUSE means it exists and throws by name, so a port from Filament fails where it is written.
+
+| v5 member | Verdict | Ground |
+| --- | --- | --- |
+| `imageEditor()`, `circleCropper()`, `editableSvgs()`, `confirmSvgEditing()`, `automaticallyOpenImageEditorForAspectRatio()`, `imageEditorViewportWidth()`, `imageEditorViewportHeight()`, `imageEditorMode()`, `imageEditorEmptyFillColor()`, `imageEditorAspectRatioOptions()` | BUILD | `FileUpload.php:443-525`; the deprecated `imageEditorAspectRatios()` alias is not carried |
+| `automaticallyCropImagesToAspectRatio()`, `automaticallyResizeImagesMode()`, `automaticallyResizeImagesToHeight()` and `ToWidth()`, `automaticallyUpscaleImagesWhenResizing()`, `orientImagesFromExif()`, `imageAspectRatio()` | BUILD | `:140-258`, `BaseFileUpload.php:1177`; the deprecated `imageCrop*` and `imageResize*` aliases are not carried |
+| `avatar()`, `placeholder()`, `imagePreviewHeight()`, `panelLayout()`, `panelAspectRatio()`, `itemPanelAspectRatio()` | BUILD | `:101-232` |
+| `previewable()`, `openable()`, `downloadable()`, `reorderable()`, `deletable()`, `pasteable()`, `appendFiles()`, `maxParallelUploads()` | BUILD | `BaseFileUpload.php:274-325`, `:442`, `FileUpload.php:94` |
+| `loadingIndicatorPosition()`, `removeUploadedFileButtonPosition()`, `uploadButtonPosition()`, `uploadProgressIndicatorPosition()` | REFUSE | FilePond's layout engine places those four; Oriel's panel is its own flow and has no such coordinates |
+| `directory()`, `storeFiles()`, `storeFileNamesIn()`, `preserveFilenames()`, `moveFiles()`, `fetchFileInformation()`, `preventFilePathTampering()` | REFUSE | T8; the token binds the path and the claim handler owns the rest |
+| `saveUploadedFileUsing()`, `getUploadedFileNameForStorageUsing()`, `getUploadedFileUsing()`, `getOpenableFileUrlUsing()`, `getDownloadableFileUrlUsing()`, `reorderUploadedFilesUsing()`, `deleteUploadedFileUsing()`, `mimeTypeMap()` | REFUSE | each is a Livewire round trip or FilePond type detection Oriel has no counterpart of; a descriptor carries what they computed |
+| direct-to-cloud and chunked uploads | REFUSE | unchanged from ADR-0042: the endpoint is the application's |
