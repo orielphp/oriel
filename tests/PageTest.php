@@ -157,3 +157,57 @@ it('returns the explicit static $title when set', function (): void {
 it('falls back to a Str::headline of the class basename when $title is unset', function (): void {
     expect((new PageTestUsersPage)->getTitle())->toBe('Page Test Users Page');
 });
+
+it('refuses extraProps() that would replace the envelope or the title, which the page spreads last', function (string $prop): void {
+    $page = new class($prop) extends Page
+    {
+        public function __construct(private readonly string $prop) {}
+
+        protected function content(): array
+        {
+            return [];
+        }
+
+        protected function extraProps(): array
+        {
+            return [$this->prop => 'replaced'];
+        }
+    };
+
+    expect(fn () => invokePage($page, inertiaRequest()))
+        ->toThrow(RuntimeException::class, 'declares the reserved "'.$prop.'" prop');
+})->with(['envelope', 'title', 'regions', 'actionScope', 'formScope']);
+
+it('refuses every page-level reserved name docs/26 lists, so the list and the refusal cannot drift', function (): void {
+    $markdown = (string) file_get_contents(__DIR__.'/../docs/26-the-wire-protocol.md');
+    preg_match_all('/^\| `([^`]+)` \| page prop \|/m', $markdown, $listed);
+
+    $refused = [];
+
+    foreach ($listed[1] as $prop) {
+        $page = new class($prop) extends Page
+        {
+            public function __construct(private readonly string $prop) {}
+
+            protected function content(): array
+            {
+                return [];
+            }
+
+            protected function extraProps(): array
+            {
+                return [$this->prop => 1];
+            }
+        };
+
+        try {
+            invokePage($page, inertiaRequest());
+        } catch (RuntimeException $exception) {
+            $refused[] = $prop;
+        }
+    }
+
+    // POSITIVE CONTROL: the list is not empty, and an unreserved name is accepted.
+    expect($listed[1])->toBe(['envelope', 'title', 'regions', 'actionScope', 'formScope'])
+        ->and($refused)->toBe($listed[1]);
+});
