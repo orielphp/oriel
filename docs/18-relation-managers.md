@@ -81,6 +81,23 @@ These register, beside the export and import routes described on the [exports](2
 
 Every mutation route is bound whether or not an action points at it, since a manager's actions live on a table your page draws. `routes(ProjectResource::class, except: [...])` leaves unbound the ones you draw no action for: `destroy`, `bulkDestroy`, and the attach family (`attach`, `detach`, `bulkDetach`, `attachable`) or the associate family (`associate`, `dissociate`, `bulkDissociate`, `associatable`). A name for the other family is ignored and an unknown one is refused at registration.
 
+The write routes ask the related model's policy before they write, with Filament v5's ability names:
+
+| Route | Policy method | Arguments |
+| --- | --- | --- |
+| `store` | `create` | the user |
+| `update` | `update` | the user and the child |
+| `destroy` | `delete` | the user and the child |
+| `bulkDestroy` | `deleteAny` | the user |
+| `attach` | `attach` | the user |
+| `detach` | `detach` | the user and the child |
+| `bulkDetach` | `detachAny` | the user |
+| `associate` | `associate` | the user |
+| `dissociate` | `dissociate` | the user and the child |
+| `bulkDissociate` | `dissociateAny` | the user |
+
+The parent and the child are resolved through the parent first, so a row outside the relation never reaches the policy: `update` and `destroy` answer 404 for it, and `detach` and `dissociate` keep answering as they did, a redirect that changes nothing. A model with no policy, or a policy without the method, allows the request, as Filament does by default. The bulk routes ask the `Any` method once, as Filament does unless a bulk action opts into per record checks, so a policy that must refuse a single record in a bulk delete is enforced by scoping the manager's table, not by `delete()`. Override `authorizeMutation(Model $parent, string $ability, ?Model $record = null)` on a manager to answer differently, or with an empty body to opt it out.
+
 The options route serves the async selects of the manager's own `form()`, as the resource options route serves a resource's. A select there that is searchable over a relationship, or searches with `getSearchResultsUsing()`, is pointed at it automatically, including in create and edit modals you add to the table outside `table()`. The parent resolves through the resource and an edit form's `?row=` through the parent, so another parent's child is a 404, and a search closure's `$record` is that child. A row action declared in `table()` keeps its own gate: the row resolves through the table's query, and a row the action is hidden for is a 404, as its modal would refuse to open.
 
 ## The parent scoping is the point
