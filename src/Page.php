@@ -236,6 +236,7 @@ abstract class Page
     {
         $content = $this->content();
 
+        $this->refuseRecordConditionsInBody($content);
         $this->prepareReactiveForms($content);
         $this->prepareDeferredNodes($content, inDeferredRegion: false);
 
@@ -244,6 +245,32 @@ abstract class Page
             array_keys($this->regions()),
             $this->deferredRegionTriggers(),
         );
+    }
+
+    /**
+     * An action the page body draws outside any table is never asked visibleForRecord() or
+     * hiddenForRecord(), so the build refuses them (the walk stops at an action, whose modal has
+     * its own check, and at a table, which asks them per row).
+     *
+     * @param  array<Component>  $content
+     */
+    private function refuseRecordConditionsInBody(array $content): void
+    {
+        $pending = $content;
+
+        while (($next = array_shift($pending)) !== null) {
+            if ($next instanceof Action || $next instanceof ActionGroup) {
+                Action::refuseRecordConditionsAt([$next], 'in the page body');
+
+                continue;
+            }
+
+            if ($next instanceof Table) {
+                continue;
+            }
+
+            array_push($pending, ...$next->actionSearchChildren());
+        }
     }
 
     /**
