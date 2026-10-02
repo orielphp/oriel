@@ -153,6 +153,10 @@ What that means in practice, stated once so no later session re-raises it as tho
 
 Silence is read as a decision here rather than as an omission, for the reason the checkpoint protocol already gives for sub-questions: a question restated once and still unanswered proceeds with its recommendation and records the default. The recommendation across all four askings was to keep the rule. **Reopening it needs a fresh proposal, not a reference to this item**, because the evidence a future proposal should carry is not the evidence this one did: four sessions of unanswered flags say the cost of the current arrangement has not been high enough for the maintainer to spend a verdict on it.
 
+#### Protocol declaration and the Part C record (2026-10-02)
+
+The wire protocol declaration and the Part C record are unratified, proceeding on the orchestrator's recommendation. The maintainer returned no verdict on either, so the recommendation stands as the working position and this item is not carried as an open question again; reopening it needs a fresh proposal.
+
 ### Release posture (2026-07-26)
 
 Oriel has not released 1.0, and the bar the maintainer holds for it is feature completeness against Filament v5, not a defensible subset. So every `missing` and `partial` row in `docs/filament-parity.md` is pre-1.0 work, and an elected roadmap is the ORDER that work gets done in rather than the boundary of it. The one exception is the 14 `rejected` rows, which are decisions not to build (the app shell and its dependants, broadcast, `$livewire`, field-level validation ownership, and the rest, each stating its reason in the row); those are not 1.0 debt and never become it. The `rejected` status entered the inventory vocabulary on 2026-07-26 for exactly this reason: the roadmap is elected from these counts, and `missing` had been conflating "not built yet" with "decided against" across 12 rows, which distorted the one view the election reads from.
