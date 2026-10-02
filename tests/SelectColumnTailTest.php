@@ -128,7 +128,9 @@ it('refuses a disabled option on write, and accepts an enabled one beside it', f
 it('lists only the enabled values in optionValues()', function (): void {
     $column = statusColumn()->disableOptionWhen(fn (string $value): bool => $value === 'done');
 
-    expect($column->optionValues())->not->toContain('done')->and($column->optionValues())->toContain('todo');
+    $record = ['_key' => '1', 'status' => 'todo'];
+
+    expect($column->optionValues($record))->not->toContain('done')->and($column->optionValues($record))->toContain('todo');
 });
 
 it('keeps a held value that is now disabled on display, and refuses only writing it', function (): void {
