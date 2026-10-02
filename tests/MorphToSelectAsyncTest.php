@@ -406,6 +406,11 @@ it('hands the toggle bar to modifyTypeSelectUsing() as toggleButtons', function 
     expect(Form::make('/tasks')->reactive('/r')->schema([$field])->toNode()['children'][0]['children'][0]['props'])->not->toHaveKey('inline');
 });
 
+it('refuses an empty type alias at declaration', function () {
+    expect(fn () => Type::make(MtsPerson::class)->alias(''))->toThrow(InvalidArgumentException::class, 'alias');
+    expect(Type::make(MtsPerson::class)->alias('person')->resolvedAlias())->toBe('person');
+});
+
 it('refuses a type that declares both embedded options and a title attribute', function () {
     expect(fn () => Type::make(MtsPerson::class)->options([1 => 'A'])->titleAttribute('name'))
         ->toThrow(InvalidArgumentException::class, 'both');
