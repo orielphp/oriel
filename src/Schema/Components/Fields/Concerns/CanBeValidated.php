@@ -166,6 +166,11 @@ trait CanBeValidated
             : self::conditionAt($this->propValue('disabled'), $operation) === true;
     }
 
+    protected function dehydrationDeclaration(): bool|Closure|null
+    {
+        return $this->dehydrated;
+    }
+
     public function isDehydrated(): bool
     {
         $dehydrated = $this->evaluate($this->dehydrated, $this->evaluationBag());

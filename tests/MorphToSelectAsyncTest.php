@@ -622,3 +622,44 @@ it('finds a differently cased term through a case sensitive LIKE only when force
         DB::statement('PRAGMA case_sensitive_like = OFF');
     }
 });
+
+// ---- a per-type callback may not change what the route and the save judge ----
+
+function mtsGatedPicker(Closure $change): MorphToSelect
+{
+    return MorphToSelect::make('subject')->types([
+        mtsPerson()->modifyKeySelectUsing(fn (Select $select): Select => $change($select)),
+        Type::make(MtsTeam::class)->alias('team')->titleAttribute('name'),
+    ]);
+}
+
+it('refuses a type callback that changes visibility, the disabled state or dehydration', function (Closure $change) {
+    $serialize = fn () => Form::make('/tasks')->reactive('/r')->schema([mtsGatedPicker($change)])
+        ->state(FormState::make(['subject_type' => 'person']))->toNode();
+    $validate = fn () => Form::make('/tasks')->schema([mtsGatedPicker($change)])
+        ->getValidationRules(Request::create('/tasks', 'POST', ['subject_type' => 'person', 'subject_id' => 1]));
+
+    expect($serialize)->toThrow(InvalidArgumentException::class, 'modifyKeySelectUsing()')
+        ->and($serialize)->toThrow(InvalidArgumentException::class, 'person')
+        ->and($validate)->toThrow(InvalidArgumentException::class, 'person');
+})->with([
+    'hidden' => [fn (Select $select): Select => $select->hidden()],
+    'visible(false)' => [fn (Select $select): Select => $select->visible(false)],
+    'disabled' => [fn (Select $select): Select => $select->disabled()],
+    'dehydrated(false)' => [fn (Select $select): Select => $select->dehydrated(false)],
+]);
+
+it('still takes a presentation change per type, and leaves the other type alone', function () {
+    $picker = fn (): MorphToSelect => mtsGatedPicker(fn (Select $select): Select => $select->placeholder('P')->required());
+    $form = Form::make('/tasks')->reactive('/r')->schema([$picker()]);
+
+    expect(mtsModifiedKey($form, ['subject_type' => 'person'])['placeholder'])->toBe('P')
+        ->and(mtsModifiedKey($form, ['subject_type' => 'team']))->not->toHaveKey('placeholder');
+});
+
+it('keeps a picker wide hidden() excluding the key from the save', function () {
+    $field = MorphToSelect::make('subject')->types([mtsPerson()])->modifyKeySelectUsing(fn (Select $select): Select => $select->hidden());
+    $rules = Form::make('/tasks')->schema([$field])->getValidationRules(Request::create('/tasks', 'POST', ['subject_type' => 'person', 'subject_id' => 1]));
+
+    expect($rules['subject_id'])->toBe(['exclude']);
+});

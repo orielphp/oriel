@@ -296,7 +296,12 @@ final class MorphToSelect extends Component
         $keySelect = $this->modified($this->modifyKeySelectUsing, $keySelect, ['select' => $keySelect]);
 
         if ($keySelect instanceof Select) {
-            $keySelect->modifyWhenResolvedUsing(fn (Get $get): ?Closure => $chosen($get)?->keySelectModifier());
+            $keySelect->modifyWhenResolvedUsing(static function (Get $get) use ($chosen): ?array {
+                $type = $chosen($get);
+                $callback = $type?->keySelectModifier();
+
+                return $type === null || $callback === null ? null : [$callback, sprintf('The modifyKeySelectUsing() of the morph-to type "%s"', $type->resolvedAlias())];
+            });
         }
 
         return [$typeSelect, $keySelect];
