@@ -702,4 +702,9 @@ final class Repeater extends Field implements OwnsSubtreeState, ParsesFilterStat
             throw new InvalidArgumentException('defaultItems('.$this->defaultItems.') is below minItems('.$min.'), so the field would render under its own limit.');
         }
     }
+
+    protected function drawsInlineLabel(): bool
+    {
+        return false;
+    }
 }

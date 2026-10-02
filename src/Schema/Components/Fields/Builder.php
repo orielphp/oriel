@@ -614,4 +614,9 @@ final class Builder extends Field implements OwnsSubtreeState, ParsesFilterState
                 : []),
         ];
     }
+
+    protected function drawsInlineLabel(): bool
+    {
+        return false;
+    }
 }

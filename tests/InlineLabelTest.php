@@ -3,9 +3,14 @@
 declare(strict_types=1);
 
 use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
+use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\Hidden;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\RichEditor;
+use Oriel\Oriel\Schema\Components\Fields\RuleBuilder;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Fieldset;
@@ -19,7 +24,9 @@ use Oriel\Oriel\Schema\Components\Tabs\Tab;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Wizard;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
+use Oriel\Oriel\Schema\Entries\RepeatableEntry;
 use Oriel\Oriel\Schema\Entries\TextEntry;
+use Oriel\Oriel\Schema\QueryBuilder\TextConstraint;
 
 /**
  * v5's inlineLabel() cascade: a container's setting reaches every field and entry beneath it, the
@@ -150,7 +157,7 @@ it('reaches the item fields of a repeater under a container', function (): void 
 
     $names = inlineLabelled($node);
 
-    expect($names)->toContain('rows')
+    expect($names)->not->toContain('rows')
         ->and(count(array_filter($names, static fn (string $name): bool => str_ends_with($name, 'title'))))->toBeGreaterThanOrEqual(3);
 });
 
@@ -209,6 +216,22 @@ it('marks a toggle and a checkbox, leaving their inline control setting alone', 
         ->and($node['children'][1]['props']['inline'])->toBeFalse();
 });
 
+it('draws the label beside a checkbox list, which owns no chrome of its own to refuse it', function (): void {
+    expect(CheckboxList::make('c')->options(['a' => 'A'])->inlineLabel()->toNode()['props'])->toHaveKey('inlineLabel');
+});
+
+it('omits the prop on the four containers that keep the label above their block content', function (Closure $make): void {
+    $node = Section::make()->inlineLabel()->schema([$make()->inlineLabel(), TextInput::make('control')])->toNode();
+
+    expect($node['children'][0]['props'])->not->toHaveKey('inlineLabel')
+        ->and($node['children'][1]['props'])->toHaveKey('inlineLabel');
+})->with([
+    'rich editor' => [fn (): RichEditor => RichEditor::make('rich')],
+    'repeater' => [fn (): Repeater => Repeater::make('rows')->schema([TextInput::make('title')])],
+    'builder' => [fn (): Builder => Builder::make('content')->blocks([Block::make('note')->schema([TextInput::make('text')])])],
+    'rule builder' => [fn (): RuleBuilder => RuleBuilder::make('rules')->constraints([TextConstraint::make('name')])],
+]);
+
 // --- Entries -----------------------------------------------------------------
 
 it('cascades an infolist setting to its entries, the entry own false winning', function (): void {
@@ -219,6 +242,14 @@ it('cascades an infolist setting to its entries, the entry own false winning', f
 
     expect(inlineLabelled($node))->toBe(['A'])
         ->and($node['children'][1]['props'])->not->toHaveKey('inlineLabel');
+});
+
+it('draws the label beside a repeatable entry', function (): void {
+    $node = Infolist::make()->inlineLabel()->record(['rows' => [['n' => 'a']]])->schema([
+        RepeatableEntry::make('rows')->schema([TextEntry::make('n')]),
+    ])->toNode();
+
+    expect($node['children'][0]['props'])->toHaveKey('inlineLabel');
 });
 
 it('cascades from a section inside an infolist to the entries in it', function (): void {
