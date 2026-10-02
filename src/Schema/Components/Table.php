@@ -193,6 +193,7 @@ final class Table extends Component implements DefersLoading
         // columns().
         $this->guardLayoutColumns();
         $this->guardColumnGroups();
+        $this->guardColumnGroupFixedBlocks();
         $this->guardStriping();
         $this->guardStackedOnMobile();
         $this->guardContentGrid();

@@ -133,6 +133,17 @@ final class ColumnGroup
                 ));
             }
 
+            $owner = $column->getGroup();
+
+            if ($owner !== null && $owner !== $this) {
+                throw new InvalidArgumentException(sprintf(
+                    'The column "%s" already belongs to the group "%s", so it cannot also sit in "%s". A column has one heading above it.',
+                    $column->key,
+                    $owner->getLabel(),
+                    $this->getLabel(),
+                ));
+            }
+
             $members[] = $column->group($this);
         }
 
