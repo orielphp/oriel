@@ -280,7 +280,7 @@ final class MorphToSelect extends Component
 
         if ($searchesServer) {
             $keySelect
-                ->getSearchResultsUsing(fn (string $search, Request $request): array => $this->search($typeSelect, $byAlias, $request->query('type'), $search))
+                ->getSearchResultsUsing(fn (string $search, Request $request): array => $this->search($typeSelect, $byAlias, $request->query('type'), $search, $typeColumn))
                 ->optionsUrlQueryUsing(fn (Get $get): ?array => $chosen($get)?->readsModel() === true ? ['type' => self::alias($get($typeColumn))] : null);
         }
 
@@ -336,14 +336,22 @@ final class MorphToSelect extends Component
     /**
      * The options route's answer for the key select. The type comes from the declared aliases and
      * nothing else; an alias that is missing, undeclared or names an embedded type, or a type
-     * selector the page hides or disables, answers 404 as an undeclared field does.
+     * selector the page hides, answers 404 as an undeclared field does. A type selector the page
+     * disables cannot name a type, so the stored type of the record the route carries is the
+     * discriminator, and the request may only repeat it: with no record, or any other type, 404.
      *
      * @param  array<string, Type>  $byAlias
      * @return list<array{value: mixed, label: mixed}>
      */
-    private function search(Field $typeSelect, array $byAlias, mixed $alias, string $search): array
+    private function search(Field $typeSelect, array $byAlias, mixed $alias, string $search, string $typeColumn): array
     {
-        abort_if($typeSelect->isHiddenWithoutState() || $typeSelect->isDisabledWithoutState(), 404);
+        abort_if($typeSelect->isHiddenWithoutState(), 404);
+
+        if ($typeSelect->isDisabledWithoutState()) {
+            $stored = $this->reactiveContext()?->record?->getAttribute($typeColumn);
+
+            abort_unless(is_string($stored) && $stored !== '' && $stored === $alias, 404);
+        }
 
         $type = is_string($alias) && $alias !== '' ? ($byAlias[$alias] ?? null) : null;
 

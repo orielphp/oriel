@@ -127,7 +127,9 @@ The search runs where the type says and nowhere else. It matches `searchColumns(
 
 The record selector's options URL carries the type the reader chose as `type`, for example `/tasks/options/assignable_id?type=user`. The server rebuilds that URL whenever the type changes, through the ordinary reactive round trip, so the browser sends what the server gave it and knows nothing about types.
 
-The server reads `type` as an alias and looks it up among the types you declared. It never treats it as a class or a table. An alias you did not declare, an empty one, a class name where your morph map stores a short alias, and the alias of a type that embeds its options all answer 404, exactly as a request for a field that does not exist does. A picker the page hides, or a kind selector it hides or disables, answers 404 too.
+The server reads `type` as an alias and looks it up among the types you declared. It never treats it as a class or a table. An alias you did not declare, an empty one, a class name where your morph map stores a short alias, and the alias of a type that embeds its options all answer 404, exactly as a request for a field that does not exist does. A picker the page hides, or a kind selector it hides, answers 404 too.
+
+A kind selector the page disables, such as `disabledOn('edit')`, cannot name a type, so the server reads the type the record stored in its type column and the request's `type` may only repeat it. A different type, an undeclared or empty one, a stored type that is empty, and a disabled kind selector with no record behind the route (a create page) all answer 404. The request never widens what the record already says. On a create page the record selector keeps its options URL, which then answers 404 for as long as the kind selector is disabled, as it does when the kind selector is hidden.
 
 The options route exists on resources and relation managers. On a page form, give a searchable picker types with `options()`, or leave it unsearchable: a `titleAttribute()` type on a picker that is not `searchable()` carries its first `optionsLimit()` records on the wire instead.
 
