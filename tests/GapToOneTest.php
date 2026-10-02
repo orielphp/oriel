@@ -198,7 +198,7 @@ it('does not truncate more of itself than it already has', function (): void {
     $truncated = preg_match_all('/…\s*\|?\s*$/mu', $raw);
 
     expect($truncated)->toBeLessThanOrEqual(
-        2,
-        'docs/gap-to-one.md has MORE truncated cells than the 2 recorded on 2026-10-02 (ADR-0128, down from 3 of ADR-0127, 4 of 2026-10-01, ADR-0125, 6 of 2026-09-30, ADR-0119, and 7 of 2026-09-27, ADR-0109). A cell that ends mid-sentence states no ground, and the map\'s fifth column is titled "What the size rests on".',
+        1,
+        'docs/gap-to-one.md has MORE truncated cells than the 1 recorded on 2026-10-02 (the small rows, down from 2 of ADR-0128, 3 of ADR-0127, 4 of 2026-10-01, ADR-0125, 6 of 2026-09-30, ADR-0119, and 7 of 2026-09-27, ADR-0109). A cell that ends mid-sentence states no ground, and the map\'s fifth column is titled "What the size rests on".',
     );
 });
