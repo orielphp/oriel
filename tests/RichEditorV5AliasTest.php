@@ -22,7 +22,7 @@ it('maps the classes a v5 document carries to Oriel\'s on display', function () 
     $html = v5Rendered(v5Fixture());
 
     expect($html)->toContain('<div class="oriel-lead">')
-        ->and($html)->toContain('<span class="oriel-color" data-color="primary" style="--color: #2563eb; --dark-color: #60a5fa">')
+        ->and($html)->toContain('<span class="oriel-color" data-color="red" style="--color: oklch(0.577 0.245 27.325); --dark-color: oklch(0.704 0.191 22.216)">')
         ->and($html)->toContain('<span class="oriel-color" data-color="#dc2626" style="--color: #dc2626; --dark-color: #dc2626">')
         ->and($html)->toContain('<div class="oriel-grid" data-cols="3" data-from-breakpoint="lg">')
         ->and($html)->toContain('<div class="oriel-grid-col" data-col-span="1">')
@@ -57,6 +57,20 @@ it('lets no host utility ride beside an alias, and never answers to a near name'
         ->and(v5Rendered('<p><span class="color-red">x</span></p>'))->toBe('<p><span>x</span></p>')
         ->and(v5Rendered('<div class="grid-layouts"><p>x</p></div>'))->toBe('<div><p>x</p></div>');
 });
+
+it('resolves an aliased colour span through the palette exactly as the Oriel token does', function (string $style) {
+    $token = v5Rendered('<p><span class="oriel-color" data-color="red"'.$style.'>x</span></p>');
+    $alias = v5Rendered('<p><span class="color" data-color="red"'.$style.'>x</span></p>');
+
+    expect($alias)->toBe($token)
+        ->and($alias)->toContain('class="oriel-color"')
+        ->and($alias)->toContain('--color: oklch(0.577 0.245 27.325)')
+        ->and($alias)->not->toContain('#ffffff');
+})->with([
+    'a reader style choosing its own colours' => [' style="--color: #ffffff; --dark-color: #000000"'],
+    'a v5 style that is not byte exact' => [' style="--color:#f00;--dark-color:#f00"'],
+    'no style at all' => [''],
+]);
 
 it('keeps the alias map to the four v5 classes', function () {
     expect(AlignmentClassSanitizer::ALIASES)->toBe([

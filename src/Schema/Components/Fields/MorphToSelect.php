@@ -281,11 +281,12 @@ final class MorphToSelect extends Component
         if ($searchesServer) {
             $keySelect
                 ->getSearchResultsUsing(fn (string $search, Request $request): array => $this->search($typeSelect, $byAlias, $request->query('type'), $search))
-                ->optionsUrlQueryUsing(fn (Get $get): ?array => $chosen($get)?->readsModel() === true ? ['type' => self::alias($get($typeColumn))] : null)
-                // The search makes the key an open set, so no `in` is derived; this is its
-                // replacement, scoped to the chosen type as the options are.
-                ->rule(fn (Get $get): mixed => $this->keyRule($chosen($get)));
+                ->optionsUrlQueryUsing(fn (Get $get): ?array => $chosen($get)?->readsModel() === true ? ['type' => self::alias($get($typeColumn))] : null);
         }
+
+        // The options are one type's and, for a model type, one capped page of it, so no `in` is
+        // derived from them: this rule is scoped to the chosen type and to its whole query.
+        $keySelect->validatesOptionsElsewhere()->rule(fn (Get $get): mixed => $this->keyRule($chosen($get)));
 
         return [$typeSelect, $this->modified($this->modifyKeySelectUsing, $keySelect, ['select' => $keySelect])];
     }
