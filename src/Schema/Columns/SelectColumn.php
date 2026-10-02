@@ -293,13 +293,14 @@ final class SelectColumn extends Column implements Editable
     }
 
     /**
-     * Resolves the option source once and reuses it for every later row, the whitelist included,
-     * v5's `rememberOptions()`, which caches `getOptions()` on the column instance.
+     * Resolves the option source once and reuses it for every later row's display, v5's
+     * `rememberOptions()`, which caches `getOptions()` on the column instance.
      *
-     * The cost is staleness, and it is v5's: a per-row Closure then answers every row with the
-     * FIRST record's list, and `validateEdit()` on the same instance re-derives from that memo. It
-     * suits a Closure that reads no record (a lookup table built per request), not one that does.
-     * Disable conditions are still evaluated per row.
+     * The cost is staleness, and it is v5's: a per-row Closure then shows every row the FIRST
+     * record's list. It suits a Closure that reads no record (a lookup table built per request),
+     * not one that does. Past v5, `validateEdit()` never reads the memo for a Closure source: it
+     * resolves the row being written, so one row cannot write another's options. Disable
+     * conditions are still evaluated per row.
      */
     public function rememberOptions(bool|Closure $condition = true): static
     {
@@ -430,7 +431,7 @@ final class SelectColumn extends Column implements Editable
     /**
      * The values a row may write: its declared options less the disabled ones, re-derived per
      * record. Read from the builder, because the wire is never the authority on what may be
-     * written. A relationship column's accepted set is not a list (see isAcceptedValue()); this
+     * written. A relationship column's accepted set is not a list (see acceptedValue()); this
      * returns the values of the list it embeds.
      *
      * @return list<mixed>
@@ -451,6 +452,14 @@ final class SelectColumn extends Column implements Editable
      */
     public function optionPairs(mixed $record = null): array
     {
+        return $this->pairsFor($record, useMemo: true);
+    }
+
+    /**
+     * @return list<array{value: mixed, label: mixed, disabled?: true}>
+     */
+    private function pairsFor(mixed $record, bool $useMemo): array
+    {
         if ($record === null && $this->hasOptionsPerRecord()) {
             throw new InvalidArgumentException(sprintf(
                 'The select column "%s" resolves its options per row, so it needs the row\'s record. Pass the record you are serializing or validating against.',
@@ -458,44 +467,68 @@ final class SelectColumn extends Column implements Editable
             ));
         }
 
-        return $this->markDisabledOptions(
-            OptionList::normalize($this->resolveOptions($record)),
-            ['record' => $record, $this->selfInjectionName() => $this],
-        );
+        $pairs = OptionList::normalize($this->resolveOptions($record, $useMemo));
+
+        foreach ($pairs as $pair) {
+            if (! is_scalar($pair['label'])) {
+                throw new InvalidArgumentException(sprintf(
+                    'The select column "%s" declares the option "%s" with a %s label. Labels are text; v5\'s grouped encoding (a group name keyed to its options) is not supported, so flatten the groups into one value-to-label map.',
+                    $this->key,
+                    is_scalar($pair['value']) ? (string) $pair['value'] : get_debug_type($pair['value']),
+                    get_debug_type($pair['label']),
+                ));
+            }
+        }
+
+        return $this->markDisabledOptions($pairs, ['record' => $record, $this->selfInjectionName() => $this]);
     }
 
     /**
-     * Whether a submitted value may be written to this row: an offered, enabled option, or for a
-     * relationship a key the scoped related query holds and no condition disables. Empty is a
-     * choice only while the placeholder is selectable. Loose on scalars only, so a JSON string "3"
-     * matches an int key 3.
+     * The value a submitted one writes to this row, as `['value' => ...]`, or null when it may
+     * not: an offered, enabled option, or for a relationship a key the scoped related query holds
+     * and no condition disables. The value returned is the DECLARED one (the option's own value,
+     * the related record's own key), never the spelling that was posted, so a disable condition,
+     * the rules, the hooks and the write all see the stored type. Only a string or an int names an
+     * option; a JSON string "3" matches an int key 3, while `true`, `1.0` or `" 3"` match nothing.
+     * Empty is a choice only while the placeholder is selectable.
+     *
+     * A remembered Closure source is resolved afresh for the row here: the memo is a display
+     * cost, and checking a write against another row's list would let one row write another's
+     * options.
+     *
+     * @return array{value: mixed}|null
      */
-    public function isAcceptedValue(mixed $value, mixed $record): bool
+    public function acceptedValue(mixed $value, mixed $record): ?array
     {
         if ($value === null || $value === '') {
-            return $this->allowsEmptySelection();
+            return $this->allowsEmptySelection() ? ['value' => $value] : null;
         }
 
-        if (! is_scalar($value)) {
-            return false;
+        if (! is_int($value) && ! is_string($value)) {
+            return null;
         }
+
+        $injections = ['record' => $record, $this->selfInjectionName() => $this];
 
         if ($this->hasOptionsRelationship()) {
             $related = $this->scopedRelatedRecord($value);
 
-            return $related !== null && ! $this->isOptionDisabled($value, $this->relatedOptionLabel($related), [
-                'record' => $record,
-                $this->selfInjectionName() => $this,
-            ]);
+            if ($related === null) {
+                return null;
+            }
+
+            $key = $related->getAttribute($this->optionsRelation()->getOwnerKeyName());
+
+            return $this->isOptionDisabled($key, $this->relatedOptionLabel($related), $injections) ? null : ['value' => $key];
         }
 
-        foreach ($this->optionPairs($record) as $pair) {
-            if (is_scalar($pair['value']) && (string) $pair['value'] === (string) $value) {
-                return ! isset($pair['disabled']);
+        foreach ($this->pairsFor($record, useMemo: ! $this->options instanceof Closure) as $pair) {
+            if ((is_int($pair['value']) || is_string($pair['value'])) && (string) $pair['value'] === (string) $value) {
+                return isset($pair['disabled']) ? null : ['value' => $pair['value']];
             }
         }
 
-        return false;
+        return null;
     }
 
     /**
@@ -507,6 +540,13 @@ final class SelectColumn extends Column implements Editable
     public function searchOptionPairs(mixed $record, string $search): array
     {
         if ($this->hasOptionsRelationship()) {
+            if ($record === null && $this->hasOptionsPerRecord()) {
+                throw new InvalidArgumentException(sprintf(
+                    'The select column "%s" resolves its options per row, so it needs the row\'s record. Pass the record you are serializing or validating against.',
+                    $this->key,
+                ));
+            }
+
             return $this->markDisabledOptions(
                 $this->relationshipPairs($search, $this->resolvedOptionsLimit()),
                 ['record' => $record, $this->selfInjectionName() => $this],
@@ -662,15 +702,17 @@ final class SelectColumn extends Column implements Editable
             return $pair === null ? $cell : $cell + ['selectedOptions' => [$pair]];
         }
 
-        if ($this->hasOptionsPerRecord()) {
-            return $cell + ['options' => $this->optionPairs($record)];
+        $listed = $this->hasOptionsPerRecord() ? $this->optionPairs($record) : null;
+
+        if ($listed !== null) {
+            $cell += ['options' => $listed];
         }
 
         if (! $this->hasOptionsRelationship() || ! is_scalar($value) || $value === '') {
             return $cell;
         }
 
-        foreach ($this->optionPairs() as $pair) {
+        foreach ($listed ?? $this->optionPairs() as $pair) {
             if (is_scalar($pair['value']) && (string) $pair['value'] === (string) $value) {
                 return $cell;
             }
@@ -820,9 +862,9 @@ final class SelectColumn extends Column implements Editable
      *
      * @return array<array-key, mixed>
      */
-    private function resolveOptions(mixed $record = null): array
+    private function resolveOptions(mixed $record = null, bool $useMemo = true): array
     {
-        if ($this->rememberedOptions !== null && $this->areOptionsRemembered()) {
+        if ($useMemo && $this->rememberedOptions !== null && $this->areOptionsRemembered()) {
             return $this->rememberedOptions;
         }
 
@@ -837,7 +879,7 @@ final class SelectColumn extends Column implements Editable
 
         $options = is_array($options) ? $options : [];
 
-        if ($this->areOptionsRemembered()) {
+        if ($useMemo && $this->areOptionsRemembered()) {
             $this->rememberedOptions = $options;
         }
 
@@ -902,7 +944,7 @@ final class SelectColumn extends Column implements Editable
         }
 
         if ($this->isNative()) {
-            foreach (['optionsUrl()' => $lazy, 'position()' => $position !== null, 'wrapOptionLabels(false)' => ! $wraps] as $setter => $declared) {
+            foreach (['optionsUrl()' => $lazy, 'position()' => $position !== null, 'wrapOptionLabels(false)' => ! $wraps, 'optionsLimit()' => $this->optionsLimit !== null] as $setter => $declared) {
                 if ($declared) {
                     throw new InvalidArgumentException(sprintf('The select column "%s" declares native() with %s, which a native select cannot honour: the browser draws its list, where it likes, and it has no open to fetch on.', $this->key, $setter));
                 }

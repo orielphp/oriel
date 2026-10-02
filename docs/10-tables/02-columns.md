@@ -633,7 +633,7 @@ SelectColumn::make('reviewer_id')
     ->updateStateUsing('/projects/{key}/cell', 'patch');
 ```
 
-> **The cost is staleness, and it is Filament's.** A remembered closure that does read the record answers every row with the first record's list, and `validateEdit()` on the same table instance checks against that list too. Disable conditions are still evaluated for each row.
+> **The cost is staleness, and it is Filament's.** A remembered closure that does read the record shows every row the first record's list. `validateEdit()` does not inherit that: it resolves a closure for the row being written, so one row can never write another's options. Disable conditions are still evaluated for each row.
 
 ### The control and its dropdown
 
@@ -693,7 +693,7 @@ SelectColumn::make('owner_id')
     ->updateStateUsing('/projects/{key}/cell', 'patch');
 ```
 
-The third argument scopes the related query, and that one query decides everything: what is listed, what a search matches, the label a held value shows, and **what a write may choose**. `validateEdit()` looks the submitted key up in the scoped query, so a real record outside the scope is refused like a forged one. The scope is grouped, so an `orWhere` in it cannot widen the set. It receives `$query` and `$search`, never the row, because the related set is table-wide.
+The third argument scopes the related query, and that one query decides everything: what is listed, what a search matches, the label a held value shows, and **what a write may choose**. `validateEdit()` looks the submitted key up in the scoped query, so a real record outside the scope is refused like a forged one, and it returns that record's own key, so your rules, hooks and write see the stored type rather than the string the client posted. The scope is grouped, and so is the relation's own definition, so an `orWhere` in either cannot widen the set. It receives `$query` and `$search`, never the row, because the related set is table-wide.
 
 `getOptionLabelFromRecordUsing()` labels each related record where a title attribute cannot; its `$record` is the related record. The relation must be a `BelongsTo` whose foreign key is the column, and the table must be fed by `query()`.
 

@@ -115,10 +115,18 @@ trait HasEditableColumns
 
         // Only a value offered to this row, checked against the declaration re-run with this
         // record, before the rules.
-        if ($column instanceof SelectColumn && ! $column->isAcceptedValue($value, $record)) {
-            throw ValidationException::withMessages([
-                $columnName => [__('oriel::tables.edit_value_not_allowed')],
-            ]);
+        if ($column instanceof SelectColumn) {
+            $accepted = $column->acceptedValue($value, $record);
+
+            if ($accepted === null) {
+                throw ValidationException::withMessages([
+                    $columnName => [__('oriel::tables.edit_value_not_allowed')],
+                ]);
+            }
+
+            // The declared value from here on, so the rules, the hooks and the write never see
+            // the spelling the client posted.
+            $value = $accepted['value'];
         }
 
         /** @var array<int|string, mixed> $rules */
