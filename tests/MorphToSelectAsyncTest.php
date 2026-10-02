@@ -368,6 +368,23 @@ it('embeds a query-backed type capped at optionsLimit when the picker is not sea
         ->and($key)->not->toHaveKey('optionsUrl');
 });
 
+it('validates a stored key beyond the first page on a picker that is not searchable', function () {
+    $field = MorphToSelect::make('plain')->optionsLimit(1)->types([mtsPerson(), mtsTeam()]);
+    $form = Form::make('/tasks')->schema([$field]);
+
+    $validate = function (array $body) use ($form): array {
+        $rules = array_intersect_key($form->getValidationRules(Request::create('/tasks', 'POST', $body)), array_flip(['plain_type', 'plain_id']));
+
+        return Validator::make($body, $rules)->validate();
+    };
+
+    expect($validate(['plain_type' => 'person', 'plain_id' => 2]))->toBe(['plain_type' => 'person', 'plain_id' => 2])
+        ->and($validate(['plain_type' => 'team', 'plain_id' => 1]))->toBe(['plain_type' => 'team', 'plain_id' => 1])
+        ->and(fn () => $validate(['plain_type' => 'person', 'plain_id' => 3]))->toThrow(ValidationException::class)
+        ->and(fn () => $validate(['plain_type' => 'team', 'plain_id' => 2]))->toThrow(ValidationException::class)
+        ->and(fn () => $validate(['plain_type' => null, 'plain_id' => 2]))->toThrow(ValidationException::class);
+});
+
 it('hands the two selects to modifyTypeSelectUsing() and modifyKeySelectUsing()', function () {
     $field = MorphToSelect::make('assignable')
         ->types([mtsTeam()])

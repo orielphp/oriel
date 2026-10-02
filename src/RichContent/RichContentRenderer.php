@@ -279,7 +279,7 @@ final readonly class RichContentRenderer
      */
     private function resolveTextColors(Element $body): void
     {
-        $spans = $body->querySelectorAll('span.oriel-color');
+        $spans = $body->querySelectorAll('span.oriel-color, span.color');
 
         if ($spans->length === 0) {
             return;

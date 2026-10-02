@@ -55,6 +55,8 @@ final class Select extends Field implements CanSaveThroughRelationship
 
     private ?Closure $optionsUrlQueryUsing = null;
 
+    private bool $validatesOptionsElsewhere = false;
+
     private int|Closure $optionsLimit = 50;
 
     /**
@@ -367,6 +369,17 @@ final class Select extends Field implements CanSaveThroughRelationship
      *
      * @internal
      */
+    /**
+     * @internal For MorphToSelect, whose key rule is scoped to the chosen type, so the options this
+     * select draws (a capped first page, or another type's) must not also close its values.
+     */
+    public function validatesOptionsElsewhere(): static
+    {
+        $this->validatesOptionsElsewhere = true;
+
+        return $this;
+    }
+
     public function optionsUrlQueryUsing(Closure $callback): static
     {
         $this->optionsUrlQueryUsing = $callback;
@@ -866,7 +879,7 @@ final class Select extends Field implements CanSaveThroughRelationship
      */
     protected function optionValuesForValidation(): ?array
     {
-        if ($this->hasProp('optionsUrl') || $this->getSearchResultsUsing !== null || $this->relationshipName !== null) {
+        if ($this->validatesOptionsElsewhere || $this->hasProp('optionsUrl') || $this->getSearchResultsUsing !== null || $this->relationshipName !== null) {
             return null;
         }
 
