@@ -178,7 +178,7 @@ MorphToSelect::make('assignable')
 
 ### Case folding in a type's search
 
-A type's built-in search compares with `LIKE`, whose case sensitivity belongs to the database: SQLite and a typical MySQL collation ignore case for ASCII, PostgreSQL does not. `forceSearchCaseInsensitive()` compares `lower(column)` with the lowered term. Left unset it follows Filament, forcing it on PostgreSQL and nowhere else, and `forceSearchCaseInsensitive(false)` turns it off there. A `getSearchResultsUsing()` closure owns its own query and is never affected.
+A type's built-in search compares with `LIKE`, whose case sensitivity belongs to the database: SQLite and a typical MySQL collation ignore case for ASCII, PostgreSQL does not. `forceSearchCaseInsensitive()` compares `lower(column)` with the lowered term. Left unset it follows Filament, forcing it on PostgreSQL and nowhere else, and `forceSearchCaseInsensitive(false)` turns it off there. SQLite's `lower()` folds ASCII letters only, so on SQLite the term is folded the same way and a non-ASCII capital (`É`) matches only itself. A `getSearchResultsUsing()` closure owns its own query and is never affected.
 
 ## What is not here
 

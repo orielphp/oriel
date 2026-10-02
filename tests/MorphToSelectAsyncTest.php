@@ -706,3 +706,27 @@ it('judges a disabled type selector key against the stored type in the picker ru
 
     expect(Validator::make($body, array_intersect_key($form->getValidationRules(Request::create('/mts-tasks/1', 'PUT', $body)), ['pin_id' => 1]))->passes())->toBeTrue();
 });
+
+// ---- the term folds as the driver's lower() does ----
+
+it('folds a forced term ASCII only on SQLite, whose lower() does the same, so a non-ASCII row is still found', function () {
+    MtsPerson::insert([['id' => 5, 'name' => 'Émile Zola', 'archived' => false]]);
+
+    $this->get('/mts-tasks/options/forced_id?type=person&search='.urlencode('É'))->assertOk()->assertExactJson([['value' => 5, 'label' => 'Émile Zola']]);
+    $this->get('/mts-tasks/options/forced_id?type=person&search='.urlencode('ÉMILE'))->assertOk()->assertExactJson([['value' => 5, 'label' => 'Émile Zola']]);
+    // Positive control: the ASCII part still folds.
+    $this->get('/mts-tasks/options/forced_id?type=person&search=ADA')->assertOk()->assertJsonCount(2);
+});
+
+it('binds the term folded the way each driver lowers the column', function (string $driver, string $binding) {
+    config()->set("database.connections.mts_{$driver}", ['driver' => $driver, 'database' => 'compilation', 'prefix' => '']);
+
+    $query = OptionSearch::apply(MtsPerson::on("mts_{$driver}"), ['name'], 'ÉAb', 'test column', true);
+
+    expect($query->getBindings())->toBe([$binding]);
+})->with([
+    'sqlite folds ASCII only' => ['sqlite', '%Éab%'],
+    'mysql folds Unicode' => ['mysql', '%éab%'],
+    'mariadb folds Unicode' => ['mariadb', '%éab%'],
+    'pgsql folds Unicode' => ['pgsql', '%éab%'],
+]);
