@@ -175,6 +175,10 @@ trait HasOptionsRelationship
         $query = $this->optionsRelation()->getQuery();
         $modify = $this->modifyOptionsRelationshipQueryUsing;
 
+        // An orWhere in the relation's own definition would otherwise OR past every constraint
+        // added after it, the key lookup included.
+        GroupedScope::groupExisting($query);
+
         if ($modify !== null) {
             $query->withGlobalScope(self::class, function (Builder $scoped) use ($modify, $search): void {
                 GroupedScope::run($scoped, fn (Builder $inner) => $this->evaluateBuilder($modify, ['query' => $inner, 'search' => $search], $inner, sprintf('modifyQueryUsing() on the select column "%s"', $this->key)));
@@ -231,9 +235,13 @@ trait HasOptionsRelationship
             return null;
         }
 
-        $query = $this->relatedOptionsQuery();
+        $ownerKey = $this->optionsRelation()->getOwnerKeyName();
+        $related = $this->relatedOptionsQuery()->where($this->optionsRelation()->getQualifiedOwnerKeyName(), $value)->first();
+        $key = $related?->getAttribute($ownerKey);
 
-        return $query->where($this->optionsRelation()->getQualifiedOwnerKeyName(), $value)->first();
+        // A backstop past the query: the record found must BE the key asked for, so neither a
+        // driver's loose comparison ("02" for 2) nor a where the grouping missed admits another.
+        return is_scalar($key) && (string) $key === (string) $value ? $related : null;
     }
 
     /**

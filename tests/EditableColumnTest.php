@@ -271,8 +271,9 @@ it('matches a declared option across the JSON string and integer boundary', func
         ->records([['_key' => '1', 'level' => 3]]);
 
     // A wire value arrives as the string "3" where the declared option is the
-    // integer 3; rejecting that is a false negative, not a security win.
-    expect($table->validateEdit('level', '3', ['_key' => '1', 'level' => 3]))->toBe('3');
+    // integer 3; rejecting that is a false negative, not a security win. What is returned is
+    // the declared value, so the write keeps the option's own type.
+    expect($table->validateEdit('level', '3', ['_key' => '1', 'level' => 3]))->toBe(3);
 });
 
 it('refuses clearing a select whose placeholder is not selectable', function (): void {

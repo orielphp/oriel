@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -49,10 +50,21 @@ function statusColumn(): SelectColumn
         ->updateStateUsing('/tasks/{key}/cell', 'patch');
 }
 
-function relationshipTable(SelectColumn $column): Table
+/** A relation whose own definition carries an orWhere. */
+class SelectTailTask extends FixtureTask
+{
+    /** @return BelongsTo<FixtureProject, $this> */
+    public function openProject(): BelongsTo
+    {
+        return $this->belongsTo(FixtureProject::class, 'project_id')->where('archived', false)->orWhere('name', 'Bravo');
+    }
+}
+
+/** @param  Builder<FixtureTask>|null  $query */
+function relationshipTable(SelectColumn $column, ?Builder $query = null): Table
 {
     return Table::make('tasks')
-        ->query(FixtureTask::query())
+        ->query($query ?? FixtureTask::query())
         ->columns([TextColumn::make('title'), $column]);
 }
 
@@ -188,7 +200,7 @@ it('resolves a per-row source once across every row when remembered, and once pe
     expect($calls)->toBe(1);
 });
 
-it('validates against the remembered list, the first record it resolved for', function (): void {
+it('displays the remembered list, and still validates a per-row source against the row written', function (): void {
     $table = tailTable(
         SelectColumn::make('status')
             ->options(fn (array $record): array => [$record['status'] => ucfirst($record['status'])])
@@ -199,8 +211,28 @@ it('validates against the remembered list, the first record it resolved for', fu
 
     $rows = tailRows($table);
 
+    // The memo is a display cost only: row two shows row one's list, but on the same instance it
+    // can neither write row one's option nor be refused its own.
     expect($rows[1]['status']['options'])->toBe([['value' => 'todo', 'label' => 'Todo']])
-        ->and($table->validateEdit('status', 'todo', ['_key' => '2', 'status' => 'doing']))->toBe('todo');
+        ->and(fn () => $table->validateEdit('status', 'todo', ['_key' => '2', 'status' => 'doing']))->toThrow(ValidationException::class)
+        ->and($table->validateEdit('status', 'doing', ['_key' => '2', 'status' => 'doing']))->toBe('doing');
+});
+
+it('accepts only a string or an int naming a declared option, and returns the declared value', function (): void {
+    $table = tailTable(SelectColumn::make('status')->options([1 => 'One', 2 => 'Two'])->updateStateUsing('/c'));
+    $record = ['_key' => '1', 'status' => 1];
+
+    expect($table->validateEdit('status', '1', $record))->toBe(1)
+        ->and($table->validateEdit('status', 2, $record))->toBe(2);
+
+    foreach ([true, 1.0, '1.0', ' 1', '01'] as $forged) {
+        expect(fn () => $table->validateEdit('status', $forged, $record))->toThrow(ValidationException::class);
+    }
+});
+
+it('refuses an option whose label is not a scalar, such as v5\'s grouped encoding', function (): void {
+    expect(fn () => tailColumnWire(tailTable(SelectColumn::make('status')->options(['Group' => ['a' => 'A']])->updateStateUsing('/c'))))
+        ->toThrow(InvalidArgumentException::class, 'label');
 });
 
 // ---- native, position, wrapOptionLabels ----
@@ -221,7 +253,8 @@ it('refuses a native control with a lazy list, a dropdown side or an opted-out w
 
     expect(fn () => tailColumnWire(tailTable($lazy)))->toThrow(InvalidArgumentException::class, 'native()')
         ->and(fn () => tailColumnWire(tailTable(statusColumn()->native()->position('top'))))->toThrow(InvalidArgumentException::class, 'position()')
-        ->and(fn () => tailColumnWire(tailTable(statusColumn()->native()->wrapOptionLabels(false))))->toThrow(InvalidArgumentException::class, 'wrapOptionLabels(false)');
+        ->and(fn () => tailColumnWire(tailTable(statusColumn()->native()->wrapOptionLabels(false))))->toThrow(InvalidArgumentException::class, 'wrapOptionLabels(false)')
+        ->and(fn () => tailColumnWire(tailTable(statusColumn()->native()->optionsLimit(2))))->toThrow(InvalidArgumentException::class, 'optionsLimit()');
 });
 
 it('wires the dropdown side only when set, and refuses a side v5 does not have', function (): void {
@@ -358,7 +391,8 @@ describe('optionsRelationship', function (): void {
 
         expect(array_column(tailColumnWire($table, 'project_id')['options'], 'value'))->toBe([1, 2])
             ->and($table->validateEdit('project_id', 2, $task))->toBe(2)
-            ->and($table->validateEdit('project_id', '2', $task))->toBe('2')
+            // The stored key, not the string the client posted.
+            ->and($table->validateEdit('project_id', '2', $task))->toBe(2)
             // A real project, outside the scope: a forged foreign key is refused.
             ->and(fn () => $table->validateEdit('project_id', 3, $task))->toThrow(ValidationException::class)
             ->and(fn () => $table->validateEdit('project_id', 99, $task))->toThrow(ValidationException::class);
@@ -488,6 +522,55 @@ describe('optionsRelationship', function (): void {
             ->and(tailRows($table)[0]['project_id']['options'])->toContain(['value' => 2, 'label' => 'alpha', 'disabled' => true])
             ->and(fn () => $table->validateEdit('project_id', 2, $task))->toThrow(ValidationException::class)
             ->and($table->validateEdit('project_id', 3, $task))->toBe(3);
+    });
+
+    it('checks a disabled related record by its stored key, whatever string spells it', function (): void {
+        $table = relationshipTable(projectColumn()
+            ->optionsRelationship('project', 'name')
+            ->disableOptionWhen(fn (int $value): bool => $value === 2));
+
+        $task = FixtureTask::query()->findOrFail(1);
+
+        foreach (['2', 2, '02', '+2', '2 '] as $spelling) {
+            expect(fn () => $table->validateEdit('project_id', $spelling, $task))->toThrow(ValidationException::class);
+        }
+
+        // The positive control, and the write is the stored key, not the string that was posted.
+        expect($table->validateEdit('project_id', '3', $task))->toBe(3);
+    });
+
+    it('cannot be widened by an orWhere in the relation method itself', function (): void {
+        $table = relationshipTable(SelectColumn::make('project_id')->updateStateUsing('/c')->optionsRelationship('openProject', 'name'), SelectTailTask::query());
+        $task = SelectTailTask::query()->findOrFail(1);
+
+        FixtureProject::insert([['name' => 'Delta', 'archived' => true]]);
+
+        // The relation's own set is the unarchived projects or Bravo, and only that set.
+        expect(array_column(tailColumnWire($table, 'project_id')['options'], 'value'))->toBe([3, 1, 2])
+            ->and($table->validateEdit('project_id', 3, $task))->toBe(3)
+            ->and(fn () => $table->validateEdit('project_id', 4, $task))->toThrow(ValidationException::class)
+            ->and(fn () => $table->validateEdit('project_id', 999, $task))->toThrow(ValidationException::class);
+    });
+
+    it('names a held value a per-row capped list leaves out', function (): void {
+        $table = relationshipTable(projectColumn()
+            ->optionsRelationship('project', 'name')
+            ->searchableOptions()
+            ->preloadOptions()
+            ->optionsLimit(1)
+            ->disableOptionWhen(fn (string $label): bool => $label === 'nobody'));
+
+        expect(tailRows($table)[0]['project_id']['selectedOptions'])->toBe([['value' => 1, 'label' => 'Charlie']]);
+    });
+
+    it('asks for the row when a per-row disable condition meets the options route without one', function (): void {
+        $table = relationshipTable(projectColumn()
+            ->optionsRelationship('project', 'name')
+            ->searchableOptions()
+            ->optionsUrl('/o/{key}')
+            ->disableOptionWhen(fn (string $label, FixtureTask $record): bool => false));
+
+        expect(fn () => $table->editOptions('project_id', null))->toThrow(InvalidArgumentException::class, "needs the row's record");
     });
 
     it('names a held value the capped list leaves out', function (): void {
