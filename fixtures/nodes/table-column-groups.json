@@ -1,0 +1,110 @@
+{
+    "props": {
+        "columnGroups": [
+            {
+                "align": "center",
+                "columns": [
+                    "net",
+                    "tax"
+                ],
+                "extraHeaderAttributes": {
+                    "data-group": "amounts"
+                },
+                "label": "Amounts"
+            },
+            {
+                "columns": [
+                    "city",
+                    "country"
+                ],
+                "label": "Delivery",
+                "visibleFrom": "sm",
+                "wrapHeader": true
+            }
+        ],
+        "columns": [
+            {
+                "key": "customer",
+                "label": "Customer",
+                "searchable": true
+            },
+            {
+                "align": "end",
+                "key": "net",
+                "label": "Net",
+                "sortable": true
+            },
+            {
+                "align": "end",
+                "key": "tax",
+                "label": "Tax"
+            },
+            {
+                "key": "city",
+                "label": "City"
+            },
+            {
+                "key": "country",
+                "label": "Country",
+                "visibleFrom": "md"
+            }
+        ],
+        "emptyStateHeading": "No records",
+        "id": "grouped-orders",
+        "pagination": {
+            "lastPage": 1,
+            "page": 1,
+            "pageOptions": [
+                5,
+                10,
+                25,
+                50
+            ],
+            "perPage": 10,
+            "total": 2
+        },
+        "rows": [
+            {
+                "_key": "1",
+                "city": "London",
+                "country": "UK",
+                "customer": "Ada Lovelace",
+                "net": 120,
+                "tax": 24
+            },
+            {
+                "_key": "2",
+                "city": "Arlington",
+                "country": "US",
+                "customer": "Grace Hopper",
+                "net": 80,
+                "tax": 16
+            }
+        ],
+        "search": {
+            "enabled": true
+        },
+        "summaries": [
+            {
+                "heading": "Total",
+                "values": {
+                    "net": "200"
+                }
+            }
+        ],
+        "translations": {
+            "filteredEmptyDescription": "No records match your search or filters. Reset them to see every record.",
+            "filteredEmptyHeading": "No records match",
+            "filteredEmptyReset": "Reset",
+            "paginationMore": "More pages",
+            "paginationNext": "Next page",
+            "paginationPrevious": "Previous page",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "perPage": "Rows per page",
+            "perPageAll": "All",
+            "search": "Search",
+            "summary": "Summary"
+        }
+    },
+    "type": "table"
+}

@@ -4,7 +4,7 @@ Oriel lets you put your own HTML attributes onto the elements it draws. This is 
 
 Read the security note at the bottom of this page before you compute an attribute name.
 
-## The five surfaces
+## The six surfaces
 
 Each surface has its own setter, because each names a different element.
 
@@ -50,6 +50,16 @@ TextEntry::make('reference')
 
 `Entry::extraEntryWrapperAttributes()` is the read-only twin of the field wrapper, and every entry type carries it.
 
+```php
+use Oriel\Oriel\Schema\Columns\ColumnGroup;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+ColumnGroup::make('Amounts', [TextColumn::make('net')->label('Net')])
+    ->extraHeaderAttributes(['data-testid' => 'amounts-heading']);
+```
+
+`ColumnGroup::extraHeaderAttributes()` lands on a [column group's](10-tables/02-columns.md#grouping-columns-under-a-heading) heading cell, the `<th>` spanning its columns.
+
 ## Replacing and merging
 
 Calling a setter twice replaces what came before, which is Filament's behaviour exactly.
@@ -85,7 +95,7 @@ TextInput::make('reference')
 
 ## When your key collides with Oriel's own
 
-**Your key wins**, on every one of the five surfaces. If you write `data-slot`, `role` or anything else the component already sets, yours is the one that reaches the page.
+**Your key wins**, on every one of the six surfaces. If you write `data-slot`, `role` or anything else the component already sets, yours is the one that reaches the page.
 
 `class` is the exception, and it is the useful one: your class is added to the component's own rather than replacing it, so a wrapper keeps its layout and gains whatever you wrote. Collisions between your class and the component's resolve by stylesheet source order, the way any two classes on one element do, not by which attribute came first.
 
@@ -105,7 +115,7 @@ There is one silence worth knowing about rather than guessing at. `modalClickThr
 
 ## What is not here yet
 
-Filament v5 has eighteen of these setters across roughly fourteen elements. Oriel has five. The absent ones are ordinary unbuilt work rather than refusals, and the two you are most likely to want are `extraInputAttributes()`, which reaches the control inside a field rather than its wrapper, and `extraCellAttributes()`/`extraHeaderAttributes()`, which reach a table's cells and headers. [ADR-0085](adr/0085-the-author-attribute-bag.md) records which are built, which are filed, and which are refused because the thing they attach to does not exist in Oriel at all.
+Filament v5 has eighteen of these setters across roughly fourteen elements. Oriel has six. The absent ones are ordinary unbuilt work rather than refusals, and the two you are most likely to want are `extraInputAttributes()`, which reaches the control inside a field rather than its wrapper, and a column's own `extraCellAttributes()`/`extraHeaderAttributes()`, which reach a table's cells and leaf headers (the column group's heading bag above is built). [ADR-0085](adr/0085-the-author-attribute-bag.md) records which are built, which are filed, and which are refused because the thing they attach to does not exist in Oriel at all.
 
 ## Security: your values are safe, your keys are not
 

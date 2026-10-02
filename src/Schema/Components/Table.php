@@ -15,6 +15,7 @@ use Illuminate\Support\Collection;
 use InvalidArgumentException;
 use LogicException;
 use Oriel\Oriel\Schema\Columns\Column;
+use Oriel\Oriel\Schema\Columns\ColumnGroup;
 use Oriel\Oriel\Schema\Columns\Layout\Component as LayoutComponent;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Select;
@@ -191,6 +192,7 @@ final class Table extends Component implements DefersLoading
         // Re-run here: the author may chain ->toggleable() on a column after handing it to
         // columns().
         $this->guardLayoutColumns();
+        $this->guardColumnGroups();
         $this->guardStriping();
         $this->guardStackedOnMobile();
         $this->guardContentGrid();
@@ -305,15 +307,25 @@ final class Table extends Component implements DefersLoading
             ...($this->outerRowFetchers() === [] ? [] : ['record' => PlaceholderScope::KEY_PLACEHOLDER]),
             // The declared tree, containers included, as the author wrote it. A hidden()/visible()
             // column leaves the tree too, so no header, manager entry or search input is offered
-            // for it; a container keeps its place and drops its hidden children.
+            // for it; a container keeps its place and drops its hidden children. A group's members
+            // are leaves in their own right, so the group flattens here and travels beside them.
             'columns' => array_values(array_map(
                 static fn (Column|LayoutComponent $column): array => $column->toArray(),
                 array_filter(
-                    $this->columns,
+                    array_merge(...array_map(
+                        static fn (Column|LayoutComponent|ColumnGroup $column): array => $column instanceof ColumnGroup ? $column->getColumns() : [$column],
+                        $this->columns,
+                    )),
                     static fn (Column|LayoutComponent $column): bool => ! $column instanceof Column || ! $column->isHidden(),
                 ),
             )),
         ];
+
+        $columnGroups = $this->columnGroupsProp();
+
+        if ($columnGroups !== []) {
+            $props['columnGroups'] = $columnGroups;
+        }
 
         // Its presence tells the client to namespace its query-string writes.
         if ($this->queryStringIdentifier !== null) {
