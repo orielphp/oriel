@@ -931,7 +931,15 @@ final class Form extends Component
                 continue;
             }
 
-            $this->fieldNamed($path)?->fillDefault($state->get($path));
+            $value = $state->get($path);
+
+            if ($value === null) {
+                $this->fieldNamed($path)?->forgetDefault();
+
+                continue;
+            }
+
+            $this->fieldNamed($path)?->fillDefault($value);
         }
     }
 

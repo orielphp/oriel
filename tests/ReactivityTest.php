@@ -249,6 +249,21 @@ it('serializes what $set wrote', function () {
         ->toBe('GBP');
 });
 
+it('serializes a null $set as no default, over a value the form already held', function () {
+    $form = Form::make('/store')->schema([
+        Select::make('kind')->options(['a' => 'A', 'b' => 'B'])->live()
+            ->afterStateUpdated(fn (Set $set) => $set('record', null)),
+        Select::make('record')->options([1 => 'One', 2 => 'Two']),
+        Select::make('other')->options([1 => 'One', 2 => 'Two']),
+    ]);
+
+    $node = reactiveNode($form, ['kind' => 'b', 'record' => 1, 'other' => 2], 'kind');
+
+    expect(fieldNamed($node, 'record')['props'])->not->toHaveKey('default')
+        ->and($node['props']['reactiveWrites'])->toBe(['record'])
+        ->and(fieldNamed($node, 'other')['props']['default'])->toBe(2);
+});
+
 it('lets $set drive another field visibility in the same pass', function () {
     $form = Form::make('/store')->schema([
         TextInput::make('trigger')->live()->afterStateUpdated(fn (Set $set) => $set('flag', 'on')),
