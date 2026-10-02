@@ -125,6 +125,12 @@ it('refuses a disabled option on write, and accepts an enabled one beside it', f
         ->and($table->validateEdit('status', 'doing', $record))->toBe('doing');
 });
 
+it('lists only the enabled values in optionValues()', function (): void {
+    $column = statusColumn()->disableOptionWhen(fn (string $value): bool => $value === 'done');
+
+    expect($column->optionValues())->not->toContain('done')->and($column->optionValues())->toContain('todo');
+});
+
 it('keeps a held value that is now disabled on display, and refuses only writing it', function (): void {
     $table = tailTable(
         statusColumn()->disableOptionWhen(fn (string $value): bool => $value === 'done'),
