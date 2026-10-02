@@ -57,6 +57,10 @@ final class Type
     /** Defaults to the model's morph class. */
     public function alias(string $alias): self
     {
+        if ($alias === '') {
+            throw new InvalidArgumentException(sprintf('The morph-to type "%s" declares an empty alias(); the stored type column and the options route could not tell it from no type at all.', $this->model));
+        }
+
         $this->alias = $alias;
 
         return $this;
