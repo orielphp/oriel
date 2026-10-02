@@ -32,6 +32,11 @@ use Oriel\Oriel\Schema\Support\OptionSearch;
  * searchable. The url carries the type selector's state as `type`, and the search resolves it
  * against the declared aliases alone, so a client never names a class.
  *
+ * The key select is one Select for every type, so a type's own modifyKeySelectUsing() is applied
+ * to a copy of it each time it is serialized or validated, against the type the state holds
+ * (Select::modifyWhenResolvedUsing()). A type's forceSearchCaseInsensitive() reaches its built-in
+ * search through OptionSearch.
+ *
  * Refused: `preload()`, `native()` (the renderer derives its presentation), `allowHtml()` (markup is
  * never passed through) and `searchingMessage()` (no Oriel equivalent).
  */
@@ -288,7 +293,13 @@ final class MorphToSelect extends Component
         // derived from them: this rule is scoped to the chosen type and to its whole query.
         $keySelect->validatesOptionsElsewhere()->rule(fn (Get $get): mixed => $this->keyRule($chosen($get)));
 
-        return [$typeSelect, $this->modified($this->modifyKeySelectUsing, $keySelect, ['select' => $keySelect])];
+        $keySelect = $this->modified($this->modifyKeySelectUsing, $keySelect, ['select' => $keySelect]);
+
+        if ($keySelect instanceof Select) {
+            $keySelect->modifyWhenResolvedUsing(fn (Get $get): ?Closure => $chosen($get)?->keySelectModifier());
+        }
+
+        return [$typeSelect, $keySelect];
     }
 
     private static function alias(mixed $value): string
@@ -365,11 +376,14 @@ final class MorphToSelect extends Component
             return is_array($results) ? OptionList::normalize($results) : [];
         }
 
+        $base = $this->query($type);
+
         $query = OptionSearch::apply(
-            $this->query($type),
+            $base,
             $type->resolvedSearchColumns(),
             $search,
             sprintf('search column on the morph-to type "%s"', $type->model()),
+            $type->searchesCaseInsensitively($base->getModel()->getConnection()->getDriverName()),
         );
 
         // An author's own limit stands, as in v5; otherwise optionsLimit() caps the answer.

@@ -60,6 +60,8 @@ final class Select extends Field implements CanSaveThroughRelationship
 
     private bool $defaultFilled = false;
 
+    private ?Closure $modifiedWhenResolvedUsing = null;
+
     private int|Closure $optionsLimit = 50;
 
     /**
@@ -499,6 +501,12 @@ final class Select extends Field implements CanSaveThroughRelationship
      */
     protected function resolveProps(): array
     {
+        $modified = $this->modifiedForState();
+
+        if ($modified !== null) {
+            return $modified->resolveProps();
+        }
+
         $props = parent::resolveProps();
 
         $searchable = (bool) ($props['searchable'] ?? false);
@@ -912,9 +920,50 @@ final class Select extends Field implements CanSaveThroughRelationship
      */
     public function getValidationRules(): array
     {
+        $modified = $this->modifiedForState();
+
+        if ($modified !== null) {
+            return $modified->getValidationRules();
+        }
+
         $rules = parent::getValidationRules();
 
         return $this->relationshipName === null ? $rules : [...$rules, $this->relationshipRule(fn (): Builder => $this->optionsQuery())];
+    }
+
+    /**
+     * For a composite that owns the select (MorphToSelect): the closure, read against the form
+     * state each time the select is resolved, returns the callback to apply to a copy of the
+     * select, or null for none. The declared select is never touched, so a callback for one state
+     * leaves nothing behind for the next.
+     *
+     * @internal
+     */
+    public function modifyWhenResolvedUsing(?Closure $resolver): static
+    {
+        $this->modifiedWhenResolvedUsing = $resolver;
+
+        return $this;
+    }
+
+    private function modifiedForState(): ?self
+    {
+        if ($this->modifiedWhenResolvedUsing === null) {
+            return null;
+        }
+
+        $callback = $this->evaluate($this->modifiedWhenResolvedUsing);
+
+        if (! $callback instanceof Closure) {
+            return null;
+        }
+
+        $copy = clone $this;
+        $copy->modifiedWhenResolvedUsing = null;
+
+        $result = $copy->evaluate($callback, ['select' => $copy]);
+
+        return $result instanceof self ? $result : $copy;
     }
 
     protected function holdsManyRecords(): bool

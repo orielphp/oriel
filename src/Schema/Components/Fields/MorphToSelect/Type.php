@@ -17,7 +17,8 @@ use InvalidArgumentException;
  * A type either embeds its records through options(), or reads them from its model through
  * titleAttribute() (or a search closure), as v5's does. The second kind is searched through the
  * options route when the picker is searchable; the picker owns that search, this class only holds
- * the declaration.
+ * the declaration. modifyKeySelectUsing() and forceSearchCaseInsensitive() are v5's per-type
+ * members: the first is read by the picker against the chosen type, the second by its search.
  */
 final class Type
 {
@@ -40,6 +41,10 @@ final class Type
     private ?Closure $getSearchResultsUsing = null;
 
     private ?Closure $getOptionLabelUsing = null;
+
+    private ?Closure $modifyKeySelectUsing = null;
+
+    private ?bool $searchForcedCaseInsensitive = null;
 
     /**
      * @param  class-string  $model
@@ -136,6 +141,42 @@ final class Type
         $this->getOptionLabelUsing = $callback;
 
         return $this;
+    }
+
+    /**
+     * v5's: receives the key select as `select` and returns it, for this type alone. It runs when
+     * the select is serialized or validated, against the type the form state holds, on a copy, so
+     * another type never sees what it changed. It runs after the picker's own
+     * modifyKeySelectUsing().
+     */
+    public function modifyKeySelectUsing(?Closure $callback): self
+    {
+        $this->modifyKeySelectUsing = $callback;
+
+        return $this;
+    }
+
+    /**
+     * v5's: compares `lower(column)` with the lowered term in this type's built-in search, for a
+     * database whose LIKE is case sensitive. Left unset it follows v5's default: forced on
+     * PostgreSQL, whose LIKE is case sensitive, and off elsewhere. A search closure is never
+     * affected, since it owns its own query.
+     */
+    public function forceSearchCaseInsensitive(?bool $condition = true): self
+    {
+        $this->searchForcedCaseInsensitive = $condition;
+
+        return $this;
+    }
+
+    public function keySelectModifier(): ?Closure
+    {
+        return $this->modifyKeySelectUsing;
+    }
+
+    public function searchesCaseInsensitively(string $driver): bool
+    {
+        return $this->searchForcedCaseInsensitive ?? $driver === 'pgsql';
     }
 
     public function model(): string
