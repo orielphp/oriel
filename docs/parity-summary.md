@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_264 rows: 176 full, 8 partial, 5 missing, 25 rejected, 25 settled, 25 oriel-only._
+_264 rows: 176 full, 9 partial, 4 missing, 25 rejected, 25 settled, 25 oriel-only._
 
 ## How to read the numbers
 
@@ -88,7 +88,7 @@ _13 rows: 9 full, 0 partial, 0 missing, 3 rejected, 0 settled, 1 oriel-only._
 
 ## Infolists / entries
 
-_17 rows: 11 full, 0 partial, 1 missing, 1 rejected, 0 settled, 4 oriel-only._
+_17 rows: 11 full, 1 partial, 0 missing, 1 rejected, 0 settled, 4 oriel-only._
 
 **Whole.** Seven entry types built over display concerns shared with table columns rather than duplicated, an explicit record container that works on any Page, server side code highlighting, extra content positions, and the no leak wire property.
 
