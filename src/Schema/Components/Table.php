@@ -243,6 +243,8 @@ final class Table extends Component implements DefersLoading
             }
         }
 
+        $this->bindRelationshipColumns();
+
         // Again at serialization, for actions added after prepareAsyncOptionUrls().
         if ($this->asyncOptionsUrlFor !== null) {
             $this->injectAsyncOptionUrls($this->actionSchemaSelects(), $this->asyncOptionsUrlFor);

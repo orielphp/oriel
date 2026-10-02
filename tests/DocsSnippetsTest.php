@@ -96,6 +96,8 @@ function docSnippetSkips(): array
         '05-forms/29-morph-to-select.md#d25bea46ae' => 'missing-context:reactive-form', // 05-forms/29-morph-to-select.md:165
         '07-notifications.md#5573dbf2b7' => 'missing-context:table-no-datasource', // 07-notifications.md:325
         '10-tables/01-getting-started.md#0b36371dac' => 'missing-context:table-no-columns', // 10-tables/01-getting-started.md:444
+        '10-tables/02-columns.md#4c0aea03aa' => 'missing-context:model-relationship', // 10-tables/02-columns.md:687
+        '10-tables/02-columns.md#1b1a9f73f0' => 'missing-context:model-relationship', // 10-tables/02-columns.md:702
         '10-tables/03-searching-and-filtering.md#80bef339de' => 'missing-context:table-no-datasource', // 10-tables/03-searching-and-filtering.md:115
         '10-tables/03-searching-and-filtering.md#aa013fced4' => 'missing-context:table-no-datasource', // 10-tables/03-searching-and-filtering.md:128
         '10-tables/03-searching-and-filtering.md#92782d3ec2' => 'missing-context:table-no-datasource', // 10-tables/03-searching-and-filtering.md:141

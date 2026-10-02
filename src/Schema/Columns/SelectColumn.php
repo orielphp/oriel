@@ -6,9 +6,11 @@ namespace Oriel\Oriel\Schema\Columns;
 
 use Closure;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Columns\Concerns\HasOptionsRelationship;
 use Oriel\Oriel\Schema\Columns\Concerns\IsEditable;
 use Oriel\Oriel\Schema\Columns\Contracts\Editable;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Concerns\CanDisableOptions;
 use Oriel\Oriel\Schema\Support\OptionList;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
@@ -36,15 +38,29 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
  * In the lazy mode, `optionsUrl()` points a per-row column at a route that serves the same
  * declared source (`Table::editOptions()`), so nothing is embedded per cell and the accepted set
  * still re-derives from the declaration. Refused: a URL with no source behind it, a URL over a
- * table-wide array source (which already ships once), and a URL with no `{key}` (which would serve
- * every row the same options).
+ * table-wide array source (which already ships once), and a per-row URL with no `{key}` (which
+ * would serve every row the same options; a relationship's url may omit it, its set being
+ * table-wide).
  *
  * The cell is always `{ value }`, the raw stored value rather than its label: the renderer seeds
  * the control from the value and resolves the label from the option list it holds.
+ *
+ * `disableOptionWhen()` greys options out and subtracts them from the whitelist in the same
+ * place, so a disabled option can be held and shown but never written. A Closure condition makes
+ * the list per row, v5's `hasDynamicOptions()`, since it may read the row's record.
+ *
+ * `optionsRelationship()` is the third source: a BelongsTo's related records, table-wide, with a
+ * write accepted when its key exists in the same scoped query (see HasOptionsRelationship).
  */
 final class SelectColumn extends Column implements Editable
 {
+    use CanDisableOptions;
+    use HasOptionsRelationship;
     use IsEditable;
+
+    private const array POSITIONS = ['top', 'bottom'];
+
+    private const int DEFAULT_OPTIONS_LIMIT = 50;
 
     /** @var array<array-key, mixed>|Closure */
     private array|Closure $options = [];
@@ -59,6 +75,9 @@ final class SelectColumn extends Column implements Editable
 
     private bool|Closure $searchableOptions = false;
 
+    /** @var list<string>|null */
+    private ?array $optionsSearchColumns = null;
+
     private int|Closure|null $optionsSearchDebounce = null;
 
     /** @var list<Component> */
@@ -67,6 +86,27 @@ final class SelectColumn extends Column implements Editable
     private string|Closure|null $createOptionUrl = null;
 
     private string|Closure|null $createOptionModalHeading = null;
+
+    private bool|Closure $rememberOptions = false;
+
+    /** @var array<array-key, mixed>|null */
+    private ?array $rememberedOptions = null;
+
+    private bool|Closure $native = false;
+
+    private string|Closure|null $position = null;
+
+    private bool|Closure $wrapOptionLabels = true;
+
+    private int|Closure|null $optionsLimit = null;
+
+    private string|Closure|null $optionsLoadingMessage = null;
+
+    private string|Closure|null $noOptionsMessage = null;
+
+    private string|Closure|null $noOptionsSearchResultsMessage = null;
+
+    private string|Closure|null $optionsSearchingMessage = null;
 
     public string $type {
         get => 'select';
@@ -158,12 +198,26 @@ final class SelectColumn extends Column implements Editable
      * re-derives from. A table-wide or per-row list is already in the client, so the combobox
      * filters it there, as the form Select does.
      *
-     * v5's array overload is refused: on a form Select the array names the SQL columns a
-     * relationship search ORs across, and a SelectColumn has no relationship source here, so there
-     * is no column to name.
+     * v5's array overload names the SQL columns a relationship search ORs across, overriding the
+     * title attribute; a dot traverses a relation, through the shared OptionSearch. It is refused
+     * on a column with no relationship search, which has no SQL to name them in.
+     *
+     * @param  bool|list<string>|Closure  $condition
      */
-    public function searchableOptions(bool|Closure $condition = true): static
+    public function searchableOptions(bool|array|Closure $condition = true): static
     {
+        if (is_array($condition)) {
+            if ($condition === []) {
+                throw new InvalidArgumentException(sprintf('The select column "%s" declares searchableOptions([]) with no columns to search; pass the columns, or call searchableOptions() to search the title attribute.', $this->key));
+            }
+
+            $this->optionsSearchColumns = $condition;
+            $this->searchableOptions = true;
+
+            return $this;
+        }
+
+        $this->optionsSearchColumns = null;
         $this->searchableOptions = $condition;
 
         return $this;
@@ -239,18 +293,118 @@ final class SelectColumn extends Column implements Editable
     }
 
     /**
-     * Whether the declared source resolves per row, which is whether it is a Closure (v5's own
-     * predicate).
+     * Resolves the option source once and reuses it for every later row, the whitelist included,
+     * v5's `rememberOptions()`, which caches `getOptions()` on the column instance.
+     *
+     * The cost is staleness, and it is v5's: a per-row Closure then answers every row with the
+     * FIRST record's list, and `validateEdit()` on the same instance re-derives from that memo. It
+     * suits a Closure that reads no record (a lookup table built per request), not one that does.
+     * Disable conditions are still evaluated per row.
+     */
+    public function rememberOptions(bool|Closure $condition = true): static
+    {
+        $this->rememberOptions = $condition;
+
+        return $this;
+    }
+
+    /**
+     * A native `<select>` in the cell, v5's `native()`. v5 defaults it on; Oriel keeps its listbox
+     * as the default and opts in. `searchableOptions()` wins, as v5's `isNative = ! searchable &&
+     * native` has it, since a native select has no filter input.
+     */
+    public function native(bool|Closure $condition = true): static
+    {
+        $this->native = $condition;
+
+        return $this;
+    }
+
+    /**
+     * The side the dropdown opens on, v5's `position()`: `top` or `bottom`, and v5 stops flipping
+     * it once set. Null restores the default, which opens where there is room.
+     */
+    public function position(string|Closure|null $position): static
+    {
+        if (is_string($position)) {
+            $this->assertPosition($position);
+        }
+
+        $this->position = $position;
+
+        return $this;
+    }
+
+    /** v5's `wrapOptionLabels()`, on by default; `false` truncates a long label to one line. */
+    public function wrapOptionLabels(bool|Closure $condition = true): static
+    {
+        $this->wrapOptionLabels = $condition;
+
+        return $this;
+    }
+
+    /**
+     * How many options are shown at once, v5's `optionsLimit()` (default 50). It caps the
+     * relationship search and a searchable relationship's preload, the options route's answer,
+     * and, once declared, the list the cell draws. It never caps what a write may choose.
+     */
+    public function optionsLimit(int|Closure $limit): static
+    {
+        if (is_int($limit)) {
+            $this->assertOptionsLimit($limit);
+        }
+
+        $this->optionsLimit = $limit;
+
+        return $this;
+    }
+
+    /**
+     * v5's four message strings, each overriding the table's own word for one state of the cell's
+     * list: fetching it, empty, no match for the term, and fetching a match for the term. Strings
+     * only; v5 also takes Htmlable, which would be an unbelted markup sink.
+     */
+    public function optionsLoadingMessage(string|Closure|null $message): static
+    {
+        $this->optionsLoadingMessage = $message;
+
+        return $this;
+    }
+
+    public function noOptionsMessage(string|Closure|null $message): static
+    {
+        $this->noOptionsMessage = $message;
+
+        return $this;
+    }
+
+    public function noOptionsSearchResultsMessage(string|Closure|null $message): static
+    {
+        $this->noOptionsSearchResultsMessage = $message;
+
+        return $this;
+    }
+
+    public function optionsSearchingMessage(string|Closure|null $message): static
+    {
+        $this->optionsSearchingMessage = $message;
+
+        return $this;
+    }
+
+    /**
+     * Whether the declared source resolves per row: a Closure source, or a Closure disable
+     * condition, either of which may read the row (v5's `hasDynamicOptions()`).
      */
     public function hasOptionsPerRecord(): bool
     {
-        return $this->options instanceof Closure;
+        return $this->options instanceof Closure || $this->hasDynamicDisabledOptions();
     }
 
     /** Whether the column declares any option source at all. */
     public function hasOptionSource(): bool
     {
-        return $this->options instanceof Closure || $this->options !== [];
+        return $this->options instanceof Closure || $this->options !== [] || $this->hasOptionsRelationship();
     }
 
     /**
@@ -262,28 +416,116 @@ final class SelectColumn extends Column implements Editable
         return $this->optionsUrl !== null;
     }
 
+    /** The control the cell draws is native: asked for, and not overruled by a search box. */
+    public function isNative(): bool
+    {
+        return ! $this->hasSearchableOptions() && (bool) $this->evaluate($this->native);
+    }
+
+    public function areOptionsRemembered(): bool
+    {
+        return (bool) $this->evaluate($this->rememberOptions);
+    }
+
     /**
-     * The declared option values for a row: the whitelist, re-derived per record. The
-     * application's edit handler rejects any incoming value absent from it, so a client cannot
-     * write a value the column never offered that row. Read from the builder, because the wire is
-     * never the authority on what may be written.
+     * The values a row may write: its declared options less the disabled ones, re-derived per
+     * record. Read from the builder, because the wire is never the authority on what may be
+     * written. A relationship column's accepted set is not a list (see isAcceptedValue()); this
+     * returns the values of the list it embeds.
      *
      * @return list<mixed>
      */
     public function optionValues(mixed $record = null): array
     {
-        return OptionList::values($this->resolveOptions($record));
+        return array_values(array_map(
+            static fn (array $pair): mixed => $pair['value'],
+            array_filter($this->optionPairs($record), static fn (array $pair): bool => ! isset($pair['disabled'])),
+        ));
     }
 
     /**
-     * The normalized option pairs for a row, the shape both the cell and the
-     * options route answer in.
+     * The normalized option pairs for a row, the shape both the cell and the options route answer
+     * in, a disabled option flagged on its pair.
      *
-     * @return list<array{value: mixed, label: mixed}>
+     * @return list<array{value: mixed, label: mixed, disabled?: true}>
      */
     public function optionPairs(mixed $record = null): array
     {
-        return OptionList::normalize($this->resolveOptions($record));
+        if ($record === null && $this->hasOptionsPerRecord()) {
+            throw new InvalidArgumentException(sprintf(
+                'The select column "%s" resolves its options per row, so it needs the row\'s record. Pass the record you are serializing or validating against.',
+                $this->key,
+            ));
+        }
+
+        return $this->markDisabledOptions(
+            OptionList::normalize($this->resolveOptions($record)),
+            ['record' => $record, $this->selfInjectionName() => $this],
+        );
+    }
+
+    /**
+     * Whether a submitted value may be written to this row: an offered, enabled option, or for a
+     * relationship a key the scoped related query holds and no condition disables. Empty is a
+     * choice only while the placeholder is selectable. Loose on scalars only, so a JSON string "3"
+     * matches an int key 3.
+     */
+    public function isAcceptedValue(mixed $value, mixed $record): bool
+    {
+        if ($value === null || $value === '') {
+            return $this->allowsEmptySelection();
+        }
+
+        if (! is_scalar($value)) {
+            return false;
+        }
+
+        if ($this->hasOptionsRelationship()) {
+            $related = $this->scopedRelatedRecord($value);
+
+            return $related !== null && ! $this->isOptionDisabled($value, $this->relatedOptionLabel($related), [
+                'record' => $record,
+                $this->selfInjectionName() => $this,
+            ]);
+        }
+
+        foreach ($this->optionPairs($record) as $pair) {
+            if (is_scalar($pair['value']) && (string) $pair['value'] === (string) $value) {
+                return ! isset($pair['disabled']);
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The options route's answer: the row's options narrowed by the term on the label,
+     * case-insensitively, or for a relationship the related query searched in SQL, then capped.
+     *
+     * @return list<array{value: mixed, label: mixed, disabled?: true}>
+     */
+    public function searchOptionPairs(mixed $record, string $search): array
+    {
+        if ($this->hasOptionsRelationship()) {
+            return $this->markDisabledOptions(
+                $this->relationshipPairs($search, $this->resolvedOptionsLimit()),
+                ['record' => $record, $this->selfInjectionName() => $this],
+            );
+        }
+
+        $pairs = $this->optionPairs($record);
+
+        if ($search !== '') {
+            $pairs = array_values(array_filter(
+                $pairs,
+                static fn (array $pair): bool => is_scalar($pair['label'])
+                    && str_contains(mb_strtolower((string) $pair['label']), mb_strtolower($search)),
+            ));
+        }
+
+        $limit = $this->declaredOptionsLimit();
+
+        return $limit === null ? $pairs : array_slice($pairs, 0, $limit);
     }
 
     /**
@@ -303,6 +545,15 @@ final class SelectColumn extends Column implements Editable
     {
         $column = [...parent::toArray(), ...$this->editableWire()];
 
+        if ($this->hasOptionsRelationship() && ($this->options instanceof Closure || $this->options !== [])) {
+            throw new InvalidArgumentException(sprintf(
+                'The select column "%s" declares both options() and optionsRelationship(); they are mutually exclusive.',
+                $this->key,
+            ));
+        }
+
+        $this->guardRelationshipModes();
+
         // The lazy url's guards run first when one is declared, so an author who wrote
         // optionsUrl() reads why that is refused rather than the generic no-options message.
         $optionsUrl = $this->resolveOptionsUrl();
@@ -319,8 +570,18 @@ final class SelectColumn extends Column implements Editable
             // fetches it. The marker is positive and absent otherwise, because Vue coerces an
             // absent boolean prop to false.
             $column['optionsPerRecord'] = true;
+        } elseif ($this->hasOptionsRelationship()) {
+            // Walked even when lazy, so a misdeclared relation is loud here and not a 500 on the
+            // first open. An empty related table is data, not a misdeclaration, so it is not
+            // refused; a lazy one embeds nothing.
+            $this->optionsRelation();
+            $this->relationshipTitleAttribute();
+
+            if ($optionsUrl === null) {
+                $column['options'] = $this->optionPairs();
+            }
         } else {
-            $options = OptionList::normalize($this->resolveOptions());
+            $options = $this->optionPairs();
 
             if ($options === []) {
                 throw new InvalidArgumentException(sprintf(
@@ -370,6 +631,8 @@ final class SelectColumn extends Column implements Editable
             $column['optionsSearchDebounce'] = $debounce;
         }
 
+        $column = [...$column, ...$this->presentationWire($optionsUrl !== null), ...$this->messagesWire($searchable, $optionsUrl !== null)];
+
         $createOption = $this->resolveCreateOption();
 
         if ($createOption !== null) {
@@ -383,18 +646,15 @@ final class SelectColumn extends Column implements Editable
      * The select cell: `{ value }`, the raw stored value, never the formatted label, so the
      * control seeds from the value the whitelist is expressed in.
      *
-     * A per-row source adds its own list here, or under the lazy mode only the pair for the value
-     * this row holds, since a cell with no list has nothing else to render a label from. The pair
-     * is omitted when the value is empty or resolves to nothing, and the renderer then shows the
-     * raw value.
+     * Under the lazy mode the cell carries only the pair for the value this row holds, since a
+     * cell with no list has nothing else to render a label from; a per-row source otherwise adds
+     * its own list; a relationship list adds the held pair when the (capped) list leaves it out.
+     * The pair is omitted when the value is empty or resolves to nothing, and the renderer then
+     * shows the raw value.
      */
     public function serializeCell(mixed $value, mixed $record = null): mixed
     {
         $cell = ['value' => $value] + $this->cellDecoration($value, $record);
-
-        if (! $this->hasOptionsPerRecord()) {
-            return $cell;
-        }
 
         if ($this->hasLazyOptions()) {
             $pair = $this->selectedPair($value, $record);
@@ -402,7 +662,23 @@ final class SelectColumn extends Column implements Editable
             return $pair === null ? $cell : $cell + ['selectedOptions' => [$pair]];
         }
 
-        return $cell + ['options' => $this->optionPairs($record)];
+        if ($this->hasOptionsPerRecord()) {
+            return $cell + ['options' => $this->optionPairs($record)];
+        }
+
+        if (! $this->hasOptionsRelationship() || ! is_scalar($value) || $value === '') {
+            return $cell;
+        }
+
+        foreach ($this->optionPairs() as $pair) {
+            if (is_scalar($pair['value']) && (string) $pair['value'] === (string) $value) {
+                return $cell;
+            }
+        }
+
+        $pair = $this->selectedPair($value, $record);
+
+        return $pair === null ? $cell : $cell + ['selectedOptions' => [$pair]];
     }
 
     /**
@@ -423,6 +699,12 @@ final class SelectColumn extends Column implements Editable
                 'record' => $record,
                 $this->selfInjectionName() => $this,
             ]);
+
+            return $label === null ? null : ['value' => $value, 'label' => $label];
+        }
+
+        if ($this->hasOptionsRelationship()) {
+            $label = $this->heldRelatedLabel($value, $record);
 
             return $label === null ? null : ['value' => $value, 'label' => $label];
         }
@@ -504,7 +786,7 @@ final class SelectColumn extends Column implements Editable
             ));
         }
 
-        if (! $this->hasOptionsPerRecord()) {
+        if (! $this->hasOptionsPerRecord() && ! $this->hasOptionsRelationship()) {
             throw new InvalidArgumentException(sprintf(
                 'The select column "%s" declares optionsUrl() over a table-wide options() array, which already ships once for the whole table, so fetching it per row costs a request and saves nothing. Give options() a Closure to make the source per row, or drop the url.',
                 $this->key,
@@ -520,7 +802,8 @@ final class SelectColumn extends Column implements Editable
             ));
         }
 
-        if (! str_contains($url, PlaceholderScope::KEY_PLACEHOLDER)) {
+        // A relationship's related set is table-wide, so its url may serve every row alike.
+        if ($this->hasOptionsPerRecord() && ! str_contains($url, PlaceholderScope::KEY_PLACEHOLDER)) {
             throw new InvalidArgumentException(sprintf(
                 'The select column "%s" resolved optionsUrl() to "%s", which carries no %s placeholder, so every row would ask for the same options.',
                 $this->key,
@@ -533,26 +816,192 @@ final class SelectColumn extends Column implements Editable
     }
 
     /**
+     * The raw source for a row, from the memo when remembered.
+     *
      * @return array<array-key, mixed>
      */
     private function resolveOptions(mixed $record = null): array
     {
-        if (! $this->options instanceof Closure) {
-            return $this->options;
+        if ($this->rememberedOptions !== null && $this->areOptionsRemembered()) {
+            return $this->rememberedOptions;
         }
 
-        if ($record === null) {
-            throw new InvalidArgumentException(sprintf(
-                'The select column "%s" resolves its options per row, so it needs the row\'s record. Pass the record you are serializing or validating against.',
-                $this->key,
-            ));
+        $options = match (true) {
+            $this->hasOptionsRelationship() => $this->relationshipPairs(null, $this->hasSearchableOptions() ? $this->resolvedOptionsLimit() : null),
+            $this->options instanceof Closure => $this->evaluate($this->options, [
+                'record' => $record,
+                $this->selfInjectionName() => $this,
+            ]),
+            default => $this->options,
+        };
+
+        $options = is_array($options) ? $options : [];
+
+        if ($this->areOptionsRemembered()) {
+            $this->rememberedOptions = $options;
         }
 
-        $options = $this->evaluate($this->options, [
-            'record' => $record,
-            $this->selfInjectionName() => $this,
-        ]);
+        return $options;
+    }
 
-        return is_array($options) ? $options : [];
+    /**
+     * The relationship modes v5 accepts and cannot serve, refused naming the fix.
+     */
+    private function guardRelationshipModes(): void
+    {
+        if (! $this->hasOptionsRelationship()) {
+            foreach (['preloadOptions()' => $this->preloadOptions, 'forceOptionsSearchCaseInsensitive()' => $this->optionsSearchForcedCaseInsensitive, 'searchableOptions([...])' => $this->optionsSearchColumns] as $setter => $value) {
+                if ($value !== null) {
+                    throw new InvalidArgumentException(sprintf('The select column "%s" declares %s without optionsRelationship(), and only a relationship source reads it.', $this->key, $setter));
+                }
+            }
+
+            return;
+        }
+
+        $searchable = $this->hasSearchableOptions();
+        $preloaded = $this->preloadsRelationshipOptions();
+        $lazy = $this->hasLazyOptions();
+
+        if ($preloaded && $lazy) {
+            throw new InvalidArgumentException(sprintf('The select column "%s" declares preloadOptions() and optionsUrl(): a preloaded list rides the column, so the url would never be asked. Drop one.', $this->key));
+        }
+
+        if ($searchable && ! $preloaded && ! $lazy) {
+            throw new InvalidArgumentException(sprintf('The select column "%s" is a searchable relationship column that does not preload, so its options come from the options route, and it has none. Give it optionsUrl() (a route answering Table::editOptions()), or call preloadOptions() to embed them.', $this->key));
+        }
+
+        if ($this->preloadOptions !== null && ! $searchable && ! $preloaded) {
+            throw new InvalidArgumentException(sprintf('The select column "%s" declares preloadOptions(false) without searchableOptions(), which would do nothing: a column that is not searchable embeds its whole list. Add searchableOptions(), or drop preloadOptions(false).', $this->key));
+        }
+
+        if ($this->optionsSearchColumns !== null && ! $lazy) {
+            throw new InvalidArgumentException(sprintf('The select column "%s" names search columns, which only the relationship search through optionsUrl() reads; a preloaded list is filtered in the client on its labels.', $this->key));
+        }
+
+        if ($this->optionsSearchForcedCaseInsensitive !== null && ! ($searchable && $lazy)) {
+            throw new InvalidArgumentException(sprintf('The select column "%s" declares forceOptionsSearchCaseInsensitive(), which only the relationship search reads, and this column runs none: it needs searchableOptions() and optionsUrl().', $this->key));
+        }
+    }
+
+    /**
+     * native, position, wrapOptionLabels and optionsLimit, each only when it departs from the
+     * default. A native select draws the browser's own list, so a side or a wrap on it would be
+     * inert, and it has no open to fetch a lazy list on; all three are refused.
+     *
+     * @return array<string, mixed>
+     */
+    private function presentationWire(bool $lazy): array
+    {
+        $wire = [];
+        $position = $this->evaluate($this->position);
+        $wraps = (bool) $this->evaluate($this->wrapOptionLabels);
+
+        if ($position !== null) {
+            $this->assertPosition($position);
+        }
+
+        if ($this->isNative()) {
+            foreach (['optionsUrl()' => $lazy, 'position()' => $position !== null, 'wrapOptionLabels(false)' => ! $wraps] as $setter => $declared) {
+                if ($declared) {
+                    throw new InvalidArgumentException(sprintf('The select column "%s" declares native() with %s, which a native select cannot honour: the browser draws its list, where it likes, and it has no open to fetch on.', $this->key, $setter));
+                }
+            }
+
+            $wire['native'] = true;
+        }
+
+        if (is_string($position)) {
+            $wire['position'] = $position;
+        }
+
+        if (! $wraps) {
+            $wire['wrapOptionLabels'] = false;
+        }
+
+        $limit = $this->declaredOptionsLimit();
+
+        if ($limit !== null) {
+            $wire['optionsLimit'] = $limit;
+        }
+
+        return $wire;
+    }
+
+    /**
+     * The four message strings, each refused where its state can never be reached, the debounce's
+     * rule: loading and searching need the options route, no-results a search box, and empty a
+     * list that can be empty (per row, related, or fetched).
+     *
+     * @return array<string, string>
+     */
+    private function messagesWire(bool $searchable, bool $lazy): array
+    {
+        $reachable = [
+            'optionsLoadingMessage' => [$this->optionsLoadingMessage, $lazy],
+            'noOptionsMessage' => [$this->noOptionsMessage, $lazy || $this->hasOptionsPerRecord() || $this->hasOptionsRelationship()],
+            'noOptionsSearchResultsMessage' => [$this->noOptionsSearchResultsMessage, $searchable],
+            'optionsSearchingMessage' => [$this->optionsSearchingMessage, $searchable && $lazy],
+        ];
+
+        $wire = [];
+
+        foreach ($reachable as $name => [$declared, $canShow]) {
+            if ($declared === null) {
+                continue;
+            }
+
+            if (! $canShow) {
+                throw new InvalidArgumentException(sprintf('The select column "%s" declares %s() for a state its cell never reaches, so the string could never show.', $this->key, $name));
+            }
+
+            $message = $this->evaluate($declared);
+
+            if ($message === null) {
+                continue;
+            }
+
+            if (! is_string($message)) {
+                throw new InvalidArgumentException(sprintf('The select column "%s" resolved %s() to %s; it takes a plain string, never markup.', $this->key, $name, get_debug_type($message)));
+            }
+
+            if ($message !== '') {
+                $wire[$name] = $message;
+            }
+        }
+
+        return $wire;
+    }
+
+    private function assertPosition(mixed $position): void
+    {
+        if (! in_array($position, self::POSITIONS, true)) {
+            throw new InvalidArgumentException(sprintf('The select column "%s" was given the position "%s"; a dropdown opens on the "top" or the "bottom", as in v5.', $this->key, is_scalar($position) ? (string) $position : get_debug_type($position)));
+        }
+    }
+
+    private function assertOptionsLimit(mixed $limit): void
+    {
+        if (! is_int($limit) || $limit < 1) {
+            throw new InvalidArgumentException(sprintf('The select column "%s" was given optionsLimit() of %s; it takes a whole number of options, at least one.', $this->key, is_scalar($limit) ? (string) $limit : get_debug_type($limit)));
+        }
+    }
+
+    private function declaredOptionsLimit(): ?int
+    {
+        if ($this->optionsLimit === null) {
+            return null;
+        }
+
+        $limit = $this->evaluate($this->optionsLimit);
+        $this->assertOptionsLimit($limit);
+
+        /** @var int $limit */
+        return $limit;
+    }
+
+    private function resolvedOptionsLimit(): int
+    {
+        return $this->declaredOptionsLimit() ?? self::DEFAULT_OPTIONS_LIMIT;
     }
 }

@@ -605,6 +605,124 @@ Filament has no equivalent here: its `SelectColumn` cannot create. The route is 
 
 The created option joins the cell's list and is then **committed through the cell's own edit endpoint**, which means the per-row whitelist still governs it. If your route creates something the column would not have offered that row, the commit is refused and the cell rolls back, rather than showing a value that was never saved.
 
+### Disabling options
+
+`disableOptionWhen()` greys an option out, under Filament's name and with its `$value` and `$label`, plus the row's `$record`:
+
+```php
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('status')
+    ->options(['planned' => 'Planned', 'active' => 'Active', 'done' => 'Done'])
+    ->disableOptionWhen(fn (string $value, $record) => $value === 'done' && $record->tasks()->where('done', false)->exists())
+    ->updateStateUsing('/projects/{key}/cell', 'patch');
+```
+
+A disabled option is still listed, so a row that already holds it still names it, but it cannot be picked, and **`validateEdit()` refuses writing it**, exactly as it refuses a value the column never offered. A second call replaces the condition; pass `merge: true` to add to it. A closure condition can read the row, so it makes the list per row, as a closure `options()` source does.
+
+### Remembering a per-row list
+
+`rememberOptions()` resolves the option source once and reuses it for every row and for the whitelist, which is Filament's cache on the column instance. Use it for a closure that builds a lookup per request without reading the record:
+
+```php
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('reviewer_id')
+    ->options(fn () => User::query()->orderBy('name')->pluck('name', 'id')->all())
+    ->rememberOptions()
+    ->updateStateUsing('/projects/{key}/cell', 'patch');
+```
+
+> **The cost is staleness, and it is Filament's.** A remembered closure that does read the record answers every row with the first record's list, and `validateEdit()` on the same table instance checks against that list too. Disable conditions are still evaluated for each row.
+
+### The control and its dropdown
+
+Four presentation setters follow Filament's names:
+
+```php
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('priority')
+    ->options(['low' => 'Low', 'high' => 'High'])
+    ->native()
+    ->updateStateUsing('/projects/{key}/cell', 'patch');
+
+SelectColumn::make('reviewer_id')
+    ->options(fn ($record) => User::query()->whereKeyNot($record->owner_id)->pluck('name', 'id')->all())
+    ->position('top')
+    ->wrapOptionLabels(false)
+    ->optionsLimit(20)
+    ->updateStateUsing('/projects/{key}/cell', 'patch');
+```
+
+- `native()` draws the browser's own `<select>`. Filament defaults it on; Oriel keeps its listbox as the default, so you opt in. `searchableOptions()` wins over it, as in Filament, since a native select has no filter input. A native select is refused beside `optionsUrl()` (it has no open to fetch on), `position()` or `wrapOptionLabels(false)` (the browser draws and places its own list).
+- `position()` opens the dropdown on the `top` or the `bottom`, and stops it flipping to wherever there is room. Anything else is refused.
+- `wrapOptionLabels(false)` keeps a long label on one line, truncated. Wrapping is the default.
+- `optionsLimit()` caps how many options the cell draws at once, and what the options route answers. It never caps what a write may choose.
+
+### Messages
+
+The words a cell's list shows in its own states default to the table's translations. Four of Filament's strings override them for one column:
+
+```php
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('reviewer_id')
+    ->options(fn ($record) => User::query()->whereKeyNot($record->owner_id)->pluck('name', 'id')->all())
+    ->optionsUrl('/projects/{key}/reviewer-options')
+    ->searchableOptions()
+    ->optionsLoadingMessage('Fetching people…')
+    ->noOptionsMessage('Nobody to pick')
+    ->noOptionsSearchResultsMessage('Nobody matches')
+    ->optionsSearchingMessage('Looking…')
+    ->updateStateUsing('/projects/{key}/cell', 'patch');
+```
+
+Each is refused on a column whose cell never reaches its state: loading and searching need `optionsUrl()`, searching and no results need `searchableOptions()`, and no options needs a list that can be empty. They take plain strings; Filament also takes `Htmlable`, which would put unsanitized markup on the wire. Filament's fifth, `optionsSearchPrompt()`, is not offered, because opening a cell fetches its first page rather than waiting for a term, so there is no prompt to show. Without `optionsSearchingMessage()` a search in flight shows the loading word.
+
+### Options from a relationship
+
+`optionsRelationship()` takes the options from a `BelongsTo` on the table's model, keyed by the related record's key, so the value a cell writes is the row's own foreign key:
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('owner_id')
+    ->optionsRelationship('owner', 'name', fn (Builder $query) => $query->where('active', true))
+    ->updateStateUsing('/projects/{key}/cell', 'patch');
+```
+
+The third argument scopes the related query, and that one query decides everything: what is listed, what a search matches, the label a held value shows, and **what a write may choose**. `validateEdit()` looks the submitted key up in the scoped query, so a real record outside the scope is refused like a forged one. The scope is grouped, so an `orWhere` in it cannot widen the set. It receives `$query` and `$search`, never the row, because the related set is table-wide.
+
+`getOptionLabelFromRecordUsing()` labels each related record where a title attribute cannot; its `$record` is the related record. The relation must be a `BelongsTo` whose foreign key is the column, and the table must be fed by `query()`.
+
+A searchable relationship column is served by the options route unless it preloads, as in Filament:
+
+```php
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('owner_id')
+    ->optionsRelationship('owner', 'name')
+    ->searchableOptions()
+    ->optionsUrl('/projects/owner-options')
+    ->updateStateUsing('/projects/{key}/cell', 'patch');
+```
+
+The route is the same one line, and its url needs no `{key}`, because the related set does not depend on the row:
+
+```php
+Route::get('projects/owner-options', function (Request $request) {
+    return ProjectResource::getTable()->editOptions('owner_id', null, (string) $request->query('search', ''));
+});
+```
+
+`editOptions()` searches the title attribute in SQL (or the columns `searchableOptions(['name', 'email'])` names, where a dot traverses a relation), the term escaped so a `%` matches itself, and caps the answer at `optionsLimit()`, Filament's 50 when undeclared. `preloadOptions()` embeds the list instead, capped the same way. A relationship column that is not searchable embeds its whole list, uncapped, because nothing else could reach the rest. `forceOptionsSearchCaseInsensitive()` compares lowered text in that search, and left unset follows Filament: forced on PostgreSQL, off elsewhere. The held value's label comes from the row's loaded relation when it is eager loaded, otherwise from one scoped query per row, so eager load the relation through the table's query for a long page.
+
+Refused rather than shipped broken: `options()` beside `optionsRelationship()`, a searchable relationship column with neither `optionsUrl()` nor `preloadOptions()`, `preloadOptions()` beside `optionsUrl()`, and `preloadOptions()` or `forceOptionsSearchCaseInsensitive()` on a column with no relationship search to affect.
+
+Not offered, each for a reason: `getOptionsSearchResultsUsing()` (your options route already returns whatever it likes), `searchOptionLabels()` and `searchOptionValues()` (controls with nothing to switch), `allowOptionsHtml()` (unsanitized markup in a label), and `transformOptionsForJsUsing()` (it shapes Filament's own client payload, which Oriel does not have).
+
 ## Counting and aggregating a relationship
 
 A column can show a number derived from a related table: how many rows there are, whether any exist, or the average, largest, smallest or total of one of their fields. Declare it on the column and the table folds it into its own query.
