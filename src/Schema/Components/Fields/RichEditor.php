@@ -716,4 +716,9 @@ final class RichEditor extends TextField
     {
         return new InvalidArgumentException(sprintf('RichEditor::%s() is not carried on rich editor "%s": %s', $method, $this->stateKey(), $ground));
     }
+
+    protected function drawsInlineLabel(): bool
+    {
+        return false;
+    }
 }

@@ -161,7 +161,7 @@ It composes with the rest of the field's furniture as follows.
 
 Infolist entries take the same setting on the same terms, with the label in the left column and the value in the right.
 
-A checkbox list, a rich editor, a repeater, a builder and a rule builder draw their own heading and ignore `inlineLabel()`: the label stays above them. A hidden field draws nothing and is never marked.
+A checkbox list draws its label in the label column like any other field, with the group of boxes in the wide column, and a repeatable entry does the same on an infolist. A rich editor, a repeater, a builder and a rule builder keep the label above: each holds block content that wants the full width, and a label in a one third column beside it would leave the content cramped, so Oriel does not draw it there and does not send the setting to them. Their own `inlineLabel()` is accepted and has no effect, and a repeater's item fields still inherit the setting. A hidden field draws nothing and is never marked.
 
 ## What a reader is told
 

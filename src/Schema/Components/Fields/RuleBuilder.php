@@ -260,4 +260,9 @@ final class RuleBuilder extends Field implements ParsesFilterState
     {
         return 'rule-builder';
     }
+
+    protected function drawsInlineLabel(): bool
+    {
+        return false;
+    }
 }
