@@ -101,6 +101,21 @@ final class LikeTerm
      */
     public static function contains(Builder $query, string $column, string $term, string $boolean = 'and', bool $caseInsensitive = false): void
     {
-        self::where($query, $column, '%'.self::escape($caseInsensitive ? Str::lower($term) : $term, $query).'%', $boolean, $caseInsensitive);
+        self::where($query, $column, '%'.self::escape($caseInsensitive ? self::fold($term, $query) : $term, $query).'%', $boolean, $caseInsensitive);
+    }
+
+    /**
+     * Lowers the term as the driver's `lower()` lowers the column. SQLite's folds ASCII only, so a
+     * Unicode fold of the term would stop matching a column whose capitals it leaves alone.
+     *
+     * @param  Builder<covariant \Illuminate\Database\Eloquent\Model>  $query
+     */
+    private static function fold(string $term, Builder $query): string
+    {
+        if ($query->getModel()->getConnection()->getDriverName() !== 'sqlite') {
+            return Str::lower($term);
+        }
+
+        return strtr($term, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz');
     }
 }
