@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Columns\Column;
+use Oriel\Oriel\Schema\Columns\ColumnGroup;
 use Oriel\Oriel\Schema\Columns\Layout\Component as LayoutComponent;
 
 /**
@@ -14,12 +15,16 @@ use Oriel\Oriel\Schema\Columns\Layout\Component as LayoutComponent;
  * serialization reads it. `$flatColumns` is every real Column in document order; every other
  * capability reads it, so the sort and search whitelists, the row-shape boundary and anchor
  * eligibility never see a container. Any container puts the table into columns-layout mode: no
- * header row, no column manager, no reordering.
+ * header row, no column manager, no reordering. A ColumnGroup is neither: its members are ordinary
+ * flat columns, and the group itself only heads them.
  */
 trait HasColumns
 {
-    /** @var list<Column|LayoutComponent> */
+    /** @var list<Column|LayoutComponent|ColumnGroup> */
     private array $columns = [];
+
+    /** @var list<ColumnGroup> */
+    private array $columnGroups = [];
 
     /**
      * Written at push time; read only in this trait.
@@ -48,11 +53,12 @@ trait HasColumns
     private bool|Closure $reorderableColumns = false;
 
     /**
-     * @param  array<Column|LayoutComponent>  $columns
+     * @param  array<Column|LayoutComponent|ColumnGroup>  $columns
      */
     public function columns(array $columns): static
     {
         $this->columns = [];
+        $this->columnGroups = [];
         $this->hasColumnsLayout = false;
         $this->declaredFlatColumns = [];
 
@@ -65,12 +71,30 @@ trait HasColumns
      * columns() ran first. Divergence: a duplicate key is refused, where v5 silently replaces the
      * existing column.
      *
-     * @param  array<Column|LayoutComponent>  $columns
+     * @param  array<Column|LayoutComponent|ColumnGroup>  $columns
      */
     public function pushColumns(array $columns): static
     {
         foreach (array_values($columns) as $column) {
             $this->columns[] = $column;
+
+            if ($column instanceof ColumnGroup) {
+                $this->columnGroups[] = $column;
+
+                foreach ($column->getColumns() as $member) {
+                    $this->declaredFlatColumns[] = $member;
+                }
+
+                continue;
+            }
+
+            if ($column instanceof Column && $column->getGroup() !== null) {
+                throw new InvalidArgumentException(sprintf(
+                    'The column "%s" carries a group() but is not declared inside it. A group heads the columns it holds, so declare the column in ColumnGroup::make(\'%s\', [...]) instead.',
+                    $column->key,
+                    $column->getGroup()->getLabel(),
+                ));
+            }
 
             if ($column instanceof LayoutComponent) {
                 $this->hasColumnsLayout = true;
@@ -87,9 +111,51 @@ trait HasColumns
 
         $this->guardUniqueColumnKeys();
         $this->guardLayoutColumns();
+        $this->guardColumnGroups();
         $this->guardFirstColumnIsNotSummarized();
 
         return $this;
+    }
+
+    /**
+     * A group heads a contiguous run of columns, so nothing may split the run: not an empty
+     * declaration, which heads nothing, and not a fixed() block that would pull some members to
+     * the start edge and leave the rest behind. Beside layout columns it is refused outright, as a
+     * layout table draws no header row for it to sit in.
+     */
+    private function guardColumnGroups(): void
+    {
+        foreach ($this->columnGroups as $group) {
+            $members = $group->getColumns();
+
+            if ($members === []) {
+                throw new InvalidArgumentException(sprintf('The column group "%s" declares no columns, so it would head nothing. Give it its columns, or drop it.', $group->getLabel()));
+            }
+
+            if ($this->hasColumnsLayout) {
+                throw new InvalidArgumentException(sprintf('The column group "%s" sits beside layout columns, but a group heads columns in a header row and a layout table has no header row. Use one or the other.', $group->getLabel()));
+            }
+
+            $fixed = array_filter($members, static fn (Column $column): bool => $column->isFixed);
+
+            if ($fixed !== [] && count($fixed) !== count($members)) {
+                throw new InvalidArgumentException(sprintf('The column group "%s" fixes some of its columns and not others. A fixed() column pins to the start edge, which would split the group, so mark every member fixed() or none.', $group->getLabel()));
+            }
+        }
+    }
+
+    /**
+     * The `columnGroups` prop: each group naming the members this request serializes, a group the
+     * author emptied left out, and the key absent when no group remains.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function columnGroupsProp(): array
+    {
+        return array_values(array_filter(array_map(
+            static fn (ColumnGroup $group): ?array => $group->toArray(),
+            $this->columnGroups,
+        )));
     }
 
     /**

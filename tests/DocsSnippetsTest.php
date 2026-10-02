@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Schema\Columns\Column;
+use Oriel\Oriel\Schema\Columns\ColumnGroup;
 use Oriel\Oriel\Schema\Columns\Layout\Component as LayoutComponent;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -537,7 +538,7 @@ function captureSnippetFile(string $code): string
  * A serializable builder this file knows how to turn into a wire array. Component and Envelope
  * (builtOutput()'s pair, from tests/Pest.php) are one family; a Column, a table-layout Column
  * (Layout\Split, Layout\Stack, Layout\Grid, Layout\Panel — a same-named but unrelated `Component`
- * class in the `Columns\Layout` namespace), a BaseFilter (Filter, SelectFilter, TernaryFilter,
+ * class in the `Columns\Layout` namespace), a ColumnGroup, a BaseFilter (Filter, SelectFilter, TernaryFilter,
  * QueryBuilder), a QueryBuilder Constraint, a Notification and a saved configuration (SavedView,
  * via BaseSavedConfiguration) are siblings the docs also build standalone, each with its own
  * toArray() and none extending the base Component.
@@ -547,6 +548,7 @@ function isCapturableBuilder(mixed $value): bool
     return $value instanceof Component
         || $value instanceof Envelope
         || $value instanceof Column
+        || $value instanceof ColumnGroup
         || $value instanceof LayoutComponent
         || $value instanceof BaseFilter
         || $value instanceof Constraint

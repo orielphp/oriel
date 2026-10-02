@@ -790,6 +790,54 @@ This is a different question from `toggleable()`, which is the reader's own colu
 
 Both conditions resolve once per request, with no record in hand, because a column is declared once for the whole table. A condition that varies by row is a different thing and belongs on the value rather than on the column.
 
+## Grouping columns under a heading
+
+`ColumnGroup` puts one heading over several columns, in a header row of its own above theirs. Hand it to `columns()` beside ordinary columns, in the place the group should sit.
+
+```php
+use Oriel\Oriel\Schema\Columns\ColumnGroup;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('orders')
+    ->columns([
+        TextColumn::make('customer')->label('Customer'),
+        ColumnGroup::make('Amounts', [
+            TextColumn::make('net')->label('Net')->sortable(),
+            TextColumn::make('tax')->label('Tax'),
+        ]),
+        ColumnGroup::make('Delivery', [
+            TextColumn::make('city')->label('City'),
+            TextColumn::make('country')->label('Country'),
+        ]),
+    ])
+    ->records([
+        ['_key' => '1', 'customer' => 'Ada Lovelace', 'net' => 120, 'tax' => 24, 'city' => 'London', 'country' => 'UK'],
+    ])
+```
+
+The members are ordinary columns in every other respect. They sort, search, summarize, toggle and export exactly as they would outside a group, and the heading above them is drawn from whichever of them are on the screen: a member the reader toggles off in the [column manager](06-column-manager.md), or one the screen takes off with `hiddenFrom()` or `visibleFrom()` ([responsive tables](15-responsive-tables.md)), narrows the heading by one column, and a group with no member left on the screen draws no heading at all. A member your own `hidden()` condition took away leaves the group the same way.
+
+The heading takes its own presentation. `alignment()` (with `alignStart()`, `alignCenter()` and `alignEnd()`) places the label over its columns, `wrapHeader()` lets a long label wrap, `hiddenFrom()` and `visibleFrom()` take the whole group off a screen size together, and `extraHeaderAttributes()` puts attributes on the heading cell verbatim, under the same rules as every other [attribute bag](../22-extra-attributes.md). The label can be a closure, and `translateLabel()` passes it through Laravel's translator.
+
+```php
+use Oriel\Oriel\Schema\Columns\ColumnGroup;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+ColumnGroup::make('Delivery address', [
+    TextColumn::make('city')->label('City'),
+    TextColumn::make('country')->label('Country'),
+])
+    ->alignCenter()
+    ->wrapHeader()
+    ->visibleFrom('md')
+    ->extraHeaderAttributes(['data-group' => 'delivery'])
+```
+
+With `reorderableColumns()` on, a reader can reorder the members of a group among themselves, and can move an ungrouped column past a whole group, but cannot carry a member out of its group or move a column into one, since the heading spans one unbroken run. For the same reason a group's members are either all `fixed()` or none of them, and a table refuses anything else. Moving a whole group as one block is not available yet.
+
+A group heads columns in a header row, so it cannot sit beside [layout columns](08-layout-columns.md), which draw no header row, and a table refuses the combination. A stacked table below the small breakpoint draws no header rows at all, the group row included. On the wire the leaf `columns` list is unchanged, and the groups travel beside it in a `columnGroups` prop that names each group's members by key.
+
 ## Sizing a column and its header
 
 `width()` sets the column's width. The value is passed through verbatim as a CSS length on the header cell, so any unit works, and the rest of the table's columns share what is left.

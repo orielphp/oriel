@@ -25,6 +25,7 @@ const ORIEL_EXTRA_ATTRIBUTE_SURFACES = [
     'Oriel\Oriel\Schema\Concerns\CanOpenModal::extraModalWindowAttributes',
     'Oriel\Oriel\Schema\Components\Fields\Field::extraFieldWrapperAttributes',
     'Oriel\Oriel\Schema\Entries\Entry::extraEntryWrapperAttributes',
+    'Oriel\Oriel\Schema\Columns\ColumnGroup::extraHeaderAttributes',
 ];
 
 it('carries a trigger bag and omits it when the author set none', function () {

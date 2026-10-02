@@ -20,6 +20,7 @@ use Oriel\Oriel\Imports\Models\Import;
 use Oriel\Oriel\RichContent\TextColor;
 use Oriel\Oriel\Schema\Columns\CheckboxColumn;
 use Oriel\Oriel\Schema\Columns\ColorColumn;
+use Oriel\Oriel\Schema\Columns\ColumnGroup;
 use Oriel\Oriel\Schema\Columns\IconColumn;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
 use Oriel\Oriel\Schema\Columns\Layout\Grid as LayoutGrid;
@@ -1612,6 +1613,7 @@ function fixtureBuilders(): array
         // draws and how the records are arranged.
         'nodes/table-responsive.json' => fn (): Component => responsiveMembersTable(),
         'nodes/table-content-grid.json' => fn (): Component => responsiveCardsTable(),
+        'nodes/table-column-groups.json' => fn (): Component => columnGroupsOrdersTable(),
         'nodes/table-filter-searchable.json' => fn (): Component => searchableFilterMembersTable(),
         'nodes/table-grouped-actions.json' => fn (): Component => groupedActionsMembersTable(),
         'nodes/table-record-url.json' => fn (): Component => recordUrlMembersTable(),
@@ -2358,6 +2360,30 @@ function responsiveMembersTable(): Table
         ->records([
             ['_key' => '1', 'code' => 'AL-01', 'name' => 'Ada Lovelace', 'plan' => 'Pro', 'joined' => '2026-03-02', 'seats' => 4],
             ['_key' => '2', 'code' => 'GH-02', 'name' => 'Grace Hopper', 'plan' => 'Free', 'joined' => '2026-04-19', 'seats' => 1],
+        ]);
+}
+
+/**
+ * Two column groups beside an ungrouped column: the leaf list stays flat and the groups ride beside
+ * it, one carrying alignment and a raw header bag, the other a viewport flag and a wrapping heading.
+ */
+function columnGroupsOrdersTable(): Table
+{
+    return Table::make('grouped-orders')
+        ->columns([
+            TextColumn::make('customer')->label('Customer')->searchable(),
+            ColumnGroup::make('Amounts', [
+                TextColumn::make('net')->label('Net')->sortable()->alignEnd()->summarize(Sum::make()),
+                TextColumn::make('tax')->label('Tax')->alignEnd(),
+            ])->alignCenter()->extraHeaderAttributes(['data-group' => 'amounts']),
+            ColumnGroup::make('Delivery', [
+                TextColumn::make('city')->label('City'),
+                TextColumn::make('country')->label('Country')->visibleFrom('md'),
+            ])->wrapHeader()->visibleFrom('sm'),
+        ])
+        ->records([
+            ['_key' => '1', 'customer' => 'Ada Lovelace', 'net' => 120, 'tax' => 24, 'city' => 'London', 'country' => 'UK'],
+            ['_key' => '2', 'customer' => 'Grace Hopper', 'net' => 80, 'tax' => 16, 'city' => 'Arlington', 'country' => 'US'],
         ]);
 }
 

@@ -117,6 +117,8 @@ abstract class Column
 
     protected bool|Closure $visible = true;
 
+    private ?ColumnGroup $group = null;
+
     /**
      * Whether the reader may hide or show the column from the column manager, evaluated from a
      * possibly Closure state.
@@ -374,6 +376,22 @@ abstract class Column
         $this->visible = $condition;
 
         return $this;
+    }
+
+    /**
+     * v5's `BelongsToGroup`: the group heading this column, written by the group as it hands its
+     * members to the table. A table refuses a column carrying a group it was not declared inside.
+     */
+    public function group(?ColumnGroup $group): static
+    {
+        $this->group = $group;
+
+        return $this;
+    }
+
+    public function getGroup(): ?ColumnGroup
+    {
+        return $this->group;
     }
 
     public function isToggledHiddenByDefault(): bool
