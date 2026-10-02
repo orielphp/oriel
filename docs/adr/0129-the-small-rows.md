@@ -65,7 +65,7 @@ A reactive answer that replaces a form serializes it as its own root, so `toNode
 
 The frame needed a real DOM split, not the `orientation` flag the map cell named: a label column and a content column from `sm`, stacked below. The label, required marker, hint family and the four label positions sit in the label column; helper text, errors and the content positions sit in the wide one. A Checkbox or Toggle moves its control into the wide column, v5's rule that an inline label cancels an inline control. The accessible name path is the point of the axe pass: every control's name is computed the way axe computes it at 1280px and at 390px, and `label.htmlFor` resolves to the control itself.
 
-`inlineLabelVerticalAlignment` is refused as an author setting. It is an internal argument per field class in v5, and centring the label against the whole content column makes it drift away from the control when an error or helper text appears. Oriel keeps the label level with the control's first row, asserted by geometry (the label's midpoint within 6px of the control's, 4px for the boolean fields).
+v5 has no author setting named `inlineLabelVerticalAlignment`: it is an internal argument each field class passes to the wrapper (Start by default, Center for Toggle and Checkbox), so there was nothing to refuse and Oriel does not add one. Centring the label against the whole content column would make it drift away from the control when an error or helper text appears, so Oriel keeps the label level with the control's first row, asserted by geometry (the label's midpoint within 6px of the control's, 4px for the boolean fields).
 
 Residue, filed at S each: CheckboxList, RichEditor, Repeater, Builder and RuleBuilder draw their own chrome, so they receive the prop and keep the label above; RepeatableEntry has no frame.
 
@@ -76,7 +76,7 @@ A `Type` that names `titleAttribute()` reads its model. On a `searchable()` pick
 The trust statement, each clause pinned by a test and probed by the review:
 
 - A missing, empty, undeclared, array or embedded alias answers 404, as an undeclared route does.
-- A type selector the page hides, or disables without form state, answers 404 (ADR-0121), and a type selector disabled by a state reading closure still answers.
+- A type selector the page hides answers 404 (ADR-0121). A type selector the page disables without form state answered 404 here too; ADR-0130 D1 replaced that for the disabled case, which now answers from the record's stored type. A type selector disabled by a state reading closure still answers.
 - The term goes through `OptionSearch` and `LikeTerm`, so `%` and `_` match themselves; the answer is limited by `optionsLimit()` (default 50, v5's), whatever `limit` or `per_page` the request carries.
 - `searchColumns()`, `titleAttribute()` and `modifyOptionsQueryUsing()` are declared on the server and run there.
 - The key is validated by an in-query rule scoped to the chosen type and to its WHOLE query, never by an `in` derived from the options the select happens to draw (see the review's first finding below). A forged type and key pair, a key outside the type's scope and a key that belongs to the other type are all refused at save.
@@ -89,8 +89,8 @@ Members, against v5.9.0:
 | `Type::titleAttribute()`, `searchColumns()`, `modifyOptionsQueryUsing()`, `getOptionLabelFromRecordUsing()`, `getSearchResultsUsing()`, `getOptionLabelUsing()` | Built. |
 | `MorphToSelect::optionsLimit()`, `modifyTypeSelectUsing()`, `modifyKeySelectUsing()` | Built. |
 | `typeSelectToggleButtons()`, `required()` | Shipped earlier (ADR-0092). |
-| `Type::modifyKeySelectUsing()` | Filed, S: one key select serves every type, so a per-type callback has to run against form state. |
-| `Type::forceSearchCaseInsensitive()` | Filed, S: the shared option search has no case folding for a case sensitive LIKE. |
+| `Type::modifyKeySelectUsing()` | Filed here, built in ADR-0130 D5. |
+| `Type::forceSearchCaseInsensitive()` | Filed here, built in ADR-0130 D5. |
 | `types(Closure)` | Refused: the declared aliases are what the route checks a request against and must be known without form state. |
 | `preload()`, `native()`, `allowHtml()`, `searchingMessage()` | Refused, as ADR-0092. |
 
@@ -108,9 +108,9 @@ Row 3's route and the alias belt were reviewed by a separate agent that wrote an
 Findings, and what became of each:
 
 1. **Fixed.** A query backed type on a picker that is not searchable could not re-save a stored key outside its first `optionsLimit()` rows, because the `in` was derived from the capped page. The key rule now attaches for every type that reads its model, and `Select::validatesOptionsElsewhere()` (internal) stops the derivation. Red test first.
-2. **Filed, a design question.** A type selector locked on edit (`disabledOn('edit')`) answers its key search 404, while the key select stays enabled and keeps its `optionsUrl`. The gate adds no safety there (the save already judges the key against the record's stored type), so the choice is between taking the discriminator from the record's stored type on that route, or dropping the URL so no broken search is offered. Pinned as 404 today by a test written on purpose. Filed at S.
+2. **Filed, a design question, built in ADR-0130 D1.** A type selector locked on edit (`disabledOn('edit')`) answers its key search 404, while the key select stays enabled and keeps its `optionsUrl`. The gate adds no safety there (the save already judges the key against the record's stored type), so the choice is between taking the discriminator from the record's stored type on that route, or dropping the URL so no broken search is offered. Pinned as 404 today by a test written on purpose. Filed at S.
 3. **Fixed.** The alias colour path (D1).
-4. **Filed, pre-existing, S.** The editor's parse accepts only `oriel-*` classes (`richTail.ts`), so a v5 document opened in Oriel's editor and saved loses its lead, colour and grid formatting while keeping the text. It predates the aliases, which only make the loss visible, because the view page now shows the formatting and an untouched edit then removes it. The fix is to accept the four v5 names in the four `getAttrs`.
+4. **Filed, pre-existing, S, built in ADR-0130 D2.** The editor's parse accepts only `oriel-*` classes (`richTail.ts`), so a v5 document opened in Oriel's editor and saved loses its lead, colour and grid formatting while keeping the text. It predates the aliases, which only make the loss visible, because the view page now shows the formatting and an untouched edit then removes it. The fix is to accept the four v5 names in the four `getAttrs`.
 5. **Noted.** The playground's Person type searches email on an unauthenticated demo route, as v5 would; copy it with the same care.
 6. **Noted, pre-existing.** The options route answers 404 for a missing record and 200 for an existing one, which is consistent with the Edit GET having no view policy; and a list posted for a single select on the reactive endpoint is a 500 in `Select::guardDefaultShape`.
 
@@ -118,7 +118,7 @@ Findings, and what became of each:
 
 - A blank record title falls back to the model label where v5 prints it empty.
 - A resource with no record title keeps the lowercase model label in its page titles (ADR-0029), where v5 title cases it.
-- The inline label stays level with the control's first row, and `inlineLabelVerticalAlignment` is not an author setting.
+- The inline label stays level with the control's first row. v5's per-field vertical alignment is an internal argument, not an author setting, and Oriel adds no such setting.
 - A v5 colour span is resolved through Oriel's palette on display, so a name outside it paints nothing.
 
 ## Deviations from the brief
