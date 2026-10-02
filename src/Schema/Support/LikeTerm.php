@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Support;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Grammars\SqlServerGrammar;
+use Illuminate\Support\Str;
 
 /**
  * The one place a reader's search term becomes a LIKE comparison.
@@ -79,12 +80,12 @@ final class LikeTerm
      *
      * @param  Builder<covariant \Illuminate\Database\Eloquent\Model>  $query
      */
-    public static function where(Builder $query, string $column, string $pattern, string $boolean = 'and'): void
+    public static function where(Builder $query, string $column, string $pattern, string $boolean = 'and', bool $lowered = false): void
     {
         // The predicate is a named Expression, which `whereRaw()`'s literal-string contract asks
         // for; the type is where the boundary and the placeholder guard live.
         $query->whereRaw(
-            LikeExpression::for($query->getQuery()->getGrammar(), $column),
+            LikeExpression::for($query->getQuery()->getGrammar(), $column, $lowered),
             [$pattern],
             $boolean,
         );
@@ -93,11 +94,13 @@ final class LikeTerm
     /**
      * The contains comparison every search surface wants: escape the term, wrap it in wildcards,
      * compare. Most call sites want exactly this and would otherwise repeat the two steps.
+     * `$caseInsensitive` compares `lower(column)` against the lowered term, v5's forced case
+     * insensitive search, for a driver whose LIKE or collation is case sensitive.
      *
      * @param  Builder<covariant \Illuminate\Database\Eloquent\Model>  $query
      */
-    public static function contains(Builder $query, string $column, string $term, string $boolean = 'and'): void
+    public static function contains(Builder $query, string $column, string $term, string $boolean = 'and', bool $caseInsensitive = false): void
     {
-        self::where($query, $column, '%'.self::escape($term, $query).'%', $boolean);
+        self::where($query, $column, '%'.self::escape($caseInsensitive ? Str::lower($term) : $term, $query).'%', $boolean, $caseInsensitive);
     }
 }

@@ -159,11 +159,32 @@ MorphToSelect::make('assignable')
 
 Both run once, when the selectors are built, before any form state exists, so a closure there cannot read `$get`. Filament runs them on every render.
 
+A type can change the record selector for itself with its own `modifyKeySelectUsing()`. It receives the selector as `$select`, runs after the picker's own callback, and runs against the type the form currently holds, each time the selector is serialized or validated, so choosing another type swaps one type's changes for the other's. It works on a copy, so a type never sees what another type set, and it can read `$get`, `$record` and the other closure utilities. What it changes reaches the wire and the selector's validation rules, so a `required()` or `rule()` there binds that type alone. Visibility and the disabled state are judged from the selector as declared, as the options route and the save do, so declare those on the picker's own callback.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\MorphToSelect;
+use Oriel\Oriel\Schema\Components\Fields\MorphToSelect\Type;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+MorphToSelect::make('assignable')
+    ->searchable()
+    ->types([
+        Type::make(User::class)->alias('user')->titleAttribute('name')
+            ->modifyKeySelectUsing(fn (Select $select) => $select->placeholder('Choose a person')->required()),
+        Type::make(Team::class)->alias('team')->titleAttribute('name')
+            ->modifyKeySelectUsing(fn (Select $select) => $select->placeholder('Choose a team')),
+    ])
+```
+
+### Case folding in a type's search
+
+A type's built-in search compares with `LIKE`, whose case sensitivity belongs to the database: SQLite and a typical MySQL collation ignore case for ASCII, PostgreSQL does not. `forceSearchCaseInsensitive()` compares `lower(column)` with the lowered term. Left unset it follows Filament, forcing it on PostgreSQL and nowhere else, and `forceSearchCaseInsensitive(false)` turns it off there. A `getSearchResultsUsing()` closure owns its own query and is never affected.
+
 ## What is not here
 
 `preload()`, `native()`, `allowHtml()` and Filament's separate searching message are absent. The first is what a type without `searchable()` already does, and Oriel's select refuses it without a relationship; the second is derived on the client here rather than set by a flag; the third is the standing refusal on author markup; and the fourth has no Oriel equivalent.
 
-`types()` takes an array and not a closure, because the declared aliases are what the options route checks a request against, and they have to be known without any form state. A type's own `modifyKeySelectUsing()` and `forceSearchCaseInsensitive()` are not built yet.
+`types()` takes an array and not a closure, because the declared aliases are what the options route checks a request against, and they have to be known without any form state.
 
 Design rationale: [ADR-0092 The polymorphic picker](../adr/0092-the-polymorphic-picker.md), [ADR-0048 Field conditionality and reactive state](../adr/0048-field-conditionality-and-reactive-state.md), and [ADR-0031 Select breadth](../adr/0031-select-breadth.md), and [ADR-0121 The audit's medium findings](../adr/0121-the-audits-medium-findings.md) for the options route's visibility gate.
 

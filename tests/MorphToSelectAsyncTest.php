@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -24,6 +25,7 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\FormState;
+use Oriel\Oriel\Schema\Support\OptionSearch;
 
 /*
  * The key select's async options. The options route carries the type selector's state as `type`,
@@ -122,6 +124,7 @@ class MtsTaskResource extends Resource
             mtsDbPicker('pin')->modifyTypeSelectUsing(fn (Select $select): Select => $select->disabled()),
             mtsDbPicker('edit_pin')->modifyTypeSelectUsing(fn (Select $select): Select => $select->disabledOn('edit')),
             mtsDbPicker('open_pin'),
+            MorphToSelect::make('forced')->searchable()->types([mtsPerson()->forceSearchCaseInsensitive()]),
             mtsDbPicker('veiled')->modifyTypeSelectUsing(fn (Select $select): Select => $select->hidden()),
             mtsPicker('state_locked')->modifyTypeSelectUsing(fn (Select $select): Select => $select->disabled(fn (Get $get): bool => true)),
             mtsPicker('key_locked')->modifyKeySelectUsing(fn (Select $select): Select => $select->disabled()),
@@ -508,4 +511,114 @@ it('refuses a search-only type on a picker that is not searchable', function () 
 
     expect(fn () => Form::make('/tasks')->reactive('/r')->schema([$field])->state(FormState::make(['assignable_type' => 'person']))->toNode())
         ->toThrow(InvalidArgumentException::class, 'searchable()');
+});
+
+// ---- Type::modifyKeySelectUsing(): one key select, the chosen type's callback ----
+
+function mtsModifiedPicker(): MorphToSelect
+{
+    return MorphToSelect::make('subject')
+        ->modifyKeySelectUsing(fn (Select $select): Select => $select->helperText('picker-wide'))
+        ->types([
+            mtsPerson()->modifyKeySelectUsing(fn (Select $select): Select => $select->placeholder('Pick a person')->required()),
+            Type::make(MtsTeam::class)->alias('team')->titleAttribute('name')
+                ->modifyKeySelectUsing(fn (Select $select): Select => $select->placeholder('Pick a team')->hint('team hint')),
+        ]);
+}
+
+/** @return array<string, mixed> */
+function mtsModifiedKey(Form $form, array $state): array
+{
+    return $form->state(FormState::make($state))->toNode()['children'][0]['children'][1]['props'];
+}
+
+it('runs the chosen type callback on the key select and no other type callback', function () {
+    $form = Form::make('/tasks')->reactive('/r')->schema([mtsModifiedPicker()]);
+
+    $person = mtsModifiedKey($form, ['subject_type' => 'person']);
+    $team = mtsModifiedKey($form, ['subject_type' => 'team']);
+    $none = mtsModifiedKey($form, []);
+
+    expect($person['placeholder'])->toBe('Pick a person')
+        ->and($person)->not->toHaveKey('hint')
+        ->and($team['placeholder'])->toBe('Pick a team')
+        ->and($team['hint'])->toBe('team hint')
+        // Serialized second on the same form: nothing the person callback set is left behind.
+        ->and($team)->not->toHaveKey('required')
+        ->and($none)->not->toHaveKey('placeholder')
+        ->and($none)->not->toHaveKey('hint');
+});
+
+it('runs the picker wide callback first, then the type callback, for every type', function () {
+    $form = Form::make('/tasks')->reactive('/r')->schema([mtsModifiedPicker()]);
+
+    expect(mtsModifiedKey($form, ['subject_type' => 'person'])['helperText'])->toBe('picker-wide')
+        ->and(mtsModifiedKey($form, ['subject_type' => 'team'])['helperText'])->toBe('picker-wide')
+        ->and(mtsModifiedKey($form, [])['helperText'])->toBe('picker-wide');
+});
+
+it('re-resolves the type callback on the reactive round trip when the type changes', function () {
+    $form = Form::make('/tasks')->reactive('/r')->schema([mtsModifiedPicker()]);
+
+    $node = $form->state(FormState::make(['subject_type' => 'team', 'subject_id' => null], 'subject_type'))->toNode();
+
+    expect($node['children'][0]['children'][1]['props']['placeholder'])->toBe('Pick a team');
+});
+
+it('validates with the chosen type callback, so a rule a callback adds binds that type alone', function () {
+    $rules = function (string $type): array {
+        $form = Form::make('/tasks')->schema([mtsModifiedPicker()]);
+        $body = ['subject_type' => $type, 'subject_id' => null];
+
+        return $form->getValidationRules(Request::create('/tasks', 'POST', $body))['subject_id'];
+    };
+
+    expect($rules('person'))->toContain('required')
+        ->and($rules('team'))->not->toContain('required');
+});
+
+// ---- Type::forceSearchCaseInsensitive() ----
+
+it('follows v5 by default, forcing case folding on PostgreSQL only, and takes an explicit answer', function () {
+    $plain = mtsPerson();
+
+    expect($plain->searchesCaseInsensitively('pgsql'))->toBeTrue()
+        ->and($plain->searchesCaseInsensitively('mysql'))->toBeFalse()
+        ->and($plain->searchesCaseInsensitively('sqlite'))->toBeFalse()
+        ->and($plain->forceSearchCaseInsensitive()->searchesCaseInsensitively('mysql'))->toBeTrue()
+        ->and($plain->forceSearchCaseInsensitive(false)->searchesCaseInsensitively('pgsql'))->toBeFalse()
+        ->and($plain->forceSearchCaseInsensitive(null)->searchesCaseInsensitively('pgsql'))->toBeTrue();
+});
+
+it('compiles lower(column) against the lowered term per driver when forced, and the plain comparison when not', function (string $driver, string $forced, string $plain) {
+    config()->set("database.connections.mts_{$driver}", ['driver' => $driver, 'database' => 'compilation', 'prefix' => '']);
+
+    $apply = fn (bool $caseInsensitive): Builder => OptionSearch::apply(MtsPerson::on("mts_{$driver}"), ['name'], 'AdA%', 'test column', $caseInsensitive);
+
+    $on = $apply(true);
+    $off = $apply(false);
+
+    expect($on->toSql())->toContain($forced)
+        ->and($on->getBindings())->toBe(['%ada!%%'])
+        ->and($off->toSql())->toContain($plain)
+        ->and($off->getBindings())->toBe(['%AdA!%%']);
+})->with([
+    'sqlite' => ['sqlite', 'lower("mts_people"."name") like ? escape \'!\'', '"mts_people"."name" like ? escape \'!\''],
+    'mysql' => ['mysql', 'lower(`mts_people`.`name`) like ? escape \'!\'', '`mts_people`.`name` like ? escape \'!\''],
+    'mariadb' => ['mariadb', 'lower(`mts_people`.`name`) like ? escape \'!\'', '`mts_people`.`name` like ? escape \'!\''],
+    'pgsql' => ['pgsql', 'lower("mts_people"."name"::text) like ? escape \'!\'', '"mts_people"."name"::text like ? escape \'!\''],
+]);
+
+// SQLite's LIKE is case blind for ASCII unless the pragma says otherwise, which is the one way to
+// make this driver behave as a case sensitive one does.
+it('finds a differently cased term through a case sensitive LIKE only when forced', function () {
+    DB::statement('PRAGMA case_sensitive_like = ON');
+
+    try {
+        $this->get('/mts-tasks/options/open_pin_id?type=person&search=ADA')->assertOk()->assertExactJson([]);
+        $this->get('/mts-tasks/options/forced_id?type=person&search=ADA')->assertOk()->assertExactJson([['value' => 4, 'label' => '100% Ada'], ['value' => 1, 'label' => 'Ada Lovelace']]);
+        $this->get('/mts-tasks/options/open_pin_id?type=person&search=Ada')->assertOk()->assertJsonCount(2);
+    } finally {
+        DB::statement('PRAGMA case_sensitive_like = OFF');
+    }
 });

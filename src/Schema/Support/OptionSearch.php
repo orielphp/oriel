@@ -30,17 +30,17 @@ final class OptionSearch
      * @param  list<string>  $columns
      * @return Builder<covariant Model>
      */
-    public static function apply(Builder $query, array $columns, string $search, string $context): Builder
+    public static function apply(Builder $query, array $columns, string $search, string $context, bool $caseInsensitive = false): Builder
     {
         if ($columns === [] || $search === '') {
             return $query;
         }
 
-        return $query->where(static function (Builder $group) use ($columns, $search, $context): void {
+        return $query->where(static function (Builder $group) use ($columns, $search, $context, $caseInsensitive): void {
             $isFirst = true;
 
             foreach ($columns as $column) {
-                self::applyColumn($group, $column, $search, $isFirst, $context);
+                self::applyColumn($group, $column, $search, $isFirst, $context, $caseInsensitive);
 
                 $isFirst = false;
             }
@@ -50,7 +50,7 @@ final class OptionSearch
     /**
      * @param  Builder<covariant Model>  $group
      */
-    private static function applyColumn(Builder $group, string $column, string $search, bool $isFirst, string $context): void
+    private static function applyColumn(Builder $group, string $column, string $search, bool $isFirst, string $context, bool $caseInsensitive): void
     {
         $model = $group->getModel();
 
@@ -66,8 +66,8 @@ final class OptionSearch
 
             $group->{$clause}(
                 $path->relationName(),
-                static function (Builder $related) use ($attribute, $search): void {
-                    LikeTerm::contains($related, $attribute, $search);
+                static function (Builder $related) use ($attribute, $search, $caseInsensitive): void {
+                    LikeTerm::contains($related, $attribute, $search, caseInsensitive: $caseInsensitive);
                 },
             );
 
@@ -79,6 +79,7 @@ final class OptionSearch
             self::qualify($group, $column, $context),
             $search,
             $isFirst ? 'and' : 'or',
+            $caseInsensitive,
         );
     }
 

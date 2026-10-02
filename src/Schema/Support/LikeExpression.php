@@ -18,6 +18,8 @@ use InvalidArgumentException;
  * author-declared key every caller has resolved. The reader's term is bound, never interpolated;
  * an interpolated term is what made a search for `%` match every row.
  *
+ * `$lowered` wraps the operand in `lower()`, which the caller pairs with a lowered term.
+ *
  * A column carrying a `?` is refused: it would add a placeholder with no binding and shift every
  * later binding in the query by one.
  */
@@ -29,7 +31,7 @@ final readonly class LikeExpression implements Expression
      * $grammar is the query grammar, so the Postgres check below sees the class that carries the
      * cast.
      */
-    public static function for(Grammar $grammar, string $column): self
+    public static function for(Grammar $grammar, string $column, bool $lowered = false): self
     {
         if (str_contains($column, '?')) {
             throw new InvalidArgumentException('A LIKE column may not contain "?": it would add a placeholder with no binding behind it and shift every later binding in the query.');
@@ -39,6 +41,10 @@ final readonly class LikeExpression implements Expression
         // this carries the cast rather than silently dropping what the fluent form applies. It is
         // the only per-driver difference in the template.
         $operand = $grammar->wrap($column).($grammar instanceof PostgresGrammar ? '::text' : '');
+
+        if ($lowered) {
+            $operand = "lower({$operand})";
+        }
 
         return new self($operand.' like ? escape '.$grammar->quoteString(LikeTerm::ESCAPE));
     }
