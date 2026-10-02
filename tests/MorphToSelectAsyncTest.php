@@ -663,3 +663,46 @@ it('keeps a picker wide hidden() excluding the key from the save', function () {
 
     expect($rules['subject_id'])->toBe(['exclude']);
 });
+
+// ---- a type selector the page disables is read from the record, not from posted state ----
+
+/** @return array<string, mixed> */
+function mtsFieldKey(string $field, array $state, ?MtsTask $record): array
+{
+    $form = MtsTaskResource::form(Form::make('/mts-tasks'))->reactive('/mts-tasks/_oriel/reactive');
+    $form->record($record)->operation($record === null ? Operation::Create : Operation::Edit);
+    MtsTaskResource::prepareForm($form);
+    $form->state(FormState::make($state));
+
+    foreach ($form->toNode()['children'] as $node) {
+        if (($node['children'][1]['props']['name'] ?? null) === "{$field}_id") {
+            return $node['children'][1]['props'];
+        }
+    }
+
+    throw new LogicException("No {$field} picker in the form.");
+}
+
+it('ignores a forged posted type on a disabled type selector and keeps the stored one', function () {
+    $key = mtsFieldKey('pin', ['pin_type' => 'team', 'pin_id' => 1], MtsTask::query()->find(1));
+
+    expect($key['optionsUrl'])->toBe('/mts-tasks/options/pin_id/1?type=person')
+        ->and($key['selectedOptions'])->toBe([['value' => 1, 'label' => 'Ada Lovelace']]);
+});
+
+it('follows posted state on an enabled type selector, and on a disabled one with no record', function () {
+    $enabled = mtsFieldKey('open_pin', ['open_pin_type' => 'team'], MtsTask::query()->find(1));
+    $create = mtsFieldKey('pin', ['pin_type' => 'team'], null);
+
+    expect($enabled['optionsUrl'])->toBe('/mts-tasks/options/open_pin_id/1?type=team')
+        ->and($create['optionsUrl'])->toBe('/mts-tasks/options/pin_id?type=team');
+});
+
+it('judges a disabled type selector key against the stored type in the picker rules too', function () {
+    $form = Form::make('/mts-tasks')
+        ->schema([mtsDbPicker('pin')->modifyTypeSelectUsing(fn (Select $select): Select => $select->disabled())])
+        ->record(MtsTask::query()->find(1))->operation(Operation::Edit);
+    $body = ['pin_type' => 'team', 'pin_id' => 4];
+
+    expect(Validator::make($body, array_intersect_key($form->getValidationRules(Request::create('/mts-tasks/1', 'PUT', $body)), ['pin_id' => 1]))->passes())->toBeTrue();
+});
