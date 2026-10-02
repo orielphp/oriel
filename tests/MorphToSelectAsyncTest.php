@@ -22,6 +22,7 @@ use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Utilities\Get;
+use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\FormState;
 
 /*
@@ -73,6 +74,11 @@ function mtsTeam(): Type
     return Type::make(MtsTeam::class)->alias('team')->label('Team')->options([1 => 'Embedded Platform']);
 }
 
+function mtsDbPicker(string $name): MorphToSelect
+{
+    return MorphToSelect::make($name)->searchable()->types([mtsPerson(), Type::make(MtsTeam::class)->alias('team')->titleAttribute('name')]);
+}
+
 function mtsPicker(string $name): MorphToSelect
 {
     return MorphToSelect::make($name)->searchable()->types([mtsPerson(), mtsTeam()]);
@@ -113,6 +119,10 @@ class MtsTaskResource extends Resource
             mtsPicker('hidden_pick')->hidden(),
             mtsPicker('typeless')->modifyTypeSelectUsing(fn (Select $select): Select => $select->hidden()),
             mtsPicker('locked')->modifyTypeSelectUsing(fn (Select $select): Select => $select->disabled()),
+            mtsDbPicker('pin')->modifyTypeSelectUsing(fn (Select $select): Select => $select->disabled()),
+            mtsDbPicker('edit_pin')->modifyTypeSelectUsing(fn (Select $select): Select => $select->disabledOn('edit')),
+            mtsDbPicker('open_pin'),
+            mtsDbPicker('veiled')->modifyTypeSelectUsing(fn (Select $select): Select => $select->hidden()),
             mtsPicker('state_locked')->modifyTypeSelectUsing(fn (Select $select): Select => $select->disabled(fn (Get $get): bool => true)),
             mtsPicker('key_locked')->modifyKeySelectUsing(fn (Select $select): Select => $select->disabled()),
             MorphToSelect::make('custom')->searchable()->types([
@@ -167,6 +177,10 @@ beforeEach(function (): void {
         $table->id();
         $table->nullableMorphs('assignable');
         $table->nullableMorphs('owner');
+        $table->nullableMorphs('pin');
+        $table->nullableMorphs('edit_pin');
+        $table->nullableMorphs('open_pin');
+        $table->nullableMorphs('veiled');
     });
 
     MtsPerson::insert([
@@ -176,7 +190,10 @@ beforeEach(function (): void {
         ['id' => 4, 'name' => '100% Ada', 'email' => null, 'note' => null, 'archived' => false],
     ]);
     MtsTeam::insert([['id' => 1, 'name' => 'Platform'], ['id' => 2, 'name' => 'Design']]);
-    MtsTask::insert([['id' => 1, 'assignable_type' => 'person', 'assignable_id' => 2, 'owner_type' => 'person', 'owner_id' => 1]]);
+    MtsTask::insert([
+        ['id' => 1, 'assignable_type' => 'person', 'assignable_id' => 2, 'owner_type' => 'person', 'owner_id' => 1, 'pin_type' => 'person', 'pin_id' => 1, 'edit_pin_type' => 'person', 'edit_pin_id' => 1, 'open_pin_type' => 'person', 'open_pin_id' => 1, 'veiled_type' => 'person', 'veiled_id' => 1],
+    ]);
+    MtsTask::insert([['id' => 2]]);
 
     MtsTaskResource::$limit = 50;
     MtsTaskResource::routes();
@@ -304,9 +321,58 @@ it('answers 404 for a hidden picker, and 200 for the visible control beside it',
     $this->get('/mts-tasks/options/assignable_id?type=person&search=ada')->assertOk();
 });
 
-it('answers 404 when the type selector is hidden or disabled without state', function (string $field) {
+it('answers 404 when the type selector is hidden, or disabled with no record to read the type from', function (string $field) {
     $this->get("/mts-tasks/options/{$field}?type=person&search=ada")->assertNotFound();
-})->with(['typeless_id', 'locked_id', 'key_locked_id']);
+})->with(['typeless_id', 'locked_id', 'key_locked_id', 'pin_id', 'veiled_id']);
+
+// A type selector disabled on the page cannot name its type, so the stored type of the record the
+// route carries is the discriminator and the request may only repeat it.
+it('answers a disabled type selector from the stored type of the record, when the request repeats it', function (string $field) {
+    $this->get("/mts-tasks/options/{$field}/1?type=person&search=ada")
+        ->assertOk()
+        ->assertExactJson([['value' => 4, 'label' => '100% Ada'], ['value' => 1, 'label' => 'Ada Lovelace']]);
+})->with(['pin_id', 'edit_pin_id']);
+
+it('refuses a type the record does not hold, whatever else the request names', function (string $query) {
+    $this->get("/mts-tasks/options/pin_id/1?search=pl{$query}")->assertNotFound();
+    $this->get("/mts-tasks/options/edit_pin_id/1?search=pl{$query}")->assertNotFound();
+})->with([
+    'another declared type that reads its model' => ['&type=team'],
+    'an undeclared type' => ['&type=robot'],
+    'an empty type' => ['&type='],
+    'no type' => [''],
+    'an array' => ['&type[]=person'],
+    'a case variant' => ['&type=Person'],
+    'a class name' => ['&type='.MtsPerson::class],
+]);
+
+it('never widens what the record says, nor invents a type for a record that holds none', function () {
+    // Record 2 stores no type at all.
+    $this->get('/mts-tasks/options/pin_id/2?type=person&search=ada')->assertNotFound();
+    $this->get('/mts-tasks/options/pin_id/2?type=team&search=pl')->assertNotFound();
+    // A record that does not exist.
+    $this->get('/mts-tasks/options/pin_id/99?type=person&search=ada')->assertNotFound();
+    // Positive control: the record that holds the type answers.
+    $this->get('/mts-tasks/options/pin_id/1?type=person&search=ada')->assertOk();
+});
+
+it('answers 404 for a hidden type selector even when the request matches the record', function () {
+    $this->get('/mts-tasks/options/veiled_id/1?type=person&search=ada')->assertNotFound();
+});
+
+// The previous behaviour, kept: an enabled type selector takes its discriminator from the request,
+// with or without a record, and the record's own stored type does not bind it.
+it('keeps an enabled type selector answering from the request alone', function () {
+    $this->get('/mts-tasks/options/open_pin_id?type=team&search=plat')->assertOk()->assertExactJson([['value' => 1, 'label' => 'Platform']]);
+    $this->get('/mts-tasks/options/open_pin_id/1?type=team&search=plat')->assertOk()->assertExactJson([['value' => 1, 'label' => 'Platform']]);
+    $this->get('/mts-tasks/options/open_pin_id/2?type=person&search=ada')->assertOk()->assertJsonCount(2);
+});
+
+// A type selector disabled only by disabledOn('edit') is enabled on the create page, where the
+// record is absent and the request names the type.
+it('answers a type selector disabled on edit by the request on the create page', function () {
+    $this->get('/mts-tasks/options/edit_pin_id?type=person&search=ada')->assertOk()->assertJsonCount(2);
+});
 
 // A type selector disabled by a closure over $get is the reader's own interface logic, which the
 // route has no state to ask (ADR-0121 D1), so it answers like an enabled one.
@@ -353,6 +419,23 @@ it('validates an async key against the chosen type query, and an embedded one ag
         ->and(fn () => $validate(['assignable_type' => 'person', 'assignable_id' => 99]))->toThrow(ValidationException::class)
         ->and(fn () => $validate(['assignable_type' => 'team', 'assignable_id' => 2]))->toThrow(ValidationException::class)
         ->and(fn () => $validate(['assignable_type' => null, 'assignable_id' => 2]))->toThrow(ValidationException::class);
+});
+
+it('judges the key of a locked type selector against the stored type, not the posted one', function () {
+    $validate = function (array $body): array {
+        $form = Form::make('/mts-tasks')
+            ->schema([mtsDbPicker('pin')->modifyTypeSelectUsing(fn (Select $select): Select => $select->disabled())])
+            ->record(MtsTask::query()->find(1))
+            ->operation(Operation::Edit);
+        $rules = array_intersect_key($form->getValidationRules(Request::create('/mts-tasks/1', 'PUT', $body)), array_flip(['pin_id']));
+
+        return Validator::make($body, $rules)->validate();
+    };
+
+    // 4 is a person only (the team table ends at 2), so it passes only against the stored type.
+    expect($validate(['pin_type' => 'team', 'pin_id' => 4]))->toBe(['pin_id' => 4])
+        ->and(fn () => $validate(['pin_type' => 'person', 'pin_id' => 99]))->toThrow(ValidationException::class)
+        ->and(fn () => $validate(['pin_type' => 'team', 'pin_id' => 3]))->toThrow(ValidationException::class);
 });
 
 // ---- the builder ----
