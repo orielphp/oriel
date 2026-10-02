@@ -118,10 +118,9 @@ trait HasColumns
     }
 
     /**
-     * A group heads a contiguous run of columns, so nothing may split the run: not an empty
-     * declaration, which heads nothing, and not a fixed() block that would pull some members to
-     * the start edge and leave the rest behind. Beside layout columns it is refused outright, as a
-     * layout table draws no header row for it to sit in.
+     * A group heads a contiguous run of columns, so an empty declaration, which heads nothing, is
+     * refused. Beside layout columns it is refused outright, as a layout table draws no header row
+     * for it to sit in.
      */
     private function guardColumnGroups(): void
     {
@@ -135,7 +134,21 @@ trait HasColumns
             if ($this->hasColumnsLayout) {
                 throw new InvalidArgumentException(sprintf('The column group "%s" sits beside layout columns, but a group heads columns in a header row and a layout table has no header row. Use one or the other.', $group->getLabel()));
             }
+        }
+    }
 
+    /**
+     * Only where fixed() takes effect: on a reorderable table, over the members this request
+     * serializes. So it runs at serialization, when both are known.
+     */
+    private function guardColumnGroupFixedBlocks(): void
+    {
+        if (! $this->hasReorderableColumns()) {
+            return;
+        }
+
+        foreach ($this->columnGroups as $group) {
+            $members = array_filter($group->getColumns(), static fn (Column $column): bool => ! $column->isHidden());
             $fixed = array_filter($members, static fn (Column $column): bool => $column->isFixed);
 
             if ($fixed !== [] && count($fixed) !== count($members)) {

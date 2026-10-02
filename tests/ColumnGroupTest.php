@@ -177,3 +177,21 @@ it('refuses a column handed a group it was not declared inside', function (): vo
     expect(fn () => columnGroupTable([TextColumn::make('net')->group(ColumnGroup::make('Amounts'))]))
         ->toThrow(InvalidArgumentException::class, 'is not declared inside it');
 });
+
+it('lets a group be partly fixed where fixed() is inert: a table that does not reorder, or a member the author hid', function (): void {
+    $plain = columnGroupProps(columnGroupTable([
+        ColumnGroup::make('Amounts', [TextColumn::make('net')->fixed(), TextColumn::make('tax')]),
+    ]));
+
+    $hidden = columnGroupProps(columnGroupTable([
+        ColumnGroup::make('Amounts', [TextColumn::make('net')->fixed(), TextColumn::make('tax')->hidden()]),
+    ])->reorderableColumns());
+
+    expect($plain['columnGroups'][0]['columns'])->toBe(['net', 'tax'])
+        ->and($hidden['columnGroups'][0]['columns'])->toBe(['net']);
+});
+
+it('refuses a member already headed by another group', function (): void {
+    expect(fn () => columnGroupTable([ColumnGroup::make('Amounts', [TextColumn::make('net')->group(ColumnGroup::make('Other'))])]))
+        ->toThrow(InvalidArgumentException::class, 'already belongs to the group "Other"');
+});
