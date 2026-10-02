@@ -235,6 +235,15 @@ it('refuses a column name the table never declared', function (): void {
         ->toThrow(ValidationException::class);
 });
 
+it('refuses a write to a column the author disabled, and still takes one to its enabled twin', function (): void {
+    $table = fn (bool $disabled): Table => Table::make('tasks')
+        ->columns([TextInputColumn::make('estimate')->updateStateUsing('/cell')->disabled($disabled)])
+        ->records([editableTasksRow()]);
+
+    expect(fn () => $table(true)->validateEdit('estimate', '5', editableTasksRow()))->toThrow(ValidationException::class)
+        ->and($table(false)->validateEdit('estimate', '5', editableTasksRow()))->toBe('5');
+});
+
 it('refuses a declared column the author never made editable', function (): void {
     // title is a plain TextColumn and archived is a ToggleColumn with no
     // endpoint. Neither is writable, and both refuse identically: an editable

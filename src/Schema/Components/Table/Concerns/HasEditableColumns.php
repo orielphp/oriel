@@ -87,7 +87,7 @@ trait HasEditableColumns
 
         $column = $this->findColumn($name);
 
-        if (! $column instanceof Editable || ! $column->isEditable()) {
+        if (! $column instanceof Editable || ! $column->isEditable() || $column->isDisabled()) {
             return null;
         }
 
