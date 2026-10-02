@@ -45,7 +45,7 @@ trait HasEditableColumns
     private function hasPerRecordOptionsColumn(): bool
     {
         foreach ($this->flatColumns as $column) {
-            if ($column instanceof SelectColumn && $column->isEditable() && $column->hasOptionsPerRecord()) {
+            if ($column instanceof SelectColumn && $column->isEditable() && ($column->hasOptionsPerRecord() || $column->hasOptionsRelationship())) {
                 return true;
             }
         }
@@ -83,6 +83,8 @@ trait HasEditableColumns
      */
     public function findEditableColumn(string $name): ?Editable
     {
+        $this->bindRelationshipColumns();
+
         $column = $this->findColumn($name);
 
         if (! $column instanceof Editable || ! $column->isEditable()) {
@@ -113,7 +115,7 @@ trait HasEditableColumns
 
         // Only a value offered to this row, checked against the declaration re-run with this
         // record, before the rules.
-        if ($column instanceof SelectColumn && ! self::isDeclaredOption($column, $value, $record)) {
+        if ($column instanceof SelectColumn && ! $column->isAcceptedValue($value, $record)) {
             throw ValidationException::withMessages([
                 $columnName => [__('oriel::tables.edit_value_not_allowed')],
             ]);
@@ -168,11 +170,14 @@ trait HasEditableColumns
      * One row's options, optionally narrowed by a search term: the whole server side of the lazy
      * mode (the route resolves its record, calls this, returns the result), so offered and
      * accepted sets are one declaration. Filters on the label, case-insensitively, as the renderer
-     * and v5 do. A bad column name throws rather than returning an empty list: it is authored into
-     * a route, so a mismatch is a wiring bug; whitelist a request-supplied name with
-     * findEditableColumn() first.
+     * and v5 do; a relationship column searches its title attribute in SQL instead. Capped at the
+     * column's optionsLimit() (a relationship always, at v5's 50 when undeclared). A disabled
+     * option rides its pair with `disabled: true`. A bad column name throws rather than returning
+     * an empty list: it is authored into a route, so a mismatch is a wiring bug; whitelist a
+     * request-supplied name with findEditableColumn() first. `$record` may be null for a
+     * relationship column whose url carries no `{key}`.
      *
-     * @return list<array{value: mixed, label: mixed}>
+     * @return list<array{value: mixed, label: mixed, disabled?: true}>
      */
     public function editOptions(string $columnName, mixed $record, string $search = ''): array
     {
@@ -185,33 +190,20 @@ trait HasEditableColumns
             ));
         }
 
-        $pairs = $column->optionPairs($record);
-
-        if ($search === '') {
-            return $pairs;
-        }
-
-        return array_values(array_filter(
-            $pairs,
-            static fn (array $pair): bool => is_scalar($pair['label'])
-                && str_contains(mb_strtolower((string) $pair['label']), mb_strtolower($search)),
-        ));
+        return $column->searchOptionPairs($record, $search);
     }
 
-    /** A null clears the value, allowed only when the placeholder is selectable. */
-    private static function isDeclaredOption(SelectColumn $column, mixed $value, mixed $record): bool
+    /** A relationship select column resolves against the table's query model. */
+    private function bindRelationshipColumns(): void
     {
-        if ($value === null || $value === '') {
-            return $column->allowsEmptySelection();
+        if ($this->query === null) {
+            return;
         }
 
-        foreach ($column->optionValues($record) as $declared) {
-            // Loose on scalars only: a JSON string "3" must match an int key 3.
-            if (is_scalar($declared) && is_scalar($value) && (string) $declared === (string) $value) {
-                return true;
+        foreach ($this->flatColumns as $column) {
+            if ($column instanceof SelectColumn && $column->hasOptionsRelationship()) {
+                $column->resolveUsingModel($this->query->getModel()::class);
             }
         }
-
-        return false;
     }
 }

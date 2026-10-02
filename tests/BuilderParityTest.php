@@ -1643,6 +1643,10 @@ function fixtureBuilders(): array
         // array.
         'nodes/table-editable-async.json' => fn (): Component => perRecordOptionsTasksTable(),
         'nodes/table-editable-searchable.json' => fn (): Component => searchableOptionsTasksTable(),
+        // The SelectColumn tail's wire, kept apart from the searchable fixture: a disabled option
+        // flagged on its pair (per row, since the condition is a Closure), the native control,
+        // the dropdown side, an opted-out wrap, a declared cap and the four message strings.
+        'nodes/table-editable-select-tail.json' => fn (): Component => selectTailTasksTable(),
         'nodes/table-reorder.json' => fn (): Component => reorderableChaptersTable(),
         'nodes/table-reorder-trigger.json' => fn (): Component => reorderTriggerChaptersTable(),
         'nodes/table-record-actions-position.json' => fn (): Component => actionsPositionMembersTable(),
@@ -3047,6 +3051,44 @@ function searchableOptionsTasksTable(): Table
         ->records([
             ['_key' => '1', 'title' => 'Ship the wire', 'status' => 'todo', 'owner_id' => 1],
             ['_key' => '2', 'title' => 'Write the guide', 'status' => 'doing', 'owner_id' => null],
+        ]);
+}
+
+function selectTailTasksTable(): Table
+{
+    $owners = [1 => 'Ada Lovelace', 2 => 'Grace Hopper'];
+
+    return Table::make('tasks')
+        ->columns([
+            TextColumn::make('title')->label('Title'),
+            SelectColumn::make('status')
+                ->label('Status')
+                ->updateStateUsing('/tasks/{key}/cell', 'patch')
+                ->options(['todo' => 'To do', 'doing' => 'Doing', 'done' => 'Done'])
+                ->disableOptionWhen(fn (string $value, mixed $record): bool => $value === 'done' && $record['blocked']),
+            SelectColumn::make('priority')
+                ->label('Priority')
+                ->updateStateUsing('/tasks/{key}/cell', 'patch')
+                ->options(['low' => 'Low', 'high' => 'High'])
+                ->native(),
+            SelectColumn::make('owner_id')
+                ->label('Owner')
+                ->updateStateUsing('/tasks/{key}/cell', 'patch')
+                ->options(fn (mixed $record): array => $owners)
+                ->optionsUrl('/tasks/{key}/owner-options')
+                ->getOptionLabelUsing(fn (mixed $state): ?string => $owners[$state] ?? null)
+                ->searchableOptions()
+                ->position('top')
+                ->wrapOptionLabels(false)
+                ->optionsLimit(20)
+                ->optionsLoadingMessage('Fetching people…')
+                ->noOptionsMessage('Nobody to pick')
+                ->noOptionsSearchResultsMessage('Nobody matches')
+                ->optionsSearchingMessage('Looking…'),
+        ])
+        ->records([
+            ['_key' => '1', 'title' => 'Ship the wire', 'status' => 'todo', 'blocked' => true, 'priority' => 'high', 'owner_id' => 1],
+            ['_key' => '2', 'title' => 'Write the guide', 'status' => 'done', 'blocked' => false, 'priority' => 'low', 'owner_id' => null],
         ]);
 }
 
