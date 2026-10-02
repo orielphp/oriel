@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
@@ -42,6 +43,12 @@ class MtsPerson extends Model
     protected $guarded = [];
 
     public $timestamps = false;
+
+    /** @return BelongsTo<MtsTeam, $this> */
+    public function employer(): BelongsTo
+    {
+        return $this->belongsTo(MtsTeam::class, 'team_id');
+    }
 }
 
 class MtsTeam extends Model
@@ -124,6 +131,7 @@ class MtsTaskResource extends Resource
             mtsDbPicker('pin')->modifyTypeSelectUsing(fn (Select $select): Select => $select->disabled()),
             mtsDbPicker('edit_pin')->modifyTypeSelectUsing(fn (Select $select): Select => $select->disabledOn('edit')),
             mtsDbPicker('open_pin'),
+            MorphToSelect::make('related')->searchable()->types([mtsPerson()->searchColumns(['employer.name'])->forceSearchCaseInsensitive()]),
             MorphToSelect::make('forced')->searchable()->types([mtsPerson()->forceSearchCaseInsensitive()]),
             mtsDbPicker('veiled')->modifyTypeSelectUsing(fn (Select $select): Select => $select->hidden()),
             mtsPicker('state_locked')->modifyTypeSelectUsing(fn (Select $select): Select => $select->disabled(fn (Get $get): bool => true)),
@@ -171,6 +179,7 @@ beforeEach(function (): void {
         $table->string('email')->nullable();
         $table->string('note')->nullable();
         $table->boolean('archived')->default(false);
+        $table->unsignedBigInteger('team_id')->nullable();
     });
     Schema::create('mts_teams', function (Blueprint $table): void {
         $table->id();
@@ -730,3 +739,35 @@ it('binds the term folded the way each driver lowers the column', function (stri
     'mariadb folds Unicode' => ['mariadb', '%éab%'],
     'pgsql folds Unicode' => ['pgsql', '%éab%'],
 ]);
+
+// ---- a forced fold reaches a column that traverses a relation ----
+
+it('folds a forced search through a relation column, compiled per driver', function (string $driver, string $operand, string $binding) {
+    config()->set("database.connections.mts_{$driver}", ['driver' => $driver, 'database' => 'compilation', 'prefix' => '']);
+
+    $forced = OptionSearch::apply(MtsPerson::on("mts_{$driver}"), ['employer.name'], 'PLÉ', 'test column', true);
+    $plain = OptionSearch::apply(MtsPerson::on("mts_{$driver}"), ['employer.name'], 'PLÉ', 'test column', false);
+
+    expect($forced->toSql())->toContain($operand)
+        ->and($forced->getBindings())->toBe([$binding])
+        ->and($plain->toSql())->not->toContain('lower(')
+        ->and($plain->getBindings())->toBe(['%PLÉ%']);
+})->with([
+    'sqlite' => ['sqlite', 'lower("name") like ?', '%plÉ%'],
+    'mysql' => ['mysql', 'lower(`name`) like ?', '%plé%'],
+    'pgsql' => ['pgsql', 'lower("name"::text) like ?', '%plé%'],
+]);
+
+it('finds a differently cased term through a relation column under a case sensitive LIKE only when forced', function () {
+    MtsPerson::query()->whereKey(1)->update(['team_id' => 1]);
+    DB::statement('PRAGMA case_sensitive_like = ON');
+
+    try {
+        $this->get('/mts-tasks/options/related_id?type=person&search=PLATFORM')->assertOk()->assertExactJson([['value' => 1, 'label' => 'Ada Lovelace']]);
+        // Controls: a flat column misses it, and the exact case still finds it.
+        $this->get('/mts-tasks/options/open_pin_id?type=person&search=PLATFORM')->assertOk()->assertExactJson([]);
+        $this->get('/mts-tasks/options/related_id?type=person&search=Platform')->assertOk()->assertJsonCount(1);
+    } finally {
+        DB::statement('PRAGMA case_sensitive_like = OFF');
+    }
+});
