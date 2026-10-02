@@ -232,6 +232,16 @@ abstract class Component
      * are public for the same callers.
      */
     /**
+     * The two visibility conditions as declared, for a comparison before and after a callback.
+     *
+     * @return array{0: bool|Closure, 1: bool|Closure}
+     */
+    protected function visibilityDeclaration(): array
+    {
+        return [$this->visibleCondition, $this->hiddenCondition];
+    }
+
+    /**
      * Hidden on this operation, for the save boundary, which has no row to evaluate a condition
      * against: decided by a literal or an operation-only closure (hiddenOn(), visibleOn()), and
      * otherwise not hidden.

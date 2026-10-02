@@ -933,8 +933,9 @@ final class Select extends Field implements CanSaveThroughRelationship
 
     /**
      * For a composite that owns the select (MorphToSelect): the closure, read against the form
-     * state each time the select is resolved, returns the callback to apply to a copy of the
-     * select, or null for none. The declared select is never touched, so a callback for one state
+     * state each time the select is resolved, returns `[callback, owner description]` to apply to
+     * a copy of the select, or null for none. The callback may not change visibility, the disabled
+     * state or dehydration, which the route and the save read from the declared select. The declared select is never touched, so a callback for one state
      * leaves nothing behind for the next.
      *
      * @internal
@@ -946,24 +947,38 @@ final class Select extends Field implements CanSaveThroughRelationship
         return $this;
     }
 
+    /** @return array<array-key, mixed> */
+    private function gateDeclaration(): array
+    {
+        return [$this->visibilityDeclaration(), $this->dehydrationDeclaration(), $this->propValue('disabled')];
+    }
+
     private function modifiedForState(): ?self
     {
         if ($this->modifiedWhenResolvedUsing === null) {
             return null;
         }
 
-        $callback = $this->evaluate($this->modifiedWhenResolvedUsing);
+        $resolved = $this->evaluate($this->modifiedWhenResolvedUsing);
 
-        if (! $callback instanceof Closure) {
+        if (! is_array($resolved)) {
             return null;
         }
+
+        [$callback, $owner] = $resolved;
+        $owner = is_string($owner) ? $owner : 'A per-state callback';
 
         $copy = clone $this;
         $copy->modifiedWhenResolvedUsing = null;
 
         $result = $copy->evaluate($callback, ['select' => $copy]);
+        $modified = $result instanceof self ? $result : $copy;
 
-        return $result instanceof self ? $result : $copy;
+        if ($modified->gateDeclaration() !== $this->gateDeclaration()) {
+            throw new InvalidArgumentException(sprintf('%s changes the key select\'s visibility, disabled state or dehydration. Those belong to the picker\'s own modifyKeySelectUsing(), because the options route and the save judge the declared select, not the copy a type callback shapes.', $owner));
+        }
+
+        return $modified;
     }
 
     protected function holdsManyRecords(): bool
