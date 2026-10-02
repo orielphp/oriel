@@ -237,7 +237,6 @@ final class MorphToSelect extends Component
             $byAlias[$type->resolvedAlias()] = $type;
         }
 
-        $chosen = static fn (Get $get): ?Type => $byAlias[self::alias($get($typeColumn))] ?? null;
         $searchesServer = $this->evaluate($this->searchable) === true
             && array_filter($byAlias, static fn (Type $type): bool => $type->readsModel()) !== [];
 
@@ -271,6 +270,15 @@ final class MorphToSelect extends Component
 
         $typeSelect = $this->modified($this->modifyTypeSelectUsing, $typeSelect, ['select' => $typeSelect, 'toggleButtons' => $typeSelect]);
 
+        // A type selector the page disables cannot be written by the reader, so its posted value is
+        // not the reader's: with a record, the stored type stands in for it.
+        $chosen = function (Get $get) use ($byAlias, $typeColumn, $typeSelect): ?Type {
+            $record = $this->reactiveContext()?->record;
+            $alias = $record !== null && $typeSelect->isDisabledWithoutState() ? $record->getAttribute($typeColumn) : $get($typeColumn);
+
+            return $byAlias[self::alias($alias)] ?? null;
+        };
+
         $keySelect = Select::make($keyColumn)
             ->label(fn (Get $get): string => $chosen($get)?->resolvedLabel() ?? $this->chrome('forms.morph_to_select_key'))
             ->hiddenLabel()
@@ -286,7 +294,11 @@ final class MorphToSelect extends Component
         if ($searchesServer) {
             $keySelect
                 ->getSearchResultsUsing(fn (string $search, Request $request): array => $this->search($typeSelect, $byAlias, $request->query('type'), $search, $typeColumn))
-                ->optionsUrlQueryUsing(fn (Get $get): ?array => $chosen($get)?->readsModel() === true ? ['type' => self::alias($get($typeColumn))] : null);
+                ->optionsUrlQueryUsing(function (Get $get) use ($chosen): ?array {
+                    $type = $chosen($get);
+
+                    return $type?->readsModel() === true ? ['type' => $type->resolvedAlias()] : null;
+                });
         }
 
         // The options are one type's and, for a model type, one capped page of it, so no `in` is
