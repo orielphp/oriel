@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasPivotData;
@@ -56,6 +57,8 @@ final class Select extends Field implements CanSaveThroughRelationship
     private ?Closure $optionsUrlQueryUsing = null;
 
     private bool $validatesOptionsElsewhere = false;
+
+    private bool $defaultFilled = false;
 
     private int|Closure $optionsLimit = 50;
 
@@ -127,6 +130,8 @@ final class Select extends Field implements CanSaveThroughRelationship
      */
     protected function fillDefault(mixed $value): void
     {
+        $this->defaultFilled = true;
+
         if (is_array($value) && array_is_list($value)) {
             $this->default($value);
 
@@ -597,6 +602,13 @@ final class Select extends Field implements CanSaveThroughRelationship
     {
         if (! array_key_exists('default', $props)) {
             return;
+        }
+
+        $misshapen = is_array($props['default']) !== $multiple;
+
+        // A filled value is the client's (or a record's), not the author's declaration: a 422, not a 500.
+        if ($misshapen && $this->defaultFilled) {
+            throw ValidationException::withMessages([$this->fieldName() => sprintf('The %s field takes %s.', $this->fieldName(), $multiple ? 'a list of values' : 'one value')]);
         }
 
         if (is_array($props['default']) && ! $multiple) {

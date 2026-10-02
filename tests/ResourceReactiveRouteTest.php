@@ -8,6 +8,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Testing\TestResponse;
 use Oriel\Oriel\Page;
 use Oriel\Oriel\Resources\Pages\CreateRecord;
 use Oriel\Oriel\Resources\Resource;
@@ -65,6 +66,7 @@ class ReactiveRouteResource extends Resource
             Select::make('kind')
                 ->options(['a' => 'A', 'b' => 'B'])
                 ->live(),
+            Select::make('tags')->options(['x' => 'X', 'y' => 'Y'])->multiple(),
             TextInput::make('detail')
                 ->visible(static fn ($get): bool => $get('kind') === 'a'),
         ]);
@@ -152,6 +154,24 @@ it('registers the re-evaluation endpoint beside a resource edit page', function 
     $this->post(parse_url($url, PHP_URL_PATH), [
         Page::REACTIVE_KEY => ['state' => ['kind' => 'a'], 'updated' => 'kind', Page::REACTIVE_FORM_KEY => $envelope['schema']['children'][1]['props']['action']],
     ], ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->assertOk();
+});
+
+function postReactiveState(object $test, array $state, string $updated, array $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => '1']): TestResponse
+{
+    ReactiveRouteResource::routes('reactive-projects');
+
+    $envelope = $test->get('/reactive-projects/create', ['X-Inertia' => 'true', 'X-Inertia-Version' => '1'])->json('props.envelope');
+    $form = $envelope['schema']['children'][1]['props'];
+
+    return $test->post(parse_url($form['reactive'], PHP_URL_PATH), [
+        Page::REACTIVE_KEY => ['state' => $state, 'updated' => $updated, Page::REACTIVE_FORM_KEY => $form['action']],
+    ], $headers);
+}
+
+it('answers 422 for a list posted to a single select, and still takes one for a multiple select', function (): void {
+    postReactiveState($this, ['kind' => ['a', 'b']], 'kind', ['Accept' => 'application/json'])->assertStatus(422)->assertJsonValidationErrors('kind');
+    postReactiveState($this, ['kind' => ['a', 'b']], 'kind')->assertRedirect()->assertSessionHasErrors('kind');
+    postReactiveState($this, ['tags' => ['x', 'y']], 'tags')->assertOk();
 });
 
 /**
