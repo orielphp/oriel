@@ -47,6 +47,8 @@ class ProjectResource extends Resource
 
 `$model` is required. The `form()` and `table()` methods receive a builder the page has already configured (the form arrives with its action, method, and submit label set; the table arrives as `Table::make()` with the resource slug as its id), and your job is only to declare fields, layout, and columns. The one authored `form()` serves both Create and Edit, which is the point: the Edit page fills it from the record afterwards, so there is no second form to keep in sync.
 
+There is no command that generates a resource. The class above is the whole starting point: `$model`, `form()` and `table()`, a dozen lines before you list your own fields and columns, and a generator would only write those same lines from the model's columns.
+
 ## Routes and URLs
 
 Register the routes from a routes file, inside whatever middleware group should own these screens. Middleware, authorization, and everything else route level stays plain Laravel on your side.
