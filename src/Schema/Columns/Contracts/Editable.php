@@ -18,6 +18,9 @@ interface Editable
      */
     public function isEditable(): bool;
 
+    /** Whether the author disabled writes to this column; the server refuses them as v5 does. */
+    public function isDisabled(): bool;
+
     /**
      * The validation rules for a committed edit, never serialized.
      *

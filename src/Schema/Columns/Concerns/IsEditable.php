@@ -102,6 +102,11 @@ trait IsEditable
         return $this;
     }
 
+    public function isDisabled(): bool
+    {
+        return (bool) $this->evaluate($this->disabled);
+    }
+
     /**
      * Runs server side after the edit is validated and before the application writes it, v5's
      * `beforeStateUpdated()`. `$state` is the value about to be written, `$record` the row as it
