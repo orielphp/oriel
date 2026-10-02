@@ -328,6 +328,11 @@ abstract class Field extends Component
      * Fill for the stored scalar defaults (Select, Radio): a boolean maps to 1/0 as
      * Radio::boolean() does, other scalars pass through, anything else is ignored.
      */
+    protected function forgetDefault(): void
+    {
+        $this->forgetProp('default');
+    }
+
     protected function fillDefault(mixed $value): void
     {
         if (is_bool($value)) {

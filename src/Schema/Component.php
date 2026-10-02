@@ -878,6 +878,13 @@ abstract class Component
      */
     abstract protected function type(): string;
 
+    protected function forgetProp(string $name): static
+    {
+        unset($this->props[$name]);
+
+        return $this;
+    }
+
     protected function prop(string $name, mixed $value): static
     {
         $this->props[$name] = $value;
@@ -963,6 +970,13 @@ abstract class Component
      * is Form.
      */
     protected function fillDefault(mixed $value): void {}
+
+    /**
+     * What a `$set` of null writes: the field holds nothing, so it serializes no default. A fill
+     * ignores a null, which is right for a record with no value and wrong here, where the form
+     * may already hold one. Declared here for the same reason as fillDefault().
+     */
+    protected function forgetDefault(): void {}
 
     /**
      * Sets a prop unless the value equals its wire default, in which case it is omitted. Shared by
