@@ -277,7 +277,9 @@ trait HasSavedViews
 
     /**
      * An unknown column key is dropped rather than refusing the save: a reader's stored column
-     * state may predate a rename, and the column manager drops such keys too.
+     * state may predate a rename, and the column manager drops such keys too. So is a hidden key
+     * the manager cannot toggle, since a view hiding a column the reader cannot bring back would
+     * strand it.
      *
      * @param  array<mixed>  $columns
      * @return array{order: list<string>, hidden: list<string>}
@@ -285,8 +287,12 @@ trait HasSavedViews
     private function boundColumnState(array $columns): array
     {
         $declared = array_map(static fn (object $column): string => $column->key, $this->flatColumns);
+        $toggleable = array_map(
+            static fn (object $column): string => $column->key,
+            array_filter($this->flatColumns, static fn (object $column): bool => $column->isToggleable),
+        );
 
-        $clean = static function (mixed $keys) use ($declared): array {
+        $clean = static function (mixed $keys, array $pool): array {
             if (! is_array($keys)) {
                 return [];
             }
@@ -294,7 +300,7 @@ trait HasSavedViews
             $kept = [];
 
             foreach ($keys as $key) {
-                if (is_string($key) && in_array($key, $declared, true) && ! in_array($key, $kept, true)) {
+                if (is_string($key) && in_array($key, $pool, true) && ! in_array($key, $kept, true)) {
                     $kept[] = $key;
                 }
             }
@@ -302,13 +308,13 @@ trait HasSavedViews
             return $kept;
         };
 
-        $order = $clean($columns['order'] ?? null);
+        $order = $clean($columns['order'] ?? null, $declared);
 
         $this->refuseOrderThatSplitsAGroup($order, $declared);
 
         return [
             'order' => $order,
-            'hidden' => $clean($columns['hidden'] ?? null),
+            'hidden' => $clean($columns['hidden'] ?? null, $toggleable),
         ];
     }
 
