@@ -1,18 +1,20 @@
 # The wire protocol
 
-The wire protocol is the contract between a server that builds a schema and a renderer that draws it. It is small on purpose: an envelope, a node shape, and a short list of names the framework keeps for itself. This page states what protocol version 1 promises, and it lists every reserved name so that an application, a renderer or a third party package can avoid them.
+The wire protocol is the contract between a server that builds a schema and a renderer that draws it. It is small on purpose: an envelope, a node shape, and a short list of names the framework keeps for itself. This page states how the protocol is versioned, keeps its changelog, and lists every reserved name so that an application, a renderer or a third party package can avoid them.
 
-## Version 1 is frozen at 1.0
+## The protocol is versioned and evolving
 
-Protocol version 1 is declared frozen as of the 1.0 tag. Everything before the tag was pre-release, and the integer did not bump while the shape settled. Four changes inside version 1 were breaking in that period and shipped without a bump: the unified modal chrome (ADR-0018 D8), Section replacing Card (ADR-0028 L4), the repeater reorder default (ADR-0112 D1), and filters applying deferred by default (ADR-0030). They are the reason this page exists, and they are not repeated from the tag onward.
+The protocol is a plain integer in every envelope, and it is versioned, not frozen. The maintainer's ground (2026-10-03): "I don't actually want anything to be frozen yet. If we discover better things or better way to do things, we should absolutely adapt at any stage." A breaking change is allowed at any stage on two conditions: the integer bumps, and the changelog below gains an entry with a migration note that says what an older server or an older renderer must do. A renderer rejects a version it does not support, so a bump is a deliberate event and never an accident of a release.
 
-From the tag, a change within version 1 is additive: a new component, a new optional prop, a new node type, a new request member, or a new reserved name. A change that removes or renames a key, changes what a prop means, or changes a default is breaking, and it bumps the integer to 2. A renderer rejects a version it does not support, so a bump is a deliberate event and never an accident of a release.
+An additive change does not bump the integer: a new component, a new optional prop, a new node type, a new request member, or a new reserved name. It still gets a changelog entry. A change that removes or renames a key, changes what a prop means, or changes a default is breaking.
+
+Before this page existed, four changes inside version 1 were breaking and shipped without a bump: the unified modal chrome (ADR-0018 D8), Section replacing Card (ADR-0028 L4), the repeater reorder default (ADR-0112 D1), and filters applying deferred by default (ADR-0030). The changelog starts after them.
 
 Additive does not mean invisible to an old renderer. A renderer ignores what it does not recognize, and for a few names the silence is a behavior: an old renderer that does not read `withheld` draws a deferred node as an empty one, and one that does not read `_hiddenActions` shows a row action the server meant to hide. The server and the renderer are therefore released in lockstep, and a server never needs to guess which renderer reads a name.
 
 ## Reserved names
 
-These are the names Oriel keeps. An application must not use one for something else in the place where it travels: a form field named `_key`, an extra page prop named `regions`, or a component package whose node carries a prop that means something else under one of the names below would collide with the framework. The list holds 40 names.
+This is the registry of the names Oriel keeps, not a freeze: a rename or a removal edits the registry and the changelog together. An application must not use one for something else in the place where it travels: a form field named `_key`, an extra page prop named `regions`, or a component package whose node carries a prop that means something else under one of the names below would collide with the framework. The list holds 40 names.
 
 | Name | Where it travels | Meaning |
 | --- | --- | --- |
@@ -65,4 +67,4 @@ Names that only look reserved are not on the list. The flash keys `oriel::notifi
 
 `protocol/oriel-protocol.schema.json` declares seven of these names: the two envelope keys and the five node keys. It does not declare the other thirty three, because they travel inside `props`, beside the envelope as page props, or in a request, none of which the schema describes. They are protocol all the same. This page is where they are listed, and `tests/ProtocolReservedNamesTest.php` fails when a reserved name is added in the source without a row appearing here.
 
-Design rationale: [ADR-0002 Wire protocol](adr/0002-wire-protocol-v1.md) and its 1.0 amendment, [ADR-0125 The 1.0 readiness read](adr/0125-the-1-0-readiness-read.md). Related pages: [Introduction](01-introduction.md), [Rendering schemas](03-rendering-schemas.md), [Extending Oriel](09-extending.md).
+Design rationale: [ADR-0002 Wire protocol](adr/0002-wire-protocol-v1.md) and its amendment, [ADR-0125 The 1.0 readiness read](adr/0125-the-1-0-readiness-read.md). Related pages: [Introduction](01-introduction.md), [Rendering schemas](03-rendering-schemas.md), [Extending Oriel](09-extending.md).

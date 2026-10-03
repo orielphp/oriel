@@ -221,3 +221,7 @@ Nothing. Every member is built or refused with a ground. Falsifier: a consumer a
 - `@tiptap/extension-highlight` and `@tiptap/extension-details` join the optional peers at the family range.
 - `RichContentRenderer` gains `textColors()` and `toText()`, `TextEntry` and `TextColumn` gain `textColors()` beside `html()`, and `TextColor` is the palette's value object.
 - The playground gains `/oriel-rich-tail`, a form with every tool and a section that reads the saved content back through the display door, kept in the session and never in a table.
+
+## Amendment (2026-10-03): D4's ground was fixture bytes, not a frozen wire
+
+D4's heading says alt editing is opt in "because the wire is frozen". The wire was never frozen, and the maintainer vetoed the declaration on 2026-10-03 (ADR-0002 amendment). The opt in stands on its real ground: a default would put the alt labels into the `translations` of every editor that can attach, which moves `nodes/rich-editor-attachments.json` and every fixture like it for a control most attaching editors do not want. That is a cost, and it is not a ban. It reopens on a better way finding: if v5's no switch default turns out to be what consumers expect, making it default is an additive wire change that needs a changelog entry and no version bump.

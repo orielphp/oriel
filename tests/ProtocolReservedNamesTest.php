@@ -148,9 +148,10 @@ it('keeps the scan honest with a positive control for each shape it reads', func
         ->and(protocolDocNames())->not->toContain('_newRowKey');
 });
 
-it('is linked from the introduction, which states the freeze', function (): void {
+it('is linked from the introduction, which states that the protocol is versioned and not frozen', function (): void {
     $introduction = (string) file_get_contents(docsPath('01-introduction.md'));
 
     expect($introduction)->toContain('(26-the-wire-protocol.md)')
-        ->and($introduction)->toContain('frozen');
+        ->and($introduction)->toContain('versioned')
+        ->and($introduction)->not->toContain('frozen');
 });
