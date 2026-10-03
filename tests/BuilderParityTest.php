@@ -1618,6 +1618,16 @@ function fixtureBuilders(): array
         'nodes/table-image-bags.json' => fn (): Component => imageBagsTable(),
         // An action group's trigger bag: the root group's button and a nested group's submenu trigger,
         // each its own, with the actions inside carrying none.
+        // The calendar trigger's bag, beside the wrapper bag it must not merge with.
+        'nodes/date-picker-trigger-bag.json' => fn (): Component => DatePicker::make('due')
+            ->label('Due')
+            ->native(false)
+            ->extraTriggerAttributes(['data-testid' => 'open-calendar'])
+            ->extraFieldWrapperAttributes(['data-testid' => 'due-wrapper']),
+        'nodes/date-time-picker-trigger-bag.json' => fn (): Component => DateTimePicker::make('start')
+            ->label('Start')
+            ->native(false)
+            ->extraTriggerAttributes(['data-testid' => 'open-calendar']),
         'nodes/action-group-bags.json' => fn (): Component => ActionGroup::make([
             ActionGroup::make([
                 Action::make('Archive')->action('/oriel-actions/archive'),
