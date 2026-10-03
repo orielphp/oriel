@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Schema;
+use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -30,6 +31,29 @@ class RbProject extends Model
     protected $guarded = [];
 
     public $timestamps = false;
+}
+
+class RbImposter extends Model
+{
+    protected $table = 'rb_projects';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    public static int $restored = 0;
+
+    public function restore(): bool
+    {
+        self::$restored++;
+
+        return true;
+    }
+
+    public function trashed(): bool
+    {
+        return true;
+    }
 }
 
 class RbRequest extends FormRequest
@@ -98,6 +122,16 @@ class RbTrashedResource extends RbQueryResource
     protected static function recordRouteBindingWithoutScopes(): array
     {
         return [SoftDeletingScope::class];
+    }
+}
+
+class RbImposterResource extends RbQueryResource
+{
+    protected static ?string $model = RbImposter::class;
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(RbImposter::query())->columns([TextColumn::make('name')]);
     }
 }
 
@@ -263,3 +297,51 @@ it('does not let a closure that widens the table for a lookup by key widen globa
         ->and(RbScopedSearchResource::getGlobalSearchResults('Theirs'))->toBe([])
         ->and(RbScopedSearchResource::getGlobalSearchResults('Mine'))->toHaveCount(1);
 });
+
+it('force deletes only a trashed record, and answers a live one exactly as it answers a missing key', function (): void {
+    RbTrashedResource::routes();
+    $this->theirs->delete();
+    $this->mine->update(['owner' => 'reader']);
+
+    $live = $this->delete("/rb-trasheds/{$this->mine->id}/force");
+    $missing = $this->delete('/rb-trasheds/9999/force');
+
+    expect($live->status())->toBe(404)
+        ->and($live->getContent())->toBe($missing->getContent())
+        ->and(RbProject::find($this->mine->id))->not->toBeNull()
+        ->and(Notification::flashed())->toBe([]);
+
+    $this->mine->delete();
+    $this->delete("/rb-trasheds/{$this->mine->id}/force")->assertRedirect();
+
+    expect(RbProject::withTrashed()->find($this->mine->id))->toBeNull();
+});
+
+it('does not restore a live record, flash success or fire a restore event', function (): void {
+    RbTrashedResource::routes();
+    $fired = 0;
+    RbProject::restored(function () use (&$fired): void {
+        $fired++;
+    });
+
+    $this->put("/rb-trasheds/{$this->mine->id}/restore")->assertNotFound();
+
+    expect($fired)->toBe(0)
+        ->and(Notification::flashed())->toBe([]);
+
+    $this->mine->delete();
+    $this->put("/rb-trasheds/{$this->mine->id}/restore")->assertRedirect();
+
+    expect($fired)->toBe(1)
+        ->and(Notification::flashed())->not->toBe([]);
+});
+
+it('refuses restore and force delete on a model that only borrows the method names, not the trait', function (string $verb, string $suffix): void {
+    RbImposterResource::routes();
+    $this->withoutExceptionHandling();
+    RbImposter::$restored = 0;
+
+    expect(fn () => $this->{$verb}("/rb-imposters/{$this->mine->id}/{$suffix}"))->toThrow(RuntimeException::class, 'does not use the SoftDeletes trait');
+    expect(RbImposter::$restored)->toBe(0)
+        ->and(RbProject::find($this->mine->id))->not->toBeNull();
+})->with([['put', 'restore'], ['delete', 'force']]);

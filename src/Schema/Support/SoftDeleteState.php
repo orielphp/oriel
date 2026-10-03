@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Support;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Whether one record is trashed, for both of a table's record shapes: a `query()` table hands its
@@ -22,6 +23,17 @@ use Illuminate\Database\Eloquent\Model;
 final class SoftDeleteState
 {
     public const string ARRAY_KEY = 'deleted_at';
+
+    public static function usesSoftDeletes(Model|string $model): bool
+    {
+        return in_array(SoftDeletes::class, class_uses_recursive($model), true);
+    }
+
+    /** Callers have already checked the trait; `method_exists` is what lets the analyser see `restore()`. */
+    public static function restore(Model $record): bool
+    {
+        return method_exists($record, 'restore') && $record->restore() === true;
+    }
 
     public static function isTrashed(mixed $record): bool
     {
