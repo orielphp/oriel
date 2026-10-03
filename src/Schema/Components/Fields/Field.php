@@ -82,7 +82,7 @@ abstract class Field extends Component
     /**
      * RAW attributes on the field's wrapper, v5's extraFieldWrapperAttributes(). The wrapper is
      * the one shared field frame, so this reaches every field type; v5's extraInputAttributes()
-     * targets each control's own markup and is not built.
+     * targets each control's own markup, and only the field types v5 gives it expose it.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */
@@ -283,6 +283,13 @@ abstract class Field extends Component
 
         if ($wrapper !== []) {
             $props['extraFieldWrapperAttributes'] = (object) $wrapper;
+        }
+
+        // Only a field type that exposes extraInputAttributes() can have filled the slot.
+        $input = $this->resolvedExtraAttributes('input');
+
+        if ($input !== []) {
+            $props['extraInputAttributes'] = (object) $input;
         }
 
         if (($props['live'] ?? false) !== true) {

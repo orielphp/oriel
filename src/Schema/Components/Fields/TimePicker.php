@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Components\Fields;
 use Closure;
 use DateTimeInterface;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeNative;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasStorageFormat;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasTimeTuners;
 use Oriel\Oriel\Schema\Concerns\HasAffixes;
@@ -22,6 +23,7 @@ final class TimePicker extends Field
 {
     use CanBeNative;
     use HasAffixes;
+    use HasExtraInputAttributes;
     use HasPlaceholder;
     use HasStorageFormat;
     use HasTimeTuners;
@@ -61,7 +63,11 @@ final class TimePicker extends Field
     {
         $this->guardStorageFormat();
 
-        return parent::resolveProps() + $this->affixProps() + $this->storageFormatProps();
+        $props = parent::resolveProps();
+
+        $this->refuseInputBagUnlessNative($props, 'extraInputAttributes() reaches the native input, and a non-native time picker draws separate unit fields with no single input to land on. Keep native(), or drop the attributes.');
+
+        return $props + $this->affixProps() + $this->storageFormatProps();
     }
 
     /**

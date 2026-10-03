@@ -8,6 +8,7 @@ use Closure;
 use DateTimeInterface;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeNative;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasDateTuners;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasStorageFormat;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasTimeTuners;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasTriggerAttributes;
@@ -24,6 +25,7 @@ final class DateTimePicker extends Field
     use CanBeNative;
     use HasAffixes;
     use HasDateTuners;
+    use HasExtraInputAttributes;
     use HasPlaceholder;
     use HasStorageFormat;
     use HasTimeTuners;
@@ -65,6 +67,8 @@ final class DateTimePicker extends Field
         $this->guardStorageFormat();
 
         $props = parent::resolveProps();
+
+        $this->refuseInputBagUnlessNative($props, 'extraInputAttributes() reaches the native input, and a calendar picker draws a trigger button instead. Use extraTriggerAttributes() for that button, or keep native().');
 
         return $props + $this->affixProps() + $this->storageFormatProps() + $this->triggerAttributeProps($props);
     }

@@ -25,6 +25,7 @@ const ORIEL_EXTRA_ATTRIBUTE_SURFACES = [
     'Oriel\Oriel\Schema\Concerns\CanOpenModal::extraModalOverlayAttributes',
     'Oriel\Oriel\Schema\Concerns\CanOpenModal::extraModalWindowAttributes',
     'Oriel\Oriel\Schema\Components\Fields\Field::extraFieldWrapperAttributes',
+    'Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes::extraInputAttributes',
     'Oriel\Oriel\Schema\Components\Table\Concerns\HasRecordUrl::extraRecordLinkAttributes',
     'Oriel\Oriel\Schema\Components\Fields\Concerns\HasTriggerAttributes::extraTriggerAttributes',
     'Oriel\Oriel\Schema\Entries\Entry::extraEntryWrapperAttributes',

@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Concerns\HasAffixes;
 
 /**
@@ -15,6 +16,7 @@ use Oriel\Oriel\Schema\Concerns\HasAffixes;
 final class ColorPicker extends Field
 {
     use HasAffixes;
+    use HasExtraInputAttributes;
 
     private const array FORMATS = ['hex', 'hsl', 'rgb', 'rgba'];
 
