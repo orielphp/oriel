@@ -117,7 +117,7 @@ public function store(Request $request): RedirectResponse
 }
 ```
 
-`validateSavedView()` captures the state through the table's own resolvers, so what you store is already whitelisted: a sort naming a column nobody marked `sortable()`, a filter nobody declared, or a page size you never offered cannot reach your database. It also bounds the column layout the client sent to columns this table actually declares.
+`validateSavedView()` captures the state through the table's own resolvers, so what you store is already whitelisted: a sort naming a column nobody marked `sortable()`, a filter nobody declared, or a page size you never offered cannot reach your database. It also bounds the column layout the client sent to columns this table actually declares. A column order that would split a [column group](02-columns.md#grouping-columns-under-a-heading) is refused with a validation error on `columns.order`, since a group is one unbroken run and the reader's own layout never splits one. The order is judged the way the renderer will read it, with a column it leaves out seated beside the last present member of its own group and any other added at the end, so a short order keeps its groups and an order that explicitly separates a group's members is the one refused. A key that names no column, a group's label, and a repeated key are dropped as before, and a column your own `hidden()` condition took away is neither stored nor named in the error.
 
 It captures the RESOLVED state rather than the reader's raw parameters, which is worth knowing: a view saved while a table's `defaultSort()` was one thing records that sort, so the view keeps showing what it showed even if you change the default later.
 
