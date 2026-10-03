@@ -478,6 +478,17 @@ it('bounds the column state a client sent against the declared columns', functio
     ]);
 });
 
+it('drops a hidden key the column manager cannot toggle, and keeps the toggleable one beside it', function (): void {
+    $table = viewTable()->saveViewUsing('/views')->savedViewsWithoutAuthorization();
+
+    $captured = $table->validateSavedView(Request::create('/members', 'POST', [
+        'columns' => ['order' => ['name', 'role'], 'hidden' => ['name', 'role']],
+    ]));
+
+    expect($captured['columns']['hidden'])->toBe(['role'])
+        ->and($captured['columns']['order'])->toBe(['name', 'role']);
+});
+
 it('refuses a save when the authorization closure does not answer a literal true', function (mixed $verdict): void {
     $table = viewTable()
         ->saveViewUsing('/views')
