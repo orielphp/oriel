@@ -44,6 +44,7 @@ return [
     'saved_view_save_not_allowed' => 'You may not save a view on this table.',
     'saved_view_delete_not_allowed' => 'You may not delete this view.',
     'saved_view_unknown_boundary' => 'That view does not belong to this table.',
+    'saved_view_columns_split_group' => 'A column group stays together, so that column order was not saved.',
     'column_manager' => 'Columns',
     'column_manager_reset' => 'Reset to default',
     'toggle_column' => 'Toggle :label',

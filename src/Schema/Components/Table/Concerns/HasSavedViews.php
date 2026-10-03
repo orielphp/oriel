@@ -7,7 +7,9 @@ namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Columns\Column;
 use Oriel\Oriel\Schema\Concerns\HasSavedConfigurations;
 use Oriel\Oriel\Schema\Configurations\SavedView;
 use Oriel\Oriel\Schema\QueryBuilder\InvalidRuleTree;
@@ -299,10 +301,56 @@ trait HasSavedViews
             return $kept;
         };
 
+        $order = $clean($columns['order'] ?? null);
+
+        $this->refuseOrderThatSplitsAGroup($order, $declared);
+
         return [
-            'order' => $clean($columns['order'] ?? null),
+            'order' => $order,
             'hidden' => $clean($columns['hidden'] ?? null),
         ];
+    }
+
+    /**
+     * A group's members are one run, so an order that would split one is refused, where an unknown
+     * or repeated key is dropped: the reader's own state never splits a group, so this is a forged
+     * or broken payload and not a stale one. It is judged as the renderer will read it, with the
+     * keys the order leaves out appended in declaration order and the fixed block at the start,
+     * since the client throws a split order away for the declared one. The members are the ones
+     * this request serializes, so a member the author hid is neither named nor counted, and the
+     * message names nothing.
+     *
+     * @param  list<string>  $order
+     * @param  list<string>  $declared
+     *
+     * @throws ValidationException
+     */
+    private function refuseOrderThatSplitsAGroup(array $order, array $declared): void
+    {
+        $reconciled = [...$order, ...array_values(array_diff($declared, $order))];
+
+        if ($this->hasReorderableColumns()) {
+            $fixed = array_map(
+                static fn (Column $column): string => $column->key,
+                array_values(array_filter($this->flatColumns, static fn (Column $column): bool => $column->isFixed)),
+            );
+
+            $reconciled = [...$fixed, ...array_values(array_diff($reconciled, $fixed))];
+        }
+
+        foreach ($this->columnGroups as $group) {
+            $positions = [];
+
+            foreach ($group->getColumns() as $member) {
+                if (! $member->isHidden()) {
+                    $positions[] = array_search($member->key, $reconciled, true);
+                }
+            }
+
+            if ($positions !== [] && max($positions) - min($positions) + 1 !== count($positions)) {
+                throw ValidationException::withMessages(['columns.order' => [__('oriel::tables.saved_view_columns_split_group')]]);
+            }
+        }
     }
 
     /**
