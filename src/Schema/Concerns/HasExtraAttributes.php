@@ -29,7 +29,7 @@ use ReflectionNamedType;
 trait HasExtraAttributes
 {
     /** Keys the renderer's framework reads as props and not as attributes, so no HTML attribute can be meant by them. */
-    private const array FRAMEWORK_KEYS = ['ref', 'key', 'ref_for', 'ref_key', 'innerHTML', 'textContent', 'outerHTML', 'className', 'modelValue', '__proto__'];
+    private const array FRAMEWORK_KEYS = ['ref', 'key', 'ref_for', 'ref_key', 'innerHTML', 'textContent', 'outerHTML', 'className', 'modelValue'];
 
     /** @var array<string, list<array<string, mixed>|Closure>> */
     private array $extraAttributeBags = [];
@@ -144,7 +144,7 @@ trait HasExtraAttributes
                 throw new InvalidArgumentException(sprintf('"%s" cannot be an HTML attribute name: a name carrying whitespace or one of " \' > / = makes the browser refuse to draw the element.', $name));
             }
 
-            if (in_array($name, self::FRAMEWORK_KEYS, true) || str_starts_with($name, 'onVnode')) {
+            if (in_array($name, self::FRAMEWORK_KEYS, true) || str_starts_with($name, 'onVnode') || preg_match('/^__/', $name) === 1) {
                 throw new InvalidArgumentException(sprintf('"%s" is not an attribute: the renderer reads it as a framework prop, where it would replace a template ref, a key, or the element\'s own content. Write an attribute, or change the content on the server.', $name));
             }
         }
