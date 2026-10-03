@@ -48,6 +48,17 @@ trait HasImageDisplay
 
     protected bool|Closure $limitedRemainingText = false;
 
+    /**
+     * v5's `extraImgAttributes()`, on each <img> the cell or entry draws. The RAW bag of ADR-0085,
+     * so the names reach the image verbatim, `src` and `alt` included.
+     *
+     * @param  array<string, mixed>|Closure  $attributes
+     */
+    public function extraImgAttributes(array|Closure $attributes, bool $merge = false): static
+    {
+        return $this->pushExtraAttributes('img', $attributes, $merge);
+    }
+
     /** Renders the image in a circle. Resolved once at serialization. */
     public function circular(bool|Closure $condition = true): static
     {
@@ -205,6 +216,12 @@ trait HasImageDisplay
 
         if ($this->size !== null) {
             $props['size'] = $this->size;
+        }
+
+        $attributes = $this->resolvedExtraAttributes('img');
+
+        if ($attributes !== []) {
+            $props['extraImgAttributes'] = (object) $attributes;
         }
 
         if (! $this->isStacked()) {

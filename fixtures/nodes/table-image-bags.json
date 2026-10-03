@@ -1,0 +1,57 @@
+{
+    "props": {
+        "columns": [
+            {
+                "key": "name",
+                "label": "Member"
+            },
+            {
+                "circular": true,
+                "extraCellAttributes": {
+                    "data-testid": "avatar-cell"
+                },
+                "extraImgAttributes": {
+                    "data-testid": "avatar-img",
+                    "loading": "lazy"
+                },
+                "key": "avatar",
+                "label": "Avatar",
+                "size": "24px",
+                "type": "image"
+            }
+        ],
+        "emptyStateHeading": "No records",
+        "id": "image-bags",
+        "pagination": {
+            "lastPage": 1,
+            "page": 1,
+            "pageOptions": [
+                5,
+                10,
+                25,
+                50
+            ],
+            "perPage": 10,
+            "total": 1
+        },
+        "rows": [
+            {
+                "_key": "1",
+                "avatar": {
+                    "alt": "Avatar",
+                    "value": "/a/ada.png"
+                },
+                "name": "Ada Lovelace"
+            }
+        ],
+        "translations": {
+            "paginationMore": "More pages",
+            "paginationNext": "Next page",
+            "paginationPrevious": "Previous page",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "perPage": "Rows per page",
+            "perPageAll": "All"
+        }
+    },
+    "type": "table"
+}

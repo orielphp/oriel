@@ -1,0 +1,23 @@
+{
+    "children": [
+        {
+            "props": {
+                "circular": true,
+                "extraEntryWrapperAttributes": {
+                    "data-testid": "avatar-wrapper"
+                },
+                "extraImgAttributes": {
+                    "data-testid": "avatar-img",
+                    "loading": "lazy"
+                },
+                "label": "Avatar",
+                "value": {
+                    "alt": "Avatar",
+                    "value": "/a/ada.png"
+                }
+            },
+            "type": "image-entry"
+        }
+    ],
+    "type": "infolist"
+}

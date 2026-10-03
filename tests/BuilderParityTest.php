@@ -1615,6 +1615,8 @@ function fixtureBuilders(): array
         'nodes/table-content-grid.json' => fn (): Component => responsiveCardsTable(),
         'nodes/table-column-groups.json' => fn (): Component => columnGroupsOrdersTable(),
         'nodes/table-column-bags.json' => fn (): Component => columnBagsTable(),
+        'nodes/table-image-bags.json' => fn (): Component => imageBagsTable(),
+        'nodes/infolist-image-bags.json' => fn (): Component => imageBagsInfolist(),
         'nodes/table-filter-searchable.json' => fn (): Component => searchableFilterMembersTable(),
         'nodes/table-grouped-actions.json' => fn (): Component => groupedActionsMembersTable(),
         'nodes/table-record-url.json' => fn (): Component => recordUrlMembersTable(),
@@ -2406,6 +2408,39 @@ function columnBagsTable(): Table
         ->records([
             ['_key' => '1', 'name' => 'Ada Lovelace', 'plan' => 'Pro'],
             ['_key' => '2', 'name' => 'Grace Hopper', 'plan' => 'Free'],
+        ]);
+}
+
+/**
+ * The image bag on a column and on an entry: one bag on the <img> itself, beside the cell bag and the
+ * entry wrapper bag, so a fixture shows the three are separate and carried together.
+ */
+function imageBagsTable(): Table
+{
+    return Table::make('image-bags')
+        ->columns([
+            TextColumn::make('name')->label('Member'),
+            ImageColumn::make('avatar')
+                ->label('Avatar')
+                ->circular()
+                ->size(24)
+                ->extraImgAttributes(['data-testid' => 'avatar-img', 'loading' => 'lazy'])
+                ->extraCellAttributes(['data-testid' => 'avatar-cell']),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'avatar' => '/a/ada.png'],
+        ]);
+}
+
+function imageBagsInfolist(): Component
+{
+    return Infolist::make()
+        ->record(['avatar' => '/a/ada.png'])
+        ->schema([
+            ImageEntry::make('avatar')
+                ->circular()
+                ->extraImgAttributes(['data-testid' => 'avatar-img', 'loading' => 'lazy'])
+                ->extraEntryWrapperAttributes(['data-testid' => 'avatar-wrapper']),
         ]);
 }
 
