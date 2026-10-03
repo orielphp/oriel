@@ -1614,6 +1614,7 @@ function fixtureBuilders(): array
         'nodes/table-responsive.json' => fn (): Component => responsiveMembersTable(),
         'nodes/table-content-grid.json' => fn (): Component => responsiveCardsTable(),
         'nodes/table-column-groups.json' => fn (): Component => columnGroupsOrdersTable(),
+        'nodes/table-column-bags.json' => fn (): Component => columnBagsTable(),
         'nodes/table-filter-searchable.json' => fn (): Component => searchableFilterMembersTable(),
         'nodes/table-grouped-actions.json' => fn (): Component => groupedActionsMembersTable(),
         'nodes/table-record-url.json' => fn (): Component => recordUrlMembersTable(),
@@ -2384,6 +2385,27 @@ function columnGroupsOrdersTable(): Table
         ->records([
             ['_key' => '1', 'customer' => 'Ada Lovelace', 'net' => 120, 'tax' => 24, 'city' => 'London', 'country' => 'UK'],
             ['_key' => '2', 'customer' => 'Grace Hopper', 'net' => 80, 'tax' => 16, 'city' => 'Arlington', 'country' => 'US'],
+        ]);
+}
+
+/**
+ * A column's own raw bags: the heading cell and the body cell take separate attributes, one column
+ * carrying both and a sibling carrying none, so a fixture shows the bags do not leak.
+ */
+function columnBagsTable(): Table
+{
+    return Table::make('column-bags')
+        ->columns([
+            TextColumn::make('name')
+                ->label('Name')
+                ->extraHeaderAttributes(['data-testid' => 'name-heading'])
+                ->extraCellAttributes(['data-testid' => 'name-cell'])
+                ->extraCellAttributes(['data-analytics-id' => 'people.name'], merge: true),
+            TextColumn::make('plan')->label('Plan'),
+        ])
+        ->records([
+            ['_key' => '1', 'name' => 'Ada Lovelace', 'plan' => 'Pro'],
+            ['_key' => '2', 'name' => 'Grace Hopper', 'plan' => 'Free'],
         ]);
 }
 

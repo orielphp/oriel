@@ -17,6 +17,7 @@ use Oriel\Oriel\Schema\Concerns\Display\HasDisplayLabel;
 use Oriel\Oriel\Schema\Concerns\Display\HasDisplayPresentation;
 use Oriel\Oriel\Schema\Concerns\Display\SerializesDisplayValue;
 use Oriel\Oriel\Schema\Concerns\EvaluatesClosures;
+use Oriel\Oriel\Schema\Concerns\HasExtraAttributes;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Support\FlexVocabulary;
 use Oriel\Oriel\Schema\Support\SortExpression;
@@ -44,6 +45,7 @@ abstract class Column
     use HasDisplayInteraction;
     use HasDisplayLabel;
     use HasDisplayPresentation;
+    use HasExtraAttributes;
     use ResolvesChrome;
     use SerializesDisplayValue;
 
@@ -494,6 +496,42 @@ abstract class Column
     }
 
     /**
+     * v5's `extraHeaderAttributes()`, on the column's heading cell. The RAW bag of ADR-0085: names
+     * and values reach the cell verbatim. A table of layout columns draws no heading, so it
+     * refuses the bag.
+     *
+     * @param  array<string, mixed>|Closure  $attributes
+     */
+    public function extraHeaderAttributes(array|Closure $attributes, bool $merge = false): static
+    {
+        return $this->pushExtraAttributes('header', $attributes, $merge);
+    }
+
+    /**
+     * v5's `extraCellAttributes()`, on the column's body cell. RAW like the header bag. A closure
+     * resolves once when the table serializes and cannot read a record, where v5 evaluates it per
+     * row.
+     *
+     * @param  array<string, mixed>|Closure  $attributes
+     */
+    public function extraCellAttributes(array|Closure $attributes, bool $merge = false): static
+    {
+        return $this->pushExtraAttributes('cell', $attributes, $merge);
+    }
+
+    /** Whether the author declared a bag on the heading or the cell, which a layout table cannot draw. */
+    public function declaresCellChromeAttributes(): bool
+    {
+        return $this->hasExtraAttributeSlot('header') || $this->hasExtraAttributeSlot('cell');
+    }
+
+    /** @return array<string, mixed> */
+    protected function evaluationBag(): array
+    {
+        return ['column' => $this];
+    }
+
+    /**
      * v5's `isClickDisabled()`, evaluated because the flag may be a Closure and both the eligible
      * set and the wire key need the answer.
      */
@@ -590,6 +628,14 @@ abstract class Column
         }
 
         $column += $this->responsiveProps();
+
+        foreach (['header' => 'extraHeaderAttributes', 'cell' => 'extraCellAttributes'] as $slot => $prop) {
+            $attributes = $this->resolvedExtraAttributes($slot);
+
+            if ($attributes !== []) {
+                $column[$prop] = (object) $attributes;
+            }
+        }
 
         // A static cell url rides the column definition; a Closure one is per record and rides the
         // cell (cellDecoration), as tooltip() splits. urlInNewTab is column-wide either way.

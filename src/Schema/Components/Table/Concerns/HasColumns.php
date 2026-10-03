@@ -233,6 +233,13 @@ trait HasColumns
                     $column->key,
                 ));
             }
+
+            if ($column->declaresCellChromeAttributes()) {
+                throw new InvalidArgumentException(sprintf(
+                    'The column "%s" sets extraHeaderAttributes() or extraCellAttributes(), but this table declares layout columns: columns-layout mode draws no heading row and no table cell, so the attributes would reach nothing.',
+                    $column->key,
+                ));
+            }
         }
 
         // One collapsible container per table, as in v5, which silently overwrites a second;
