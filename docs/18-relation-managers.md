@@ -48,6 +48,35 @@ class TasksRelationManager extends RelationManager
 
 Validation is owned by your own FormRequest classes, the same convention [resources](16-resources.md) use. Both are required, and registration fails immediately if either is missing rather than waiting for the first submit. The store route validates under the `create` operation and the update route under `edit`, and a modal posting to either is drawn under the same one, so a `visibleOn(Operation::Create)` field shows in the create modal and is required only there. A live field's Precognition request to either route, or to attach, is answered without writing, as on a resource.
 
+## The owner record
+
+`table()` and `form()` are instance methods, and the instance Oriel builds for them knows the record the manager hangs from. Read it with `$this->getOwnerRecord()`, as a Filament relation manager does:
+
+```php
+class TasksRelationManager extends RelationManager
+{
+    protected static string $relationship = 'tasks';
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([
+            TextColumn::make('title'),
+        ])->heading($this->getOwnerRecord()->name.' tasks');
+    }
+
+    public function form(Form $form): Form
+    {
+        return $form->schema([
+            TextInput::make('title')->helperText('A task of '.$this->getOwnerRecord()->name),
+        ]);
+    }
+}
+```
+
+Every path that builds the manager sets the owner: `getTable($parent)` for a page render and for the export, import, bulk and options routes, and the form behind the store, update, prefill and options routes. A modal you build against a manager route gets it too, resolved only if `form()` asks. An instance you build with `new` has none, and `getOwnerRecord()` throws a `LogicException` saying so.
+
+The static mutate hooks (`mutateFormDataBeforeCreate()` and `mutateFormDataBeforeSave()`) have no instance, so they cannot read it, and their signatures are unchanged so existing overrides keep working. `handleRecordCreation($parent, $data)` receives the owner as an argument.
+
 ## Registering the routes
 
 Call `routes()` from your routes file, passing the parent resource.
@@ -358,7 +387,7 @@ Filament accepts any relationship name and lets an unsupported one fail deep ins
 
 ## What is not here yet
 
-Reordering child records within a relation. A relation manager nested inside another relation manager, which nothing structurally forbids but nothing tests either. `preloadRecordSelect()`, since the picker is always search-driven.
+A relation manager nested inside another relation manager, which nothing structurally forbids but nothing tests either. Reordering child records and `preloadRecordSelect()` both ship: see the [reorder](10-tables/10-record-reordering.md) guide and `$preloadRecordSelect` above.
 
 ## A relation manager is the canonical region
 
