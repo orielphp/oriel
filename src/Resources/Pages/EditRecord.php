@@ -15,6 +15,7 @@ use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Enums\Operation;
+use Oriel\Oriel\Schema\Support\SoftDeleteState;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
@@ -130,13 +131,15 @@ class EditRecord extends Page
         $resource = $this->resource($request);
         $record = $this->resolveRouteRecord($resource, $request);
 
-        $resource::authorizeMutation('restore', $record);
-
-        if (! method_exists($record, 'restore')) {
+        if (! SoftDeleteState::usesSoftDeletes($record)) {
             throw new RuntimeException(sprintf('%s cannot be restored: it does not use the SoftDeletes trait.', $record::class));
         }
 
-        $record->restore();
+        abort_unless(SoftDeleteState::isTrashed($record), 404);
+
+        $resource::authorizeMutation('restore', $record);
+
+        SoftDeleteState::restore($record);
 
         Notification::make()
             ->title($this->chrome('resources.restored'))
@@ -155,11 +158,13 @@ class EditRecord extends Page
         $resource = $this->resource($request);
         $record = $this->resolveRouteRecord($resource, $request);
 
-        $resource::authorizeMutation('forceDelete', $record);
-
-        if (! method_exists($record, 'trashed')) { // the SoftDeletes marker: Model itself has forceDelete()
+        if (! SoftDeleteState::usesSoftDeletes($record)) {
             throw new RuntimeException(sprintf('%s cannot be force deleted: it does not use the SoftDeletes trait.', $record::class));
         }
+
+        abort_unless(SoftDeleteState::isTrashed($record), 404);
+
+        $resource::authorizeMutation('forceDelete', $record);
 
         $record->forceDelete();
 
