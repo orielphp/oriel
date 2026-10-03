@@ -11,6 +11,8 @@ Oriel targets a current Laravel and Inertia stack. Before you start, make sure y
 - Vue 3.5 or newer.
 - Tailwind CSS version 4, with the shadcn token set defined by your app. If your app does not use shadcn tokens, read [Theming](08-theming.md) for the alternative stylesheet.
 
+Leave Inertia's `preserve_big_integers` option off, which is its default. Oriel's wire carries integers as JSON numbers and row keys as strings, and that option changes every integer above 2^53 into a marker object that the client revives as a `BigInt`, a value Oriel's components are not written or tested for. A very large id is safest as a string column.
+
 ## Installing the packages
 
 Both packages are pre 1.0 and are not yet published to Packagist or npm, so you install them from a local checkout of each repository. See [Introduction](01-introduction.md) for what pre 1.0 means for stability.
