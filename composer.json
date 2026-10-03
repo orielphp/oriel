@@ -41,7 +41,7 @@
         "phpstan/phpstan-phpunit": "^2.0"
     },
     "suggest": {
-        "inertiajs/inertia-laravel": "Auto-shares Oriel notifications to Inertia (^2.0)",
+        "inertiajs/inertia-laravel": "Auto-shares Oriel notifications to Inertia (^3.1)",
         "fakerphp/faker": "Required to generate fake rich content and Markdown (^1.23)."
     },
     "autoload": {
