@@ -43,6 +43,7 @@ use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
 use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\OptionSearch;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
+use Oriel\Oriel\Schema\Support\SoftDeleteState;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -879,7 +880,8 @@ abstract class RelationManager
      * Every mutation route is bound whether or not an action points at it, since a declared action
      * lives on a table the manager cannot see. `except` names the ones an application draws no
      * action for and leaves unbound (the names in OPTIONAL_ROUTES); a name for the other
-     * relationship family is harmless.
+     * relationship family is harmless. The four soft-delete routes (restore, forceDelete,
+     * bulkRestore, bulkForceDelete) bind only where the related model uses SoftDeletes.
      *
      * @param  class-string<resource>  $resource
      * @param  list<string>  $except
@@ -903,8 +905,11 @@ abstract class RelationManager
         // it would resolve to `show` with a child keyed "attachable".
         static::relationshipRoutes($resource, $prefix, $except);
 
+        $model = $resource::getModel();
+        $softDeletes = SoftDeleteState::usesSoftDeletes(static::getRelationship(new $model)->getRelated());
+
         Route::prefix(($prefix ?? $slug)."/{record}/{$relation}")
-            ->group(static function () use ($name, $manager, $resource, $except): void {
+            ->group(static function () use ($name, $manager, $resource, $except, $softDeletes): void {
                 Route::post('/', [RelationManagerController::class, 'store'])
                     ->name("{$name}.store")->defaults('relationManager', $manager)->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
 
@@ -915,12 +920,12 @@ abstract class RelationManager
                         ->name("{$name}.bulkDestroy")->defaults('relationManager', $manager)->defaults('resource', $resource);
                 }
 
-                if (! in_array('bulkRestore', $except, true)) {
+                if ($softDeletes && ! in_array('bulkRestore', $except, true)) {
                     Route::put('/bulk-restore', [RelationManagerController::class, 'bulkRestore'])
                         ->name("{$name}.bulkRestore")->defaults('relationManager', $manager)->defaults('resource', $resource);
                 }
 
-                if (! in_array('bulkForceDelete', $except, true)) {
+                if ($softDeletes && ! in_array('bulkForceDelete', $except, true)) {
                     Route::delete('/bulk-force-delete', [RelationManagerController::class, 'bulkForceDelete'])
                         ->name("{$name}.bulkForceDelete")->defaults('relationManager', $manager)->defaults('resource', $resource);
                 }
@@ -954,14 +959,15 @@ abstract class RelationManager
                         ->name("{$name}.destroy")->defaults('relationManager', $manager)->defaults('resource', $resource);
                 }
 
-                // Registered whether or not the model soft deletes, as a resource's are: the
-                // handlers refuse loudly, where a missing route would read as a 404.
-                if (! in_array('restore', $except, true)) {
+                // Only for a related model that soft deletes: a policy with no forceDelete method
+                // asks nothing (v5 parity), so a route bound for any manager would let a
+                // permanent delete through where only delete was ever drawn.
+                if ($softDeletes && ! in_array('restore', $except, true)) {
                     Route::put('/{child}/restore', [RelationManagerController::class, 'restore'])
                         ->name("{$name}.restore")->defaults('relationManager', $manager)->defaults('resource', $resource);
                 }
 
-                if (! in_array('forceDelete', $except, true)) {
+                if ($softDeletes && ! in_array('forceDelete', $except, true)) {
                     Route::delete('/{child}/force', [RelationManagerController::class, 'forceDelete'])
                         ->name("{$name}.forceDelete")->defaults('relationManager', $manager)->defaults('resource', $resource);
                 }
@@ -1042,6 +1048,10 @@ abstract class RelationManager
                 $action,
                 implode('", "', $known),
             ));
+        }
+
+        if (in_array($action, ['restore', 'forceDelete', 'bulkRestore', 'bulkForceDelete'], true) && ! SoftDeleteState::usesSoftDeletes(static::getRelationship($parent)->getRelated())) {
+            throw new LogicException(sprintf('%s has no "%s" url: its related model does not use the SoftDeletes trait, so the route is not bound.', static::class, $action));
         }
 
         $parameters = ['record' => $parent->getKey()];

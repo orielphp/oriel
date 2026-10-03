@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\RelationManagers\RelationManager;
+use Oriel\Oriel\Resources\RelationManagers\RelationManagerController;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Form;
@@ -61,6 +62,12 @@ class RsdProject extends Model
         return $this->belongsToMany(RsdTag::class, 'rsd_project_tag', 'project_id', 'tag_id');
     }
 
+    /** @return HasMany<RsdImposter, $this> */
+    public function imposters(): HasMany
+    {
+        return $this->hasMany(RsdImposter::class, 'project_id');
+    }
+
     /** @return HasMany<RsdLive, $this> */
     public function lives(): HasMany
     {
@@ -97,6 +104,24 @@ class RsdLive extends Model
     protected $guarded = [];
 
     public $timestamps = false;
+}
+
+/** Borrows the two method names the SoftDeletes trait owns, without the trait. */
+class RsdImposter extends RsdLive
+{
+    public static int $restored = 0;
+
+    public function restore(): bool
+    {
+        self::$restored++;
+
+        return true;
+    }
+
+    public function trashed(): bool
+    {
+        return true;
+    }
 }
 
 class RsdRequest extends FormRequest
@@ -258,6 +283,11 @@ class RsdLivesRelationManager extends RelationManager
     {
         return $table->columns([TextColumn::make('name')]);
     }
+}
+
+class RsdImpostersRelationManager extends RsdLivesRelationManager
+{
+    protected static string $relationship = 'imposters';
 }
 
 beforeEach(function (): void {
@@ -538,12 +568,15 @@ it('restores and force deletes through a BelongsToMany relation, and not another
     expect(RsdTag::withTrashed()->find(2))->toBeNull();
 });
 
-it('refuses loudly, rather than flashing success, on a model that does not soft delete', function (string $route): void {
+it('refuses loudly, rather than flashing success, on a model that only borrows the method names', function (string $route): void {
     [$verb, $suffix] = rsdSingles()[$route];
+    rsdForceRoute($verb, "/rsd-forced/{record}/imposters/{child}/{$suffix}", $verb === 'put' ? 'restore' : 'forceDelete');
     $this->withoutExceptionHandling();
+    RsdImposter::$restored = 0;
 
-    expect(fn () => $this->{$verb}("/rsd-projects/1/lives/1/{$suffix}"))->toThrow(RuntimeException::class, 'does not use the SoftDeletes trait');
-    expect(RsdLive::find(1))->not->toBeNull();
+    expect(fn () => $this->{$verb}("/rsd-forced/1/imposters/1/{$suffix}"))->toThrow(RuntimeException::class, 'does not use the SoftDeletes trait');
+    expect(RsdImposter::$restored)->toBe(0)
+        ->and(RsdLive::find(1))->not->toBeNull();
 })->with(['restore', 'forceDelete']);
 
 it('sends the same notification the resource sends', function (): void {
@@ -674,8 +707,121 @@ it('resolves a trashed BelongsToMany row by its pivot, so another owner\'s tag i
 
 it('refuses a bulk soft-delete write on a model that does not soft delete', function (string $route): void {
     [$verb, $suffix] = rsdBulks()[$route];
+    rsdForceRoute($verb, "/rsd-forced/{record}/lives/{$suffix}", $route);
     $this->withoutExceptionHandling();
 
-    expect(fn () => $this->{$verb}("/rsd-projects/1/lives/{$suffix}", ['mode' => 'explicit', 'records' => ['1']]))
+    expect(fn () => $this->{$verb}("/rsd-forced/1/lives/{$suffix}", ['mode' => 'explicit', 'records' => ['1']]))
         ->toThrow(RuntimeException::class, 'does not use the SoftDeletes trait');
 })->with(['bulkRestore', 'bulkForceDelete']);
+
+// A live row is not a candidate: the trashed row is the only thing these routes may remove or restore.
+
+it('answers a live child exactly as it answers a missing key, writes nothing, and fires no event', function (string $route): void {
+    [$verb, $suffix, , $landed] = rsdSingles()[$route];
+    $fired = 0;
+    RsdItem::restored(function () use (&$fired): void {
+        $fired++;
+    });
+
+    $live = $this->{$verb}("/rsd-projects/1/items/10/{$suffix}");
+    $missing = $this->{$verb}("/rsd-projects/1/items/9999/{$suffix}");
+
+    expect($live->status())->toBe(404)
+        ->and($live->getContent())->toBe($missing->getContent())
+        ->and(rsdExists(RsdItem::class, 10))->toBeTrue()
+        ->and(rsdTrashed(RsdItem::class, 10))->toBeFalse()
+        ->and($fired)->toBe(0)
+        ->and(Notification::flashed())->toBe([]);
+
+    $this->{$verb}("/rsd-projects/1/items/11/{$suffix}")->assertRedirect();
+    expect($landed(11))->toBeTrue();
+})->with(['restore', 'forceDelete']);
+
+it('does not let a live child through a policy that asks nothing of the live row', function (): void {
+    rsdPolicies();
+    RsdPolicy::$denied = ['forceDelete'];
+
+    $this->delete('/rsd-projects/1/items/10/force')->assertNotFound();
+
+    expect(rsdExists(RsdItem::class, 10))->toBeTrue();
+});
+
+it('force deletes only the trashed rows of a selection, counting a live one as a failure', function (array $envelope, string $query): void {
+    $this->delete('/rsd-projects/1/items/bulk-force-delete'.$query, $envelope)->assertRedirect();
+
+    $flashed = Notification::flashed();
+
+    expect(rsdExists(RsdItem::class, 10))->toBeTrue()
+        ->and(rsdExists(RsdItem::class, 11))->toBeFalse()
+        ->and(rsdExists(RsdItem::class, 21))->toBeTrue()
+        ->and($flashed[0]['status'])->toBe('warning');
+})->with([
+    'an explicit claim' => [['mode' => 'explicit', 'records' => ['10', '11']], '?items[filter][trashed][value]=1'],
+    'select all over live and trashed' => [['mode' => 'all'], '?items[filter][trashed][value]=1'],
+]);
+
+// Routes bind only where the related model soft deletes.
+
+it('binds the four soft-delete routes only for a manager whose related model soft deletes', function (): void {
+    Route::getRoutes()->refreshNameLookups();
+    $has = fn (string $manager, string $action): bool => Route::getRoutes()->getByName("rsd-projects.{$manager}.{$action}") !== null;
+
+    foreach (['restore', 'forceDelete', 'bulkRestore', 'bulkForceDelete'] as $action) {
+        expect($has('items', $action))->toBeTrue()
+            ->and($has('tags', $action))->toBeTrue()
+            ->and($has('lives', $action))->toBeFalse();
+    }
+
+    expect($has('lives', 'destroy'))->toBeTrue();
+});
+
+it('answers 404 to a permanent delete on a manager that never drew those actions, whatever its policy omits', function (string $verb, string $uri): void {
+    Gate::policy(RsdLive::class, RsdLivePolicy::class);
+
+    $this->{$verb}($uri, ['mode' => 'explicit', 'records' => ['1']])->assertNotFound();
+
+    expect(RsdLive::find(1))->not->toBeNull();
+})->with([
+    'force' => ['delete', '/rsd-projects/1/lives/1/force'],
+    'bulk force' => ['delete', '/rsd-projects/1/lives/bulk-force-delete'],
+    'restore' => ['put', '/rsd-projects/1/lives/1/restore'],
+    'bulk restore' => ['put', '/rsd-projects/1/lives/bulk-restore'],
+]);
+
+it('refuses to build a soft-delete url for a manager that does not soft delete, naming the manager', function (string $action): void {
+    expect(fn () => RsdLivesRelationManager::getUrl(RsdProjectResource::class, $action, RsdProject::find(1)))
+        ->toThrow(LogicException::class, RsdLivesRelationManager::class);
+})->with(['restore', 'forceDelete', 'bulkRestore', 'bulkForceDelete']);
+
+it('still honours except on a soft deleting manager, beside the conditional binding', function (): void {
+    RsdItemsRelationManager::routes(RsdProjectResource::class, 'rsd-elsewhere', except: ['forceDelete']);
+
+    $uris = array_map(fn ($route): string => $route->uri(), array_filter(Route::getRoutes()->getRoutes(), fn ($route): bool => str_starts_with($route->uri(), 'rsd-elsewhere/')));
+
+    expect($uris)->toContain('rsd-elsewhere/{record}/items/{child}/restore')
+        ->and($uris)->not->toContain('rsd-elsewhere/{record}/items/{child}/force');
+});
+
+/** A policy that denies delete and deleteAny and declares no forceDelete or forceDeleteAny, as v5 reads it. */
+class RsdLivePolicy
+{
+    public function delete(?object $user, Model $record): bool
+    {
+        return false;
+    }
+
+    public function deleteAny(?object $user): bool
+    {
+        return false;
+    }
+}
+
+/** Binds a handler to a path the conditional registration would not, to prove the handler's own guard. */
+function rsdForceRoute(string $verb, string $uri, string $handler): void
+{
+    $manager = str_contains($uri, 'imposters') ? RsdImpostersRelationManager::class : RsdLivesRelationManager::class;
+
+    Route::{$verb}($uri, [RelationManagerController::class, $handler])
+        ->defaults('relationManager', $manager)
+        ->defaults('resource', RsdProjectResource::class);
+}
