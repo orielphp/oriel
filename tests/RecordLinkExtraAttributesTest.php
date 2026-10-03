@@ -7,7 +7,7 @@ use Oriel\Oriel\Schema\Components\Table;
 
 // `extraRecordLinkAttributes()`, v5's bag for the anchor that opens a record. It is table level: one
 // bag for every row's anchor, resolved once, so a closure cannot read a record where v5 evaluates
-// it per row. A table with no record url has no anchor, so it refuses the bag.
+// it per row. A table with no record url has no anchor, so the bag reaches nothing there.
 
 function recordLinkTable(): Table
 {
@@ -61,13 +61,12 @@ it('refuses a closure that asks for the record, which a table level bag cannot r
     expect(fn () => $table->toNode())->toThrow(InvalidArgumentException::class, 'cannot read a record');
 });
 
-it('refuses the bag on a table with no record url, which draws no anchor, and builds the same table without it', function (): void {
-    $bare = fn (): Table => Table::make('people')->columns([TextColumn::make('name')])->records([['_key' => '1', 'name' => 'Ada']]);
+it('does not refuse the bag on a table with no record url yet, because a resource applies its default one later', function (): void {
+    $bare = Table::make('people')->columns([TextColumn::make('name')])->records([['_key' => '1', 'name' => 'Ada']]);
 
-    expect(fn () => $bare()->extraRecordLinkAttributes(['data-a' => '1'])->toNode())
-        ->toThrow(InvalidArgumentException::class, 'recordUrl');
+    $props = recordLinkProps($bare->extraRecordLinkAttributes(['data-a' => '1']));
 
-    // POSITIVE CONTROL: the same table without a bag builds, and with a record url the bag builds too.
-    expect($bare()->toNode()['type'])->toBe('table')
-        ->and(recordLinkTable()->extraRecordLinkAttributes(['data-a' => '1'])->toNode()['type'])->toBe('table');
+    // The bag travels and no row carries a url, so the renderer draws no anchor for it to reach.
+    expect($props['extraRecordLinkAttributes'])->toBe(['data-a' => '1'])
+        ->and(array_keys($props['rows'][0]))->toBe(['_key', 'name']);
 });
