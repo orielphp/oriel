@@ -16,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Oriel\Oriel\Actions\BulkProcessingReport;
 use Oriel\Oriel\Http\Precognition;
@@ -61,7 +62,25 @@ final class RelationManagerController
         // as v5's CreateAction saves its form's.
         $form = $manager::relationshipForm(Operation::Create, $parent)->model($manager::getRelationship($parent)->getRelated()::class);
 
-        $child = $manager::handleRecordCreation($parent, $manager::mutateFormDataBeforeCreate($form->withoutRelationships($data)));
+        $creating = $manager::mutateFormDataBeforeCreate($form->withoutRelationships($data));
+        $relation = $manager::getRelationship($parent);
+
+        // The pivot half first, as v5's CreateAction splits it: a pivot column name reaching the
+        // related model's create() would be an unknown attribute, a SQL error on an unguarded
+        // model and a silent drop on a guarded one.
+        $columns = $relation instanceof BelongsToMany ? $manager::getEditablePivotColumns($relation) : [];
+        $pivotData = Arr::only($creating, $columns);
+
+        $child = $relation instanceof BelongsToMany && $pivotData !== []
+            ? DB::transaction(static function () use ($manager, $parent, $relation, $creating, $columns, $pivotData): Model {
+                $child = $manager::handleRecordCreation($parent, Arr::except($creating, $columns));
+
+                $manager::handlePivotCreation($relation, $child, $pivotData);
+
+                return $child;
+            })
+            : $manager::handleRecordCreation($parent, $creating);
+
         $form->saveRelationships($child, $data);
         $manager::sendCreatedNotification();
 

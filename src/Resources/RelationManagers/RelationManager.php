@@ -1121,6 +1121,20 @@ abstract class RelationManager
     }
 
     /**
+     * The pivot half of a create, written after the child exists. v5's CreateAction saves the child
+     * with its pivot data in one `$relationship->save($record, $pivotData)`; here the child is
+     * created through `handleRecordCreation()` so an override of it still runs, and its pivot row,
+     * which `create()` inserts empty, is then filled. The controller wraps both in a transaction.
+     *
+     * @param  BelongsToMany<Model, Model>  $relation
+     * @param  array<string, mixed>  $pivotData
+     */
+    public static function handlePivotCreation(BelongsToMany $relation, Model $child, array $pivotData): void
+    {
+        $relation->updateExistingPivot($child->getKey(), $pivotData);
+    }
+
+    /**
      * The pivot columns an author may edit: whatever `withPivot()` declared,
      * minus the two pivot foreign keys and the pivot's own key, which identify
      * the row rather than describe it. v5 filters on `getPivotColumns()` alone,

@@ -338,6 +338,8 @@ The embedded list is the same one the options route serves, so the already-attac
 
 **A pivot attribute reads as `pivot.<column>` in a table column,** and it is editable through the ordinary edit action: the prefill merges the pivot's attributes flat beside the record's own, and the save splits them back apart, writing the pivot row and the related record separately.
 
+**A create form can carry pivot fields too.** On a `BelongsToMany` or `MorphToMany` manager, the create modal's fields that match the relationship's declared `withPivot()` columns are split off and written to the new child's pivot row, in one transaction with the child, as the edit action splits them on save. The split reads the data after `mutateFormDataBeforeCreate()`, and the pivot write is `handlePivotCreation($relation, $child, $pivotData)`, a static you can override. A manager whose relationship declares no pivot column creates exactly as before. Without the split a pivot field name would reach the related model as an attribute: a SQL error on a model with no mass assignment guard, and a silently lost value on one with `$fillable`.
+
 **Attach and detach are refused on the wrong relationship type,** when you build the action rather than when somebody clicks it. `attachAction()` on a `HasMany` names `associateAction()` in the error, and `associateAction()` on a pivot relation names `attachAction()`.
 
 ## Associating and dissociating
