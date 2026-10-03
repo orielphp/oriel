@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasPivotData;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\InteractsWithRelationship;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
@@ -23,6 +24,7 @@ use Oriel\Oriel\Schema\Enums\GridDirection;
  */
 final class CheckboxList extends Field implements CanSaveThroughRelationship
 {
+    use HasExtraInputAttributes;
     use HasPivotData;
     use InteractsWithRelationship;
     use NormalizesOptions {

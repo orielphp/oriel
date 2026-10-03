@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
 
 /**
@@ -13,6 +14,7 @@ use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
  */
 final class Radio extends Field
 {
+    use HasExtraInputAttributes;
     use NormalizesOptions;
 
     /** Always emitted once set: a scalar has no natural empty. */

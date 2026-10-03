@@ -3,15 +3,18 @@
 declare(strict_types=1);
 
 use Oriel\Oriel\Schema\Components\Fields\Checkbox;
+use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
 use Oriel\Oriel\Schema\Components\Fields\Hidden;
+use Oriel\Oriel\Schema\Components\Fields\Radio;
 use Oriel\Oriel\Schema\Components\Fields\Slider;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\TimePicker;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
+use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
 
 // `extraInputAttributes()`, v5's bag for the control a field draws, beside the wrapper bag that
 // reaches the frame around it. Only the field types v5 gives the setter have it.
@@ -29,6 +32,9 @@ dataset('input bag fields', [
     'native date picker' => [fn () => DatePicker::make('due')],
     'native date and time picker' => [fn () => DateTimePicker::make('start')],
     'native time picker' => [fn () => TimePicker::make('at')],
+    'radio' => [fn () => Radio::make('plan')->options(['a' => 'A', 'b' => 'B'])],
+    'checkbox list' => [fn () => CheckboxList::make('tags')->options(['a' => 'A', 'b' => 'B'])],
+    'toggle buttons' => [fn () => ToggleButtons::make('size')->options(['a' => 'A', 'b' => 'B'])],
 ]);
 
 it('carries an input bag and omits it when the author set none', function (Closure $make): void {
