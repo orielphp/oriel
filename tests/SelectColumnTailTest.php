@@ -539,6 +539,22 @@ describe('optionsRelationship', function (): void {
         expect($table->validateEdit('project_id', '3', $task))->toBe(3);
     });
 
+    it('refuses a spelling of an enabled key that only a driver loose comparison would match', function (): void {
+        $table = relationshipTable(projectColumn()->optionsRelationship('project', 'name'));
+        $task = FixtureTask::query()->findOrFail(1);
+
+        // SQLite compares text to an INTEGER column by type affinity, so each of these finds the row
+        // with id 2 on its own, and only the check that the record found IS the key asked for
+        // refuses them. The grouped scope is SQL structure and plays no part in it.
+        foreach (['02', '+2', ' 2', '2 ', '2.0'] as $spelling) {
+            expect(fn () => $table->validateEdit('project_id', $spelling, $task))->toThrow(ValidationException::class);
+        }
+
+        // The positive control: the exact key, as a string or an integer, writes the stored key.
+        expect($table->validateEdit('project_id', '2', $task))->toBe(2)
+            ->and($table->validateEdit('project_id', 2, $task))->toBe(2);
+    });
+
     it('cannot be widened by an orWhere in the relation method itself', function (): void {
         $table = relationshipTable(SelectColumn::make('project_id')->updateStateUsing('/c')->optionsRelationship('openProject', 'name'), SelectTailTask::query());
         $task = SelectTailTask::query()->findOrFail(1);
