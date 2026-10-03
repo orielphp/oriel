@@ -49,6 +49,12 @@ class RsdProject extends Model
         return $this->hasMany(RsdItem::class, 'project_id');
     }
 
+    /** @return HasMany<RsdItem, $this> */
+    public function wideItems(): HasMany
+    {
+        return $this->hasMany(RsdItem::class, 'project_id');
+    }
+
     /** @return BelongsToMany<RsdTag, $this> */
     public function tags(): BelongsToMany
     {
@@ -209,6 +215,17 @@ class RsdPlainItemsRelationManager extends RelationManager
     }
 }
 
+/** A table that replaced its own scoped query with the model's, so the keys it selects reach other owners' rows. */
+class RsdWideItemsRelationManager extends RsdItemsRelationManager
+{
+    protected static string $relationship = 'wideItems';
+
+    public function table(Table $table): Table
+    {
+        return parent::table($table)->query(RsdItem::query());
+    }
+}
+
 class RsdTagsRelationManager extends RelationManager
 {
     protected static string $relationship = 'tags';
@@ -289,6 +306,7 @@ beforeEach(function (): void {
     RsdProjectResource::routes();
     RsdItemsRelationManager::routes(RsdProjectResource::class);
     RsdPlainItemsRelationManager::routes(RsdProjectResource::class);
+    RsdWideItemsRelationManager::routes(RsdProjectResource::class);
     RsdTagsRelationManager::routes(RsdProjectResource::class);
     RsdLivesRelationManager::routes(RsdProjectResource::class);
 
@@ -544,6 +562,16 @@ it('acts on the owner\'s own trashed children in the selection, and never on a c
 
     expect($landed(11))->toBeTrue()
         ->and(rsdTrashed(RsdItem::class, 12))->toBeTrue()
+        ->and(rsdTrashed(RsdItem::class, 21))->toBeTrue();
+})->with(['bulkRestore', 'bulkForceDelete']);
+
+it('writes only through the owner\'s relation even when the table it resolved keys with reaches further', function (string $route): void {
+    [$verb, $suffix, , $landed] = rsdBulks()[$route];
+    $url = "/rsd-projects/1/wide-items/{$suffix}?wideItems[filter][trashed][value]=0";
+
+    $this->{$verb}($url, ['mode' => 'explicit', 'records' => ['11', '21']])->assertRedirect();
+
+    expect($landed(11))->toBeTrue()
         ->and(rsdTrashed(RsdItem::class, 21))->toBeTrue();
 })->with(['bulkRestore', 'bulkForceDelete']);
 
