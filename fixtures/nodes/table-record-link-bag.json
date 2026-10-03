@@ -1,0 +1,55 @@
+{
+    "props": {
+        "columns": [
+            {
+                "key": "name",
+                "label": "Member"
+            },
+            {
+                "key": "plan",
+                "label": "Plan"
+            }
+        ],
+        "emptyStateHeading": "No records",
+        "extraRecordLinkAttributes": {
+            "data-analytics-id": "members.open",
+            "data-testid": "open-record"
+        },
+        "id": "record-link-bag",
+        "pagination": {
+            "lastPage": 1,
+            "page": 1,
+            "pageOptions": [
+                5,
+                10,
+                25,
+                50
+            ],
+            "perPage": 10,
+            "total": 2
+        },
+        "rows": [
+            {
+                "_key": "1",
+                "_url": "/members/1",
+                "name": "Ada Lovelace",
+                "plan": "Pro"
+            },
+            {
+                "_key": "2",
+                "_url": "/members/2",
+                "name": "Grace Hopper",
+                "plan": "Free"
+            }
+        ],
+        "translations": {
+            "paginationMore": "More pages",
+            "paginationNext": "Next page",
+            "paginationPrevious": "Previous page",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "perPage": "Rows per page",
+            "perPageAll": "All"
+        }
+    },
+    "type": "table"
+}

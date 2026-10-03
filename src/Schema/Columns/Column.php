@@ -630,6 +630,8 @@ abstract class Column
         $column += $this->responsiveProps();
 
         foreach (['header' => 'extraHeaderAttributes', 'cell' => 'extraCellAttributes'] as $slot => $prop) {
+            $this->refuseRecordReadingBag($slot, $slot);
+
             $attributes = $this->resolvedExtraAttributes($slot);
 
             if ($attributes !== []) {

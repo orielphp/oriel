@@ -507,6 +507,8 @@ final class Table extends Component implements DefersLoading
             $props['recordUrlOpensInNewTab'] = true;
         }
 
+        $props = [...$props, ...$this->recordLinkAttributeProps()];
+
         // Table level; the per-record question is recordClasses().
         if ($this->isStriped()) {
             $props['striped'] = true;
