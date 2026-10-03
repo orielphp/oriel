@@ -22,6 +22,14 @@ it('omits empty slots per canonical form', function () {
     expect(Stack::make()->slot('header', [])->toNode())->toBe(['type' => 'stack']);
 });
 
+it('refuses arguments to a make() that takes none, and names schema()', function () {
+    Stack::make([Text::make('dropped')]);
+})->throws(InvalidArgumentException::class, 'schema([...])');
+
+it('still builds children through schema() after the make() guard', function () {
+    expect(Stack::make()->schema([Text::make('kept')])->toNode()['children'])->toHaveCount(1);
+});
+
 it('rejects the default slot name', function () {
     Stack::make()->slot('default', [Text::make('nope')]);
 })->throws(InvalidArgumentException::class);
