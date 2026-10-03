@@ -91,7 +91,7 @@ it('refuses a list where a map was meant, on both bags', function (): void {
 it('refuses a bag closure that asks for the record, which a column bag cannot read', function (): void {
     $column = TextColumn::make('name')->extraCellAttributes(fn (array $record): array => ['data-id' => $record['id']]);
 
-    expect(fn () => columnBagProps($column))->toThrow(InvalidArgumentException::class);
+    expect(fn () => columnBagProps($column))->toThrow(InvalidArgumentException::class, 'cannot read a record');
 });
 
 it('refuses either bag on a column of a layout table, which draws no header row and no table cell', function (): void {

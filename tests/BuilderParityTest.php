@@ -1628,6 +1628,16 @@ function fixtureBuilders(): array
             ->label('Start')
             ->native(false)
             ->extraTriggerAttributes(['data-testid' => 'open-calendar']),
+        // The row anchor's bag is table level, so rows carry only their own reserved keys.
+        'nodes/table-record-link-bag.json' => fn (): Component => Table::make('record-link-bag')
+            ->columns([TextColumn::make('name')->label('Member'), TextColumn::make('plan')->label('Plan')])
+            ->recordUrl('/members/{key}')
+            ->extraRecordLinkAttributes(['data-testid' => 'open-record'])
+            ->extraRecordLinkAttributes(['data-analytics-id' => 'members.open'], merge: true)
+            ->records([
+                ['_key' => '1', 'name' => 'Ada Lovelace', 'plan' => 'Pro'],
+                ['_key' => '2', 'name' => 'Grace Hopper', 'plan' => 'Free'],
+            ]),
         'nodes/action-group-bags.json' => fn (): Component => ActionGroup::make([
             ActionGroup::make([
                 Action::make('Archive')->action('/oriel-actions/archive'),
