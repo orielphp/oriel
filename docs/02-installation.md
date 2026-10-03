@@ -11,7 +11,7 @@ Oriel targets a current Laravel and Inertia stack. Before you start, make sure y
 - Vue 3.5 or newer.
 - Tailwind CSS version 4, with the shadcn token set defined by your app. If your app does not use shadcn tokens, read [Theming](08-theming.md) for the alternative stylesheet.
 
-Leave Inertia's `preserve_big_integers` option off, which is its default. Oriel's wire carries integers as JSON numbers and row keys as strings, and that option changes every integer above 2^53 into a marker object that the client revives as a `BigInt`, a value Oriel's components are not written or tested for. A very large id is safest as a string column.
+If your record keys can exceed 2^53, turn on Inertia's `preserve_big_integers` option (`config/inertia.php`, off by default). With it off, the browser rounds every integer above 2^53, so a key that large reaches the page as a neighbouring number and is sent back as another record's key. With it on, Inertia revives each such integer as a `BigInt`, and the renderer keeps it whole: it draws, compares and sends it back with every digit. Turn the option on only together with a renderer that supports it, as the [wire protocol changelog](26-the-wire-protocol.md#changelog) explains. A key that is never numeric, such as a UUID or ULID, needs neither.
 
 ## Installing the packages
 
