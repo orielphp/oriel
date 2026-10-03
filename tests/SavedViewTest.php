@@ -576,8 +576,6 @@ it('refuses an order that carries a member out of its group', function (array $o
 })->with([
     'a foreign column between the members' => [['role', 'name', 'team', 'note']],
     'a member sent to the far end' => [['role', 'name', 'note', 'team']],
-    'an order whose omitted member would be appended away from its group' => [['team', 'name']],
-    'a member named once, the other left to the tail' => [['role', 'name']],
     'duplicates dropped to reveal the split' => [['role', 'name', 'role', 'team']],
 ]);
 
@@ -586,7 +584,27 @@ it('accepts an order the reconciliation keeps whole, partial as it is', function
 })->with([
     'a partial order that leaves the group to the declared tail' => [['note', 'name']],
     'an order naming the group alone' => [['role', 'team']],
+    'a member named once, its sibling seated beside it' => [['team', 'name']],
+    'a member named once, the order going on without its sibling' => [['role', 'name']],
 ]);
+
+it('judges a fixed column where the renderer puts it, at the start, and only where fixed() takes effect', function (): void {
+    $fixed = fn (bool $reorderable): Table => Table::make('members')
+        ->query(ViewedMember::query())
+        ->columns([
+            TextColumn::make('name')->fixed(),
+            ColumnGroup::make('Access', [TextColumn::make('role'), TextColumn::make('team')]),
+        ])
+        ->saveViewUsing('/views')
+        ->savedViewsWithoutAuthorization()
+        ->reorderableColumns($reorderable);
+
+    // The renderer lifts the fixed column out from between the members, so the group stays whole.
+    expect(saveViewColumns($fixed(true), ['order' => ['role', 'name', 'team']])['columns']['order'])->toBe(['role', 'name', 'team']);
+
+    // POSITIVE CONTROL: where fixed() is inert the same order does split the group.
+    expect(refusedColumnOrder($fixed(false), ['order' => ['role', 'name', 'team']])->errors())->toHaveKey('columns.order');
+});
 
 it('refuses a split on a table that is not reorderable too, because the renderer applies the same rule', function (): void {
     expect(refusedColumnOrder(groupedViewTable(reorderable: false), ['order' => ['role', 'name', 'team', 'note']])->errors())->toHaveKey('columns.order');
