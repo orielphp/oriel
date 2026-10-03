@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Table\Concerns;
 
 use Closure;
-use InvalidArgumentException;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
 
 /**
@@ -44,7 +43,9 @@ trait HasRecordUrl
     /**
      * v5's `extraRecordLinkAttributes()`, on the anchor that opens a record. The RAW bag of
      * ADR-0085. One bag for the table, resolved once: v5 evaluates it per record, which Oriel does
-     * not carry. A table with no record url draws no anchor and refuses the bag.
+     * not carry. A table with no record url draws no anchor, so the bag reaches nothing there, and
+     * it is not refused because a resource's table is built before its list page applies the
+     * default record url.
      *
      * @param  array<string, mixed>|Closure  $attributes
      */
@@ -60,10 +61,6 @@ trait HasRecordUrl
     {
         if (! $this->hasExtraAttributeSlot('recordLink')) {
             return [];
-        }
-
-        if ($this->recordUrl === null) {
-            throw new InvalidArgumentException('extraRecordLinkAttributes() reaches the anchor that opens a record, and this table has no recordUrl() to draw one. Call recordUrl(), or drop the attributes.');
         }
 
         $this->refuseRecordReadingBag('recordLink', 'record link');
