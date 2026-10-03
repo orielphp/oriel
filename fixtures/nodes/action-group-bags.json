@@ -1,0 +1,40 @@
+{
+    "children": [
+        {
+            "children": [
+                {
+                    "props": {
+                        "action": "/oriel-actions/archive",
+                        "label": "Archive"
+                    },
+                    "type": "action"
+                }
+            ],
+            "props": {
+                "extraAttributes": {
+                    "data-testid": "submenu-trigger"
+                },
+                "label": "More"
+            },
+            "type": "action-group"
+        },
+        {
+            "props": {
+                "action": "/oriel-actions/duplicate",
+                "label": "Duplicate"
+            },
+            "type": "action"
+        }
+    ],
+    "props": {
+        "extraAttributes": {
+            "data-analytics-id": "project.menu",
+            "data-testid": "menu-trigger"
+        },
+        "label": "Manage",
+        "translations": {
+            "openMenu": "Open menu"
+        }
+    },
+    "type": "action-group"
+}
