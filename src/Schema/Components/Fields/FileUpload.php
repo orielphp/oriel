@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 use Oriel\Oriel\Uploads\Upload;
 use Oriel\Oriel\Uploads\UploadDescriptor;
@@ -20,6 +21,7 @@ use Oriel\Oriel\Uploads\UploadDescriptor;
  */
 final class FileUpload extends Field
 {
+    use HasExtraInputAttributes;
     use HasPlaceholder;
 
     private const PANEL_LAYOUTS = ['integrated', 'compact', 'circle', 'compact circle', 'grid'];

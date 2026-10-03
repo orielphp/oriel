@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasPivotData;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\InteractsWithRelationship;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
@@ -31,6 +32,7 @@ use Oriel\Oriel\Schema\Support\OptionSearch;
 final class Select extends Field implements CanSaveThroughRelationship
 {
     use HasAffixes;
+    use HasExtraInputAttributes;
     use HasPivotData;
     use HasPlaceholder;
     use InteractsWithRelationship;

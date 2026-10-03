@@ -1651,6 +1651,9 @@ function fixtureBuilders(): array
             Radio::make('plan')->label('Plan')->options(['free' => 'Free', 'pro' => 'Pro'])->extraInputAttributes(['data-testid' => 'plan-option']),
             CheckboxList::make('tags')->label('Tags')->options(['a' => 'A', 'b' => 'B'])->extraInputAttributes(['data-testid' => 'tags-option']),
             ToggleButtons::make('size')->label('Size')->options(['s' => 'S', 'm' => 'M'])->extraInputAttributes(['data-testid' => 'size-option']),
+            Select::make('role')->label('Role')->options(['admin' => 'Admin', 'member' => 'Member'])->extraInputAttributes(['data-testid' => 'role-control']),
+            TagsInput::make('labels')->label('Labels')->extraInputAttributes(['data-testid' => 'labels-control']),
+            FileUpload::make('attachment')->label('Attachment')->uploadUrl('/uploads')->extraInputAttributes(['data-testid' => 'attachment-control']),
         ]),
         'nodes/action-group-bags.json' => fn (): Component => ActionGroup::make([
             ActionGroup::make([
