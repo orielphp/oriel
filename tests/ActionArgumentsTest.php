@@ -171,6 +171,21 @@ it('refuses a seal the reader changed or borrowed from another action', function
     'an array' => [fn (string $seal): array => ['post' => 7]],
 ]);
 
+it('opens a key past 2^53 as the exact int it sealed, and refuses the seal forged to its rounded neighbour', function (int $post): void {
+    $seal = aaSealOf(aaDelete($post));
+
+    expect(aaDelete(0)->argumentsFromRequest(aaRequest([SealedArguments::REQUEST_KEY => $seal])))->toBe(['post' => $post]);
+
+    // The body a client holding the key as a Number would write.
+    $rounded = rtrim(strtr(base64_encode('{"post":'.json_encode((float) $post).'}'), '+/', '-_'), '=').'.'.explode('.', $seal)[1];
+
+    expect(fn () => aaDelete(0)->argumentsFromRequest(aaRequest([SealedArguments::REQUEST_KEY => $rounded])))
+        ->toThrow(ValidationException::class, 'did not issue for this action');
+})->with([
+    '2^53 + 1' => [9007199254740993],
+    'PHP_INT_MAX' => [PHP_INT_MAX],
+]);
+
 it('opens a seal issued under a key the application has since rotated out', function (): void {
     $seal = aaSealOf(aaDelete(7));
     $old = config('app.key');
