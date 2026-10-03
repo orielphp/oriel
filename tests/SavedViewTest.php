@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
+use Oriel\Oriel\Schema\Columns\ColumnGroup;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Table\Group;
@@ -519,4 +521,97 @@ it('hands back the view being deleted, and gives the closure that view', functio
     expect($view->key())->toBe('mine')
         ->and($seen)->toBe($view)
         ->and($view->isShared())->toBeTrue();
+});
+
+// ---------------------------------------------------------------------------
+// A saved view's column order and the column groups
+// ---------------------------------------------------------------------------
+
+function groupedViewTable(bool $reorderable = true): Table
+{
+    $table = Table::make('members')
+        ->query(ViewedMember::query())
+        ->columns([
+            TextColumn::make('name'),
+            ColumnGroup::make('Access', [
+                TextColumn::make('role')->toggleable(),
+                TextColumn::make('team')->toggleable(),
+                TextColumn::make('clearance')->hidden(),
+            ]),
+            TextColumn::make('note'),
+        ])
+        ->saveViewUsing('/views')
+        ->savedViewsWithoutAuthorization();
+
+    return $reorderable ? $table->reorderableColumns() : $table;
+}
+
+/** @param  array<string, mixed>  $columns */
+function saveViewColumns(Table $table, array $columns): array
+{
+    return $table->validateSavedView(Request::create('/members', 'POST', ['columns' => $columns]));
+}
+
+function refusedColumnOrder(Table $table, array $columns): ValidationException
+{
+    try {
+        saveViewColumns($table, $columns);
+    } catch (ValidationException $exception) {
+        return $exception;
+    }
+
+    throw new RuntimeException('The save was accepted.');
+}
+
+it('stores an order that moves a whole group as one block', function (): void {
+    $captured = saveViewColumns(groupedViewTable(), ['order' => ['role', 'team', 'note', 'name'], 'hidden' => []]);
+
+    expect($captured['columns']['order'])->toBe(['role', 'team', 'note', 'name']);
+});
+
+it('refuses an order that carries a member out of its group', function (array $order): void {
+    $exception = refusedColumnOrder(groupedViewTable(), ['order' => $order]);
+
+    expect($exception->errors())->toHaveKey('columns.order');
+})->with([
+    'a foreign column between the members' => [['role', 'name', 'team', 'note']],
+    'a member sent to the far end' => [['role', 'name', 'note', 'team']],
+    'an order whose omitted member would be appended away from its group' => [['team', 'name']],
+    'a member named once, the other left to the tail' => [['role', 'name']],
+    'duplicates dropped to reveal the split' => [['role', 'name', 'role', 'team']],
+]);
+
+it('accepts an order the reconciliation keeps whole, partial as it is', function (array $order): void {
+    expect(saveViewColumns(groupedViewTable(), ['order' => $order])['columns']['order'])->toBe($order);
+})->with([
+    'a partial order that leaves the group to the declared tail' => [['note', 'name']],
+    'an order naming the group alone' => [['role', 'team']],
+]);
+
+it('refuses a split on a table that is not reorderable too, because the renderer applies the same rule', function (): void {
+    expect(refusedColumnOrder(groupedViewTable(reorderable: false), ['order' => ['role', 'name', 'team', 'note']])->errors())->toHaveKey('columns.order');
+});
+
+it('drops a group label and an undeclared key as it drops any unknown column, and stores the rest', function (): void {
+    $captured = saveViewColumns(groupedViewTable(), ['order' => ['Access', 'group::Access', 'team', 'role', 'name'], 'hidden' => ['Access']]);
+
+    expect($captured['columns'])->toBe(['order' => ['team', 'role', 'name'], 'hidden' => []]);
+});
+
+it('never stores or names a member the author hid, however the payload mentions it', function (): void {
+    $table = groupedViewTable();
+
+    $stored = saveViewColumns($table, ['order' => ['clearance', 'role', 'team'], 'hidden' => ['clearance']]);
+
+    expect($stored['columns'])->toBe(['order' => ['role', 'team'], 'hidden' => []]);
+
+    $refusal = refusedColumnOrder($table, ['order' => ['clearance', 'role', 'name', 'team'], 'hidden' => ['clearance']]);
+
+    expect(json_encode([$refusal->errors(), $refusal->getMessage()]))->not->toContain('clearance');
+});
+
+it('refuses a split before the application stores anything, so the caller never sees a half bound order', function (): void {
+    $table = groupedViewTable();
+
+    expect(fn () => saveViewColumns($table, ['order' => ['role', 'name', 'team'], 'hidden' => ['team']]))->toThrow(ValidationException::class);
 });
