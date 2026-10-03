@@ -172,3 +172,21 @@ it('exposes a bag setter on exactly the pinned surfaces', function () {
 
     expect($found)->toBe($pinned);
 });
+
+it('refuses a name that cannot be an HTML attribute, because it would crash the render', function (string $name): void {
+    expect(fn () => Action::make('Save')->action('/save')->extraAttributes([$name => 'x']))
+        ->toThrow(InvalidArgumentException::class, 'cannot be an HTML attribute');
+})->with(['a b', 'a"b', "a'b", 'a>b', 'a/b', 'a=b', "a\tb", "a\nb"]);
+
+it('refuses a key that is a framework prop and not an attribute, which would act on the component or replace its content', function (string $name): void {
+    expect(fn () => Action::make('Save')->action('/save')->extraAttributes([$name => 'x']))
+        ->toThrow(InvalidArgumentException::class, 'is not an attribute');
+})->with(['ref', 'key', 'ref_for', 'ref_key', 'onVnodeMounted', 'innerHTML', 'textContent', 'outerHTML', 'className', 'modelValue', '__proto__']);
+
+it('still accepts every ordinary attribute name, including data, aria, event handler and namespaced ones', function (): void {
+    $names = ['data-testid', 'aria-label', 'onclick', 'style', 'class', 'href', 'srcdoc', 'formaction', 'xlink:href', 'x-data', '@click', ':foo', 'value', 'checked'];
+
+    $props = Action::make('Save')->action('/save')->extraAttributes(array_fill_keys($names, 'x'))->toNode()['props'];
+
+    expect(array_keys((array) $props['extraAttributes']))->toBe($names);
+});

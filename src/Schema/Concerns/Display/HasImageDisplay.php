@@ -218,6 +218,8 @@ trait HasImageDisplay
             $props['size'] = $this->size;
         }
 
+        $this->refuseRecordReadingBag('img', 'image');
+
         $attributes = $this->resolvedExtraAttributes('img');
 
         if ($attributes !== []) {
