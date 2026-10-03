@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Reader\XLSX\Reader as XlsxReader;
 use Oriel\Oriel\Exports\Enums\ExportFormat;
 use Oriel\Oriel\Exports\ExportColumn;
@@ -724,4 +725,13 @@ it('dispatches through the Bus, which Bus::fake() asserts with no file written',
         CreateXlsxFile::class,
     ]);
     expect(Storage::disk('local')->allFiles())->toBe([]);
+});
+
+it('puts the xlsx style on every cell of a styled row and none on a plain one', function (): void {
+    $exporter = new XptMemberExporter(new Export, [], []);
+    $styled = $exporter->makeXlsxRow(['a', 'b'], (new Style)->withFontBold(true));
+    $plain = $exporter->makeXlsxRow(['a', 'b']);
+
+    expect(array_map(static fn ($cell): bool => $cell->style?->fontBold ?? false, $styled->cells))->toBe([true, true])
+        ->and(array_map(static fn ($cell): bool => $cell->style?->fontBold ?? false, $plain->cells))->toBe([false, false]);
 });
