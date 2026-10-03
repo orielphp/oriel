@@ -133,6 +133,61 @@
                 ]
             },
             "type": "toggle-buttons"
+        },
+        {
+            "props": {
+                "extraInputAttributes": {
+                    "data-testid": "role-control"
+                },
+                "label": "Role",
+                "name": "role",
+                "options": [
+                    {
+                        "label": "Admin",
+                        "value": "admin"
+                    },
+                    {
+                        "label": "Member",
+                        "value": "member"
+                    }
+                ]
+            },
+            "type": "select"
+        },
+        {
+            "props": {
+                "extraInputAttributes": {
+                    "data-testid": "labels-control"
+                },
+                "label": "Labels",
+                "name": "labels",
+                "translations": {
+                    "remove": "Remove :label"
+                }
+            },
+            "type": "tags-input"
+        },
+        {
+            "props": {
+                "extraInputAttributes": {
+                    "data-testid": "attachment-control"
+                },
+                "label": "Attachment",
+                "name": "attachment",
+                "translations": {
+                    "browse": "Choose a file",
+                    "cancel": "Cancel upload of :name",
+                    "drop": "or drop it here",
+                    "failed": "That file could not be uploaded. Try again.",
+                    "remove": "Remove :name",
+                    "too_large": "That file is larger than :max.",
+                    "too_many": "You can attach at most :max files.",
+                    "uploading": "Uploading :name",
+                    "wrong_type": "That file type is not accepted."
+                },
+                "uploadUrl": "/uploads"
+            },
+            "type": "file-upload"
         }
     ],
     "type": "stack"

@@ -7,9 +7,12 @@ use Oriel\Oriel\Schema\Components\Fields\CheckboxList;
 use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
 use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
+use Oriel\Oriel\Schema\Components\Fields\FileUpload;
 use Oriel\Oriel\Schema\Components\Fields\Hidden;
 use Oriel\Oriel\Schema\Components\Fields\Radio;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\Slider;
+use Oriel\Oriel\Schema\Components\Fields\TagsInput;
 use Oriel\Oriel\Schema\Components\Fields\Textarea;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\TimePicker;
@@ -35,6 +38,9 @@ dataset('input bag fields', [
     'radio' => [fn () => Radio::make('plan')->options(['a' => 'A', 'b' => 'B'])],
     'checkbox list' => [fn () => CheckboxList::make('tags')->options(['a' => 'A', 'b' => 'B'])],
     'toggle buttons' => [fn () => ToggleButtons::make('size')->options(['a' => 'A', 'b' => 'B'])],
+    'select' => [fn () => Select::make('role')->options(['a' => 'A', 'b' => 'B'])],
+    'tags input' => [fn () => TagsInput::make('tags')],
+    'file upload' => [fn () => FileUpload::make('attachment')->uploadUrl('/uploads')],
 ]);
 
 it('carries an input bag and omits it when the author set none', function (Closure $make): void {
