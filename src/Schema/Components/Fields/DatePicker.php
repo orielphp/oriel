@@ -8,6 +8,7 @@ use Closure;
 use DateTimeInterface;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\CanBeNative;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\HasDateTuners;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\HasTriggerAttributes;
 use Oriel\Oriel\Schema\Concerns\HasAffixes;
 use Oriel\Oriel\Schema\Concerns\HasPlaceholder;
 
@@ -22,6 +23,7 @@ final class DatePicker extends Field
     use HasAffixes;
     use HasDateTuners;
     use HasPlaceholder;
+    use HasTriggerAttributes;
 
     /** An ISO Y-m-d string. */
     public function default(string|Closure $default): static
@@ -53,6 +55,8 @@ final class DatePicker extends Field
      */
     protected function resolveProps(): array
     {
-        return parent::resolveProps() + $this->affixProps();
+        $props = parent::resolveProps();
+
+        return $props + $this->affixProps() + $this->triggerAttributeProps($props);
     }
 }

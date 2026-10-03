@@ -1,0 +1,11 @@
+{
+    "props": {
+        "extraTriggerAttributes": {
+            "data-testid": "open-calendar"
+        },
+        "label": "Start",
+        "name": "start",
+        "native": false
+    },
+    "type": "date-time-picker"
+}

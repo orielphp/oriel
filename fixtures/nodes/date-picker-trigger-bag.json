@@ -1,0 +1,14 @@
+{
+    "props": {
+        "extraFieldWrapperAttributes": {
+            "data-testid": "due-wrapper"
+        },
+        "extraTriggerAttributes": {
+            "data-testid": "open-calendar"
+        },
+        "label": "Due",
+        "name": "due",
+        "native": false
+    },
+    "type": "date-picker"
+}
