@@ -137,6 +137,10 @@ abstract class Component
 
     public static function make(): static
     {
+        if (func_num_args() > 0) {
+            throw new InvalidArgumentException(sprintf('%s::make() takes no arguments; pass children with ->schema([...]).', static::class));
+        }
+
         $component = static::instantiate();
         $component->configure();
 
