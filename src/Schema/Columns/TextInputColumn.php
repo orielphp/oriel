@@ -8,6 +8,7 @@ use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Columns\Concerns\IsEditable;
 use Oriel\Oriel\Schema\Columns\Contracts\Editable;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 
 /**
  * An inline text input in a table cell, v5's TextInputColumn.
@@ -25,6 +26,7 @@ final class TextInputColumn extends Column implements Editable
     /** The input types the renderer styles and the axe gate has seen. */
     public const array TYPES = ['text', 'number', 'email', 'url'];
 
+    use HasExtraInputAttributes;
     use IsEditable;
 
     private string|Closure $inputType = 'text';

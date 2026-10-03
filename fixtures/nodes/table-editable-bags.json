@@ -1,0 +1,98 @@
+{
+    "props": {
+        "columns": [
+            {
+                "key": "title",
+                "label": "Title"
+            },
+            {
+                "editable": {
+                    "url": "/tasks/cell"
+                },
+                "extraCellAttributes": {
+                    "data-testid": "estimate-cell"
+                },
+                "extraInputAttributes": {
+                    "data-testid": "estimate-control"
+                },
+                "key": "estimate",
+                "label": "Estimate",
+                "type": "text-input"
+            },
+            {
+                "editable": {
+                    "url": "/tasks/cell"
+                },
+                "extraInputAttributes": {
+                    "data-testid": "done-control"
+                },
+                "key": "done",
+                "label": "Done",
+                "type": "checkbox"
+            },
+            {
+                "editable": {
+                    "url": "/tasks/cell"
+                },
+                "extraInputAttributes": {
+                    "data-testid": "status-control"
+                },
+                "key": "status",
+                "label": "Status",
+                "options": [
+                    {
+                        "label": "To do",
+                        "value": "todo"
+                    },
+                    {
+                        "label": "Doing",
+                        "value": "doing"
+                    }
+                ],
+                "type": "select"
+            }
+        ],
+        "emptyStateHeading": "No records",
+        "id": "editable-bags",
+        "pagination": {
+            "lastPage": 1,
+            "page": 1,
+            "pageOptions": [
+                5,
+                10,
+                25,
+                50
+            ],
+            "perPage": 10,
+            "total": 1
+        },
+        "rows": [
+            {
+                "_key": "1",
+                "done": {
+                    "value": true
+                },
+                "estimate": {
+                    "value": "3"
+                },
+                "status": {
+                    "value": "doing"
+                },
+                "title": "Ship the wire"
+            }
+        ],
+        "translations": {
+            "editCell": ":label for :record",
+            "editExpired": "Your session has expired. Reload the page and try again.",
+            "editFailed": "Could not save :label",
+            "editSaving": "Saving",
+            "paginationMore": "More pages",
+            "paginationNext": "Next page",
+            "paginationPrevious": "Previous page",
+            "paginationSummary": "Showing :first to :last of :total results",
+            "perPage": "Rows per page",
+            "perPageAll": "All"
+        }
+    },
+    "type": "table"
+}

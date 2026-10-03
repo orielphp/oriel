@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Columns;
 
 use Oriel\Oriel\Schema\Columns\Concerns\IsEditable;
 use Oriel\Oriel\Schema\Columns\Contracts\Editable;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 
 /**
  * An inline boolean checkbox in a table cell, v5's `CheckboxColumn`.
@@ -20,6 +21,7 @@ use Oriel\Oriel\Schema\Columns\Contracts\Editable;
  */
 final class CheckboxColumn extends Column implements Editable
 {
+    use HasExtraInputAttributes;
     use IsEditable;
 
     public string $type {

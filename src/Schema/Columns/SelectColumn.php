@@ -10,6 +10,7 @@ use Oriel\Oriel\Schema\Columns\Concerns\HasOptionsRelationship;
 use Oriel\Oriel\Schema\Columns\Concerns\IsEditable;
 use Oriel\Oriel\Schema\Columns\Contracts\Editable;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Concerns\CanDisableOptions;
 use Oriel\Oriel\Schema\Support\OptionList;
 use Oriel\Oriel\Schema\Support\PlaceholderScope;
@@ -55,6 +56,7 @@ use Oriel\Oriel\Schema\Support\PlaceholderScope;
 final class SelectColumn extends Column implements Editable
 {
     use CanDisableOptions;
+    use HasExtraInputAttributes;
     use HasOptionsRelationship;
     use IsEditable;
 

@@ -2,8 +2,14 @@
 
 declare(strict_types=1);
 
+use Oriel\Oriel\Schema\Columns\CheckboxColumn;
+use Oriel\Oriel\Schema\Columns\Column;
+use Oriel\Oriel\Schema\Columns\ImageColumn;
 use Oriel\Oriel\Schema\Columns\Layout\Split as LayoutSplit;
+use Oriel\Oriel\Schema\Columns\SelectColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Columns\TextInputColumn;
+use Oriel\Oriel\Schema\Columns\ToggleColumn;
 use Oriel\Oriel\Schema\Components\Table;
 
 // A column's own header cell and body cell take the raw attribute bag. It rides the column
@@ -104,4 +110,52 @@ it('refuses either bag on a column of a layout table, which draws no header row 
 
     // POSITIVE CONTROL: the same layout without a bag builds.
     expect($layout(TextColumn::make('name'))->toNode()['type'])->toBe('table');
+});
+
+// ---- extraInputAttributes() on the editable columns v5 gives it ----
+
+dataset('editable input bag columns', [
+    'text input column' => [fn () => TextInputColumn::make('estimate')->updateStateUsing('/cell')],
+    'checkbox column' => [fn () => CheckboxColumn::make('done')->updateStateUsing('/cell')],
+    'select column' => [fn () => SelectColumn::make('status')->updateStateUsing('/cell')->options(['a' => 'A'])],
+]);
+
+function editableBagProps(Column $column): array
+{
+    $table = Table::make('tasks')->columns([$column])->records([['_key' => '1', 'estimate' => '3', 'done' => true, 'status' => 'a']]);
+
+    return json_decode((string) json_encode($table->toNode()['props']), true)['columns'][0];
+}
+
+it('carries an input bag on an editable column and omits it when the author set none', function (Closure $make): void {
+    expect(editableBagProps($make()))->not->toHaveKey('extraInputAttributes')
+        ->and(editableBagProps($make()->extraInputAttributes(['data-testid' => 'control']))['extraInputAttributes'])->toBe(['data-testid' => 'control']);
+})->with('editable input bag columns');
+
+it('keeps the input bag apart from the cell bag and the header bag', function (Closure $make): void {
+    $column = editableBagProps($make()->extraInputAttributes(['data-a' => 'control'])->extraCellAttributes(['data-b' => 'cell'])->extraHeaderAttributes(['data-c' => 'header']));
+
+    expect($column['extraInputAttributes'])->toBe(['data-a' => 'control'])
+        ->and($column['extraCellAttributes'])->toBe(['data-b' => 'cell'])
+        ->and($column['extraHeaderAttributes'])->toBe(['data-c' => 'header']);
+})->with('editable input bag columns');
+
+it('passes hostile attributes through raw on the editable control', function (Closure $make): void {
+    $hostile = ['onfocus' => 'alert(1)', 'style' => 'position:fixed;inset:0', 'form' => 'other', 'formaction' => 'https://evil.test/', 'name' => 'admin', 'value' => 'forged', 'disabled' => 'false'];
+
+    expect(editableBagProps($make()->extraInputAttributes($hostile))['extraInputAttributes'])->toBe($hostile);
+})->with('editable input bag columns');
+
+it('refuses an input bag closure that asks for the record', function (): void {
+    $column = TextInputColumn::make('estimate')->updateStateUsing('/cell')->extraInputAttributes(fn (array $record): array => ['data-id' => $record['id']]);
+
+    expect(fn () => editableBagProps($column))->toThrow(InvalidArgumentException::class, 'cannot read a record');
+});
+
+it('has no input bag on the columns v5 gives none', function (): void {
+    foreach ([ToggleColumn::class, TextColumn::class, ImageColumn::class] as $class) {
+        expect(method_exists($class, 'extraInputAttributes'))->toBeFalse($class);
+    }
+
+    expect(method_exists(TextInputColumn::class, 'extraInputAttributes'))->toBeTrue();
 });

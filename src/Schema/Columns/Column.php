@@ -629,7 +629,7 @@ abstract class Column
 
         $column += $this->responsiveProps();
 
-        foreach (['header' => 'extraHeaderAttributes', 'cell' => 'extraCellAttributes'] as $slot => $prop) {
+        foreach (['header' => 'extraHeaderAttributes', 'cell' => 'extraCellAttributes', 'input' => 'extraInputAttributes'] as $slot => $prop) {
             $this->refuseRecordReadingBag($slot, $slot);
 
             $attributes = $this->resolvedExtraAttributes($slot);
