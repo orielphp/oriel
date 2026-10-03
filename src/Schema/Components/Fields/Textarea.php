@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 
 /**
  * A multi-line text field. `cols()` is not ported: v5's stylesheet forces the textarea to full
@@ -12,6 +13,8 @@ use Closure;
  */
 final class Textarea extends TextField
 {
+    use HasExtraInputAttributes;
+
     public function rows(int $rows): static
     {
         return $this->prop('rows', $rows);

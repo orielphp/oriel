@@ -1638,6 +1638,17 @@ function fixtureBuilders(): array
                 ['_key' => '1', 'name' => 'Ada Lovelace', 'plan' => 'Pro'],
                 ['_key' => '2', 'name' => 'Grace Hopper', 'plan' => 'Free'],
             ]),
+        // The control's own bag on every field type v5 gives it, each beside a wrapper bag where the
+        // two must stay on separate elements.
+        'nodes/field-input-bags.json' => fn (): Component => Stack::make()->schema([
+            TextInput::make('title')->label('Title')->extraInputAttributes(['data-testid' => 'title-control'])->extraFieldWrapperAttributes(['data-testid' => 'title-wrapper']),
+            Textarea::make('notes')->label('Notes')->extraInputAttributes(['data-testid' => 'notes-control']),
+            Checkbox::make('terms')->label('Terms')->extraInputAttributes(['data-testid' => 'terms-control']),
+            ColorPicker::make('brand')->label('Brand')->extraInputAttributes(['data-testid' => 'brand-control']),
+            DatePicker::make('due')->label('Due')->extraInputAttributes(['data-testid' => 'due-control']),
+            DateTimePicker::make('start')->label('Start')->extraInputAttributes(['data-testid' => 'start-control']),
+            TimePicker::make('at')->label('At')->extraInputAttributes(['data-testid' => 'at-control'])->extraInputAttributes(['data-analytics-id' => 'form.at'], merge: true),
+        ]),
         'nodes/action-group-bags.json' => fn (): Component => ActionGroup::make([
             ActionGroup::make([
                 Action::make('Archive')->action('/oriel-actions/archive'),

@@ -1,0 +1,79 @@
+{
+    "children": [
+        {
+            "props": {
+                "extraFieldWrapperAttributes": {
+                    "data-testid": "title-wrapper"
+                },
+                "extraInputAttributes": {
+                    "data-testid": "title-control"
+                },
+                "label": "Title",
+                "name": "title"
+            },
+            "type": "text-input"
+        },
+        {
+            "props": {
+                "extraInputAttributes": {
+                    "data-testid": "notes-control"
+                },
+                "label": "Notes",
+                "name": "notes"
+            },
+            "type": "textarea"
+        },
+        {
+            "props": {
+                "extraInputAttributes": {
+                    "data-testid": "terms-control"
+                },
+                "label": "Terms",
+                "name": "terms"
+            },
+            "type": "checkbox"
+        },
+        {
+            "props": {
+                "extraInputAttributes": {
+                    "data-testid": "brand-control"
+                },
+                "label": "Brand",
+                "name": "brand"
+            },
+            "type": "color-picker"
+        },
+        {
+            "props": {
+                "extraInputAttributes": {
+                    "data-testid": "due-control"
+                },
+                "label": "Due",
+                "name": "due"
+            },
+            "type": "date-picker"
+        },
+        {
+            "props": {
+                "extraInputAttributes": {
+                    "data-testid": "start-control"
+                },
+                "label": "Start",
+                "name": "start"
+            },
+            "type": "date-time-picker"
+        },
+        {
+            "props": {
+                "extraInputAttributes": {
+                    "data-analytics-id": "form.at",
+                    "data-testid": "at-control"
+                },
+                "label": "At",
+                "name": "at"
+            },
+            "type": "time-picker"
+        }
+    ],
+    "type": "stack"
+}

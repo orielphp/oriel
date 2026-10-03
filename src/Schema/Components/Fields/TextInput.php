@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Concerns\HasAffixes;
 
 /**
@@ -17,6 +18,7 @@ use Oriel\Oriel\Schema\Concerns\HasAffixes;
 final class TextInput extends TextField
 {
     use HasAffixes;
+    use HasExtraInputAttributes;
 
     /** The same vocabulary as TextInputColumn::TYPES. */
     public const array TYPES = ['text', 'number', 'email', 'url', 'tel', 'password'];
