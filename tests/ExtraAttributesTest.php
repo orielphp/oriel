@@ -28,6 +28,7 @@ const ORIEL_EXTRA_ATTRIBUTE_SURFACES = [
     'Oriel\Oriel\Schema\Columns\ColumnGroup::extraHeaderAttributes',
     'Oriel\Oriel\Schema\Columns\Column::extraHeaderAttributes',
     'Oriel\Oriel\Schema\Columns\Column::extraCellAttributes',
+    'Oriel\Oriel\Schema\Concerns\Display\HasImageDisplay::extraImgAttributes',
 ];
 
 it('carries a trigger bag and omits it when the author set none', function () {
