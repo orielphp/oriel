@@ -83,3 +83,7 @@ The playground's CI was red at the start of the session on the tests job, and th
 ## Consequences
 
 Three repos run on Inertia 3.8 and 3.5, the cancel contract is a test that goes red on the next release that changes it, and the comments that stated a falsified rule are corrected. The parity dashboard is unchanged by this record. The wire is unchanged. Nothing in the upgrade was adopted, and each refusal states its line count.
+
+## Amendment (2026-10-03): the escape is on both sides, the proof's layer is the playground, and the record link bag sits inside the cell
+
+The `<` escape is on BOTH sides: inertia-laravel writes it on the server (`JSON_HEX_TAG` at `src/Directive.php:24` and `src/View/Components/App.php:20`, installed v3.5.1), and the client's `buildSSRBody` escapes `<` and `/` too (`@inertiajs/core` 3.8.0, `dist/index.js:5411`), so the table row that called the client half server render only was incomplete. The proofs for that row live at the playground layer (`tests/Feature/InertiaInitialPageTest.php`, a probe route over the real served page), and no renderer test holds it. ADR-0134 D5 says the record link bag lands on the record anchor; v5 renders that anchor as the per cell wrapper INSIDE the `td` (`packages/tables/resources/views/index.blade.php:2446`, v5.9.0), not on the `td` itself, which is where Oriel's anchor sits too.
