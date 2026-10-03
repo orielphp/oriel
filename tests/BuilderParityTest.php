@@ -1655,6 +1655,17 @@ function fixtureBuilders(): array
             TagsInput::make('labels')->label('Labels')->extraInputAttributes(['data-testid' => 'labels-control']),
             FileUpload::make('attachment')->label('Attachment')->uploadUrl('/uploads')->extraInputAttributes(['data-testid' => 'attachment-control']),
         ]),
+        // The editable columns' control bag, beside the cell bag on the td around it.
+        'nodes/table-editable-bags.json' => fn (): Component => Table::make('editable-bags')
+            ->columns([
+                TextColumn::make('title')->label('Title'),
+                TextInputColumn::make('estimate')->label('Estimate')->updateStateUsing('/tasks/cell')->extraInputAttributes(['data-testid' => 'estimate-control'])->extraCellAttributes(['data-testid' => 'estimate-cell']),
+                CheckboxColumn::make('done')->label('Done')->updateStateUsing('/tasks/cell')->extraInputAttributes(['data-testid' => 'done-control']),
+                SelectColumn::make('status')->label('Status')->updateStateUsing('/tasks/cell')->options(['todo' => 'To do', 'doing' => 'Doing'])->extraInputAttributes(['data-testid' => 'status-control']),
+            ])
+            ->records([
+                ['_key' => '1', 'title' => 'Ship the wire', 'estimate' => '3', 'done' => true, 'status' => 'doing'],
+            ]),
         'nodes/action-group-bags.json' => fn (): Component => ActionGroup::make([
             ActionGroup::make([
                 Action::make('Archive')->action('/oriel-actions/archive'),
