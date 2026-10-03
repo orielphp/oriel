@@ -82,3 +82,13 @@ Mutants run by the session against committed work, each with the diff stat clean
 ## Consequences
 
 The gap is 8 rows (3 missing, 5 partial). The parity board is 264 rows: 176 full, 5 partial, 3 missing, 25 rejected, 30 settled, 25 oriel-only. `ColumnGroup` is `settled` and has left the gap map. Moving a whole group and the nested manager toggle are no longer carried.
+
+## Amendment: the three items the Filed section carried, closed
+
+Three items listed under Filed or Divergences are settled here.
+
+**The saved view's `hidden` list.** It no longer accepts a key the column manager cannot toggle. Both seams drop it, per ADR-0069's rule that a stored key which no longer fits is dropped rather than refused: the server's capture (`boundColumnState()`) keeps a hidden key only when the column is toggleable, and the renderer's `applyViewColumns()` does the same when a stored view is applied, because a view row written by an older release or by the application itself never passed through the capture. Each seam has its own test, and a mutant that restores the old pool fails each one.
+
+**v5 repairs where Oriel refuses.** Read again at the v5.9.0 clone (`packages/tables/src/Concerns/HasColumnManager.php`, `syncItemFromDefaultTableColumnState()` and `syncGroupFromDefaultTableColumnState()`): a stored entry that matches no default is silently dropped, and a default member the stored state lacks is merged at the END of its group, so a stray entry or a split order is repaired without a word. Oriel keeps refusing a saved view whose order would split a group, because a reader's explicit order is intent and a silent reseat would store something the reader never wrote. This is a deliberate divergence and the ColumnGroup cell carries it.
+
+**The deferred-form flake.** The hypothesis held. `tests/deferred-form.test.ts` waited with `flushPromises()`, which schedules through `setImmediate`, while the page lane releases its next round trip from a `setTimeout(0)` (`orielDeferred.ts`, in `pump()`), so under load the check phase can run before the timer and the follow-up request has not been sent yet. Measured, not inferred: 3 failures in 20 runs of the file beside a full suite (two different tests, at the second `post` count), and the failure is deterministic once the lane's timer is made slower than the immediate while the test's own wait is slower still, which fails exactly the two flaking sites. The fix awaits the lane's macrotask with the file's existing `settle()` at those three waits; no retry was added. Afterwards the same load run passed 20 of 20 and three full suites passed.
