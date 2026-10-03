@@ -126,6 +126,39 @@ abstract class RelationManager
      */
     protected static ?array $recordSelectSearchColumns = null;
 
+    /** @var Model|Closure(): Model|null */
+    private Model|Closure|null $owner = null;
+
+    /**
+     * The manager as the owner's own instance, so table() and form() can read the owner through
+     * getOwnerRecord() as v5's do. A Closure defers resolving the owner until something asks.
+     *
+     * @param  Model|Closure(): Model|null  $owner
+     */
+    protected static function forOwner(Model|Closure|null $owner): static
+    {
+        $manager = new static;
+        $manager->owner = $owner;
+
+        return $manager;
+    }
+
+    /**
+     * The record this manager hangs from, v5's `getOwnerRecord()`. Set on every instance Oriel
+     * builds. The static mutate hooks cannot read it, as they have no instance: they are static
+     * so an override keeps working, and `handleRecordCreation()` receives the owner itself.
+     */
+    public function getOwnerRecord(): Model
+    {
+        $owner = $this->owner instanceof Closure ? ($this->owner)() : $this->owner;
+
+        return $this->owner = $owner ?? throw new LogicException(sprintf(
+            '%s was built with no owner record. Build it through %s::getTable($owner) or ::relationshipForm(owner: $owner) rather than `new`.',
+            static::class,
+            static::class,
+        ));
+    }
+
     /** The child table. Receives a Table already scoped, identified, and named. */
     abstract public function table(Table $table): Table;
 
@@ -144,9 +177,9 @@ abstract class RelationManager
      * EditAction build theirs; otherwise a container shown only on create or on edit would be
      * hidden when its route saved, and written nowhere.
      */
-    public static function relationshipForm(?Operation $operation = null): Form
+    public static function relationshipForm(?Operation $operation = null, Model|Closure|null $owner = null): Form
     {
-        return (new static)->form(Form::make('/')->operation($operation));
+        return static::forOwner($owner)->form(Form::make('/')->operation($operation));
     }
 
     /**
@@ -165,11 +198,15 @@ abstract class RelationManager
             return;
         }
 
-        [$manager, $write, $resource] = self::managerWrite($url, $method) ?? [null, null, null];
+        [$manager, $write, $resource, $ownerKey] = self::managerWrite($url, $method) ?? [null, null, null, null];
 
         if ($manager === null) {
             return;
         }
+
+        $owner = is_string($resource) && is_subclass_of($resource, Resource::class) && is_string($ownerKey)
+            ? static fn (): Model => $resource::resolveRecord($ownerKey)
+            : null;
 
         // A field that saves through its own relation is saved only when form() declares it too.
         $related = is_string($resource) && is_subclass_of($resource, Resource::class)
@@ -186,12 +223,12 @@ abstract class RelationManager
 
         $saved = match ($write) {
             'store' => [
-                ...$manager::relationshipForm(Operation::Create)->relationshipFieldNamesUnderOperation(),
-                ...($related === null ? [] : $manager::relationshipForm(Operation::Create)->model($related)->relationshipSyncFieldNames()),
+                ...$manager::relationshipForm(Operation::Create, $owner)->relationshipFieldNamesUnderOperation(),
+                ...($related === null ? [] : $manager::relationshipForm(Operation::Create, $owner)->model($related)->relationshipSyncFieldNames()),
             ],
             'update' => [
-                ...$manager::relationshipForm(Operation::Edit)->relationshipFieldNamesUnderOperation(),
-                ...($related === null ? [] : $manager::relationshipForm(Operation::Edit)->model($related)->relationshipSyncFieldNames()),
+                ...$manager::relationshipForm(Operation::Edit, $owner)->relationshipFieldNamesUnderOperation(),
+                ...($related === null ? [] : $manager::relationshipForm(Operation::Edit, $owner)->model($related)->relationshipSyncFieldNames()),
             ],
             default => [],
         };
@@ -220,7 +257,7 @@ abstract class RelationManager
         };
     }
 
-    /** @return array{class-string<self>, string, mixed}|null the manager whose route answers, its handler, and its resource */
+    /** @return array{class-string<self>, string, mixed, mixed}|null the manager whose route answers, its handler, its resource and the owner's route key */
     private static function managerWrite(string $url, string $method): ?array
     {
         try {
@@ -231,7 +268,7 @@ abstract class RelationManager
 
         $manager = $route->defaults['relationManager'] ?? null;
 
-        return is_string($manager) && is_subclass_of($manager, self::class) ? [$manager, $route->getActionMethod(), $route->defaults['resource'] ?? null] : null;
+        return is_string($manager) && is_subclass_of($manager, self::class) ? [$manager, $route->getActionMethod(), $route->defaults['resource'] ?? null, $route->parameter('record')] : null;
     }
 
     public static function getRelationshipName(): string
@@ -411,7 +448,7 @@ abstract class RelationManager
             );
         }
 
-        $table = (new static)->table($table);
+        $table = static::forOwner($parent)->table($table);
         $resource = static::routedResource();
 
         if ($resource === null) {
@@ -468,7 +505,7 @@ abstract class RelationManager
         $child = $row === null ? null : static::resolveRecord($parent, $row);
         $operation = $child === null ? Operation::Create : Operation::Edit;
 
-        $form = static::relationshipForm($operation);
+        $form = static::relationshipForm($operation, $parent);
         $form->model(static::getRelationship($parent)->getRelated()::class);
         $form->record($child);
         $form->applyReactiveContext(ReactiveContext::recordOnly($child, $operation)->withRecord($child, static::getRelationship($parent)->getRelated()::class));
