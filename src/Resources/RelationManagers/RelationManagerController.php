@@ -10,7 +10,6 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -457,13 +456,11 @@ final class RelationManagerController
         $parent = $this->writableParent($manager, $resource, $request);
         $record = $manager::resolveRecord($parent, $this->childKey($request));
 
+        $this->refuseUnlessTrashed($record, 'restored');
+
         $manager::authorizeMutation($parent, 'restore', $record);
 
-        if (! method_exists($record, 'restore')) {
-            throw $this->notSoftDeleting($record, 'restored');
-        }
-
-        $record->restore();
+        SoftDeleteState::restore($record);
         $manager::sendRestoredNotification();
 
         return $manager::redirectAfterMutation($resource, $parent);
@@ -477,11 +474,9 @@ final class RelationManagerController
         $parent = $this->writableParent($manager, $resource, $request);
         $record = $manager::resolveRecord($parent, $this->childKey($request));
 
-        $manager::authorizeMutation($parent, 'forceDelete', $record);
+        $this->refuseUnlessTrashed($record, 'force deleted');
 
-        if (! method_exists($record, 'trashed')) {
-            throw $this->notSoftDeleting($record, 'force deleted');
-        }
+        $manager::authorizeMutation($parent, 'forceDelete', $record);
 
         $record->forceDelete();
         $manager::sendForceDeletedNotification();
@@ -496,12 +491,12 @@ final class RelationManagerController
      */
     public function bulkRestore(Request $request): RedirectResponse
     {
-        return $this->bulkSoftDelete($request, 'restoreAny', 'restored', static fn (Model $record): bool => method_exists($record, 'restore') && SoftDeleteState::isTrashed($record) && $record->restore() === true);
+        return $this->bulkSoftDelete($request, 'restoreAny', 'restored', static fn (Model $record): bool => SoftDeleteState::isTrashed($record) && SoftDeleteState::restore($record));
     }
 
     public function bulkForceDelete(Request $request): RedirectResponse
     {
-        return $this->bulkSoftDelete($request, 'forceDeleteAny', 'force deleted', static fn (Model $record): bool => method_exists($record, 'trashed') && $record->forceDelete() === true);
+        return $this->bulkSoftDelete($request, 'forceDeleteAny', 'force deleted', static fn (Model $record): bool => SoftDeleteState::isTrashed($record) && $record->forceDelete() === true);
     }
 
     /** @param  Closure(Model): bool  $operation */
@@ -515,7 +510,7 @@ final class RelationManagerController
 
         $relation = $manager::getRelationship($parent);
 
-        if (! in_array(SoftDeletes::class, class_uses_recursive($relation->getRelated()), true)) {
+        if (! SoftDeleteState::usesSoftDeletes($relation->getRelated())) {
             throw $this->notSoftDeleting($relation->getRelated(), $verb);
         }
         $this->refuseDuplicateKeys($manager, $relation, 'bulk '.($ability === 'restoreAny' ? 'restore' : 'force delete'));
@@ -560,6 +555,16 @@ final class RelationManagerController
             class_basename($relation->getRelated()),
             $operation,
         ));
+    }
+
+    /** A live child is answered as a key that does not resolve, so the two cannot be told apart. */
+    private function refuseUnlessTrashed(Model $record, string $verb): void
+    {
+        if (! SoftDeleteState::usesSoftDeletes($record)) {
+            throw $this->notSoftDeleting($record, $verb);
+        }
+
+        abort_unless(SoftDeleteState::isTrashed($record), 404);
     }
 
     private function notSoftDeleting(Model $record, string $verb): RuntimeException

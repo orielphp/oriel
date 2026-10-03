@@ -108,7 +108,7 @@ These register, beside the export and import routes described on the [exports](2
 
 `record` is the parent and `child` is the child. Both names are reserved on these routes, alongside the `record` and `resource` a resource route already reserves. The GET on a child exists so an edit modal's `prefill()` has something to read.
 
-Every mutation route is bound whether or not an action points at it, since a manager's actions live on a table your page draws. `routes(ProjectResource::class, except: [...])` leaves unbound the ones you draw no action for: `destroy`, `bulkDestroy`, and the attach family (`attach`, `detach`, `bulkDetach`, `attachable`) or the associate family (`associate`, `dissociate`, `bulkDissociate`, `associatable`). A name for the other family is ignored and an unknown one is refused at registration.
+Every mutation route is bound whether or not an action points at it, since a manager's actions live on a table your page draws, except the four soft-delete routes (`restore`, `forceDelete`, `bulkRestore`, `bulkForceDelete`), which bind only when the related model uses `SoftDeletes`. `routes(ProjectResource::class, except: [...])` leaves unbound the ones you draw no action for: `destroy`, `bulkDestroy`, and the attach family (`attach`, `detach`, `bulkDetach`, `attachable`) or the associate family (`associate`, `dissociate`, `bulkDissociate`, `associatable`). A name for the other family is ignored and an unknown one is refused at registration.
 
 The write routes ask the related model's policy before they write, with Filament v5's ability names:
 
@@ -125,7 +125,7 @@ The write routes ask the related model's policy before they write, with Filament
 | `dissociate` | `dissociate` | the user and the child |
 | `bulkDissociate` | `dissociateAny` | the user |
 
-The parent and the child are resolved through the parent first, so a row outside the relation never reaches the policy: `update` and `destroy` answer 404 for it, and `detach` and `dissociate` keep answering as they did, a redirect that changes nothing. A model with no policy, or a policy without the method, allows the request, as Filament does by default. The bulk routes ask the `Any` method once, as Filament does unless a bulk action opts into per record checks, so a policy that must refuse a single record in a bulk delete is enforced by scoping the manager's table, not by `delete()`. Override `authorizeMutation(Model $parent, string $ability, ?Model $record = null)` on a manager to answer differently, or with an empty body to opt it out.
+The parent and the child are resolved through the parent first, so a row outside the relation never reaches the policy: `update` and `destroy` answer 404 for it, and `detach` and `dissociate` keep answering as they did, a redirect that changes nothing. A model with no policy, or a policy without the method, allows the request, as Filament does by default. The bulk routes ask the `Any` method once, as Filament does unless a bulk action opts into per record checks, so a policy that must refuse a single record in a bulk delete is enforced by scoping the manager's table, not by `delete()`. Override `authorizeMutation(Model $parent, string $ability, ?Model $record = null)` on a manager to answer differently, or with an empty body to opt it out. On a `BelongsToMany`, bulk delete deletes the related model itself, as v5 does, so pivot rows other owners hold for it are left dangling unless the database cascades them.
 
 The options route serves the async selects of the manager's own `form()`, as the resource options route serves a resource's. A select there that is searchable over a relationship, or searches with `getSearchResultsUsing()`, is pointed at it automatically, including in create and edit modals you add to the table outside `table()`. The parent resolves through the resource and an edit form's `?row=` through the parent, so another parent's child is a 404, and a search closure's `$record` is that child. A row action declared in `table()` keeps its own gate: the row resolves through the table's query, and a row the action is hidden for is a 404, as its modal would refuse to open.
 
@@ -346,6 +346,8 @@ The embedded list is the same one the options route serves, so the already-attac
 
 A `HasMany` or `MorphMany` child already exists somewhere and just needs its foreign key pointed here. That is `associateAction()`, `dissociateAction()` and `dissociateBulkAction()`, built exactly like the attach family and riding the same picker contract. Dissociating nulls the foreign key rather than deleting the record.
 
+**Associate trusts the picker query, so scope it.** Associate accepts any related row the picker query can see (scoped only by global scopes) and moves it from its current owner without asking that owner's `update` or the child's own policy. A multi tenant app must override `modifyPickerQuery()` to scope it to the rows this user may take, as v5 expects. The same override guards the options and the keys the route accepts.
+
 ```php
 class TasksRelationManager extends RelationManager
 {
@@ -381,7 +383,7 @@ Filament switches the pivot column naming in this mode (bare `role` rather than 
 
 ## Restoring and force deleting
 
-A manager whose related model soft deletes can restore and permanently delete its children, one at a time or in bulk. There are four routes, bound by `routes()` beside the others:
+A manager whose related model soft deletes can restore and permanently delete its children, one at a time or in bulk. There are four routes, bound by `routes()` beside the others when the related model uses `SoftDeletes`:
 
 | Method | Path | Route name | Policy ability |
 | --- | --- | --- | --- |
@@ -421,7 +423,7 @@ The four actions are built by the manager, since it knows the URLs: `restoreActi
 
 The bulk routes resolve the selection against the manager's own table, so the trashed filter's state has to reach them for a trashed row to be selectable, which the client does by carrying the table's query string onto the action. Without a `TrashedFilter` in `table()` a trashed row is never on screen, and a bulk restore finds nothing. A selection that could only be partly processed (a live row among them) says so, through [BulkProcessingReport](10-tables/13-soft-deletes.md#reporting-what-a-bulk-operation-actually-did). As with bulk delete, a policy that refuses `restore` for one child while allowing `restoreAny` does not stop that child in a bulk restore, and a bulk write on a manager that allows duplicates is refused, since its row keys are pivot keys.
 
-Both single routes and both bulk routes refuse loudly on a model that does not use `SoftDeletes`, and `routes(except: ['restore', 'forceDelete', 'bulkRestore', 'bulkForceDelete'])` leaves any of them unbound. Replicate is not here: no manager route copies a child.
+On a manager whose related model does not use `SoftDeletes` the four routes are not bound at all (they answer 404, and `getUrl()` for them throws a `LogicException` naming the manager), so a policy that denies `delete` but declares no `forceDelete` method cannot be walked around. Only a trashed child is restored or permanently deleted: a live child answers 404, as a key that does not resolve does, and in a bulk write it counts as a failure and is left alone. `routes(except: ['restore', 'forceDelete', 'bulkRestore', 'bulkForceDelete'])` leaves any of them unbound. Replicate is not here: no manager route copies a child.
 
 ## Supported relationships
 
