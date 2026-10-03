@@ -267,7 +267,9 @@ abstract class Exporter
     /** @param  list<mixed>  $values */
     public function makeXlsxRow(array $values, ?Style $style = null): Row
     {
-        return Row::fromValues(array_map(static fn (mixed $value): mixed => is_scalar($value) || $value === null ? $value : (string) json_encode($value), $values), $style);
+        $cells = array_map(static fn (mixed $value): mixed => is_scalar($value) || $value === null ? $value : (string) json_encode($value), $values);
+
+        return $style === null ? Row::fromValues($cells) : Row::fromValuesWithStyle($cells, $style);
     }
 
     public function configureXlsxWriterAfterOpen(Writer $writer): Writer
