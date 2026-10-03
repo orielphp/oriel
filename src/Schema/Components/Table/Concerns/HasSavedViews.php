@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Columns\Column;
+use Oriel\Oriel\Schema\Columns\ColumnGroup;
 use Oriel\Oriel\Schema\Concerns\HasSavedConfigurations;
 use Oriel\Oriel\Schema\Configurations\SavedView;
 use Oriel\Oriel\Schema\QueryBuilder\InvalidRuleTree;
@@ -312,6 +313,45 @@ trait HasSavedViews
     }
 
     /**
+     * The renderer's reading of a stored order: a column the order leaves out is seated after the
+     * last present member of its own group, so a short order keeps its groups, and any other goes to
+     * the tail in declaration order.
+     *
+     * @param  list<string>  $order
+     * @param  list<string>  $declared
+     * @return list<string>
+     */
+    private function reconcileColumnOrder(array $order, array $declared): array
+    {
+        $groups = array_map(
+            static fn (ColumnGroup $group): array => array_map(static fn (Column $member): string => $member->key, $group->getColumns()),
+            $this->columnGroups,
+        );
+
+        foreach (array_diff($declared, $order) as $key) {
+            $members = [];
+
+            foreach ($groups as $group) {
+                if (in_array($key, $group, true)) {
+                    $members = $group;
+                }
+            }
+
+            $anchor = -1;
+
+            foreach ($order as $index => $candidate) {
+                if (in_array($candidate, $members, true)) {
+                    $anchor = $index;
+                }
+            }
+
+            array_splice($order, $anchor === -1 ? count($order) : $anchor + 1, 0, [$key]);
+        }
+
+        return $order;
+    }
+
+    /**
      * A group's members are one run, so an order that would split one is refused, where an unknown
      * or repeated key is dropped: the reader's own state never splits a group, so this is a forged
      * or broken payload and not a stale one. It is judged as the renderer will read it, with the
@@ -327,7 +367,7 @@ trait HasSavedViews
      */
     private function refuseOrderThatSplitsAGroup(array $order, array $declared): void
     {
-        $reconciled = [...$order, ...array_values(array_diff($declared, $order))];
+        $reconciled = $this->reconcileColumnOrder($order, $declared);
 
         if ($this->hasReorderableColumns()) {
             $fixed = array_map(
