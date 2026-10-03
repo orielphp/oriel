@@ -113,3 +113,7 @@ The file upload row is `settled`. Ten of ADR-0125's builds remain for 1.0 (3 S, 
 ## References
 
 ADR-0042 (the upload token), ADR-0057 (link belts), ADR-0110 (private delivery), ADR-0125 (the readiness read), ADR-0126, `docs/security-audit.md`, `docs/26-the-wire-protocol.md`.
+
+## Amendment (2026-10-03): cropperjs is a caret range, and cropperjs 2 is filed
+
+D1 pinned cropperjs exactly at 1.6.2 on no named breakage, which the 2026-10-03 verdict (ADR-0002 amendment) no longer allows. The manifests now say `^1.6.2`, and the missing peer hint reads `cropperjs@^1.6`. cropperjs 2.2.0 is a rewrite to web components. The editor uses v1's imperative API throughout (`zoom`, `zoomTo`, `rotate`, `scaleX`, `scaleY`, `setDragMode`, `setAspectRatio`, `getData`, `setData`, `getCroppedCanvas`, the `crop` event with its `x`, `y`, `width`, `height`, `rotate` detail, and the `viewMode` and `wheelZoomRatio` options). v2 replaces them with `<cropper-canvas>`, `<cropper-image>` and `<cropper-selection>` elements: `rotate` becomes `$rotate` on the image in radians, `getCroppedCanvas` becomes `$toCanvas` on the selection, there is no `getData`/`setData` pair and no `viewMode`. The port rewrites the 456 line editor, its numeric inputs and its tests and needs a walk test, so it is sized M and filed, not built.
