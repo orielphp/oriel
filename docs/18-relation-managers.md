@@ -377,6 +377,50 @@ A row is then the **pivot row**, keyed by the pivot table's own key, which is wh
 
 Filament switches the pivot column naming in this mode (bare `role` rather than `pivot.role`) because it stops aliasing the pivot columns. Oriel keeps one convention in both modes.
 
+## Restoring and force deleting
+
+A manager whose related model soft deletes can restore and permanently delete its children, one at a time or in bulk. There are four routes, bound by `routes()` beside the others:
+
+| Method | Path | Route name | Policy ability |
+| --- | --- | --- | --- |
+| PUT | `{slug}/{record}/{relationship}/{child}/restore` | `.restore` | `restore`, with the child |
+| DELETE | `{slug}/{record}/{relationship}/{child}/force` | `.forceDelete` | `forceDelete`, with the child |
+| PUT | `{slug}/{record}/{relationship}/bulk-restore` | `.bulkRestore` | `restoreAny`, with the related class |
+| DELETE | `{slug}/{record}/{relationship}/bulk-force-delete` | `.bulkForceDelete` | `forceDeleteAny`, with the related class |
+
+Like every write here, the owner's `update` is asked first, and a child resolves through the owner's relation, so another owner's trashed child is a 404 and cannot be restored or deleted through this route. A trashed child is reachable only once the manager opts into resolving them, with the same override a resource uses:
+
+```php
+use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Oriel\Oriel\Resources\RelationManagers\RelationManager;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\TrashedFilter;
+
+class TasksRelationManager extends RelationManager
+{
+    protected static string $relationship = 'tasks';
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->columns([TextColumn::make('title')])
+            ->filters([TrashedFilter::make()]);
+    }
+
+    protected static function recordRouteBindingWithoutScopes(): array
+    {
+        return [SoftDeletingScope::class];
+    }
+}
+```
+
+The four actions are built by the manager, since it knows the URLs: `restoreAction($resource, $parent)`, `forceDeleteAction($resource, $parent)`, `restoreBulkAction($resource, $parent)` and `forceDeleteBulkAction($resource, $parent)`. They are the [soft-delete presets](10-tables/13-soft-deletes.md) pointed at this parent's routes, so a restore shows only on a trashed row.
+
+The bulk routes resolve the selection against the manager's own table, so the trashed filter's state has to reach them for a trashed row to be selectable, which the client does by carrying the table's query string onto the action. Without a `TrashedFilter` in `table()` a trashed row is never on screen, and a bulk restore finds nothing. A selection that could only be partly processed (a live row among them) says so, through [BulkProcessingReport](10-tables/13-soft-deletes.md#reporting-what-a-bulk-operation-actually-did). As with bulk delete, a policy that refuses `restore` for one child while allowing `restoreAny` does not stop that child in a bulk restore, and a bulk write on a manager that allows duplicates is refused, since its row keys are pivot keys.
+
+Both single routes and both bulk routes refuse loudly on a model that does not use `SoftDeletes`, and `routes(except: ['restore', 'forceDelete', 'bulkRestore', 'bulkForceDelete'])` leaves any of them unbound. Replicate is not here: no manager route copies a child.
+
 ## Supported relationships
 
 A relation manager manages `HasMany`, `MorphMany`, `BelongsToMany` and `MorphToMany`.

@@ -599,6 +599,8 @@ it('registers parent-scoped routes with derived names', function () {
         'rm-projects.tasks.dissociate' => 'DELETE rm-projects/{record}/tasks/{child}/dissociate',
         'rm-projects.tasks.store' => 'POST rm-projects/{record}/tasks',
         'rm-projects.tasks.bulkDestroy' => 'POST rm-projects/{record}/tasks/bulk-destroy',
+        'rm-projects.tasks.bulkRestore' => 'PUT rm-projects/{record}/tasks/bulk-restore',
+        'rm-projects.tasks.bulkForceDelete' => 'DELETE rm-projects/{record}/tasks/bulk-force-delete',
         'rm-projects.tasks.export' => 'POST rm-projects/{record}/tasks/export/{exportAction}',
         'rm-projects.tasks.import' => 'POST rm-projects/{record}/tasks/import/{importAction}',
         'rm-projects.tasks.import-upload' => 'POST rm-projects/{record}/tasks/import/{importAction}/upload',
@@ -607,6 +609,8 @@ it('registers parent-scoped routes with derived names', function () {
         'rm-projects.tasks.show' => 'GET rm-projects/{record}/tasks/{child}',
         'rm-projects.tasks.update' => 'PUT rm-projects/{record}/tasks/{child}',
         'rm-projects.tasks.destroy' => 'DELETE rm-projects/{record}/tasks/{child}',
+        'rm-projects.tasks.restore' => 'PUT rm-projects/{record}/tasks/{child}/restore',
+        'rm-projects.tasks.forceDelete' => 'DELETE rm-projects/{record}/tasks/{child}/force',
     ]);
 });
 
@@ -625,6 +629,8 @@ it('registers the attach family, and only it, for a pivot relationship', functio
         'rm-projects.tags.detach' => 'DELETE rm-projects/{record}/tags/{child}/detach',
         'rm-projects.tags.store' => 'POST rm-projects/{record}/tags',
         'rm-projects.tags.bulkDestroy' => 'POST rm-projects/{record}/tags/bulk-destroy',
+        'rm-projects.tags.bulkRestore' => 'PUT rm-projects/{record}/tags/bulk-restore',
+        'rm-projects.tags.bulkForceDelete' => 'DELETE rm-projects/{record}/tags/bulk-force-delete',
         'rm-projects.tags.export' => 'POST rm-projects/{record}/tags/export/{exportAction}',
         'rm-projects.tags.import' => 'POST rm-projects/{record}/tags/import/{importAction}',
         'rm-projects.tags.import-upload' => 'POST rm-projects/{record}/tags/import/{importAction}/upload',
@@ -633,6 +639,8 @@ it('registers the attach family, and only it, for a pivot relationship', functio
         'rm-projects.tags.show' => 'GET rm-projects/{record}/tags/{child}',
         'rm-projects.tags.update' => 'PUT rm-projects/{record}/tags/{child}',
         'rm-projects.tags.destroy' => 'DELETE rm-projects/{record}/tags/{child}',
+        'rm-projects.tags.restore' => 'PUT rm-projects/{record}/tags/{child}/restore',
+        'rm-projects.tags.forceDelete' => 'DELETE rm-projects/{record}/tags/{child}/force',
     ]);
 
     // The suppression needs its positive control, and it has one above: the
