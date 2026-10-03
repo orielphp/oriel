@@ -73,6 +73,66 @@
                 "name": "at"
             },
             "type": "time-picker"
+        },
+        {
+            "props": {
+                "extraInputAttributes": {
+                    "data-testid": "plan-option"
+                },
+                "label": "Plan",
+                "name": "plan",
+                "options": [
+                    {
+                        "label": "Free",
+                        "value": "free"
+                    },
+                    {
+                        "label": "Pro",
+                        "value": "pro"
+                    }
+                ]
+            },
+            "type": "radio"
+        },
+        {
+            "props": {
+                "extraInputAttributes": {
+                    "data-testid": "tags-option"
+                },
+                "label": "Tags",
+                "name": "tags",
+                "options": [
+                    {
+                        "label": "A",
+                        "value": "a"
+                    },
+                    {
+                        "label": "B",
+                        "value": "b"
+                    }
+                ]
+            },
+            "type": "checkbox-list"
+        },
+        {
+            "props": {
+                "extraInputAttributes": {
+                    "data-testid": "size-option"
+                },
+                "label": "Size",
+                "name": "size",
+                "options": [
+                    {
+                        "label": "S",
+                        "value": "s"
+                    },
+                    {
+                        "label": "M",
+                        "value": "m"
+                    }
+                ]
+            },
+            "type": "toggle-buttons"
         }
     ],
     "type": "stack"

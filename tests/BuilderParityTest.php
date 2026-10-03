@@ -1648,6 +1648,9 @@ function fixtureBuilders(): array
             DatePicker::make('due')->label('Due')->extraInputAttributes(['data-testid' => 'due-control']),
             DateTimePicker::make('start')->label('Start')->extraInputAttributes(['data-testid' => 'start-control']),
             TimePicker::make('at')->label('At')->extraInputAttributes(['data-testid' => 'at-control'])->extraInputAttributes(['data-analytics-id' => 'form.at'], merge: true),
+            Radio::make('plan')->label('Plan')->options(['free' => 'Free', 'pro' => 'Pro'])->extraInputAttributes(['data-testid' => 'plan-option']),
+            CheckboxList::make('tags')->label('Tags')->options(['a' => 'A', 'b' => 'B'])->extraInputAttributes(['data-testid' => 'tags-option']),
+            ToggleButtons::make('size')->label('Size')->options(['s' => 'S', 'm' => 'M'])->extraInputAttributes(['data-testid' => 'size-option']),
         ]),
         'nodes/action-group-bags.json' => fn (): Component => ActionGroup::make([
             ActionGroup::make([

@@ -6,6 +6,7 @@ namespace Oriel\Oriel\Schema\Components\Fields;
 
 use Closure;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Components\Fields\Concerns\HasExtraInputAttributes;
 use Oriel\Oriel\Schema\Components\Fields\Concerns\NormalizesOptions;
 use Oriel\Oriel\Schema\Enums\GridDirection;
 use Oriel\Oriel\Schema\Enums\Size;
@@ -22,6 +23,7 @@ use Oriel\Oriel\Schema\Enums\Size;
  */
 final class ToggleButtons extends Field
 {
+    use HasExtraInputAttributes;
     use NormalizesOptions;
 
     /**
