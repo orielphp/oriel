@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Model;
 use Oriel\Oriel\Schema\Columns\ImageColumn;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Components\Infolist;
@@ -72,4 +73,11 @@ it('passes hostile image attributes through raw, which is the rule of the channe
 it('refuses a list where a map was meant', function (): void {
     expect(fn () => ImageColumn::make('avatar')->extraImgAttributes(['data-flag']))->toThrow(InvalidArgumentException::class, 'non-empty string')
         ->and(fn () => ImageEntry::make('avatar')->extraImgAttributes(['data-flag']))->toThrow(InvalidArgumentException::class, 'non-empty string');
+});
+
+it('refuses an image bag closure that asks for the record, which an image bag cannot read', function (): void {
+    expect(fn () => imageColumnProps(ImageColumn::make('avatar')->extraImgAttributes(fn (array $record): array => ['data-id' => $record['id']])))
+        ->toThrow(InvalidArgumentException::class, 'cannot read a record')
+        ->and(fn () => imageEntryProps(ImageEntry::make('avatar')->extraImgAttributes(fn (?Model $record = null): array => [])))
+        ->toThrow(InvalidArgumentException::class, 'cannot read a record');
 });
