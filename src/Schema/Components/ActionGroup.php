@@ -228,6 +228,19 @@ final class ActionGroup extends Component
     }
 
     /**
+     * v5's `extraAttributes()`, on the group's trigger: the root group's menu button, or a nested
+     * group's submenu trigger. The RAW bag of ADR-0085. A flattened group draws no trigger, so it
+     * refuses the bag. v5's `extraDropdownAttributes()`, the wrapper around trigger and panel, is
+     * refused: the dropdown's root here is renderless, so there is no element to land on.
+     *
+     * @param  array<string, mixed>|Closure  $attributes
+     */
+    public function extraAttributes(array|Closure $attributes, bool $merge = false): static
+    {
+        return $this->pushExtraAttributes('trigger', $attributes, $merge);
+    }
+
+    /**
      * Only a root group carries the openMenu name bag; a nested group is named by its required
      * label.
      *
@@ -248,6 +261,16 @@ final class ActionGroup extends Component
 
         if (! $hasDropdown) {
             $props['dropdown'] = false;
+        }
+
+        if (! $hasDropdown && $this->hasExtraAttributeSlot('trigger')) {
+            throw new InvalidArgumentException('A flattened action group draws no trigger, so extraAttributes() would reach nothing. Drop dropdown(false), or drop the attributes.');
+        }
+
+        $attributes = $this->resolvedExtraAttributes('trigger');
+
+        if ($attributes !== []) {
+            $props['extraAttributes'] = (object) $attributes;
         }
 
         $props += $this->dropdownGeometryProps($hasDropdown);

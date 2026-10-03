@@ -1616,6 +1616,14 @@ function fixtureBuilders(): array
         'nodes/table-column-groups.json' => fn (): Component => columnGroupsOrdersTable(),
         'nodes/table-column-bags.json' => fn (): Component => columnBagsTable(),
         'nodes/table-image-bags.json' => fn (): Component => imageBagsTable(),
+        // An action group's trigger bag: the root group's button and a nested group's submenu trigger,
+        // each its own, with the actions inside carrying none.
+        'nodes/action-group-bags.json' => fn (): Component => ActionGroup::make([
+            ActionGroup::make([
+                Action::make('Archive')->action('/oriel-actions/archive'),
+            ])->label('More')->extraAttributes(['data-testid' => 'submenu-trigger']),
+            Action::make('Duplicate')->action('/oriel-actions/duplicate'),
+        ])->label('Manage')->extraAttributes(['data-testid' => 'menu-trigger'])->extraAttributes(['data-analytics-id' => 'project.menu'], merge: true),
         'nodes/infolist-image-bags.json' => fn (): Component => imageBagsInfolist(),
         'nodes/table-filter-searchable.json' => fn (): Component => searchableFilterMembersTable(),
         'nodes/table-grouped-actions.json' => fn (): Component => groupedActionsMembersTable(),
