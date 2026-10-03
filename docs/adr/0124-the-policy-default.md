@@ -62,3 +62,16 @@ The default is BREAKING for an application whose policy declares a mutation abil
 ## Review
 
 An Opus reviewer probed the route table by execution (by an agent, labelled as such). Findings: HIGH detach skipping the policy for a scope hidden row (fixed, D6), MEDIUM manager writes never checking the owner (fixed, D5), MEDIUM six abilities stricter than v5 (recorded, D4), LOW `Gate::before()` ignored without a policy (fixed, D1), LOW default guard (documented, D8), INFO bulk bypass equal to v5 (documented, D8). Clean: deny responses, `denyAsNotFound`, method override, Precognition order, naming convention policies, subjects, scope before policy leaking nothing.
+
+## Amendment 2026-10-03: the soft-delete family on a manager
+
+A relation manager gained four handlers, asking four more abilities. v5.9.0 asks all four itself (`RelationManager::getDefaultActionAuthorizationResponse()`, lines 364 to 368, through `InteractsWithRelationshipTable`'s `getForceDeleteAuthorizationResponse`, `getForceDeleteAnyAuthorizationResponse`, `getRestoreAuthorizationResponse` and `getRestoreAnyAuthorizationResponse`, lines 244 to 271), so unlike D4 these are not stricter than v5.
+
+| Handler | Ability | Subject | v5 source |
+| --- | --- | --- | --- |
+| manager `restore` | `restore` | the child | `getRestoreAuthorizationResponse` |
+| manager `forceDelete` | `forceDelete` | the child | `getForceDeleteAuthorizationResponse` |
+| manager `bulkRestore` | `restoreAny` | the related class | `getRestoreAnyAuthorizationResponse` |
+| manager `bulkForceDelete` | `forceDeleteAny` | the related class | `getForceDeleteAnyAuthorizationResponse` |
+
+The order is the other manager writes' own: the owner resolves and its `update` is asked (D5, through `writableParent()`), then the child resolves through the owner's relation (a trashed child is reachable only once the manager returns `SoftDeletingScope` from `recordRouteBindingWithoutScopes()`, and only through its own owner, so another owner's is a 404), then the child's ability. D8 holds for the bulk pair: the `Any` ability is asked once and a policy that refuses `restore` for one child while allowing `restoreAny` does not stop that child in a bulk restore. A bulk write on a manager that allows duplicates is refused, as bulk delete is.

@@ -31,8 +31,12 @@ use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\BulkAction;
 use Oriel\Oriel\Schema\Components\ExportAction;
 use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\ForceDeleteAction;
+use Oriel\Oriel\Schema\Components\ForceDeleteBulkAction;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\ImportAction;
+use Oriel\Oriel\Schema\Components\RestoreAction;
+use Oriel\Oriel\Schema\Components\RestoreBulkAction;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
@@ -68,7 +72,7 @@ abstract class RelationManager
     use ResolvesChrome;
 
     /** The mutation routes routes() can leave unbound. */
-    public const array OPTIONAL_ROUTES = ['destroy', 'bulkDestroy', 'attach', 'detach', 'bulkDetach', 'attachable', 'associate', 'dissociate', 'bulkDissociate', 'associatable'];
+    public const array OPTIONAL_ROUTES = ['destroy', 'bulkDestroy', 'restore', 'forceDelete', 'bulkRestore', 'bulkForceDelete', 'attach', 'detach', 'bulkDetach', 'attachable', 'associate', 'dissociate', 'bulkDissociate', 'associatable'];
 
     /**
      * The parent's relationship method name, v5's property. A relation manager without one cannot
@@ -636,7 +640,8 @@ abstract class RelationManager
     /**
      * The policy check the controller's write handlers run before they write, with v5's ability
      * names against the related model's policy: `create`, `update`, `delete`, `deleteAny`,
-     * `attach`, `detach`, `detachAny`, `associate`, `dissociate`, `dissociateAny`. `$record` is the
+     * `attach`, `detach`, `detachAny`, `associate`, `dissociate`, `dissociateAny`, `restore`,
+     * `forceDelete`, `restoreAny`, `forceDeleteAny`. `$record` is the
      * child resolved through the parent, null for the abilities that name no row. With no policy,
      * or none declaring the method, nothing is asked, as in v5. Override to answer differently, or
      * to opt a manager out with an empty body.
@@ -672,6 +677,21 @@ abstract class RelationManager
         return $relation
             ->withoutGlobalScopes(static::recordRouteBindingWithoutScopes())
             ->findOrFail($key);
+    }
+
+    /**
+     * The children a bulk write acts on, resolved through the parent's relation with the same
+     * scopes dropped as for one child, so another parent's key resolves to nothing.
+     *
+     * @param  list<string>  $keys
+     * @return Collection<int, Model>
+     */
+    public static function resolveRecords(Model $parent, array $keys): Collection
+    {
+        return static::getRelationship($parent)
+            ->withoutGlobalScopes(static::recordRouteBindingWithoutScopes())
+            ->whereKey($keys)
+            ->get();
     }
 
     /**
@@ -895,6 +915,16 @@ abstract class RelationManager
                         ->name("{$name}.bulkDestroy")->defaults('relationManager', $manager)->defaults('resource', $resource);
                 }
 
+                if (! in_array('bulkRestore', $except, true)) {
+                    Route::put('/bulk-restore', [RelationManagerController::class, 'bulkRestore'])
+                        ->name("{$name}.bulkRestore")->defaults('relationManager', $manager)->defaults('resource', $resource);
+                }
+
+                if (! in_array('bulkForceDelete', $except, true)) {
+                    Route::delete('/bulk-force-delete', [RelationManagerController::class, 'bulkForceDelete'])
+                        ->name("{$name}.bulkForceDelete")->defaults('relationManager', $manager)->defaults('resource', $resource);
+                }
+
                 Route::post('/export/{exportAction}', [RelationManagerController::class, 'export'])
                     ->name("{$name}.export")->defaults('relationManager', $manager)->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
 
@@ -922,6 +952,18 @@ abstract class RelationManager
                 if (! in_array('destroy', $except, true)) {
                     Route::delete('/{child}', [RelationManagerController::class, 'destroy'])
                         ->name("{$name}.destroy")->defaults('relationManager', $manager)->defaults('resource', $resource);
+                }
+
+                // Registered whether or not the model soft deletes, as a resource's are: the
+                // handlers refuse loudly, where a missing route would read as a 404.
+                if (! in_array('restore', $except, true)) {
+                    Route::put('/{child}/restore', [RelationManagerController::class, 'restore'])
+                        ->name("{$name}.restore")->defaults('relationManager', $manager)->defaults('resource', $resource);
+                }
+
+                if (! in_array('forceDelete', $except, true)) {
+                    Route::delete('/{child}/force', [RelationManagerController::class, 'forceDelete'])
+                        ->name("{$name}.forceDelete")->defaults('relationManager', $manager)->defaults('resource', $resource);
                 }
             });
     }
@@ -988,6 +1030,7 @@ abstract class RelationManager
     {
         $known = [
             'store', 'show', 'update', 'destroy', 'bulkDestroy',
+            'restore', 'forceDelete', 'bulkRestore', 'bulkForceDelete',
             'attach', 'detach', 'bulkDetach', 'attachable',
             'associate', 'dissociate', 'bulkDissociate', 'associatable',
             'export', 'import',
@@ -1012,7 +1055,7 @@ abstract class RelationManager
             $parameters['importAction'] = $importAction;
         }
 
-        if (in_array($action, ['show', 'update', 'destroy', 'detach', 'dissociate'], true)) {
+        if (in_array($action, ['show', 'update', 'destroy', 'restore', 'forceDelete', 'detach', 'dissociate'], true)) {
             // The literal placeholder the row action substitutes per row, unencoded so it survives
             // route().
             $parameters['child'] = '__KEY__';
@@ -1319,6 +1362,42 @@ abstract class RelationManager
     }
 
     /**
+     * The soft-delete family's actions: v5's presets pointed at this parent's routes. The manager
+     * must opt into resolving trashed children (`recordRouteBindingWithoutScopes()`), and its
+     * table() should carry a `TrashedFilter` so a trashed row is on screen to act on.
+     *
+     * @param  class-string<resource>  $resource
+     */
+    public static function restoreAction(string $resource, Model $parent): Action
+    {
+        return RestoreAction::make()->action(static::getUrl($resource, 'restore', $parent));
+    }
+
+    /**
+     * @param  class-string<resource>  $resource
+     */
+    public static function forceDeleteAction(string $resource, Model $parent): Action
+    {
+        return ForceDeleteAction::make()->action(static::getUrl($resource, 'forceDelete', $parent));
+    }
+
+    /**
+     * @param  class-string<resource>  $resource
+     */
+    public static function restoreBulkAction(string $resource, Model $parent): BulkAction
+    {
+        return RestoreBulkAction::make()->action(static::getUrl($resource, 'bulkRestore', $parent));
+    }
+
+    /**
+     * @param  class-string<resource>  $resource
+     */
+    public static function forceDeleteBulkAction(string $resource, Model $parent): BulkAction
+    {
+        return ForceDeleteBulkAction::make()->action(static::getUrl($resource, 'bulkForceDelete', $parent));
+    }
+
+    /**
      * The attach write, v5's `$relationship->attach($record, Arr::only($data,
      * $relationship->getPivotColumns()))` with two holes closed.
      *
@@ -1494,6 +1573,16 @@ abstract class RelationManager
      * The count is the server's, from its own filtered query, never the count the client showed in
      * the confirm dialog: the two can diverge under a concurrent writer.
      */
+    public static function sendRestoredNotification(): void
+    {
+        Notification::make()->title(static::chrome('resources.restored'))->success()->send();
+    }
+
+    public static function sendForceDeletedNotification(): void
+    {
+        Notification::make()->title(static::chrome('resources.force_deleted'))->success()->send();
+    }
+
     public static function sendBulkDeletedNotification(int $count): void
     {
         Notification::make()

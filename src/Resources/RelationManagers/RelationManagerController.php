@@ -4,20 +4,26 @@ declare(strict_types=1);
 
 namespace Oriel\Oriel\Resources\RelationManagers;
 
+use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
+use Oriel\Oriel\Actions\BulkProcessingReport;
 use Oriel\Oriel\Http\Precognition;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Enums\Operation;
+use Oriel\Oriel\Schema\Support\SoftDeleteState;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -402,16 +408,7 @@ final class RelationManagerController
 
         $relation = $manager::getRelationship($parent);
 
-        if ($relation instanceof BelongsToMany && $manager::allowsDuplicates()) {
-            // Under duplicates a row key is a pivot key, so deleting related models by it would
-            // delete the wrong records. Refused loudly: a bulk DELETE should not guess at what the
-            // reader selected.
-            throw new RuntimeException(sprintf(
-                '%s allows duplicates, so its row keys are pivot keys rather than %s keys: a bulk delete cannot resolve them. Use the bulk detach route instead.',
-                $manager,
-                class_basename($relation->getRelated()),
-            ));
-        }
+        $this->refuseDuplicateKeys($manager, $relation, 'bulk delete');
 
         $keys = $this->selectedKeys($request, $table);
 
@@ -426,6 +423,129 @@ final class RelationManagerController
         $manager::sendBulkDeletedNotification(is_numeric($deleted) ? (int) $deleted : 0);
 
         return $manager::redirectAfterMutation($resource, $parent);
+    }
+
+    /**
+     * Restores one trashed child, the endpoint `RestoreAction` points at. The child resolves
+     * through the owner's relation like every other handler here, so it is reachable only when the
+     * manager opts into resolving trashed children (`recordRouteBindingWithoutScopes()`) and only
+     * through its own owner.
+     */
+    public function restore(Request $request): RedirectResponse
+    {
+        [$manager, $resource] = $this->context($request);
+
+        $parent = $this->writableParent($manager, $resource, $request);
+        $record = $manager::resolveRecord($parent, $this->childKey($request));
+
+        $manager::authorizeMutation($parent, 'restore', $record);
+
+        if (! method_exists($record, 'restore')) {
+            throw $this->notSoftDeleting($record, 'restored');
+        }
+
+        $record->restore();
+        $manager::sendRestoredNotification();
+
+        return $manager::redirectAfterMutation($resource, $parent);
+    }
+
+    /** Permanently removes one trashed child, the endpoint `ForceDeleteAction` points at. */
+    public function forceDelete(Request $request): RedirectResponse
+    {
+        [$manager, $resource] = $this->context($request);
+
+        $parent = $this->writableParent($manager, $resource, $request);
+        $record = $manager::resolveRecord($parent, $this->childKey($request));
+
+        $manager::authorizeMutation($parent, 'forceDelete', $record);
+
+        if (! method_exists($record, 'trashed')) {
+            throw $this->notSoftDeleting($record, 'force deleted');
+        }
+
+        $record->forceDelete();
+        $manager::sendForceDeletedNotification();
+
+        return $manager::redirectAfterMutation($resource, $parent);
+    }
+
+    /**
+     * Restores the selection. The keys resolve against the manager's own table, so the trashed
+     * filter's state has to ride the request for a trashed row to be reachable, as it does for any
+     * bulk action over trashed rows; the rows are then fetched through the parent's relation.
+     */
+    public function bulkRestore(Request $request): RedirectResponse
+    {
+        return $this->bulkSoftDelete($request, 'restoreAny', 'restored', static fn (Model $record): bool => method_exists($record, 'restore') && SoftDeleteState::isTrashed($record) && $record->restore() === true);
+    }
+
+    public function bulkForceDelete(Request $request): RedirectResponse
+    {
+        return $this->bulkSoftDelete($request, 'forceDeleteAny', 'force deleted', static fn (Model $record): bool => method_exists($record, 'trashed') && $record->forceDelete() === true);
+    }
+
+    /** @param  Closure(Model): bool  $operation */
+    private function bulkSoftDelete(Request $request, string $ability, string $verb, Closure $operation): RedirectResponse
+    {
+        [$manager, $resource] = $this->context($request);
+
+        $parent = $this->writableParent($manager, $resource, $request);
+
+        $manager::authorizeMutation($parent, $ability);
+
+        $relation = $manager::getRelationship($parent);
+
+        if (! in_array(SoftDeletes::class, class_uses_recursive($relation->getRelated()), true)) {
+            throw $this->notSoftDeleting($relation->getRelated(), $verb);
+        }
+        $this->refuseDuplicateKeys($manager, $relation, 'bulk '.($ability === 'restoreAny' ? 'restore' : 'force delete'));
+
+        $table = $manager::getTable($parent);
+        $keys = $this->selectedKeys($request, $table);
+
+        $records = $keys === [] ? [] : $manager::resolveRecords($parent, $keys)->keyBy->getKey()->all();
+        $report = BulkProcessingReport::for(count($keys));
+
+        foreach ($keys as $key) {
+            $record = $records[(string) $key] ?? null;
+
+            if ($record === null || ! $operation($record)) {
+                $report->reportFailure();
+            }
+        }
+
+        $table->reconcileSelection($request);
+        $report->notify();
+
+        return $manager::redirectAfterMutation($resource, $parent);
+    }
+
+    /**
+     * Under duplicates a row key is a pivot key, so a write that resolves related models by it
+     * would act on the wrong records. Refused loudly: a bulk write should not guess at what the
+     * reader selected.
+     *
+     * @param  class-string<RelationManager>  $manager
+     * @param  HasMany<Model, Model>|MorphMany<Model, Model>|BelongsToMany<Model, Model>  $relation
+     */
+    private function refuseDuplicateKeys(string $manager, HasMany|MorphMany|BelongsToMany $relation, string $operation): void
+    {
+        if (! $relation instanceof BelongsToMany || ! $manager::allowsDuplicates()) {
+            return;
+        }
+
+        throw new RuntimeException(sprintf(
+            '%s allows duplicates, so its row keys are pivot keys rather than %s keys: a %s cannot resolve them. Use the bulk detach route instead.',
+            $manager,
+            class_basename($relation->getRelated()),
+            $operation,
+        ));
+    }
+
+    private function notSoftDeleting(Model $record, string $verb): RuntimeException
+    {
+        return new RuntimeException(sprintf('%s cannot be %s: it does not use the SoftDeletes trait.', $record::class, $verb));
     }
 
     /**
