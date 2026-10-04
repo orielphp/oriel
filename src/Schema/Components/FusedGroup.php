@@ -127,7 +127,9 @@ final class FusedGroup extends Component implements CanEntangleWithSingularRelat
             }
 
             if ($member->propValue('label') === null) {
-                throw new InvalidArgumentException(sprintf('The %s "%s" needs a label(): a fused member draws no label of its own, so the renderer keeps it as the member\'s accessible name, visually hidden. v5 leaves such a member to its placeholder, which names nothing to a screen reader.', Str::of(class_basename($member))->headline()->lower(), (string) $member->propValue('name')));
+                $name = $member->propValue('name');
+
+                throw new InvalidArgumentException(sprintf('The %s "%s" needs a label(): a fused member draws no label of its own, so the renderer keeps it as the member\'s accessible name, visually hidden. v5 leaves such a member to its placeholder, which names nothing to a screen reader.', Str::of(class_basename($member))->headline()->lower(), is_string($name) ? $name : ''));
             }
 
             if ($member->isRequired()) {
