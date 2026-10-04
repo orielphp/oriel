@@ -666,8 +666,9 @@ final class RelationManagerController
     }
 
     /**
-     * The parent a write acts under. v5 reaches a relation manager only from the owner's edit page,
-     * so the owner's `update` is asked first, through the resource's own hook.
+     * The parent a write acts under. A read only manager refuses first, once the parent resolves.
+     * v5 reaches a relation manager only from the owner's edit page, so the owner's `update` is
+     * asked next, through the resource's own hook.
      *
      * @param  class-string<RelationManager>  $manager
      * @param  class-string<resource>  $resource
@@ -675,6 +676,8 @@ final class RelationManagerController
     private function writableParent(string $manager, string $resource, Request $request): Model
     {
         $parent = $manager::resolveParent($resource, $request);
+
+        abort_if($manager::isReadOnly(), 403);
 
         $resource::authorizeMutation('update', $parent);
 

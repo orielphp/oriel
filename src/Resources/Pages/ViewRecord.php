@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Resources\Pages;
 
 use Oriel\Oriel\Page;
+use Oriel\Oriel\Resources\RelationManagers\RelationManager;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Infolist;
+use Oriel\Oriel\Schema\Components\Table;
 
 /**
  * The resource view page. The record resolves through the resource's resolveRecord() as
@@ -32,6 +34,18 @@ class ViewRecord extends Page
         // resource with no infolist yields an empty container rather than an error, which keeps an
         // index-only resource legal.
         return $this->withHeader([$resource::infolist(Infolist::make()->record($this->getRecord()))]);
+    }
+
+    /**
+     * A relation manager's table for this record, drawn read only as v5 draws a manager on a view
+     * page by default: no reorder, and the author declares no write action beside it. The manager's
+     * write routes stay open to its edit page.
+     *
+     * @param  class-string<RelationManager>  $manager
+     */
+    protected function relationTable(string $manager): Table
+    {
+        return $manager::getTable($this->getRecord(), readOnly: true);
     }
 
     /**

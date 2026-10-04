@@ -148,6 +148,15 @@ abstract class RelationManager
      */
     protected static ?array $recordSelectSearchColumns = null;
 
+    /**
+     * The shared read only switch, v5's `isReadOnly()`. On, every write route answers 403 after the
+     * parent resolves, the action factories return hidden actions and the table draws no reorder.
+     * v5 turns it on by default for a manager on a view page; here the page decides, through
+     * `getTable($parent, readOnly: true)` or `ViewRecord::relationTable()`, since the write routes
+     * are shared with the edit page and cannot tell which page asked.
+     */
+    protected static bool $readOnly = false;
+
     /** @var Model|Closure(): Model|null */
     private Model|Closure|null $owner = null;
 
@@ -469,7 +478,7 @@ abstract class RelationManager
      * carrying its query string identity, and unable to see a sibling parent's rows, because the
      * query is the relation.
      */
-    public static function getTable(Model $parent): Table
+    public static function getTable(Model $parent, bool $readOnly = false): Table
     {
         $relation = static::getRelationship($parent);
 
@@ -516,6 +525,11 @@ abstract class RelationManager
         }
 
         $table = static::forOwner($parent)->table($table);
+
+        if ($readOnly || static::isReadOnly()) {
+            $table->withoutReorder();
+        }
+
         $resource = static::routedResource();
 
         if ($resource === null) {
@@ -1331,6 +1345,25 @@ abstract class RelationManager
             ->toString();
     }
 
+    public static function isReadOnly(): bool
+    {
+        return static::$readOnly;
+    }
+
+    /**
+     * A write action, hidden once the manager is read only: the route refuses a write anyway, and
+     * a control that can only be refused should not be drawn.
+     *
+     * @template TAction of Component
+     *
+     * @param  TAction  $action
+     * @return TAction
+     */
+    private static function writeAction(Component $action): Component
+    {
+        return static::isReadOnly() ? $action->hidden() : $action;
+    }
+
     /** The manager's title, v5's `getTitle()`: the declared one, else the relationship's headline. */
     public static function getTitle(): string
     {
@@ -1421,11 +1454,11 @@ abstract class RelationManager
             ));
         }
 
-        return Action::make(static::chrome('resources.attach', ['label' => static::getModelLabel()]))
+        return self::writeAction(Action::make(static::chrome('resources.attach', ['label' => static::getModelLabel()]))
             ->action(static::getUrl($resource, 'attach', $parent))
             ->modalHeading(static::chrome('resources.attach_title', ['label' => static::getModelLabel()]))
             ->modalSubmitActionLabel(static::chrome('resources.attach_submit'))
-            ->schema([static::recordSelect($resource, $parent, $multiple), ...$pivotFields]);
+            ->schema([static::recordSelect($resource, $parent, $multiple), ...$pivotFields]));
     }
 
     /**
@@ -1439,13 +1472,13 @@ abstract class RelationManager
     {
         static::getPivotRelationship($parent, 'detachAction()');
 
-        return Action::make(static::chrome('resources.detach'))
+        return self::writeAction(Action::make(static::chrome('resources.detach'))
             ->action(static::getUrl($resource, 'detach', $parent))
             ->method('delete')
             ->color('danger')
             ->requiresConfirmation()
             ->modalHeading(static::chrome('resources.detach_title', ['label' => static::getModelLabel()]))
-            ->modalSubmitActionLabel(static::chrome('resources.detach'));
+            ->modalSubmitActionLabel(static::chrome('resources.detach')));
     }
 
     /**
@@ -1455,12 +1488,12 @@ abstract class RelationManager
     {
         static::getPivotRelationship($parent, 'detachBulkAction()');
 
-        return BulkAction::make(static::chrome('resources.detach_selected'))
+        return self::writeAction(BulkAction::make(static::chrome('resources.detach_selected'))
             ->action(static::getUrl($resource, 'bulkDetach', $parent))
             ->color('danger')
             ->requiresConfirmation()
             ->modalHeading(static::chrome('resources.detach_selected'))
-            ->modalSubmitActionLabel(static::chrome('resources.detach'));
+            ->modalSubmitActionLabel(static::chrome('resources.detach')));
     }
 
     /**
@@ -1473,11 +1506,11 @@ abstract class RelationManager
     {
         static::getForeignKeyRelationship($parent, 'associateAction()');
 
-        return Action::make(static::chrome('resources.associate', ['label' => static::getModelLabel()]))
+        return self::writeAction(Action::make(static::chrome('resources.associate', ['label' => static::getModelLabel()]))
             ->action(static::getUrl($resource, 'associate', $parent))
             ->modalHeading(static::chrome('resources.associate_title', ['label' => static::getModelLabel()]))
             ->modalSubmitActionLabel(static::chrome('resources.associate_submit'))
-            ->schema([static::recordSelect($resource, $parent, $multiple)]);
+            ->schema([static::recordSelect($resource, $parent, $multiple)]));
     }
 
     /**
@@ -1487,13 +1520,13 @@ abstract class RelationManager
     {
         static::getForeignKeyRelationship($parent, 'dissociateAction()');
 
-        return Action::make(static::chrome('resources.dissociate'))
+        return self::writeAction(Action::make(static::chrome('resources.dissociate'))
             ->action(static::getUrl($resource, 'dissociate', $parent))
             ->method('delete')
             ->color('danger')
             ->requiresConfirmation()
             ->modalHeading(static::chrome('resources.dissociate_title', ['label' => static::getModelLabel()]))
-            ->modalSubmitActionLabel(static::chrome('resources.dissociate'));
+            ->modalSubmitActionLabel(static::chrome('resources.dissociate')));
     }
 
     /**
@@ -1503,12 +1536,12 @@ abstract class RelationManager
     {
         static::getForeignKeyRelationship($parent, 'dissociateBulkAction()');
 
-        return BulkAction::make(static::chrome('resources.dissociate_selected'))
+        return self::writeAction(BulkAction::make(static::chrome('resources.dissociate_selected'))
             ->action(static::getUrl($resource, 'bulkDissociate', $parent))
             ->color('danger')
             ->requiresConfirmation()
             ->modalHeading(static::chrome('resources.dissociate_selected'))
-            ->modalSubmitActionLabel(static::chrome('resources.dissociate'));
+            ->modalSubmitActionLabel(static::chrome('resources.dissociate')));
     }
 
     /**
@@ -1520,7 +1553,7 @@ abstract class RelationManager
      */
     public static function restoreAction(string $resource, Model $parent): Action
     {
-        return RestoreAction::make()->action(static::getUrl($resource, 'restore', $parent));
+        return self::writeAction(RestoreAction::make()->action(static::getUrl($resource, 'restore', $parent)));
     }
 
     /**
@@ -1528,7 +1561,7 @@ abstract class RelationManager
      */
     public static function forceDeleteAction(string $resource, Model $parent): Action
     {
-        return ForceDeleteAction::make()->action(static::getUrl($resource, 'forceDelete', $parent));
+        return self::writeAction(ForceDeleteAction::make()->action(static::getUrl($resource, 'forceDelete', $parent)));
     }
 
     /**
@@ -1536,7 +1569,7 @@ abstract class RelationManager
      */
     public static function restoreBulkAction(string $resource, Model $parent): BulkAction
     {
-        return RestoreBulkAction::make()->action(static::getUrl($resource, 'bulkRestore', $parent));
+        return self::writeAction(RestoreBulkAction::make()->action(static::getUrl($resource, 'bulkRestore', $parent)));
     }
 
     /**
@@ -1544,7 +1577,7 @@ abstract class RelationManager
      */
     public static function forceDeleteBulkAction(string $resource, Model $parent): BulkAction
     {
-        return ForceDeleteBulkAction::make()->action(static::getUrl($resource, 'bulkForceDelete', $parent));
+        return self::writeAction(ForceDeleteBulkAction::make()->action(static::getUrl($resource, 'bulkForceDelete', $parent)));
     }
 
     /**

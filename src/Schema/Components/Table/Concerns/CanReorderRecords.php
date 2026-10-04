@@ -98,6 +98,18 @@ trait CanReorderRecords
         return $this;
     }
 
+    /**
+     * Takes the reorder away whole: nothing draws the toggle, and a claim a controller hands to
+     * validateReorder() is refused. A read only relation manager calls it after the author's
+     * table(), which is where the author declared the reorder.
+     */
+    public function withoutReorder(): static
+    {
+        $this->reorderUrl = null;
+
+        return $this;
+    }
+
     public function reorderUsing(string $url, string $method = 'post'): static
     {
         $this->reorderUrl = $url;
