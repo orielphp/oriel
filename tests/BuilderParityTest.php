@@ -78,6 +78,7 @@ use Oriel\Oriel\Schema\Components\Fields\TimePicker;
 use Oriel\Oriel\Schema\Components\Fields\Toggle;
 use Oriel\Oriel\Schema\Components\Fields\ToggleButtons;
 use Oriel\Oriel\Schema\Components\Fieldset;
+use Oriel\Oriel\Schema\Components\FusedGroup;
 use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\ForceDeleteAction;
 use Oriel\Oriel\Schema\Components\Form;
@@ -1133,6 +1134,26 @@ function fixtureBuilders(): array
                 TextInput::make('street')->label('Street')->columnSpan(2),
                 TextInput::make('city')->label('City'),
             ]),
+        // A fused group: the members stay ordinary fields, the group adds its label, its grid and
+        // the required mark its members imply.
+        'nodes/fused-group.json' => fn (): Component => FusedGroup::make([
+            TextInput::make('city')->label('City')->placeholder('City')->required()->columnSpan(2),
+            Select::make('country')->label('Country')->placeholder('Country')->options(['lk' => 'Sri Lanka', 'in' => 'India']),
+        ])
+            ->label('Location')
+            ->columns(3),
+        // The group's chrome: an inline label, a responsive grid, two of the ten positions and the
+        // wrapper's raw attributes.
+        'nodes/fused-group-chrome.json' => fn (): Component => FusedGroup::make([
+            DatePicker::make('from')->label('From'),
+            DatePicker::make('to')->label('To'),
+        ])
+            ->label('Stay')
+            ->inlineLabel()
+            ->columns(['md' => 2])
+            ->afterLabel([Text::make('Nights are counted from the first date.')])
+            ->belowErrorMessage([Text::make('Dates are inclusive.')])
+            ->extraFieldWrapperAttributes(['data-probe' => 'stay']),
         // The full Tabs surface. The tab keys are derived from the labels, so none is declared
         // here.
         'nodes/tabs.json' => fn (): Component => Tabs::make('Account settings')

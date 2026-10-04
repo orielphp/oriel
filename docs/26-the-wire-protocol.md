@@ -67,6 +67,14 @@ Names that only look reserved are not on the list. The flash keys `oriel::notifi
 
 Newest first. Each entry names the protocol integer after the change and what an older server or renderer must do.
 
+### The fused-group node (protocol 1, additive)
+
+A new node type, `fused-group`, draws its member fields as one bordered control under one label and one error message. It adds no reserved name and no node key: its props are `label`, `hiddenLabel`, `columns`, `required` (set when a member is required), `inlineLabel` and the raw `extraFieldWrapperAttributes`, its children are ordinary field nodes, and the ten extra content positions ride as slots.
+
+Version note. The integer stays 1, because the envelope and the node shape are unchanged and no existing node changes.
+
+Migration. A server sends a `fused-group` node only to a renderer that registers it. A renderer older than this change has no component for the type and fails the node loudly rather than drawing the members unfused.
+
 ### Big integers under Inertia's `preserve_big_integers` (protocol 1, additive)
 
 The renderer supports Inertia's `inertia.preserve_big_integers` option. With it on, inertia-laravel writes every integer outside JavaScript's safe range, larger in magnitude than 2^53 - 1, as `{"$bigint": "<digits>"}` in the page's props and flash, and adds `"preserveBigIntegers": true` to the page. Inertia's client revives each marker as a native `BigInt` before the renderer reads the envelope, so a record key such as 9007199254740993 reaches a node prop, a cell value, an option value or a form's state as a `BigInt` rather than as a Number rounded to 9007199254740992.

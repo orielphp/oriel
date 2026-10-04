@@ -873,6 +873,12 @@ abstract class Component
         return false;
     }
 
+    /** Whether the resolved inline label reaches what is beneath this component. */
+    protected function cascadesInlineLabel(): bool
+    {
+        return true;
+    }
+
     /** Its own setting if it resolves to one, else what the container above cascades. */
     private function resolveInlineLabel(?bool $inherited): ?bool
     {
@@ -1146,8 +1152,10 @@ abstract class Component
             return $node;
         }
 
+        $cascaded = $this->cascadesInlineLabel() ? $inlineLabel : null;
+
         $slots = array_filter(
-            array_map(fn (array $components): array => self::toNodes($components, $ancestors, $inlineLabel), $this->slots),
+            array_map(fn (array $components): array => self::toNodes($components, $ancestors, $cascaded), $this->slots),
             static fn (array $nodes): bool => $nodes !== [],
         );
 
@@ -1162,7 +1170,7 @@ abstract class Component
             return $node;
         }
 
-        $children = self::toNodes($this->children, $ancestors, $inlineLabel);
+        $children = self::toNodes($this->children, $ancestors, $cascaded);
 
         if ($children !== []) {
             $node['children'] = $children;
