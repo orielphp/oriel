@@ -42,7 +42,7 @@ class EditRecord extends Page
         $resource = $this->resource($this->request());
         $record = $this->getRecord();
 
-        $form = $resource::form(
+        $form = $resource::authorForm(
             Form::make($resource::routeUrl('update', ['record' => $record]))
                 ->operation(Operation::Edit)
                 ->record($record)
@@ -82,7 +82,7 @@ class EditRecord extends Page
         // A container bound to a relation is saved after the record, through the relation, and its
         // state is not the record's own, as v5's edit page does it. The declaration the page
         // rendered decides.
-        $form = $resource::form(Form::make($resource::routeUrl('update', ['record' => $record]))->operation(Operation::Edit)->record($record))->model($resource::getModel());
+        $form = $resource::authorForm(Form::make($resource::routeUrl('update', ['record' => $record]))->operation(Operation::Edit)->record($record))->model($resource::getModel());
 
         $record = $resource::handleRecordUpdate($record, $resource::mutateFormDataBeforeSave($form->withoutRelationships($data)));
 
