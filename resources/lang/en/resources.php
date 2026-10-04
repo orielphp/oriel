@@ -19,6 +19,8 @@ return [
     'restored' => 'Restored',
     'force_deleted' => 'Deleted permanently',
     'bulk_deleted' => 'Deleted :count records',
+    'bulk_deleted_noun' => 'Deleted :count :noun',
+    'empty_noun' => 'No :plural',
     // Three titles rather than two, because v5 distinguishes 'none of them' from 'some of them' in
     // its own wording and a partial outcome that does not say how partial is barely better than a
     // bare success.
@@ -38,6 +40,7 @@ return [
     'detach_selected' => 'Detach selected',
     'detached' => 'Detached',
     'bulk_detached' => 'Detached :count records',
+    'bulk_detached_noun' => 'Detached :count :noun',
     'associate' => 'Associate',
     'associate_title' => 'Associate :label',
     'associate_submit' => 'Associate',
@@ -47,6 +50,7 @@ return [
     'dissociate_selected' => 'Dissociate selected',
     'dissociated' => 'Dissociated',
     'bulk_dissociated' => 'Dissociated :count records',
+    'bulk_dissociated_noun' => 'Dissociated :count :noun',
 
     // Record-to-record navigation inside the table's filtered, ordered set. The position string
     // travels as a template and the renderer substitutes, which is how every other interpolating
