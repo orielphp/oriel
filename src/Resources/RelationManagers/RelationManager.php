@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Resources\RelationManagers;
 
 use Closure;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -687,6 +688,40 @@ abstract class RelationManager
     public static function authorizeMutation(Model $parent, string $ability, ?Model $record = null): void
     {
         PolicyCheck::authorize($ability, $record ?? static::getRelationship($parent)->getRelated()::class);
+    }
+
+    /**
+     * The policy check the manager's reads run, with v5's `viewAny` (the manager as a whole, v5's
+     * `canViewForRecord()`) and `view` (one row, v5's ViewAction authorization) against the related
+     * model's policy. Override to answer differently, or to opt a manager out with an empty body.
+     * The write handlers never ask these: a write asks its own ability, as v5's actions do.
+     */
+    public static function authorizeView(Model $parent, string $ability, ?Model $record = null): void
+    {
+        PolicyCheck::authorize($ability, $record ?? static::getRelationship($parent)->getRelated()::class);
+    }
+
+    /** Whether the reader may see this manager's rows at all, the answer an author hides a region on. */
+    public static function canViewAny(Model $parent): bool
+    {
+        return self::allowsView($parent, 'viewAny');
+    }
+
+    /** Whether the reader may see one row, the answer an author hides a row action on. */
+    public static function canView(Model $parent, Model $record): bool
+    {
+        return self::allowsView($parent, 'view', $record);
+    }
+
+    private static function allowsView(Model $parent, string $ability, ?Model $record = null): bool
+    {
+        try {
+            static::authorizeView($parent, $ability, $record);
+        } catch (AuthorizationException) {
+            return false;
+        }
+
+        return true;
     }
 
     /**

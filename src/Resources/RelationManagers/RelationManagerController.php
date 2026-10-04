@@ -142,9 +142,12 @@ final class RelationManagerController
     {
         [$manager, $resource] = $this->context($request);
 
-        $parent = $manager::resolveParent($resource, $request);
+        $parent = $this->readableParent($manager, $resource, $request);
 
         $record = $manager::resolveRecord($parent, $this->childKey($request));
+
+        abort_unless($manager::canView($parent, $record), 404);
+
         $data = [...$record->attributesToArray(), ...$manager::relationshipForm(Operation::Edit, $parent)->model($record::class)->relationshipState($record)];
 
         // The pivot's own attributes merged flat, v5's shape and what an edit form's field names
@@ -357,7 +360,7 @@ final class RelationManagerController
     {
         [$manager, $resource] = $this->context($request);
 
-        $parent = $manager::resolveParent($resource, $request);
+        $parent = $this->readableParent($manager, $resource, $request);
 
         $search = $request->query('search');
 
@@ -374,7 +377,7 @@ final class RelationManagerController
     {
         [$manager, $resource] = $this->context($request);
 
-        $parent = $manager::resolveParent($resource, $request);
+        $parent = $this->readableParent($manager, $resource, $request);
 
         $field = $request->route('field');
         $search = $request->query('search');
@@ -644,6 +647,22 @@ final class RelationManagerController
             static fn (mixed $key): int|string => is_int($key) ? $key : (string) $key,
             array_filter($values, static fn (mixed $key): bool => is_int($key) || is_string($key)),
         ));
+    }
+
+    /**
+     * The parent a read answers for. A reader the policy refuses `viewAny` gets the 404 a missing
+     * parent gets, so a refusal confirms nothing.
+     *
+     * @param  class-string<RelationManager>  $manager
+     * @param  class-string<resource>  $resource
+     */
+    private function readableParent(string $manager, string $resource, Request $request): Model
+    {
+        $parent = $manager::resolveParent($resource, $request);
+
+        abort_unless($manager::canViewAny($parent), 404);
+
+        return $parent;
     }
 
     /**
