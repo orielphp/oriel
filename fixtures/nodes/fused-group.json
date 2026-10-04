@@ -1,0 +1,38 @@
+{
+    "type": "fused-group",
+    "props": {
+        "label": "Location",
+        "columns": 3,
+        "required": true
+    },
+    "children": [
+        {
+            "type": "text-input",
+            "props": {
+                "name": "city",
+                "label": "City",
+                "placeholder": "City",
+                "required": true,
+                "columnSpan": 2
+            }
+        },
+        {
+            "type": "select",
+            "props": {
+                "name": "country",
+                "label": "Country",
+                "placeholder": "Country",
+                "options": [
+                    {
+                        "value": "lk",
+                        "label": "Sri Lanka"
+                    },
+                    {
+                        "value": "in",
+                        "label": "India"
+                    }
+                ]
+            }
+        }
+    ]
+}

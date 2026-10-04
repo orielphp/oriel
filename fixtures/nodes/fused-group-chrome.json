@@ -1,0 +1,47 @@
+{
+    "type": "fused-group",
+    "props": {
+        "label": "Stay",
+        "columns": {
+            "md": 2
+        },
+        "extraFieldWrapperAttributes": {
+            "data-probe": "stay"
+        },
+        "inlineLabel": true
+    },
+    "slots": {
+        "after-label": [
+            {
+                "type": "text",
+                "props": {
+                    "content": "Nights are counted from the first date."
+                }
+            }
+        ],
+        "below-error-message": [
+            {
+                "type": "text",
+                "props": {
+                    "content": "Dates are inclusive."
+                }
+            }
+        ]
+    },
+    "children": [
+        {
+            "type": "date-picker",
+            "props": {
+                "name": "from",
+                "label": "From"
+            }
+        },
+        {
+            "type": "date-picker",
+            "props": {
+                "name": "to",
+                "label": "To"
+            }
+        }
+    ]
+}
