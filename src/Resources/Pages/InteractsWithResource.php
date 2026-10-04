@@ -12,7 +12,8 @@ use RuntimeException;
  * The generic page classes resolve their resource from the "resource" route default
  * Resource::routes() stamps on every route. The request is a parameter rather than Page::request()
  * because the mutation handlers (store, update, destroy) are invoked as plain controller methods,
- * not through Page::__invoke.
+ * not through Page::__invoke. Every page method asks for its resource first, so a nested
+ * resource's parent boundary is entered here, before anything of the child is read.
  */
 trait InteractsWithResource
 {
@@ -30,6 +31,8 @@ trait InteractsWithResource
                 Resource::class,
             ));
         }
+
+        $resource::enterParentBoundary();
 
         return $resource;
     }
