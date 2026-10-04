@@ -323,10 +323,15 @@ abstract class Resource
         }
 
         $inverse = static::getInverseRelationshipName();
+        $model = new (static::getModel());
+        $inverseKey = self::inverseRelation()->getForeignKeyName();
 
         foreach ($form->savedRelations() as $saved) {
-            if ($saved['relationship'] === $inverse) {
-                throw new LogicException(sprintf('The %s "%s" of %s saves through the relationship "%s", the inverse relationship "%s" of this nested resource to its parent %s. Saving it could move a record to another parent, so a nested form does not offer it: the parent comes from the route.', $saved['kind'], $saved['name'], static::class, $saved['relationship'], $inverse, static::getParentResource()));
+            $resolved = method_exists($model, $saved['relationship']) ? $model->{$saved['relationship']}() : null;
+            $sharesKey = $resolved instanceof BelongsTo && $resolved->getForeignKeyName() === $inverseKey;
+
+            if ($sharesKey || strcasecmp($saved['relationship'], $inverse) === 0) {
+                throw new LogicException(sprintf('The %s "%s" of %s saves through the relationship "%s", the inverse relationship "%s" of this nested resource to its parent %s, or another relationship on the same foreign key. Saving it could move a record to another parent, so a nested form does not offer it: the parent comes from the route.', $saved['kind'], $saved['name'], static::class, $saved['relationship'], $inverse, static::getParentResource()));
             }
         }
 
