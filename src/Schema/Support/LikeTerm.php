@@ -105,6 +105,16 @@ final class LikeTerm
     }
 
     /**
+     * v5's rule for a search left to default: forced case insensitive on PostgreSQL, whose LIKE is
+     * case sensitive, and off elsewhere; an explicit setting wins. The one place the rule lives,
+     * so a surface cannot fold under a second one.
+     */
+    public static function foldsCaseInsensitively(?bool $forced, string $driver): bool
+    {
+        return $forced ?? $driver === 'pgsql';
+    }
+
+    /**
      * Lowers the term as the driver's `lower()` lowers the column. SQLite's folds ASCII only, so a
      * Unicode fold of the term would stop matching a column whose capitals it leaves alone.
      *
