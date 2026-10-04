@@ -493,7 +493,7 @@ Pass the prefix whenever the parent was registered under a path that is not its 
 
 The list, the record lookup, record navigation, bulk selection, saved views and an export all read the table's query, so one scope covers them. Create goes through the parent's relationship, so the foreign key is the parent's, and an update drops the inverse relation's keys, so a record cannot be moved to another parent through its own page. A nested resource's table must be fed by `query()`, since a `records()` table has no query to scope. The parent is authorized when it first resolves, so a route you build yourself from `getTable()` under the nested prefix (a bulk action, a row action's endpoint) is behind the same 404 and 403 as the pages. A write handler asks the parent's `update` outside `authorizeMutation()`, so a child that overrides that hook for its own ability cannot drop the ask, and a resolved record is checked against the parent again, so an overridden `resolveRecord()` that drops the scope still cannot open another parent's child.
 
-A nested resource has no import routes: an importer resolves and writes rows with no parent to scope it, so it could update a child of another parent, and an `ImportAction` on one fails when its table serializes. Export is a read and stays. A form relationship field on the inverse relation (`Select::make('project')->relationship('project')`) saves through `associate()` and would move a record, so leave the parent out of a nested form: the route names it.
+A nested resource has no import routes: an importer resolves and writes rows with no parent to scope it, so it could update a child of another parent, and an `ImportAction` on one fails when its table serializes. Export is a read and stays. A form relationship field or relation container on the inverse relation (`Select::make('project')->relationship('project')`) saves through `associate()` and would move a record, so a nested resource refuses it when the form is built, naming the field and the inverse: leave the parent out of a nested form, because the route names it.
 
 ```php
 $index = ProjectTaskResource::getUrl('index', ['project' => $project]);
@@ -506,7 +506,7 @@ A URL takes the parent parameter from its arguments, else from the request it is
 
 The pages name the parent under the heading (the parent resource's record title), since Oriel draws no breadcrumb. A nested resource is left out of global search, as Filament emits no result URL for one either. Breadcrumbs, sub navigation and navigation items are panel chrome and stay refused, as does the `make:filament-resource --nested` scaffold.
 
-Not built yet: a nested resource under a nested resource (the route prefix is written for it and the parent chain authorizes as it resolves, but nothing tests it), `$relatedResource` on a relation manager so its rows link to these pages, relation managers on a nested child, and Filament's whole-page `ManageRelatedRecords`.
+Refused for now: a nested resource under a nested resource throws when it registers, because the route prefix and the parent chain are written but nothing tests them. Not built yet: `$relatedResource` on a relation manager so its rows link to these pages, relation managers on a nested child, and Filament's whole-page `ManageRelatedRecords`.
 
 ## What a resource is not yet
 

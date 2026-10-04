@@ -14,8 +14,11 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
 
 /*
@@ -199,6 +202,43 @@ class NrOverridingTaskResource extends NrTaskResource
 class NrReservedParameterResource extends NrTaskResource
 {
     protected static ?string $inverseRelationship = 'record';
+}
+
+class NrDeepResource extends NrTaskResource
+{
+    protected static ?string $parentResource = NrTaskResource::class;
+
+    protected static ?string $slug = 'nr-deep';
+}
+
+class NrInverseFieldResource extends NrTaskResource
+{
+    protected static ?string $slug = 'nr-inverse-field';
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('title'), Select::make('nrProject')->relationship('nrProject', 'name')]);
+    }
+}
+
+class NrInverseContainerResource extends NrTaskResource
+{
+    protected static ?string $slug = 'nr-inverse-container';
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('title'), Grid::make()->schema([Section::make()->relationship('nrProject')->schema([TextInput::make('name')])])]);
+    }
+}
+
+class NrOtherRelationFieldResource extends NrTaskResource
+{
+    protected static ?string $slug = 'nr-other-relation';
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('title'), Select::make('projects')->relationship('notAnInverse', 'name')]);
+    }
 }
 
 class NrRecordsResource extends NrTaskResource
@@ -494,4 +534,44 @@ it('answers a child under the wrong parent 404 even where resolveRecord is overr
 
 it('refuses a parent relationship whose foreign key is not the inverse\'s', function (): void {
     expect(fn () => NrMismatchedKeyResource::routes())->toThrow(LogicException::class, 'foreign key');
+});
+
+it('refuses to register a resource nested under a resource that is itself nested', function (): void {
+    expect(fn () => NrDeepResource::routes())
+        ->toThrow(LogicException::class, 'two-level nesting is written and untested; see ADR-0139');
+});
+
+it('refuses a nested form whose relationship field names the inverse, which would move a record across parents', function (string $resource, string $needle): void {
+    expect(fn () => $resource::authorForm(Form::make()))
+        ->toThrow(LogicException::class, $needle);
+})->with([
+    'a relationship select' => [NrInverseFieldResource::class, 'The field "nrProject"'],
+    'a relation container' => [NrInverseContainerResource::class, 'The container'],
+]);
+
+it('names the inverse and the parent in the refusal', function (): void {
+    expect(fn () => NrInverseFieldResource::authorForm(Form::make()))
+        ->toThrow(LogicException::class, 'inverse relationship "nrProject"');
+});
+
+it('reaches the refusal from the create page, the store route and the edit page', function (string $method, string $path): void {
+    NrInverseFieldResource::routes();
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->json($method, '/nr-projects/1/nr-inverse-field'.$path, ['title' => 'x']))
+        ->toThrow(LogicException::class, 'inverse relationship');
+})->with([
+    'create page' => ['GET', '/create'],
+    'store' => ['POST', ''],
+    'edit page' => ['GET', '/10/edit'],
+    'update' => ['PUT', '/10'],
+]);
+
+it('lets a relationship field on another relation through, and a plain nested form', function (): void {
+    expect(NrOtherRelationFieldResource::authorForm(Form::make()))->toBeInstanceOf(Form::class)
+        ->and(NrTaskResource::authorForm(Form::make()))->toBeInstanceOf(Form::class);
+});
+
+it('leaves a resource that is not nested free to relate to anything', function (): void {
+    expect(NrProjectResource::authorForm(Form::make()))->toBeInstanceOf(Form::class);
 });

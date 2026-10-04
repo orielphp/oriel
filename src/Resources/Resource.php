@@ -310,6 +310,30 @@ abstract class Resource
     }
 
     /**
+     * The authored form, with the check a nested resource owes it: a relation field or container
+     * naming the inverse relationship saves through `associate()` and can move a record to another
+     * parent, so the build refuses it. Every Oriel call to `form()` goes through here.
+     */
+    public static function authorForm(Form $form): Form
+    {
+        $form = static::form($form);
+
+        if (! static::isNested()) {
+            return $form;
+        }
+
+        $inverse = static::getInverseRelationshipName();
+
+        foreach ($form->savedRelations() as $saved) {
+            if ($saved['relationship'] === $inverse) {
+                throw new LogicException(sprintf('The %s "%s" of %s saves through the relationship "%s", the inverse relationship "%s" of this nested resource to its parent %s. Saving it could move a record to another parent, so a nested form does not offer it: the parent comes from the route.', $saved['kind'], $saved['name'], static::class, $saved['relationship'], $inverse, static::getParentResource()));
+            }
+        }
+
+        return $form;
+    }
+
+    /**
      * Prepares an authored form for serialization: gives every relationship select the resource's
      * model, and injects the options route URL into every async-search select without an explicit
      * optionsUrl. The Resource pages call this after form() returns.
@@ -337,7 +361,7 @@ abstract class Resource
 
         $resolved = $record !== null ? static::resolveRecord($record) : null;
 
-        $form = static::form(Form::make());
+        $form = static::authorForm(Form::make());
         $form->model(static::getModel());
         $form->operation($resolved !== null ? Operation::Edit : Operation::Create)->record($resolved);
         $form->applyReactiveContext(ReactiveContext::recordOnly($resolved, $form->getOperation())->withRecord($resolved, static::getModel()));
@@ -500,6 +524,10 @@ abstract class Resource
     /** Refuses at registration what would fail at the first request. */
     private static function assertNestingIsRegistrable(): void
     {
+        if (static::getParentResource()::isNested()) {
+            throw new LogicException(sprintf('%s is nested under %s, which is itself nested: two-level nesting is written and untested; see ADR-0139.', static::class, static::getParentResource()));
+        }
+
         $parameter = static::getParentRouteParameterName();
 
         if (in_array($parameter, ['record', 'resource', 'field', 'action', 'child', 'exportAction', 'importAction'], true)) {

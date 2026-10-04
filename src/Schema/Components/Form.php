@@ -415,6 +415,40 @@ final class Form extends Component
     }
 
     /**
+     * Every relation this form writes through, anywhere in its tree: a field's own relationship()
+     * and a container's. A nested resource refuses the one that is its inverse.
+     *
+     * @return list<array{kind: string, name: string, relationship: string}>
+     */
+    public function savedRelations(): array
+    {
+        $found = [];
+        $walk = function (array $components) use (&$walk, &$found): void {
+            foreach ($components as $component) {
+                if ($component instanceof Form) {
+                    continue;
+                }
+
+                $relationship = match (true) {
+                    $component instanceof CanSaveThroughRelationship => ['field', $component->getName(), $component->getRelationshipName()],
+                    $component instanceof CanEntangleWithSingularRelationships => ['container', Str::of(class_basename($component))->headline()->lower()->toString(), $component->getRelationshipName()],
+                    default => null,
+                };
+
+                if ($relationship !== null && $relationship[2] !== null) {
+                    $found[] = ['kind' => $relationship[0], 'name' => $relationship[1], 'relationship' => $relationship[2]];
+                }
+
+                $walk([...$component->componentChildren(), ...$component->slotComponents()]);
+            }
+        };
+
+        $walk([...$this->componentChildren(), ...$this->slotComponents()]);
+
+        return $found;
+    }
+
+    /**
      * The relationship fields a modal draws outside relation containers, for the same check.
      *
      * @param  list<Component>  $components

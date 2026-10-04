@@ -37,7 +37,7 @@ class CreateRecord extends Page
     {
         $resource = $this->resource($this->request());
 
-        $form = $resource::form(
+        $form = $resource::authorForm(
             Form::make($resource::routeUrl('store'))
                 ->operation(Operation::Create)
                 ->submitLabel($this->chrome('resources.create_submit')),
@@ -69,7 +69,7 @@ class CreateRecord extends Page
         // A container bound to a relation is saved after the record, through the relation, and its
         // state is not the record's own, as v5's create page does it. The declaration the page
         // rendered decides.
-        $form = $resource::form(Form::make($resource::routeUrl('store'))->operation(Operation::Create))->model($resource::getModel());
+        $form = $resource::authorForm(Form::make($resource::routeUrl('store'))->operation(Operation::Create))->model($resource::getModel());
 
         $record = $resource::handleRecordCreation($resource::mutateFormDataBeforeCreate($form->withoutRelationships($data)));
 
