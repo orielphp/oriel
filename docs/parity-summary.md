@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_264 rows: 176 full, 5 partial, 3 missing, 25 rejected, 30 settled, 25 oriel-only._
+_264 rows: 176 full, 6 partial, 2 missing, 25 rejected, 30 settled, 25 oriel-only._
 
 ## How to read the numbers
 
@@ -98,11 +98,11 @@ _17 rows: 11 full, 0 partial, 0 missing, 1 rejected, 1 settled, 4 oriel-only._
 
 ## Pages and panels
 
-_27 rows: 12 full, 1 partial, 1 missing, 7 rejected, 2 settled, 4 oriel-only._
+_27 rows: 12 full, 2 partial, 0 missing, 7 rejected, 2 settled, 4 oriel-only._
 
 **Whole.** The Page primitive, Resources building List/Create/View/Edit from one class with v5's header and widget hooks, RelationManagers with pivot data and the associate family, record navigation, global search as a manifest plus a controller, widgets as two node types over composition, per region partial reloads with deferral, and application-owned node and field types. Widget lazy loading and chart chrome is `settled`.
 
-**Gap.** One `partial` row: RelationManagers, on HasManyThrough and nested managers. One `missing`: nested resources.
+**Gap.** Two `partial` rows: RelationManagers, on HasManyThrough, nested managers and the whole page for one relation; and nested resources, on a resource under a nested resource, `$relatedResource` and managers on a nested child.
 
 **Refused.** The largest refusal cluster, seven rows: the Panel builder, navigation, the user menu and plugins, multi tenancy, framework owned authorization, the Blade page escape hatch, and a CSP nonce for scripts Oriel never renders. Each rests on the Panel decision or on the application owning its own shell and wiring.
 

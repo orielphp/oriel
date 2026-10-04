@@ -462,6 +462,50 @@ Then prefix the routes and resolve the tenant in middleware, exactly as you woul
 
 The single piece that genuinely has no home in Oriel today is Filament's tenant switcher menu, which is shell chrome. That belongs with the navigation and user menu surfaces Oriel does not draw, and your own layout is where it goes.
 
+## Nested resources
+
+A resource can live under another: its pages sit under the parent record's URL, and every read and write is scoped to that record. Declare the parent on the child, as Filament's `$parentResource`:
+
+```php
+class ProjectTaskResource extends Resource
+{
+    protected static ?string $model = Task::class;
+
+    protected static ?string $parentResource = ProjectResource::class;
+
+    protected static ?string $parentRelationship = 'tasks';
+
+    protected static ?string $inverseRelationship = 'project';
+}
+```
+
+`$parentRelationship` is the relationship on the parent model that holds the children (default: the plural camel case of the child model's basename), and `$inverseRelationship` is the `BelongsTo` or `MorphTo` on the child that points back (default: the camel case of the parent model's basename). The route parameter is the inverse relationship's name, singular, snake case, so here `{project}`; `{record}` stays the child's own key. The child registers its own routes, since there is no panel to register them from, and the default prefix is the parent's prefix, `{project}` and the child's slug:
+
+```php
+Route::middleware(['auth'])->group(function () {
+    ProjectTaskResource::routes('projects/{project}/tasks');
+});
+```
+
+Pass the prefix whenever the parent was registered under a path that is not its slug, as above; it must contain the parameter. A prefix that does not, an inverse that is not a `BelongsTo` or `MorphTo`, a parent relationship the parent model does not define, and an inverse named like a reserved parameter are each refused at registration.
+
+**The parent boundary comes first.** Every page and route of a nested resource resolves the parent through the parent resource's own record binding before it reads anything of the child: a parent that does not exist, or that its resource scopes out, answers 404. Then the reader needs `view` or `update` on the parent record, as Filament's nested pages ask `canView() || canEdit()`, or the request answers 403. Override `authorizeAsParent(Model $parent)` on the parent resource to answer differently. Only then is the child resolved, through the same scope the list draws plus the parent, so a child under the wrong parent is a 404 on every route, indistinguishable from one that does not exist. A write asks the parent's `update` before the child's own ability, through the parent resource's `authorizeMutation()`, the owner first rule a [relation manager](18-relation-managers.md) follows.
+
+The list, the record lookup, record navigation, bulk selection, saved views and an export all read the table's query, so one scope covers them. Create goes through the parent's relationship, so the foreign key is the parent's, and an update drops the inverse relation's keys, so a record cannot be moved to another parent through its own page. A nested resource's table must be fed by `query()`, since a `records()` table has no query to scope.
+
+```php
+$index = ProjectTaskResource::getUrl('index', ['project' => $project]);
+$edit = ProjectTaskResource::getUrl('edit', ['project' => $project, 'record' => $task]);
+
+return redirect($edit);
+```
+
+A URL takes the parent parameter from its arguments, else from the request it is built in, as Filament guesses a missing one. `getTable()` and `routeUrl()` take the parent as an argument too, for code that runs outside a nested route: `ProjectTaskResource::getTable($project)`. Without a parent in either place they throw rather than read unscoped. `getParentRecord()` is the accessor `table()` and `form()` read the parent record through.
+
+The pages name the parent under the heading (the parent resource's record title), since Oriel draws no breadcrumb. A nested resource is left out of global search, as Filament emits no result URL for one either. Breadcrumbs, sub navigation and navigation items are panel chrome and stay refused, as does the `make:filament-resource --nested` scaffold.
+
+Not built yet: a nested resource under a nested resource (the route prefix is written for it, nothing tests it), `$relatedResource` on a relation manager so its rows link to these pages, relation managers on a nested child, and Filament's whole-page `ManageRelatedRecords`.
+
 ## What a resource is not yet
 
 A resource is List, Create, View, and Edit, and deliberately nothing more today. Not included, each awaiting its own design pass: panels and navigation, global search, soft delete resolution beyond a `resolveRecord()` override, page level header hooks (decided at [ADR-0100](adr/0100-the-page-header-doctrine-sitting.md) and not yet built: the four resource pages will gain Filament's `getHeaderActions()`, `getHeaderWidgets()` and `getFooterWidgets()`, and until then the view page's Edit action rides its content), and authorization sugar (see [Authorizing a resource](#authorizing-a-resource) above, which is the intended path rather than a deferral, matching how Filament v5 leans on model policies rather than a per resource authorize builder). Record titles in the edit heading (Filament's record title attribute) are also deferred; the edit title uses the model label.

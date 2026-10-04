@@ -75,7 +75,18 @@ class TasksRelationManager extends RelationManager
 
 Every path that builds the manager sets the owner: `getTable($parent)` for a page render and for the export, import, bulk and options routes, and the form behind the store, update, prefill and options routes. A modal you build against a manager route gets it too, resolved only if `form()` asks. An instance you build with `new` has none, and `getOwnerRecord()` throws a `LogicException` saying so.
 
-The static mutate hooks (`mutateFormDataBeforeCreate()` and `mutateFormDataBeforeSave()`) have no instance, so they cannot read it, and their signatures are unchanged so existing overrides keep working. `handleRecordCreation($parent, $data)` receives the owner as an argument.
+The static hooks (`mutateFormDataBeforeCreate()`, `mutateFormDataBeforeSave()` and `handleRecordUpdate()`) have no instance, and their signatures are unchanged so existing overrides keep working. Read the owner inside them with `static::writeOwner()`, which the store and update routes set around the write and clear when it ends, even when a hook throws:
+
+```php
+public static function mutateFormDataBeforeCreate(array $data): array
+{
+    $data['team_id'] = static::writeOwner()->team_id;
+
+    return $data;
+}
+```
+
+Called anywhere else, `writeOwner()` throws a `LogicException` saying it is only readable while a request is writing. `handleRecordCreation($parent, $data)` still receives the owner as an argument.
 
 ## Registering the routes
 
@@ -126,6 +137,15 @@ The write routes ask the related model's policy before they write, with Filament
 | `bulkDissociate` | `dissociateAny` | the user |
 
 The parent and the child are resolved through the parent first, so a row outside the relation never reaches the policy: `update` and `destroy` answer 404 for it, and `detach` and `dissociate` keep answering as they did, a redirect that changes nothing. A model with no policy, or a policy without the method, allows the request, as Filament does by default. The bulk routes ask the `Any` method once, as Filament does unless a bulk action opts into per record checks, so a policy that must refuse a single record in a bulk delete is enforced by scoping the manager's table, not by `delete()`. Override `authorizeMutation(Model $parent, string $ability, ?Model $record = null)` on a manager to answer differently, or with an empty body to opt it out. On a `BelongsToMany`, bulk delete deletes the related model itself, as v5 does, so pivot rows other owners hold for it are left dangling unless the database cascades them.
+
+The reads ask the related model's policy too, and a refusal answers 404 as a row outside the scope does, so a refusal confirms nothing:
+
+| Route | Policy method | Arguments |
+| --- | --- | --- |
+| the options route, the attach and associate pickers, an export submit, an import example | `viewAny` | the user |
+| the prefill read of one child | `viewAny`, then `view` | the user, then the user and the child |
+
+The write routes never ask `viewAny`: a write asks its own ability. A reader's own ownership of the parent is not asked on a read either, because the parent resolves through the resource's scoped query and the page that hosts the manager is the author's to gate. `canViewAny($parent)` and `canView($parent, $record)` give you the same two answers to hide a region or a row action on, and `authorizeView(Model $parent, string $ability, ?Model $record = null)` is the hook to override, with an empty body to opt a manager out.
 
 The options route serves the async selects of the manager's own `form()`, as the resource options route serves a resource's. A select there that is searchable over a relationship, or searches with `getSearchResultsUsing()`, is pointed at it automatically, including in create and edit modals you add to the table outside `table()`. The parent resolves through the resource and an edit form's `?row=` through the parent, so another parent's child is a 404, and a search closure's `$record` is that child. A row action declared in `table()` keeps its own gate: the row resolves through the table's query, and a row the action is hidden for is a 404, as its modal would refuse to open.
 
@@ -225,6 +245,14 @@ class ViewProject extends ViewRecord
 
 It still sorts, searches, filters and pages, because reading is exactly what read-only leaves alone. Filament reaches the same place from the other direction, by denying every mutating action's authorization on a view page.
 
+Two switches make it explicit. On a view page, `$this->relationTable(TasksRelationManager::class)` draws the manager's table read only (`ViewRecord::relationTable()`, which calls `getTable($record, readOnly: true)`): the reorder toggle goes, and you declare no write action beside it. The write routes stay open for the edit page, because they cannot tell which page asked.
+
+To lock a manager everywhere, declare `protected static bool $readOnly = true` or override `isReadOnly()`. Every write route (store, update, destroy, bulk destroy, restore, force delete and their bulk forms, attach, detach, bulk detach, associate, dissociate, bulk dissociate, and the import submit and upload) then answers 403 after the parent resolves and before the owner's `update` policy is asked, nothing is written, the action factories (`attachAction()`, `detachAction()`, `associateAction()`, `dissociateAction()`, their bulk forms and the four soft delete ones) return hidden actions, and the table draws no reorder. Reads stay open, and so does the export submit, which writes only its own bookkeeping. An action you build by hand is refused on click, not hidden. Filament turns this on by default for a manager on a view page; here the page decides, as above.
+
+## Titles and labels
+
+Declare `protected static ?string $title`, `$modelLabel` and `$pluralModelLabel` as you would on a Filament manager, and one seam serves every reader of them: `getTitle()`, `getModelLabel()` and `getPluralModelLabel()`. A declared title becomes the table's heading (an `emptyStateHeading()` or `heading()` you set in `table()` wins, since `table()` runs after). A declared plural label names the empty state ("No work items") and the bulk notifications ("Deleted 2 work items", singular for one), and the model label words the attach and associate actions ("Attach work item"). Declare none and nothing changes: no heading is added, because the section you place the table in already carries a title, and the notifications keep counting "records". The model label defaults to the record label, and the plural to its plural. These are static and take no owner or page argument, where Filament's `getTitle()` takes both.
+
 ## Two tables on one page
 
 A page with a relation manager has at least two things that want URL state: the parent screen and the nested table. Without help they would both write `?sort=` and `?page=` and fight.
@@ -297,9 +325,11 @@ class CollaboratorsRelationManager extends RelationManager
 }
 ```
 
+Pass `another: true` to `attachAction()` or `associateAction()` for Filament's second footer button, "Attach & attach another" (v5 draws it by default, so Oriel's is opt in to leave a modal you already draw alone). It submits the same picker to the same route with `another` in its sealed arguments, keeps the modal open and resets it, through the [second submit](14-modals-and-effects.md) every modal can have.
+
 Four things are worth knowing about that.
 
-**The picker is an ordinary async select.** `attachAction()` builds a modal whose first field is a `recordId` select pointed at a parent-scoped options route, using the same `optionsUrl` contract any [searchable select](05-forms/04-select.md) uses. Already-attached records are excluded from it. Override `modifyPickerQuery()` on the manager to narrow the selectable set further, and `getPickerOptionsLimit()` to change the 50-record cap.
+**The picker is an ordinary async select.** `attachAction()` builds a modal whose first field is a `recordId` select pointed at a parent-scoped options route, using the same `optionsUrl` contract any [searchable select](05-forms/04-select.md) uses. Already-attached records are excluded from it. Override `modifyPickerQuery()` on the manager to narrow the selectable set further, and `getPickerOptionsLimit()` to change the 50-record cap. The search folds case by Filament's rule, forced on PostgreSQL where `LIKE` is case sensitive and off elsewhere; set `protected static ?bool $forceSearchCaseInsensitive` to choose either way. It is the one rule a `MorphToSelect` type and a select column's relationship search share.
 
 `modifyPickerQuery()` narrows what may be attached, not only what the picker shows. A key that the scope excludes is dropped on submit exactly as an unknown key is, so the picker is a boundary rather than a suggestion. Detaching is deliberately not scoped: a record attached before you added the scope, or before you changed it, stays removable.
 
@@ -435,7 +465,7 @@ Filament accepts any relationship name and lets an unsupported one fail deep ins
 
 ## What is not here yet
 
-A relation manager nested inside another relation manager, which nothing structurally forbids but nothing tests either. Reordering child records and `preloadRecordSelect()` both ship: see the [reorder](10-tables/10-record-reordering.md) guide and `$preloadRecordSelect` above.
+A relation manager nested inside another relation manager, or on a [nested resource](16-resources.md#nested-resources)'s child, which nothing structurally forbids but nothing tests either; a manager's rows linking to a nested resource's pages through `$relatedResource`; a whole page for one relation (Filament's `ManageRelatedRecords`); a replicate route; tabs with badges; and the modal table picker in the attach form. Reordering child records and `preloadRecordSelect()` both ship: see the [reorder](10-tables/10-record-reordering.md) guide and `$preloadRecordSelect` above.
 
 ## A relation manager is the canonical region
 
