@@ -233,3 +233,15 @@ it('exposes the same answers to an author hiding a row action', function (): voi
 
     expect(RgTasksRelationManager::canViewAny($project))->toBeFalse();
 });
+
+it('asks viewAny of an export submit and an import example, the policy consulted before any action is looked up', function (string $method, string $url): void {
+    Gate::policy(RgTask::class, RgPolicy::class);
+    RgPolicy::$denyViewAny = true;
+
+    $this->call($method, $url)->assertNotFound();
+
+    expect(RgPolicy::$asked)->toContain('viewAny');
+})->with([
+    'export' => ['POST', '/rg-projects/1/tasks/export/export'],
+    'import example' => ['GET', '/rg-projects/1/tasks/import/import/example'],
+]);

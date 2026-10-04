@@ -152,9 +152,11 @@ abstract class RelationManager
     /**
      * The shared read only switch, v5's `isReadOnly()`. On, every write route answers 403 after the
      * parent resolves, the action factories return hidden actions and the table draws no reorder.
-     * v5 turns it on by default for a manager on a view page; here the page decides, through
-     * `getTable($parent, readOnly: true)` or `ViewRecord::relationTable()`, since the write routes
-     * are shared with the edit page and cannot tell which page asked.
+     * An action the author builds by hand is refused on click, not hidden, and the export route
+     * stays open as a read. v5 turns it on by default for a manager on a view page; here the page
+     * decides, through `getTable($parent, readOnly: true)` or `ViewRecord::relationTable()`, which
+     * only take the reorder away (the author declares no write action on that page), since the
+     * write routes are shared with the edit page and cannot tell which page asked.
      */
     protected static bool $readOnly = false;
 

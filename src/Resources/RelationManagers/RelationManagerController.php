@@ -93,7 +93,7 @@ final class RelationManagerController
     {
         [$manager, $resource] = $this->context($request);
 
-        $parent = $manager::resolveParent($resource, $request);
+        $parent = $this->readableParent($manager, $resource, $request);
         $action = $request->route('exportAction');
 
         return $manager::getTable($parent)->export(is_string($action) ? $action : '', $request);
@@ -120,7 +120,7 @@ final class RelationManagerController
     {
         [$manager, $resource, $action] = $this->importContext($request);
 
-        return $manager::getTable($manager::resolveParent($resource, $request))->importExample($action);
+        return $manager::getTable($this->readableParent($manager, $resource, $request))->importExample($action);
     }
 
     /** @return array{0: class-string<RelationManager>, 1: class-string<resource>, 2: string} */

@@ -11,8 +11,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Support\GroupedScope;
-use Oriel\Oriel\Schema\Support\OptionSearch;
 use Oriel\Oriel\Schema\Support\LikeTerm;
+use Oriel\Oriel\Schema\Support\OptionSearch;
 
 /**
  * v5's SelectColumn relationship source: options are the records of a BelongsTo on the table's
