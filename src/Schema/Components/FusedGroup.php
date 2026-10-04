@@ -122,10 +122,16 @@ final class FusedGroup extends Component implements CanEntangleWithSingularRelat
         $props = parent::resolveProps();
 
         foreach ($this->componentChildren() as $member) {
-            if ($member instanceof Field && $member->isRequired()) {
-                $props['required'] = true;
+            if (! $member instanceof Field) {
+                continue;
+            }
 
-                break;
+            if ($member->propValue('label') === null) {
+                throw new InvalidArgumentException(sprintf('The %s "%s" needs a label(): a fused member draws no label of its own, so the renderer keeps it as the member\'s accessible name, visually hidden. v5 leaves such a member to its placeholder, which names nothing to a screen reader.', Str::of(class_basename($member))->headline()->lower(), (string) $member->propValue('name')));
+            }
+
+            if ($member->isRequired()) {
+                $props['required'] = true;
             }
         }
 

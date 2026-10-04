@@ -58,9 +58,9 @@ it('keeps one column, v5\'s default of one row per member, off the wire', functi
 });
 
 it('marks the group required when a member is, as v5\'s isRequired() reads its fields', function (): void {
-    $required = fusedNode(FusedGroup::make([TextInput::make('city')->required(), TextInput::make('zip')]));
-    $optional = fusedNode(FusedGroup::make([TextInput::make('city'), TextInput::make('zip')]));
-    $closure = fusedNode(FusedGroup::make([TextInput::make('city')->required(fn (): bool => true)]));
+    $required = fusedNode(FusedGroup::make([TextInput::make('city')->label('City')->required(), TextInput::make('zip')->label('ZIP')]));
+    $optional = fusedNode(FusedGroup::make([TextInput::make('city')->label('City'), TextInput::make('zip')->label('ZIP')]));
+    $closure = fusedNode(FusedGroup::make([TextInput::make('city')->label('City')->required(fn (): bool => true)]));
 
     expect($required['props']['required'])->toBeTrue()
         ->and($optional)->not->toHaveKey('props')
@@ -116,12 +116,12 @@ it('refuses the members v5 accepts but cannot be fused, naming the member', func
 
 it('accepts the controls v5 names as fusing best, and the time and date pickers it folds into one', function (): void {
     $group = FusedGroup::make([
-        TextInput::make('a'),
-        Select::make('b'),
-        DatePicker::make('c'),
-        DateTimePicker::make('d'),
-        TimePicker::make('e'),
-        ColorPicker::make('f'),
+        TextInput::make('a')->label('a'),
+        Select::make('b')->label('b'),
+        DatePicker::make('c')->label('c'),
+        DateTimePicker::make('d')->label('d'),
+        TimePicker::make('e')->label('e'),
+        ColorPicker::make('f')->label('f'),
     ]);
 
     expect(array_column(fusedNode($group)['children'], 'type'))->toHaveCount(6);
@@ -133,7 +133,7 @@ it('refuses a helper text and a disabled group, which v5 accepts and draws nothi
 });
 
 it('sits in a form with its members as ordinary fields, and a hidden member leaves the wire', function (): void {
-    $form = Form::make('/x')->schema([FusedGroup::make([TextInput::make('city')->required(), TextInput::make('zip')->hidden()])])->toNode();
+    $form = Form::make('/x')->schema([FusedGroup::make([TextInput::make('city')->label('City')->required(), TextInput::make('zip')->label('ZIP')->hidden()])])->toNode();
 
     expect($form['children'][0]['type'])->toBe('fused-group')
         ->and(array_column($form['children'][0]['children'], 'type'))->toBe(['text-input'])
@@ -141,6 +141,12 @@ it('sits in a form with its members as ordinary fields, and a hidden member leav
 });
 
 it('drops the whole group and its members from the wire when hidden', function (): void {
-    expect(Grid::make()->schema([FusedGroup::make([TextInput::make('city')])->hidden()])->toNode())->not->toHaveKey('children')
-        ->and(Grid::make()->schema([FusedGroup::make([TextInput::make('city')])])->toNode())->toHaveKey('children');
+    expect(Grid::make()->schema([FusedGroup::make([TextInput::make('city')->label('City')])->hidden()])->toNode())->not->toHaveKey('children')
+        ->and(Grid::make()->schema([FusedGroup::make([TextInput::make('city')->label('City')])])->toNode())->toHaveKey('children');
+});
+
+it('refuses a member with no label, which the frameless draw needs as the member\'s accessible name', function (): void {
+    expect(fn () => FusedGroup::make([TextInput::make('city')->placeholder('City')])->toNode())
+        ->toThrow(InvalidArgumentException::class, 'The text input "city" needs a label()')
+        ->and(FusedGroup::make([TextInput::make('city')->label(fn (): string => 'City')])->toNode())->toHaveKey('children');
 });
