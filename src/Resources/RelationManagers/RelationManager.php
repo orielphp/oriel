@@ -42,6 +42,7 @@ use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Concerns\ResolvesChrome;
 use Oriel\Oriel\Schema\Contracts\CanSaveThroughRelationship;
 use Oriel\Oriel\Schema\Enums\Operation;
+use Oriel\Oriel\Schema\Support\LikeTerm;
 use Oriel\Oriel\Schema\Support\OptionSearch;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
 use Oriel\Oriel\Schema\Support\SoftDeleteState;
@@ -156,6 +157,12 @@ abstract class RelationManager
      * are shared with the edit page and cannot tell which page asked.
      */
     protected static bool $readOnly = false;
+
+    /**
+     * Whether the picker's search folds case, v5's `forceSearchCaseInsensitive()`. Null follows
+     * v5's default: on for PostgreSQL, whose LIKE is case sensitive, off elsewhere.
+     */
+    protected static ?bool $forceSearchCaseInsensitive = null;
 
     /** @var Model|Closure(): Model|null */
     private Model|Closure|null $owner = null;
@@ -864,6 +871,7 @@ abstract class RelationManager
             static::getRecordSelectSearchColumns(),
             $search,
             sprintf('picker search column on %s', static::class),
+            LikeTerm::foldsCaseInsensitively(static::$forceSearchCaseInsensitive, $related->getConnection()->getDriverName()),
         );
 
         $query = static::modifyPickerQuery($query, $search);

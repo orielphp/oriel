@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use Oriel\Oriel\Schema\Support\LikeTerm;
 
 /**
  * One candidate type of a polymorphic relation, v5's MorphToSelect\Type. The candidates are
@@ -176,7 +177,7 @@ final class Type
 
     public function searchesCaseInsensitively(string $driver): bool
     {
-        return $this->searchForcedCaseInsensitive ?? $driver === 'pgsql';
+        return LikeTerm::foldsCaseInsensitively($this->searchForcedCaseInsensitive, $driver);
     }
 
     public function model(): string

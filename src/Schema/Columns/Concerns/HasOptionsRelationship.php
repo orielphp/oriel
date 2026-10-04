@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Support\GroupedScope;
 use Oriel\Oriel\Schema\Support\OptionSearch;
+use Oriel\Oriel\Schema\Support\LikeTerm;
 
 /**
  * v5's SelectColumn relationship source: options are the records of a BelongsTo on the table's
@@ -284,6 +285,6 @@ trait HasOptionsRelationship
     {
         $forced = $this->evaluate($this->optionsSearchForcedCaseInsensitive);
 
-        return $forced === null ? $query->getModel()->getConnection()->getDriverName() === 'pgsql' : (bool) $forced;
+        return LikeTerm::foldsCaseInsensitively($forced === null ? null : (bool) $forced, $query->getModel()->getConnection()->getDriverName());
     }
 }
