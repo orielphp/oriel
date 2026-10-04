@@ -2,11 +2,9 @@
 
 declare(strict_types=1);
 
-use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
-use InvalidArgumentException;
 use Oriel\Oriel\RichContent\AlignmentClassSanitizer;
 use Oriel\Oriel\RichContent\RichContentRenderer;
 use Oriel\Oriel\Schema\Columns\TextColumn;
