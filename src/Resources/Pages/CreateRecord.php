@@ -52,7 +52,7 @@ class CreateRecord extends Page
     {
         $resource = $this->resource($request);
 
-        $resource::authorizeMutation('create');
+        $resource::authorizeWrite('create');
 
         Form::shareRequestContext($request, Operation::Create, null);
 
