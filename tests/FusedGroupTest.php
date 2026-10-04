@@ -150,3 +150,11 @@ it('refuses a member with no label, which the frameless draw needs as the member
         ->toThrow(InvalidArgumentException::class, 'The text input "city" needs a label()')
         ->and(FusedGroup::make([TextInput::make('city')->label(fn (): string => 'City')])->toNode())->toHaveKey('children');
 });
+
+it('refuses a member whose label resolves to nothing, whether it is a closure or an empty string', function (mixed $label): void {
+    expect(fn () => FusedGroup::make([TextInput::make('city')->label($label)])->toNode())
+        ->toThrow(InvalidArgumentException::class, 'needs a label()');
+})->with([
+    'a closure returning null' => [fn (): mixed => static fn (): ?string => null],
+    'an empty string' => [''],
+]);

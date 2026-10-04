@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components;
 
 use Closure;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
@@ -126,7 +127,7 @@ final class FusedGroup extends Component implements CanEntangleWithSingularRelat
                 continue;
             }
 
-            if ($member->propValue('label') === null) {
+            if (blank(Arr::get($member->toNode(), 'props.label'))) {
                 $name = $member->propValue('name');
 
                 throw new InvalidArgumentException(sprintf('The %s "%s" needs a label(): a fused member draws no label of its own, so the renderer keeps it as the member\'s accessible name, visually hidden. v5 leaves such a member to its placeholder, which names nothing to a screen reader.', Str::of(class_basename($member))->headline()->lower(), is_string($name) ? $name : ''));
