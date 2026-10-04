@@ -26,7 +26,7 @@ Proof layers: core `RelationManagerOwnerTest`, `RelationManagerSoftDeleteTest` a
 
 ## Amendment: the inventory, committed, and three corrections
 
-**The inventory.** The first record said thirty two v5 members were read and listed none. Rebuilt at the v5.9.0 clone (222ece3) it has 34 rows, because the record's covered, remainder and shipped lists split a few members the count had merged (the view gate and the viewAny gate are one pair; the deferred region is one of the three pins). Every v5 name below was checked by search at the file. `P` is `packages/panels/src/Resources`, `A` is `packages/actions/src`, `RM` is `P/RelationManagers/RelationManager.php` and `IRT` is `P/Concerns/InteractsWithRelationshipTable.php`.
+**The inventory.** The first record said thirty two v5 members were read and listed none. Rebuilt at the v5.9.0 clone (222ece3) it has 32 rows, the number the table below lists. The record's covered, remainder and shipped lists split a few members the count had merged (the view gate and the viewAny gate are one pair; the deferred region is one of the three pins). Every v5 name below was checked by search at the file. `P` is `packages/panels/src/Resources`, `A` is `packages/actions/src`, `RM` is `P/RelationManagers/RelationManager.php` and `IRT` is `P/Concerns/InteractsWithRelationshipTable.php`.
 
 | # | Member | v5 citation | Oriel seam | Size | State |
 | --- | --- | --- | --- | --- | --- |
@@ -69,4 +69,4 @@ Rows 2, 12 and 13 name no RelationManager member: they are the ordinary Table, w
 
 **Correction 2: v5's six getters have no callers.** `RelationManager::getDefaultActionAuthorizationResponse()` (RM:346) says at :348 to 352 that associate, attach, detach, dissociate and their bulk forms only check `isReadOnly()`, and its arm at RM:358 returns `isReadOnly() ? deny : null`. The getters at IRT:194 to 236 are never reached from it. Oriel's six abilities are therefore stricter than v5 by construction, not by a gap in a port.
 
-**Correction 3: the ability sentence.** Oriel asks 14 abilities, listed in the two tables of `docs/18-relation-managers.md`. A single detach asks `detach` with the child and the bulk route asks `detachAny`; a single dissociate asks `dissociate` and the bulk route `dissociateAny`.
+**Correction 3: the ability sentence.** Oriel asks 16 abilities, listed in the three tables of `docs/18-relation-managers.md`: 10 on the write routes, 4 on the soft delete routes and 2 on the reads. A single detach asks `detach` with the child and the bulk route asks `detachAny`; a single dissociate asks `dissociate` and the bulk route `dissociateAny`.

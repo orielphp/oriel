@@ -27,7 +27,7 @@ Every name was read at the clone; `P` is `packages/panels/src/Resources`.
 | create associates the parent | P/Pages/CreateRecord.php:220-235 | `handleRecordCreation()` through the parent relationship | S | built |
 | parent record in form and table closures | InteractsWithParentRecord.php:101-104 | `getParentRecord()` | S-M | accessor built; a named `$parent` injection filed (v5 has none) |
 | `getUrl()` for nested | P/Resource/Concerns/CanGenerateUrls.php:31-66 | `routeUrl()`, `getUrl()` | S | built |
-| index redirects to the parent's relation page | CanGenerateUrls.php:83-122 | none | S | refused with the relation records page |
+| index URL substituted by the parent's | CanGenerateUrls.php:83-121 | none | S | filed with the relation records page |
 | record title naming the parent in the header | P/Pages/ManageRelatedRecords.php:337-347 | `InteractsWithHeader::getSubheading()` | XS | built, an Oriel side addition |
 | `$relatedResource` on a manager | P/Concerns/InteractsWithRelationshipTable.php:33-38, 184-190 | none | M | filed |
 | `$parentRecord` on page table widgets | P/Widgets/Concerns/InteractsWithPageTable.php:56, 87 | none | S | filed |
@@ -37,6 +37,8 @@ Every name was read at the clone; `P` is `packages/panels/src/Resources`.
 | global search result URL | P/Resource/Concerns/HasGlobalSearch.php:86-93 | `canGloballySearch()` false | XS | refused: v5 returns null for a nested child |
 | navigation items, sub navigation, breadcrumbs | HasNavigation.php:46, 195-198, Pages/Page.php:178-232 | none | XS | refused: panel chrome (ADR-0052, ADR-0100) |
 | `make:filament-resource --nested` | Commands/MakeResourceCommand.php:253 | none | XS | refused: scaffolding |
+
+The index row, restated: v5 registers no child index route and substitutes the child's index URL with the parent's relation surface (CanGenerateUrls.php:83-121): the relation page, else the parent's view page with the relation, else its edit page, else the parent's index. Oriel registers the child's own index route, the scoped list, and the substitution needs the relation named in the parent's URL, which only the relation records page provides, so it is filed with that page.
 
 Two premises of the brief failed at the clone and are corrected here: v5 emits no global search URL for a nested child (the child returns null), and v5 asks `view` or `update` on the parent for every nested page, not `update`. Record navigation, saved views, bulk selection and export need nothing of their own: they read the scoped table.
 
