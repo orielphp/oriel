@@ -1453,7 +1453,7 @@ abstract class RelationManager
      * @param  class-string<resource>  $resource
      * @param  list<Component>  $pivotFields
      */
-    public static function attachAction(string $resource, Model $parent, array $pivotFields = [], bool $multiple = false): Action
+    public static function attachAction(string $resource, Model $parent, array $pivotFields = [], bool $multiple = false, bool $another = false): Action
     {
         static::getPivotRelationship($parent, 'attachAction()');
 
@@ -1464,11 +1464,30 @@ abstract class RelationManager
             ));
         }
 
-        return self::writeAction(Action::make(static::chrome('resources.attach', ['label' => static::getModelLabel()]))
+        $action = Action::make(static::chrome('resources.attach', ['label' => static::getModelLabel()]))
             ->action(static::getUrl($resource, 'attach', $parent))
             ->modalHeading(static::chrome('resources.attach_title', ['label' => static::getModelLabel()]))
             ->modalSubmitActionLabel(static::chrome('resources.attach_submit'))
-            ->schema([static::recordSelect($resource, $parent, $multiple), ...$pivotFields]));
+            ->schema([static::recordSelect($resource, $parent, $multiple), ...$pivotFields]);
+
+        return self::writeAction(self::withAnother($action, $another, 'attachAnother', 'resources.attach_another'));
+    }
+
+    /**
+     * v5's second footer submit on the picker modal: a gray button that submits the same picker to
+     * the same route with `another` in its sealed arguments, then keeps the modal open and resets
+     * it. v5 draws it by default; here it is opt in, so a modal already drawn does not gain a
+     * button.
+     */
+    private static function withAnother(Action $action, bool $another, string $key, string $label): Action
+    {
+        if (! $another) {
+            return $action;
+        }
+
+        return $action->extraModalFooterActions([
+            $action->makeModalSubmitAction($key, ['another' => true])->label(self::chrome($label))->keepOpen(),
+        ]);
     }
 
     /**
@@ -1512,15 +1531,17 @@ abstract class RelationManager
      *
      * @param  class-string<resource>  $resource
      */
-    public static function associateAction(string $resource, Model $parent, bool $multiple = false): Action
+    public static function associateAction(string $resource, Model $parent, bool $multiple = false, bool $another = false): Action
     {
         static::getForeignKeyRelationship($parent, 'associateAction()');
 
-        return self::writeAction(Action::make(static::chrome('resources.associate', ['label' => static::getModelLabel()]))
+        $action = Action::make(static::chrome('resources.associate', ['label' => static::getModelLabel()]))
             ->action(static::getUrl($resource, 'associate', $parent))
             ->modalHeading(static::chrome('resources.associate_title', ['label' => static::getModelLabel()]))
             ->modalSubmitActionLabel(static::chrome('resources.associate_submit'))
-            ->schema([static::recordSelect($resource, $parent, $multiple)]));
+            ->schema([static::recordSelect($resource, $parent, $multiple)]);
+
+        return self::writeAction(self::withAnother($action, $another, 'associateAnother', 'resources.associate_another'));
     }
 
     /**
