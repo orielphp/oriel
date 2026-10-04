@@ -782,11 +782,11 @@ abstract class Resource
             return static::getModel()::query()->create($data);
         }
 
-        // Through the parent's own relation, so the foreign key is the parent's and a client
-        // supplied one cannot place the record under another parent.
+        // Through the parent's own relation, which sets the foreign key after it fills the model,
+        // so a client supplied one cannot place the record under another parent.
         $parent = self::requireParentRecord('create a record');
 
-        return $parent->{static::getParentRelationshipName()}()->create(Arr::except($data, self::inverseKeys()));
+        return $parent->{static::getParentRelationshipName()}()->create($data);
     }
 
     /**
