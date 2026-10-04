@@ -145,11 +145,11 @@ it('draws the declared title as the heading and the plural label in the empty st
         ->and($props['emptyStateHeading'])->toBe('No work items');
 });
 
-it('draws no heading and no noun in the empty state where nothing is declared', function (): void {
+it('draws the relationship headline as the heading where no title is declared, and no noun in the empty state', function (): void {
     LbTask::query()->delete();
     $props = LbPlainManager::getTable(LbProject::find(1))->toNode()['props'];
 
-    expect($props)->not->toHaveKey('heading')
+    expect($props['heading'])->toBe('Tasks')
         ->and($props['emptyStateHeading'] ?? 'No records')->toBe('No records');
 });
 

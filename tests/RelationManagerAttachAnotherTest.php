@@ -135,14 +135,17 @@ beforeEach(function (): void {
     AaTasksManager::routes(AaProjectResource::class);
 });
 
-it('draws no second submit by default, so an existing modal is unchanged', function (): void {
-    $node = AaTagsManager::attachAction(AaProjectResource::class, AaProject::find(1))->toNode();
+it('hides the second submit when another is false, as v5\'s attachAnother(false) does', function (string $manager, string $factory): void {
+    $node = $manager::$factory(AaProjectResource::class, AaProject::find(1), another: false)->toNode();
 
     expect($node['slots'] ?? [])->not->toHaveKey('modal-footer-actions');
-});
+})->with([
+    'attach' => [AaTagsManager::class, 'attachAction'],
+    'associate' => [AaTasksManager::class, 'associateAction'],
+]);
 
-it('draws the second submit on attach and associate when asked', function (string $manager, string $factory, string $key, string $label): void {
-    $action = $manager::$factory(AaProjectResource::class, AaProject::find(1), another: true);
+it('draws the second submit on attach and associate by default, as v5 does', function (string $manager, string $factory, string $key, string $label): void {
+    $action = $manager::$factory(AaProjectResource::class, AaProject::find(1));
     $node = $action->toNode();
     $footer = $node['slots']['modal-footer-actions'][0];
 

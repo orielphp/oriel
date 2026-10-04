@@ -117,9 +117,8 @@ abstract class RelationManager
     protected static ?string $recordLabel = null;
 
     /**
-     * The manager's title, v5's `$title`. Declared, it is the table's heading; undeclared the table
-     * keeps no heading, because Oriel's placement is the author's and the section it sits in
-     * already carries a title.
+     * The manager's title, v5's `$title`. Declared or derived from the relationship name, it is
+     * always the table's heading, as in v5 (RelationManager.php:313).
      */
     protected static ?string $title = null;
 
@@ -525,9 +524,7 @@ abstract class RelationManager
             );
         }
 
-        if (static::$title !== null) {
-            $table->heading(static::$title);
-        }
+        $table->heading(static::getTitle());
 
         if (static::$pluralModelLabel !== null) {
             $table->emptyStateHeading(static::chrome('resources.empty_noun', ['plural' => static::getPluralModelLabel()]));
@@ -1453,7 +1450,7 @@ abstract class RelationManager
      * @param  class-string<resource>  $resource
      * @param  list<Component>  $pivotFields
      */
-    public static function attachAction(string $resource, Model $parent, array $pivotFields = [], bool $multiple = false, bool $another = false): Action
+    public static function attachAction(string $resource, Model $parent, array $pivotFields = [], bool $multiple = false, bool $another = true): Action
     {
         static::getPivotRelationship($parent, 'attachAction()');
 
@@ -1476,8 +1473,8 @@ abstract class RelationManager
     /**
      * v5's second footer submit on the picker modal: a gray button that submits the same picker to
      * the same route with `another` in its sealed arguments, then keeps the modal open and resets
-     * it. v5 draws it by default; here it is opt in, so a modal already drawn does not gain a
-     * button.
+     * it. Drawn by default as v5 draws it (AttachAction.php:32); `another: false` hides it, as
+     * `attachAnother(false)` does.
      */
     private static function withAnother(Action $action, bool $another, string $key, string $label): Action
     {
@@ -1531,7 +1528,7 @@ abstract class RelationManager
      *
      * @param  class-string<resource>  $resource
      */
-    public static function associateAction(string $resource, Model $parent, bool $multiple = false, bool $another = false): Action
+    public static function associateAction(string $resource, Model $parent, bool $multiple = false, bool $another = true): Action
     {
         static::getForeignKeyRelationship($parent, 'associateAction()');
 

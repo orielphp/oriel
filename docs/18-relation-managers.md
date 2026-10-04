@@ -251,7 +251,7 @@ To lock a manager everywhere, declare `protected static bool $readOnly = true` o
 
 ## Titles and labels
 
-Declare `protected static ?string $title`, `$modelLabel` and `$pluralModelLabel` as you would on a Filament manager, and one seam serves every reader of them: `getTitle()`, `getModelLabel()` and `getPluralModelLabel()`. A declared title becomes the table's heading (an `emptyStateHeading()` or `heading()` you set in `table()` wins, since `table()` runs after). A declared plural label names the empty state ("No work items") and the bulk notifications ("Deleted 2 work items", singular for one), and the model label words the attach and associate actions ("Attach work item"). Declare none and nothing changes: no heading is added, because the section you place the table in already carries a title, and the notifications keep counting "records". The model label defaults to the record label, and the plural to its plural. These are static and take no owner or page argument, where Filament's `getTitle()` takes both.
+Declare `protected static ?string $title`, `$modelLabel` and `$pluralModelLabel` as you would on a Filament manager, and one seam serves every reader of them: `getTitle()`, `getModelLabel()` and `getPluralModelLabel()`. The title is always the table's heading, and with none declared it is the relationship name as a headline (`workItems` heads the table "Work Items"), as in Filament; a `heading()` you set in `table()` wins, since `table()` runs after, and `heading(null)` there draws none. A declared plural label names the empty state ("No work items") and the bulk notifications ("Deleted 2 work items", singular for one), and the model label words the attach and associate actions ("Attach work item"). Declare no labels and the notifications keep counting "records". The model label defaults to the record label, and the plural to its plural. These are static and take no owner or page argument, where Filament's `getTitle()` takes both.
 
 ## Two tables on one page
 
@@ -325,7 +325,7 @@ class CollaboratorsRelationManager extends RelationManager
 }
 ```
 
-Pass `another: true` to `attachAction()` or `associateAction()` for Filament's second footer button, "Attach & attach another" (v5 draws it by default, so Oriel's is opt in to leave a modal you already draw alone). It submits the same picker to the same route with `another` in its sealed arguments, keeps the modal open and resets it, through the [second submit](14-modals-and-effects.md) every modal can have.
+`attachAction()` and `associateAction()` draw Filament's second footer button, "Attach & attach another", by default, as Filament does; pass `another: false` to hide it. It submits the same picker to the same route with `another` in its sealed arguments, keeps the modal open and resets it, through the [second submit](14-modals-and-effects.md) every modal can have.
 
 Four things are worth knowing about that.
 
