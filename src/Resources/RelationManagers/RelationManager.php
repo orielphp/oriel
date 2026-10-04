@@ -116,6 +116,22 @@ abstract class RelationManager
     protected static ?string $recordLabel = null;
 
     /**
+     * The manager's title, v5's `$title`. Declared, it is the table's heading; undeclared the table
+     * keeps no heading, because Oriel's placement is the author's and the section it sits in
+     * already carries a title.
+     */
+    protected static ?string $title = null;
+
+    /** The table's singular noun, v5's `$modelLabel`. Falls back to the record label. */
+    protected static ?string $modelLabel = null;
+
+    /**
+     * The table's plural noun, v5's `$pluralModelLabel`. Declared (with or without the singular),
+     * the empty state and the bulk notifications name the rows by it instead of by "records".
+     */
+    protected static ?string $pluralModelLabel = null;
+
+    /**
      * Whether the picker's options ride the attach or associate modal rather than arriving from
      * the options route, v5's `preloadRecordSelect()`. v5 puts this on the action (`AttachAction`,
      * `AssociateAction`) and runs its own options closure eagerly rather than delegating to the
@@ -489,6 +505,14 @@ abstract class RelationManager
                 static::allowsDuplicates() ? static::pivotKeyName($relation) : $relation->getRelatedPivotKeyName(),
                 static::pivotColumns($relation),
             );
+        }
+
+        if (static::$title !== null) {
+            $table->heading(static::$title);
+        }
+
+        if (static::$pluralModelLabel !== null) {
+            $table->emptyStateHeading(static::chrome('resources.empty_noun', ['plural' => static::getPluralModelLabel()]));
         }
 
         $table = static::forOwner($parent)->table($table);
@@ -1307,6 +1331,36 @@ abstract class RelationManager
             ->toString();
     }
 
+    /** The manager's title, v5's `getTitle()`: the declared one, else the relationship's headline. */
+    public static function getTitle(): string
+    {
+        return static::$title ?? Str::headline(static::getRelationshipName());
+    }
+
+    /** The one noun every consumer of the manager's rows reads: headings, the empty state, notifications. */
+    public static function getModelLabel(): string
+    {
+        return static::$modelLabel ?? static::getRecordLabel();
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return static::$pluralModelLabel ?? Str::plural(static::getModelLabel());
+    }
+
+    /** A bulk notification's title, counting in the manager's noun once it declares one and in "records" before. */
+    private static function bulkTitle(string $key, int $count): string
+    {
+        if (static::$modelLabel === null && static::$pluralModelLabel === null) {
+            return static::chrome("resources.{$key}", ['count' => $count]);
+        }
+
+        return static::chrome("resources.{$key}_noun", [
+            'count' => $count,
+            'noun' => $count === 1 ? static::getModelLabel() : static::getPluralModelLabel(),
+        ]);
+    }
+
     /**
      * The picker field. `recordId` is v5's field name, and it carries the related record's key in
      * both families.
@@ -1367,9 +1421,9 @@ abstract class RelationManager
             ));
         }
 
-        return Action::make(static::chrome('resources.attach', ['label' => static::getRecordLabel()]))
+        return Action::make(static::chrome('resources.attach', ['label' => static::getModelLabel()]))
             ->action(static::getUrl($resource, 'attach', $parent))
-            ->modalHeading(static::chrome('resources.attach_title', ['label' => static::getRecordLabel()]))
+            ->modalHeading(static::chrome('resources.attach_title', ['label' => static::getModelLabel()]))
             ->modalSubmitActionLabel(static::chrome('resources.attach_submit'))
             ->schema([static::recordSelect($resource, $parent, $multiple), ...$pivotFields]);
     }
@@ -1390,7 +1444,7 @@ abstract class RelationManager
             ->method('delete')
             ->color('danger')
             ->requiresConfirmation()
-            ->modalHeading(static::chrome('resources.detach_title', ['label' => static::getRecordLabel()]))
+            ->modalHeading(static::chrome('resources.detach_title', ['label' => static::getModelLabel()]))
             ->modalSubmitActionLabel(static::chrome('resources.detach'));
     }
 
@@ -1419,9 +1473,9 @@ abstract class RelationManager
     {
         static::getForeignKeyRelationship($parent, 'associateAction()');
 
-        return Action::make(static::chrome('resources.associate', ['label' => static::getRecordLabel()]))
+        return Action::make(static::chrome('resources.associate', ['label' => static::getModelLabel()]))
             ->action(static::getUrl($resource, 'associate', $parent))
-            ->modalHeading(static::chrome('resources.associate_title', ['label' => static::getRecordLabel()]))
+            ->modalHeading(static::chrome('resources.associate_title', ['label' => static::getModelLabel()]))
             ->modalSubmitActionLabel(static::chrome('resources.associate_submit'))
             ->schema([static::recordSelect($resource, $parent, $multiple)]);
     }
@@ -1438,7 +1492,7 @@ abstract class RelationManager
             ->method('delete')
             ->color('danger')
             ->requiresConfirmation()
-            ->modalHeading(static::chrome('resources.dissociate_title', ['label' => static::getRecordLabel()]))
+            ->modalHeading(static::chrome('resources.dissociate_title', ['label' => static::getModelLabel()]))
             ->modalSubmitActionLabel(static::chrome('resources.dissociate'));
     }
 
@@ -1682,7 +1736,7 @@ abstract class RelationManager
     public static function sendBulkDeletedNotification(int $count): void
     {
         Notification::make()
-            ->title(static::chrome('resources.bulk_deleted', ['count' => $count]))
+            ->title(self::bulkTitle('bulk_deleted', $count))
             ->success()
             ->send();
     }
@@ -1700,7 +1754,7 @@ abstract class RelationManager
     public static function sendBulkDetachedNotification(int $count): void
     {
         Notification::make()
-            ->title(static::chrome('resources.bulk_detached', ['count' => $count]))
+            ->title(self::bulkTitle('bulk_detached', $count))
             ->success()
             ->send();
     }
@@ -1718,7 +1772,7 @@ abstract class RelationManager
     public static function sendBulkDissociatedNotification(int $count): void
     {
         Notification::make()
-            ->title(static::chrome('resources.bulk_dissociated', ['count' => $count]))
+            ->title(self::bulkTitle('bulk_dissociated', $count))
             ->success()
             ->send();
     }
