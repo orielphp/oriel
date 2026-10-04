@@ -38,6 +38,12 @@ class NrProject extends Model
         return $this->hasMany(NrTask::class, 'project_id');
     }
 
+    /** @return HasMany<NrTask, $this> */
+    public function nrOtherTasks(): HasMany
+    {
+        return $this->hasMany(NrTask::class, 'other_id');
+    }
+
     /** @return MorphMany<NrComment, $this> */
     public function nrComments(): MorphMany
     {
@@ -166,6 +172,28 @@ class NrCommentResource extends NrTaskResource
 class NrBadInverseResource extends NrTaskResource
 {
     protected static ?string $inverseRelationship = 'notAnInverse';
+}
+
+class NrMismatchedKeyResource extends NrTaskResource
+{
+    protected static ?string $parentRelationship = 'nrOtherTasks';
+}
+
+class NrSlugTaskResource extends NrTaskResource
+{
+    protected static ?string $slug = 'nr-slug-tasks';
+
+    public static function resolveRecord(int|string $key): Model
+    {
+        return NrTask::query()->findOrFail($key);
+    }
+}
+
+class NrOverridingTaskResource extends NrTaskResource
+{
+    protected static ?string $slug = 'nr-overriding-tasks';
+
+    public static function authorizeMutation(string $ability, ?Model $record = null): void {}
 }
 
 class NrReservedParameterResource extends NrTaskResource
@@ -419,4 +447,51 @@ it('reads its table for an explicit parent, and refuses to outside a parent rout
     $rows = NrTaskResource::getTable(NrProject::find(2))->toNode()['props']['rows'];
 
     expect(json_encode($rows))->toContain('Beta task')->not->toContain('Alpha task');
+});
+
+it('has no import routes, since an importer writes with no parent to scope it', function (): void {
+    Route::getRoutes()->refreshNameLookups();
+
+    expect(Route::getRoutes()->getByName('nr-tasks.import'))->toBeNull()
+        ->and(Route::getRoutes()->getByName('nr-tasks.import-upload'))->toBeNull()
+        ->and(Route::getRoutes()->getByName('nr-projects.import'))->not->toBeNull();
+
+    $this->post('/nr-projects/1/nr-tasks/import/import')->assertNotFound();
+});
+
+it('asks the parent\'s update even where the child overrides its own ability hook', function (): void {
+    NrOverridingTaskResource::routes();
+    Gate::policy(NrProject::class, NrPolicy::class);
+    NrPolicy::$denied = ['update'];
+
+    $this->put('/nr-projects/1/nr-overriding-tasks/10', ['title' => 'x'])->assertForbidden();
+    $this->post('/nr-projects/1/nr-overriding-tasks', ['title' => 'x'])->assertForbidden();
+    $this->delete('/nr-projects/1/nr-overriding-tasks/10')->assertForbidden();
+
+    NrPolicy::$denied = [];
+    $this->put('/nr-projects/1/nr-overriding-tasks/10', ['title' => 'x'])->assertRedirect();
+});
+
+it('authorizes the parent wherever a route reaches the child through the table, not only on the resource pages', function (): void {
+    Route::get('/nr-projects/{nr_project}/custom', fn () => (string) NrTaskResource::getTable()->getQuery()->count())->name('nr-custom');
+    Gate::policy(NrProject::class, NrPolicy::class);
+
+    $this->get('/nr-projects/1/custom')->assertOk();
+
+    NrPolicy::$denied = ['view', 'update'];
+    $this->get('/nr-projects/1/custom')->assertForbidden();
+});
+
+it('answers a child under the wrong parent 404 even where resolveRecord is overridden without the scope', function (): void {
+    NrSlugTaskResource::routes();
+
+    $this->get('/nr-projects/2/nr-slug-tasks/10/edit', ['X-Inertia' => 'true'])->assertNotFound();
+    $this->put('/nr-projects/2/nr-slug-tasks/10', ['title' => 'Hijacked'])->assertNotFound();
+    $this->get('/nr-projects/1/nr-slug-tasks/10/edit', ['X-Inertia' => 'true'])->assertOk();
+
+    expect(NrTask::find(10)->title)->toBe('Alpha task');
+});
+
+it('refuses a parent relationship whose foreign key is not the inverse\'s', function (): void {
+    expect(fn () => NrMismatchedKeyResource::routes())->toThrow(LogicException::class, 'foreign key');
 });

@@ -9,6 +9,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\Scope;
@@ -264,8 +265,16 @@ abstract class Resource
         self::$parentRecords ??= new WeakMap;
         $held = self::$parentRecords[$request] ?? [];
 
-        $held[static::class] ??= static::getParentResource()::resolveRecord($key);
-        self::$parentRecords[$request] = $held;
+        if (! isset($held[static::class])) {
+            $parent = static::getParentResource()::resolveRecord($key);
+
+            // On first resolution, so every path that reaches the child through its parent asks, a
+            // page or a route the application builds from getTable() alike.
+            static::getParentResource()::authorizeAsParent($parent);
+
+            $held[static::class] = $parent;
+            self::$parentRecords[$request] = $held;
+        }
 
         return $held[static::class];
     }
@@ -278,8 +287,8 @@ abstract class Resource
     /**
      * The boundary every nested route passes first: the parent resolves (404 when the route's
      * parent does not exist or is outside the parent resource's scope), then the reader must be
-     * able to view or update it (403), as v5's nested pages ask `canView() || canEdit()`. A
-     * resource that is not nested passes untouched.
+     * able to view or update it (403, in getParentRecord()), as v5's nested pages ask
+     * `canView() || canEdit()`. A resource that is not nested passes untouched.
      */
     public static function enterParentBoundary(): void
     {
@@ -287,9 +296,7 @@ abstract class Resource
             return;
         }
 
-        $parent = static::getParentRecord() ?? abort(404);
-
-        static::getParentResource()::authorizeAsParent($parent);
+        static::getParentRecord() ?? abort(404);
     }
 
     /**
@@ -507,6 +514,12 @@ abstract class Resource
         if (! method_exists($parentModel, $relationship)) {
             throw new LogicException(sprintf('%s is nested under %s and names the parent relationship "%s", which %s does not define.', static::class, static::getParentResource(), $relationship, $parentModel));
         }
+
+        $held = (new $parentModel)->{$relationship}();
+
+        if (! $held instanceof HasOneOrMany || $held->getForeignKeyName() !== self::inverseRelation()->getForeignKeyName()) {
+            throw new LogicException(sprintf('%s creates through %s::%s(), which must be a HasMany or MorphMany whose foreign key is the inverse relationship\'s "%s", so a record cannot be created under another parent.', static::class, $parentModel, $relationship, self::inverseRelation()->getForeignKeyName()));
+        }
     }
 
     /**
@@ -566,10 +579,13 @@ abstract class Resource
             Route::post('/export/{action}', [$index, 'export'])->name("{$slug}.export")->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
 
             // An import action's three routes, by the action's key: its submit, its file and its
-            // example file.
-            Route::post('/import/{action}', [$index, 'import'])->name("{$slug}.import")->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
-            Route::post('/import/{action}/upload', [$index, 'importUpload'])->name("{$slug}.import-upload")->defaults('resource', $resource);
-            Route::get('/import/{action}/example', [$index, 'importExample'])->name("{$slug}.import-example")->defaults('resource', $resource);
+            // example file. A nested resource has none: an importer resolves and writes rows with
+            // no parent to scope it, so it could update a child of another parent.
+            if (! static::isNested()) {
+                Route::post('/import/{action}', [$index, 'import'])->name("{$slug}.import")->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
+                Route::post('/import/{action}/upload', [$index, 'importUpload'])->name("{$slug}.import-upload")->defaults('resource', $resource);
+                Route::get('/import/{action}/example', [$index, 'importExample'])->name("{$slug}.import-example")->defaults('resource', $resource);
+            }
 
             // Every page GET gets its re-evaluation POST beside it, for the reason Page::route()
             // states: a page and the endpoint that rebuilds its content must not be protectable
@@ -732,14 +748,43 @@ abstract class Resource
      */
     public static function authorizeMutation(string $ability, ?Model $record = null): void
     {
-        // A nested resource's writes ask the parent's `update` first, the owner first rule a
-        // relation manager's writes follow, through the parent resource's own hook so an opt out
-        // there holds here.
+        PolicyCheck::authorize($ability, $record ?? static::getModel());
+    }
+
+    /**
+     * What every write handler calls. A nested resource's writes ask the parent's `update` first,
+     * the owner first rule a relation manager's writes follow, through the parent resource's own
+     * hook so an opt out there holds here, and then the child's own hook. The parent's ask sits
+     * outside authorizeMutation() so a child overriding that hook cannot drop it.
+     */
+    public static function authorizeWrite(string $ability, ?Model $record = null): void
+    {
         if (static::isNested()) {
             static::getParentResource()::authorizeMutation('update', self::requireParentRecord('write'));
         }
 
-        PolicyCheck::authorize($ability, $record ?? static::getModel());
+        static::authorizeMutation($ability, $record);
+    }
+
+    /**
+     * A resolved record must sit under the parent the route names. The scoped table already makes
+     * it so; this holds when an application overrides resolveRecord() and drops the scope.
+     */
+    public static function assertWithinParent(Model $record): void
+    {
+        if (! static::isNested()) {
+            return;
+        }
+
+        $parent = self::requireParentRecord('resolve a record');
+        $inverse = self::inverseRelation();
+
+        $key = static fn (mixed $value): string => is_scalar($value) ? (string) $value : '';
+
+        $within = $key($record->getAttribute($inverse->getForeignKeyName())) === $key($parent->getAttribute($inverse->getOwnerKeyName()))
+            && (! $inverse instanceof MorphTo || $record->getAttribute($inverse->getMorphType()) === $parent->getMorphClass());
+
+        abort_unless($within, 404);
     }
 
     /**

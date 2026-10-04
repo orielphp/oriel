@@ -65,7 +65,7 @@ class EditRecord extends Page
         $resource = $this->resource($request);
         $record = $this->resolveRouteRecord($resource, $request);
 
-        $resource::authorizeMutation('update', $record);
+        $resource::authorizeWrite('update', $record);
 
         Form::shareRequestContext($request, Operation::Edit, $record);
 
@@ -102,7 +102,7 @@ class EditRecord extends Page
 
         $record = $this->resolveRouteRecord($resource, $request);
 
-        $resource::authorizeMutation('delete', $record);
+        $resource::authorizeWrite('delete', $record);
 
         $record->delete();
 
@@ -137,7 +137,7 @@ class EditRecord extends Page
 
         abort_unless(SoftDeleteState::isTrashed($record), 404);
 
-        $resource::authorizeMutation('restore', $record);
+        $resource::authorizeWrite('restore', $record);
 
         SoftDeleteState::restore($record);
 
@@ -164,7 +164,7 @@ class EditRecord extends Page
 
         abort_unless(SoftDeleteState::isTrashed($record), 404);
 
-        $resource::authorizeMutation('forceDelete', $record);
+        $resource::authorizeWrite('forceDelete', $record);
 
         $record->forceDelete();
 

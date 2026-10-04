@@ -69,6 +69,10 @@ trait InteractsWithRecord
             ));
         }
 
-        return $resource::resolveRecord($key);
+        $record = $resource::resolveRecord($key);
+
+        $resource::assertWithinParent($record);
+
+        return $record;
     }
 }
