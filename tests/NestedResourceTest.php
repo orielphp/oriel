@@ -1,0 +1,422 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
+use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Table;
+
+/*
+ * A nested resource: pages under its parent's URL, every read and write scoped to the parent record
+ * the route names. The parent boundary is the trust line: a child under the wrong parent, a parent
+ * that does not exist and a parent the reader may not touch each answer before anything of the
+ * child is read.
+ */
+class NrProject extends Model
+{
+    protected $table = 'nr_projects';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    /** @return HasMany<NrTask, $this> */
+    public function nrTasks(): HasMany
+    {
+        return $this->hasMany(NrTask::class, 'project_id');
+    }
+
+    /** @return MorphMany<NrComment, $this> */
+    public function nrComments(): MorphMany
+    {
+        return $this->morphMany(NrComment::class, 'commentable');
+    }
+}
+
+class NrTask extends Model
+{
+    protected $table = 'nr_tasks';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    /** @return BelongsTo<NrProject, $this> */
+    public function nrProject(): BelongsTo
+    {
+        return $this->belongsTo(NrProject::class, 'project_id');
+    }
+
+    /** @return HasMany<NrProject, $this> */
+    public function notAnInverse(): HasMany
+    {
+        return $this->hasMany(NrProject::class, 'id');
+    }
+}
+
+class NrComment extends Model
+{
+    protected $table = 'nr_comments';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    /** @return MorphTo<Model, $this> */
+    public function commentable(): MorphTo
+    {
+        return $this->morphTo();
+    }
+}
+
+class NrRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /** @return array<string, mixed> */
+    public function rules(): array
+    {
+        return ['title' => ['required', 'string'], 'project_id' => ['sometimes']];
+    }
+}
+
+class NrProjectResource extends Resource
+{
+    protected static ?string $model = NrProject::class;
+
+    protected static ?string $slug = 'nr-projects';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?string $storeRequest = NrRequest::class;
+
+    protected static ?string $updateRequest = NrRequest::class;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('name')]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(NrProject::query())->columns([TextColumn::make('name')]);
+    }
+}
+
+class NrTaskResource extends Resource
+{
+    protected static ?string $model = NrTask::class;
+
+    protected static ?string $slug = 'nr-tasks';
+
+    protected static ?string $parentResource = NrProjectResource::class;
+
+    protected static ?string $parentRelationship = 'nrTasks';
+
+    protected static ?string $inverseRelationship = 'nrProject';
+
+    protected static ?string $storeRequest = NrRequest::class;
+
+    protected static ?string $updateRequest = NrRequest::class;
+
+    protected static ?string $recordTitleAttribute = 'title';
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('title')]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(NrTask::query())->columns([TextColumn::make('title')]);
+    }
+}
+
+class NrCommentResource extends NrTaskResource
+{
+    protected static ?string $model = NrComment::class;
+
+    protected static ?string $slug = 'nr-comments';
+
+    protected static ?string $parentRelationship = 'nrComments';
+
+    protected static ?string $inverseRelationship = 'commentable';
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(NrComment::query())->columns([TextColumn::make('title')]);
+    }
+}
+
+class NrBadInverseResource extends NrTaskResource
+{
+    protected static ?string $inverseRelationship = 'notAnInverse';
+}
+
+class NrReservedParameterResource extends NrTaskResource
+{
+    protected static ?string $inverseRelationship = 'record';
+}
+
+class NrRecordsResource extends NrTaskResource
+{
+    public static function table(Table $table): Table
+    {
+        return $table->records([['title' => 'Row']])->columns([TextColumn::make('title')]);
+    }
+}
+
+class NrOptedOutProjectResource extends NrProjectResource
+{
+    public static function authorizeMutation(string $ability, ?Model $record = null): void {}
+}
+
+class NrOptedOutTaskResource extends NrTaskResource
+{
+    protected static ?string $parentResource = NrOptedOutProjectResource::class;
+
+    protected static ?string $slug = 'nr-opted-tasks';
+}
+
+class NrPolicy
+{
+    /** @var list<string> */
+    public static array $denied = [];
+
+    public function view(?object $user, Model $record): bool
+    {
+        return ! in_array('view', self::$denied, true);
+    }
+
+    public function update(?object $user, Model $record): bool
+    {
+        return ! in_array('update', self::$denied, true);
+    }
+}
+
+class NrTaskPolicy
+{
+    /** @var list<string> */
+    public static array $denied = [];
+
+    public function delete(?object $user, Model $record): bool
+    {
+        return ! in_array('delete', self::$denied, true);
+    }
+}
+
+beforeEach(function (): void {
+    Schema::create('nr_projects', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+    });
+    Schema::create('nr_tasks', function (Blueprint $table): void {
+        $table->id();
+        $table->foreignId('project_id');
+        $table->string('title');
+    });
+    Schema::create('nr_comments', function (Blueprint $table): void {
+        $table->id();
+        $table->string('commentable_type');
+        $table->unsignedBigInteger('commentable_id');
+        $table->string('title');
+    });
+
+    NrProject::insert([['id' => 1, 'name' => 'Apollo'], ['id' => 2, 'name' => 'Zephyr']]);
+    NrTask::insert([['id' => 10, 'project_id' => 1, 'title' => 'Alpha task'], ['id' => 20, 'project_id' => 2, 'title' => 'Beta task']]);
+
+    NrProjectResource::routes();
+    NrTaskResource::routes();
+
+    NrPolicy::$denied = [];
+    NrTaskPolicy::$denied = [];
+});
+
+/** @return string the props of an Inertia GET, as one string a test can look for text in */
+function nrProps(mixed $response): string
+{
+    return json_encode($response->json('props'), JSON_THROW_ON_ERROR);
+}
+
+it('registers under the parent with its record parameter, v5\'s shape', function (): void {
+    Route::getRoutes()->refreshNameLookups();
+
+    expect(NrTaskResource::getParentRouteParameterName())->toBe('nr_project')
+        ->and(NrTaskResource::getRoutePrefix())->toBe('nr-projects/{nr_project}/nr-tasks')
+        ->and(Route::getRoutes()->getByName('nr-tasks.index'))->not->toBeNull()
+        ->and(Route::getRoutes()->getByName('nr-tasks.edit')->uri())->toBe('nr-projects/{nr_project}/nr-tasks/{record}/edit');
+});
+
+it('builds its urls with the parent parameter, from the argument or the request, and refuses without either', function (): void {
+    expect(NrTaskResource::getUrl('index', ['nr_project' => 1]))->toBe('/nr-projects/1/nr-tasks')
+        ->and(NrTaskResource::getUrl('edit', ['nr_project' => NrProject::find(2), 'record' => 20]))->toBe('/nr-projects/2/nr-tasks/20/edit')
+        ->and(fn () => NrTaskResource::getUrl('index'))->toThrow(LogicException::class, 'parent parameter');
+});
+
+it('draws only the parent\'s records on the list, and the view and edit pages for its own', function (): void {
+    $list = $this->get('/nr-projects/1/nr-tasks', ['X-Inertia' => 'true']);
+
+    expect(nrProps($list))->toContain('Alpha task')->not->toContain('Beta task');
+
+    $this->get('/nr-projects/1/nr-tasks/10/edit', ['X-Inertia' => 'true'])->assertOk();
+});
+
+it('answers a child under the wrong parent 404 on every page and write, and its own parent as the control', function (string $method, string $path, array $payload): void {
+    $this->json($method, '/nr-projects/2/nr-tasks'.$path, $payload)->assertNotFound();
+
+    expect(NrTask::find(10)->title)->toBe('Alpha task');
+})->with([
+    'edit page' => ['GET', '/10/edit', []],
+    'update' => ['PUT', '/10', ['title' => 'Hijacked']],
+    'destroy' => ['DELETE', '/10', []],
+]);
+
+it('answers a parent that does not exist 404 before any child is read', function (string $method, string $path, array $payload): void {
+    $this->json($method, '/nr-projects/999/nr-tasks'.$path, $payload)->assertNotFound();
+})->with([
+    'list' => ['GET', '', []],
+    'create page' => ['GET', '/create', []],
+    'store' => ['POST', '', ['title' => 'New']],
+    'edit page' => ['GET', '/10/edit', []],
+    'update' => ['PUT', '/10', ['title' => 'x']],
+    'destroy' => ['DELETE', '/10', []],
+    'options' => ['GET', '/options/title', []],
+]);
+
+it('answers its own parent every route, the positive control', function (): void {
+    $this->get('/nr-projects/1/nr-tasks/create', ['X-Inertia' => 'true'])->assertOk();
+    $this->put('/nr-projects/1/nr-tasks/10', ['title' => 'Renamed'])->assertRedirect();
+    $this->post('/nr-projects/1/nr-tasks', ['title' => 'New'])->assertRedirect();
+
+    expect(NrTask::find(10)->title)->toBe('Renamed')
+        ->and(NrTask::where('title', 'New')->value('project_id'))->toBe(1);
+
+    $this->delete('/nr-projects/1/nr-tasks/10')->assertRedirect();
+
+    expect(NrTask::find(10))->toBeNull();
+});
+
+it('creates under the parent the route names whatever parent a client claims', function (): void {
+    $this->post('/nr-projects/1/nr-tasks', ['title' => 'Forged', 'project_id' => 2])->assertRedirect();
+
+    expect(NrTask::where('title', 'Forged')->value('project_id'))->toBe(1);
+});
+
+it('keeps a record under its parent when an update claims another', function (): void {
+    $this->put('/nr-projects/1/nr-tasks/10', ['title' => 'Moved', 'project_id' => 2])->assertRedirect();
+
+    expect(NrTask::find(10)->project_id)->toBe(1)
+        ->and(NrTask::find(10)->title)->toBe('Moved');
+});
+
+it('asks the parent\'s view or update on every read, 403 when it holds neither', function (): void {
+    Gate::policy(NrProject::class, NrPolicy::class);
+
+    $this->get('/nr-projects/1/nr-tasks', ['X-Inertia' => 'true'])->assertOk();
+
+    NrPolicy::$denied = ['view'];
+    $this->get('/nr-projects/1/nr-tasks', ['X-Inertia' => 'true'])->assertOk();
+
+    NrPolicy::$denied = ['update'];
+    $this->get('/nr-projects/1/nr-tasks', ['X-Inertia' => 'true'])->assertOk();
+
+    NrPolicy::$denied = ['view', 'update'];
+    $this->get('/nr-projects/1/nr-tasks', ['X-Inertia' => 'true'])->assertForbidden();
+    $this->get('/nr-projects/1/nr-tasks/10/edit', ['X-Inertia' => 'true'])->assertForbidden();
+});
+
+it('asks the parent\'s update before a write, then the child\'s own ability', function (): void {
+    Gate::policy(NrProject::class, NrPolicy::class);
+    Gate::policy(NrTask::class, NrTaskPolicy::class);
+
+    NrPolicy::$denied = ['update'];
+    $this->put('/nr-projects/1/nr-tasks/10', ['title' => 'x'])->assertForbidden();
+    $this->post('/nr-projects/1/nr-tasks', ['title' => 'x'])->assertForbidden();
+    $this->delete('/nr-projects/1/nr-tasks/10')->assertForbidden();
+
+    NrPolicy::$denied = [];
+    NrTaskPolicy::$denied = ['delete'];
+    $this->delete('/nr-projects/1/nr-tasks/10')->assertForbidden();
+
+    NrTaskPolicy::$denied = [];
+    $this->delete('/nr-projects/1/nr-tasks/10')->assertRedirect();
+
+    expect(NrTask::find(10))->toBeNull();
+});
+
+it('answers the parent boundary before the child boundary, so a refused parent confirms nothing about a child', function (): void {
+    Gate::policy(NrProject::class, NrPolicy::class);
+    NrPolicy::$denied = ['view', 'update'];
+
+    $this->get('/nr-projects/1/nr-tasks/999/edit', ['X-Inertia' => 'true'])->assertForbidden();
+});
+
+it('lets the parent resource opt its children\'s writes out of the update ask', function (): void {
+    NrOptedOutTaskResource::routes();
+    Gate::policy(NrProject::class, NrPolicy::class);
+    NrPolicy::$denied = ['update'];
+
+    $this->put('/nr-projects/1/nr-opted-tasks/10', ['title' => 'Renamed'])->assertRedirect();
+});
+
+it('names the parent in the page header', function (): void {
+    $response = $this->get('/nr-projects/1/nr-tasks', ['X-Inertia' => 'true']);
+
+    expect(nrProps($response))->toContain('Apollo');
+});
+
+it('is not in global search, as v5 emits no result url for a nested child', function (): void {
+    expect(NrTaskResource::canGloballySearch())->toBeFalse();
+});
+
+it('scopes a morph parent through whereMorphedTo', function (): void {
+    NrComment::insert([
+        ['id' => 1, 'commentable_type' => NrProject::class, 'commentable_id' => 1, 'title' => 'On one'],
+        ['id' => 2, 'commentable_type' => NrProject::class, 'commentable_id' => 2, 'title' => 'On two'],
+    ]);
+    NrCommentResource::routes();
+
+    $this->get('/nr-projects/1/nr-comments', ['X-Inertia' => 'true']);
+    expect(nrProps($this->get('/nr-projects/1/nr-comments', ['X-Inertia' => 'true'])))->toContain('On one')->not->toContain('On two');
+    $this->get('/nr-projects/1/nr-comments/2/edit', ['X-Inertia' => 'true'])->assertNotFound();
+    $this->post('/nr-projects/1/nr-comments', ['title' => 'New'])->assertRedirect();
+
+    expect(NrComment::where('title', 'New')->first()->only(['commentable_type', 'commentable_id']))->toBe(['commentable_type' => NrProject::class, 'commentable_id' => 1]);
+});
+
+it('refuses at registration what it could not scope through', function (string $resource, string $message): void {
+    expect(fn () => $resource::routes())->toThrow(LogicException::class, $message);
+})->with([
+    'an inverse that is not a BelongsTo' => [NrBadInverseResource::class, 'BelongsTo or a MorphTo'],
+    'a parameter the routes reserve' => [NrReservedParameterResource::class, 'reserve'],
+]);
+
+it('refuses a table with no query to scope', function (): void {
+    NrRecordsResource::routes();
+    $this->withoutExceptionHandling();
+
+    $this->get('/nr-projects/1/nr-tasks', ['X-Inertia' => 'true']);
+})->throws(LogicException::class, 'query()');
+
+it('reads its table for an explicit parent, and refuses to outside a parent route', function (): void {
+    expect(fn () => NrTaskResource::getTable())->toThrow(LogicException::class, 'parent');
+
+    $rows = NrTaskResource::getTable(NrProject::find(2))->toNode()['props']['rows'];
+
+    expect(json_encode($rows))->toContain('Beta task')->not->toContain('Alpha task');
+});

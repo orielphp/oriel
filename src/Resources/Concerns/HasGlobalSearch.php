@@ -52,7 +52,7 @@ trait HasGlobalSearch
      */
     public static function canGloballySearch(): bool
     {
-        return static::$isGloballySearchable && static::getGloballySearchableAttributes() !== [];
+        return static::$isGloballySearchable && ! static::isNested() && static::getGloballySearchableAttributes() !== [];
     }
 
     /**

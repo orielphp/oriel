@@ -26,6 +26,8 @@ final class SelectOptionsController
 
         abort_unless(is_string($resource) && is_subclass_of($resource, Resource::class), 404);
 
+        $resource::enterParentBoundary();
+
         $field = $request->route('field');
 
         abort_unless(is_string($field) && $field !== '', 404);

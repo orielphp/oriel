@@ -8,9 +8,14 @@ use BackedEnum;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\Scope;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
+use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -27,6 +32,7 @@ use Oriel\Oriel\Schema\Enums\Operation;
 use Oriel\Oriel\Schema\Support\ReactiveContext;
 use RuntimeException;
 use Stringable;
+use WeakMap;
 
 /**
  * List, Create, View and Edit from one class. A Resource is PHP composition over the Form and
@@ -57,6 +63,36 @@ abstract class Resource
 
     /** @var class-string<FormRequest>|null */
     protected static ?string $updateRequest = null;
+
+    /**
+     * The resource this one is nested under, v5's `$parentResource`. A nested resource's pages
+     * live under its parent's URL, `/{parent}/{project}/{slug}`, and every read and write is
+     * scoped to that parent record.
+     *
+     * @var class-string<self>|null
+     */
+    protected static ?string $parentResource = null;
+
+    /**
+     * The relationship on the PARENT model that holds this resource's records, v5's
+     * `relationship()`. Defaults to the plural camel case of the model's basename.
+     */
+    protected static ?string $parentRelationship = null;
+
+    /**
+     * The BelongsTo or MorphTo on THIS model that points at the parent, v5's `inverseRelationship()`.
+     * Defaults to the camel case of the parent model's basename. It names the route parameter too.
+     */
+    protected static ?string $inverseRelationship = null;
+
+    /**
+     * The parent record each request resolved, by request, so a request resolves and authorizes it
+     * once. Never held on the resource alone: a long lived worker would otherwise serve one
+     * request's parent to the next.
+     *
+     * @var WeakMap<Request, array<class-string, Model>>|null
+     */
+    private static ?WeakMap $parentRecords = null;
 
     /** The mutation routes routes() can leave unbound. */
     public const array OPTIONAL_ROUTES = ['destroy', 'restore', 'forceDelete'];
@@ -111,14 +147,159 @@ abstract class Resource
      * resolves select-all-matching through `YourResource::getTable()->filteredQuery($request)`,
      * the definition the list page renders, so the two cannot drift.
      */
-    public static function getTable(): Table
+    public static function getTable(?Model $parent = null): Table
     {
-        $slug = static::getSlug();
+        $table = static::table(Table::make(static::getSlug()))
+            ->prepareAsyncOptionUrls(static::asyncOptionsUrlResolver(parent: $parent))
+            ->exportUrlUsing(static fn (string $action): string => static::routeUrl('export', ['action' => $action], $parent))
+            ->importUrlUsing(static fn (string $action): string => static::routeUrl('import', ['action' => $action], $parent));
 
-        return static::table(Table::make($slug))
-            ->prepareAsyncOptionUrls(static::asyncOptionsUrlResolver())
-            ->exportUrlUsing(static fn (string $action): string => route("{$slug}.export", ['action' => $action], absolute: false))
-            ->importUrlUsing(static fn (string $action): string => route("{$slug}.import", ['action' => $action], absolute: false));
+        if (! static::isNested()) {
+            return $table;
+        }
+
+        $parent ??= self::requireParentRecord('read its table');
+
+        if ($table->getQuery() === null) {
+            throw new LogicException(sprintf('%s is nested under %s, so its table must be fed by query(): a records() table has no query to scope to the parent record.', static::class, static::getParentResource()));
+        }
+
+        return $table->modifyQueryUsing(static function (Builder $query) use ($parent): void {
+            self::scopeQueryToParent($query, $parent);
+        });
+    }
+
+    /**
+     * Whether this resource is nested under a parent resource, v5's `$parentResource`.
+     */
+    public static function isNested(): bool
+    {
+        return static::$parentResource !== null;
+    }
+
+    /**
+     * @return class-string<self>
+     */
+    public static function getParentResource(): string
+    {
+        return static::$parentResource ?? throw new LogicException(sprintf('%s is not nested: it declares no $parentResource.', static::class));
+    }
+
+    /** The relationship on the parent model holding this resource's records. */
+    public static function getParentRelationshipName(): string
+    {
+        return static::$parentRelationship ?? Str::camel(Str::plural(class_basename(static::getModel())));
+    }
+
+    /** The BelongsTo or MorphTo on this model pointing at the parent. */
+    public static function getInverseRelationshipName(): string
+    {
+        return static::$inverseRelationship ?? Str::camel(class_basename(static::getParentResource()::getModel()));
+    }
+
+    /**
+     * The route parameter naming the parent record, v5's rule: the inverse relationship's name,
+     * singular, snake case. `record` stays the child's own key.
+     */
+    public static function getParentRouteParameterName(): string
+    {
+        return Str::snake(Str::singular(static::getInverseRelationshipName()));
+    }
+
+    /**
+     * The inverse relation on a fresh instance of this resource's model, refused unless it is one a
+     * record can be scoped and created through.
+     *
+     * @return BelongsTo<Model, Model>
+     */
+    private static function inverseRelation(): BelongsTo
+    {
+        $name = static::getInverseRelationshipName();
+        $model = new (static::getModel());
+
+        if (! method_exists($model, $name)) {
+            throw new LogicException(sprintf('%s is nested under %s and names the inverse relationship "%s", which %s does not define.', static::class, static::getParentResource(), $name, $model::class));
+        }
+
+        $relation = $model->{$name}();
+
+        if (! $relation instanceof BelongsTo) {
+            throw new LogicException(sprintf('%s names the inverse relationship "%s", which is a %s. A nested resource scopes through a BelongsTo or a MorphTo.', static::class, $name, $relation instanceof Relation ? class_basename($relation) : get_debug_type($relation)));
+        }
+
+        return $relation;
+    }
+
+    /**
+     * @param  Builder<covariant Model>  $query
+     * @return Builder<covariant Model>
+     */
+    private static function scopeQueryToParent(Builder $query, Model $parent): Builder
+    {
+        $name = static::getInverseRelationshipName();
+
+        return self::inverseRelation() instanceof MorphTo
+            ? $query->whereMorphedTo($name, $parent)
+            : $query->whereBelongsTo($parent, $name);
+    }
+
+    /**
+     * The parent record this request's route names, resolved through the parent resource's own
+     * scoped binding (so an unknown or out of scope parent is a 404) and kept for the request. Null
+     * outside a route carrying the parent parameter, and for a resource that is not nested.
+     */
+    public static function getParentRecord(): ?Model
+    {
+        if (! static::isNested()) {
+            return null;
+        }
+
+        $request = request();
+        $key = $request->route(static::getParentRouteParameterName());
+
+        if (! is_string($key)) {
+            return null;
+        }
+
+        self::$parentRecords ??= new WeakMap;
+        $held = self::$parentRecords[$request] ?? [];
+
+        $held[static::class] ??= static::getParentResource()::resolveRecord($key);
+        self::$parentRecords[$request] = $held;
+
+        return $held[static::class];
+    }
+
+    private static function requireParentRecord(string $purpose): Model
+    {
+        return static::getParentRecord() ?? throw new LogicException(sprintf('%s is nested under %s, so it can only %s inside a route carrying the {%s} parent parameter, or given its parent record.', static::class, static::getParentResource(), $purpose, static::getParentRouteParameterName()));
+    }
+
+    /**
+     * The boundary every nested route passes first: the parent resolves (404 when the route's
+     * parent does not exist or is outside the parent resource's scope), then the reader must be
+     * able to view or update it (403), as v5's nested pages ask `canView() || canEdit()`. A
+     * resource that is not nested passes untouched.
+     */
+    public static function enterParentBoundary(): void
+    {
+        if (! static::isNested()) {
+            return;
+        }
+
+        $parent = static::getParentRecord() ?? abort(404);
+
+        static::getParentResource()::authorizeAsParent($parent);
+    }
+
+    /**
+     * What a reader needs on a record to reach its nested resources: `view` or `update`, v5's
+     * `canView() || canEdit()`. With no policy, or none declaring either method, nothing refuses.
+     * Override on the parent resource to answer differently, or to opt out with an empty body.
+     */
+    public static function authorizeAsParent(Model $parent): void
+    {
+        abort_unless(PolicyCheck::allows('view', $parent) || PolicyCheck::allows('update', $parent), 403);
     }
 
     /**
@@ -173,14 +354,30 @@ abstract class Resource
     /**
      * @return Closure(string): string
      */
-    protected static function asyncOptionsUrlResolver(?Model $record = null): Closure
+    protected static function asyncOptionsUrlResolver(?Model $record = null, ?Model $parent = null): Closure
     {
-        $slug = static::getSlug();
-
-        return static fn (string $field): string => route("{$slug}.options", array_filter([
+        return static fn (string $field): string => static::routeUrl('options', array_filter([
             'field' => $field,
             'record' => $record?->getKey(),
-        ], static fn (mixed $value): bool => $value !== null), absolute: false);
+        ], static fn (mixed $value): bool => $value !== null), $parent);
+    }
+
+    /**
+     * A named route of this resource, relative like every URL the wire carries. A nested resource's
+     * routes all take the parent parameter: it comes from `$parameters`, else from `$parent`, else
+     * from the request's own parent, the way v5 guesses a missing parent parameter.
+     *
+     * @param  array<string, mixed>  $parameters
+     */
+    public static function routeUrl(string $name, array $parameters = [], ?Model $parent = null): string
+    {
+        if (static::isNested()) {
+            $parameter = static::getParentRouteParameterName();
+
+            $parameters[$parameter] ??= $parent ?? self::requireParentRecord("build the {$name} url");
+        }
+
+        return route(static::getSlug().'.'.$name, $parameters, absolute: false);
     }
 
     /**
@@ -280,6 +477,39 @@ abstract class Resource
     }
 
     /**
+     * The path the resource's routes sit under by default: its slug, or for a nested resource its
+     * parent's prefix, the parent record's parameter and its own slug, v5's
+     * `/{parent-slug}/{course}/{child-slug}`.
+     */
+    public static function getRoutePrefix(): string
+    {
+        if (! static::isNested()) {
+            return static::getSlug();
+        }
+
+        return static::getParentResource()::getRoutePrefix().'/{'.static::getParentRouteParameterName().'}/'.static::getSlug();
+    }
+
+    /** Refuses at registration what would fail at the first request. */
+    private static function assertNestingIsRegistrable(): void
+    {
+        $parameter = static::getParentRouteParameterName();
+
+        if (in_array($parameter, ['record', 'resource', 'field', 'action', 'child', 'exportAction', 'importAction'], true)) {
+            throw new LogicException(sprintf('%s derives the parent route parameter "%s" from its inverse relationship, which is a name the resource routes reserve. Name the inverse relationship otherwise.', static::class, $parameter));
+        }
+
+        self::inverseRelation();
+
+        $parentModel = static::getParentResource()::getModel();
+        $relationship = static::getParentRelationshipName();
+
+        if (! method_exists($parentModel, $relationship)) {
+            throw new LogicException(sprintf('%s is nested under %s and names the parent relationship "%s", which %s does not define.', static::class, static::getParentResource(), $relationship, $parentModel));
+        }
+    }
+
+    /**
      * Registers the resource's named routes through the Route facade. Call it from a routes file
      * inside whatever middleware group should own these screens: registration must run when
      * route:cache does, which a provider boot does not. Route names are
@@ -318,7 +548,11 @@ abstract class Resource
             static::getUpdateRequest();
         }
 
-        Route::prefix($prefix ?? $slug)->group(static function () use ($slug, $index, $pages, $resource, $except): void {
+        if (static::isNested()) {
+            self::assertNestingIsRegistrable();
+        }
+
+        Route::prefix($prefix ?? static::getRoutePrefix())->group(static function () use ($slug, $index, $pages, $resource, $except): void {
             Route::get('/', $index)->name("{$slug}.index")->defaults('resource', $resource);
             Route::post('/'.Page::REACTIVE_SEGMENT, $index)->defaults('resource', $resource);
 
@@ -406,7 +640,7 @@ abstract class Resource
             ));
         }
 
-        return route(static::getSlug().'.'.$page, $parameters, absolute: false);
+        return static::routeUrl($page, $parameters);
     }
 
     /**
@@ -498,6 +732,13 @@ abstract class Resource
      */
     public static function authorizeMutation(string $ability, ?Model $record = null): void
     {
+        // A nested resource's writes ask the parent's `update` first, the owner first rule a
+        // relation manager's writes follow, through the parent resource's own hook so an opt out
+        // there holds here.
+        if (static::isNested()) {
+            static::getParentResource()::authorizeMutation('update', self::requireParentRecord('write'));
+        }
+
         PolicyCheck::authorize($ability, $record ?? static::getModel());
     }
 
@@ -537,7 +778,30 @@ abstract class Resource
      */
     public static function handleRecordCreation(array $data): Model
     {
-        return static::getModel()::query()->create($data);
+        if (! static::isNested()) {
+            return static::getModel()::query()->create($data);
+        }
+
+        // Through the parent's own relation, so the foreign key is the parent's and a client
+        // supplied one cannot place the record under another parent.
+        $parent = self::requireParentRecord('create a record');
+
+        return $parent->{static::getParentRelationshipName()}()->create(Arr::except($data, self::inverseKeys()));
+    }
+
+    /**
+     * The attributes that place a record under its parent: the inverse relation's foreign key, and
+     * its type column when it is a MorphTo. A write drops them from the data it is given.
+     *
+     * @return list<string>
+     */
+    private static function inverseKeys(): array
+    {
+        $inverse = self::inverseRelation();
+
+        return $inverse instanceof MorphTo
+            ? [$inverse->getForeignKeyName(), $inverse->getMorphType()]
+            : [$inverse->getForeignKeyName()];
     }
 
     /**
@@ -545,7 +809,7 @@ abstract class Resource
      */
     public static function handleRecordUpdate(Model $record, array $data): Model
     {
-        $record->update($data);
+        $record->update(static::isNested() ? Arr::except($data, self::inverseKeys()) : $data);
 
         return $record;
     }
