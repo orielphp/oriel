@@ -68,6 +68,12 @@ class NrTask extends Model
         return $this->belongsTo(NrProject::class, 'project_id');
     }
 
+    /** @return BelongsTo<NrProject, $this> */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(NrProject::class, 'project_id');
+    }
+
     /** @return HasMany<NrProject, $this> */
     public function notAnInverse(): HasMany
     {
@@ -218,6 +224,26 @@ class NrInverseFieldResource extends NrTaskResource
     public static function form(Form $form): Form
     {
         return $form->schema([TextInput::make('title'), Select::make('nrProject')->relationship('nrProject', 'name')]);
+    }
+}
+
+class NrInverseCasedResource extends NrTaskResource
+{
+    protected static ?string $slug = 'nr-inverse-cased';
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([Select::make('NrProject')->relationship('NrProject', 'name')]);
+    }
+}
+
+class NrInverseAliasResource extends NrTaskResource
+{
+    protected static ?string $slug = 'nr-inverse-alias';
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([Select::make('owner')->relationship('owner', 'name')]);
     }
 }
 
@@ -547,6 +573,8 @@ it('refuses a nested form whose relationship field names the inverse, which woul
 })->with([
     'a relationship select' => [NrInverseFieldResource::class, 'The field "nrProject"'],
     'a relation container' => [NrInverseContainerResource::class, 'The container'],
+    'the inverse in another case' => [NrInverseCasedResource::class, 'The field "NrProject"'],
+    'a second relation on the same foreign key' => [NrInverseAliasResource::class, 'The field "owner"'],
 ]);
 
 it('names the inverse and the parent in the refusal', function (): void {
