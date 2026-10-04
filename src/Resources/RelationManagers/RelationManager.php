@@ -164,6 +164,43 @@ abstract class RelationManager
         ));
     }
 
+    private static ?Model $writingOwner = null;
+
+    /**
+     * The owner of the write in flight, for the static hooks that have no instance:
+     * `mutateFormDataBeforeCreate()`, `mutateFormDataBeforeSave()` and `handleRecordUpdate()`.
+     * Set by the store and update routes around those hooks and cleared when they finish, so it is
+     * never readable between requests.
+     */
+    public static function writeOwner(): Model
+    {
+        return self::$writingOwner ?? throw new LogicException(sprintf(
+            '%s::writeOwner() is only readable while a request is writing, inside a static hook of the store or update route. Read getOwnerRecord() from table() or form() instead.',
+            static::class,
+        ));
+    }
+
+    /**
+     * Runs a write with the owner readable through writeOwner(), restoring the previous scope whether
+     * the write returns or throws.
+     *
+     * @template TReturn
+     *
+     * @param  Closure(): TReturn  $write
+     * @return TReturn
+     */
+    public static function withOwner(Model $owner, Closure $write): mixed
+    {
+        $previous = self::$writingOwner;
+        self::$writingOwner = $owner;
+
+        try {
+            return $write();
+        } finally {
+            self::$writingOwner = $previous;
+        }
+    }
+
     /** The child table. Receives a Table already scoped, identified, and named. */
     abstract public function table(Table $table): Table;
 
