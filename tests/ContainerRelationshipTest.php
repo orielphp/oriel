@@ -25,6 +25,7 @@ use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fieldset;
 use Oriel\Oriel\Schema\Components\Flex;
 use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\FusedGroup;
 use Oriel\Oriel\Schema\Components\Grid;
 use Oriel\Oriel\Schema\Components\Section;
 use Oriel\Oriel\Schema\Components\Table;
@@ -243,6 +244,20 @@ it('creates a HasOne and a MorphOne record through the relation', function (): v
 
     expect($member->fresh()->profile->bio)->toBe('Engines')
         ->and($member->fresh()->note->body)->toBe('First');
+});
+
+it('creates a HasOne record through a fused group, whose members are one related record\'s', function (): void {
+    $member = CrMember::query()->create(['name' => 'Ada']);
+    $form = Form::make('/m')->schema([
+        FusedGroup::make([TextInput::make('bio')->label('Bio')])->label('Profile')->relationship('profile'),
+    ]);
+
+    $name = $form->toNode()['children'][0]['children'][0]['props']['name'];
+
+    $form->saveRelationships($member, ['profile' => ['bio' => 'Engines']]);
+
+    expect($member->fresh()->profile->bio)->toBe('Engines')
+        ->and($name)->toBe('profile.bio');
 });
 
 it('deletes a HasOne record when its condition turns false, and only dissociates a shared BelongsTo one', function (): void {
