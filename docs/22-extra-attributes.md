@@ -13,7 +13,7 @@ Each surface has its own setter, because each names a different element. The tab
 | `extraAttributes()` | the trigger button | `Action`, and `ActionGroup` for its menu button and a nested group's submenu trigger |
 | `extraModalWindowAttributes()` | the modal card | any action that opens a modal |
 | `extraModalOverlayAttributes()` | the modal backdrop | any action that opens a modal |
-| `extraFieldWrapperAttributes()` | the frame around a field | every field type |
+| `extraFieldWrapperAttributes()` | the frame around a field | every field type, and `FusedGroup` for its frame |
 | `extraInputAttributes()` | the control inside the field | text input, textarea, checkbox, colour picker, the native date, date and time and time pickers, radio, checkbox list, toggle buttons, select, tags input, file upload, and the text input, checkbox and select columns |
 | `extraTriggerAttributes()` | the button that opens a calendar | the date and the date and time pickers, when not native |
 | `extraEntryWrapperAttributes()` | the frame around an entry | every entry type |
