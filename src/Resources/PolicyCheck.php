@@ -34,6 +34,20 @@ final class PolicyCheck
     }
 
     /**
+     * @param  Model|class-string<Model>  $subject
+     */
+    public static function allows(string $ability, Model|string $subject): bool
+    {
+        try {
+            self::authorize($ability, $subject);
+        } catch (AuthorizationException) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
      * Laravel exposes no public way to ask only the before callbacks, and v5 reads the protected
      * method too. A guard test pins that it still exists.
      *
