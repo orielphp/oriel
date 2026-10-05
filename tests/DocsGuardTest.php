@@ -34,3 +34,22 @@ it('names only classes that exist in every php code block', function (): void {
 
     expect($unknown)->toBe([]);
 });
+
+it('references or names as internal every accepted decision record in the release notes', function (): void {
+    $notes = file_get_contents(docsPath('releases/1.0.md'));
+    $missing = [];
+
+    foreach (glob(docsPath('adr/[0-9][0-9][0-9][0-9]-*.md')) ?: [] as $file) {
+        $number = substr(basename($file), 0, 4);
+
+        if (preg_match('/^(- )?Status:\s*accepted|^Accepted/mi', (string) file_get_contents($file)) !== 1) {
+            continue;
+        }
+
+        if (! str_contains($notes, "ADR-{$number}")) {
+            $missing[] = $number;
+        }
+    }
+
+    expect($missing)->toBe([]);
+});

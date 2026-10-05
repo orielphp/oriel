@@ -31,3 +31,7 @@ Core, by class, Pest at the unit and feature layers (counts measured by junit pe
 ## Remainder, sized
 
 The child's index URL substituted by the parent's relation surface (S, waits on the whole relation page). Two level nesting (M, refused until tested). The rest of ADR-0137, ADR-0138 and ADR-0139's remainders stand.
+
+## Amendment: correction 3 named the wrong mechanism
+
+Correction 3 said the relation named in the parent's URL is a route parameter that only the whole relation page defines. At `CanGenerateUrls.php:83-121` the view and edit branches pass `'relation'` as an extra URL parameter, which becomes the query string `?relation=` bound to `#[Url(as: 'relation')] $activeRelationManager` (`HasRelationManagers.php:21`), the selected manager tab of the parent's page. The conclusion that Oriel cannot substitute today stands, on a corrected ground: Oriel's managers are placed by the author, so the framework has no tab id to name. The two level nesting this record refused at registration is built in ADR-0142.
