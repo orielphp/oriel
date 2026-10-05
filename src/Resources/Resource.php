@@ -266,11 +266,20 @@ abstract class Resource
         $held = self::$parentRecords[$request] ?? [];
 
         if (! isset($held[static::class])) {
-            $parent = static::getParentResource()::resolveRecord($key);
+            $parentResource = static::getParentResource();
+
+            // The ancestors answer first, so a refused grandparent confirms nothing below it and a
+            // parent resource that overrides resolveRecord() and drops its scope still sits under
+            // the grandparent the route names.
+            $parentResource::enterParentBoundary();
+
+            $parent = $parentResource::resolveRecord($key);
+
+            $parentResource::assertWithinParent($parent);
 
             // On first resolution, so every path that reaches the child through its parent asks, a
             // page or a route the application builds from getTable() alike.
-            static::getParentResource()::authorizeAsParent($parent);
+            $parentResource::authorizeAsParent($parent);
 
             $held[static::class] = $parent;
             self::$parentRecords[$request] = $held;
@@ -555,9 +564,37 @@ abstract class Resource
         return static::getParentResource()::getRoutePrefix().'/{'.static::getParentRouteParameterName().'}/'.static::getSlug();
     }
 
+    /**
+     * Every level of a chain needs its own route parameter, and a resource cannot sit above
+     * itself: a repeated name would register a route the router cannot compile, and a cycle would
+     * never reach a root.
+     */
+    private static function assertChainIsDistinct(): void
+    {
+        $classes = [];
+        $parameters = [];
+
+        for ($resource = static::class; $resource::isNested(); $resource = $resource::getParentResource()) {
+            if (in_array($resource, $classes, true)) {
+                throw new LogicException(sprintf('%s is its own ancestor: following $parentResource from it comes back to it.', static::class));
+            }
+
+            $classes[] = $resource;
+            $parameter = $resource::getParentRouteParameterName();
+
+            if (in_array($parameter, $parameters, true)) {
+                throw new LogicException(sprintf('%s is nested under a chain where two levels derive the route parameter "%s". Name one inverse relationship otherwise.', static::class, $parameter));
+            }
+
+            $parameters[] = $parameter;
+        }
+    }
+
     /** Refuses at registration what would fail at the first request. */
     private static function assertNestingIsRegistrable(): void
     {
+        static::assertChainIsDistinct();
+
         $parameter = static::getParentRouteParameterName();
 
         if (in_array($parameter, ['record', 'resource', 'field', 'action', 'child', 'exportAction', 'importAction'], true)) {

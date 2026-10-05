@@ -101,6 +101,12 @@ class NrSubtask extends Model
         return $this->hasMany(NrNote::class, 'subtask_id');
     }
 
+    /** @return BelongsTo<NrProject, $this> */
+    public function nrProject(): BelongsTo
+    {
+        return $this->belongsTo(NrProject::class, 'task_id');
+    }
+
     /** @return BelongsTo<NrTask, $this> */
     public function nrTask(): BelongsTo
     {
@@ -231,6 +237,37 @@ class NrSubtaskResource extends Resource
     {
         return $table->query(NrSubtask::query())->columns([TextColumn::make('title')]);
     }
+}
+
+class NrUnscopedTaskResource extends NrTaskResource
+{
+    protected static ?string $slug = 'nr-unscoped-tasks';
+
+    public static function resolveRecord(int|string $key): Model
+    {
+        return NrTask::query()->findOrFail($key);
+    }
+}
+
+class NrUnscopedSubtaskResource extends NrSubtaskResource
+{
+    protected static ?string $slug = 'nr-unscoped-subtasks';
+
+    protected static ?string $parentResource = NrUnscopedTaskResource::class;
+}
+
+class NrSelfResource extends NrTaskResource
+{
+    protected static ?string $slug = 'nr-self';
+
+    protected static ?string $parentResource = NrSelfResource::class;
+}
+
+class NrCollidingSubtaskResource extends NrSubtaskResource
+{
+    protected static ?string $slug = 'nr-colliding-subtasks';
+
+    protected static ?string $inverseRelationship = 'nrProject';
 }
 
 class NrNoteResource extends NrSubtaskResource
@@ -434,6 +471,8 @@ beforeEach(function (): void {
     NrTaskResource::routes();
     NrSubtaskResource::routes();
     NrNoteResource::routes();
+    NrUnscopedTaskResource::routes();
+    NrUnscopedSubtaskResource::routes();
 
     NrPolicy::$denied = [];
     NrTaskPolicy::$denied = [];
@@ -683,6 +722,39 @@ it('fills every ancestor parameter from the direct parent four levels deep, and 
 
     $this->get('/nr-projects/2/nr-tasks/10/nr-subtasks/100/nr-notes', ['X-Inertia' => 'true'])->assertNotFound();
     $this->get('/nr-projects/1/nr-tasks/20/nr-subtasks/100/nr-notes', ['X-Inertia' => 'true'])->assertNotFound();
+});
+
+it('resolves and asks every ancestor even when the middle resource drops its scope, so a wrong grandparent is 404 and a refused one 403', function (): void {
+    $base = '/nr-projects/2/nr-unscoped-tasks/10/nr-unscoped-subtasks';
+
+    $this->get($base, ['X-Inertia' => 'true'])->assertNotFound();
+    $this->put($base.'/100', ['title' => 'Hijacked'])->assertNotFound();
+    $this->post($base, ['title' => 'New'])->assertNotFound();
+    $this->get('/nr-projects/999/nr-unscoped-tasks/10/nr-unscoped-subtasks', ['X-Inertia' => 'true'])->assertNotFound();
+
+    expect(NrSubtask::find(100)->title)->toBe('Alpha sub')
+        ->and(NrSubtask::where('title', 'New')->exists())->toBeFalse();
+
+    $own = '/nr-projects/1/nr-unscoped-tasks/10/nr-unscoped-subtasks';
+
+    $this->get($own, ['X-Inertia' => 'true'])->assertOk();
+
+    Gate::policy(NrProject::class, NrPolicy::class);
+    NrPolicy::$denied = ['view', 'update'];
+
+    $this->get($own, ['X-Inertia' => 'true'])->assertForbidden();
+    $this->put($own.'/100', ['title' => 'Hijacked'])->assertForbidden();
+    $this->get('/nr-projects/1/nr-unscoped-tasks/999/nr-unscoped-subtasks', ['X-Inertia' => 'true'])->assertForbidden();
+
+    expect(NrSubtask::find(100)->title)->toBe('Alpha sub');
+});
+
+it('refuses a resource that is its own ancestor when it registers, instead of recursing', function (): void {
+    expect(fn () => NrSelfResource::routes())->toThrow(LogicException::class, 'its own ancestor');
+});
+
+it('refuses two levels that derive the same route parameter name', function (): void {
+    expect(fn () => NrCollidingSubtaskResource::routes())->toThrow(LogicException::class, 'nr_project');
 });
 
 it('draws only the parent task\'s records three levels deep, with its own subtask as the control', function (): void {
