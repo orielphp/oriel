@@ -411,9 +411,38 @@ abstract class Resource
             $parameter = static::getParentRouteParameterName();
 
             $parameters[$parameter] ??= $parent ?? self::requireParentRecord("build the {$name} url");
+
+            foreach (static::ancestorParameters($parameters[$parameter]) as $ancestor => $record) {
+                $parameters[$ancestor] ??= $record;
+            }
         }
 
         return route(static::getSlug().'.'.$name, $parameters, absolute: false);
+    }
+
+    /**
+     * The route parameters above the direct parent, one per nesting level: each ancestor comes from
+     * the parent record's own inverse relationship, else from the request's route.
+     *
+     * @return array<string, mixed>
+     */
+    protected static function ancestorParameters(mixed $parentRecord): array
+    {
+        $parentResource = static::getParentResource();
+
+        if (! $parentResource::isNested()) {
+            return [];
+        }
+
+        $ancestor = $parentRecord instanceof Model
+            ? $parentRecord->{$parentResource::getInverseRelationshipName()}
+            : $parentResource::getParentRecord();
+
+        if ($ancestor === null) {
+            return [];
+        }
+
+        return [$parentResource::getParentRouteParameterName() => $ancestor, ...$parentResource::ancestorParameters($ancestor)];
     }
 
     /**
@@ -529,10 +558,6 @@ abstract class Resource
     /** Refuses at registration what would fail at the first request. */
     private static function assertNestingIsRegistrable(): void
     {
-        if (static::getParentResource()::isNested()) {
-            throw new LogicException(sprintf('%s is nested under %s, which is itself nested: two-level nesting is written and untested; see ADR-0139.', static::class, static::getParentResource()));
-        }
-
         $parameter = static::getParentRouteParameterName();
 
         if (in_array($parameter, ['record', 'resource', 'field', 'action', 'child', 'exportAction', 'importAction'], true)) {

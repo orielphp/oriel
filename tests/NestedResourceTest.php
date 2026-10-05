@@ -74,10 +74,31 @@ class NrTask extends Model
         return $this->belongsTo(NrProject::class, 'project_id');
     }
 
+    /** @return HasMany<NrSubtask, $this> */
+    public function nrSubtasks(): HasMany
+    {
+        return $this->hasMany(NrSubtask::class, 'task_id');
+    }
+
     /** @return HasMany<NrProject, $this> */
     public function notAnInverse(): HasMany
     {
         return $this->hasMany(NrProject::class, 'id');
+    }
+}
+
+class NrSubtask extends Model
+{
+    protected $table = 'nr_subtasks';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    /** @return BelongsTo<NrTask, $this> */
+    public function nrTask(): BelongsTo
+    {
+        return $this->belongsTo(NrTask::class, 'task_id');
     }
 }
 
@@ -162,6 +183,35 @@ class NrTaskResource extends Resource
     }
 }
 
+class NrSubtaskResource extends Resource
+{
+    protected static ?string $model = NrSubtask::class;
+
+    protected static ?string $slug = 'nr-subtasks';
+
+    protected static ?string $parentResource = NrTaskResource::class;
+
+    protected static ?string $parentRelationship = 'nrSubtasks';
+
+    protected static ?string $inverseRelationship = 'nrTask';
+
+    protected static ?string $storeRequest = NrRequest::class;
+
+    protected static ?string $updateRequest = NrRequest::class;
+
+    protected static ?string $recordTitleAttribute = 'title';
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([TextInput::make('title')]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(NrSubtask::query())->columns([TextColumn::make('title')]);
+    }
+}
+
 class NrCommentResource extends NrTaskResource
 {
     protected static ?string $model = NrComment::class;
@@ -208,13 +258,6 @@ class NrOverridingTaskResource extends NrTaskResource
 class NrReservedParameterResource extends NrTaskResource
 {
     protected static ?string $inverseRelationship = 'record';
-}
-
-class NrDeepResource extends NrTaskResource
-{
-    protected static ?string $parentResource = NrTaskResource::class;
-
-    protected static ?string $slug = 'nr-deep';
 }
 
 class NrInverseFieldResource extends NrTaskResource
@@ -331,11 +374,19 @@ beforeEach(function (): void {
         $table->string('title');
     });
 
+    Schema::create('nr_subtasks', function (Blueprint $table): void {
+        $table->id();
+        $table->foreignId('task_id');
+        $table->string('title');
+    });
+
+    NrSubtask::insert([['id' => 100, 'task_id' => 10, 'title' => 'Alpha sub'], ['id' => 200, 'task_id' => 20, 'title' => 'Beta sub']]);
     NrProject::insert([['id' => 1, 'name' => 'Apollo'], ['id' => 2, 'name' => 'Zephyr']]);
     NrTask::insert([['id' => 10, 'project_id' => 1, 'title' => 'Alpha task'], ['id' => 20, 'project_id' => 2, 'title' => 'Beta task']]);
 
     NrProjectResource::routes();
     NrTaskResource::routes();
+    NrSubtaskResource::routes();
 
     NrPolicy::$denied = [];
     NrTaskPolicy::$denied = [];
@@ -562,9 +613,92 @@ it('refuses a parent relationship whose foreign key is not the inverse\'s', func
     expect(fn () => NrMismatchedKeyResource::routes())->toThrow(LogicException::class, 'foreign key');
 });
 
-it('refuses to register a resource nested under a resource that is itself nested', function (): void {
-    expect(fn () => NrDeepResource::routes())
-        ->toThrow(LogicException::class, 'two-level nesting is written and untested; see ADR-0139');
+it('registers three levels deep, each level\'s record parameter in its own prefix', function (): void {
+    Route::getRoutes()->refreshNameLookups();
+
+    expect(NrSubtaskResource::getParentRouteParameterName())->toBe('nr_task')
+        ->and(NrSubtaskResource::getRoutePrefix())->toBe('nr-projects/{nr_project}/nr-tasks/{nr_task}/nr-subtasks')
+        ->and(Route::getRoutes()->getByName('nr-subtasks.edit')->uri())->toBe('nr-projects/{nr_project}/nr-tasks/{nr_task}/nr-subtasks/{record}/edit')
+        ->and(NrSubtaskResource::getUrl('index', ['nr_project' => 1, 'nr_task' => 10]))->toBe('/nr-projects/1/nr-tasks/10/nr-subtasks')
+        ->and(NrSubtaskResource::getUrl('edit', ['nr_task' => NrTask::find(20), 'record' => 200]))->toBe('/nr-projects/2/nr-tasks/20/nr-subtasks/200/edit');
+});
+
+it('draws only the parent task\'s records three levels deep, with its own subtask as the control', function (): void {
+    $list = $this->get('/nr-projects/1/nr-tasks/10/nr-subtasks', ['X-Inertia' => 'true']);
+
+    expect(nrProps($list))->toContain('Alpha sub')->not->toContain('Beta sub');
+
+    $this->get('/nr-projects/1/nr-tasks/10/nr-subtasks/100/edit', ['X-Inertia' => 'true'])->assertOk();
+});
+
+it('answers 404 for a wrong grandparent, a wrong parent or a wrong child on every three level route', function (string $method, string $prefix, string $path, array $payload): void {
+    $this->json($method, $prefix.$path, $payload)->assertNotFound();
+
+    expect(NrSubtask::find(100)->title)->toBe('Alpha sub');
+})->with([
+    'wrong grandparent list' => ['GET', '/nr-projects/2/nr-tasks/10/nr-subtasks', '', []],
+    'wrong grandparent edit' => ['GET', '/nr-projects/2/nr-tasks/10/nr-subtasks', '/100/edit', []],
+    'wrong grandparent update' => ['PUT', '/nr-projects/2/nr-tasks/10/nr-subtasks', '/100', ['title' => 'Hijacked']],
+    'wrong grandparent store' => ['POST', '/nr-projects/2/nr-tasks/10/nr-subtasks', '', ['title' => 'New']],
+    'wrong parent list' => ['GET', '/nr-projects/1/nr-tasks/20/nr-subtasks', '', []],
+    'wrong parent edit' => ['GET', '/nr-projects/1/nr-tasks/20/nr-subtasks', '/100/edit', []],
+    'wrong parent update' => ['PUT', '/nr-projects/1/nr-tasks/20/nr-subtasks', '/100', ['title' => 'Hijacked']],
+    'wrong parent destroy' => ['DELETE', '/nr-projects/1/nr-tasks/20/nr-subtasks', '/100', []],
+    'wrong child edit' => ['GET', '/nr-projects/1/nr-tasks/10/nr-subtasks', '/200/edit', []],
+    'wrong child update' => ['PUT', '/nr-projects/1/nr-tasks/10/nr-subtasks', '/200', ['title' => 'Hijacked']],
+    'missing grandparent' => ['GET', '/nr-projects/999/nr-tasks/10/nr-subtasks', '', []],
+    'missing parent' => ['GET', '/nr-projects/1/nr-tasks/999/nr-subtasks', '', []],
+]);
+
+it('writes under the route\'s parent three levels deep whatever parent a client claims', function (): void {
+    $this->post('/nr-projects/1/nr-tasks/10/nr-subtasks', ['title' => 'New', 'task_id' => 20])->assertRedirect();
+    $this->put('/nr-projects/1/nr-tasks/10/nr-subtasks/100', ['title' => 'Moved', 'task_id' => 20])->assertRedirect();
+
+    expect(NrSubtask::where('title', 'New')->value('task_id'))->toBe(10)
+        ->and(NrSubtask::find(100)->task_id)->toBe(10)
+        ->and(NrSubtask::find(100)->title)->toBe('Moved');
+
+    $this->delete('/nr-projects/1/nr-tasks/10/nr-subtasks/100')->assertRedirect();
+
+    expect(NrSubtask::find(100))->toBeNull();
+});
+
+it('asks the grandparent\'s view or update on every three level route, 403 when it holds neither', function (): void {
+    Gate::policy(NrProject::class, NrPolicy::class);
+
+    NrPolicy::$denied = ['view'];
+    $this->get('/nr-projects/1/nr-tasks/10/nr-subtasks', ['X-Inertia' => 'true'])->assertOk();
+
+    NrPolicy::$denied = ['view', 'update'];
+    $this->get('/nr-projects/1/nr-tasks/10/nr-subtasks', ['X-Inertia' => 'true'])->assertForbidden();
+    $this->get('/nr-projects/1/nr-tasks/10/nr-subtasks/100/edit', ['X-Inertia' => 'true'])->assertForbidden();
+    $this->put('/nr-projects/1/nr-tasks/10/nr-subtasks/100', ['title' => 'x'])->assertForbidden();
+    $this->post('/nr-projects/1/nr-tasks/10/nr-subtasks', ['title' => 'x'])->assertForbidden();
+    $this->delete('/nr-projects/1/nr-tasks/10/nr-subtasks/100')->assertForbidden();
+
+    expect(NrSubtask::find(100)->title)->toBe('Alpha sub');
+});
+
+it('asks the parent task\'s update before a subtask write, and its view or update before a read', function (): void {
+    Gate::policy(NrTask::class, NrPolicy::class);
+
+    NrPolicy::$denied = ['update'];
+    $this->get('/nr-projects/1/nr-tasks/10/nr-subtasks', ['X-Inertia' => 'true'])->assertOk();
+    $this->put('/nr-projects/1/nr-tasks/10/nr-subtasks/100', ['title' => 'x'])->assertForbidden();
+    $this->post('/nr-projects/1/nr-tasks/10/nr-subtasks', ['title' => 'x'])->assertForbidden();
+    $this->delete('/nr-projects/1/nr-tasks/10/nr-subtasks/100')->assertForbidden();
+
+    NrPolicy::$denied = ['view', 'update'];
+    $this->get('/nr-projects/1/nr-tasks/10/nr-subtasks', ['X-Inertia' => 'true'])->assertForbidden();
+
+    expect(NrSubtask::find(100)->title)->toBe('Alpha sub');
+});
+
+it('answers the grandparent boundary before the parent and the child, so a refused grandparent confirms nothing below it', function (): void {
+    Gate::policy(NrProject::class, NrPolicy::class);
+    NrPolicy::$denied = ['view', 'update'];
+
+    $this->get('/nr-projects/1/nr-tasks/999/nr-subtasks/999/edit', ['X-Inertia' => 'true'])->assertForbidden();
 });
 
 it('refuses a nested form whose relationship field names the inverse, which would move a record across parents', function (string $resource, string $needle): void {
