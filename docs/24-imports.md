@@ -113,6 +113,19 @@ The failed rows file carries each refused row as uploaded, without its sensitive
 
 A row whose record is soft deleted is not found unless `resolveRecord()` asks for `withTrashed()`: resolution runs through the model's own scopes, so the trashed record stays as it was.
 
+## Events
+
+Three events tell the application about an import's life, each dispatched through Laravel's `event()` so a listener sits in your own service provider. `Oriel\Oriel\Imports\Events\ImportStarted` fires when the reader confirms the column map and the import is created, `ImportChunkProcessed` after each queued chunk with `getProcessedRows()` and `getSuccessfulRows()` for that chunk, and `ImportCompleted` once the last chunk is done and the reader has been told. All three carry `getImport()`, `getColumnMap()` and `getOptions()`.
+
+```php
+use Illuminate\Support\Facades\Event;
+use Oriel\Oriel\Imports\Events\ImportCompleted;
+
+Event::listen(ImportCompleted::class, function (ImportCompleted $event): void {
+    logger()->info('Import finished', ['import' => $event->getImport()->getKey()]);
+});
+```
+
 ## Testing an importer
 
 `Importer::test()` runs one row through your importer the way a job does, from the remap to the save, hooks included, and asserts how it ended:
