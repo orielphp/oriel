@@ -593,7 +593,7 @@ abstract class Resource
     /** Refuses at registration what would fail at the first request. */
     private static function assertNestingIsRegistrable(): void
     {
-        static::assertChainIsDistinct();
+        self::assertChainIsDistinct();
 
         $parameter = static::getParentRouteParameterName();
 
