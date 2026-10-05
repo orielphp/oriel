@@ -506,7 +506,9 @@ A URL takes the parent parameter from its arguments, else from the request it is
 
 The pages name the parent under the heading (the parent resource's record title), since Oriel draws no breadcrumb. A nested resource is left out of global search, as Filament emits no result URL for one either. Breadcrumbs, sub navigation and navigation items are panel chrome and stay refused, as does the `make:filament-resource --nested` scaffold.
 
-Refused for now: a nested resource under a nested resource throws when it registers, because the route prefix and the parent chain are written but nothing tests them. Not built yet: `$relatedResource` on a relation manager so its rows link to these pages, relation managers on a nested child, and Filament's whole-page `ManageRelatedRecords`.
+Nesting goes to any depth. A resource nested under a nested resource takes one route parameter per level (`/projects/{project}/tasks/{task}/subtasks`), every ancestor is resolved through its own scoped binding and must allow `view` or `update`, so a wrong grandparent or parent is a 404 and a refused one a 403 before the child is read, and the writes ask the direct parent's `update` as at one level. A URL fills the ancestor parameters from the parent record's own inverse relationships, so passing the direct parent is enough.
+
+Not built yet: `$relatedResource` on a relation manager so its rows link to these pages, relation managers on a nested child, and Filament's whole-page `ManageRelatedRecords`.
 
 ## What a resource is not yet
 
