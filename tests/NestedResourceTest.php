@@ -95,10 +95,31 @@ class NrSubtask extends Model
 
     public $timestamps = false;
 
+    /** @return HasMany<NrNote, $this> */
+    public function nrNotes(): HasMany
+    {
+        return $this->hasMany(NrNote::class, 'subtask_id');
+    }
+
     /** @return BelongsTo<NrTask, $this> */
     public function nrTask(): BelongsTo
     {
         return $this->belongsTo(NrTask::class, 'task_id');
+    }
+}
+
+class NrNote extends Model
+{
+    protected $table = 'nr_notes';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    /** @return BelongsTo<NrSubtask, $this> */
+    public function nrSubtask(): BelongsTo
+    {
+        return $this->belongsTo(NrSubtask::class, 'subtask_id');
     }
 }
 
@@ -209,6 +230,24 @@ class NrSubtaskResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->query(NrSubtask::query())->columns([TextColumn::make('title')]);
+    }
+}
+
+class NrNoteResource extends NrSubtaskResource
+{
+    protected static ?string $model = NrNote::class;
+
+    protected static ?string $slug = 'nr-notes';
+
+    protected static ?string $parentResource = NrSubtaskResource::class;
+
+    protected static ?string $parentRelationship = 'nrNotes';
+
+    protected static ?string $inverseRelationship = 'nrSubtask';
+
+    public static function table(Table $table): Table
+    {
+        return $table->query(NrNote::query())->columns([TextColumn::make('title')]);
     }
 }
 
@@ -380,6 +419,13 @@ beforeEach(function (): void {
         $table->string('title');
     });
 
+    Schema::create('nr_notes', function (Blueprint $table): void {
+        $table->id();
+        $table->foreignId('subtask_id');
+        $table->string('title');
+    });
+
+    NrNote::insert([['id' => 1000, 'subtask_id' => 100, 'title' => 'Alpha note'], ['id' => 2000, 'subtask_id' => 200, 'title' => 'Beta note']]);
     NrSubtask::insert([['id' => 100, 'task_id' => 10, 'title' => 'Alpha sub'], ['id' => 200, 'task_id' => 20, 'title' => 'Beta sub']]);
     NrProject::insert([['id' => 1, 'name' => 'Apollo'], ['id' => 2, 'name' => 'Zephyr']]);
     NrTask::insert([['id' => 10, 'project_id' => 1, 'title' => 'Alpha task'], ['id' => 20, 'project_id' => 2, 'title' => 'Beta task']]);
@@ -387,6 +433,7 @@ beforeEach(function (): void {
     NrProjectResource::routes();
     NrTaskResource::routes();
     NrSubtaskResource::routes();
+    NrNoteResource::routes();
 
     NrPolicy::$denied = [];
     NrTaskPolicy::$denied = [];
@@ -621,6 +668,21 @@ it('registers three levels deep, each level\'s record parameter in its own prefi
         ->and(Route::getRoutes()->getByName('nr-subtasks.edit')->uri())->toBe('nr-projects/{nr_project}/nr-tasks/{nr_task}/nr-subtasks/{record}/edit')
         ->and(NrSubtaskResource::getUrl('index', ['nr_project' => 1, 'nr_task' => 10]))->toBe('/nr-projects/1/nr-tasks/10/nr-subtasks')
         ->and(NrSubtaskResource::getUrl('edit', ['nr_task' => NrTask::find(20), 'record' => 200]))->toBe('/nr-projects/2/nr-tasks/20/nr-subtasks/200/edit');
+});
+
+it('fills every ancestor parameter from the direct parent four levels deep, and lets an explicit one win', function (): void {
+    $subtask = NrSubtask::find(200);
+
+    expect(NrNoteResource::getRoutePrefix())->toBe('nr-projects/{nr_project}/nr-tasks/{nr_task}/nr-subtasks/{nr_subtask}/nr-notes')
+        ->and(NrNoteResource::getUrl('index', ['nr_subtask' => $subtask]))->toBe('/nr-projects/2/nr-tasks/20/nr-subtasks/200/nr-notes')
+        ->and(NrNoteResource::getUrl('index', ['nr_subtask' => $subtask, 'nr_project' => 1]))->toBe('/nr-projects/1/nr-tasks/20/nr-subtasks/200/nr-notes');
+
+    $list = $this->get('/nr-projects/1/nr-tasks/10/nr-subtasks/100/nr-notes', ['X-Inertia' => 'true']);
+
+    expect(nrProps($list))->toContain('Alpha note')->not->toContain('Beta note');
+
+    $this->get('/nr-projects/2/nr-tasks/10/nr-subtasks/100/nr-notes', ['X-Inertia' => 'true'])->assertNotFound();
+    $this->get('/nr-projects/1/nr-tasks/20/nr-subtasks/100/nr-notes', ['X-Inertia' => 'true'])->assertNotFound();
 });
 
 it('draws only the parent task\'s records three levels deep, with its own subtask as the control', function (): void {
