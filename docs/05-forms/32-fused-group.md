@@ -61,11 +61,11 @@ Keyboard focus shows twice: the group's ring says the group has focus, and the f
 
 `label()`, `hiddenLabel()` and `inlineLabel()` work as on a field. The group is required when any member is, which puts the mark on the group's label. The ten [extra content positions](27-field-chrome.md#extra-content-positions) (`aboveLabel()` through `belowErrorMessage()`) and `extraFieldWrapperAttributes()` are available as on a field.
 
+`helperText()` is `belowContent()` with one text, as in Filament: the text is drawn under the group, above its error, and a closure that resolves to nothing draws nothing. The last of `helperText()` and `belowContent()` called wins.
+
 An `inlineLabel()` set on a container above the group reaches the group's label and stops there: the members are frameless and have no label to move.
 
 ## What it does not offer
-
-`helperText()` throws: Filament accepts it on a group and its default wrapper draws nothing for it. Put the text in `belowContent()`.
 
 `disabled()` throws: no container here cascades disabled to the fields in it, so disable the members themselves.
 

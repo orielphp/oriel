@@ -127,9 +127,32 @@ it('accepts the controls v5 names as fusing best, and the time and date pickers 
     expect(array_column(fusedNode($group)['children'], 'type'))->toHaveCount(6);
 });
 
-it('refuses a helper text and a disabled group, which v5 accepts and draws nothing for', function (): void {
-    expect(fn () => FusedGroup::make()->helperText('x'))->toThrow(InvalidArgumentException::class, 'belowContent')
-        ->and(fn () => FusedGroup::make()->disabled())->toThrow(InvalidArgumentException::class, 'members');
+it('draws a helper text below the group as belowContent does, and a blank one draws nothing', function (): void {
+    $member = fn (): TextInput => TextInput::make('city')->label('City');
+
+    $drawn = fusedNode(FusedGroup::make([$member()])->helperText('Where you live'));
+    $viaBelow = fusedNode(FusedGroup::make([$member()])->belowContent([Text::make('Where you live')]));
+
+    expect($drawn['slots']['below-content'][0]['props']['content'])->toBe('Where you live')
+        ->and($drawn['slots'])->toBe($viaBelow['slots']);
+
+    $fromClosure = fusedNode(FusedGroup::make([$member()])->helperText(fn (): string => 'Closure text'));
+
+    expect($fromClosure['slots']['below-content'][0]['props']['content'])->toBe('Closure text');
+
+    foreach ([null, '', fn (): ?string => null, fn (): string => ''] as $blank) {
+        expect(fusedNode(FusedGroup::make([$member()])->helperText($blank)))->not->toHaveKey('slots');
+    }
+});
+
+it('lets the last of helperText and belowContent win, as v5 sets one below content schema', function (): void {
+    $node = fusedNode(FusedGroup::make([TextInput::make('city')->label('City')])->helperText('first')->belowContent([Text::make('second')]));
+
+    expect(array_column(array_column($node['slots']['below-content'], 'props'), 'content'))->toBe(['second']);
+});
+
+it('refuses a disabled group, which v5 cascades and no container here does', function (): void {
+    expect(fn () => FusedGroup::make()->disabled())->toThrow(InvalidArgumentException::class, 'members');
 });
 
 it('sits in a form with its members as ordinary fields, and a hidden member leaves the wire', function (): void {
