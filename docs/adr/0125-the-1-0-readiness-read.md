@@ -120,3 +120,70 @@ ADR-0127 built the second elected member whole, with the image editor. Ten build
 ## Amendment (2026-10-03): the 1.0 definition no longer says the protocol is frozen
 
 D5's 1.0 definition and the declaration recorded in the amendment of 2026-10-01 rested on the orchestrator's recommendation and no maintainer yes. The maintainer vetoed the freeze on 2026-10-03 (the verdict is quoted in the ADR-0002 amendment). The definition now reads: Oriel 1.0 ships a versioned protocol with a changelog. The integer bumps on a breaking change, `docs/26-the-wire-protocol.md` carries an entry with a migration note for every change, and the 40 reserved names stay listed there as a registry of names in use. Nothing else in D5 changes. D4's account of what a freeze would cost is kept as the cost of a bump, which is weighed against the better way found and is not a ban. The ten builds that remain are unaffected.
+
+## Amendment 3 (2026-10-05): the re-read, binned and challenged, with the checklist walked and the definition restated
+
+This sitting measured the board again, sized every remainder at a fresh v5.9.0 clone (`222ece3`, confirmed by `git ls-remote` and a fresh clone, unchanged), walked the checklist line by line and re-read D5 against the posture of 2026-10-03. Three small builds shipped in it (ADR-0142). The maintainer elects the bins below in the next paste. Every size rests on a read at the clone by a measurement slice, and each negative claim in the slice's report was either re-run or is marked as not run.
+
+### The board, measured
+
+`dev/ParityParser.php`, both sides of this session: 264 rows, 176 full, 7 partial, 1 missing, 25 rejected, 30 settled, 25 oriel-only, a sum of 264, unmoved by the builds (the three builds close members, not rows). The gap is eight rows: seven partial and one missing. The map's truncation ceiling measured 1 and holds at 1. `docs/parity-summary.md` is 12,571 bytes.
+
+### A1. The bins
+
+Recommendations come with the challenge each took at source. Sizes are the slice's reading, not the earlier map's.
+
+| Row | Remainder | Size at the clone | Recommendation | Ground |
+| --- | --- | --- | --- | --- |
+| FusedGroup | `disabled()` cascading to members, for every container | M (render S, save boundary M) | SHIP | One build closes the gap in every container (v5 puts it on the base component, `CanBeDisabled.php:52-55`), and it closes the filed note that a disabled field's posted value still reaches `validated()`. Risk named: the save boundary has about seven call sites that ask a field alone, so a missed walker fails open, and each needs its own red test. |
+| FusedGroup | actions as members | S-M | REFUSE to settle, or PARK | One row only, no consumer, and the group's CSS only reserves padding for them. Needs a bin decision because the row cannot settle while a member is parked. |
+| FusedGroup | per member `showAllValidationMessages()` | S | PARK | Waits on a per field setting that does not exist. |
+| RelationManagers | the whole relation records page | L | PARK, or REFUSE to settle | Gates the index URL and the nested managers' last branch; the table half already exists (`ViewRecord::relationTable`), so the page is composition by the author today. |
+| RelationManagers | nested in nested | none | DROP from the remainder | Not a v5 member: managers are hosted by Edit, View and the relation page only, so there is nothing to nest. The earlier sentence repeated a term of this record's own open question. |
+| RelationManagers and Nested resources | manager on a nested child | M | SHIP | Challenges the recommendation to park every M serving one row: it serves two rows, and its seam is real, since a manager's prefix defaults to its slug and not the nested prefix and its writes ask only the owner resource's `update`. |
+| RelationManagers | replicate | S-M | PARK | The author's own route copies today; this is an owner scoped convenience. |
+| RelationManagers | button side authorization | M (S-M for a manager only) | PARK | The routes already enforce the abilities; this hides the button. Resource wide it serves every page's actions. |
+| RelationManagers | tab component (badge tooltip, deferred badge) | M | PARK | Driven by the deferred badge. ADR-0032's refusal ground predates the non navigating transport and wants a re-read when it is built. |
+| RelationManagers and Nested resources | `$relatedResource` | M | PARK | Shared by two rows and no consumer. |
+| RelationManagers | preset query tabs | M | PARK | `SavedView` is the Oriel shape; it is a list feature. |
+| RelationManagers | modal table picker in the attach form | equals ModalTableSelect in a modal (L) | PARK | The earlier size M and its ground ("waits on its multiple mode") were stale: multiple mode shipped. It waits on the parked row. |
+| Nested resources | two level nesting with its test | M | DONE this session | Built red first with a three and a four level chain; the test found the URL builder broken and a review found three more holes (ADR-0142). |
+| Nested resources | index URL substitution | S for the page branch, S-M for the view and edit branches | PARK | Challenges the recommendation to ship it as S: v5's `relation` is the `?relation=` tab query, not a route parameter, and Oriel's managers are author placed, so it needs the relation page or a tab naming convention. |
+| Nested resources | page table widgets | XS at most | REFUSE as composition | No row member remains: `getParentRecord()` is readable in any closure and `Table::filteredQuery()` exists. One docs sentence. |
+| extraAttributes() | base setter on every component | L | PARK | Server side exists on 2 of 86 classes, the renderer has 62 components each opting in one prop at a time. |
+| extraAttributes() | rich editor input bag | S-M (the earlier M is high) | PARK | One row only, and the element to carry it is a design question in a 1,400 line component. |
+| extraAttributes() | per record arms | M (S for the cell and input arms, S-M for the link arm) | PARK | The link arm needs a seventh underscore row key, an additive protocol change. |
+| Deferred schema loading | per container, inside repeater items and builder blocks | L | PARK | Items are addressed by index and their ids are client minted; zero measured demand; the whole repeater can defer. |
+| Filter form layout | `filtersFormSchema(fn)` | M | PARK | The filter form stops being generated and becomes author supplied, a design question; nine of ten placements ship. |
+| CodeEditor | the field | L | PARK | A sixth vendored dependency and bundle weight (inherited figures, not re-measured); `CodeEntry` covers display. |
+| ModalTableSelect | in a modal, repeater item or builder block | L | PARK | Needs a table that fetches itself outside a page visit, a new transport with its own record; also blocks the attach picker. |
+
+The net recommendation is two builds (the cascade and the manager on a nested child), the rest parked or refused to settle. The honest consequence, stated rather than hidden: the RelationManagers and Nested resources rows cannot close while the relation records page stays parked, so each stays `partial` unless the maintainer elects the page as a refusal, which would let both rows settle on the remaining members. That election is the one the maintainer should read twice.
+
+### A2. The checklist, walked
+
+| Item | State now | Class |
+| --- | --- | --- |
+| Push the three repositories in order | Unpushed at the end of this sitting, counts in the report; sessions never push | MAINTAINER'S |
+| Playground main CI | Red at `2beffac` (browser step, renderer skew) and at `f972536` and `4240757` (feature tests, core skew); re-read the playground tests run at the new head after the push | MAINTAINER'S, then re-read |
+| Renderer CI | Green at `800e987` for core and `b91f7c9` for the renderer (push run `36961933131`, success); nothing above them has run | MAINTAINER'S |
+| Open Dependabot pull requests | Renderer: 8 (`brace-expansion`), 6 (vitest), 4 (`postcss`). Playground: 8 (`league/flysystem` 3.36.0), 7 (`laravel/framework` 13.30.0), 4 (`guzzlehttp/guzzle`), 3 (`actions/checkout`). Core: none | MAINTAINER'S (merge after the push) |
+| Dependency drift | Minors and patches taken this sitting (see ADR-0142 and the report); majors filed: `cropperjs` 2 (a vendored exception, a named breakage), `@tanstack/vue-table` 9, `typescript` 7, `vue-input-otp` 0.4, Playwright 1.63 (the exact pin is a named breakage), Pest 5 and its plugins | OWED, majors filed |
+| Vendored pins | Six exceptions at caret ranges (ADR-0135) | DONE |
+| Protocol | Versioned with a changelog, the 40 names listed (the freeze was vetoed) | DONE |
+| Docs completeness | The import events page written this sitting; the project status text reads current | DONE |
+| Release notes | Written: `docs/releases/1.0.md`, from the decision records, grouped by domain, with a guard that every accepted record is referenced or named internal; reviewed adversarially and three defects fixed | DONE |
+| CHANGELOG | The release workflow writes it from the notes | MAINTAINER'S at the tag |
+| Security statement | `docs/security-audit.md` re-measured, stricter than v5 list in one place (A4) | DONE |
+| Licences and notices | `NOTICES.md` in the renderer and the playground | DONE |
+| Package metadata | `oriel/oriel` fixed; `@oriel/vue3` carries `0.0.0` and no repository, homepage or keywords | OWED XS, the version is MAINTAINER'S |
+| Branch ruleset | Needs a paid plan or public repositories | MAINTAINER'S |
+| Tag, npm scope, Packagist | Not done | MAINTAINER'S |
+
+### A3. The definition, restated against the posture
+
+Part C of the readiness read, as it now stands: Oriel 1.0 ships a versioned protocol with a changelog, in which the integer bumps on a breaking change and `docs/26-the-wire-protocol.md` carries an entry with a migration note for every change. It promises that defaults follow Filament v5 unless a divergence is recorded in the decision record and in the parity row with its ground. It promises six vendored dependency exceptions at caret ranges with named breakages: the tiptap family, noUiSlider, EasyMDE, chart.js, vue-currency-input and cropperjs, each an optional peer. It promises two classes of divergence and no others: stricter than v5 on security (listed in one place in the security audit) and members refused with a stated ground. It does not promise the parked rows, by name: deferred schema loading inside repeater items and builder blocks, free form filter form layout, the code editor, and a table picker inside a modal or repeater row, nor whatever of the eight gap rows the maintainer parks above. The 1.0 bar remains the gap minus the parked rows. Part C has had no maintainer verdict since 2026-10-01; it is recorded as unratified once more, and silence in the next paste is not read as a yes.
+
+### A4. The security posture line
+
+Re-measured in `docs/security-audit.md` (see its first paragraph): 23 surface rows plus three prose surfaces, 28 finding identifiers with their statuses counted, 14 information items, and belts counted as documented with the unverified parts named. The stricter than v5 list is enumerated in one place there. One item from the brief was found at its source after the measurement slice missed it: the split order refusal is the column group saved view refusal (ADR-0132).
