@@ -90,10 +90,16 @@ final class FusedGroup extends Component implements CanEntangleWithSingularRelat
         return $this->pushExtraAttributes('fieldWrapper', $attributes, $merge);
     }
 
-    /** Refused: v5 accepts it and its default wrapper never draws it. */
-    public function helperText(string|Closure $helperText): never
+    /** v5's sugar over belowContent(): one text under the group, nothing when it resolves blank. */
+    public function helperText(string|Closure|null $text): static
     {
-        throw new InvalidArgumentException('helperText() has no place on a fused group: v5 accepts it and draws nothing. Put the text in belowContent([Text::make(...)]).');
+        if ($text === null) {
+            return $this->belowContent([]);
+        }
+
+        return $this->belowContent([
+            Text::make()->content($text)->visible(fn (): bool => filled($this->evaluate($text))),
+        ]);
     }
 
     /** Refused: no container cascades disabled to its fields here, and the group has no state of its own. */
