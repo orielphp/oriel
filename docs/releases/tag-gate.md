@@ -6,7 +6,7 @@ A checklist the maintainer walks, in order. Sessions never push without the one 
 
 | Repository | Local head when written | Ahead of origin/main | origin/main | Last CI on origin |
 | --- | --- | --- | --- | --- |
-| core | the head before this file's own commit is `c0072c6` | 109 including this file's commits | `800e987` | `run-tests`, `phpstan` and `Fix PHP code style issues` green at `800e987` (run 36961915029 for tests) |
+| core | the head before this file's own commit is `c0072c6` | 111 once this correction is committed (110 at `3838d66`) | `800e987` | `run-tests`, `phpstan` and `Fix PHP code style issues` green at `800e987` (run 36961915029 for tests) |
 | renderer | `2b6c4cf` | 76 | `b91f7c9` | `ci` green at `b91f7c9` (push run 36961933131) |
 | playground | `9066dcc` | 210 | `2beffac` | `tests` RED at `2beffac` (browser step, renderer skew) and at `f972536` and `4240757` (feature tests, core skew); `linter` green at `4240757` |
 
