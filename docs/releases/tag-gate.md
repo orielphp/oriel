@@ -4,11 +4,11 @@ A checklist the maintainer walks, in order. Sessions never push and never tag. E
 
 ## State measured before the gate
 
-| Repository | Local head before this file | Ahead of origin/main | origin/main | Last CI on origin |
+| Repository | Local head when written | Ahead of origin/main | origin/main | Last CI on origin |
 | --- | --- | --- | --- | --- |
-| core | `d1c23d1` | 105 | `800e987` | `run-tests`, `phpstan` and `Fix PHP code style issues` green at `800e987` (run 36961915029 for tests) |
+| core | `45f818f` | 106 | `800e987` | `run-tests`, `phpstan` and `Fix PHP code style issues` green at `800e987` (run 36961915029 for tests) |
 | renderer | `0232909` | 75 | `b91f7c9` | `ci` green at `b91f7c9` (push run 36961933131) |
-| playground | `2991907` | 208 | `2beffac` | `tests` RED at `2beffac` (browser step, renderer skew) and at `f972536` and `4240757` (feature tests, core skew); `linter` green at `4240757` |
+| playground | `878709f` | 209 | `2beffac` | `tests` RED at `2beffac` (browser step, renderer skew) and at `f972536` and `4240757` (feature tests, core skew); `linter` green at `4240757` |
 
 Nothing above the origin heads has run in CI. The counts and heads move if any commit lands after this file; re-measure with `git rev-list --count origin/main..HEAD` and `git rev-parse --short HEAD` in each repository.
 
