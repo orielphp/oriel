@@ -149,6 +149,10 @@ The write routes never ask `viewAny`: a write asks its own ability. A reader's o
 
 The options route serves the async selects of the manager's own `form()`, as the resource options route serves a resource's. A select there that is searchable over a relationship, or searches with `getSearchResultsUsing()`, is pointed at it automatically, including in create and edit modals you add to the table outside `table()`. The parent resolves through the resource and an edit form's `?row=` through the parent, so another parent's child is a 404, and a search closure's `$record` is that child. A row action declared in `table()` keeps its own gate: the row resolves through the table's query, and a row the action is hidden for is a 404, as its modal would refuse to open.
 
+## On a nested resource's child
+
+A manager can sit on the Edit or View page of a [nested resource](16-resources.md#nested-resources)'s child. Register it with the child resource, as for any owner, with `OrderLinesManager::routes(ProjectTaskResource::class)`. The routes default to the owner's own prefix, so they carry one parameter per ancestor, `projects/{project}/tasks/{record}/order-lines`, and an explicit prefix must carry every ancestor's parameter or registration throws. The owner resolves under its parent chain first, so a task under another project is a 404 on every manager route. A read asks `view` or `update` on every ancestor. A write asks the same, then `update` on the parent, then on the owner, then the related model's ability. Every URL the manager draws fills the ancestor parameters from the owner's own relationships. Registration also refuses a manager whose store route another owner already answers, since Laravel would let the first registered shadow the second.
+
 ## The parent scoping is the point
 
 Every handler resolves the parent first and the child through it:
@@ -465,7 +469,7 @@ Filament accepts any relationship name and lets an unsupported one fail deep ins
 
 ## What is not here yet
 
-A relation manager nested inside another relation manager, or on a [nested resource](16-resources.md#nested-resources)'s child, which nothing structurally forbids but nothing tests either; a manager's rows linking to a nested resource's pages through `$relatedResource`; a whole page for one relation (Filament's `ManageRelatedRecords`); a replicate route; tabs with badges; and the modal table picker in the attach form. Reordering child records and `preloadRecordSelect()` both ship: see the [reorder](10-tables/10-record-reordering.md) guide and `$preloadRecordSelect` above.
+A manager's rows linking to a [nested resource](16-resources.md#nested-resources)'s pages through `$relatedResource`; a whole page for one relation (Filament's `ManageRelatedRecords`); a replicate route; tabs with badges; and the modal table picker in the attach form. A manager inside another manager is not a Filament member, since Filament hosts managers on the Edit, View and relation pages only. Reordering child records and `preloadRecordSelect()` both ship: see the [reorder](10-tables/10-record-reordering.md) guide and `$preloadRecordSelect` above.
 
 ## A relation manager is the canonical region
 

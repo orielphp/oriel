@@ -187,3 +187,22 @@ Part C of the readiness read, as it now stands: Oriel 1.0 ships a versioned prot
 ### A4. The security posture line
 
 Re-measured in `docs/security-audit.md` (see its first paragraph): 23 surface rows plus three prose surfaces, 28 finding identifiers with their statuses counted, 14 information items, and belts counted as documented with the unverified parts named. The stricter than v5 list is enumerated in one place there. One item from the brief was found at its source after the measurement slice missed it: the split order refusal is the column group saved view refusal (ADR-0132).
+
+## Amendment 4 (2026-10-06): the election as executed
+
+The maintainer's paste named no election of its own, so the recommended bins of amendment 3 executed, and this record says so rather than leaving it implied. The v5 stable was re-confirmed first: `git ls-remote` and a fresh clone both read v5.9.0 (`222ece3`), unchanged.
+
+| Bin | Outcome |
+| --- | --- |
+| The `disabled()` cascade, every container | SHIPPED (ADR-0143). The size held at M: render S, the save boundary M, with two walkers failing open that the walker dataset found and fixed. |
+| A manager on a nested child | SHIPPED (ADR-0144). The size held at M: the entry defect reproduced red, one prefix seam, one owner resolution and one write hook. The review added four fixes. |
+| FusedGroup action members | REFUSED today (settles the row): v5's CSS only reserves padding for them and no consumer has asked, so it reopens on a consumer ask. |
+| FusedGroup per member `showAllValidationMessages()` | Amendment 3 binned it PARK, and a row cannot settle while a v5 member is parked. It is a Field setting that does not exist here, so it was refused with that ground in the same breath as the action members. This is a departure from the recommendation, taken so the row could settle, and it is the one item here the maintainer should read twice. |
+| Page table widgets | REFUSED as composition: `getParentRecord()` and `Table::filteredQuery()` already serve a table beside the record. One docs sentence, in the resources page. |
+| The relation records page, the index URL substitution, `$relatedResource` and every other PARK bin | PARKED past 1.0, written into the parity cells as not built. |
+
+Open question 8 of the re-read, whether parity is a design compass, closes: the release notes cite the doctrine bullet "Parity is the floor, not the ceiling" and add no rule.
+
+The board, measured with `dev/ParityParser.php` on both sides: 264 rows, 176 full, 7 partial, 1 missing, 25 rejected, 30 settled, 25 oriel-only (sum 264) before, and 264 rows, 176 full, 6 partial, 1 missing, 25 rejected, 31 settled, 25 oriel-only (sum 264) after. The gap is seven rows: six partial and one missing. FusedGroup moved from `partial` to `settled`. RelationManagers and Nested resources stay `partial` on parked members, which is the honest consequence amendment 3 stated, so each stays `partial` until the maintainer elects the relation page as a refusal. The map's truncation ceiling holds at 1, measured as 1.
+
+Correction: ADR-0142's core delta was recorded as +26 and is +25 by class (`FusedGroupTest` +2, `NestedResourceTest` +21, `DocsGuardTest` +2). Core by junit per class against the session start commit: `NestedRelationManagerTest` 0 to 71, `DisabledContainerCascadeTest` 0 to 26, `DisabledCascadeWalkersTest` 0 to 23, `DocsSnippetsTest` 668 to 669, a delta of +121 over a base of 6,080.
