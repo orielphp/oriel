@@ -124,6 +124,7 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 - [The Force audit](force-audit.md) (the parity inventory read against a live consumer application, dated and correctable)
 - [Security audit](security-audit.md) (the threat model, the per-surface findings, and the postures held by design, dated and correctable)
 - [Oriel 1.0 release notes](releases/1.0.md) (what 1.0 ships by domain, what it promises and what it does not)
+- [The 1.0 tag gate](releases/tag-gate.md) (the checklist the maintainer walks to push, verify and tag the release)
 - [Architecture decision records](adr/README.md)
 
 The architecture decision records explain why Oriel is built the way it is. These pages explain how to use what those decisions produced, and each links the record behind it.
