@@ -12,6 +12,21 @@ Section::make('Billing')
     ])
 ```
 
+## Disabling a section
+
+`disabled()` takes a boolean or a closure and disables every field the section holds, at any depth, including the fields of a repeater inside it. Each field draws as disabled, and none of them is written: a value posted for one is dropped on every save path, as it is for a field that is disabled itself. A field's own `disabled(false)` does not lift the section's, as in Filament. The same method sits on Grid, Fieldset, Flex, Stack, Tabs' Tab, Wizard's Step, FusedGroup and Form.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('Billing')
+    ->disabled(fn (string $operation): bool => $operation === 'edit')
+    ->schema([
+        TextInput::make('vat_number'),
+    ])
+```
+
 ## Adding a heading and a description
 
 Pass the heading to `make()`, or set it later with `heading()`. `description()` adds a supporting line under the heading.

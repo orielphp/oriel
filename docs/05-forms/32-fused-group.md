@@ -67,6 +67,6 @@ An `inlineLabel()` set on a container above the group reaches the group's label 
 
 ## What it does not offer
 
-`disabled()` throws: no container here cascades disabled to the fields in it, so disable the members themselves.
+`disabled()` on the group disables every member and keeps the write from reaching them, as on any container. A member's own `disabled(false)` does not lift it.
 
 `relationship()` works as on a [fieldset](../04-components/07-fieldset.md): the members are one related record's, reached through a `HasOne`, `MorphOne` or `BelongsTo` of the form's record.
