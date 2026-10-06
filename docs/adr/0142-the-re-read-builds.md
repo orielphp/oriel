@@ -37,3 +37,7 @@ Core, Pest: `FusedGroupTest` 19 to 21, `NestedResourceTest` 44 to 65 (junit coun
 ## The dependency sweep
 
 Measured with `npm outdated` and `composer outdated --direct` in the three repositories. Taken, one commit each with the unit suite, lint and the guarded build green in the renderer and the playground suites at the final heads: `@lucide/vue` 1.51.0 to 1.52.0 in the renderer and the playground, and `cropperjs` 1.6.2 to 1.6.3 (the vendored exception, inside its caret range) and `@types/node` 22.20.1 to 22.20.5 in the lockfiles. Filed, not taken: `cropperjs` 2.2.0 (a major of a vendored exception), `@tanstack/vue-table` 9.2.6, `typescript` 7.0.2, `vue-input-otp` 0.4.0 (a 0.x minor is breaking), Playwright 1.63.0 (the exact 1.61.1 pin is a named breakage) and Pest 5 with its plugins; none of their migration notes were read in this sitting. `npm install` re-indented both lockfiles and was restored to their own indents before each commit. Core's `composer outdated` lists only majors the 8.3 composer cannot satisfy.
+
+## Correction: the core delta
+
+The session reported a core delta of +26. The per class counts above and in the guard records sum to +25: `FusedGroupTest` +2, `NestedResourceTest` +21, and `DocsGuardTest` +2 (the new guard and one `docPages` row). No 26th case exists, so the record reads +25.

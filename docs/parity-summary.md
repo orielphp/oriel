@@ -4,7 +4,7 @@ A one screen view of [the parity inventory](filament-parity.md), for a reader wh
 
 This page is a view, never the record. `docs/filament-parity.md` is the source of truth: it holds the per row Filament and Oriel cells and the reasons. Every count here is derived from that file by `ParityParser`, and `tests/ParitySummaryTest.php` fails if any count on this page disagrees with the rows it summarises, if a domain is added there and not here, or if the prose states a row total other than the inventory's.
 
-_264 rows: 176 full, 7 partial, 1 missing, 25 rejected, 30 settled, 25 oriel-only._
+_264 rows: 176 full, 6 partial, 1 missing, 25 rejected, 31 settled, 25 oriel-only._
 
 ## How to read the numbers
 
@@ -16,11 +16,11 @@ A domain reporting zero `missing` is a claim about its rows, never about its cap
 
 ## Schema / layout
 
-_24 rows: 15 full, 2 partial, 0 missing, 3 rejected, 2 settled, 2 oriel-only._
+_24 rows: 15 full, 1 partial, 0 missing, 3 rejected, 3 settled, 2 oriel-only._
 
 **Whole.** The base component API (make, schema, visible/hidden, key), Grid, Fieldset, Flex, Tabs, Section, Callout, EmptyState, the Icon/Image/UnorderedList primes, the columnSpan/columnOrder/columnStart family, collapsible state with persistence, named slots, container `relationship()`, and deferred loading for display containers. Stack and Heading are Oriel's own. The Wizard and component key assertions are `settled`, every remaining v5 member refused on a stated ground.
 
-**Gap.** Two `partial` rows: per-container deferred loading (Repeater-item and Builder-block deferral) and `FusedGroup`, built except its cascading `disabled()` and action members.
+**Gap.** One `partial` row: per-container deferred loading (Repeater-item and Builder-block deferral), not built and parked past 1.0. `FusedGroup` is `settled`: every container cascades `disabled()`, and the group's action members are refused.
 
 **Refused.** `Livewire::make()` (no durable request-spanning server object), `View::make()` (markup on the wire is generated or sanitized, never passed through) and client-side JS expressions (executable source on the wire).
 

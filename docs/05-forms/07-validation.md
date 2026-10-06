@@ -62,7 +62,7 @@ Build the form in `schema()` exactly as the page or the resource builds it; the 
 - `validationAttribute()` names the field in Laravel's messages. It defaults to the label with its first character lowercased, as Filament does, so "The company name field is required." reads as a sentence.
 - `validationMessages()` takes custom messages keyed by RULE name (`['required' => 'Say who to bill.']`) and replaces the whole map.
 - `dehydrated(false)` takes the field out of the submission altogether. See the exclusion below.
-- `disabled()` does the same unless `dehydrated()` is also called, as in Filament, where `disabled()` stops the save.
+- `disabled()` does the same unless `dehydrated()` is also called, as in Filament, where `disabled()` stops the save. A field under a container with `disabled()` is not written either, and its own `disabled(false)` does not lift it.
 
 ### The order the rules are assembled in
 
@@ -103,7 +103,7 @@ Form::make('/account')->schema([
 
 ### What is excluded rather than validated
 
-Four things derive an `exclude` rule instead of rules of their own: a field a condition has hidden, every field beneath a hidden container, a field marked `dehydrated(false)`, and a `disabled()` field that does not call `dehydrated()`. An excluded key is dropped from `validated()` and every other rule on it is skipped, so a derived `required` can never land on a field with nothing on screen to draw it, which is how the contract in [Errors in hidden tabs](#errors-in-hidden-tabs) survives `required()` becoming a rule.
+Five things derive an `exclude` rule instead of rules of their own: a field a condition has hidden, every field beneath a hidden container, a field marked `dehydrated(false)`, a `disabled()` field that does not call `dehydrated()`, and every field beneath a disabled container. An excluded key is dropped from `validated()` and every other rule on it is skipped, so a derived `required` can never land on a field with nothing on screen to draw it, which is how the contract in [Errors in hidden tabs](#errors-in-hidden-tabs) survives `required()` becoming a rule.
 
 The verdict is the SERVER'S. Visibility is evaluated from the values that were POSTED (exactly the data the validator validates, so a request that overrides `validationData()` is read the same way), through the same machinery a reactive round trip uses, never from any claim the browser makes about what the reader could see. A sibling rule still reads an excluded field's posted value, which is what makes `confirmed` work against the `password_confirmation` above.
 
