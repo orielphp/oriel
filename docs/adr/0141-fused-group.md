@@ -26,7 +26,7 @@ ADR-0106 refused FusedGroup for want of a consumer. The maintainer elected it as
 | 6 | frameless members | FG:195-218 (plain field wrapper) | the frame's fused branch | M | built, members named by a hidden label |
 | 7 | error walk: first failing member, first message | FG:226-262 | `OrielFusedGroup` over `errorsFor()` | M | built |
 | 8 | nested rule errors (`{path}.*`) | FG:259-269 | `errorsFor()` already folds dotted keys | S | built, no code of its own |
-| 9 | `showAllValidationMessages()` on a member | FG:239-257 | none: no such member setting here | S | filed: Oriel has no per field switch, so the group shows the first message |
+| 9 | `showAllValidationMessages()` on a member | FG:239-257 | none: no such member setting here | S | parked behind a Field-wide `showAllValidationMessages()` that Oriel does not have; the group shows the first failing member's first message; reopens with that setting |
 | 10 | group role, `aria-labelledby`, `aria-describedby`, `aria-invalid` | FG:289-299 | `OrielFusedGroup` | S | built |
 | 11 | required mark from the members | FG:444-458 | `FusedGroup::resolveProps()` | S | built |
 | 12 | the ten extra content positions | FG:87-177, 184-218 | `HasExtraContent`, `HasErrorMessageContent`, the frame | S | built |
