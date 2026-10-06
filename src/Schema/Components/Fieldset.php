@@ -7,6 +7,7 @@ namespace Oriel\Oriel\Schema\Components;
 use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Concerns\CanBeDisabled;
 use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
 use Oriel\Oriel\Schema\Concerns\EntanglesStateWithSingularRelationship;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
@@ -21,6 +22,7 @@ use Oriel\Oriel\Schema\Contracts\DefersLoading;
  */
 final class Fieldset extends Component implements CanEntangleWithSingularRelationships, DefersLoading
 {
+    use CanBeDisabled;
     use CanDeferLoading;
     use EntanglesStateWithSingularRelationship;
     use HasColumns;

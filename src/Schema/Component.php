@@ -66,6 +66,9 @@ abstract class Component
     /** @var array<string, list<Component>> */
     private array $slots = [];
 
+    /** The component whose schema() or slot() holds this one, for what a container cascades down. */
+    private ?Component $container = null;
+
     private ?string $key = null;
 
     /** See resolveRelativeTo(). */
@@ -122,6 +125,116 @@ abstract class Component
             ),
             $this->slots,
         );
+
+        $this->adopt([...$this->children, ...array_merge(...array_values($this->slots) ?: [[]])]);
+    }
+
+    /** @param  array<Component>  $components */
+    private function adopt(array $components): void
+    {
+        foreach ($components as $component) {
+            $component->container = $this;
+        }
+    }
+
+    /** The author's disabled() on a component that offers it; the base declares none. */
+    protected function declaredDisabled(): bool|Closure|null
+    {
+        return null;
+    }
+
+    /**
+     * Whether what sits inside this component is cut off from the disabled state above it: an
+     * action's modal form is judged by the action, never by the section the action sits in.
+     */
+    protected function cutsDisabledCascade(): bool
+    {
+        return false;
+    }
+
+    /**
+     * v5's CanBeDisabled::isDisabled() reads `own || container->isDisabled()`, so a field's own
+     * disabled(false) never overrides a disabled ancestor. A closure that reads form state counts
+     * as enabled when `$withoutState` is set, as for a field's own, since the boundary has no row.
+     */
+    protected function isDisabledByContainer(bool $withoutState = false): bool
+    {
+        for ($above = $this->container; $above !== null; $above = $above->container) {
+            if ($above->cutsDisabledCascade()) {
+                return false;
+            }
+
+            if ($above->disablesWhatItHolds($withoutState)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether this ancestor's own declaration disables what it holds. A Field that holds item
+     * fields keeps its own dehydrated() override, so a disabled repeater that opts back in still
+     * writes its rows.
+     */
+    protected function disablesWhatItHolds(bool $withoutState): bool
+    {
+        $declared = $this->declaredDisabled();
+
+        if ($declared instanceof Closure && $withoutState && self::readsState($declared)) {
+            return false;
+        }
+
+        try {
+            return $this->evaluate($declared, $this->evaluationBag()) === true;
+        } catch (TypeError) {
+            return $withoutState;
+        }
+    }
+
+    /**
+     * Not written because a container above is disabled, which v5 decides by skipping the
+     * container's whole child schema once the container is not dehydrated.
+     */
+    protected function isUnsavedByContainer(): bool
+    {
+        for ($above = $this->container; $above !== null; $above = $above->container) {
+            if ($above->cutsDisabledCascade()) {
+                return false;
+            }
+
+            if ($above->dropsWhatItHolds()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function dropsWhatItHolds(): bool
+    {
+        return $this->disablesWhatItHolds(false);
+    }
+
+    /** As isUnsavedByContainer(), decided from the operation alone, as isHiddenAt() decides hidden. */
+    protected function isUnsavedByContainerAt(string $operation): bool
+    {
+        for ($above = $this->container; $above !== null; $above = $above->container) {
+            if ($above->cutsDisabledCascade()) {
+                return false;
+            }
+
+            if ($above->dropsWhatItHoldsAt($operation)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function dropsWhatItHoldsAt(string $operation): bool
+    {
+        return self::conditionAt($this->declaredDisabled(), $operation) === true;
     }
 
     /**
@@ -155,6 +268,7 @@ abstract class Component
     public function schema(array $components): static
     {
         $this->children = array_values($components);
+        $this->adopt($this->children);
 
         return $this;
     }
@@ -175,6 +289,7 @@ abstract class Component
         }
 
         $this->slots[$name] = array_values($components);
+        $this->adopt($this->slots[$name]);
 
         return $this;
     }

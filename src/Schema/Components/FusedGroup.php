@@ -17,6 +17,7 @@ use Oriel\Oriel\Schema\Components\Fields\Field;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fields\TimePicker;
+use Oriel\Oriel\Schema\Concerns\CanBeDisabled;
 use Oriel\Oriel\Schema\Concerns\EntanglesStateWithSingularRelationship;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Concerns\HasExtraContent;
@@ -36,6 +37,7 @@ use Oriel\Oriel\Schema\Contracts\CanEntangleWithSingularRelationships;
  */
 final class FusedGroup extends Component implements CanEntangleWithSingularRelationships
 {
+    use CanBeDisabled;
     use EntanglesStateWithSingularRelationship {
         schema as private entangledSchema;
     }
@@ -100,12 +102,6 @@ final class FusedGroup extends Component implements CanEntangleWithSingularRelat
         return $this->belowContent([
             Text::make()->content($text)->visible(fn (): bool => filled($this->evaluate($text))),
         ]);
-    }
-
-    /** Refused: no container cascades disabled to its fields here, and the group has no state of its own. */
-    public function disabled(bool|Closure $condition = true): never
-    {
-        throw new InvalidArgumentException('disabled() on a fused group would have to cascade to its members, and no container here does. Disable the members themselves.');
     }
 
     protected function columnsWireDefault(): int

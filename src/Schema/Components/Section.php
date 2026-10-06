@@ -9,6 +9,7 @@ use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Concerns\CanBeCollapsed;
 use Oriel\Oriel\Schema\Concerns\CanBeCompact;
 use Oriel\Oriel\Schema\Concerns\CanBeContained;
+use Oriel\Oriel\Schema\Concerns\CanBeDisabled;
 use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
 use Oriel\Oriel\Schema\Concerns\EntanglesStateWithSingularRelationship;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
@@ -26,6 +27,7 @@ final class Section extends Component implements CanEntangleWithSingularRelation
     use CanBeCollapsed;
     use CanBeCompact;
     use CanBeContained;
+    use CanBeDisabled;
     use CanDeferLoading;
     use EntanglesStateWithSingularRelationship;
     use HasColumns;
