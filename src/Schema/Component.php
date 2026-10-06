@@ -173,9 +173,8 @@ abstract class Component
     }
 
     /**
-     * Whether this ancestor's own declaration disables what it holds. A Field that holds item
-     * fields keeps its own dehydrated() override, so a disabled repeater that opts back in still
-     * writes its rows.
+     * Whether this ancestor's own declaration disables what it holds. A repeater's rows are
+     * judged by the repeater's own dehydration, as they hang from a wrapper the chain does not cross.
      */
     protected function disablesWhatItHolds(bool $withoutState): bool
     {

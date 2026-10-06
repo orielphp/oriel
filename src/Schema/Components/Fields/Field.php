@@ -112,16 +112,6 @@ abstract class Field extends Component
         return is_bool($disabled) || $disabled instanceof Closure ? $disabled : null;
     }
 
-    protected function dropsWhatItHolds(): bool
-    {
-        return $this->dehydrationDeclaration() === null && $this->disablesWhatItHolds(false);
-    }
-
-    protected function dropsWhatItHoldsAt(string $operation): bool
-    {
-        return $this->dehydrationDeclaration() === null && parent::dropsWhatItHoldsAt($operation);
-    }
-
     /**
      * Disabled by a literal or a closure that reads no form state, as isHiddenWithoutState() reads
      * hidden.
@@ -141,7 +131,7 @@ abstract class Field extends Component
         }
 
         try {
-            return $this->isDisabled();
+            return $this->evaluate($disabled, $this->evaluationBag()) === true;
         } catch (TypeError) {
             return true;
         }

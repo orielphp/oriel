@@ -312,10 +312,27 @@ it('writes repeater relationship rows only when no container above is disabled',
     dcwForm($locked, [$repeater]);
 
     $rows = $repeater->validateRelationship(Request::create('/x', 'POST', ['items' => [['label' => 'Forged']]]), $post);
-    $repeater->saveRelationship($post, $rows);
+    expect($rows === [])->toBe($locked);
+
+    $repeater->saveRelationship($post, $rows === [] ? [['label' => 'Forged']] : $rows);
 
     expect($post->items()->pluck('label')->all())->toBe($locked ? ['Old'] : ['Forged']);
 })->with('dcwLocked');
+
+it('writes no field of a repeater relationship row that a disabled section inside the row holds, beside the row\'s enabled field', function (): void {
+    $post = DcwPost::findOrFail(1);
+    $repeater = Repeater::make('items')->relationship('items')->schema([
+        TextInput::make('label'),
+        Section::make('Locked')->disabled()->schema([TextInput::make('secret')]),
+    ]);
+    dcwForm(false, [$repeater]);
+
+    $rows = $repeater->validateRelationship(Request::create('/x', 'POST', ['items' => [['label' => 'Forged', 'secret' => 'forged']]]), $post);
+    $repeater->saveRelationship($post, $rows);
+
+    expect($post->items()->pluck('label')->all())->toBe(['Forged'])
+        ->and($post->items()->pluck('secret')->all())->not->toContain('forged');
+});
 
 it('writes a singular relationship section only when no container above is disabled', function (bool $locked): void {
     $post = DcwPost::findOrFail(1);
