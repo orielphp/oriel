@@ -625,6 +625,7 @@ it('scopes a morph parent through whereMorphedTo', function (): void {
     $this->get('/nr-projects/1/nr-comments', ['X-Inertia' => 'true']);
     expect(nrProps($this->get('/nr-projects/1/nr-comments', ['X-Inertia' => 'true'])))->toContain('On one')->not->toContain('On two');
     $this->get('/nr-projects/1/nr-comments/2/edit', ['X-Inertia' => 'true'])->assertNotFound();
+    $this->get('/nr-projects/1/nr-comments/1/edit', ['X-Inertia' => 'true'])->assertOk();
     $this->post('/nr-projects/1/nr-comments', ['title' => 'New'])->assertRedirect();
 
     expect(NrComment::where('title', 'New')->first()->only(['commentable_type', 'commentable_id']))->toBe(['commentable_type' => NrProject::class, 'commentable_id' => 1]);
