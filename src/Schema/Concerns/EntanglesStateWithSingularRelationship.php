@@ -238,7 +238,10 @@ trait EntanglesStateWithSingularRelationship
 
         return array_map(
             static fn (Field $field): string => substr(self::fieldName($field), $prefix),
-            $this->fieldsUnderRelationship($this->containedComponents(), visibleOnly: true),
+            array_values(array_filter(
+                $this->fieldsUnderRelationship($this->containedComponents(), visibleOnly: true),
+                static fn (Field $field): bool => $field->isDehydrated(),
+            )),
         );
     }
 

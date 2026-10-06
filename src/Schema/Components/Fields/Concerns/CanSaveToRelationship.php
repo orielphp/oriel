@@ -97,6 +97,10 @@ trait CanSaveToRelationship
      */
     public function validateRelationship(Request $request, Model $parent): array
     {
+        if (! $this->isDehydrated()) {
+            return [];
+        }
+
         $field = $this->fieldName() ?? '';
         $relation = $this->resolveRelation($parent);
 
@@ -176,6 +180,10 @@ trait CanSaveToRelationship
      */
     public function saveRelationship(Model $parent, array $rows): void
     {
+        if (! $this->isDehydrated()) {
+            return;
+        }
+
         $relation = $this->resolveRelation($parent);
         $keyName = $relation->getRelated()->getKeyName();
         $orderColumn = $this->getOrderColumn();
