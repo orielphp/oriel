@@ -384,6 +384,16 @@ it('refuses to fill the rows of a repeater under a disabled container, as for a 
     expect($item->fillState([['email' => 'x@y.z']]))->toHaveKey('members');
 })->with('dcwLocked');
 
+it('keeps a repeater under a disabled container disabled after an item action validated its row', function (bool $locked): void {
+    $repeater = Repeater::make('members')->schema([TextInput::make('email')])->extraItemActions([Action::make('Send')->action('/send')]);
+    $form = dcwForm($locked, [$repeater]);
+    $item = MountedItem::fromRequest(Request::create('/', 'POST', [MountedItem::REQUEST_KEY => ['field' => 'members', 'index' => 0, 'state' => [['email' => 'forged@x.y']]]]), $repeater);
+
+    expect($item->getItemState())->toBe($locked ? [] : ['email' => 'forged@x.y'])
+        ->and($repeater->isDisabled())->toBe($locked)
+        ->and($form->getValidationRules(Request::create('/x', 'POST'))['members'] === ['exclude'])->toBe($locked);
+})->with('dcwLocked');
+
 it('stores and updates a relation manager child without the field under a disabled section', function (): void {
     $this->post('/dcw-posts/1/items', ['label' => 'New', 'secret' => 'forged'])->assertRedirect()->assertSessionHasNoErrors();
 

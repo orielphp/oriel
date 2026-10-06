@@ -126,14 +126,22 @@ abstract class Component
             $this->slots,
         );
 
-        $this->adopt([...$this->children, ...array_merge(...array_values($this->slots) ?: [[]])]);
+        $this->adopt([...$this->children, ...array_merge(...array_values($this->slots) ?: [[]])], rebind: true);
     }
 
-    /** @param  array<Component>  $components */
-    private function adopt(array $components): void
+    /**
+     * The first container to hold a component stays its container, so a form built around an
+     * existing field for one request (an item action's, a modal's) cannot cut it off from the
+     * disabled container it sits in. A clone rebinds its own copies.
+     *
+     * @param  array<Component>  $components
+     */
+    private function adopt(array $components, bool $rebind = false): void
     {
         foreach ($components as $component) {
-            $component->container = $this;
+            if ($rebind || $component->container === null) {
+                $component->container = $this;
+            }
         }
     }
 
@@ -187,7 +195,7 @@ abstract class Component
         try {
             return $this->evaluate($declared, $this->evaluationBag()) === true;
         } catch (TypeError) {
-            return $withoutState;
+            return true;
         }
     }
 
