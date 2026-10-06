@@ -306,6 +306,8 @@ class NmTaskPolicy extends NmPolicy {}
 
 class NmCommentPolicy extends NmPolicy {}
 
+class NmTaskCommentsTwin extends NmTaskCommentsManager {}
+
 function nmRegister(): void
 {
     NmProjectResource::routes();
@@ -693,4 +695,21 @@ it('keeps a manager under a non-nested owner as it was', function (): void {
 
     expect(NmTask::where('title', 'Planned')->value('project_id'))->toBe(1)
         ->and(NmTask::find(10)->title)->toBe('Alpha task');
+});
+
+it('refuses at registration an explicit prefix that omits an ancestor parameter, and takes one that carries them all', function (): void {
+    expect(fn () => NmSubtaskCommentsManager::routes(NmSubtaskResource::class, 'flat/{nm_task}/subs'))->toThrow(LogicException::class, 'nm_project');
+
+    NmSubtaskCommentsManager::routes(NmSubtaskResource::class, 'ok/{nm_project}/{nm_task}/subs');
+
+    expect(Route::getRoutes()->match(Request::create('/ok/1/10/subs/100/nm-comments', 'POST'))->uri())->toBe('ok/{nm_project}/{nm_task}/subs/{record}/nm-comments');
+});
+
+it('refuses at registration a manager whose store route an existing route would shadow, and takes a distinct one', function (): void {
+    expect(fn () => NmTaskCommentsTwin::routes(NmTaskResource::class))->toThrow(LogicException::class, 'shadow');
+    NmTaskCommentsManager::routes(NmTaskResource::class);
+
+    NmTaskCommentsManager::routes(NmTaskResource::class, 'elsewhere/{nm_project}/tasks');
+
+    expect(Route::getRoutes()->match(Request::create('/elsewhere/1/tasks/10/nm-comments', 'POST'))->uri())->toContain('elsewhere');
 });

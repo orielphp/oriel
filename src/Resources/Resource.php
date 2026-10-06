@@ -26,6 +26,7 @@ use Oriel\Oriel\Resources\Pages\CreateRecord;
 use Oriel\Oriel\Resources\Pages\EditRecord;
 use Oriel\Oriel\Resources\Pages\ListRecords;
 use Oriel\Oriel\Resources\Pages\ViewRecord;
+use Oriel\Oriel\Routing\RouteShadowing;
 use Oriel\Oriel\Schema\Components\Form;
 use Oriel\Oriel\Schema\Components\Infolist;
 use Oriel\Oriel\Schema\Components\Table;
@@ -443,9 +444,8 @@ abstract class Resource
             return [];
         }
 
-        $ancestor = $parentRecord instanceof Model
-            ? $parentRecord->{$parentResource::getInverseRelationshipName()}
-            : $parentResource::getParentRecord();
+        $ancestor = ($parentRecord instanceof Model ? $parentRecord->{$parentResource::getInverseRelationshipName()} : null)
+            ?? $parentResource::getParentRecord();
 
         if ($ancestor === null) {
             return [];
@@ -729,6 +729,10 @@ abstract class Resource
                 Route::post('/{record}/'.Page::REACTIVE_SEGMENT, $pages['view'])->defaults('resource', $resource);
             }
         });
+
+        if (isset($pages['create'])) {
+            RouteShadowing::assertFree('POST', ($prefix ?? static::getRoutePrefix()).'/', static::class, $resource);
+        }
     }
 
     /**
@@ -876,7 +880,7 @@ abstract class Resource
 
         $key = static fn (mixed $value): string => is_scalar($value) ? (string) $value : '';
 
-        $within = $key($record->getAttribute($inverse->getForeignKeyName())) === $key($parent->getAttribute($inverse->getOwnerKeyName()))
+        $within = $key($record->getAttribute($inverse->getForeignKeyName())) === $key($parent->getAttribute($inverse instanceof MorphTo ? $parent->getKeyName() : $inverse->getOwnerKeyName()))
             && (! $inverse instanceof MorphTo || $record->getAttribute($inverse->getMorphType()) === $parent->getMorphClass());
 
         abort_unless($within, 404);

@@ -27,6 +27,7 @@ use Oriel\Oriel\Notifications\Notification;
 use Oriel\Oriel\Resources\OmittedRoutes;
 use Oriel\Oriel\Resources\PolicyCheck;
 use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Routing\RouteShadowing;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\BulkAction;
@@ -1011,6 +1012,11 @@ abstract class RelationManager
         $manager = static::class;
         $name = "{$slug}.{$relation}";
 
+        $base = $prefix ?? $resource::getRoutePrefix();
+
+        self::assertPrefixNamesTheChain($resource, $prefix);
+        RouteShadowing::assertFree('POST', "{$base}/{record}/{$relation}", static::class, static::class);
+
         // Before the CRUD group, which ends with a bare `GET /{child}`: Laravel resolves an
         // ambiguous match in registration order, so a literal `GET /attachable` registered after
         // it would resolve to `show` with a child keyed "attachable".
@@ -1083,6 +1089,27 @@ abstract class RelationManager
                         ->name("{$name}.forceDelete")->defaults('relationManager', $manager)->defaults('resource', $resource);
                 }
             });
+    }
+
+    /**
+     * An explicit prefix on a nested owner must carry every ancestor's route parameter, or the
+     * owner's chain cannot resolve and every route would answer 404.
+     *
+     * @param  class-string<resource>  $resource
+     */
+    private static function assertPrefixNamesTheChain(string $resource, ?string $prefix): void
+    {
+        if ($prefix === null) {
+            return;
+        }
+
+        for ($level = $resource; $level::isNested(); $level = $level::getParentResource()) {
+            $parameter = $level::getParentRouteParameterName();
+
+            if (! str_contains($prefix, '{'.$parameter.'}')) {
+                throw new LogicException(sprintf('%s is registered under the prefix "%s", which omits the {%s} parameter its owner %s is nested under; every route would answer 404.', static::class, $prefix, $parameter, $level));
+            }
+        }
     }
 
     /**
