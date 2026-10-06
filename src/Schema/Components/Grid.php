@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oriel\Oriel\Schema\Components;
 
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Concerns\CanBeDisabled;
 use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
 use Oriel\Oriel\Schema\Concerns\EntanglesStateWithSingularRelationship;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
@@ -15,6 +16,7 @@ use Oriel\Oriel\Schema\Contracts\DefersLoading;
 /** v5's Grid::make(array|int $columns = 2). */
 final class Grid extends Component implements CanEntangleWithSingularRelationships, DefersLoading
 {
+    use CanBeDisabled;
     use CanDeferLoading;
     use EntanglesStateWithSingularRelationship;
     use HasColumns;

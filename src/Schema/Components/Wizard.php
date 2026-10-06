@@ -8,6 +8,7 @@ use Closure;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
+use Oriel\Oriel\Schema\Concerns\CanBeDisabled;
 use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 
@@ -20,6 +21,7 @@ use Oriel\Oriel\Schema\Concerns\HasLabel;
  */
 final class Wizard extends Component
 {
+    use CanBeDisabled;
     use HasInlineLabel;
     use HasLabel;
 

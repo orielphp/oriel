@@ -151,8 +151,10 @@ it('lets the last of helperText and belowContent win, as v5 sets one below conte
     expect(array_column(array_column($node['slots']['below-content'], 'props'), 'content'))->toBe(['second']);
 });
 
-it('refuses a disabled group, which v5 cascades and no container here does', function (): void {
-    expect(fn () => FusedGroup::make()->disabled())->toThrow(InvalidArgumentException::class, 'members');
+it('disables each member through a disabled group, as v5 cascades it', function (): void {
+    $node = Form::make('/x')->schema([FusedGroup::make([TextInput::make('city')->label('City'), TextInput::make('zip')->label('ZIP')->disabled(false)])->disabled()])->toNode();
+
+    expect(array_column(array_column($node['children'][0]['children'], 'props'), 'disabled'))->toBe([true, true]);
 });
 
 it('sits in a form with its members as ordinary fields, and a hidden member leaves the wire', function (): void {

@@ -157,7 +157,7 @@ trait CanBeValidated
      */
     protected function isUnsavedAt(string $operation): bool
     {
-        if ($this->isHiddenAt($operation)) {
+        if ($this->isHiddenAt($operation) || $this->isUnsavedByContainerAt($operation)) {
             return true;
         }
 
@@ -173,6 +173,10 @@ trait CanBeValidated
 
     public function isDehydrated(): bool
     {
+        if ($this->isUnsavedByContainer()) {
+            return false;
+        }
+
         $dehydrated = $this->evaluate($this->dehydrated, $this->evaluationBag());
 
         return $dehydrated === null ? ! $this->isDisabled() : $dehydrated === true;

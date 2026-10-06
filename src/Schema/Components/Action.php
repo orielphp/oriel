@@ -220,6 +220,11 @@ class Action extends Component
         return $condition ? $this->prop('disabled', true) : $this;
     }
 
+    protected function cutsDisabledCascade(): bool
+    {
+        return true;
+    }
+
     public function isDisabled(): bool
     {
         return $this->propValue('disabled') === true;

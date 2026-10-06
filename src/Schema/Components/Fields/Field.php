@@ -102,7 +102,24 @@ abstract class Field extends Component
      */
     public function isDisabled(): bool
     {
-        return $this->evaluate($this->propValue('disabled'), $this->evaluationBag()) === true;
+        return $this->evaluate($this->propValue('disabled'), $this->evaluationBag()) === true || $this->isDisabledByContainer();
+    }
+
+    protected function declaredDisabled(): bool|Closure|null
+    {
+        $disabled = $this->propValue('disabled');
+
+        return is_bool($disabled) || $disabled instanceof Closure ? $disabled : null;
+    }
+
+    protected function dropsWhatItHolds(): bool
+    {
+        return $this->dehydrationDeclaration() === null && $this->disablesWhatItHolds(false);
+    }
+
+    protected function dropsWhatItHoldsAt(string $operation): bool
+    {
+        return $this->dehydrationDeclaration() === null && parent::dropsWhatItHoldsAt($operation);
     }
 
     /**
@@ -113,6 +130,10 @@ abstract class Field extends Component
      */
     public function isDisabledWithoutState(): bool
     {
+        if ($this->isDisabledByContainer(withoutState: true)) {
+            return true;
+        }
+
         $disabled = $this->propValue('disabled');
 
         if ($disabled instanceof Closure && self::readsState($disabled)) {
@@ -277,6 +298,10 @@ abstract class Field extends Component
     protected function resolveProps(): array
     {
         $props = parent::resolveProps();
+
+        if ($this->isDisabledByContainer()) {
+            $props['disabled'] = true;
+        }
 
         // Before the live branch's early return, so the bag survives on a non-live field.
         $wrapper = $this->resolvedExtraAttributes('fieldWrapper');

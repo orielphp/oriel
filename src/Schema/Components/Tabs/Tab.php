@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Concerns\CanBeDisabled;
 use Oriel\Oriel\Schema\Concerns\CanDeferLoading;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Concerns\HasInlineLabel;
@@ -21,6 +22,7 @@ use Oriel\Oriel\Schema\Contracts\DefersLoading;
  */
 final class Tab extends Component implements DefersLoading
 {
+    use CanBeDisabled;
     use CanDeferLoading;
     use HasColumns;
     use HasInlineLabel;
