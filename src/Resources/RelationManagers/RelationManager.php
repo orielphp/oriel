@@ -1050,12 +1050,16 @@ abstract class RelationManager
                 Route::post('/export/{exportAction}', [RelationManagerController::class, 'export'])
                     ->name("{$name}.export")->defaults('relationManager', $manager)->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
 
-                Route::post('/import/{importAction}', [RelationManagerController::class, 'import'])
-                    ->name("{$name}.import")->defaults('relationManager', $manager)->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
-                Route::post('/import/{importAction}/upload', [RelationManagerController::class, 'importUpload'])
-                    ->name("{$name}.import-upload")->defaults('relationManager', $manager)->defaults('resource', $resource);
-                Route::get('/import/{importAction}/example', [RelationManagerController::class, 'importExample'])
-                    ->name("{$name}.import-example")->defaults('relationManager', $manager)->defaults('resource', $resource);
+                // None on a nested owner, for the reason Resource::routes() gives: the importer
+                // writes in a queued job that does not carry the owner chain.
+                if (! $resource::isNested()) {
+                    Route::post('/import/{importAction}', [RelationManagerController::class, 'import'])
+                        ->name("{$name}.import")->defaults('relationManager', $manager)->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
+                    Route::post('/import/{importAction}/upload', [RelationManagerController::class, 'importUpload'])
+                        ->name("{$name}.import-upload")->defaults('relationManager', $manager)->defaults('resource', $resource);
+                    Route::get('/import/{importAction}/example', [RelationManagerController::class, 'importExample'])
+                        ->name("{$name}.import-example")->defaults('relationManager', $manager)->defaults('resource', $resource);
+                }
 
                 // Before {child}, so the literal segment is not swallowed by a child keyed "options".
                 Route::get('/options/{field}', [RelationManagerController::class, 'options'])

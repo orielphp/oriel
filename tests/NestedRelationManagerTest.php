@@ -402,9 +402,6 @@ function nmCommentRoutes(): array
         'bulkRestore' => ['PUT', '/bulk-restore', $one('{t}'), 302],
         'bulkForceDelete' => ['DELETE', '/bulk-force-delete', $one('{t}'), 302],
         'export' => ['POST', '/export/export', [], 'reached'],
-        'import' => ['POST', '/import/import', [], 'reached'],
-        'import-upload' => ['POST', '/import/import/upload', [], 'reached'],
-        'import-example' => ['GET', '/import/import/example', [], 'reached'],
         'options' => ['GET', '/options/sibling', [], 200],
         'associate' => ['POST', '/associate', ['recordId' => 5000], 302],
         'bulkDissociate' => ['POST', '/bulk-dissociate', $one('{c}'), 302],
@@ -425,9 +422,6 @@ function nmLabelRoutes(): array
         'destroy' => ['DELETE', '/{c}', [], 302],
         'bulkDestroy' => ['POST', '/bulk-destroy', $one('{c}'), 302],
         'export' => ['POST', '/export/export', [], 'reached'],
-        'import' => ['POST', '/import/import', [], 'reached'],
-        'import-upload' => ['POST', '/import/import/upload', [], 'reached'],
-        'import-example' => ['GET', '/import/import/example', [], 'reached'],
         'options' => ['GET', '/options/sibling', [], 200],
         'attach' => ['POST', '/attach', ['recordId' => 3], 302],
         'bulkDetach' => ['POST', '/bulk-detach', $one('{c}'), 302],
@@ -468,15 +462,31 @@ it('registers the manager under the owner\'s own prefix, one parameter per ances
         'nm-subtasks.nm-comments.dissociate' => 'DELETE nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments/{child}/dissociate',
         'nm-subtasks.nm-comments.export' => 'POST nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments/export/{exportAction}',
         'nm-subtasks.nm-comments.forceDelete' => 'DELETE nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments/{child}/force',
-        'nm-subtasks.nm-comments.import' => 'POST nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments/import/{importAction}',
-        'nm-subtasks.nm-comments.import-example' => 'GET nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments/import/{importAction}/example',
-        'nm-subtasks.nm-comments.import-upload' => 'POST nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments/import/{importAction}/upload',
         'nm-subtasks.nm-comments.options' => 'GET nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments/options/{field}',
         'nm-subtasks.nm-comments.restore' => 'PUT nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments/{child}/restore',
         'nm-subtasks.nm-comments.show' => 'GET nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments/{child}',
         'nm-subtasks.nm-comments.store' => 'POST nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments',
         'nm-subtasks.nm-comments.update' => 'PUT nm-projects/{nm_project}/nm-tasks/{nm_task}/nm-subtasks/{record}/nm-comments/{child}',
     ]);
+});
+
+it('registers no import routes on a manager whose owner is nested, since an importer writes in a queued job without the owner chain', function (): void {
+    Route::getRoutes()->refreshNameLookups();
+
+    foreach (['nm-tasks.nm-comments', 'nm-tasks.nm-labels', 'nm-subtasks.nm-comments'] as $prefix) {
+        expect(Route::getRoutes()->getByName("{$prefix}.import"))->toBeNull()
+            ->and(Route::getRoutes()->getByName("{$prefix}.import-upload"))->toBeNull()
+            ->and(Route::getRoutes()->getByName("{$prefix}.import-example"))->toBeNull();
+    }
+
+    expect(Route::getRoutes()->getByName('nm-tasks.nm-comments.export'))->not->toBeNull()
+        ->and(Route::getRoutes()->getByName('nm-projects.nm-work.import'))->not->toBeNull();
+
+    nmCall('POST', '/nm-projects/1/nm-tasks/10/nm-comments/import/import')->assertNotFound();
+    nmCall('POST', '/nm-projects/1/nm-tasks/10/nm-comments/import/import/upload')->assertNotFound();
+    nmCall('GET', '/nm-projects/1/nm-tasks/10/nm-comments/import/import/example')->assertNotFound();
+
+    expect(fn () => NmTaskCommentsManager::getUrl(NmTaskResource::class, 'import', NmTask::find(10)))->toThrow(Exception::class);
 });
 
 it('covers every route each nested manager registers in the matrices below', function (): void {
