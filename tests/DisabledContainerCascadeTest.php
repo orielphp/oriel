@@ -12,7 +12,9 @@ use Oriel\Oriel\Http\Concerns\ComposesSchemaValidation;
 use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
 use Oriel\Oriel\Schema\Components\Fieldset;
 use Oriel\Oriel\Schema\Components\Flex;
@@ -24,6 +26,7 @@ use Oriel\Oriel\Schema\Components\Stack;
 use Oriel\Oriel\Schema\Components\Table;
 use Oriel\Oriel\Schema\Components\Tabs;
 use Oriel\Oriel\Schema\Components\Tabs\Tab;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
 use Oriel\Oriel\Schema\Components\Wizard;
 use Oriel\Oriel\Schema\Components\Wizard\Step;
 use Oriel\Oriel\Schema\Enums\Operation;
@@ -181,7 +184,7 @@ it('does not let a disabled(false) field override a disabled ancestor, on the wi
         ->and($field->isDehydrated())->toBeFalse();
 });
 
-it('puts disabled on a nested field and on a repeater item field under a disabled container, and not on the container', function (): void {
+it('puts disabled on a nested field and on a repeater under a disabled container, and not on the container', function (): void {
     $node = Form::make('/x')->schema([
         Section::make('S')->disabled()->schema([
             Grid::make()->schema([TextInput::make('deep')]),
@@ -285,4 +288,62 @@ it('treats a field under a container disabled on this operation as not saved on 
     $edit = Section::make('S')->disabled(fn (string $operation): bool => $operation === Operation::Edit->value)->schema([TextInput::make('code')]);
 
     expect(Form::make('/x')->operation(Operation::Edit)->schema([$edit])->getValidationRules(Request::create('/x', 'POST')))->toBe(['code' => ['exclude']]);
+});
+
+it('skips a field that calls dehydrated() under a disabled container, as v5 skips the whole child schema', function (): void {
+    $form = Form::make('/x')->schema([
+        Section::make('S')->disabled()->schema([TextInput::make('opted')->required()->dehydrated()]),
+        TextInput::make('own')->required()->disabled()->dehydrated(),
+    ]);
+
+    expect($form->getValidationRules(Request::create('/x', 'POST')))->toBe(['opted' => ['exclude'], 'own' => ['required']]);
+});
+
+it('keeps a modal form drawn enabled when its action sits in a disabled container, and disabled under its own disabled container', function (): void {
+    $modalField = TextInput::make('name');
+    $lockedField = TextInput::make('locked');
+    $action = Action::make('Go')->key('go')->action('/go')->schema([$modalField, Section::make('L')->disabled()->schema([$lockedField])]);
+
+    $node = Form::make('/x')->schema([Section::make('S')->disabled()->schema([$action])])->toNode();
+    $modal = $node['children'][0]['children'][0]['children'];
+
+    expect($modal[0]['props'] ?? [])->not->toHaveKey('disabled')
+        ->and($modal[1]['children'][0]['props']['disabled'])->toBeTrue();
+});
+
+it('reads a container closure that needs form state as enabled where no state is known, and a literal as disabled', function (): void {
+    $stateful = Select::make('pick')->options(['a' => 'A']);
+    $literal = Select::make('pick')->options(['a' => 'A']);
+
+    Form::make('/x')->reactive('/x')->schema([
+        TextInput::make('flag'),
+        Section::make('S')->disabled(fn (Get $get): bool => $get('flag') === 'lock')->schema([$stateful]),
+        Section::make('L')->disabled()->schema([$literal]),
+    ]);
+
+    expect($stateful->isDisabledWithoutState())->toBeFalse()
+        ->and($literal->isDisabledWithoutState())->toBeTrue();
+});
+
+it('evaluates a container condition on the cloned container once a subtree is cloned', function (): void {
+    $seen = null;
+    $section = Section::make('S')->disabled(function (Component $component) use (&$seen): bool {
+        $seen = $component;
+
+        return false;
+    })->schema([TextInput::make('a')]);
+
+    $copy = clone $section;
+    Form::make('/x')->schema([$copy])->toNode();
+
+    expect($seen)->toBe($copy)->not->toBe($section);
+});
+
+it('validates the rows of a disabled repeater that calls dehydrated()', function (): void {
+    $form = Form::make('/x')->schema([
+        Repeater::make('lines')->disabled()->dehydrated()->schema([TextInput::make('label')->required()]),
+    ]);
+    $rules = $form->getValidationRules(Request::create('/x', 'POST', ['lines' => [['label' => '']]]));
+
+    expect(validator(['lines' => [['label' => '']]], $rules)->errors()->keys())->toBe(['lines.0.label']);
 });
