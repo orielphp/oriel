@@ -542,14 +542,7 @@ abstract class RelationManager
             return $table;
         }
 
-        $slug = $resource::getSlug();
-        $relation = static::getSlug();
-
-        return $table->prepareAsyncOptionUrls(static fn (string $field): string => route(
-            "{$slug}.{$relation}.options",
-            ['record' => $parent->getKey(), 'field' => $field],
-            absolute: false,
-        ));
+        return $table->prepareAsyncOptionUrls(static fn (string $field): string => self::ownerRouteUrl($resource, 'options', $parent, ['field' => $field]));
     }
 
     /**
@@ -990,7 +983,8 @@ abstract class RelationManager
      * {resource-slug}.{relationship-slug}.{action}. Every route carries the manager class as a
      * `relationManager` default, as resource routes carry `resource`.
      *
-     * The prefix defaults to the resource's slug and is overridable, since an application may path
+     * The prefix defaults to the resource's own route prefix (a nested owner's carries one parameter
+     * per ancestor) and is overridable, since an application may path
      * a resource elsewhere and the child routes must follow. Route names stay keyed on the slug,
      * so getUrl() resolves the same however paths are prefixed.
      *
@@ -1025,7 +1019,7 @@ abstract class RelationManager
         $model = $resource::getModel();
         $softDeletes = SoftDeleteState::usesSoftDeletes(static::getRelationship(new $model)->getRelated());
 
-        Route::prefix(($prefix ?? $slug)."/{record}/{$relation}")
+        Route::prefix(($prefix ?? $resource::getRoutePrefix())."/{record}/{$relation}")
             ->group(static function () use ($name, $manager, $resource, $except, $softDeletes): void {
                 Route::post('/', [RelationManagerController::class, 'store'])
                     ->name("{$name}.store")->defaults('relationManager', $manager)->defaults('resource', $resource)->withoutMiddleware(HandlePrecognitiveRequests::class);
@@ -1113,7 +1107,7 @@ abstract class RelationManager
         $model = $resource::getModel();
         $isPivot = static::getRelationship(new $model) instanceof BelongsToMany;
 
-        Route::prefix(($prefix ?? $slug)."/{record}/{$relation}")
+        Route::prefix(($prefix ?? $resource::getRoutePrefix())."/{record}/{$relation}")
             ->group(static function () use ($name, $manager, $resource, $isPivot, $except): void {
                 $bind = static fn (\Illuminate\Routing\Route $route, string $action): \Illuminate\Routing\Route => $route
                     ->name("{$name}.{$action}")
@@ -1171,7 +1165,7 @@ abstract class RelationManager
             throw new LogicException(sprintf('%s has no "%s" url: its related model does not use the SoftDeletes trait, so the route is not bound.', static::class, $action));
         }
 
-        $parameters = ['record' => $parent->getKey()];
+        $parameters = [];
 
         // An export or import route names the action its submit comes from, by key.
         if ($action === 'export') {
@@ -1188,9 +1182,33 @@ abstract class RelationManager
             $parameters['child'] = '__KEY__';
         }
 
-        $url = route("{$resource::getSlug()}.".static::getSlug().".{$action}", $parameters, absolute: false);
+        return str_replace('__KEY__', '{key}', self::ownerRouteUrl($resource, $action, $parent, $parameters));
+    }
 
-        return str_replace('__KEY__', '{key}', $url);
+    /**
+     * A route of this manager under the owner: the owner's own parent fills a nested owner's parent
+     * parameter, and the parent resource's routeUrl() the ancestors above it, so the url names the
+     * chain the owner actually sits under, inside a request or outside one.
+     *
+     * @param  class-string<resource>  $resource
+     * @param  array<string, mixed>  $parameters
+     */
+    private static function ownerRouteUrl(string $resource, string $action, Model $owner, array $parameters = []): string
+    {
+        return $resource::routeUrl(static::getSlug().".{$action}", [...self::ownerParameters($resource, $owner), ...$parameters]);
+    }
+
+    /**
+     * @param  class-string<resource>  $resource
+     * @return array<string, mixed>
+     */
+    private static function ownerParameters(string $resource, Model $owner): array
+    {
+        if (! $resource::isNested()) {
+            return ['record' => $owner->getKey()];
+        }
+
+        return ['record' => $owner->getKey(), $resource::getParentRouteParameterName() => $owner->getRelationValue($resource::getInverseRelationshipName())];
     }
 
     /** @return class-string<FormRequest> */
@@ -1332,7 +1350,7 @@ abstract class RelationManager
      */
     public static function getRedirectUrl(string $resource, Model $parent): string
     {
-        return $resource::getUrl('edit', ['record' => $parent]);
+        return $resource::getUrl('edit', self::ownerParameters($resource, $parent));
     }
 
     /**
@@ -1849,7 +1867,9 @@ abstract class RelationManager
     /**
      * Resolves the parent from the reserved {record} parameter through the resource's own
      * resolveRecord, so a parent-level scope or custom key column the app declared applies here
-     * too.
+     * too. A nested owner resolves under its parent chain as its own pages resolve it: the
+     * boundary first (each ancestor 404 or 403), then the scoped record, so an owner under another
+     * parent is the 404 a missing one is.
      *
      * @param  class-string<resource>  $resource
      */
@@ -1865,7 +1885,13 @@ abstract class RelationManager
             ));
         }
 
-        return $resource::resolveRecord($key);
+        $resource::enterParentBoundary();
+
+        $owner = $resource::resolveRecord($key);
+
+        $resource::assertWithinParent($owner);
+
+        return $owner;
     }
 
     /**

@@ -668,7 +668,8 @@ final class RelationManagerController
     /**
      * The parent a write acts under. A read only manager refuses first, once the parent resolves.
      * v5 reaches a relation manager only from the owner's edit page, so the owner's `update` is
-     * asked next, through the resource's own hook.
+     * asked next, as an owner edit asks it: a nested owner's parent `update` first, then the
+     * owner's, each through its resource's own hook.
      *
      * @param  class-string<RelationManager>  $manager
      * @param  class-string<resource>  $resource
@@ -679,7 +680,7 @@ final class RelationManagerController
 
         abort_if($manager::isReadOnly(), 403);
 
-        $resource::authorizeMutation('update', $parent);
+        $resource::authorizeWrite('update', $parent);
 
         return $parent;
     }
