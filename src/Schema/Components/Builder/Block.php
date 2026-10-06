@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Concerns\CanBeDisabled;
 use Oriel\Oriel\Schema\Concerns\HasColumns;
 use Oriel\Oriel\Schema\Concerns\HasLabel;
 
@@ -20,6 +21,7 @@ use Oriel\Oriel\Schema\Concerns\HasLabel;
  */
 final class Block extends Component
 {
+    use CanBeDisabled;
     use HasColumns;
     use HasLabel;
 

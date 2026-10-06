@@ -13,6 +13,8 @@ use Oriel\Oriel\Resources\Resource;
 use Oriel\Oriel\Schema\Columns\TextColumn;
 use Oriel\Oriel\Schema\Component;
 use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Builder\Block;
+use Oriel\Oriel\Schema\Components\Fields\Builder;
 use Oriel\Oriel\Schema\Components\Fields\Repeater;
 use Oriel\Oriel\Schema\Components\Fields\Select;
 use Oriel\Oriel\Schema\Components\Fields\TextInput;
@@ -346,4 +348,26 @@ it('validates the rows of a disabled repeater that calls dehydrated()', function
     $rules = $form->getValidationRules(Request::create('/x', 'POST', ['lines' => [['label' => '']]]));
 
     expect(validator(['lines' => [['label' => '']]], $rules)->errors()->keys())->toBe(['lines.0.label']);
+});
+
+it('fails closed when a container closure cannot be evaluated where the operation is unknown', function (): void {
+    $form = Form::make('/x')->schema([
+        Section::make('S')->disabled(fn (string $operation): bool => $operation === 'edit')->schema([TextInput::make('locked')]),
+    ]);
+
+    expect($form->getValidationRules(Request::create('/x', 'POST')))->toBe(['locked' => ['exclude']]);
+});
+
+it('keeps a field cut off from a disabled container by no form built around it afterwards', function (): void {
+    $field = TextInput::make('locked');
+    Form::make('/x')->schema([Section::make('S')->disabled()->schema([$field])]);
+    Form::make('/y')->schema([$field]);
+
+    expect($field->isDisabled())->toBeTrue();
+});
+
+it('lets a builder block be disabled, as v5 does', function (): void {
+    $block = Block::make('note')->disabled()->schema([TextInput::make('body')]);
+
+    expect(Form::make('/x')->schema([Builder::make('blocks')->blocks([$block])])->toNode()['children'][0])->toHaveKey('type');
 });
