@@ -47,8 +47,8 @@ UnorderedList::make([
 
 The list holds components rather than strings, so anything can go in an item. It renders a real `<ul>`, which is the point: a screen reader announces how many items there are and which one it is on, and a stack of text nodes conveys none of that.
 
-Items flow into two columns from the small breakpoint up, matching Filament. `columns()` overrides that as it does on a [Grid](06-grid.md).
+Items flow into two columns from the small breakpoint up, matching Filament. `columns()` overrides that as it does on a [Grid](../schemas/grid.mdx).
 
 Design rationale: [ADR-0086 Container chrome](../adr/0086-the-container-chrome.md).
 
-Related pages: [Text](04-text.md), [Badge](05-badge.md), [Stack](01-stack.md), [Infolists](../17-infolists.md).
+Related pages: [Text](../schemas/text-heading-badge.mdx), [Badge](../schemas/text-heading-badge.mdx), [Stack](../schemas/stack.mdx), [Infolists](../17-infolists.md).

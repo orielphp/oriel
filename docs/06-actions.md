@@ -196,7 +196,7 @@ Flex::make([
     ->align('end')
 ```
 
-This is the same composition Oriel's own resource view page uses to place its Edit button, so a row of actions needs no component of its own. See [Flex](04-components/09-flex.md) for the rest of what `Flex` can do, including `from()` for the breakpoint it becomes a row at.
+This is the same composition Oriel's own resource view page uses to place its Edit button, so a row of actions needs no component of its own. See [Flex](schemas/flex.mdx) for the rest of what `Flex` can do, including `from()` for the breakpoint it becomes a row at.
 
 ## Grouping actions
 

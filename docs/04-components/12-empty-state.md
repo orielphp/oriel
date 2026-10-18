@@ -18,7 +18,7 @@ The heading is required. It is the only thing a screen reader has to go on, beca
 
 ## Chrome
 
-`icon()`, `iconColor()`, `iconSize()`, `compact()` and `contained()` are the same setters a [Section](02-section.md) carries, and they mean the same things. One difference is worth knowing: `compact()` turns an empty state on its side rather than tightening it. The icon moves beside the text instead of above it and everything aligns to the start, which is what you want for an empty state inside a panel rather than filling a page.
+`icon()`, `iconColor()`, `iconSize()`, `compact()` and `contained()` are the same setters a [Section](../schemas/section.mdx) carries, and they mean the same things. One difference is worth knowing: `compact()` turns an empty state on its side rather than tightening it. The icon moves beside the text instead of above it and everything aligns to the start, which is what you want for an empty state inside a panel rather than filling a page.
 
 ```php
 use Oriel\Oriel\Schema\Components\EmptyState;
@@ -35,4 +35,4 @@ A table has its own, reached through `emptyStateHeading()` and its siblings, and
 
 Design rationale: [ADR-0086 Container chrome](../adr/0086-the-container-chrome.md).
 
-Related pages: [Section](02-section.md), [Callout](11-callout.md), [Tables](../10-tables/01-overview.md).
+Related pages: [Section](../schemas/section.mdx), [Callout](11-callout.md), [Tables](../10-tables/01-overview.md).

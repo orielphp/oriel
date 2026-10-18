@@ -675,7 +675,7 @@ Dismissing by clicking away goes with it, and Filament does the same: the backdr
 
 ## A multi-step modal
 
-`steps()` puts a [Wizard](04-components/10-wizard.md) in the modal body, so a long form arrives as a sequence of gated steps instead of one wall of fields:
+`steps()` puts a [Wizard](schemas/wizard.mdx) in the modal body, so a long form arrives as a sequence of gated steps instead of one wall of fields:
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;

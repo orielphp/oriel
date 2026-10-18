@@ -29,6 +29,21 @@
                 ]
             },
             {
+                "group": "Schemas",
+                "pages": [
+                    "schemas/overview",
+                    "schemas/section",
+                    "schemas/grid",
+                    "schemas/flex",
+                    "schemas/fieldset",
+                    "schemas/tabs",
+                    "schemas/wizard",
+                    "schemas/fused-group",
+                    "schemas/stack",
+                    "schemas/text-heading-badge"
+                ]
+            },
+            {
                 "group": "Forms",
                 "pages": [
                     "forms/overview",

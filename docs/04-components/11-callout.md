@@ -51,7 +51,7 @@ final class AppCallout
 
 ## Colour and icon
 
-`color()` sets the surface colour from the shared colour vocabulary, and wins over the colour a status implies. `icon()`, `iconColor()` and `iconSize()` work exactly as they do on a [Section](02-section.md); an explicit icon wins over the status's default one.
+`color()` sets the surface colour from the shared colour vocabulary, and wins over the colour a status implies. `icon()`, `iconColor()` and `iconSize()` work exactly as they do on a [Section](../schemas/section.mdx); an explicit icon wins over the status's default one.
 
 ```php
 use Oriel\Oriel\Schema\Components\Callout;
@@ -68,7 +68,7 @@ The announcement still follows the status rather than the colour: recolouring a 
 
 `actions()` puts components under the callout's text, and `controls()` puts them in its top corner, which is where a dismiss control belongs. `footer()` and `controlActions()` are Filament's other names for the same two regions.
 
-Filament's `footerActionsAlignment()` is a [Flex](09-flex.md) around the actions, exactly as it is on a [Section](02-section.md), including the `grow(false)` an aligned item needs.
+Filament's `footerActionsAlignment()` is a [Flex](../schemas/flex.mdx) around the actions, exactly as it is on a [Section](../schemas/section.mdx), including the `grow(false)` an aligned item needs.
 
 ```php
 use Oriel\Oriel\Schema\Components\Action;
@@ -86,4 +86,4 @@ Callout::make('Check the delivery window')
 
 Design rationale: [ADR-0086 Container chrome](../adr/0086-the-container-chrome.md).
 
-Related pages: [Section](02-section.md), [Text](04-text.md), [Badge](05-badge.md), [Notifications](../07-notifications.md).
+Related pages: [Section](../schemas/section.mdx), [Text](../schemas/text-heading-badge.mdx), [Badge](../schemas/text-heading-badge.mdx), [Notifications](../07-notifications.md).

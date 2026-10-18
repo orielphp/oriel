@@ -1,0 +1,126 @@
+---
+title: "Fused group"
+description: "Draw several fields as one bordered control under a single label and a single error message."
+---
+
+A fused group draws several fields as one bordered control under one label and one error message, the way a city and a country read as one location.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\FusedGroup;
+
+FusedGroup::make([
+    TextInput::make('city')->label('City')->placeholder('City')->required(),
+    Select::make('country')->label('Country')->placeholder('Country')->options([
+        'lk' => 'Sri Lanka',
+        'in' => 'India',
+    ]),
+])
+    ->label('Location')
+    ->helperText('Where the trip starts.')
+```
+
+<Frame>
+  <img src="/images/schemas/fused-group/plain.png" alt="Fused group labelled Location holding a City input and a Country select in one bordered control" />
+</Frame>
+
+The members stay ordinary fields. Each keeps its own name, rules and state, so the form posts `city` and `country` as it would without the group, and [validation](/forms/validation) works unchanged.
+
+## Choosing the members
+
+A group joins fields that each draw one bordered box: a text input, a select, a date picker, a date time picker, a time picker or a color picker. Any other component throws an `InvalidArgumentException` when you build the group, naming the one that cannot be fused.
+
+## Labelling the members
+
+A member draws no label of its own, because the group draws one above all of them. Every member needs a `label()` all the same. The renderer keeps it as the member's accessible name, hidden visually, so a screen reader announces "City" and "Country" rather than two unnamed boxes. A member without a label throws.
+
+## Laying the members out in a grid
+
+By default each member has its own row, which suits a phone. You may place the members side by side from a breakpoint using `columns()`, and set a member's width with `columnSpan()`, as in any [grid](/schemas/grid).
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\FusedGroup;
+
+FusedGroup::make([
+    TextInput::make('area')->label('Area')->placeholder('Area')->columnSpan(2),
+    TextInput::make('zip')->label('ZIP')->placeholder('ZIP'),
+    DatePicker::make('visit')->label('Visit date'),
+])
+    ->label('Address')
+    ->columns(['md' => 3])
+```
+
+<Frame>
+  <img src="/images/schemas/fused-group/columns.png" alt="Fused group labelled Address with an Area input spanning two columns beside ZIP, and a Visit date picker on the next row" />
+</Frame>
+
+## Showing errors
+
+When a member fails validation, the group shows one message: the first failing member's first message, in the order the group lists its members. The failing member is marked invalid for assistive technology and points at the message. A member never draws a message of its own.
+
+This is the Location group from the top of this page after a submit with no city:
+
+<Frame>
+  <img src="/images/schemas/fused-group/error.png" alt="Fused group labelled Location showing a single error message below the control" />
+</Frame>
+
+## Putting content around the group
+
+A member loses everything the group draws once for all of them: its visible label, hint, helper text, error message, extra content positions and `extraFieldWrapperAttributes()`. Put those on the group instead. It keeps `label()`, `hiddenLabel()` and `inlineLabel()`, the ten extra content positions from `aboveLabel()` to `belowErrorMessage()`, and `extraFieldWrapperAttributes()`.
+
+A member keeps its name, rules, `placeholder()`, `disabled()` and its own control settings. The group is required whenever any member is, which puts the mark on the group's label.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Components\FusedGroup;
+
+FusedGroup::make([
+    DatePicker::make('from')->label('From'),
+    DatePicker::make('to')->label('To'),
+])
+    ->label('Stay')
+    ->inlineLabel()
+    ->columns(['md' => 2])
+```
+
+<Frame>
+  <img src="/images/schemas/fused-group/inline-label.png" alt="Fused group with the Stay label beside two date pickers" />
+</Frame>
+
+`helperText()` is `belowContent()` with one text, drawn under the group and above its error. Whichever of the two you call last wins. An `inlineLabel()` set on a container above the group reaches the group's label and stops there.
+
+## Disabling the group
+
+`disabled()` on the group disables every member. A member's own `disabled(false)` does not lift it.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\FusedGroup;
+
+FusedGroup::make([
+    TextInput::make('city')->label('City'),
+    TextInput::make('postcode')->label('Postcode'),
+])
+    ->label('Location')
+    ->disabled()
+```
+
+## Method reference
+
+- `make(array $schema = [])` Create the group from its member fields.
+- `label(string|Closure $label)` Label drawn above the group.
+- `hiddenLabel(bool|Closure $condition = true)` Hide the label visually, keeping it for assistive technology.
+- `inlineLabel(bool|Closure|null $condition = true)` Draw the label beside the group.
+- `helperText(string|Closure|null $text)` Text under the group, above its error.
+- `columns(int|array $columns = 2)` Columns for the members. One row per member by default.
+- `disabled(bool|Closure $condition = true)` Disable every member.
+- `aboveLabel(array $components)`, `belowLabel(array $components)`, `beforeLabel(array $components)`, `afterLabel(array $components)` Extra content around the label.
+- `aboveContent(array $components)`, `belowContent(array $components)`, `beforeContent(array $components)`, `afterContent(array $components)` Extra content around the control.
+- `aboveErrorMessage(array $components)`, `belowErrorMessage(array $components)` Extra content around the error message.
+- `extraFieldWrapperAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the group's wrapper.
+- `relationship(string $name, bool|Closure $condition = true, string|Closure|null $relatedModel = null)` Bind the members to one related record through a `HasOne`, `MorphOne` or `BelongsTo`.
+
+Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).

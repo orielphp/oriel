@@ -1,0 +1,211 @@
+---
+title: "Schemas"
+sidebarTitle: "Overview"
+description: "How a schema is built from components, how components nest, and the methods every component shares: visibility, operations, grid placement, growth and keys."
+---
+
+A schema is a tree of components. You build each component in PHP with `make()` and fluent methods, nest them inside layout components, and return the tree from a page. The renderer draws whatever the tree describes.
+
+```php app/Pages/ContactPage.php
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Fields\Textarea;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Components\Section;
+
+class ContactPage extends Page
+{
+    protected static ?string $title = 'Contact';
+
+    /**
+     * @return array<Component>
+     */
+    protected function content(): array
+    {
+        return [
+            Section::make('Get in touch')
+                ->schema([
+                    Form::make(route('contact.store', absolute: false))
+                        ->schema([
+                            TextInput::make('name')->label('Your name')->required(),
+                            Textarea::make('message')->label('Message')->required(),
+                        ]),
+                ]),
+        ];
+    }
+}
+```
+
+The page's `content()` returns the top level components in order. Route to the page with `Route::get('contact', ContactPage::class)`.
+
+## Building components
+
+Every component is created with `make()` and configured by chaining. Each method returns the component, so a call reads top to bottom as one declaration. What `make()` takes depends on the component: a field takes its name, a section its heading, a grid its column count. A component with nothing natural to pass takes no arguments and throws if you give it one.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+TextInput::make('email')
+    ->label('Email address')
+    ->email()
+    ->required()
+```
+
+Most options accept a closure as well as a value. Oriel runs it once, when the schema is serialized for the response.
+
+## Nesting components
+
+Layout components hold other components. Pass the children to `schema()`, or to `make()` where the component takes them there, as [flex](/schemas/flex) and [fused groups](/schemas/fused-group) do. Containers nest freely: a [section](/schemas/section) can hold a [grid](/schemas/grid), which holds fields.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('Account')
+    ->schema([
+        Grid::make()
+            ->schema([
+                TextInput::make('first_name')->label('First name'),
+                TextInput::make('last_name')->label('Last name'),
+            ]),
+    ])
+```
+
+`schema()` fills a component's default slot. Components with more regions fill each one with a dedicated method that takes an array of components, such as a section's `footer()` or a field's `belowContent()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Text;
+
+Section::make('Billing')
+    ->schema([
+        Text::make('Your plan renews monthly.'),
+    ])
+    ->footer([
+        Text::make('Prices include tax.'),
+    ])
+```
+
+Those methods call `slot()` underneath. Call it yourself only for a slot a component's own page names. The name `default` is reserved for `schema()`, and any other name must be kebab case.
+
+## Showing and hiding components
+
+Every component accepts `visible()` and `hidden()`. A component whose `visible()` resolves false, or whose `hidden()` resolves true, is left out of the tree along with everything inside it, as if you had never added it to `schema()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Reset demo data')
+    ->action('/actions/reset')
+    ->visible(fn (): bool => (bool) config('features.allow_demo_reset'))
+```
+
+`visible()` and `hidden()` are independent. A component appears only when `visible()` resolves true and `hidden()` resolves false, so calling both is redundant rather than contradictory. Both default to showing the component.
+
+Inside a form, the closure may also ask for `$operation`, `$record` and `$get`. Reading other fields through `$get` needs a reactive form, covered in [the forms overview](/forms/overview).
+
+<Warning>
+Inside a table's row actions, `visible()` and `hidden()` run once for the whole table, not once per row. A group whose members are all hidden still renders its trigger.
+</Warning>
+
+## Showing components by operation
+
+A schema is built for an operation: `create`, `edit` or `view`. `visibleOn()` shows a component only for the operations you list, and `hiddenOn()` hides it for them. Pass an `Operation` case, its string value, or an array mixing both.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Enums\Operation;
+
+Section::make('Account')
+    ->schema([
+        TextInput::make('password')->label('Password')->visibleOn(Operation::Create),
+        TextInput::make('slug')->label('Slug')->hiddenOn(['edit', 'view']),
+    ])
+```
+
+An unknown operation throws an `InvalidArgumentException` naming the three valid ones. The operation is decided when the schema is serialized, so one form definition can serve both a create page and an edit page.
+
+A resource's create page renders its form for `create` and its edit page for `edit`. For a form of your own, set it with `operation()` on the form:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Form;
+use Oriel\Oriel\Schema\Enums\Operation;
+
+Form::make(route('users.update', absolute: false))
+    ->operation(Operation::Edit)
+    ->schema([
+        TextInput::make('slug')->label('Slug')->hiddenOn(Operation::Create),
+    ])
+```
+
+With no operation set, `$operation` is `null`. `visibleOn()` then hides the component and `hiddenOn()` leaves it showing.
+
+## Placing components in a grid
+
+Inside a [grid](/schemas/grid), a component chooses its own width and position. `columnSpan()` sets how many columns it covers, `columnSpanFull()` covers every column at every breakpoint, `columnStart()` sets the column it starts on, and `columnOrder()` changes where it appears without moving it in your code.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Textarea;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Grid;
+
+Grid::make(4)
+    ->schema([
+        TextInput::make('city')->label('City')->columnSpan(3),
+        TextInput::make('postcode')->label('Postcode'),
+        Textarea::make('notes')->label('Notes')->columnSpanFull(),
+    ])
+```
+
+Each takes an integer, a breakpoint array or a closure. The accepted values and the breakpoint rules are on [the grid page](/schemas/grid).
+
+## Growing in a flex row
+
+Children of a [flex](/schemas/flex) row grow to fill the free space. `grow(false)` opts a component out, so it takes only the width its content needs. Outside a flex row it has no effect.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Cancel')
+    ->url('/projects')
+    ->grow(false)
+```
+
+## Keying a component
+
+`key()` gives a component a stable name. Features that address a component individually need one, such as a container whose loading is deferred. The key must be a non empty string.
+
+```php
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Text;
+
+Grid::make(2)
+    ->key('cards')
+    ->deferLoading()
+    ->schema([
+        Text::make('First card'),
+        Text::make('Second card'),
+    ])
+```
+
+## Method reference
+
+These methods are available on every component. Each component's own page lists the methods specific to it, and fields share more in [the forms overview](/forms/overview#method-reference).
+
+- `make()` Create the component. Components that take arguments, such as a name or a heading, declare them on `make()`.
+- `schema(array $components)` Set the child components.
+- `slot(string $name, array $components)` Fill a named region. `default` is reserved and names must be kebab case.
+- `key(string $key)` Stable name for the component. Must not be empty.
+- `visible(bool|Closure $condition = true)` Leave the component out unless the condition is true.
+- `hidden(bool|Closure $condition = true)` Leave the component out when the condition is true.
+- `visibleOn(Operation|string|array $operations)` Show only for the given operations.
+- `hiddenOn(Operation|string|array $operations)` Hide for the given operations.
+- `columnSpan(int|string|array|Closure $span)` Columns the component covers in a grid, `1` to `12` or `full`.
+- `columnSpanFull()` Cover every column at every breakpoint.
+- `columnStart(int|string|array|Closure $start)` Grid line the component starts on, `1` to `12`, `-1` to `-12` or `auto`.
+- `columnOrder(int|string|array|Closure $order)` Visual order in a grid or flex row, `1` to `12`, `-1` to `-12`, `first` or `last`.
+- `grow(bool|Closure $condition = true)` Whether the component fills free space in a flex row. `true` by default.

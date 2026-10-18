@@ -1,0 +1,182 @@
+---
+title: "Grid"
+description: "Arrange components in responsive columns, with spans, starts and ordering for the children."
+---
+
+A grid arranges its children in columns. Reach for it when fields or panels belong side by side, and any child can span more than one column.
+
+```php
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Stat;
+
+Grid::make(3)->schema([
+    Stat::make('Projects', 24)
+        ->description('Every project in the workspace')
+        ->descriptionIcon('waypoints')
+        ->url('/projects'),
+    Stat::make('Tasks done', 118)
+        ->description('37 still open')
+        ->descriptionIcon('trending-up')
+        ->descriptionColor('success')
+        ->color('success')
+        ->chart([3, 5, 2, 6, 4, 7, 5]),
+    Stat::make('Budget committed', '$480,000')
+        ->description('Across active projects')
+        ->icon('circle-alert')
+        ->iconColor('warning'),
+])
+```
+
+Every component also accepts the placement methods covered in [the schemas overview](/schemas/overview).
+
+## Setting the column count
+
+`Grid::make()` gives two columns. Pass an integer for another count. An integer applies from the `lg` breakpoint upward, and below `lg` the grid is a single column, so narrow screens stack without further work. You may also change the count after construction using `columns()`, which takes the same values.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Slider;
+use Oriel\Oriel\Schema\Components\Fields\Slider\Enums\PipsMode;
+use Oriel\Oriel\Schema\Components\Grid;
+
+Grid::make(2)->schema([
+    Slider::make('temperature')
+        ->label('Pool temperature')
+        ->range(20, 32)
+        ->step(1)
+        ->default(26)
+        ->vertical()
+        ->fillTrack()
+        ->tooltips()
+        ->pips(PipsMode::Range, density: 25),
+    Slider::make('nights')
+        ->label('Nights')
+        ->helperText('Fixed by the booking you are editing.')
+        ->range(1, 14)
+        ->step(1)
+        ->default(3)
+        ->fillTrack()
+        ->disabled(),
+])
+```
+
+<Frame>
+  <img src="/images/schemas/grid/two-columns.png" alt="Grid of two columns holding a vertical slider and a disabled slider" />
+</Frame>
+
+## Responding to breakpoints
+
+Pass a breakpoint array to set the count per screen size. The keys are `default`, `sm`, `md`, `lg`, `xl` and `2xl`, applied mobile first: a value holds until a larger breakpoint overrides it.
+
+```php
+use Oriel\Oriel\Schema\Components\Grid;
+
+Grid::make(['md' => 2, 'xl' => 4])
+    ->schema([
+        // ...
+    ])
+```
+
+## Spanning columns
+
+Any component inside a grid may span columns using `columnSpan()`. An integer spans that many columns from `lg` upward, a breakpoint array sets a span per breakpoint, and `full` spans every column. `columnSpanFull()` spans every column at every breakpoint.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Textarea;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Grid;
+
+Grid::make()
+    ->schema([
+        TextInput::make('first_name')->label('First name'),
+        TextInput::make('last_name')->label('Last name'),
+        Textarea::make('bio')->label('Bio')->columnSpanFull(),
+    ])
+```
+
+A span outside a grid has no effect. A span below `lg` is 1 unless you give a breakpoint array that says otherwise.
+
+## Reordering children
+
+You may change where a child appears without moving it in your code using `columnOrder()`. Keep the source order sensible for a screen reader and present the fields in a different visual order.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Grid;
+
+Grid::make()
+    ->schema([
+        TextInput::make('nickname')->label('Nickname')->columnOrder(['default' => 2]),
+        TextInput::make('name')->label('Name')->required()->columnOrder(['default' => 1]),
+    ])
+```
+
+`columnOrder()` takes `1` to `12`, their negatives, and the keywords `first` and `last`, which push a child to either end whatever the others declare.
+
+```php
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Text;
+
+Grid::make()
+    ->schema([
+        Text::make('Always last')->columnOrder('last'),
+    ])
+```
+
+Unlike a span, an order has no starting value. A bare `columnOrder(3)` applies from `lg` upward and leaves smaller screens in source order.
+
+## Starting on a specific column
+
+You may place a child on a grid line using `columnStart()`, which leaves a deliberate gap or pushes a narrow field to the right edge. It takes `1` to `12`, their negatives (counting from the end), and `auto`.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Grid;
+
+Grid::make(['md' => 12])
+    ->schema([
+        TextInput::make('postcode')
+            ->label('Postcode')
+            ->columnSpan(['md' => 4])
+            ->columnStart(['md' => 9]),
+    ])
+```
+
+Like `columnOrder()`, a bare `columnStart()` value applies from `lg` upward.
+
+<Note>
+`columnOrder()` also works inside a [flex](/schemas/flex) row. `columnSpan()` and `columnStart()` do not: outside a grid they are ignored.
+</Note>
+
+## Staying within the limits
+
+Column counts and spans run from 1 to 12. Orders and starts run from 1 to 12 or -1 to -12, plus their keywords. Only the six breakpoint keys above exist. A value outside these limits throws an `InvalidArgumentException` when you build the component.
+
+## Deferring the loading of content
+
+You may withhold a grid's children until it scrolls into view using `deferLoading()`. The grid renders at once and its content arrives in a follow up request. If that request fails, leaving the viewport and returning tries again.
+
+```php
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Text;
+
+Grid::make(2)
+    ->key('cards')
+    ->deferLoading()
+    ->schema([
+        Text::make('First card'),
+        Text::make('Second card'),
+    ])
+```
+
+A deferred grid needs a `key()`, because the renderer asks for the content by that key.
+
+## Method reference
+
+- `make(int|array $columns = 2)` Create the grid with a column count or a breakpoint array.
+- `columns(int|array $columns = 2)` Change the column count after construction.
+- `deferLoading(bool|Closure $condition = true)` Load the children when the grid scrolls into view. Needs `key()`.
+- `disabled(bool|Closure $condition = true)` Disable every field inside. A field's own `disabled(false)` does not lift it.
+- `inlineLabel(bool|Closure|null $condition = true)` Draw the labels of the fields inside beside their controls.
+- `relationship(string $name, bool|Closure $condition = true, string|Closure|null $relatedModel = null)` Bind the children to a related record.
+
+Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).

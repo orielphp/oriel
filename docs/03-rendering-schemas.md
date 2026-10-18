@@ -122,4 +122,4 @@ When the renderer meets a type it does not know, it does not guess. In developme
 
 Design rationale: [ADR-0002 Wire protocol](adr/0002-wire-protocol-v1.md).
 
-Related pages: [Pages](15-pages.md), [Installation](introduction/getting-started.mdx), [Components](04-components/01-stack.md), [Extending Oriel](09-extending.md).
+Related pages: [Pages](15-pages.md), [Installation](introduction/getting-started.mdx), [Components](schemas/stack.mdx), [Extending Oriel](09-extending.md).

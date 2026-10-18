@@ -1,0 +1,321 @@
+---
+title: "Section"
+description: "A bordered container with a heading, description, icon, header actions, footer and aside, and options to collapse it, lay out its content in columns or defer its loading."
+---
+
+A section groups related content inside a bordered surface, with an optional heading and description. Reach for it to give a region of the page its own visual identity.
+
+```php
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Text;
+
+Section::make('Billing')
+    ->description('Invoices and payment details')
+    ->schema([
+        Text::make('Your next invoice is due on the 1st.'),
+    ])
+```
+
+## Adding a heading and a description
+
+Pass the heading to `make()`, or set it later using `heading()`. You may add a supporting line under it using `description()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('Rate limiting')
+    ->description('Prevent abuse by limiting the number of requests per period')
+    ->schema([
+        // ...
+    ])
+```
+
+When you omit the heading and the description, the section renders as a plain bordered surface around its content.
+
+## Laying content out in columns
+
+You may arrange the section's children in a grid using `columns()`. It takes the same integer and breakpoint array shapes as [a grid](/schemas/grid): an integer applies from the `lg` breakpoint upward, with a single column below it. By default a section has one column.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('Profile')
+    ->columns(2)
+    ->schema([
+        TextInput::make('first_name')->label('First name'),
+        TextInput::make('last_name')->label('Last name'),
+    ])
+```
+
+Children can span columns using `columnSpan()`, as described in [the schemas overview](/schemas/overview).
+
+## Making a section collapsible
+
+You may let the reader fold the content behind the header using `collapsible()`. You may start the section folded using `collapsed()`, which implies `collapsible()`, so you never need both.
+
+```php
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('Advanced settings')
+    ->collapsible()
+    ->schema([
+        // ...
+    ])
+```
+
+```php
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('Danger zone')
+    ->collapsed()
+    ->schema([
+        // ...
+    ])
+```
+
+The open or closed state lives in the browser and resets on the next visit. A collapsed section never hides a validation failure: when a submit fails on a field inside it, the section expands itself.
+
+<Warning>
+The heading names the collapse button, so a section needs a heading and at least one child to collapse. Without them the renderer ignores the collapse options.
+</Warning>
+
+## Remembering the collapsed state
+
+You may restore the reader's choice on their next visit using `persistCollapsed()`. It implies `collapsible()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('Advanced settings')
+    ->persistCollapsed()
+    ->schema([
+        // ...
+    ])
+```
+
+The preference lives in the reader's browser, never on the server, so it is personal and is not shared through a link. It is stored against the section's `key()` when you set one, and against its heading otherwise, scoped to the page. Set a key when you might reword the heading and want the preference to survive.
+
+```php
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('Advanced settings')
+    ->key('billing-advanced')
+    ->persistCollapsed()
+    ->schema([
+        // ...
+    ])
+```
+
+A section left in the state you declared stores nothing, so changing `collapsed()` later takes effect for readers who never touched it.
+
+`persistCollapsed()` exists on sections only. A repeater or builder can collapse its items, but only for the current visit.
+
+## Adding a footer and an aside
+
+You may place components below the content using `footer()`, typically actions, and beside it using `aside()`. Both take an array of components. The aside stacks underneath the content below the `md` breakpoint. Each region is omitted when its array is empty.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Text;
+
+Section::make('API access')
+    ->schema([
+        TextInput::make('token_name')->label('Token name'),
+    ])
+    ->aside([
+        Text::make('Tokens are shown once and cannot be recovered.'),
+    ])
+    ->footer([
+        Action::make('Revoke all tokens')->action('/tokens/revoke')->color('danger'),
+    ])
+```
+
+The section's `columns()` governs the content only, so the aside never competes with it for space. The aside is for a few components, not for a second layout.
+
+Collapsing a section hides its footer along with its content. Put anything the reader needs to see while the section is shut in the description instead.
+
+### Aligning the footer
+
+The footer has no alignment option. Wrap the action in [a flex](/schemas/flex) and align that instead. Give the action `grow(false)`: a flex item fills the free space by default, so a lone action would stretch across the row and leave `align()` nothing to move.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('API access')
+    ->footer([
+        Flex::make([
+            Action::make('Revoke all tokens')->action('/tokens/revoke')->color('danger')->grow(false),
+        ])->align('end'),
+    ])
+    ->schema([
+        // ...
+    ])
+```
+
+## Adding an icon
+
+You may put an icon at the start of the header using `icon()`, which takes a name from the same curated set as a table column. `iconColor()` colors it from the shared palette (`primary`, `danger`, `success`, `warning`, `info` or `gray`), and `iconSize()` takes `xs`, `sm`, `md`, `lg`, `xl` or `2xl`. The default size is `lg`.
+
+```php
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('Delivery')
+    ->icon('info')
+    ->iconColor('info')
+    ->schema([
+        // ...
+    ])
+```
+
+The icon is decorative. A screen reader announces the heading and skips the icon, and the icon never changes the name of a collapsible section's button.
+
+## Adding header actions
+
+You may place components at the end of the header row, beside the heading, using `headerActions()`. `afterHeader()` is the same region under another name, so calling both keeps the last call.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('API access')
+    ->headerActions([
+        Action::make('Rotate')->action('/tokens/rotate'),
+    ])
+    ->schema([
+        // ...
+    ])
+```
+
+The icon, header actions, collapse button and footer combine on one section:
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Text;
+
+Section::make('Delivery')
+    ->description('Where this order is going')
+    ->icon('info')
+    ->iconColor('info')
+    ->collapsible()
+    ->headerActions([
+        Action::make('Reschedule')->url('/deliveries/reschedule'),
+    ])
+    ->schema([
+        Text::make('Ships on Tuesday, arrives on Thursday.'),
+    ])
+    ->footer([
+        Flex::make([
+            Action::make('Cancel delivery')->url('/deliveries/cancel')->grow(false),
+        ])->align('end'),
+    ])
+```
+
+<Frame>
+  <img src="/images/schemas/section/header-and-footer.png" alt="Section titled Delivery with an info icon, a description, a Reschedule action in the header and a Cancel delivery action aligned right in the footer" />
+</Frame>
+
+## Changing the surface
+
+`compact()` tightens the padding. `secondary()` gives the section a muted fill. `divided()` draws a line between the children instead of spacing them apart.
+
+```php
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Text;
+
+Section::make('Recent activity')
+    ->compact()
+    ->secondary()
+    ->divided()
+    ->schema([
+        Text::make('Invoice paid'),
+        Text::make('Plan changed'),
+        Text::make('Seat added'),
+    ])
+```
+
+<Frame>
+  <img src="/images/schemas/section/compact-secondary-divided.png" alt="Compact section titled Recent activity with a muted fill and lines between three entries" />
+</Frame>
+
+You may remove the surface entirely using `contained(false)`. The heading and content then sit directly on the page, which suits a section placed inside something that already has a border.
+
+```php
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('Delivery')
+    ->contained(false)
+    ->schema([
+        // ...
+    ])
+```
+
+## Disabling a section
+
+You may disable every field in the section using `disabled()`. It reaches fields at any depth, including those inside a repeater, and draws each one as disabled. A disabled field is never written: a value posted for it is dropped when the form saves.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Section;
+
+Section::make('Billing')
+    ->disabled()
+    ->schema([
+        TextInput::make('vat_number')->label('VAT number'),
+    ])
+```
+
+A field's own `disabled(false)` does not lift the section's setting. Grid, fieldset, flex, stack, tab, wizard step, fused group and form take `disabled()` too.
+
+## Deferring the loading of content
+
+You may load the section's children only once its placeholder scrolls into view using `deferLoading()`. The heading, description, header actions, footer and aside render at once, and only the content waits. A collapsible section waits until it is expanded and in view. If the request fails, leaving and re-entering the viewport tries again.
+
+```php
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Text;
+
+Section::make('Activity')
+    ->key('activity')
+    ->deferLoading()
+    ->schema([
+        Text::make('The last thirty days of activity.'),
+    ])
+```
+
+<Warning>
+A deferred section needs a `key()`. The renderer asks for the deferred content by that key, and the page throws when it is missing.
+</Warning>
+
+## Method reference
+
+- `make(?string $heading = null)` Create a section, optionally with its heading.
+- `heading(string|Closure $heading)` Header title.
+- `description(string|Closure $description)` Supporting line under the heading.
+- `schema(array $components)` The content.
+- `columns(array|int $columns = 2)` Content grid, one column by default.
+- `collapsible(bool|Closure $condition = true)` Let the reader fold the content.
+- `collapsed(bool|Closure $condition = true)` Start folded; implies `collapsible()`.
+- `persistCollapsed(bool|Closure $condition = true)` Remember the reader's choice in their browser; implies `collapsible()`.
+- `footer(array $components)` Components below the content.
+- `aside(array $components)` Components beside the content.
+- `headerActions(array $components)` Components at the end of the header row.
+- `afterHeader(array $components)` Alias of `headerActions()`.
+- `icon(string|Closure|null $icon)` Decorative icon in the header.
+- `iconColor(string|Closure|null $color)` Color of the icon.
+- `iconSize(string|Closure|null $size)` Size of the icon, `lg` by default.
+- `compact(bool|Closure $condition = true)` Tighter padding.
+- `secondary(bool|Closure $condition = true)` Muted fill.
+- `divided(bool|Closure $condition = true)` Lines between the children.
+- `contained(bool|Closure $condition = true)` Pass `false` to remove the surface.
+- `disabled(bool|Closure $condition = true)` Disable every field inside.
+- `deferLoading(bool|Closure $condition = true)` Load the content when the section scrolls into view; needs `key()`.
+- `inlineLabel(bool|Closure|null $condition = true)` Labels beside their fields for every field inside, as described in [the forms overview](/forms/overview).
+
+Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).
