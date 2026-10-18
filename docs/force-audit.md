@@ -149,7 +149,7 @@ EXPRESSIBLE TODAY: rich text against *RichEditor* (`partial`, Tiptap) and *Markd
 
 NEAR-MISS: the upload transport. Oriel's `FileUpload` is `partial`, and its own row already names what is missing on this seam. Force's uploads are chunked and direct-to-cloud with a refreshable signed policy, which is precisely the pair ADR-0042 deferred with their own blockers. Size L, and the falsifier is whether the signed-policy refresh can live entirely in the application's upload route, in which case the renderer's half is M.
 
-OUT OF SCOPE, though not by an existing rejection: Pintura, video players, the lightbox and Google Places are third-party widget integrations. Oriel's answer to these is documented and is per node rather than per page: `docs/09-extending.md` records `createDefaultRegistry({'acme:stat-card': StatCard})` with a reserved vendor namespace, and `Component::type()` is abstract with no whitelist, so an application serializes its own node type and registers its own adapter. That is the honest verdict here, and it is the same hatch the `rejected` *Custom Blade/view escape hatch* row points at.
+OUT OF SCOPE, though not by an existing rejection: Pintura, video players, the lightbox and Google Places are third-party widget integrations. Oriel's answer to these is documented and is per node rather than per page: `docs/advanced/extending.mdx` records `createDefaultRegistry({'acme:stat-card': StatCard})` with a reserved vendor namespace, and `Component::type()` is abstract with no whitelist, so an application serializes its own node type and registers its own adapter. That is the honest verdict here, and it is the same hatch the `rejected` *Custom Blade/view escape hatch* row points at.
 
 ### 8. Bespoke and computational
 

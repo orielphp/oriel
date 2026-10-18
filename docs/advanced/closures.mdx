@@ -1,0 +1,163 @@
+---
+title: "Closures"
+description: "Pass a closure instead of a value to defer when a setting is read, and learn which parameters Oriel injects by name and by type."
+---
+
+Most setters on schema builders, fields, columns, entries and actions accept a `Closure` in place of a plain value. Oriel runs the closure on the server while the page serializes and sends the browser only the value it returned. Reach for one when the value is not known until the request is served: a value read from configuration, a label that depends on the operation, or text that depends on the record.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('topic')
+    ->label('Topic')
+    ->options(fn () => config('support.topics', []))
+```
+
+A setter that takes a closure shows it in its signature (`string|Closure $label`). The method reference of each page lists which setters do.
+
+## Receiving injected parameters
+
+Declare only the parameters you need. Oriel fills each one by name, so the order does not matter and unused values cost nothing. A field's closure can read the operation and the record:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+TextInput::make('password')
+    ->label(fn (?string $operation): string => $operation === 'edit' ? 'New password' : 'Password')
+    ->helperText(fn (?string $operation): ?string => $operation === 'edit' ? 'Leave blank to keep the current password.' : null)
+```
+
+Which names are available depends on the setter. Every closure on a schema component, including every field, can take `$get`, `$set`, `$operation`, `$context`, `$record`, `$model`, `$state`, `$rawState`, `$component` and `$parentRepeaterItemIndex`. Closures on actions add `$arguments`, and closures on columns, entries, filters and a few other setters add values that suit their job. The [reference](#reference) lists every name and where it applies.
+
+## How a closure resolves
+
+Oriel fills each parameter with the first of these that applies:
+
+1. A value of the same name, such as `$record` or `$state`.
+2. A held value whose class the parameter's type names. The record, a query or a collection also answers its base type, so `fn (User $user)` and `fn (Model $row)` both receive the row's record.
+3. The component evaluating the closure, when the parameter's type is the component's class, so `fn (TextInput $field)` receives the field.
+4. The Laravel container, for a class or interface type it can resolve, such as `Request $request`. The container never builds a model it has no binding for.
+5. The parameter's declared default value.
+6. `null`, when the parameter's type allows it.
+
+A parameter that none of these can fill throws an exception naming it, such as `Unable to resolve closure parameter $mystery`. Oriel never passes `null` to an untyped parameter it could not resolve.
+
+An interface or parent class that the record also satisfies goes to the container, not to the record. `fn (Authenticatable $user)` is therefore the signed in user, even on a row whose model is a user. Name the parameter `$record` to get the row whatever its type.
+
+## Reading the record
+
+`$record` is the model the closure belongs to. A form's record is the one you set with `Form::record()`: a resource's edit page sets it to the record being edited, and its create page leaves it empty. A field inside a container bound with `relationship()` receives the related record instead. An action's record is the one you set with `Action::record()`, which the view and edit pages of a resource set to the page's record.
+
+```php
+use App\Models\User;
+use Illuminate\Validation\Rule;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+TextInput::make('email')
+    ->rules(fn (?User $record): array => [Rule::unique('users', 'email')->ignore($record)])
+```
+
+With no record, `$record` is `null`, never an empty model. Type it as nullable wherever one form serves both create and edit. `$model` is the record's class, or the form's model class when there is no record, and `null` with neither.
+
+A table row's closure receives that row's record. `formatStateUsing()` also receives the cell's value as `$state` and the column as `$column`:
+
+```php
+use App\Models\Order;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('total')
+    ->formatStateUsing(fn (int $state, Order $record): string => $record->currency.' '.number_format($state / 100, 2))
+```
+
+A modal on a row action can read `$record` too. That needs a `schema()` and a `key()` on the action, a table declared with `query()` (a `records()` table cannot find a row by its key), and a table served by a [page](/pages/overview). Oriel refuses the table at serialization when one is missing. A nested action inside that modal receives the same row unless it holds its own `record()`.
+
+## Reading the operation
+
+`$operation` is the operation the schema is built for, as the string `create`, `edit` or `view`, or `null` when the form has none. `$context` is the same value under another name. `visibleOn()` and `hiddenOn()` on any schema component are shortcuts for the common case; see [schemas](/schemas/overview).
+
+## Reading field state
+
+`$state` is the field's value. On a re-evaluation it is the posted value, with a numeric field's value cast to a number. On the first render it is the value the field draws with, its fill or its default. `$rawState` is the value as the form holds it, with no cast.
+
+A layout component receives the state of the container it sits in, as an array, and an entry receives its own value. A closure that asks for `$state` where no form state exists, such as a `Text` on a plain page, is refused by name.
+
+`$get` and `$set` read and write other fields. They need a page that supports reactive forms; see [reactivity](/advanced/reactivity).
+
+## Reading the repeater row
+
+`$parentRepeaterItemIndex` is the position of the repeater row the component sits in, counted from `0`. It is `0` outside a repeater, and for nested repeaters it is the innermost row.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Repeater;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Repeater::make('lines')
+    ->schema([
+        TextInput::make('rate')
+            ->label(fn (int $parentRepeaterItemIndex): string => 'Rate for line '.($parentRepeaterItemIndex + 1)),
+    ])
+```
+
+## Injecting services
+
+A parameter typed with a class or interface the container can resolve receives that instance. This works in every closure, including ones that receive nothing by name.
+
+```php
+use Illuminate\Http\Request;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+
+Select::make('topic')
+    ->options(['billing' => 'Billing', 'bug' => 'Bug report'])
+    ->default(fn (Request $request): ?string => $request->query('topic'))
+```
+
+## Hiding a component conditionally
+
+Every schema component accepts `visible()` and `hidden()`. A component whose `visible()` closure returns false, or whose `hidden()` closure returns true, is left out of the tree together with everything inside it. The two are independent: a component appears only when `visible()` is true and `hidden()` is false.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Reset demo data')
+    ->action('/actions/reset')
+    ->visible(fn () => config('features.allow_demo_reset', false))
+```
+
+A table's row actions ask the closure once for the whole table, unless it names `$record`. Then the row asks it for each record; see [row actions](/tables/actions/row). A group whose members are all hidden still draws its trigger.
+
+## Running once per serialization
+
+A closure runs once each time the tree serializes. Oriel does not cache the result, so serializing the same tree twice runs it twice.
+
+Most closures read a value once, at that moment. `recordUrl()` and `formatStateUsing()` are the exceptions: they run once for every row, with that row's record.
+
+A closure is not reactive. It does not run again until the next request that serializes the page. A value that must change as the reader types belongs in a field with `live()`; see [reactivity](/advanced/reactivity).
+
+## Reference
+
+Names are matched against parameter names, so `$record` and `$state` must be spelled exactly. A parameter typed with a class also matches by type, as described in [how a closure resolves](#how-a-closure-resolves).
+
+| Name | Holds | Available in |
+| --- | --- | --- |
+| `$get` | Reads another field's state | Schema components, in a reactive form |
+| `$set` | Writes another field's state | Schema components, in a reactive form |
+| `$operation` | `create`, `edit`, `view` or `null` | Schema components |
+| `$context` | The same value as `$operation` | Schema components |
+| `$record` | The model, or `null` when there is none | Schema components, actions, row closures, column and entry closures |
+| `$model` | The record's class, or the form's model class | Schema components, actions |
+| `$state` | The field's value, or the cell or entry value | Fields, layout components in a form, columns, entries, stats, filters |
+| `$rawState` | The value as the form holds it | Fields, layout components in a form, entries |
+| `$component` | The component evaluating the closure | Schema components |
+| `$parentRepeaterItemIndex` | Position of the enclosing repeater row, `0` outside one | Schema components |
+| `$old` | The field's previous value | A field's `afterStateUpdated()` |
+| `$arguments` | The arguments the action was opened with | Actions |
+| `$parentAction` | The nearest parent action, or `null` at a root action | Actions in a nested modal, including `mountUsing()` |
+| `$mountedActions` | The chain of open actions, root first | Actions in a nested modal, including `mountUsing()` |
+| `$column` | The column | `formatStateUsing()` and the editable column hooks |
+| `$entry` | The entry | Entry display closures |
+| `$stat` | The stat | Stat display closures |
+| `$query` | The Eloquent query to narrow | A filter's `query()` |
+| `$data` | The filter's form state | A filter's `query()` and indicators |
+| `$filter` | The filter | A filter's indicators |
+| `$value` | The option's value | `disableOptionWhen()` |
+| `$label` | The option's label | `disableOptionWhen()` |

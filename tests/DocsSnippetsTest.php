@@ -150,11 +150,13 @@ function docSnippetSkipExpectations(): array
 function docSnippetNoComponentReasons(): array
 {
     return [
-        '21-deferred-regions.md#2726b6221a' => 'no-component:config-object', // 21-deferred-regions.md:18 (DeferredRegion)
-        '21-deferred-regions.md#b4e079a5e6' => 'no-component:config-object', // 21-deferred-regions.md:37 (DeferredRegion)
-        '24-imports.md#c158305d1c' => 'no-component:config-object', // 24-imports.md:46 (ImportColumn)
-        '25-testing-schemas.md#c18dfa2ca7' => 'no-component:test-assertions', // 25-testing-schemas.md:9 (toNode)
-        '25-testing-schemas.md#4198973e63' => 'no-component:test-assertions', // 25-testing-schemas.md:35 (toNode)
+        'advanced/deferred-regions.mdx#d24d3125a7' => 'no-component:config-object', // advanced/deferred-regions.mdx:67 (DeferredRegion)
+        'advanced/deferred-regions.mdx#134fbe11d6' => 'no-component:config-object', // advanced/deferred-regions.mdx:117 (DeferredRegion)
+        'advanced/testing.mdx#03795a8dee' => 'no-component:test-assertions', // advanced/testing.mdx:8 (toNode)
+        'advanced/testing.mdx#c18dfa2ca7' => 'no-component:test-assertions', // advanced/testing.mdx:44 (toNode)
+        'advanced/testing.mdx#703c0a040b' => 'no-component:test-assertions', // advanced/testing.mdx:69 (toNode)
+        'advanced/testing.mdx#4198973e63' => 'no-component:test-assertions', // advanced/testing.mdx:91 (toNode)
+        'advanced/testing.mdx#9663641931' => 'no-component:test-assertions', // advanced/testing.mdx:116 (toNode)
     ];
 }
 
@@ -253,8 +255,8 @@ function isExecutableSnippet(string $code): bool
 
 /**
  * The fixture path a block opts into parity with, read from an
- * `<!-- oriel:parity <path> -->` marker on the nearest non-blank line above the
- * fence, or null when there is none.
+ * `<!-- oriel:parity <path> -->` marker (on an `.mdx` page, a JSX comment holding the same text) on the
+ * nearest non-blank line above the fence, or null when there is none.
  *
  * @param  list<string>  $lines
  */
@@ -267,7 +269,7 @@ function snippetParityMarker(array $lines, int $fenceIndex): ?string
             continue;
         }
 
-        return preg_match('/<!--\s*oriel:parity\s+(\S+)\s*-->/', $line, $matches) === 1 ? $matches[1] : null;
+        return preg_match('/(?:<!--|\{\/\*)\s*oriel:parity\s+(\S+)\s*(?:-->|\*\/\})/', $line, $matches) === 1 ? $matches[1] : null;
     }
 
     return null;

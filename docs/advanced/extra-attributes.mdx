@@ -1,0 +1,231 @@
+---
+title: "Extra attributes"
+description: "Add your own HTML attributes to the elements Oriel draws: the setters for actions, modals, fields, entries and table columns, replacing and merging, collisions, what is refused, and keeping attribute names safe."
+---
+
+Extra attributes put your own HTML attributes onto the elements Oriel draws. Reach for them when a component is right but the markup needs one more hook: a test id, an analytics marker, a `data-` attribute your own JavaScript reads.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+TextInput::make('reference')
+    ->label('Reference')
+    ->extraFieldWrapperAttributes(['data-column' => 'reference'])
+    ->extraInputAttributes(['data-testid' => 'reference-control']);
+```
+
+Each setter names a different element, so one component can carry several bags. Read [keeping attribute names safe](#keeping-attribute-names-safe) before you compute an attribute name.
+
+## Choosing where an attribute lands
+
+| Setter | Lands on | Carried by |
+| --- | --- | --- |
+| `extraAttributes()` | the trigger button | `Action`, and `ActionGroup` for its menu button and a nested group's submenu trigger |
+| `extraModalWindowAttributes()` | the modal card | any action that opens a modal |
+| `extraModalOverlayAttributes()` | the modal backdrop | any action that opens a modal |
+| `extraFieldWrapperAttributes()` | the frame around a field | every field type, and `FusedGroup` for its frame |
+| `extraInputAttributes()` | the control inside the field | text input, textarea, checkbox, color picker, native date, date and time and time pickers, radio, checkbox list, toggle buttons, select, tags input, file upload, and the text input, checkbox and select columns |
+| `extraTriggerAttributes()` | the button that opens a calendar | the date and the date and time pickers, when not native |
+| `extraEntryWrapperAttributes()` | the frame around an entry | every entry type |
+| `extraImgAttributes()` | each image | `ImageColumn` and `ImageEntry` |
+| `extraHeaderAttributes()` | a heading cell | `ColumnGroup` for its group heading, and every column for its own heading |
+| `extraCellAttributes()` | a body cell | every column |
+| `extraRecordLinkAttributes()` | the anchor that opens a record | `Table` |
+
+Components other than actions have no bag on the element itself. Use the wrapper setter of the surface you are on.
+
+## Adding attributes to an action
+
+`extraAttributes()` on an action lands on the trigger, the button or link a reader clicks.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Archive project')
+    ->action('/projects/1/archive')
+    ->extraAttributes(['data-testid' => 'archive-trigger']);
+```
+
+An action that opens a modal carries two more bags. `extraModalWindowAttributes()` lands on the modal's card and `extraModalOverlayAttributes()` on the backdrop behind it. They are separate bags on separate elements and never merge.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Archive project')
+    ->action('/projects/1/archive')
+    ->requiresConfirmation()
+    ->extraModalWindowAttributes(['data-testid' => 'archive-window'])
+    ->extraModalOverlayAttributes(['data-testid' => 'archive-overlay']);
+```
+
+An action group's `extraAttributes()` lands on the button its menu opens from. A nested group's lands on its submenu trigger inside the parent.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\ActionGroup;
+
+ActionGroup::make([
+    ActionGroup::make([Action::make('Archive')->action('/archive')])
+        ->label('More')
+        ->extraAttributes(['data-testid' => 'submenu-trigger']),
+    Action::make('Duplicate')->action('/duplicate'),
+])
+    ->label('Manage')
+    ->extraAttributes(['data-testid' => 'menu-trigger']);
+```
+
+## Adding attributes to a field
+
+`extraFieldWrapperAttributes()` lands on the wrapper around a field, the element that holds its label, helper text and error together with the control. Every field type carries it, as does `FusedGroup`.
+
+`extraInputAttributes()` lands on the control itself, on the field types in the table above. What the control is depends on the field:
+
+- A text input, textarea, tags input, file upload and the native pickers draw an `<input>` or a `<textarea>`.
+- A checkbox and a radio option draw a button with `role="checkbox"` or `role="radio"`.
+- A select draws its listbox trigger, or its search input when it is searchable.
+- A radio group, checkbox list and toggle buttons draw one control per option, and the one bag goes on every option.
+
+A date, date and time or time picker that is not native draws a calendar button or separate unit fields, so it has no single input and refuses `extraInputAttributes()`. Use `extraTriggerAttributes()` for the calendar button.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+
+DatePicker::make('due')
+    ->label('Due')
+    ->native(false)
+    ->extraTriggerAttributes(['data-testid' => 'open-calendar']);
+```
+
+A native picker draws no calendar button, so it refuses the trigger bag. A time picker has no calendar and no such setter.
+
+## Adding attributes to an entry
+
+`extraEntryWrapperAttributes()` is the read-only twin of the field wrapper, and every entry type carries it.
+
+```php
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+TextEntry::make('reference')
+    ->label('Reference')
+    ->extraEntryWrapperAttributes(['data-column' => 'reference']);
+```
+
+## Adding attributes to a table
+
+A column's `extraHeaderAttributes()` lands on its own heading cell, and a `ColumnGroup`'s lands on the heading cell spanning its columns. `extraCellAttributes()` lands on every body cell of the column. `extraImgAttributes()` lands on each image element an image column or entry draws, and not on the overflow count beside a stack. `extraRecordLinkAttributes()` on the table lands on the anchor that opens a record, drawn on the first eligible text cell of each row.
+
+```php
+use Oriel\Oriel\Schema\Columns\ColumnGroup;
+use Oriel\Oriel\Schema\Columns\ImageColumn;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('people')
+    ->columns([
+        ColumnGroup::make('Contact', [
+            TextColumn::make('name')
+                ->extraHeaderAttributes(['data-testid' => 'name-heading'])
+                ->extraCellAttributes(['data-testid' => 'name-cell']),
+            ImageColumn::make('avatar')->extraImgAttributes(['loading' => 'lazy']),
+        ])->extraHeaderAttributes(['data-testid' => 'contact-heading']),
+    ])
+    ->recordUrl('/people/{key}')
+    ->extraRecordLinkAttributes(['data-testid' => 'open-person'])
+    ->records([['_key' => '1', 'name' => 'Ada', 'avatar' => '/ada.png']]);
+```
+
+Table bags resolve once when the table serializes, so a closure cannot read a record. A closure that asks for `$record` throws an `InvalidArgumentException`. A table of layout columns draws no heading row and no table cell, so its columns refuse the header and cell bags. A table with no `recordUrl()` draws no record anchor, so an `extraRecordLinkAttributes()` bag on it lands on nothing.
+
+## Replacing and merging
+
+Calling a setter twice replaces what came before.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Save')
+    ->action('/save')
+    ->extraAttributes(['data-a' => '1'])
+    ->extraAttributes(['data-b' => '2']);
+```
+
+That action carries `data-b` and not `data-a`. To add a layer instead, pass `merge: true`. Later keys win over earlier ones.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Save')
+    ->action('/save')
+    ->extraAttributes(['data-a' => '1'])
+    ->extraAttributes(['data-b' => '2'], merge: true);
+```
+
+A closure works anywhere an array does, and resolves once when the schema serializes.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+TextInput::make('reference')
+    ->extraFieldWrapperAttributes(fn (): array => ['data-column' => 'reference']);
+```
+
+## Resolving collisions with Oriel's own attributes
+
+Your key wins. If you write `role`, `id` or any other attribute the component already sets, yours reaches the page.
+
+`class` is the exception. Your classes are added to the component's own, so a wrapper keeps its layout and gains what you wrote.
+
+A few attributes are kept whatever the bag names, because the renderer reads them to find an element: `data-oriel-*` hooks such as a column heading's `data-oriel-col` and an editable cell's `data-oriel-editable-cell`, an editable control's `data-slot` and `data-oriel-pending`, and the record anchor's `data-slot`. Overwriting them would break sorting, reordering or the row click without an error, so they win.
+
+<Warning>
+A `role` you overwrite is one the component relied on, and nothing reports it. The same holds for `id`, `aria-labelledby` and `aria-describedby`, which tie a control to its label, error and help text. On a radio group, checkbox list or toggle buttons the bag goes on every option, so an `id` repeats. A bag can also draw a control enabled that the server disabled, though the write route still refuses the change. Overwrite these deliberately or not at all.
+</Warning>
+
+## Understanding what is refused
+
+A few shapes throw an `InvalidArgumentException` when you build the schema or when it serializes.
+
+- A name that cannot be an attribute. `extraAttributes(['data-flag'])` is a list, so its key is the integer `0`. Write `['data-flag' => true]`. A name with whitespace or one of `" ' > / =` is refused, and so is a key Vue reads as a prop and not an attribute: `ref`, `key`, `innerHTML`, `textContent`, `outerHTML`, `className`, `modelValue` and anything starting with `onVnode`.
+- A bag with nothing to land on: a modal bag on an action that opens no modal, a trigger bag on an action group that `dropdown(false)` flattens into its parent, a trigger or control bag on a picker that draws no such element, and a header or cell bag on a column of a layout table.
+- A closure that asks for the record, on the column, input, image and record link bags.
+
+`modalClickThrough()` removes the backdrop, so an `extraModalOverlayAttributes()` bag beside it lands on nothing and is not refused.
+
+Only actions and action groups carry a base `extraAttributes()`. Use a wrapper setter on anything else.
+
+## Keeping attribute names safe
+
+Oriel writes these attributes to the page as you give them, without filtering names or values. The browser keeps a value inside its attribute, but it cannot make a dangerous attribute safe. The channel exists to carry attribute names the framework has never heard of, so it cannot filter them.
+
+That is safe while you choose the names and compute values only under `data-` and `aria-` names. A value under a name that is itself a sink, such as `href`, `src`, `srcdoc`, `formaction`, `style` or any `on*` handler, is as dangerous as a computed name.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+$slug = 'atlas-migration';
+
+TextInput::make('reference')
+    ->extraFieldWrapperAttributes(['data-project' => $slug]);
+```
+
+Here the name is a literal and only the value comes from data. Never compute a name from anything a reader can influence: a reader who picks the name picks `onerror`, and no escaping helps.
+
+<Danger>
+A record link bag's `href` is followed as written, so a `javascript:` value in it runs when the link is clicked. Never build that value from reader input.
+</Danger>
+
+## Method reference
+
+Every setter takes `array|Closure $attributes` and `bool $merge = false`, and returns the component.
+
+- `extraAttributes(array|Closure $attributes, bool $merge = false)` Attributes on the trigger button of an `Action` or `ActionGroup`.
+- `extraModalWindowAttributes(array|Closure $attributes, bool $merge = false)` Attributes on the modal card of an action that opens a modal.
+- `extraModalOverlayAttributes(array|Closure $attributes, bool $merge = false)` Attributes on the modal backdrop.
+- `extraFieldWrapperAttributes(array|Closure $attributes, bool $merge = false)` Attributes on the frame around a field or a `FusedGroup`.
+- `extraInputAttributes(array|Closure $attributes, bool $merge = false)` Attributes on the control inside a field or an editable column.
+- `extraTriggerAttributes(array|Closure $attributes, bool $merge = false)` Attributes on a calendar picker's trigger button.
+- `extraEntryWrapperAttributes(array|Closure $attributes, bool $merge = false)` Attributes on the frame around an entry.
+- `extraImgAttributes(array|Closure $attributes, bool $merge = false)` Attributes on each image of an image column or entry.
+- `extraHeaderAttributes(array|Closure $attributes, bool $merge = false)` Attributes on a column's or column group's heading cell.
+- `extraCellAttributes(array|Closure $attributes, bool $merge = false)` Attributes on every body cell of a column.
+- `extraRecordLinkAttributes(array|Closure $attributes, bool $merge = false)` Attributes on the anchor that opens a record.

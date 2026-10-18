@@ -1,0 +1,112 @@
+---
+title: "Configuration"
+description: "Set application wide defaults for builders with configureUsing(), and tune Oriel through the keys in config/oriel.php."
+---
+
+Oriel is configured in two places. `config/oriel.php` holds the settings of the package itself, such as where uploads are parked. `configureUsing()` sets a default for every instance of a builder you create, so a decision you make once holds across your application.
+
+Register a default in a service provider's `boot()` method, so every instance built afterwards carries it:
+
+```php
+use Oriel\Oriel\Schema\Components\Table;
+
+public function boot(): void
+{
+    Table::configureUsing(fn (Table $table) => $table->paginationPageOptions([15, 30, 50]));
+}
+```
+
+With that registered, `Table::make('users')` offers those page sizes without another call.
+
+## Setting a default for a builder
+
+`configureUsing()` takes a closure that receives each new instance and configures it through the ordinary setters. It is a static method on the builder, so `Table::configureUsing()` reaches tables and `Action::configureUsing()` reaches actions.
+
+The closure runs inside `make()`, after the builder has taken its constructor argument, so it sees a fully built instance, label and name included. These builders accept it:
+
+- Schema components, including `Form`, `Section`, `Table`, `Action` and every field.
+- Table columns, column groups, summarizers and column layouts.
+- Infolist entries.
+- `Notification`.
+
+Registering twice for the same builder runs both closures, in the order you registered them.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::configureUsing(fn (Action $action) => $action->color('gray'));
+```
+
+## Overriding a default on one instance
+
+A setter you chain after `make()` runs after the default, so it wins. The default is the starting point and the explicit call is the exception.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('users')
+    ->columns([TextColumn::make('name')])
+    ->records([])
+    ->paginationPageOptions([25, 50, 100])
+```
+
+This table keeps its own page sizes. Every table that does not call `paginationPageOptions()` falls back to the default you registered.
+
+## Configuring a family of builders
+
+A closure registered on a base class reaches every subclass. Closures apply from the base class down to the concrete one, so a default stated on `Field` holds for every field type.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Field;
+
+Field::configureUsing(fn (Field $field) => $field->live(onBlur: true));
+```
+
+`TextInput` and `Select` both extend `Field`, so both pick this up. A closure registered directly on `TextInput` refines the one on `Field` instead of replacing it: both run, the `Field` closure first.
+
+## Resetting defaults in your tests
+
+Registered defaults live in a registry shared by the whole process, so a default registered in one test would carry into the next. `flushConfiguration()` clears every registration for every builder, so one call resets them all.
+
+```php
+use Oriel\Oriel\Schema\Component;
+
+Component::flushConfiguration();
+```
+
+Call it from `beforeEach()`, or your framework's equivalent hook, so each test starts from a clean slate. See [testing](/advanced/testing).
+
+## Publishing the config file
+
+The defaults ship with the package. To change them, publish the file into your application and edit the copy.
+
+```bash
+php artisan vendor:publish --tag=oriel-config
+```
+
+## Reference
+
+`configureUsing()` and `flushConfiguration()` are static methods on every builder listed above.
+
+- `configureUsing(Closure $callback)` Runs the closure against every new instance of the builder and its subclasses.
+- `flushConfiguration()` Clears every registered default, for every builder.
+
+The keys in `config/oriel.php`:
+
+| Key | Default | Purpose |
+| --- | --- | --- |
+| `inertia.page_component` | `'OrielPage'` | The Inertia component every [page](/pages/overview) renders. Change it only if your wrapper page lives under another name. |
+| `search.path` | `app_path('Resources')` | Directory scanned for resources that join [global search](/advanced/global-search). |
+| `search.namespace` | `'App\\Resources'` | Namespace of the classes found in `search.path`. |
+| `search.resources` | `[]` | An explicit list of resource classes. A non empty list replaces the directory scan entirely. |
+| `uploads.disk` | `null` | Disk that holds a [file upload](/forms/file-upload) until the form is submitted. `null` uses `filesystems.default`. |
+| `uploads.directory` | `'oriel-tmp'` | Directory on that disk that holds the temporary files. |
+| `uploads.ttl` | `60` | Minutes an unclaimed upload lives before `oriel:prune-uploads` deletes it. |
+| `exports.disk` | `null` | Disk that holds finished [exports](/advanced/exports). `null` uses `filesystems.default`, and `public` is replaced by `local`. |
+| `exports.retention_days` | `null` | Days an export is kept before `model:prune --model="Oriel\Oriel\Exports\Models\Export"` deletes it. `null` keeps every export. |
+| `imports.max_file_size` | `12288` | Largest CSV an [import](/advanced/imports) accepts, in kilobytes. |
+
+<Warning>
+Point `uploads.disk` at a non public disk. An unclaimed upload on a public disk can be read by anyone for as long as it lives.
+</Warning>
