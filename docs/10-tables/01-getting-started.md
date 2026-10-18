@@ -461,7 +461,7 @@ Action::make('Archive selected')
     ->accessSelectedRecords()
 ```
 
-That action stays mounted at all times and is merely disabled while nothing is selected, which is what makes it safe in a region that never hides. See [Selecting without a bulk action](05-bulk-actions.md#selecting-without-a-bulk-action).
+That action stays mounted at all times and is merely disabled while nothing is selected, which is what makes it safe in a region that never hides. See [Selecting without a bulk action](../tables/actions/bulk.mdx).
 
 Filament permits a bulk action in its own `headerActions()`. Oriel does not, and the divergence is recorded in ADR-0044.
 
@@ -570,7 +570,7 @@ Only a column marked `sortable()` may be sorted, and a sort naming any other col
 
 ## Acting on rows
 
-A table can carry actions as well as columns. A row action sits on each row and acts on that one record; see [Row actions](04-row-actions.md). A toolbar action sits above the table: a bulk action acts on the rows a reader selects, and a plain action, such as a create button, is always available. Both are registered with `toolbarActions()`; see [Bulk actions](05-bulk-actions.md).
+A table can carry actions as well as columns. A row action sits on each row and acts on that one record; see [Row actions](../tables/actions/row.mdx). A toolbar action sits above the table: a bulk action acts on the rows a reader selects, and a plain action, such as a create button, is always available. Both are registered with `toolbarActions()`; see [Bulk actions](../tables/actions/bulk.mdx).
 
 ## Deferring the loading of records
 
@@ -595,4 +595,4 @@ On every full response, a first load, an in-app arrival, or the redirect after a
 
 Design rationale: [ADR-0011 Tables](../adr/0011-tables.md), [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md), [ADR-0002 Wire protocol](../adr/0002-wire-protocol-v1.md), and [ADR-0099 Deferring without a region](../adr/0099-deferring-without-a-region.md).
 
-Related pages: [Columns](02-columns.md), [Row actions](04-row-actions.md), [Bulk actions](05-bulk-actions.md), [Rendering schemas](../03-rendering-schemas.md), [Deferred regions](../21-deferred-regions.md#deferring-without-a-region).
+Related pages: [Columns](../tables/columns/overview.mdx), [Row actions](../tables/actions/row.mdx), [Bulk actions](../tables/actions/bulk.mdx), [Rendering schemas](../03-rendering-schemas.md), [Deferred regions](../21-deferred-regions.md#deferring-without-a-region).

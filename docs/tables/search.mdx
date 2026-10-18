@@ -1,0 +1,275 @@
+---
+title: "Search"
+description: "Add a search box to a table, give columns their own search inputs, choose what a search matches, and tune its words, timing and multi word behaviour."
+---
+
+A table shows a search box in its toolbar as soon as one of its columns is searchable. As the reader types, the table narrows to the rows that match, and the search term travels in the URL, so a searched view is a link you can share.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('users')
+    ->query(User::query())
+    ->columns([
+        TextColumn::make('name')
+            ->searchable(),
+        TextColumn::make('email')
+            ->searchable(),
+        TextColumn::make('created_at')
+            ->label('Registered')
+            ->dateTime(),
+    ])
+```
+
+<Frame>
+  <img src="/images/tables/search/search-box.png" alt="Table toolbar search box with the placeholder Search" />
+</Frame>
+
+## Making a column searchable
+
+`searchable()` includes a column in the table's search. It is both the switch that shows the search box and the whitelist of what a search may reach: a column you leave unmarked is never searched, even by a hand edited URL.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('name')
+    ->searchable()
+```
+
+The box matches any of the searchable columns, so marking `name` and `email` gives the reader one box that finds either.
+
+## Giving a column its own search box
+
+`searchable(isIndividual: true)` gives a column an input of its own, in a row under the column headers, alongside the global box. Each input is named for its column, so a screen reader reads "Search Email".
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('users')
+    ->query(User::query())
+    ->columns([
+        TextColumn::make('name')
+            ->sortable()
+            ->searchable(isIndividual: true),
+        TextColumn::make('email')
+            ->searchable(isIndividual: true),
+        TextColumn::make('role')
+            ->badge()
+            ->searchable(isIndividual: true, isGlobal: false),
+    ])
+```
+
+<Frame>
+  <img src="/images/tables/search/individual.png" alt="Table with a search input under each of the Name, Email and Role column headers" />
+</Frame>
+
+Individual searches narrow. Each one applies together with every other and with the global term, so typing "ada" in the name input and "example" in the email input returns the rows that match both. They use the same debounce as the global box.
+
+`isGlobal: false` keeps a column out of the global term while leaving it searchable on its own. Use it for a reference or an id column that would otherwise flood a plain search. In the example above, typing "admin" in the global box never matches the role column, but typing it in the role input does.
+
+The two inputs appear independently. The global box appears when at least one column is globally searchable or the table declares an extra target, and the row of column inputs appears when at least one column is individually searchable. A table whose only searchable columns are individual shows no global box.
+
+Each input travels under its own key, so `?column_search[email]=ada` reproduces the search and combines with the sort, the page and any filters already in the URL.
+
+## Understanding how a search matches
+
+A search is a partial, case insensitive match. The term matches anywhere inside a searchable column's value, so `ada` finds `Ada Lovelace`, and a row matches when any one of the searchable columns matches.
+
+The term travels in the `search` query parameter, so `?search=ada` reproduces the searched view and fills the box on a direct visit. The table waits until the reader pauses typing before it reloads, and any change to the search returns the table to the first page. When a search matches nothing, the table shows a no results state with a control that clears the search and the filters.
+
+Columns the reader has hidden with the column manager are still searched. A row can therefore match on a column that is not on screen. If a column has its own search term applied, clear the term before hiding the column, because hiding removes the input but not the term.
+
+Changing the search also clears the row selection. [Bulk actions](/tables/actions/bulk) covers keeping it.
+
+## Keeping the search inside your query
+
+A search narrows the table's `query()` and never widens it. If the query is scoped to one team, a search for "ada" only ever returns Ada from that team, however many searchable columns match.
+
+```php
+use App\Models\Project;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('team-projects')
+    ->query(Project::query()->where('team_id', 1))
+    ->columns([
+        TextColumn::make('name')
+            ->searchable(),
+        TextColumn::make('code')
+            ->searchable(),
+    ])
+```
+
+The same holds for filters, with one exception. A custom `Filter` query receives the real builder, so group any `orWhere()` conditions it adds. [The filters page](/tables/filters/overview#filtering-with-your-own-query) shows how.
+
+## Changing the placeholder and timing
+
+`searchPlaceholder()` replaces the text in the search box. The same text is the box's accessible name.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('notifications')
+    ->columns([
+        TextColumn::make('title')
+            ->label('Notification')
+            ->searchable(),
+    ])
+    ->searchPlaceholder('Find a notification')
+    ->records([
+        ['title' => 'Invoice paid'],
+    ])
+```
+
+<Frame>
+  <img src="/images/tables/search/placeholder.png" alt="Table search box with the placeholder Find a notification" />
+</Frame>
+
+`searchDebounce()` sets how long the table waits after a keystroke before it searches, in milliseconds. It waits 400 by default. Raise it for an expensive query and lower it for a small table. A negative value throws an `InvalidArgumentException`.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('members')
+    ->columns([
+        TextColumn::make('name')
+            ->searchable(),
+    ])
+    ->searchDebounce(800)
+    ->records([
+        ['name' => 'Ada Lovelace'],
+    ])
+```
+
+`searchOnBlur()` searches once when the reader leaves the box or presses Enter, instead of waiting while they type. It replaces the debounce rather than adding to it, so a table that searches on blur never searches mid keystroke.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('members')
+    ->columns([
+        TextColumn::make('name')
+            ->searchable(),
+    ])
+    ->searchOnBlur()
+    ->records([
+        ['name' => 'Ada Lovelace'],
+    ])
+```
+
+Both options apply to the column inputs as well as the global box, so one table searches at one rhythm.
+
+## Searching other attributes
+
+A column searches its own key by default. Pass an array or a string to `searchable()` to search other attributes instead, which lets one visible column stand in for several stored ones. The column matches when any of them does.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('name')
+    ->searchable(['first_name', 'last_name'])
+```
+
+When a plain `like` match is not what the column needs, pass a `query` closure to replace the column's search clause. It receives the builder as `$query` and the word being searched as `$search`.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('reference')
+    ->searchable(query: fn (Builder $query, string $search): Builder => $query->where('reference', $search))
+```
+
+A target may be a dot path through relationships, such as `team.owner.name`, and a column whose own key is a relationship path works the same way. A search asks whether any related row matches, so a path through a to many relationship is allowed here even though sorting refuses one.
+
+## Searching beyond the columns
+
+Some things worth searching have no column. `Table::searchable()` takes extra targets: attributes, relationship paths and closures. They join the global term, so a reader who types a team name finds the matching rows even though no column shows the team.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('users')
+    ->query(User::query())
+    ->columns([
+        TextColumn::make('name')
+            ->searchable(isIndividual: true),
+        TextColumn::make('email')
+            ->searchable(isIndividual: true),
+    ])
+    ->searchable(['team.name'])
+```
+
+`searchable()` with no argument forces the global search box on and `searchable(false)` forces it off, whatever the columns say. A target path whose first segment is neither a relationship nor a JSON cast attribute throws an `InvalidArgumentException` that names the target.
+
+`searchUsing()` replaces the whole global search with one closure, for a search that no combination of columns and targets expresses. It receives the builder as `$query` and the term as `$search`. The searchable columns and the extra targets stop taking part in the global search, though the column inputs still work.
+
+```php
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('users')
+    ->query(User::query())
+    ->columns([
+        TextColumn::make('name')
+            ->searchable(),
+    ])
+    ->searchUsing(fn (Builder $query, string $search): Builder => $query->where('name', 'like', "{$search}%"))
+```
+
+A table fed by `records()` searches the array in memory. `searchUsing()`, `query` closures, closure targets and dot path targets need a `query()` data source and throw an `InvalidArgumentException` on a `records()` table.
+
+## Searching for special characters
+
+The `%` and `_` characters match themselves in every search. A reader who types `50% off` finds rows containing that text, not every row that starts with "50" and ends with "off".
+
+## Searching more than one word
+
+A term with several words is split on whitespace, and every word must match something. Each word matches across all the searchable columns and targets, so "ada platform" finds the row whose name matches "ada" and whose team matches "platform".
+
+`splitSearchTerms(false)` matches the whole term as one string instead, so "ada platform" only matches a value that contains that exact text.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('members')
+    ->columns([
+        TextColumn::make('name')
+            ->searchable(),
+    ])
+    ->splitSearchTerms(false)
+    ->records([
+        ['name' => 'Ada Lovelace'],
+    ])
+```
+
+A term of more than 50 words returns a 413 response. Quoted phrases are not supported: a quote mark is searched as an ordinary character.
+
+## Method reference
+
+### Table
+
+- `searchable(bool|array $condition = true)` Forces the global search box on or off, or adds extra search targets.
+- `searchUsing(?Closure $callback)` Replaces the global search with a closure.
+- `splitSearchTerms(bool $condition = true)` Matches each word separately, or the whole term as one string.
+- `searchPlaceholder(string|Closure|null $placeholder)` Sets the search box's placeholder and accessible name.
+- `searchDebounce(int|Closure|null $milliseconds)` Sets how long the table waits after a keystroke.
+- `searchOnBlur(bool|Closure $condition = true)` Searches when the reader leaves the box or presses Enter.
+
+### Column
+
+- `searchable(bool|array|string|Closure $condition = true, ?Closure $query = null, bool $isIndividual = false, bool $isGlobal = true)` Includes the column in search, optionally with its own targets, clause, input or global opt out.
+
+Filter methods are on [the filters page](/tables/filters/overview#method-reference), and the other column methods are on [the columns overview](/tables/columns/overview#method-reference).

@@ -76,7 +76,25 @@
                             "tables/columns/icon",
                             "tables/columns/image",
                             "tables/columns/color",
-                            "tables/columns/relationships"
+                            "tables/columns/relationships",
+                            "tables/columns/editable",
+                            "tables/columns/groups"
+                        ]
+                    },
+                    "tables/search",
+                    {
+                        "group": "Filters",
+                        "pages": [
+                            "tables/filters/overview",
+                            "tables/filters/layout",
+                            "tables/filters/query-builder"
+                        ]
+                    },
+                    {
+                        "group": "Actions",
+                        "pages": [
+                            "tables/actions/row",
+                            "tables/actions/bulk"
                         ]
                     }
                 ]

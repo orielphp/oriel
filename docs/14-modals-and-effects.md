@@ -138,7 +138,7 @@ The fetch can fail, and the modal is honest about which way. It always shows its
 - **Being throttled** (429) means your application refused it for now, so the reader is told to wait.
 - A server error and a dead network show the error state and nothing more, since there is nothing useful to add.
 
-This is one contract shared by all three of Oriel's non-visit requests: this fetch, the [async options fetch](05-forms/04-select.md), and the [inline cell edit](10-tables/02-columns.md). Rate limiting the prefill route is your decision, since it is your route.
+This is one contract shared by all three of Oriel's non-visit requests: this fetch, the [async options fetch](05-forms/04-select.md), and the [inline cell edit](tables/columns/overview.mdx). Rate limiting the prefill route is your decision, since it is your route.
 
 ### Prefilling from data you already have
 
@@ -256,7 +256,7 @@ public function update(Request $request, User $user)
 
 `Effect::refresh($region)` reloads a single [region](15-pages.md#regions-reloading-one-part-of-a-page) and nothing else. It never navigates: the URL, the history entry, and the scroll position are untouched, and a form with unsaved edits elsewhere on the page is not disturbed.
 
-Reach for it when something changed and no visit is going to deliver the new state. The clear case is an [editable column](10-tables/02-columns.md), which posts on its own without navigating: the edited cell comes back fresh, but a summary row derived from the whole filtered query does not, because nothing recomputed it.
+Reach for it when something changed and no visit is going to deliver the new state. The clear case is an [editable column](tables/columns/overview.mdx), which posts on its own without navigating: the edited cell comes back fresh, but a summary row derived from the whole filtered query does not, because nothing recomputed it.
 
 ```php
 use Oriel\Oriel\Effects\Effect;

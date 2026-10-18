@@ -1,0 +1,594 @@
+---
+title: "Editable columns"
+description: "Let readers change a value from the table cell with toggle, checkbox, select and text input columns, and handle the write on the server with validation, hooks and authorization."
+---
+
+An editable column writes a change straight from its cell, without leaving the table. `ToggleColumn` and `CheckboxColumn` flip a boolean, `SelectColumn` picks from a list of options and `TextInputColumn` types a value. Each posts the change to a route you own, so your application decides what may be written.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Columns\TextInputColumn;
+use Oriel\Oriel\Schema\Columns\ToggleColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->records([
+        ['_key' => '1', 'name' => 'Apollo', 'is_featured' => true, 'code' => 'AP-100'],
+        ['_key' => '2', 'name' => 'Borealis', 'is_featured' => false, 'code' => null],
+    ])
+    ->columns([
+        TextColumn::make('name'),
+        ToggleColumn::make('is_featured')
+            ->label('Featured')
+            ->alignCenter()
+            ->updateStateUsing('/projects/{key}/cell', 'patch'),
+        TextInputColumn::make('code')
+            ->label('Code')
+            ->placeholder('AB-123')
+            ->updateStateUsing('/projects/{key}/cell', 'patch')
+            ->rules(['nullable', 'string', 'max:8']),
+    ])
+```
+
+<Frame>
+  <img src="/images/tables/columns/editable/overview.png" alt="Table with a Featured toggle column and an editable Code text input column" />
+</Frame>
+
+## Making a column editable
+
+An editable column is read-only until you give it an endpoint using `updateStateUsing()`. Without one, the cell draws an inert control. Pass the url and the HTTP method, which is `post` (the default), `put` or `patch`; any other method throws.
+
+```php
+use Oriel\Oriel\Schema\Columns\ToggleColumn;
+
+ToggleColumn::make('is_featured')
+    ->label('Featured')
+    ->updateStateUsing('/projects/{key}/cell', 'patch')
+```
+
+The url may contain `{key}`, which Oriel replaces with the row's key. It is the only placeholder allowed, and the request body carries the key either way, so a url without it works too.
+
+The edit does not navigate. The cell posts `key`, `column` and `value` on its own, and only that cell refreshes. A column derived from the edited value, or an `updated_at`, keeps its old content until the next navigation. When the whole row must change, use a row action instead.
+
+You may block editing without hiding the value using `disabled()`. A disabled cell shows its value in an inert control, and the server refuses a write to it.
+
+```php
+use Oriel\Oriel\Schema\Columns\ToggleColumn;
+
+ToggleColumn::make('is_featured')
+    ->disabled(fn (): bool => ! auth()->user()?->isAdmin())
+    ->updateStateUsing('/projects/{key}/cell', 'patch')
+```
+
+The closure resolves once, when the table serializes, so it cannot read the row.
+
+## Choosing between a toggle and a checkbox
+
+`ToggleColumn` and `CheckboxColumn` take the same options and commit the same way, immediately on change. They differ in what a screen reader announces. A toggle is a setting: it is announced as a switch, and Enter flips it. A checkbox is a selection: it is announced as a checkbox, and Enter does nothing. Pick the one that matches the question the column asks. "Featured" is a setting; "Done" is a selection.
+
+```php
+use Oriel\Oriel\Schema\Columns\CheckboxColumn;
+
+CheckboxColumn::make('done')
+    ->label('Done')
+    ->alignCenter()
+    ->updateStateUsing('/tasks/{key}/cell', 'patch')
+```
+
+Both controls are buttons rather than native inputs, so they take part in an enclosing form submission only once you name them using `name()`. Oriel adds a hidden input with that name, but only when the cell sits inside a `<form>`. The name does not change how an edit is saved.
+
+```php
+use Oriel\Oriel\Schema\Columns\CheckboxColumn;
+
+CheckboxColumn::make('done')
+    ->name('done')
+    ->updateStateUsing('/tasks/{key}/cell', 'patch')
+```
+
+## Coloring a toggle
+
+You may put an icon inside the switch for each state using `onIcon()` and `offIcon()`, and color the track using `onColor()` and `offColor()`. Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`. The defaults are `primary` when on and `gray` when off.
+
+```php
+use Oriel\Oriel\Schema\Columns\ToggleColumn;
+
+ToggleColumn::make('is_featured')
+    ->onIcon('check')
+    ->offIcon('circle-x')
+    ->onColor('success')
+    ->updateStateUsing('/projects/{key}/cell', 'patch')
+```
+
+## Typing into a cell
+
+`TextInputColumn` shows the value in an input. The edit commits when the input loses focus or the reader presses Enter, never on each keystroke. Escape abandons an uncommitted edit and restores the previous value.
+
+Set the input type using `type()`, which takes `text` (the default), `number`, `email` or `url`; any other value throws. Add a hint for an empty cell using `placeholder()`. The input is never narrower than 12rem, so a short header does not clip the value.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextInputColumn;
+
+TextInputColumn::make('contact_email')
+    ->label('Contact')
+    ->type('email')
+    ->placeholder('name@example.com')
+    ->updateStateUsing('/projects/{key}/cell', 'patch')
+    ->rules(['nullable', 'email'])
+```
+
+The browser enforces the input type. The server decides what it accepts, through the column's rules.
+
+## Choosing from a list
+
+`SelectColumn` shows the current option and opens a list on click. Pass the options as an array of values and labels using `options()`. A selection commits immediately.
+
+```php
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('status')
+    ->options(['planned' => 'Planned', 'active' => 'Active', 'done' => 'Done'])
+    ->selectablePlaceholder(false)
+    ->updateStateUsing('/projects/{key}/cell', 'patch')
+    ->rules(['required'])
+```
+
+A cell can be emptied by default, and `placeholder()` sets the text shown for the empty choice. Use `selectablePlaceholder(false)` to stop a reader clearing the value. The server then refuses an empty write too.
+
+A table-wide column with no options throws when the table serializes, because nothing could be edited. Option labels are text, and grouped options are not supported. Flatten them into one array of values and labels.
+
+### Offering different options per row
+
+An array is table-wide: every row offers the same list. A closure is per row. It receives the row's `$record`, so the options can depend on the row's current value.
+
+```php
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('status')
+    ->options(fn ($record): array => match ($record->status) {
+        'planned' => ['planned' => 'Planned', 'active' => 'Active'],
+        'active' => ['active' => 'Active', 'done' => 'Done'],
+        default => ['done' => 'Done'],
+    })
+    ->selectablePlaceholder(false)
+    ->updateStateUsing('/projects/{key}/cell', 'patch')
+    ->rules(['required'])
+```
+
+The closure never receives the submitted value, so it cannot approve whatever it is given. When the server validates a write, it runs the same closure against the row being written. A value that is a real option of the column but belongs to another row is refused. A per-row list may be empty for a row with nothing to offer, and the cell says so.
+
+### Fetching the options when the cell opens
+
+Embedding a per-row list adds to the page for every row. `optionsUrl()` moves the list to a request the cell makes when it is first opened. It needs a per-row `options()` closure behind it and `{key}` in the url. `getOptionLabelUsing()` supplies the label for the value the row already holds, so the table loads with no requests.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('reviewer_id')
+    ->label('Reviewer')
+    ->options(fn ($record): array => User::query()
+        ->whereKeyNot($record->owner_id)
+        ->pluck('name', 'id')
+        ->all())
+    ->optionsUrl('/projects/{key}/reviewer-options')
+    ->getOptionLabelUsing(fn ($record): ?string => $record->reviewer?->name)
+    ->updateStateUsing('/projects/{key}/cell', 'patch')
+```
+
+The route is yours and takes one line, because the column's own declaration answers it. `editOptions()` takes the column name, the row's record and the search term.
+
+```php
+use App\Http\Controllers\ProjectReviewerOptionsController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('projects/{project}/reviewer-options', ProjectReviewerOptionsController::class);
+```
+
+```php app/Http/Controllers/ProjectReviewerOptionsController.php
+namespace App\Http\Controllers;
+
+use App\Models\Project;
+use App\Resources\ProjectResource;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class ProjectReviewerOptionsController extends Controller
+{
+    public function __invoke(Request $request, Project $project): JsonResponse
+    {
+        return response()->json(ProjectResource::getTable()->editOptions(
+            'reviewer_id',
+            $project,
+            (string) $request->query('search', ''),
+        ));
+    }
+}
+```
+
+The cell requests `GET {url}?search=` once each time it opens. `editOptions()` filters on the label, case insensitively. The list a reader is offered and the list the server accepts come from the one closure, so they cannot drift apart.
+
+A table-wide array cannot use `optionsUrl()`, because that list is sent once already, and a url without `{key}` would give every row the same options. Both throw.
+
+### Letting a reader search the options
+
+`searchableOptions()` swaps the list for a combobox with a filter input. It is separate from `searchable()`, which puts the column into the table's search. A column may use both.
+
+```php
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('country')
+    ->options(['lk' => 'Sri Lanka', 'in' => 'India', 'nl' => 'Netherlands'])
+    ->searchableOptions()
+    ->optionsSearchDebounce(250)
+    ->updateStateUsing('/members/{key}/cell', 'patch')
+```
+
+Where the search runs follows from the option source. A column with `optionsUrl()` sends the term to that route. A column whose options are already in the page filters them in the browser, with no request. `optionsSearchDebounce()` sets the wait before a term is sent, in milliseconds. The default is 1000, and the method throws without `searchableOptions()`.
+
+### Creating an option from a cell
+
+A cell can add to its own list using the same methods as the [select field](/forms/select). `createOptionForm()` declares the fields, `createOptionUrl()` the route the form posts to and `createOptionModalHeading()` the modal's heading.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+SelectColumn::make('reviewer_id')
+    ->label('Reviewer')
+    ->options(fn ($record): array => User::query()
+        ->whereKeyNot($record->owner_id)
+        ->pluck('name', 'id')
+        ->all())
+    ->optionsUrl('/projects/{key}/reviewer-options')
+    ->searchableOptions()
+    ->optionsSearchDebounce(250)
+    ->getOptionLabelUsing(fn ($record): ?string => $record->reviewer?->name)
+    ->placeholder('Unassigned')
+    ->createOptionForm([
+        TextInput::make('name')->label('Name')->required(),
+        TextInput::make('email')->label('Email')->required(),
+    ])
+    ->createOptionUrl('/projects/{key}/reviewers')
+    ->createOptionModalHeading('New reviewer')
+    ->updateStateUsing('/projects/{key}/cell', 'patch')
+```
+
+<Frame>
+  <img src="/images/tables/columns/editable/create-option.png" alt="Reviewer select cells, each with a plus button that opens the create option modal" />
+</Frame>
+
+A plus button beside the select opens the modal. The route is the ordinary create option route of a select field: it validates, creates the record, flashes `CreatedOption::make($value, $label)` and redirects back. The url may contain `{key}`, so a create can be scoped to the row.
+
+Oriel saves the created option through the cell's own edit endpoint, so the row's whitelist still applies. When your route creates something the column would not have offered that row, the save is refused and the cell rolls back.
+
+### Disabling options
+
+`disableOptionWhen()` greys an option out. The closure receives `$value`, `$label` and the row's `$record`. A disabled option stays listed, so a row that holds it still shows it, but it cannot be picked, and the server refuses to write it.
+
+```php
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('status')
+    ->options(['planned' => 'Planned', 'active' => 'Active', 'done' => 'Done'])
+    ->disableOptionWhen(fn (string $value, $record): bool => $value === 'done' && $record->budget === null)
+    ->updateStateUsing('/projects/{key}/cell', 'patch')
+```
+
+A second call replaces the condition. Pass `merge: true` to add to it.
+
+### Reusing one list for every row
+
+`rememberOptions()` resolves the option source once and reuses it for every row. Use it for a closure that builds a lookup without reading the record.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('reviewer_id')
+    ->options(fn (): array => User::query()->orderBy('name')->pluck('name', 'id')->all())
+    ->rememberOptions()
+    ->updateStateUsing('/projects/{key}/cell', 'patch')
+```
+
+A remembered closure that does read the record shows every row the first record's list. The server still resolves the closure for the row being written, so a row can never write another row's options.
+
+### Using the browser's select
+
+`native()` draws the browser's own `<select>` instead of Oriel's list.
+
+```php
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('colour')
+    ->label('Colour')
+    ->options(['#2563eb' => 'Blue', '#f59e0b' => 'Amber', '#16a34a' => 'Green', '#dc2626' => 'Red'])
+    ->native()
+    ->placeholder('None')
+    ->updateStateUsing('/oriel-select-cells/{key}/cell', 'patch')
+```
+
+<Frame>
+  <img src="/images/tables/columns/editable/native.png" alt="Select column drawn as the browser's native select" />
+</Frame>
+
+A native select cannot fetch options, so it throws beside `optionsUrl()`. It also throws beside `position()` and `wrapOptionLabels(false)`, because the browser places and wraps its own list. `searchableOptions()` wins over `native()`, since a native select has no filter input.
+
+### Positioning and limiting the list
+
+`position()` opens the list on the `top` or the `bottom` and stops it flipping to wherever there is room; any other value throws. `wrapOptionLabels(false)` keeps a long label on one line and truncates it. `optionsLimit()` caps how many options the cell draws and what the options route answers. It never limits what a write may choose.
+
+```php
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('priority')
+    ->options(['low' => 'Low', 'normal' => 'Normal', 'high' => 'High'])
+    ->position('top')
+    ->wrapOptionLabels(false)
+    ->optionsLimit(20)
+    ->updateStateUsing('/projects/{key}/cell', 'patch')
+```
+
+### Taking options from a relationship
+
+`optionsRelationship()` takes the options from a `BelongsTo` relationship on the table's model. Pass the relationship name, the title attribute and, optionally, a closure that scopes the related query. The cell writes the related record's key, so the column is the foreign key.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('owner_id')
+    ->label('Owner')
+    ->optionsRelationship('owner', 'name', fn (Builder $query): Builder => $query->whereNotNull('email_verified_at'))
+    ->placeholder('Unowned')
+    ->updateStateUsing('/projects/{key}/cell', 'patch')
+```
+
+The scope decides what is listed, what a search matches and what a write may choose. The server looks the submitted key up in the scoped query, so a real record outside the scope is refused like a forged one. The closure receives `$query` and `$search`, never the row, because the related set is the same for every row.
+
+`getOptionLabelFromRecordUsing()` builds each label from the related record when a title attribute is not enough. The relationship must be a `BelongsTo` whose foreign key is the column, and the table must use `query()` rather than `records()`. Eager load the relationship in the table's query so a long page does not run one query per row.
+
+Without `searchableOptions()`, the whole related list is embedded in the page. A searchable relationship column is served by an options route instead, which answers with `editOptions()` and no record, since the related set does not depend on the row.
+
+```php
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('owner_id')
+    ->optionsRelationship('owner', 'name')
+    ->searchableOptions()
+    ->optionsUrl('/projects/owner-options')
+    ->updateStateUsing('/projects/{key}/cell', 'patch')
+```
+
+```php
+use App\Resources\ProjectResource;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+Route::get('projects/owner-options', function (Request $request) {
+    return ProjectResource::getTable()->editOptions('owner_id', null, (string) $request->query('search', ''));
+});
+```
+
+The route answers up to 50 options unless you set `optionsLimit()`, and a `%` or `_` in the term matches itself. Use `searchableOptions(['name', 'email'])` to search several columns, where a dot reaches into a relationship. Call `preloadOptions()` to embed the list in the page instead of fetching it. `forceOptionsSearchCaseInsensitive()` compares lowercased text, which is the default on PostgreSQL and off elsewhere.
+
+These combinations throw, each with a message naming the fix: `options()` beside `optionsRelationship()`, a searchable relationship column with neither `optionsUrl()` nor `preloadOptions()`, `preloadOptions()` beside `optionsUrl()`, and `preloadOptions()` or `forceOptionsSearchCaseInsensitive()` on a column that runs no relationship search.
+
+### Changing the messages
+
+A cell's list shows words for its own states. `optionsLoadingMessage()` is shown while the options load, `optionsSearchingMessage()` while a search runs, `noOptionsMessage()` when the row offers nothing and `noOptionsSearchResultsMessage()` when a term matches nothing. Each takes plain text.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('owner_id')
+    ->label('Owner')
+    ->optionsRelationship('owner', 'name', fn (Builder $query): Builder => $query->whereNotNull('email_verified_at'))
+    ->searchableOptions()
+    ->optionsUrl('/projects/owner-options')
+    ->optionsSearchDebounce(200)
+    ->optionsLimit(3)
+    ->position('top')
+    ->placeholder('Unowned')
+    ->optionsLoadingMessage('Fetching people…')
+    ->optionsSearchingMessage('Looking for people…')
+    ->noOptionsMessage('Nobody can own a project yet')
+    ->noOptionsSearchResultsMessage('Nobody by that name')
+    ->updateStateUsing('/projects/{key}/cell', 'patch')
+```
+
+<Frame>
+  <img src="/images/tables/columns/editable/messages.png" alt="Searchable select column showing a custom message for a search with no results" />
+</Frame>
+
+A message that the cell could never show throws. Loading and searching messages need `optionsUrl()`, searching and no results messages need `searchableOptions()`, and the no options message needs a list that can be empty. Without `optionsSearchingMessage()`, a search in flight shows the loading message.
+
+## Handling the edit on the server
+
+An editable column posts to an ordinary route in your `web` middleware group, so the session and the CSRF token reach it as they reach any form. Add no CSRF exception for it, and no meta tag. Oriel sends the `XSRF-TOKEN` cookie as `X-XSRF-TOKEN` through the same HTTP client as every other visit.
+
+<Warning>
+Never add the edit route to the CSRF exceptions. A 419 means the session cookie or the token did not arrive, so fix that instead: the route changes a record from an authenticated session, which is what CSRF protects.
+</Warning>
+
+The route rebuilds the table that rendered the page and asks it to validate the edit with `validateEdit()`. Call `completeEdit()` after the save, then return the re-serialized cell.
+
+```php
+use App\Http\Controllers\ProjectCellController;
+use Illuminate\Support\Facades\Route;
+
+Route::patch('projects/{project}/cell', ProjectCellController::class);
+```
+
+```php app/Http/Controllers/ProjectCellController.php
+namespace App\Http\Controllers;
+
+use App\Models\Project;
+use App\Resources\ProjectResource;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+
+class ProjectCellController extends Controller
+{
+    public function __invoke(Request $request, Project $project): JsonResponse
+    {
+        $column = $request->string('column')->toString();
+        $table = ProjectResource::getTable();
+
+        try {
+            $value = $table->validateEdit($column, $request->input('value'), $project);
+        } catch (ValidationException $exception) {
+            return response()->json([
+                'message' => $exception->getMessage(),
+                'errors' => $exception->errors(),
+            ], 422);
+        }
+
+        $project->forceFill([$column => $value])->save();
+
+        $table->completeEdit($column, $value, $project);
+
+        return response()->json([
+            'cell' => $table->findColumn($column)?->serializeCell($project->getAttribute($column), $project),
+        ]);
+    }
+}
+```
+
+`validateEdit()` takes the column name, the posted value and the record you are about to write to, and returns the value to save. The record is required. It refuses, in this order:
+
+1. A column the table never declared.
+2. A declared column that is not editable, or is disabled.
+3. For a select column, a value outside the options declared for that row.
+4. A value the column's rules reject.
+
+The first two refusals look identical to the caller, because both mean the column may not be written. Pass `null` for the record only when every editable select in the table has table-wide options or takes them from a relationship. A per-row column reached with `null` throws, because falling back to a wider list would let a row accept another row's values.
+
+Answer a successful edit with `200` and the column's re-serialized cell under `cell`. The cell carries anything a closure computed for it, such as a tooltip or a color, so a decorated column stays correct after the edit. Answer a rejected edit with `422` and Laravel's error bag, keyed by the column name.
+
+### Authorizing the write
+
+Oriel routes nothing and authorizes nothing. The route is yours, so your middleware, gates and policies decide who may write, and whether the record exists. Run them in the controller before you call `validateEdit()`.
+
+### Validating the value
+
+Declare the rules on the column using `rules()`. `validationMessages()` replaces messages by rule, and `validationAttribute()` replaces the name the messages use, which is the column's label by default. They are enforced on the server, inside `validateEdit()`, and never reach the browser.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextInputColumn;
+
+TextInputColumn::make('code')
+    ->updateStateUsing('/projects/{key}/cell', 'patch')
+    ->rules(['nullable', 'string', 'max:8'])
+    ->validationMessages(['max' => 'Codes are at most 8 characters.'])
+    ->validationAttribute('project code')
+```
+
+A column with no rules accepts an empty value. A column whose rules do not include `required` also gets `nullable`, so an unconstrained column never rejects a cleared cell.
+
+### Running code around the write
+
+`beforeStateUpdated()` and `afterStateUpdated()` run your own code either side of the write. Each takes one closure that receives `$state` (the value being written), `$record` and `$column`. A second call replaces the first, and `null` clears the hook.
+
+```php
+use Illuminate\Validation\ValidationException;
+use Oriel\Oriel\Schema\Columns\SelectColumn;
+
+SelectColumn::make('status')
+    ->options(['active' => 'Active', 'done' => 'Done'])
+    ->updateStateUsing('/projects/{key}/cell', 'patch')
+    ->beforeStateUpdated(function ($state, $record): void {
+        if ($state === 'done' && $record->tasks()->where('done', false)->exists()) {
+            throw ValidationException::withMessages(['status' => ['Finish the remaining tasks first.']]);
+        }
+    })
+    ->afterStateUpdated(function ($state, $record): void {
+        if ($state === 'done') {
+            $record->forceFill(['archived_at' => now()])->save();
+        }
+    })
+```
+
+The before hook runs at the end of `validateEdit()`, after every other check, so the column is declared and editable and a select value is one the row was offered. Throw a `ValidationException` from it to refuse the write. Your `catch` turns it into the same `422` a failed rule gives, and the reader sees a message and the cell reverts. The record still holds the previous value inside the hook.
+
+The after hook runs when you call `completeEdit()`, after your save, so `$record` already holds the new value. Capture the old value in the before hook if you need both. Oriel catches nothing around it: when the hook throws, the row is saved but your route fails, so the cell rolls back although the new value is stored. Catch or queue any work that can fail.
+
+The response carries only the edited cell. A hook that writes a different column changes what the reader sees on the next render, not immediately.
+
+A hook on a column with no `updateStateUsing()` throws when the table serializes, because only an endpoint opens the path that calls it.
+
+### Reporting an outcome to the reader
+
+The cell updates as soon as the reader acts. When the server rejects the edit, the cell returns to its previous value and a toast shows the first validation message. Two quick edits to the same cell settle on the second.
+
+An expired session (a `419` or `401`) rolls the cell back and tells the reader to reload the page. A `429` rolls it back and tells the reader to wait. Neither is retried, and rate limiting the route is up to you.
+
+To show your own toast, return the notification inline under an `oriel` key, as `['oriel' => ['notifications' => [$notification->toArray()]]]`, on a success or a `422`. A notification you flash with `send()` appears on the next page visit instead, which may be a different page.
+
+## Method reference
+
+### Shared by every editable column
+
+These apply to `ToggleColumn`, `CheckboxColumn`, `SelectColumn` and `TextInputColumn`.
+
+- `updateStateUsing(string $url, string $method = 'post')` Route the edit posts to, with `post`, `put` or `patch`. The column is read-only without it.
+- `name(string $name)` Name of the hidden input a control adds inside a form.
+- `disabled(Closure|bool $condition = true)` Block editing without hiding the value.
+- `rules(array $rules)` Validation rules, enforced by `validateEdit()`.
+- `validationMessages(array $messages)` Messages that replace the default ones.
+- `validationAttribute(?string $label)` Name used in validation messages.
+- `beforeStateUpdated(?Closure $callback)` Runs at the end of validation, and may refuse the write.
+- `afterStateUpdated(?Closure $callback)` Runs when `completeEdit()` is called.
+
+### ToggleColumn
+
+- `make(string $key)` Create a toggle column that reads a boolean.
+- `onIcon(Closure|string|null $icon)` Icon inside the switch when on.
+- `offIcon(Closure|string|null $icon)` Icon inside the switch when off.
+- `onColor(Closure|string|null $color)` Track color when on. Defaults to `primary`.
+- `offColor(Closure|string|null $color)` Track color when off. Defaults to `gray`.
+
+### CheckboxColumn
+
+- `make(string $key)` Create a checkbox column that reads a boolean.
+- `extraInputAttributes(Closure|array $attributes, bool $merge = false)` Attributes added to the checkbox control.
+
+### TextInputColumn
+
+- `make(string $key)` Create a text input column.
+- `type(Closure|string $type)` Input type: `text`, `number`, `email` or `url`.
+- `placeholder(Closure|string|null $placeholder)` Hint shown in an empty input.
+- `extraInputAttributes(Closure|array $attributes, bool $merge = false)` Attributes added to the input.
+
+### SelectColumn
+
+- `make(string $key)` Create a select column.
+- `options(Closure|array $options)` Options as values and labels. An array is table-wide, a closure is per row.
+- `placeholder(Closure|string|null $placeholder)` Text for the empty choice.
+- `selectablePlaceholder(Closure|bool $condition = true)` Whether the empty choice can be picked.
+- `optionsUrl(Closure|string $url)` Route that serves a row's options when the cell opens.
+- `getOptionLabelUsing(Closure $callback)` Label for the value a row already holds.
+- `searchableOptions(Closure|array|bool $condition = true)` Show a filter input, optionally naming the columns a relationship search matches.
+- `optionsSearchDebounce(Closure|int $debounce)` Milliseconds to wait before sending a search. Defaults to 1000.
+- `createOptionForm(array $components)` Fields of the form that creates an option.
+- `createOptionUrl(Closure|string $url)` Route the create form posts to.
+- `createOptionModalHeading(Closure|string $heading)` Heading of the create modal.
+- `disableOptionWhen(Closure|bool|null $callback, bool $merge = false)` Grey out options that match.
+- `rememberOptions(Closure|bool $condition = true)` Resolve the options once for every row.
+- `native(Closure|bool $condition = true)` Draw the browser's select.
+- `position(Closure|string|null $position)` Open the list on the `top` or the `bottom`.
+- `wrapOptionLabels(Closure|bool $condition = true)` Wrap long labels. Pass `false` to truncate them.
+- `optionsLimit(Closure|int $limit)` Number of options drawn and returned by the options route.
+- `optionsLoadingMessage(Closure|string|null $message)` Message while options load.
+- `noOptionsMessage(Closure|string|null $message)` Message when a row has no options.
+- `noOptionsSearchResultsMessage(Closure|string|null $message)` Message when a search matches nothing.
+- `optionsSearchingMessage(Closure|string|null $message)` Message while a search runs.
+- `optionsRelationship(Closure|string $name, Closure|string|null $titleAttribute = null, ?Closure $modifyQueryUsing = null)` Take options from a `BelongsTo` relationship.
+- `getOptionLabelFromRecordUsing(?Closure $callback)` Label each related record.
+- `preloadOptions(Closure|bool $condition = true)` Embed a searchable relationship's options in the page.
+- `forceOptionsSearchCaseInsensitive(Closure|bool|null $condition = true)` Compare lowercased text in the relationship search.
+- `extraInputAttributes(Closure|array $attributes, bool $merge = false)` Attributes added to the select control.
+
+Every column also accepts the methods in [the columns overview](/tables/columns/overview#method-reference).

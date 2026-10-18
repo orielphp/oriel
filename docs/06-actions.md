@@ -420,7 +420,7 @@ Action::make('Send test notification')
     ->action(fn () => route('actions.notify', absolute: false))
 ```
 
-A `recordActions()` entry keeps `url()` and `action()` as plain strings carrying the `{key}` placeholder; see [Row actions](10-tables/04-row-actions.md) for that vocabulary, and [Making the whole row navigate](10-tables/04-row-actions.md#making-the-whole-row-navigate) for a record aware destination.
+A `recordActions()` entry keeps `url()` and `action()` as plain strings carrying the `{key}` placeholder; see [Row actions](tables/actions/row.mdx) for that vocabulary, and [Making the whole row navigate](tables/actions/row.mdx) for a record aware destination.
 
 ## Passing arguments to an action
 
@@ -521,10 +521,10 @@ public function deactivate(DeactivateUserRequest $request, User $user): Redirect
 }
 ```
 
-If you are porting from Filament, two details of its automatic version are easy to assume and wrong. The first is that it is quieter than it looks: the success branch always runs, but it only sends anything when a title has been set, and a plain `Action::make()` has no default title, so most custom Filament actions show nothing at all. The second matters more, and it applies whenever the action works on a selection. Filament does not treat "your handler returned" as success. It compares the number of records it processed successfully against the number selected, and reports failure when they differ, decrementing that count both for records its per record authorization rejected and for ones your handler reported through `reportBulkProcessingFailure()`. So a Filament bulk action that skips half its selection announces a failure, and the one line you write in its place should count both sides if you want the same honesty. [Authorizing individual records](10-tables/05-bulk-actions.md#authorizing-individual-records) shows that arithmetic in a handler.
+If you are porting from Filament, two details of its automatic version are easy to assume and wrong. The first is that it is quieter than it looks: the success branch always runs, but it only sends anything when a title has been set, and a plain `Action::make()` has no default title, so most custom Filament actions show nothing at all. The second matters more, and it applies whenever the action works on a selection. Filament does not treat "your handler returned" as success. It compares the number of records it processed successfully against the number selected, and reports failure when they differ, decrementing that count both for records its per record authorization rejected and for ones your handler reported through `reportBulkProcessingFailure()`. So a Filament bulk action that skips half its selection announces a failure, and the one line you write in its place should count both sides if you want the same honesty. [Authorizing individual records](tables/actions/bulk.mdx) shows that arithmetic in a handler.
 
 See [Notifications](07-notifications.md) for the status vocabulary, the body and duration options, and how a notification reaches the reader after a redirect.
 
 Design rationale: [ADR-0008 Actions](adr/0008-actions.md), [ADR-0015 Action groups](adr/0015-action-groups.md), and [ADR-0017 Serialization-time closures](adr/0017-serialization-time-closures.md).
 
-Related pages: [Row actions](10-tables/04-row-actions.md), [Notifications](07-notifications.md), [Forms getting started](forms/overview.mdx), [Closures](13-closures.md).
+Related pages: [Row actions](tables/actions/row.mdx), [Notifications](07-notifications.md), [Forms getting started](forms/overview.mdx), [Closures](13-closures.md).

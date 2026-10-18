@@ -72,4 +72,4 @@ The pagination controls the renderer draws are localized through the keys above.
 
 Design rationale: [ADR-0014 Localization](adr/0014-localization.md).
 
-Related pages: [Global configuration](11-global-configuration.md), [Searching and filtering](10-tables/03-searching-and-filtering.md).
+Related pages: [Global configuration](11-global-configuration.md), [Searching and filtering](tables/filters/overview.mdx).

@@ -223,7 +223,7 @@ class TasksRelationManager extends RelationManager
 }
 ```
 
-`getUrl()` binds the parent and leaves the child as the `{key}` placeholder that a row action substitutes per row. An [export action](23-exports.md) posts to `getUrl($resource, 'export', $parent)`, or with the bulk action's key as a fourth argument, and exports this parent's rows. An [import action](24-imports.md) posts to `getUrl($resource, 'import', $parent)`, with its upload and example routes beneath. Everything else is the ordinary [action](06-actions.md) and [bulk action](10-tables/05-bulk-actions.md) machinery: a create or edit action carries a `schema()` and opens a modal, a delete carries `requiresConfirmation()`, and a bulk delete posts the usual selection envelope, resolved against this relation.
+`getUrl()` binds the parent and leaves the child as the `{key}` placeholder that a row action substitutes per row. An [export action](23-exports.md) posts to `getUrl($resource, 'export', $parent)`, or with the bulk action's key as a fourth argument, and exports this parent's rows. An [import action](24-imports.md) posts to `getUrl($resource, 'import', $parent)`, with its upload and example routes beneath. Everything else is the ordinary [action](06-actions.md) and [bulk action](tables/actions/bulk.mdx) machinery: a create or edit action carries a `schema()` and opens a modal, a delete carries `requiresConfirmation()`, and a bulk delete posts the usual selection envelope, resolved against this relation.
 
 The attach, detach, associate and dissociate actions are built for you rather than by hand, because each one needs a route and a picker the manager already knows about. See [attaching and detaching](#attaching-and-detaching) below.
 
@@ -498,4 +498,4 @@ protected function regions(): array
 
 Naming the region through `getQueryStringIdentifier()` rather than the literal `'tasks'` is worth the extra characters: the region name and the table's state namespace must match, and deriving both from one method means they cannot drift.
 
-Related pages: [Resources](16-resources.md), [Pages](15-pages.md), [Tables getting started](10-tables/01-getting-started.md), [Bulk actions](10-tables/05-bulk-actions.md), [Modals and effects](14-modals-and-effects.md).
+Related pages: [Resources](16-resources.md), [Pages](15-pages.md), [Tables getting started](10-tables/01-getting-started.md), [Bulk actions](tables/actions/bulk.mdx), [Modals and effects](14-modals-and-effects.md).

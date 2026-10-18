@@ -1,0 +1,185 @@
+---
+title: "Column groups"
+description: "Put one heading over several table columns with ColumnGroup, and control its alignment, wrapping, responsive visibility and reordering."
+---
+
+`ColumnGroup` draws one heading over a run of columns, in a header row of its own above the column headers. Pass it to `columns()` beside ordinary columns, in the place the group should sit.
+
+```php
+use Oriel\Oriel\Schema\Columns\ColumnGroup;
+use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->records([
+        ['_key' => '1', 'name' => 'Apollo', 'status' => 'active', 'due_date' => '2026-11-01', 'budget' => 120000, 'code' => 'AP-100', 'description' => 'Crew capsule integration and flight software.'],
+        ['_key' => '2', 'name' => 'Borealis', 'status' => 'planned', 'due_date' => '2027-02-15', 'budget' => 80000, 'code' => 'BO-200', 'description' => 'Aurora monitoring network.'],
+    ])
+    ->reorderableColumns()
+    ->columns([
+        TextColumn::make('name')
+            ->label('Project')
+            ->searchable()
+            ->sortable(),
+        ColumnGroup::make('Schedule', [
+            TextColumn::make('status')
+                ->label('Status')
+                ->badge()
+                ->toggleable(),
+            TextColumn::make('due_date')
+                ->label('Due')
+                ->date()
+                ->sortable()
+                ->toggleable()
+                ->visibleFrom('md'),
+        ]),
+        ColumnGroup::make('Money', [
+            TextColumn::make('budget')
+                ->label('Budget')
+                ->sortable()
+                ->alignEnd()
+                ->toggleable()
+                ->summarize(Sum::make()->label('Total')),
+            TextColumn::make('code')
+                ->label('Code')
+                ->toggleable(),
+        ])
+            ->alignCenter(),
+        ColumnGroup::make('Notes', [
+            TextColumn::make('description')
+                ->label('Description')
+                ->limit(24)
+                ->toggleable(),
+        ])
+            ->visibleFrom('lg'),
+    ])
+```
+
+<Frame>
+  <img src="/images/tables/columns/groups/overview.png" alt="Table with Schedule, Money and Notes headings above their columns and an ungrouped Project column" />
+</Frame>
+
+The members are ordinary columns in every other respect. They sort, search, summarize, toggle and export as they would outside a group, and a table can mix grouped and ungrouped columns, as the `Project` column above does.
+
+## Aligning and wrapping the heading
+
+The heading is left aligned and stays on one line. You may place the label over its columns using `alignment()`, or the shorthands `alignStart()`, `alignCenter()` and `alignEnd()`. You may let a long label wrap using `wrapHeader()`.
+
+```php
+use Oriel\Oriel\Schema\Columns\ColumnGroup;
+use Oriel\Oriel\Schema\Columns\Summarizers\Sum;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+ColumnGroup::make('Money', [
+    TextColumn::make('budget')
+        ->label('Budget')
+        ->sortable()
+        ->alignEnd()
+        ->toggleable()
+        ->summarize(Sum::make()->label('Total')),
+    TextColumn::make('code')
+        ->label('Code')
+        ->toggleable(),
+])
+    // or ->wrapHeader()
+    ->alignCenter()
+```
+
+<Frame>
+  <img src="/images/tables/columns/groups/aligned.png" alt="Money column group with its heading centered over the Budget and Code columns" />
+</Frame>
+
+`alignment()` takes an `Alignment` case or one of `start`, `center` and `end`. Any other value throws.
+
+## Hiding a group on some screen sizes
+
+You may take the whole group off a screen size using `hiddenFrom()`, which hides it from a breakpoint upward, or `visibleFrom()`, which hides it below one. The breakpoints are `sm`, `md`, `lg`, `xl` and `2xl`, and any other value throws.
+
+```php
+use Oriel\Oriel\Schema\Columns\ColumnGroup;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+ColumnGroup::make('Notes', [
+    TextColumn::make('description')
+        ->label('Description')
+        ->limit(24)
+        ->toggleable(),
+])
+    ->visibleFrom('lg')
+```
+
+A member's own `hiddenFrom()` and `visibleFrom()` work inside a group too. The group's setting applies to every member together.
+
+## Narrowing the heading with its columns
+
+The heading spans the members that are on screen. A member the reader turns off in the column manager, one a screen size hides, or one your own `hidden()` condition removes, narrows the heading by one column. A group with no member left draws no heading at all.
+
+A table that stacks its rows on small screens draws no header rows below the `sm` breakpoint, so the group heading disappears there as well.
+
+## Setting the label
+
+The label is the first argument to `make()`, and `label()` replaces it. Both accept a closure, and `translateLabel()` passes the text through Laravel's translator. The label is plain text.
+
+```php
+use Oriel\Oriel\Schema\Columns\ColumnGroup;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+ColumnGroup::make('tables.groups.delivery', [
+    TextColumn::make('city')->label('City'),
+    TextColumn::make('country')->label('Country'),
+])
+    ->translateLabel()
+```
+
+The members may also come from a closure, using `columns()`, which takes the same list `make()` does.
+
+## Adding extra attributes
+
+You may add HTML attributes to the heading cell using `extraHeaderAttributes()`. They reach the element exactly as written, under the same rules as the [extra attributes on a column](/tables/columns/overview#adding-extra-attributes): a second call replaces the first, `merge: true` adds a layer, and attribute names and values are not filtered.
+
+```php
+use Oriel\Oriel\Schema\Columns\ColumnGroup;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+ColumnGroup::make('Delivery address', [
+    TextColumn::make('city')->label('City'),
+    TextColumn::make('country')->label('Country'),
+])
+    ->alignCenter()
+    ->wrapHeader()
+    ->visibleFrom('md')
+    ->extraHeaderAttributes(['data-group' => 'delivery'])
+```
+
+## Reordering columns in a group
+
+When the table calls `reorderableColumns()`, readers can reorder the members of a group among themselves. They can also move an ungrouped column past a whole group, and move a group as one block using the grip on its heading. A column cannot leave its group, and a column outside it cannot move in, because the heading spans one unbroken run. A move the run refuses leaves the column where it was.
+
+A column that is hidden at the moment never blocks a move. A hidden member travels with its group, and a hidden column beside a group stays outside it.
+
+On a reorderable table, a group whose members are only partly `fixed()` throws, because the fixed members pin to the start edge and would split the heading. Mark every member `fixed()` or none. Members your own `hidden()` condition removes are not counted, and a table that does not reorder ignores `fixed()`.
+
+## Knowing what a group cannot hold
+
+A group holds table columns only, and each column belongs to at most one group. These cases throw when the table builds:
+
+- A group with no columns, which would head nothing.
+- A layout column or any other non column inside a group.
+- A column placed in two groups.
+- A group beside layout columns, because a table of layout columns has no header row for the heading to sit in. Use one or the other.
+
+## Method reference
+
+- `make(Closure|string $label, array|Closure $columns = [])` Create a group with a heading and its columns.
+- `label(Closure|string $label)` Replace the heading text.
+- `translateLabel(bool $shouldTranslateLabel = true)` Pass the label through Laravel's translator.
+- `columns(array|Closure $columns)` Replace the group's columns.
+- `alignment(Alignment|Closure|string|null $alignment)` Place the heading over its columns: `start`, `center` or `end`.
+- `alignStart()` Align the heading to the start.
+- `alignCenter()` Center the heading.
+- `alignEnd()` Align the heading to the end.
+- `wrapHeader(Closure|bool $condition = true)` Let a long heading wrap.
+- `hiddenFrom(Closure|string|null $breakpoint)` Hide the group from a breakpoint upward.
+- `visibleFrom(Closure|string|null $breakpoint)` Hide the group below a breakpoint.
+- `extraHeaderAttributes(Closure|array $attributes, bool $merge = false)` Attributes added to the heading cell.

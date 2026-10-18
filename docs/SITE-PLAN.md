@@ -6,7 +6,7 @@ The plan for Oriel's Mintlify site: the navigation tree, the screenshot pipeline
 
 The site lives in `docs/`: `docs.json` at the root, one `.mdx` file per page in folders that mirror the navigation (`forms/text-input.mdx`), images under `docs/images/`. `.mintignore` excludes every `.md` file, `adr/`, `bin/` and the generated parity HTML, so the legacy pages, the instruments and the decision records are never published, indexed or reachable by URL. Mintlify serves `llms.txt` and its MCP server from the published pages automatically.
 
-Batches 1, 5, 2 and 7 are finished: thirty six pages are live in `docs.json` (introduction, the layout components, the forms, the tables core and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
+Batches 1, 5, 2, 7 and 8 are finished: forty four pages are live in `docs.json` (introduction, the layout components, the forms, the tables core and interaction, and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
 
 ## Navigation tree
 
@@ -82,14 +82,14 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 | `tables/columns/image` | Image column, stacked, circular | 10-tables/02-columns | `/oriel-users` | S | done |
 | `tables/columns/color` | Color column | 10-tables/02-columns | `/oriel-projects` | XS | done |
 | `tables/columns/relationships` | Relationship paths and aggregates | 10-tables/02-columns | `/oriel-projects` | S | done |
-| `tables/columns/editable` | Toggle, checkbox, select and text input columns, server side edits | 10-tables/02-columns | `/oriel-select-cells`, `/oriel-projects` | M | 8 |
-| `tables/columns/groups` | Column groups | 10-tables/02-columns | `/oriel-column-groups` | S | 8 |
-| `tables/search` | Global and per column search | 10-tables/03-searching-and-filtering | `/oriel-users` | S | 8 |
-| `tables/filters/overview` | Select, ternary and custom filters, defaults, indicators | 10-tables/03-searching-and-filtering | `/oriel-users` | M | 8 |
-| `tables/filters/layout` | Filter placement, form columns, buttons | 10-tables/03-searching-and-filtering | `/oriel-filter-placement` | S | 8 |
-| `tables/filters/query-builder` | Query builder constraints and groups | 10-tables/09-query-builder | `/oriel-query-builder` | M | 8 |
-| `tables/actions/row` | Row actions, record URLs | 10-tables/04-row-actions | `/oriel-users` | S | 8 |
-| `tables/actions/bulk` | Bulk actions, selection, select all matching, handling the request | 10-tables/05-bulk-actions | `/oriel-users` | M | 8 |
+| `tables/columns/editable` | Toggle, checkbox, select and text input columns, server side edits | 10-tables/02-columns | `/oriel-select-cells`, `/oriel-projects` | M | done |
+| `tables/columns/groups` | Column groups | 10-tables/02-columns | `/oriel-column-groups` | S | done |
+| `tables/search` | Global and per column search | 10-tables/03-searching-and-filtering | `/oriel-users` | S | done |
+| `tables/filters/overview` | Select, ternary and custom filters, defaults, indicators | 10-tables/03-searching-and-filtering | `/oriel-users` | M | done |
+| `tables/filters/layout` | Filter placement, form columns, buttons | 10-tables/03-searching-and-filtering | `/oriel-filter-placement` | S | done |
+| `tables/filters/query-builder` | Query builder constraints and groups | 10-tables/09-query-builder | `/oriel-query-builder` | M | done |
+| `tables/actions/row` | Row actions, record URLs | 10-tables/04-row-actions | `/oriel-users` | S | done |
+| `tables/actions/bulk` | Bulk actions, selection, select all matching, handling the request | 10-tables/05-bulk-actions | `/oriel-users` | M | done |
 | `tables/columns/manager` | Column manager, toggling and reordering columns | 10-tables/06-column-manager | `/oriel-users` | S | 9 |
 | `tables/summaries` | Column summaries | 10-tables/07-summaries | `/oriel-group-report` | S | 9 |
 | `tables/layout` | Split, stack and panel layouts | 10-tables/08-layout-columns | `/oriel-responsive-cards`, `/oriel-notifications` | S | 9 |
@@ -191,6 +191,7 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 - Framing: each shot names a playground path, a target element and optional steps. The script marks the target, makes everything else on the page invisible, optionally pins the target's width (560 for fields, 720 for sections) so text stays near its real size in the docs column, and clips to the target plus 24 pixels.
 - Output: `docs/images/<page path>/<state>.png`, committed. Same page, same bytes: three consecutive runs produced identical hashes.
 - Clock: the browser clock starts at 2026-10-15 10:00 and the served app's Carbon clock is pinned to the same instant (an `auto_prepend_file` loaded through `PHP_INI_SCAN_DIR`), so calendars and relative dates ("2 months ago") come out the same on every run. The served app gets a long session lifetime, because the browser checks cookie expiry against the real clock.
+- Popovers: an open modal sets `aria-hidden` on the rest of the page, so `section()` matches headings by text, not role. Targets that appear during the steps can be pinned after them (`pinAfterSteps`).
 - Tables: `column()` crops one column's header, first rows and summary cells. The users table is shot sorted by name (`?sort=name`), which keeps leftover live check accounts out of the images.
 - Hiding: a shot may name parts inside its target to remove (`hide`), such as a playground field's helper text the documented snippet does not declare.
 - Determinism limits: relative dates (`since()`, `diffForHumans()`) and `now()` based seed values on `/oriel-users`, `/oriel-projects/{record}` and `/oriel-notifications` drift with the clock, and the dashboard stats poll. Shots of those pages need a mask option (blank the element before capture) or MISSING 9. None of the current shots touch them.
@@ -240,7 +241,7 @@ Every page carries a `description` in its frontmatter and opens with a summary p
 | 5 (done) | Layout: schemas overview, section, grid, flex, fieldset, tabs, wizard, fused group, stack, text heading badge (10) | 1 M, 7 S, 2 XS | Every later example nests in these. |
 | 2 (done) | Choice and structured fields (8) | 1 M, 5 S, 2 XS | Completes the common fields. |
 | 7 (done) | Tables core: overview, sorting and pagination, columns overview, text, icon, image, color, relationships (8) | 3 M, 4 S, 1 XS | The second most used surface. |
-| 8 | Table interaction: editable columns, column groups, search, filters, filter layout, query builder, row and bulk actions (8) | 4 M, 4 S | Completes tables for real use. |
+| 8 (done) | Table interaction: editable columns, column groups, search, filters, filter layout, query builder, row and bulk actions (8) | 4 M, 4 S | Completes tables for real use. |
 | 10 | Actions and notifications (8) | 3 M, 5 S | Needed before resources. |
 | 11 | Resources and relation managers (8) | 3 M, 5 S | Ties forms, tables and actions together. |
 | 3 | Rich fields (8) | 2 M, 3 S, 3 XS | Heavier fields, fewer users. |
@@ -253,7 +254,7 @@ Every page carries a `description` in its frontmatter and opens with a summary p
 
 Each batch regenerates its screenshots through the pipeline, files any missing demo it needs, and runs `docs/bin/check`.
 
-A batch deletes each legacy page whose every destination has landed, retargets links that pointed at it, and moves its snippet ledger entries to the site page. A page that also feeds a later batch stays until that batch: `03-rendering-schemas.md` (pages, batch 12), `05-forms/04-select.md` (modal table select, batch 4), `05-forms/27-field-chrome.md` (infolist entries, batch 6), `10-tables/02-columns.md` (editable columns and column groups, batch 8) and `10-tables/01-getting-started.md` (deferred loading, batch 9). The wire protocol appendix moved into batch 1 because the guard for the "versioned, not frozen" statement reads the overview's link to it.
+A batch deletes each legacy page whose every destination has landed, retargets links that pointed at it, and moves its snippet ledger entries to the site page. A page that also feeds a later batch stays until that batch: `03-rendering-schemas.md` (pages, batch 12), `05-forms/04-select.md` (modal table select, batch 4), `05-forms/27-field-chrome.md` (infolist entries, batch 6) and `10-tables/01-getting-started.md` (deferred loading, batch 9). The wire protocol appendix moved into batch 1 because the guard for the "versioned, not frozen" statement reads the overview's link to it.
 
 ## Defects found in the reference pages
 
@@ -261,4 +262,6 @@ A batch deletes each legacy page whose every destination has landed, retargets l
 - `05-forms/14-repeater.md` says an untouched key value map inside a repeater row submits an empty string. That defect was fixed; it now submits `{}`. The key value page states the current behaviour.
 - `05-forms/19-color-picker.md` describes swatch and picker panels. The field renders the browser's own color input beside a text input.
 - `TagsInput` accepts the six affix setters and the PHP tests list it as an affix consumer, but `OrielTagsInput.vue` draws none of them, so an affix on a tags input is silently dropped. The tags input page leaves the affixes out until the renderer draws them or the setters go.
+- `tests/TableRowChromeTest.php` names a test "leaves a per-action setter free to override" for `modifyUngroupedRecordActionsUsing()`, but it asserts only the modifier's color. Running the code shows the modifier runs after the action is built and overrides the action's own setters; the row actions page states the real order, and the test's name overstates what it checks.
+- `10-tables/03-searching-and-filtering.md` said the filter form's reset clears filters only. It also clears the search and the per column searches; only the chip row's clear all is filters only.
 - `05-forms/02-text-input.md` says `required()` and `maxLength()` are visual or browser only. Under schema composition they are rule sources (`05-forms/07-validation.md`). The site page states both.
