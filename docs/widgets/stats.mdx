@@ -1,0 +1,171 @@
+---
+title: "Stats"
+description: "Show a headline number with a label, a supporting line, an icon, a trend line and an optional link, and keep it fresh on a timer."
+---
+
+A stat is a tile that shows one number under a label. Reach for it to put totals and counts at the top of a [dashboard](/widgets/dashboards) or a list page.
+
+```php
+use Oriel\Oriel\Schema\Components\Stat;
+
+Stat::make('Open projects', 42)
+```
+
+`Stat::make()` takes a label and a value, in that order, and both are required. The value may be a number or a string. Oriel shows whichever you gave it, so format on the server, where you know the locale and the currency:
+
+```php
+use Oriel\Oriel\Schema\Components\Stat;
+
+Stat::make('Budget committed', '$'.number_format(184500))
+```
+
+## Adding a supporting line
+
+You may add a second line under the value using `description()`, and put an icon beside it using `descriptionIcon()`. The icon sits after the text by default. Pass `IconPosition::Before` to move it to the leading edge.
+
+```php
+use Oriel\Oriel\Schema\Components\Stat;
+
+Stat::make('Projects', Project::query()->count())
+    ->description('Every project in the workspace')
+    ->descriptionIcon('waypoints')
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/widgets/stats/description.png" alt="Stat tile with a label, a value, and a supporting line with an icon after it" />
+  <img className="hidden dark:block" src="/images/widgets/stats/description-dark.png" alt="Stat tile with a label, a value, and a supporting line with an icon after it" />
+</Frame>
+
+```php
+use Oriel\Oriel\Schema\Components\Stat;
+use Oriel\Oriel\Schema\Enums\IconPosition;
+
+Stat::make('Tasks done', 37)
+    ->description('7% more than last week')
+    ->descriptionIcon('trending-up', IconPosition::Before)
+    ->descriptionColor('success')
+```
+
+## Coloring a tile
+
+`color()` colors the value. `icon()` puts a separate icon in the tile's top corner, and `iconColor()` colors it. The icon takes the tile's color when you set no icon color. `descriptionColor()` colors only the supporting line, so the three can differ. Colors are `primary`, `danger`, `success`, `warning`, `info` and `gray`.
+
+```php
+use Oriel\Oriel\Schema\Components\Stat;
+
+Stat::make('Budget committed', '$'.number_format((float) Project::query()->sum('budget')))
+    ->description('Across active projects')
+    ->icon('circle-alert')
+    ->iconColor('warning')
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/widgets/stats/icon.png" alt="Stat tile with a warning colored icon in its top corner" />
+  <img className="hidden dark:block" src="/images/widgets/stats/icon-dark.png" alt="Stat tile with a warning colored icon in its top corner" />
+</Frame>
+
+## Styling the value
+
+`badge()`, `weight()` and `size()` style the value the way they style a [table column](/tables/columns/text) or an [infolist entry](/infolists/text-entry). `badge()` wraps the value in a bordered chip, `weight()` takes a `FontWeight` and `size()` takes a `TextSize`.
+
+```php
+use Oriel\Oriel\Schema\Components\Stat;
+use Oriel\Oriel\Schema\Enums\FontWeight;
+
+Stat::make('Overdue', 6)
+    ->color('danger')
+    ->weight(FontWeight::Bold)
+```
+
+## Adding a trend line
+
+You may draw a sparkline under the value by passing a flat list of numbers to `chart()`. The line takes the tile's color, or the color you pass to `chartColor()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Stat;
+
+Stat::make('Tasks done', Task::query()->where('done', true)->count())
+    ->description(sprintf('%d still open', Task::query()->where('done', false)->count()))
+    ->descriptionIcon('trending-up')
+    ->descriptionColor('success')
+    ->color('success')
+    ->chart([2, 5, 4, 9, 6, 8, 3])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/widgets/stats/chart.png" alt="Stat tile with a green value and a sparkline beneath it" />
+  <img className="hidden dark:block" src="/images/widgets/stats/chart-dark.png" alt="Stat tile with a green value and a sparkline beneath it" />
+</Frame>
+
+Pass `null` to omit the sparkline. An empty list throws, and so does a list that holds anything other than numbers. The sparkline is decorative and hidden from screen readers, since the label and the value already carry the information.
+
+<Note>
+The sparkline is drawn with [Chart.js](https://www.chartjs.org), an optional peer dependency of the renderer. Install it with `npm install chart.js`. Without it, the tile still shows its label, value and description, and omits the line.
+</Note>
+
+## Linking a tile
+
+You may turn the value into a link using `url()`. Pass `true` as the second argument, or call `openUrlInNewTab()`, to open it in a new tab. A stat has no record, so a `{key}` placeholder in the URL throws.
+
+```php
+use Oriel\Oriel\Schema\Components\Stat;
+
+Stat::make('Open projects', 42)
+    ->url('/projects?status=active', shouldOpenInNewTab: true)
+```
+
+The link wraps the value and not the whole tile, so a tile can carry a link and an action at once.
+
+## Adding an action
+
+You may attach an [action](/actions/overview) to a tile using `action()`. It renders at the bottom of the tile.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Stat;
+
+Stat::make('Open projects', 42)
+    ->action(Action::make('View all')->url('/projects'))
+```
+
+## Placing stats in a grid
+
+There is no stats container. Put the tiles in a [grid](/schemas/grid), which decides the columns. Each tile draws its own card. `Grid::make(3)` gives three columns from the `lg` breakpoint up and one below it, so a row of stats stacks on a phone without further work. `columnSpan()` makes a tile wider than its neighbours.
+
+```php
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Stat;
+
+Grid::make(3)->schema([
+    Stat::make('Projects', 12),
+    Stat::make('Tasks done', 37),
+    Stat::make('Budget committed', '$184,500'),
+])
+```
+
+## Refreshing on a timer
+
+You may re-read a stat's value on a timer using `pollingInterval()`. It takes a duration such as `'10s'` or `'750ms'`. Polling is off by default, and an interval under one second throws. A polling stat must sit inside a region, which the page reloads on each tick. [Dashboards](/widgets/dashboards#refreshing-on-a-timer) shows how to set that up and what stops a poll.
+
+## Method reference
+
+- `make(?string $label = null, string|int|float|Closure|null $value = null)` Creates the tile. Both arguments are required in practice.
+- `label(string|Closure $label)` The text above the value.
+- `value(string|int|float|Closure|null $value)` The number or string shown.
+- `description(string|Closure|null $description)` A supporting line under the value.
+- `descriptionIcon(string|Closure|null $icon, IconPosition|string|null $position = null)` An icon beside the supporting line, after the text by default.
+- `descriptionColor(string|Closure|null $color)` Color of the supporting line.
+- `icon(string|Closure|null $icon)` An icon in the tile's top corner.
+- `iconColor(string|Closure|null $color)` Color of that icon. Defaults to the tile's color.
+- `color(string|Closure|null $color)` Color of the value.
+- `badge(bool|Closure $condition = true)` Wraps the value in a bordered chip.
+- `weight(FontWeight|string|null $weight)` Font weight of the value.
+- `size(TextSize|string|null $size)` Text size of the value.
+- `url(string|Closure|null $url, bool|Closure $shouldOpenInNewTab = false)` Links the value.
+- `openUrlInNewTab(bool|Closure $condition = true)` Opens the link in a new tab.
+- `action(Action $action)` An action at the bottom of the tile.
+- `chart(array|Closure|null $chart)` A flat list of numbers drawn as a sparkline.
+- `chartColor(string|Closure|null $color)` Color of the sparkline. Defaults to the tile's color.
+- `pollingInterval(string|Closure|null $interval)` Reloads the tile's region on a timer.
+
+Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).

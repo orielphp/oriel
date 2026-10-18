@@ -170,10 +170,26 @@
                 ]
             },
             {
+                "group": "Pages",
+                "pages": [
+                    "pages/overview",
+                    "pages/regions"
+                ]
+            },
+            {
+                "group": "Widgets",
+                "pages": [
+                    "widgets/stats",
+                    "widgets/charts",
+                    "widgets/dashboards"
+                ]
+            },
+            {
                 "group": "Advanced",
                 "pages": [
                     "advanced/reactivity",
                     "advanced/saved-views",
+                    "advanced/global-search",
                     "advanced/wire-protocol"
                 ]
             }

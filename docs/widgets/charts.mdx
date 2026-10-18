@@ -1,0 +1,212 @@
+---
+title: "Charts"
+description: "Draw bar, line, pie and other Chart.js charts from PHP, with several series, options, a data table, an empty state and polling."
+---
+
+A chart draws one or more series of numbers. Reach for it on a [dashboard](/widgets/dashboards) when a trend or a split reads better as a picture than as a table.
+
+```php
+use Oriel\Oriel\Schema\Components\Chart;
+
+Chart::make('Projects created')
+    ->chartType('line')
+    ->labels(['March', 'April', 'May', 'June'])
+    ->dataset('Created', [4, 9, 7, 12])
+```
+
+`Chart::make()` takes a heading, which is required. The heading is the canvas's accessible name, so a chart without one throws. The chart type defaults to `bar`.
+
+<Note>
+Charts are drawn with [Chart.js](https://www.chartjs.org), an optional peer dependency of the renderer. Install it with `npm install chart.js`. Without it, a chart still renders its heading, its description and its data table, with the table already open.
+</Note>
+
+## Choosing the chart type
+
+You may set the type using `chartType()`, which takes `bar`, `line`, `pie`, `doughnut`, `polarArea`, `radar`, `scatter` or `bubble`. Any other value throws. The method is `chartType()` and not `type()`, because every component already has a `type()` of its own.
+
+```php
+use Oriel\Oriel\Schema\Components\Chart;
+
+Chart::make('Budget by status')
+    ->chartType('doughnut')
+    ->labels(['Draft', 'Active', 'Archived'])
+    ->dataset('Budget', [40000, 120000, 24500])
+```
+
+## Adding datasets
+
+Add a series with `dataset()`, which takes a label and a list of values. Every type except `scatter` and `bubble` plots one value per label, so each series needs as many values as `labels()` has entries. Write a gap as `null`.
+
+Call `dataset()` again for another series. The order of the calls is the order of the legend, and the legend appears once there is more than one series. The optional third argument names a color. Without it, each series takes the next color in the palette.
+
+```php
+use Oriel\Oriel\Schema\Components\Chart;
+
+Chart::make('Projects')
+    ->chartType('bar')
+    ->labels(['May', 'June', 'July'])
+    ->dataset('Created', [4, 9, 7], 'primary')
+    ->dataset('Archived', [1, 2, null], 'gray')
+```
+
+## Plotting points
+
+`scatter` and `bubble` charts plot points instead of values and take no labels. A scatter point is `['x' => 2, 'y' => 3]`, and a bubble point adds `'r'` for its radius. Every coordinate must be a number.
+
+```php
+use Oriel\Oriel\Schema\Components\Chart;
+
+Chart::make('Estimate against actual')
+    ->chartType('scatter')
+    ->dataset('Tasks', [
+        ['x' => 2, 'y' => 3],
+        ['x' => 5, 'y' => 4],
+    ])
+```
+
+## Describing and sizing the chart
+
+`description()` adds a line under the heading. The heading and the description together become the canvas's accessible name. `maxHeight()` caps the height of the canvas with any CSS length.
+
+```php
+use Oriel\Oriel\Schema\Components\Chart;
+
+Chart::make('Projects created')
+    ->chartType('bar')
+    ->description('The last six months, by month created.')
+    ->labels(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'])
+    ->dataset('Created', [3, 5, 4, 8, 6, 9])
+    ->maxHeight('14rem')
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/widgets/charts/described.png" alt="Bar chart with a heading, a description and one series" />
+  <img className="hidden dark:block" src="/images/widgets/charts/described-dark.png" alt="Bar chart with a heading, a description and one series" />
+</Frame>
+
+## Passing options to Chart.js
+
+`options()` takes an array that is merged over the renderer's own Chart.js options. Use it to hide the legend, set axis limits or change a tooltip. It takes an array of data only, never JavaScript.
+
+```php
+use Oriel\Oriel\Schema\Components\Chart;
+
+Chart::make('Projects')
+    ->chartType('bar')
+    ->labels(['July'])
+    ->dataset('Created', [7])
+    ->options(['plugins' => ['legend' => ['display' => false]]])
+```
+
+To add behaviour that is code, register a Chart.js plugin in the browser. Call `registerChartPlugins()` once, before the first chart renders. Your plugins register after Oriel's own, so one of yours can replace a built-in.
+
+```ts
+import { registerChartPlugins } from '@oriel/vue3';
+import annotationPlugin from 'chartjs-plugin-annotation';
+
+registerChartPlugins(annotationPlugin);
+```
+
+## Showing the data as a table
+
+Every chart renders its numbers a second time as a real table, for readers who cannot see the canvas. By default the table is in the page for screen readers and has no visible control. Call `dataTable()` to show it as a "View as data table" disclosure under the chart.
+
+```php
+use Oriel\Oriel\Schema\Components\Chart;
+
+Chart::make('Tasks completed')
+    ->chartType('line')
+    ->description('The last seven days.')
+    ->labels(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+    ->dataset('Completed', [2, 5, 4, 9, 6, 8, 3])
+    ->maxHeight('14rem')
+    ->dataTable()
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/widgets/charts/data-table.png" alt="Line chart with its data table disclosure open beneath it" />
+  <img className="hidden dark:block" src="/images/widgets/charts/data-table-dark.png" alt="Line chart with its data table disclosure open beneath it" />
+</Frame>
+
+`dataTable(false)` removes the table altogether. Do that only when the surrounding page gives the same numbers in text, since the canvas alone is invisible to a screen reader.
+
+## Collapsing a chart
+
+`collapsible()` lets the reader fold the chart away under its heading. `collapsed()` starts it folded and implies `collapsible()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Chart;
+
+Chart::make('Tasks completed')
+    ->chartType('line')
+    ->description('The last seven days.')
+    ->labels(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+    ->dataset('Completed', [2, 5, 4, 9, 6, 8, 3])
+    ->maxHeight('14rem')
+    ->dataTable()
+    ->collapsible()
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/widgets/charts/collapsed.png" alt="Collapsible chart folded away, showing only its heading and description" />
+  <img className="hidden dark:block" src="/images/widgets/charts/collapsed-dark.png" alt="Collapsible chart folded away, showing only its heading and description" />
+</Frame>
+
+## Writing the empty state
+
+A chart whose series are all empty shows an empty state in place of the canvas. `emptyStateHeading()`, `emptyStateDescription()` and `emptyStateIcon()` set its words and its icon. When you leave the heading unset, the chart uses a localized default. There is no default icon.
+
+```php
+use Oriel\Oriel\Schema\Components\Chart;
+
+Chart::make('Invoices raised')
+    ->chartType('bar')
+    ->description('Nothing to plot yet.')
+    ->labels(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'])
+    ->dataset('Raised', [])
+    ->maxHeight('14rem')
+    ->emptyStateHeading('No invoices yet')
+    ->emptyStateDescription('Invoices you raise will chart here, by the month they were raised.')
+    ->emptyStateIcon('inbox')
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/widgets/charts/empty-state.png" alt="Chart showing an inbox icon, a heading and a description in place of a canvas" />
+  <img className="hidden dark:block" src="/images/widgets/charts/empty-state-dark.png" alt="Chart showing an inbox icon, a heading and a description in place of a canvas" />
+</Frame>
+
+One empty series beside a series with data throws, because it would draw a picture of the wrong thing.
+
+## Catching malformed data
+
+A chart checks its own data when the page serializes, and throws instead of drawing something plausible, in these cases:
+
+- no `dataset()` at all, or no `labels()` on a chart that plots one value per label;
+- one empty series beside a series with data;
+- a series whose length differs from the labels;
+- a value that is not a number or `null`;
+- a `scatter` or `bubble` point missing a numeric `x`, `y` or (for `bubble`) `r`;
+- an unknown chart type.
+
+## Refreshing on a timer
+
+You may re-read a chart's data on a timer using `pollingInterval()`. It takes a duration such as `'30s'`, polling is off by default, and an interval under one second throws. A polling chart must sit inside a region. [Dashboards](/widgets/dashboards#refreshing-on-a-timer) shows how to set that up.
+
+## Method reference
+
+- `make(?string $heading = null)` Creates the chart. The heading is required.
+- `chartType(string $type)` One of `bar` (default), `line`, `pie`, `doughnut`, `polarArea`, `radar`, `scatter` or `bubble`.
+- `labels(array $labels)` One label per value. Not used by `scatter` and `bubble`.
+- `dataset(string $label, array $data, ?string $color = null)` Adds a series. Call again for more.
+- `description(string|Closure|null $description)` A line under the heading.
+- `maxHeight(?string $maxHeight)` Caps the canvas height with a CSS length.
+- `options(array $options)` Chart.js options merged over the defaults.
+- `dataTable(bool $visible = true)` Shows the data table as a disclosure, or with `false` removes it.
+- `collapsible(bool|Closure $condition = true)` Lets the reader fold the chart away.
+- `collapsed(bool|Closure $condition = true)` Starts folded. Implies `collapsible()`.
+- `emptyStateHeading(string|Closure $heading)` Heading shown when every series is empty.
+- `emptyStateDescription(string|Closure $description)` Text under the empty state heading.
+- `emptyStateIcon(string|Closure $icon)` Icon above the empty state heading.
+- `pollingInterval(string|Closure|null $interval)` Reloads the chart's region on a timer.
+
+Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).
