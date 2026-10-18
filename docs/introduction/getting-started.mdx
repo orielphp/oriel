@@ -1,0 +1,183 @@
+---
+title: "Getting started"
+description: "Install Oriel's PHP package and Vue renderer in a Laravel and Inertia app, then serve your first page from a PHP class."
+---
+
+Oriel lets you build a Laravel app's interface in PHP. You describe a page with schema builders, Oriel sends it to the browser as JSON over Inertia, and a Vue renderer draws it. This page installs both halves and renders your first page.
+
+## Requirements
+
+- PHP 8.5 or newer
+- Laravel 12 or 13
+- Inertia 3 with the Vue 3 adapter
+- Vue 3.5 or newer
+- Tailwind CSS 4 with the shadcn token set
+
+<Note>
+If your record keys can exceed 2^53, turn on `preserve_big_integers` in `config/inertia.php`. Without it, the browser rounds those keys to a neighbouring number.
+</Note>
+
+## Installing the packages
+
+Oriel ships as two packages: `oriel/oriel` for PHP and `@oriel/vue3` for the browser. Neither is published to Packagist or npm yet, so you install both from local checkouts of their repositories.
+
+<Steps>
+<Step title="Require the PHP package">
+Add a path repository that points at your checkout of `oriel/oriel` to your app's `composer.json`:
+
+```json composer.json
+{
+    "repositories": [
+        { "type": "path", "url": "../oriel", "options": { "symlink": true } }
+    ]
+}
+```
+
+Then require it:
+
+```bash
+composer require oriel/oriel:@dev
+```
+</Step>
+<Step title="Build and install the renderer">
+The renderer is consumed as built output. Build your checkout of `@oriel/vue3` first:
+
+```bash
+npm run build --prefix ../oriel-vue3
+```
+
+Add it to your app's `package.json` as a `file:` dependency:
+
+```json package.json
+{
+    "dependencies": {
+        "@oriel/vue3": "file:../oriel-vue3"
+    }
+}
+```
+
+Then install it with the libraries its components are built on:
+
+```bash
+npm install @tiptap/core @tiptap/extension-details @tiptap/extension-highlight @tiptap/extension-image @tiptap/extension-subscript @tiptap/extension-superscript @tiptap/extension-table @tiptap/extension-text-align @tiptap/pm @tiptap/starter-kit @tiptap/suggestion chart.js cropperjs easymde nouislider shadcn-vue tw-animate-css vue-currency-input
+```
+</Step>
+<Step title="Import the styles">
+Add one line to your main stylesheet, after Tailwind:
+
+```css resources/css/app.css
+@import 'tailwindcss';
+
+@import '@oriel/vue3/oriel.css';
+```
+
+This registers the class names, variants and colors the components use. It expects your app to define the shadcn base tokens.
+</Step>
+<Step title="Mount the toaster and the modal host">
+Notifications and modals render into two components you mount once, in a layout that persists across visits:
+
+```vue resources/js/layouts/AppLayout.vue
+<script setup lang="ts">
+import { OrielModalHost, OrielToaster } from '@oriel/vue3';
+import { useAppearance } from '@/composables/useAppearance';
+
+const { resolvedAppearance } = useAppearance();
+</script>
+
+<template>
+    <slot />
+
+    <OrielModalHost />
+    <OrielToaster :theme="resolvedAppearance" />
+</template>
+```
+
+`useAppearance` is the Laravel starter kit's light and dark helper. Any source works, as long as `theme` receives `light`, `dark` or `system`.
+</Step>
+<Step title="Add the page component">
+Every Oriel page renders the same Inertia component. Create it once:
+
+```vue resources/js/pages/OrielPage.vue
+<script setup lang="ts">
+import type { OrielEnvelope, OrielNode } from '@oriel/vue3';
+import { OrielPage } from '@oriel/vue3';
+
+defineProps<{
+    envelope: OrielEnvelope;
+    title?: string;
+    regions?: Record<string, OrielNode[]>;
+}>();
+</script>
+
+<template>
+    <OrielPage :envelope="envelope" :title="title" :regions="regions" />
+</template>
+```
+
+Then give it your layout where your Inertia app resolves layouts:
+
+```ts resources/js/app.ts
+createInertiaApp({
+    layout: (name) => (name === 'OrielPage' ? AppLayout : null),
+    // ...
+});
+```
+</Step>
+</Steps>
+
+## Creating your first page
+
+A page is a class that returns its components from `content()`. Oriel builds the envelope, renders the Inertia response and fills the document title from `$title`.
+
+```php app/Pages/LinkCheckPage.php
+namespace App\Pages;
+
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Components\Badge;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Text;
+
+class LinkCheckPage extends Page
+{
+    protected static ?string $title = 'Link check';
+
+    protected function content(): array
+    {
+        return [
+            Section::make('Oriel link check')
+                ->collapsible()
+                ->schema([
+                    Text::make('Core (oriel/oriel): dev-main')->color('gray'),
+                    Text::make('Renderer (@oriel/vue3): 1.0.0')->color('gray'),
+                    Badge::make('Rendered by @oriel/vue3'),
+                    Badge::make('Gray')->color('gray'),
+                    Badge::make('Danger')->color('danger'),
+                    Badge::make('Success')->color('success'),
+                    Badge::make('Warning')->color('warning'),
+                    Badge::make('Info')->color('info'),
+                ]),
+        ];
+    }
+}
+```
+
+A page is an invokable controller, so you bind it with a plain route. Middleware, names and authorization work as they do on any route.
+
+```php routes/web.php
+use App\Pages\LinkCheckPage;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/link-check', LinkCheckPage::class);
+```
+
+Visit `/link-check` and the renderer draws the section:
+
+<Frame>
+  <img src="/images/introduction/getting-started/first-page.png" alt="Section titled Oriel link check with two lines of gray text and six colored badges" />
+</Frame>
+
+The renderer never guesses at a component it does not know. In development it draws a placeholder naming the unknown type; in production it draws a short notice in its place and logs the type to the browser console.
+
+## Next steps
+
+- [Text input](/forms/text-input): collect a line of text, the field you will use most.

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Checks the documentation site: the site guard, the snippet runner and Mintlify's link check.
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+
+"${PHP_BINARY:-php8.5}" vendor/bin/pest tests/DocsSiteTest.php tests/DocsSnippetsTest.php
+(cd docs && npx --yes mint@4.2.1059 broken-links)
