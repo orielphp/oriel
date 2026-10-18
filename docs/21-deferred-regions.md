@@ -1,6 +1,6 @@
 # Deferred regions
 
-A region (see [Pages](15-pages.md)) is a named part of a page that reloads on its own. By default its content is built with the rest of the page, so an expensive region makes the whole page wait for it. A deferred region is one that is not built on the first paint at all: the page paints without it, the browser asks for it on a second request, and the region draws a placeholder in its own space until the content arrives.
+A region (see [Regions](pages/regions.mdx)) is a named part of a page that reloads on its own. By default its content is built with the rest of the page, so an expensive region makes the whole page wait for it. A deferred region is one that is not built on the first paint at all: the page paints without it, the browser asks for it on a second request, and the region draws a placeholder in its own space until the content arrives.
 
 This is a perceived performance feature rather than a capability. Nothing you can express in a deferred region is unavailable in an ordinary one, and a page whose regions are all cheap should leave them alone.
 
@@ -75,7 +75,7 @@ So if a region does work that can plausibly fail, prefer the load trigger.
 
 ## Polling a deferred region
 
-A deferred region composes with [polling](20-widgets.md) with nothing to configure. The lifecycle is: the region is deferred, its content arrives, and only then do the timers its nodes declared begin, because until then those nodes do not exist. Every stop condition is inherited unchanged. A `Table` takes the same setter a widget does, so a deferred region holding a live table is the two features composed rather than a third one.
+A deferred region composes with [polling](widgets/dashboards.mdx) with nothing to configure. The lifecycle is: the region is deferred, its content arrives, and only then do the timers its nodes declared begin, because until then those nodes do not exist. Every stop condition is inherited unchanged. A `Table` takes the same setter a widget does, so a deferred region holding a live table is the two features composed rather than a third one.
 
 ```php
 use Oriel\Oriel\Schema\Components\Stat;
@@ -162,4 +162,4 @@ Five choices depart from v5's own `deferLoading()` and `Schema::deferLoading()`,
 
 Design rationale: [ADR-0070 Deferred, lazy, and polled regions](adr/0070-deferred-lazy-and-polled-regions.md), [ADR-0099 Deferring without a region](adr/0099-deferring-without-a-region.md), [ADR-0103 Deferring inside a form](adr/0103-deferring-inside-a-form.md), and [ADR-0120 The small tails](adr/0120-the-small-tails.md) for a wizard step.
 
-Related pages: [Tables getting started](tables/overview.mdx), [Section](schemas/section.mdx), [Fieldset](schemas/fieldset.mdx), [Grid](schemas/grid.mdx), [Tabs](schemas/tabs.mdx), [Wizard](schemas/wizard.mdx), [Flex](schemas/flex.mdx), [Pages](15-pages.md).
+Related pages: [Tables getting started](tables/overview.mdx), [Section](schemas/section.mdx), [Fieldset](schemas/fieldset.mdx), [Grid](schemas/grid.mdx), [Tabs](schemas/tabs.mdx), [Wizard](schemas/wizard.mdx), [Flex](schemas/flex.mdx), [Pages](pages/overview.mdx).

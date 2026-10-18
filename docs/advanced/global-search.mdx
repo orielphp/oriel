@@ -1,0 +1,417 @@
+---
+title: "Global search"
+description: "Search every resource from one field in your layout, with grouped results, details, per-result actions, scoping and authorization."
+---
+
+Global search lets a reader type one term and find records across every resource. A single endpoint answers with results grouped by resource, each with a title, a link and optional details. You choose which resources take part, register the route, and mount the search field once in your layout.
+
+A resource joins by declaring the attributes the term runs against:
+
+```php
+use Oriel\Oriel\Resources\Resource;
+
+final class UserResource extends Resource
+{
+    protected static ?string $model = User::class;
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'email', 'team.name'];
+    }
+}
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/advanced/global-search/results.png" alt="Global search field in the page header with a results panel listing a project with its actions and two users with their team and role" />
+  <img className="hidden dark:block" src="/images/advanced/global-search/results-dark.png" alt="Global search field in the page header with a results panel listing a project with its actions and two users with their team and role" />
+</Frame>
+
+## Choosing the searchable attributes
+
+`getGloballySearchableAttributes()` returns the attributes a term is matched against. A resource that returns an empty list never appears in results and never runs a query. Each attribute is matched with a `like` against the resource's own table.
+
+A dot path crosses one relationship, so `team.name` searches the name of the related team. Dot paths cross a single relationship, not a chain of them.
+
+The default is the resource's record title. A resource that declares `$recordTitleAttribute` searches that attribute and needs no `getGloballySearchableAttributes()` of its own:
+
+```php
+use App\Models\Project;
+use Oriel\Oriel\Resources\Resource;
+
+final class ProjectResource extends Resource
+{
+    protected static ?string $model = Project::class;
+
+    protected static ?string $recordTitleAttribute = 'name';
+}
+```
+
+A term is split on whitespace and each word must match, so `nova platform` finds records matching both words, not either. A word may match any of the searchable attributes. Quoted phrases are not supported, and a term of more than 50 words is refused with a 413 response. A typed `%` or `_` is matched literally, so `%` finds records containing a percent sign.
+
+You may opt a resource out with `$isGloballySearchable`:
+
+```php
+use Oriel\Oriel\Resources\Resource;
+
+final class AuditLogResource extends Resource
+{
+    protected static bool $isGloballySearchable = false;
+}
+```
+
+Nested resources never appear in global search.
+
+## Registering resources
+
+Oriel finds searchable resources by scanning the directory and namespace in the `search` block of `config/oriel.php`. A resource takes part once it declares searchable attributes, so the scan finds candidates rather than enrolling everything it sees. Abstract classes and unrelated files in the directory are skipped.
+
+```php config/oriel.php
+return [
+    'search' => [
+        'path' => app_path('Resources'),
+        'namespace' => 'App\\Resources',
+        'resources' => [],
+    ],
+];
+```
+
+You may list the resources yourself instead. A non-empty `resources` list replaces discovery entirely, so the searchable set is exactly what the list says:
+
+```php config/oriel.php
+use App\Resources\ProjectResource;
+use App\Resources\UserResource;
+
+return [
+    'search' => [
+        'resources' => [
+            UserResource::class,
+            ProjectResource::class,
+        ],
+    ],
+];
+```
+
+Every entry is validated when the list is read. A class that does not exist, or is not an Oriel resource, throws an exception naming it.
+
+## Registering the endpoint
+
+Oriel does not register the search route. Call `OrielSearch::routes()` from a routes file, inside the middleware group that should guard it:
+
+```php routes/web.php
+use Illuminate\Support\Facades\Route;
+use Oriel\Oriel\Search\OrielSearch;
+
+Route::middleware(['web', 'auth'])->group(function () {
+    OrielSearch::routes();
+});
+```
+
+The route is a `GET` at `oriel/search` named `oriel.search`. Pass a path to change it, as in `OrielSearch::routes('search')`. The call returns the route, so you can chain onto it.
+
+<Warning>
+Register the route from a routes file, not from a service provider's `boot()`. Only a routes file runs when `route:cache` builds the cache.
+</Warning>
+
+## Mounting the search field
+
+The search field is the `OrielGlobalSearch` component from `@oriel/vue3`. Mount it once in your persistent layout rather than on a page, so the field stays put as readers navigate. The `url` prop is required and names the endpoint you registered:
+
+```vue
+<script setup lang="ts">
+import { OrielGlobalSearch } from '@oriel/vue3';
+</script>
+
+<template>
+    <header>
+        <OrielGlobalSearch url="/oriel/search" />
+    </header>
+</template>
+```
+
+The field searches 500 milliseconds after the reader stops typing. A blank term returns no results, and a term that matches nothing shows the empty message.
+
+| Prop | Default | What it does |
+| --- | --- | --- |
+| `url` | required | The endpoint registered with `OrielSearch::routes()`. |
+| `label` | `Search` | The accessible name of the input. |
+| `placeholder` | `Search…` | The input's placeholder. |
+| `keyBindings` | none | Shortcuts that focus the field, such as `['meta+k', 'ctrl+k']`. |
+| `suffix` | none | A hint drawn inside the trailing edge of the field. |
+| `keyBindingSuffix` | `false` | Draw the hint from the first entry in `keyBindings`. |
+| `debounceMs` | `500` | How long a term settles before a request leaves. |
+| `emptyMessage` | `No search results found.` | Shown when a term matched nothing. |
+| `loadingMessage` | `Searching…` | Shown, and announced, while a request is in flight. |
+| `class` | none | Classes added to the wrapper. |
+
+## Adding a keyboard shortcut
+
+No shortcut is bound by default. Pass `keyBindings` to focus the field and open the results when a reader presses one. A binding is the modifiers followed by a key, joined with `+`, using `meta`, `ctrl`, `alt` and `shift`. Pass two bindings to cover Mac and other keyboards:
+
+```vue
+<OrielGlobalSearch
+    url="/oriel/search"
+    :key-bindings="['meta+k', 'ctrl+k']"
+    key-binding-suffix
+/>
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/advanced/global-search/shortcut-hint.png" alt="Global search field with a keyboard shortcut hint at its trailing edge" />
+  <img className="hidden dark:block" src="/images/advanced/global-search/shortcut-hint-dark.png" alt="Global search field with a keyboard shortcut hint at its trailing edge" />
+</Frame>
+
+`keyBindingSuffix` draws a hint from the first binding, written for the reader's machine: `⌘K` on a Mac, `Ctrl+K` elsewhere. Pass `suffix` to draw your own text instead. When both are set, `suffix` wins. The hint is decorative and hidden from assistive technology. The shortcut itself is announced through `aria-keyshortcuts` on the field whenever `keyBindings` is set.
+
+## Navigating with the keyboard
+
+The field is an ARIA combobox and the results panel is a grid.
+
+- Up and down move through the results, across group boundaries, and wrap at both ends.
+- Enter opens the active result.
+- The first Escape closes the panel and the second clears the term.
+- With a result active, left and right move between the result and its [actions](#adding-actions-to-a-result), wrapping within the row. Enter then runs the focused action.
+
+With no result active, left and right move the text caret as usual. A screen reader hears the result count through a live region.
+
+## Customizing result titles and details
+
+A result is titled with the resource's record title when it declares one. Otherwise the title is the first searchable attribute, and when that has no scalar value, the model label with the record's key. Override `getGlobalSearchResultTitle()` to write your own, and `getGlobalSearchResultDetails()` to add labelled lines under the title:
+
+```php
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
+use Oriel\Oriel\Resources\Resource;
+
+final class UserResource extends Resource
+{
+    protected static ?string $model = User::class;
+
+    public static function getGlobalSearchResultTitle(Model $record): string
+    {
+        return $record->name;
+    }
+
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        return [
+            'Team' => $record->team->name,
+            'Role' => $record->role,
+        ];
+    }
+}
+```
+
+Details are optional. A resource that returns none shows the title alone. Details are an array of label and value strings, and reading a relationship there is a reason to [eager load it](#eager-loading-what-details-read).
+
+## Changing where a result links
+
+A result links to the resource's view page, falling back to its edit page. A record the resource cannot route to is dropped from the results rather than shown as a dead row. Override `getGlobalSearchResultUrl()` to send readers elsewhere. Returning `null` drops the result:
+
+```php
+use Illuminate\Database\Eloquent\Model;
+use Oriel\Oriel\Resources\Resource;
+
+final class UserResource extends Resource
+{
+    public static function getGlobalSearchResultUrl(Model $record): ?string
+    {
+        return route('users.show', ['user' => $record->getKey()], absolute: false);
+    }
+}
+```
+
+## Adding actions to a result
+
+A result may carry actions, drawn beside it in the panel. Return `GlobalSearchResultAction` objects from `getGlobalSearchResultActions()`. Each action either navigates with `url()` or sends a request with `action()`:
+
+```php
+use Illuminate\Database\Eloquent\Model;
+use Oriel\Oriel\Resources\Resource;
+use Oriel\Oriel\Search\GlobalSearchResultAction;
+
+final class ProjectResource extends Resource
+{
+    public static function getGlobalSearchResultActions(Model $record): array
+    {
+        return [
+            GlobalSearchResultAction::make('Edit')
+                ->url(static::getUrl('edit', ['record' => $record->getKey()]))
+                ->icon('type'),
+            GlobalSearchResultAction::make('Archive')
+                ->action(route('projects.archive', ['project' => $record->getKey()], absolute: false))
+                ->icon('octagon-x')
+                ->color('danger'),
+        ];
+    }
+}
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/advanced/global-search/result-actions.png" alt="Global search result for a project with an Edit action and a red Archive action beside it" />
+  <img className="hidden dark:block" src="/images/advanced/global-search/result-actions-dark.png" alt="Global search result for a project with an Edit action and a red Archive action beside it" />
+</Frame>
+
+An action needs exactly one of `url()` and `action()`. An action with neither throws, and so does calling the second after the first.
+
+`url()` renders a link, so readers can middle click it or copy its address. `openUrlInNewTab()` opens it in a new tab.
+
+`action()` renders a button that sends a request to the URL without navigating. The request is a `POST` unless you pass another verb to `method()`: `post`, `put`, `patch` or `delete`. It carries the CSRF token. The route should answer JSON. Include an `oriel` bag to raise a notification, because a request that navigates nowhere has no flash to carry one:
+
+```php app/Http/Controllers/ProjectArchiveController.php
+use App\Models\Project;
+use Illuminate\Http\JsonResponse;
+use Oriel\Oriel\Notifications\Notification;
+
+final class ProjectArchiveController
+{
+    public function __invoke(Project $project): JsonResponse
+    {
+        $project->forceFill(['archived_at' => now()])->save();
+
+        return response()->json([
+            'oriel' => ['notifications' => [
+                Notification::make()->title('Project archived')->success()->toArray(),
+            ]],
+        ]);
+    }
+}
+```
+
+The panel closes when an action runs.
+
+### Styling an action
+
+An action takes `icon()`, `iconPosition()` (`before` or `after`), `iconSize()`, `color()`, `size()`, `weight()`, `badge()`, `badgeColor()`, `badgeSize()` and `tooltip()`. `disabled()` shows it inert. `hiddenLabel()` hides the label visually and keeps it for screen readers, so an icon only action still says what it does.
+
+`size()` and `badgeSize()` take `xs`, `sm`, `md`, `lg` or `xl`, and `iconSize()` takes those plus `2xl`. Each setter accepts the string or the matching enum case from `Oriel\Oriel\Schema\Enums\Size` and `Oriel\Oriel\Schema\Enums\IconSize`.
+
+A result action cannot confirm, open a modal or hold a form, and it has no keyboard shortcut. Put actions that need those on the record's own page.
+
+## Limiting the results
+
+Each resource returns at most 50 results. Change the cap with `$globalSearchResultsLimit`:
+
+```php
+use Oriel\Oriel\Resources\Resource;
+
+final class UserResource extends Resource
+{
+    protected static int $globalSearchResultsLimit = 20;
+}
+```
+
+The limit is enforced on the server and cannot be raised from the request. It applies before records without a URL are dropped, so a resource whose records mostly cannot be routed to returns fewer results than its limit.
+
+## Ordering the groups
+
+Groups are ordered by `$globalSearchSort`, lowest first, then by class name. A resource with no sort counts as `0`:
+
+```php
+use Oriel\Oriel\Resources\Resource;
+
+final class UserResource extends Resource
+{
+    protected static ?int $globalSearchSort = -1;
+}
+```
+
+## Eager loading what details read
+
+`modifyGlobalSearchQuery()` runs after the term constraints and before the limit. Use it to eager load relationships that titles or details read:
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Resources\Resource;
+
+final class UserResource extends Resource
+{
+    public static function modifyGlobalSearchQuery(Builder $query, string $search): void
+    {
+        $query->with(['team', 'role']);
+    }
+}
+```
+
+## Scoping the records
+
+Global search runs `getGlobalSearchEloquentQuery()`. By default that is the resource's list table query, so a record the list scopes out is not offered as a result that would then fail to open. A table fed by `records()` has no query, and the default is the model's own. A table query with `limit()` or `offset()` is refused with a message naming this method.
+
+Override the method to narrow the query further. Start from `parent::`:
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Resources\Resource;
+
+final class ProjectResource extends Resource
+{
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        return parent::getGlobalSearchEloquentQuery()
+            ->where('team_id', auth()->user()->team_id);
+    }
+}
+```
+
+<Warning>
+An override replaces the default scope. The endpoint searches every registered resource in one request, so a query that drops the list's scope exposes those rows to anyone who can reach the endpoint, whatever the resource's own pages allow. Call `parent::` and add to the query.
+</Warning>
+
+## Authorizing a resource
+
+`canGloballySearch()` is checked on every request before a resource is queried. It returns `true` when the resource declares searchable attributes, is not switched off and is not nested. Oriel does not infer it from a policy, so override it to keep a resource out of the results for readers who should not see it:
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Resources\Resource;
+
+final class UserResource extends Resource
+{
+    public static function canGloballySearch(): bool
+    {
+        return parent::canGloballySearch()
+            && auth()->user()?->can('viewAny', User::class);
+    }
+}
+```
+
+The middleware on the route you registered is the outermost guard, `canGloballySearch()` gates a whole resource, and `getGlobalSearchEloquentQuery()` scopes its rows. The controls are independent, so write each one your application needs.
+
+## Method reference
+
+Methods on a resource:
+
+- `getGloballySearchableAttributes()` Attributes the term runs against. Defaults to the record title attribute.
+- `canGloballySearch()` Whether the resource takes part in this request.
+- `getGlobalSearchEloquentQuery()` The query search runs. Defaults to the list table's query.
+- `modifyGlobalSearchQuery(Builder $query, string $search)` Adjust the query after the term constraints and before the limit.
+- `getGlobalSearchResultTitle(Model $record)` The title of a result.
+- `getGlobalSearchResultDetails(Model $record)` Labelled detail lines under the title.
+- `getGlobalSearchResultUrl(Model $record)` Where a result links. Returning `null` drops it.
+- `getGlobalSearchResultActions(Model $record)` Actions drawn beside a result.
+- `getGlobalSearchResultsLimit()` The result cap. Set with `$globalSearchResultsLimit`.
+- `getGlobalSearchSort()` The group order. Set with `$globalSearchSort`.
+- `$isGloballySearchable` Set to `false` to opt a resource out.
+
+The endpoint:
+
+- `OrielSearch::routes(string $path = 'oriel/search')` Registers the search route.
+
+Methods on `GlobalSearchResultAction`:
+
+- `make(string $label)` Creates the action.
+- `url(string $url)` Navigates to the URL. Exclusive with `action()`.
+- `action(string $url)` Sends a request to the URL without navigating. Exclusive with `url()`.
+- `method(string $method)` The verb for `action()`. Defaults to `post`.
+- `openUrlInNewTab(bool $condition = true)` Open the `url()` in a new tab.
+- `icon(string $icon)` Icon beside the label.
+- `iconPosition(IconPosition|string $position)` `before` or `after`.
+- `iconSize(IconSize|string $size)` `xs`, `sm`, `md`, `lg`, `xl` or `2xl`.
+- `color(string $color)` Action color. Defaults to `primary`.
+- `size(Size|string $size)` `xs`, `sm`, `md`, `lg` or `xl`.
+- `weight(FontWeight|string $weight)` Label font weight.
+- `badge(string|int|float $badge)` Badge text.
+- `badgeColor(string $color)` Badge color.
+- `badgeSize(Size|string $size)` `xs`, `sm`, `md`, `lg` or `xl`.
+- `tooltip(string $tooltip)` Tooltip text.
+- `disabled(bool $condition = true)` Show the action inert.
+- `hiddenLabel(bool $condition = true)` Hide the label visually, keep it for screen readers.

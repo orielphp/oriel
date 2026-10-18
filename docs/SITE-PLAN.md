@@ -8,7 +8,7 @@ The site lives in `docs/`: `docs.json` at the root, one `.mdx` file per page in 
 
 To work on the site locally, run `npm run docs:dev` (the preview at `http://localhost:3333`), `npm run docs:links` (Mintlify's link check), `npm run docs:screenshots [prefix]` (regenerate images) and `npm run docs:check` (the guard, the snippet runner and the link check together). None of them installs anything; Mintlify runs through `npx` at a pinned version.
 
-Batches 1, 5, 2, 7, 8, 10, 11, 3, 4, 6 and 9 are finished: ninety one pages are live in `docs.json` (introduction, layout and display, every form field, all of tables, infolists, actions, notifications, resources, reactivity, saved views and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
+Batches 1, 5, 2, 7, 8, 10, 11, 3, 4, 6, 9 and 12 are finished: ninety seven pages are live in `docs.json` (introduction, layout and display, every form field, all of tables, infolists, actions, notifications, resources, pages, widgets, reactivity, saved views, global search and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
 
 ## Navigation tree
 
@@ -139,16 +139,16 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 
 | Page | Purpose | Sources | Screenshots | Size | Batch |
 |---|---|---|---|---|---|
-| `pages/overview` | Page classes, routes, titles, extra props, hand wired controllers | 15-pages, 03-rendering-schemas | none | S | 12 |
-| `pages/regions` | Regions that reload on their own | 15-pages | `/oriel-projects/{record}/edit` | S | 12 |
+| `pages/overview` | Page classes, routes, titles, extra props, hand wired controllers | 15-pages, 03-rendering-schemas | none | S | done |
+| `pages/regions` | Regions that reload on their own | 15-pages | `/oriel-projects/{record}/edit` | S | done |
 
 ### Widgets
 
 | Page | Purpose | Sources | Screenshots | Size | Batch |
 |---|---|---|---|---|---|
-| `widgets/stats` | Stat widgets, trends, polling | 20-widgets | `/oriel-dashboard` | S | 12 |
-| `widgets/charts` | Chart widgets | 20-widgets | `/oriel-dashboard` | S | 12 |
-| `widgets/dashboards` | Building a dashboard page | 20-widgets | `/oriel-dashboard` | S | 12 |
+| `widgets/stats` | Stat widgets, trends, polling | 20-widgets | `/oriel-dashboard` | S | done |
+| `widgets/charts` | Chart widgets | 20-widgets | `/oriel-dashboard` | S | done |
+| `widgets/dashboards` | Building a dashboard page | 20-widgets | `/oriel-dashboard` | S | done |
 
 ### Notifications
 
@@ -167,7 +167,7 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 | `advanced/saved-views` | Saved table views | 10-tables/12-saved-views | `/oriel-users` | S | done |
 | `advanced/imports` | Importing records | 24-imports | `/oriel-projects`; MISSING 8 | S | 13 |
 | `advanced/exports` | Exporting records | 23-exports | `/oriel-projects`; MISSING 8 | S | 13 |
-| `advanced/global-search` | Global search setup, field, results and result actions | 19-global-search | any page (header search) | M | 12 |
+| `advanced/global-search` | Global search setup, field, results and result actions | 19-global-search | any page (header search) | M | done |
 | `advanced/theming` | The stylesheet, tokens, dark mode | 08-theming | `/oriel-form` light and dark | S | 13 |
 | `advanced/extending` | Custom components and custom fields | 09-extending | `/oriel-check` (application owned components) | M | 13 |
 | `advanced/extra-attributes` | Extra HTML attributes | 22-extra-attributes | none | S | 13 |
@@ -197,6 +197,7 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 - Tables: `column()` crops one column's header, first rows and summary cells. The users table is shot sorted by name (`?sort=name`), which keeps leftover live check accounts out of the images.
 - Hiding: a shot may name parts inside its target to remove (`hide`), such as a playground field's helper text the documented snippet does not declare.
 - Determinism limits: relative dates (`since()`, `diffForHumans()`) and `now()` based seed values on `/oriel-users`, `/oriel-projects/{record}` and `/oriel-notifications` drift with the clock, and the dashboard stats poll. Shots of those pages need a mask option (blank the element before capture) or MISSING 9. None of the current shots touch them.
+- Payload rewrite: the dashboard's charts read the playground database, which holds too little history to draw a useful line. `payload()` rewrites named nodes' props in the first page payload inside the browser (never the database), so a chart shot draws the numbers its snippet passes. Shots whose snippet computes values from a query keep the live values.
 - Built assets: the playground's `public/build` is used as is. After a renderer change, rebuild the playground before regenerating.
 
 ## Missing demo pages
@@ -255,7 +256,7 @@ Every page carries a `description` in its frontmatter and opens with a summary p
 
 Each batch regenerates its screenshots through the pipeline, files any missing demo it needs, and runs `docs/bin/check`.
 
-A batch deletes each legacy page whose every destination has landed, retargets links that pointed at it, and moves its snippet ledger entries to the site page. A page that also feeds a later batch stays until that batch: `03-rendering-schemas.md` (pages, batch 12). The wire protocol appendix moved into batch 1 because the guard for the "versioned, not frozen" statement reads the overview's link to it.
+A batch deletes each legacy page whose every destination has landed, retargets links that pointed at it, and moves its snippet ledger entries to the site page. The wire protocol appendix moved into batch 1 because the guard for the "versioned, not frozen" statement reads the overview's link to it.
 
 ## Defects found in the reference pages
 
@@ -274,3 +275,6 @@ A batch deletes each legacy page whose every destination has landed, retargets l
 - The legacy actions and modals pages described an action icon, size and tooltip, a modal icon and alignment, and a cancel label on form modals. None exists in the code; the site pages leave them out.
 - `10-tables/03-searching-and-filtering.md` said the filter form's reset clears filters only. It also clears the search and the per column searches; only the chip row's clear all is filters only.
 - `05-forms/02-text-input.md` says `required()` and `maxLength()` are visual or browser only. Under schema composition they are rule sources (`05-forms/07-validation.md`). The site page states both.
+- `Stat::size()` accepts `TextSize::Medium` (`md`), but the renderer's size map in `OrielStat.vue` has `xs`, `sm`, `base`, `lg` and `xl`, so `md` falls back to the default `text-3xl`. The stats page lists no size values until this is settled.
+- The global search field's `keyBindings` matches only `meta`, `ctrl`, `shift` and `alt` (`matchesBinding` in `OrielGlobalSearch.vue`). `mod` is drawn in the hint (`⌘` or `Ctrl`) but never matches a key press, so `mod+k` shows a shortcut that does nothing.
+- The legacy widgets page said every chart shows its "View as data table" disclosure, open. The code keeps the table for screen readers only unless the chart calls `dataTable()`, and opens it only when Chart.js is missing.

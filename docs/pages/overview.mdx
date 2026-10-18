@@ -1,0 +1,285 @@
+---
+title: "Pages"
+description: "Serve a schema from a class: bind it to a route, set its title, read the request, compose a header with actions and widgets, and understand how table changes reload only part of the page."
+sidebarTitle: "Overview"
+---
+
+A page is a class that returns its content from one method. You bind it to a route, and Oriel builds the envelope, renders the Inertia response and fills the document title, so a screen needs no controller. Reach for a controller only when you want to build the envelope yourself (see [Rendering an envelope by hand](#rendering-an-envelope-by-hand)).
+
+```php app/Pages/LinkCheckPage.php
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Badge;
+use Oriel\Oriel\Schema\Components\Section;
+
+class LinkCheckPage extends Page
+{
+    protected static ?string $title = 'Oriel Check';
+
+    /**
+     * @return array<Component>
+     */
+    protected function content(): array
+    {
+        return [
+            Section::make('Oriel link check')
+                ->collapsible()
+                ->schema([
+                    Badge::make('Rendered by @oriel/vue3'),
+                    Badge::make('Gray')->color('gray'),
+                    Badge::make('Danger')->color('danger'),
+                    Badge::make('Success')->color('success'),
+                    Badge::make('Warning')->color('warning'),
+                    Badge::make('Info')->color('info'),
+                ]),
+        ];
+    }
+}
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/pages/overview/page.png" alt="A page showing one collapsible section holding a row of colored badges" />
+  <img className="hidden dark:block" src="/images/pages/overview/page-dark.png" alt="A page showing one collapsible section holding a row of colored badges" />
+</Frame>
+
+`content()` returns a flat list of components, the same list you would pass to a container's `schema()`. The page wraps it in a vertical [stack](/schemas/stack) with a gap of `6`, so you do not repeat the outer stack on every screen.
+
+## Binding a page to a route
+
+A page is an invokable controller. Register it with `Page::route()`, which takes the URI, the page class and an optional route name.
+
+```php routes/web.php
+use App\Pages\UsersPage;
+use Illuminate\Support\Facades\Route;
+use Oriel\Oriel\Page;
+
+Page::route('/users', UsersPage::class, 'users')->middleware('auth');
+
+// or, for a page with no reactive form or modal
+Route::get('/users', UsersPage::class)->name('users');
+```
+
+`Page::route()` registers two routes: the page's `GET` and a `POST` twin at `/users/_oriel/reactive` that re-evaluates [reactive](/advanced/reactivity) forms and modals. `middleware()`, `name()`, `where()`, `defaults()` and `withoutMiddleware()` apply to both, so a guard on the page also guards the twin. The twin takes the name you give with a suffix, so the page keeps the name you chose.
+
+A page registered with a plain `Route::get()` works until it holds a reactive form or modal. It then refuses to build, with a message saying that no route answers the `_oriel/reactive` endpoint.
+
+## Setting the title
+
+Set the title with the static `$title` property. It travels to the browser as an Inertia prop and fills the document `<title>`.
+
+```php app/Pages/UsersPage.php
+use Oriel\Oriel\Page;
+
+class UsersPage extends Page
+{
+    protected static ?string $title = 'Team members';
+}
+```
+
+Left unset, `getTitle()` derives a title from the class name, so `UsersPage` reads as "Users Page".
+
+## Reading the request
+
+`content()` takes no parameters. Read the current request through `request()`, which returns the request the page was invoked with.
+
+```php app/Pages/UsersPage.php
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Text;
+
+class UsersPage extends Page
+{
+    /**
+     * @return array<Component>
+     */
+    protected function content(): array
+    {
+        $term = $this->request()->query('q');
+
+        return [
+            Text::make($term ? "Searching for {$term}" : 'All users'),
+        ];
+    }
+}
+```
+
+Calling `request()` outside an invoked page throws a `RuntimeException`.
+
+## Passing extra props
+
+Return any prop the page component should receive beside the envelope from `extraProps()`. The array is merged into the Inertia response.
+
+```php app/Pages/UsersPage.php
+use Oriel\Oriel\Page;
+
+class UsersPage extends Page
+{
+    /**
+     * @return array<string, mixed>
+     */
+    protected function extraProps(): array
+    {
+        return [
+            'breadcrumbs' => ['Home', 'Users'],
+        ];
+    }
+}
+```
+
+Declare the prop in your wrapper page's `defineProps()` to read it. The names `envelope`, `title`, `regions`, `actionScope` and `formScope` belong to the page. Returning one of them throws a `RuntimeException` naming the prop.
+
+## Wiring the client
+
+Every page renders the same Inertia component, `OrielPage`, which you wire once. Getting started covers [the one time setup](/introduction/getting-started): a thin wrapper page that imports `OrielPage` from `@oriel/vue3` and forwards `envelope`, `title` and `regions`, and a layout branch for it.
+
+Pages read the component name from the `oriel.inertia.page_component` config key, which defaults to `OrielPage`. Change it only if your wrapper page lives under another name.
+
+```php config/oriel.php
+return [
+    'inertia' => [
+        'page_component' => 'OrielPage',
+    ],
+];
+```
+
+Because every page route renders that one component, a single branch in your Inertia layout resolver gives all of them your layout.
+
+```ts resources/js/app.ts
+createInertiaApp({
+    layout: (name) => (name === 'OrielPage' ? AppLayout : null),
+    // ...
+});
+```
+
+A page draws no navigation, menus, panels or breadcrumbs. Those belong to your layout.
+
+## Composing a page header
+
+A page has no header of its own. Put the heading, a subheading and the header actions at the top of `content()` like any other components. This row puts the heading group and the actions side by side from the `sm` breakpoint and stacks them below it.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Components\Text;
+
+Flex::make([
+    Stack::make()->gap(2)->schema([
+        Heading::make('Dashboard')->level(1),
+        Text::make('Everything your team is working on.')->color('gray')->size('lg'),
+    ]),
+    Flex::make([
+        Action::make('View projects')->url('/projects'),
+    ])->grow(false),
+])->from('sm')
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/pages/overview/header.png" alt="A page header with a heading and subheading on the left and a View projects button on the right" />
+  <img className="hidden dark:block" src="/images/pages/overview/header-dark.png" alt="A page header with a heading and subheading on the left and a View projects button on the right" />
+</Frame>
+
+Wrap the actions in their own [flex](/schemas/flex) with `grow(false)`. Every child of a flex fills the free space by default, so without it the heading and the actions split the row in half and the button lands in the middle of the page. A flex is a row at every width, so several actions stay on one line on a phone.
+
+The actions sit level with the top of the heading rather than centered against it. A resource page builds this same row for you, with its own header actions (see [Resources](/resources/overview)).
+
+Any [action](/actions/overview) works in the header, including one that opens a modal.
+
+## Adding widgets to a page
+
+Widgets are ordinary components. Place a [grid](/schemas/grid) of them before the body for header widgets, and another after it for footer widgets. Each grid has its own column count and its own `visible()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Stat;
+
+Grid::make(3)->schema([
+    Stat::make('Open', 12),
+    Stat::make('In review', 4),
+    Stat::make('Shipped this week', 9),
+])
+```
+
+[Stats](/widgets/stats) and [charts](/widgets/charts) have their own pages, and [dashboards](/widgets/dashboards) shows them composed into a whole page.
+
+<Warning>
+A table in `content()` that changes state rebuilds the whole envelope on the server, so the widgets above it run their queries again. Put slow widgets in a [region](/pages/regions), which reloads on its own.
+</Warning>
+
+## Reloading only the envelope
+
+When a table on a page changes state (a sort, filter, search or page change), it refetches only the `envelope` prop. The other props are neither serialized nor sent, and their closures do not run. A table inside a [region](/pages/regions) narrows this further, to that region alone.
+
+The shared `oriel` bag that carries notifications and effects is sent on every one of these reloads, so a notification raised just before a sort still arrives. The validation errors on the page are kept too, so sorting a table does not clear a form's errors beside it.
+
+This scoping comes from `OrielPage`. A table drawn by a bare `OrielRenderer` (see below) reloads every prop instead.
+
+## Rendering an envelope by hand
+
+A page is optional. You can build an `Envelope` in a controller and pass it to Inertia as a prop.
+
+```php app/Http/Controllers/OrielCheckController.php
+use Inertia\Inertia;
+use Inertia\Response;
+use Oriel\Oriel\Schema\Components\Badge;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Components\Text;
+use Oriel\Oriel\Schema\Envelope;
+
+class OrielCheckController
+{
+    public function __invoke(): Response
+    {
+        $envelope = Envelope::make(
+            Stack::make()
+                ->gap(6)
+                ->schema([
+                    Section::make('Oriel link check')
+                        ->schema([
+                            Text::make('Core (oriel/oriel): dev-main')->key('core-version'),
+                            Badge::make('Rendered by @oriel/vue3'),
+                        ]),
+                ]),
+        );
+
+        return Inertia::render('OrielCheck', [
+            'envelope' => $envelope,
+        ]);
+    }
+}
+```
+
+On the client, the Inertia page accepts the `envelope` prop and hands it to `OrielRenderer`.
+
+```vue resources/js/pages/OrielCheck.vue
+<script setup lang="ts">
+import type { OrielEnvelope } from '@oriel/vue3';
+import { OrielRenderer } from '@oriel/vue3';
+
+defineProps<{
+    envelope: OrielEnvelope;
+}>();
+</script>
+
+<template>
+    <OrielRenderer :envelope="envelope" />
+</template>
+```
+
+Give the nodes that sit in a list a `key()`, as `core-version` above, so the renderer updates them in place.
+
+A hand built envelope gets none of the page machinery. A `Region` in it is refused, because there is no `regions` prop for the placeholder to read, and a table in it reloads every prop on a state change. Set the document title yourself with Inertia's `Head` component.
+
+Mount one Oriel app per page. Each app generates its own ids, so two on the same page produce the same ones and a label then points at whichever field rendered first. To show two independent surfaces, compose them into one app with a grid, a section or two regions.
+
+## Method reference
+
+- `static route(string $uri, string $page, ?string $name = null)` Registers the page's `GET` and its reactive `POST` twin. Returns a `PageRoutes` whose `middleware()`, `name()`, `where()`, `defaults()` and `withoutMiddleware()` apply to both.
+- `protected static ?string $title` The document title. Defaults to the class name as a headline.
+- `getTitle()` The title the page sends: `$title`, or the class name as a headline.
+- `protected function content(): array` The page body as a flat list of components. Required.
+- `protected function regions(): array` Region name to a closure returning that region's components, or to a `DeferredRegion`. See [regions](/pages/regions).
+- `protected function extraProps(): array` Extra Inertia props, merged after the page's own.
+- `protected function request(): Request` The request the page was invoked with.

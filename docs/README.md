@@ -94,16 +94,18 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 - [Nested resources](resources/nested.mdx)
 - [Relation managers](resources/relation-managers.mdx)
 - [Attaching and associating](resources/relation-managers/attaching.mdx)
+- [Pages](pages/overview.mdx)
+- [Regions](pages/regions.mdx)
+- [Stats](widgets/stats.mdx)
+- [Charts](widgets/charts.mdx)
+- [Dashboards](widgets/dashboards.mdx)
 - [Reactivity](advanced/reactivity.mdx)
 - [Saved views](advanced/saved-views.mdx)
+- [Global search](advanced/global-search.mdx)
 - [The wire protocol](advanced/wire-protocol.mdx)
 
 ## Getting started
 
-- [Rendering schemas](03-rendering-schemas.md)
-- [Pages](15-pages.md)
-- [Global search](19-global-search.md)
-- [Widgets](20-widgets.md)
 - [Deferred regions](21-deferred-regions.md)
 - [Exporting records](23-exports.md)
 - [Importing records](24-imports.md)

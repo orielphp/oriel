@@ -1,0 +1,130 @@
+---
+title: "Regions"
+description: "Name a part of a page so a table inside it pages, sorts and filters on its own, without rebuilding the rest of the page on the server."
+---
+
+A region is a named part of a page that reloads on its own. Paging, sorting or filtering a table inside a region refetches that region and nothing else, so the form beside it is not rebuilt on the server and keeps what the reader has typed.
+
+Regions are opt-in. A page that declares none sends no extra props and reloads its whole envelope, as described in [Pages](/pages/overview#reloading-only-the-envelope).
+
+## Declaring a region
+
+A region has two parts. `Region::make()` marks where it renders in `content()`, and the page's `regions()` method returns its content under the same name.
+
+```php app/Pages/ProjectTasksPage.php
+use App\Models\Project;
+use App\Resources\RelationManagers\TasksRelationManager;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Region;
+use Oriel\Oriel\Schema\Components\Section;
+
+class ProjectTasksPage extends Page
+{
+    /**
+     * @return array<Component>
+     */
+    protected function content(): array
+    {
+        return [
+            Section::make('Tasks')
+                ->description('This project\'s work, managed without leaving the page')
+                ->schema([
+                    Region::make('tasks'),
+                ]),
+        ];
+    }
+
+    /**
+     * @return array<string, callable(): array<Component>>
+     */
+    protected function regions(): array
+    {
+        return [
+            'tasks' => fn (): array => [
+                TasksRelationManager::editableTable($this->project()),
+            ],
+        ];
+    }
+
+    private function project(): Project
+    {
+        return Project::query()->findOrFail($this->request()->route('project'));
+    }
+}
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/pages/regions/tasks.png" alt="A Tasks section holding a table that loads inside a region" />
+  <img className="hidden dark:block" src="/images/pages/regions/tasks-dark.png" alt="A Tasks section holding a table that loads inside a region" />
+</Frame>
+
+The closure returns the same flat list of components `content()` returns. Declare the table in `regions()`, not in `content()`. A region reload never calls `content()`, which is where the saving comes from: the form above is not built, filled or queried.
+
+A region name is kebab case (`tasks`, `recent-orders`) because it becomes a key in the response and a segment of the partial reload request. The page refuses a placeholder with no matching declaration, a declaration that is never placed, and a region placed twice.
+
+## Naming a region after its table
+
+A region's name must equal the `queryStringIdentifier()` of the table inside it. The table keeps its sort, filter and page state in the URL under that name (`tasks[sort]`), and its reloads address the region by the same name, so the two cannot differ. The page checks this when it serializes and throws a `RuntimeException` if the table has no identifier or a different one.
+
+A [relation manager](/resources/relation-managers) already has an identifier. Pass `TasksRelationManager::getQueryStringIdentifier()` to `Region::make()` and as the key in `regions()`, and the two stay in step.
+
+A table in `content()` may not use a name a region declares. Two tables on one page may not share an identifier.
+
+## Forwarding regions from your wrapper page
+
+Your wrapper page must pass the `regions` prop to `OrielPage`. Without it a region renders as a permanent blank. The wrapper in [getting started](/introduction/getting-started) already forwards it, and a page that declares no region sends no such prop, so the line costs nothing until you use it.
+
+```vue resources/js/pages/OrielPage.vue
+<script setup lang="ts">
+import type { OrielEnvelope, OrielNode } from '@oriel/vue3';
+import { OrielPage } from '@oriel/vue3';
+
+defineProps<{
+    envelope: OrielEnvelope;
+    title?: string;
+    regions?: Record<string, OrielNode[]>;
+}>();
+</script>
+
+<template>
+    <OrielPage :envelope="envelope" :title="title" :regions="regions" />
+</template>
+```
+
+## What a region reload does
+
+A state change in a region's table requests only that region. The server runs that region's closure and skips `content()`, every other region and any prop that is not asked for. Your closure still does its own work, such as resolving the parent record, counting for pagination and fetching the rows.
+
+The response replaces that region and leaves everything else alone. A form beside it keeps its unsaved edits, a validation error already showing on it stays, and a second region on the page is untouched. The shared `oriel` bag still arrives, so a notification raised just before the reload is not lost.
+
+A form inside a region is wired for reactivity as a form in `content()` is.
+
+## Refreshing a region from a handler
+
+A route handler can reload a region without a table changing state. Send `Effect::refresh()` with the region's name, and see [effects](/actions/effects) for the details.
+
+```php
+use Oriel\Oriel\Effects\Effect;
+
+Effect::refresh('tasks')->send();
+```
+
+## Limits of regions
+
+A region needs a page. A hand built envelope has no `regions` prop for the placeholder to read, so `Region` is refused there. Use [Pages](/pages/overview#rendering-an-envelope-by-hand) for the alternative.
+
+A table outside a region still reloads the whole envelope. If a slow widget sits in the page header, move the widget into a region so a table change does not run its queries again.
+
+A region can also load after the first paint, on page load or when it scrolls into view. Deferred regions are covered on their own page.
+
+## Method reference
+
+`Region` extends the shared component, so its common methods are on [the schemas overview](/schemas/overview#method-reference).
+
+- `Region::make(string $name)` The placeholder for a region. The name is kebab case and must match a key of the page's `regions()` and the table's `queryStringIdentifier()`.
+- `skeleton(?string $height = null, ?int $lines = null)` A CSS height such as `12rem` and a line count for the placeholder shown while a deferred region loads. The page refuses it on a region it does not defer.
+
+On `Page`:
+
+- `regions()` Region name to a closure returning that region's components, or to a `DeferredRegion`. See [Pages](/pages/overview#method-reference).

@@ -1,0 +1,313 @@
+---
+title: "Dashboards"
+description: "Build a dashboard as a page holding a grid of stats and charts, defer the slow parts and keep live numbers fresh on a timer."
+---
+
+A dashboard is a [page](/pages/overview) with a [grid](/schemas/grid) of [stats](/widgets/stats) and [charts](/widgets/charts) in it. There is no dashboard class to extend and no widget container.
+
+```php app/Pages/DashboardPage.php
+use App\Models\Project;
+use App\Models\Task;
+use Illuminate\Support\Carbon;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Chart;
+use Oriel\Oriel\Schema\Components\Flex;
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Heading;
+use Oriel\Oriel\Schema\Components\Stack;
+use Oriel\Oriel\Schema\Components\Stat;
+use Oriel\Oriel\Schema\Components\Text;
+
+class DashboardPage extends Page
+{
+    protected static ?string $title = 'Dashboard';
+
+    /**
+     * @return array<Component>
+     */
+    protected function content(): array
+    {
+        $months = collect(range(5, 0))->map(fn (int $ago): Carbon => Carbon::today()->subMonths($ago)->startOfMonth());
+
+        return [
+            Flex::make([
+                Stack::make()->gap(2)->schema([
+                    Heading::make('Dashboard')->level(1),
+                    Text::make('Everything your team is working on.')->color('gray')->size('lg'),
+                ]),
+                Flex::make([
+                    Action::make('View projects')->url('/projects'),
+                ])->grow(false),
+            ])->from('sm'),
+
+            Grid::make(3)->schema([
+                Stat::make('Projects', Project::query()->count())
+                    ->description('Every project in the workspace')
+                    ->descriptionIcon('waypoints'),
+                Stat::make('Tasks done', Task::query()->where('done', true)->count())
+                    ->description(Task::query()->where('done', false)->count().' still open')
+                    ->descriptionIcon('trending-up')
+                    ->descriptionColor('success')
+                    ->color('success')
+                    ->chart($this->completedPerDay()),
+                Stat::make('Budget committed', '$'.number_format((float) Project::query()->sum('budget')))
+                    ->description('Across active projects')
+                    ->icon('circle-alert')
+                    ->iconColor('warning'),
+            ]),
+
+            Chart::make('Projects created')
+                ->chartType('bar')
+                ->description('The last six months, by month created.')
+                ->labels($months->map(fn (Carbon $month): string => $month->format('M'))->all())
+                ->dataset('Created', $months->map(fn (Carbon $month): int => Project::query()
+                    ->whereBetween('created_at', [$month, $month->copy()->endOfMonth()])
+                    ->count())->all())
+                ->maxHeight('14rem'),
+        ];
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function completedPerDay(): array
+    {
+        return collect(range(6, 0))
+            ->map(fn (int $ago): int => Task::query()
+                ->where('done', true)
+                ->whereDate('updated_at', Carbon::today()->subDays($ago))
+                ->count())
+            ->all();
+    }
+}
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/widgets/dashboards/page.png" alt="Dashboard page with a heading and a View projects button, three stat tiles and a bar chart below them" />
+  <img className="hidden dark:block" src="/images/widgets/dashboards/page-dark.png" alt="Dashboard page with a heading and a View projects button, three stat tiles and a bar chart below them" />
+</Frame>
+
+Everything in `content()` runs on the server for every visit, so the numbers always come from your database.
+
+## Registering the page
+
+Register a dashboard like any other page, with `Page::route()`.
+
+```php routes/web.php
+use App\Pages\DashboardPage;
+use Illuminate\Support\Facades\Route;
+use Oriel\Oriel\Page;
+
+Page::route('/dashboard', DashboardPage::class, 'dashboard')->middleware('auth');
+
+// or, for a page with no reactive form or modal
+Route::get('/dashboard', DashboardPage::class)->name('dashboard');
+```
+
+## Adding header actions
+
+A page has no header of its own. The row at the top of `content()` above holds the heading and its actions, side by side from the `sm` breakpoint up. Any [action](/actions/overview) works there, including one that opens a modal. [Pages](/pages/overview#composing-a-page-header) explains the row.
+
+## Laying out the grid
+
+A grid of stats takes one column per tile from the `lg` breakpoint up and a single column below it, so it stacks on a phone. Put a chart in the same grid beside the tiles, or below the grid for a full width chart. `columnSpan()` and `columnSpanFull()` widen a child. [The grid page](/schemas/grid) covers breakpoints and spans.
+
+```php
+use Oriel\Oriel\Schema\Components\Chart;
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Stat;
+
+Grid::make(3)->schema([
+    Stat::make('Projects', 12),
+    Stat::make('Tasks done', 37),
+    Stat::make('Budget committed', '$184,500'),
+    Chart::make('Projects created')
+        ->chartType('bar')
+        ->labels(['July', 'August'])
+        ->dataset('Created', [7, 12])
+        ->columnSpanFull(),
+])
+```
+
+A table on a dashboard is an ordinary [table](/tables/overview) with a `heading()`. There is no separate table widget.
+
+## Refreshing on a timer
+
+`pollingInterval()` on a `Stat`, a `Chart` or a `Table` makes its numbers re-read themselves. It takes a duration such as `'10s'` or `'750ms'`. Polling is off by default, and an interval under one second throws.
+
+A poll reloads the [region](/pages/regions) its widget sits in, so a polling widget must be in a region. A polling widget placed anywhere else makes the page throw when it serializes. Mark where the region goes in `content()` and return its widgets from `regions()`.
+
+```php app/Pages/LiveDashboardPage.php
+use App\Models\Project;
+use App\Models\Task;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Region;
+use Oriel\Oriel\Schema\Components\Stat;
+
+class LiveDashboardPage extends Page
+{
+    /**
+     * @return array<Component>
+     */
+    protected function content(): array
+    {
+        return [
+            Region::make('live'),
+        ];
+    }
+
+    /**
+     * @return array<string, callable(): array<Component>>
+     */
+    protected function regions(): array
+    {
+        return [
+            'live' => fn (): array => [
+                Grid::make(2)->schema([
+                    Stat::make('Open tasks', Task::query()->where('done', false)->count())
+                        ->description('Recounted every five seconds')
+                        ->pollingInterval('5s'),
+                    Stat::make('Featured projects', Project::query()->where('is_featured', true)->count())
+                        ->description('Same region, slower cadence')
+                        ->pollingInterval('15s'),
+                ]),
+            ],
+        ];
+    }
+}
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/widgets/dashboards/live.png" alt="Two stat tiles in a live region, one counting open tasks and one counting featured projects" />
+  <img className="hidden dark:block" src="/images/widgets/dashboards/live-dark.png" alt="Two stat tiles in a live region, one counting open tasks and one counting featured projects" />
+</Frame>
+
+Each tick is an ordinary partial reload of that region, so your closure runs again and the numbers come from the database. A region with several polling widgets polls at the shortest interval among them, and the reload refreshes every widget in it.
+
+A table polls the same way, and a poll keeps the reader's sort, search and filters. A polling table pauses while the reader is reordering rows.
+
+```php app/Pages/LiveTasksPage.php
+use App\Models\Task;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Region;
+use Oriel\Oriel\Schema\Components\Table;
+
+class LiveTasksPage extends Page
+{
+    /**
+     * @return array<Component>
+     */
+    protected function content(): array
+    {
+        return [
+            Region::make('tasks'),
+        ];
+    }
+
+    /**
+     * @return array<string, callable(): array<Component>>
+     */
+    protected function regions(): array
+    {
+        return [
+            'tasks' => fn (): array => [
+                Table::make('tasks')
+                    ->heading('Tasks')
+                    ->query(Task::query())
+                    ->queryStringIdentifier('tasks')
+                    ->columns([
+                        TextColumn::make('title')->sortable(),
+                        TextColumn::make('done')->badge(),
+                    ])
+                    ->pollingInterval('10s'),
+            ],
+        ];
+    }
+}
+```
+
+### Stopping a poll
+
+A poll stops by itself when the browser tab goes into the background, resuming when the reader returns, when the region leaves the page, and while an earlier reload is still in flight. It also slows down after an error: the interval doubles after each failure, up to eight times the one you declared, and resets on the first success.
+
+To end a poll for good, pass a closure to `pollingInterval()` that returns `null` once the work it was watching is finished. Each tick builds the region again, so the closure runs again, and the browser drops its timer when the interval leaves the response.
+
+```php
+use Oriel\Oriel\Schema\Components\Stat;
+
+$finished = false;
+
+Stat::make('Imported rows', 1284)
+    ->pollingInterval(fn (): ?string => $finished ? null : '5s')
+```
+
+### Understanding the interval
+
+A region that keeps answering successfully lengthens its own interval, one step per run of four successes, to at most four times the one you declared. It returns to the declared interval on the first error and when the reader comes back to the tab. The interval you declare is therefore the shortest gap between fetches, not a promise of how often one happens. For a steadier cadence, declare a shorter interval.
+
+## Deferring slow stats
+
+A stat whose query is slow can arrive after the rest of the page has painted. Return a `DeferredRegion` from `regions()` instead of a plain closure, and give the placeholder a skeleton to show meanwhile. The region's closure does not run on the first visit, so its queries cost the first paint nothing.
+
+```php app/Pages/ReportsPage.php
+use App\Models\Project;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Components\Region;
+use Oriel\Oriel\Schema\Components\Stat;
+use Oriel\Oriel\Schema\Support\DeferredRegion;
+
+class ReportsPage extends Page
+{
+    /**
+     * @return array<Component>
+     */
+    protected function content(): array
+    {
+        return [
+            Region::make('totals')->skeleton(height: '7rem', lines: 2),
+        ];
+    }
+
+    /**
+     * @return array<string, callable(): array<Component>|DeferredRegion>
+     */
+    protected function regions(): array
+    {
+        return [
+            'totals' => DeferredRegion::make(fn (): array => [
+                Grid::make(2)->schema([
+                    Stat::make('Budget committed', '$'.number_format((float) Project::query()->sum('budget')))
+                        ->pollingInterval('15s'),
+                    Stat::make('Active projects', Project::query()->where('status', 'active')->count()),
+                ]),
+            ]),
+        ];
+    }
+}
+```
+
+A deferred region loads as soon as the page paints. Call `whenVisible()` on the `DeferredRegion` to load it only when the reader scrolls it into view, which suits a region far down a long page. A deferred region that also polls starts its timer once its content has arrived. Deferred regions have their own page.
+
+## Adding widgets to a resource page
+
+A resource's list page can show stats above and below its table without a page class of your own. See [listing records](/resources/listing).
+
+## Method reference
+
+Dashboards have no class of their own. They use these:
+
+- `Stat::pollingInterval(string|Closure|null $interval)` Reloads the stat's region on a timer. See [stats](/widgets/stats#method-reference).
+- `Chart::pollingInterval(string|Closure|null $interval)` Reloads the chart's region on a timer. See [charts](/widgets/charts#method-reference).
+- `Table::pollingInterval(string|Closure|null $interval)` Reloads the table's region on a timer.
+- `Region::make(?string $name = null)` Marks where a named region renders in `content()`.
+- `Region::skeleton(?string $height = null, ?int $lines = null)` Placeholder shown while a deferred region loads.
+- `DeferredRegion::make(Closure $factory)` Declares a region whose content loads after the first paint.
+- `DeferredRegion::whenVisible(bool $condition = true)` Loads the region when it scrolls into view.

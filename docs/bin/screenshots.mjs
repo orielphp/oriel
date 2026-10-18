@@ -96,6 +96,28 @@ const openDialog = (label, after = async () => {}) => async (page) => {
     await after(page);
     await page.evaluate(() => document.activeElement?.blur());
 };
+// Rewrites props of named nodes in the first page payload, in the browser only, so a chart shows the
+// numbers its snippet passes rather than whatever the playground database holds. edits maps a node's
+// heading or label to the props to merge.
+const payload = (edits) => async (page) => {
+    const merge = (node) => {
+        if (Array.isArray(node)) return node.map(merge);
+        if (!node || typeof node !== 'object') return node;
+        const next = Object.fromEntries(Object.entries(node).map(([key, value]) => [key, merge(value)]));
+        const name = next.props?.heading ?? next.props?.label;
+        return typeof name === 'string' && edits[name] && next.type ? { ...next, props: { ...next.props, ...edits[name] } } : next;
+    };
+    await page.route('**/*', async (route) => {
+        if (route.request().resourceType() !== 'document') return route.continue();
+        const response = await route.fetch();
+        const body = (await response.text()).replace(/(<script data-page="app" type="application\/json">)(.*?)(<\/script>)/s, (_, open, json, close) => open + JSON.stringify(merge(JSON.parse(json))).replace(/</g, '\\u003c') + close);
+        await route.fulfill({ response, body });
+    });
+};
+const projectsPerMonth = { datasets: [{ label: 'Created', data: [3, 5, 4, 8, 6, 9] }] };
+const completedPerDay = [2, 5, 4, 9, 6, 8, 3];
+const tasksCompleted = { labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], datasets: [{ label: 'Completed', data: completedPerDay }] };
+const chart = (heading) => (page) => page.locator('[data-slot="chart"]').filter({ has: page.locator('[data-slot="chart-heading"]', { hasText: heading }) });
 const stat = (label) => (page) => page.locator('[data-slot="stat"]').filter({ has: page.locator('[data-slot="stat-label"]', { hasText: label }) });
 const fieldset = (legend) => (page) => page.locator('fieldset').filter({ has: page.locator('legend', { hasText: legend }) });
 // Exact label match, for a label that is also part of another label ("Page" and "Frozen page").
@@ -1835,6 +1857,109 @@ const shots = [
         file: 'tables/responsive/cards',
         path: '/oriel-responsive-cards',
         target: tableCard,
+    },
+    {
+        file: 'advanced/global-search/results',
+        path: '/oriel-users',
+        target: (page) => [page.locator('[data-slot="global-search"]'), page.locator('[data-slot="global-search-results"]')],
+        steps: async (page) => {
+            await page.locator('[data-slot="global-search-input"]').fill('nder');
+            await page.locator('[data-slot="global-search-results"]').getByText('Renderer audit').waitFor();
+        },
+    },
+    {
+        file: 'advanced/global-search/shortcut-hint',
+        path: '/oriel-users',
+        target: (page) => page.locator('[data-slot="global-search"]'),
+    },
+    {
+        file: 'advanced/global-search/result-actions',
+        path: '/oriel-users',
+        target: (page) => [page.locator('[data-slot="global-search"]'), page.locator('[data-slot="global-search-results"]')],
+        steps: async (page) => {
+            await page.locator('[data-slot="global-search-input"]').fill('renderer');
+            await page.locator('[data-slot="global-search-result-action"]').first().waitFor();
+        },
+    },
+    {
+        file: 'pages/overview/page',
+        path: '/oriel-check',
+        target: section('Oriel link check'),
+        steps: async (page) => {
+            await page.getByText(/^(Core|Renderer) \(/).evaluateAll((nodes) => nodes.forEach((node) => { let box = node; while (box.parentElement.childElementCount === 1) box = box.parentElement; box.style.display = 'none'; }));
+        },
+    },
+    {
+        file: 'pages/overview/header',
+        path: '/oriel-dashboard',
+        target: (page) => page.locator('[data-slot="flex"]').filter({ has: page.getByRole('heading', { level: 1, name: 'Dashboard' }) }).first(),
+    },
+    {
+        file: 'pages/regions/tasks',
+        path: '/oriel-projects/2/edit',
+        target: section('Tasks'),
+        steps: async (page) => {
+            await tableIn('Tasks')(page).locator('[data-slot="table-body"] > [data-slot="table-row"]').first().waitFor();
+        },
+    },
+    {
+        file: 'widgets/stats/description',
+        path: '/oriel-dashboard',
+        target: stat(/^Projects$/),
+    },
+    {
+        file: 'widgets/stats/icon',
+        path: '/oriel-dashboard',
+        target: stat('Budget committed'),
+    },
+    {
+        file: 'widgets/stats/chart',
+        path: '/oriel-dashboard',
+        beforeGoto: payload({ 'Tasks done': { chart: completedPerDay } }),
+        target: stat('Tasks done'),
+    },
+    {
+        file: 'widgets/charts/described',
+        path: '/oriel-dashboard',
+        beforeGoto: payload({ 'Projects created': { ...projectsPerMonth, labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'] } }),
+        target: chart('Projects created'),
+    },
+    {
+        file: 'widgets/charts/data-table',
+        path: '/oriel-dashboard',
+        beforeGoto: payload({ 'Tasks completed': tasksCompleted }),
+        target: chart('Tasks completed'),
+        steps: async (page) => {
+            await chart('Tasks completed')(page).getByText('View as data table').click();
+            await chart('Tasks completed')(page).locator('[data-slot="chart-table"] td').first().waitFor();
+        },
+    },
+    {
+        file: 'widgets/charts/collapsed',
+        path: '/oriel-dashboard',
+        beforeGoto: payload({ 'Tasks completed': tasksCompleted }),
+        target: chart('Tasks completed'),
+        steps: async (page) => {
+            await chart('Tasks completed')(page).locator('[data-slot="chart-collapse-trigger"]').click();
+            await chart('Tasks completed')(page).locator('[data-slot="chart-canvas"]').waitFor({ state: 'hidden' });
+        },
+    },
+    {
+        file: 'widgets/charts/empty-state',
+        path: '/oriel-dashboard',
+        target: chart('Invoices raised'),
+    },
+    {
+        file: 'widgets/dashboards/page',
+        path: '/oriel-dashboard',
+        beforeGoto: payload({ 'Projects created': projectsPerMonth, 'Tasks done': { chart: completedPerDay } }),
+        target: (page) => [page.locator('[data-slot="flex"]').filter({ has: page.getByRole('heading', { level: 1, name: 'Dashboard' }) }).first(), stat(/^Projects$/)(page), stat('Tasks done')(page), stat('Budget committed')(page), chart('Projects created')(page)],
+    },
+    {
+        file: 'widgets/dashboards/live',
+        path: '/oriel-dashboard',
+        anchor: stat('Open tasks'),
+        target: (page) => [stat('Open tasks')(page), stat('Featured projects')(page)],
     },
 ];
 

@@ -318,7 +318,7 @@ The notice is not translatable, and the reason is worth stating because it is th
 
 ## Wire rules your additions must follow
 
-Whatever you add travels on the same wire as the core components, so it follows the same rules. A node has a `type` and may carry `props`, `children`, `slots`, and `key`. Types are kebab-case, namespaced with a colon for your own. The renderer ignores props and node keys it does not recognize, so adding a prop is always backward compatible. [Rendering schemas](03-rendering-schemas.md) covers the node shape, and [ADR-0002](adr/0002-wire-protocol-v1.md) is the full protocol.
+Whatever you add travels on the same wire as the core components, so it follows the same rules. A node has a `type` and may carry `props`, `children`, `slots`, and `key`. Types are kebab-case, namespaced with a colon for your own. The renderer ignores props and node keys it does not recognize, so adding a prop is always backward compatible. [The wire protocol](advanced/wire-protocol.mdx) covers the node shape, and [ADR-0002](adr/0002-wire-protocol-v1.md) is the full protocol.
 
 ## Using the TypeScript types
 
@@ -332,4 +332,4 @@ The renderer exports the types you build against:
 
 Design rationale: [ADR-0002 Wire protocol](adr/0002-wire-protocol-v1.md) and [ADR-0003 Component sourcing and styling](adr/0003-component-sourcing-and-styling.md).
 
-Related pages: [Rendering schemas](03-rendering-schemas.md), [Forms getting started](forms/overview.mdx).
+Related pages: [Pages](pages/overview.mdx), [Forms getting started](forms/overview.mdx).
