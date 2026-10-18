@@ -1,0 +1,582 @@
+---
+title: "Filters"
+sidebarTitle: "Overview"
+description: "Narrow a table with select, ternary and custom filters, including relationship and server loaded options, filter forms, defaults, deferred apply and the chips that show what is active."
+---
+
+A filter narrows a table to the rows that match a value the reader chooses. You declare filters with `filters()`, and a filter button appears in the toolbar with a count of how many are active. Reach for a filter when search is too loose and the reader knows the exact value, such as a role or a verification state.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+use Oriel\Oriel\Schema\Filters\TernaryFilter;
+
+Table::make('users')
+    ->query(User::query())
+    ->columns([
+        TextColumn::make('name')
+            ->sortable(),
+        TextColumn::make('role')
+            ->badge(),
+    ])
+    ->filters([
+        SelectFilter::make('role')
+            ->options(['admin' => 'Admin', 'member' => 'Member'])
+            ->multiple(),
+        TernaryFilter::make('verified')
+            ->label('Verified')
+            ->attribute('email_verified_at')
+            ->nullable()
+            ->trueLabel('Verified users')
+            ->falseLabel('Not verified users')
+            ->placeholder('All users'),
+    ])
+```
+
+<Frame>
+  <img src="/images/tables/filters/overview/active-filters.png" alt="Active filter chips reading Role: Admin and Verified: Verified users beside a Clear filters control" />
+</Frame>
+
+Every filter takes a name in `make()`, which names it in the URL and is the column it matches unless you say otherwise. The label above its control is the humanized name unless you set `label()`.
+
+The sections below cover each filter type. Where the filter form appears and what its buttons say are on [the filter layout page](/tables/filters/layout), and a filter built from nested rules is a query builder filter, which has [its own page](/tables/filters/query-builder).
+
+## Adding a select filter
+
+`SelectFilter` offers a set of options and keeps the rows whose column equals the one the reader picks. `options()` maps each stored value to the label the reader sees. The keys are what the column is compared against.
+
+```php
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+SelectFilter::make('role')
+    ->label('Role')
+    ->options([
+        'admin' => 'Admin',
+        'member' => 'Member',
+    ])
+```
+
+By default the filter matches the column that shares its name. `attribute()` points it at a different column.
+
+```php
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+SelectFilter::make('role')
+    ->attribute('role_key')
+    ->options([
+        'admin' => 'Admin',
+        'member' => 'Member',
+    ])
+```
+
+## Filtering with several values at once
+
+`multiple()` lets the reader pick more than one option, and the table keeps the rows that match any of them. The panel shows a checkbox for each option instead of a select, and the chosen values share one chip, such as `Role: Admin & Member`.
+
+```php
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+SelectFilter::make('role')
+    ->options([
+        'admin' => 'Admin',
+        'member' => 'Member',
+    ])
+    ->multiple()
+```
+
+## Filtering by true, false or either
+
+`TernaryFilter` offers three states: true, false and a blank state that means either. It suits a boolean column, and with `nullable()` it suits a column whose truth is whether a value is present at all.
+
+```php
+use Oriel\Oriel\Schema\Filters\TernaryFilter;
+
+TernaryFilter::make('verified')
+    ->label('Verified')
+    ->attribute('email_verified_at')
+    ->nullable()
+    ->trueLabel('Verified users')
+    ->falseLabel('Not verified users')
+    ->placeholder('All users')
+```
+
+Without `nullable()`, true keeps the rows where the column is true and false keeps the rows where it is false. With `nullable()`, true keeps the rows where the column is not null and false keeps the rows where it is null, which is what a verified user needs, since a verified user has a timestamp in `email_verified_at`.
+
+`trueLabel()`, `falseLabel()` and `placeholder()` name the three states. They default to Yes, No and Any, translated for the application's locale.
+
+When the two column mappings are not what the filter means, `queries()` replaces them with one closure per state. The blank closure is optional and runs while the filter is unset, so leave it out unless the blank state should narrow the query itself.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Filters\TernaryFilter;
+
+TernaryFilter::make('trial')
+    ->label('Trial period')
+    ->queries(
+        true: fn (Builder $query) => $query->whereNotNull('trial_ends_at'),
+        false: fn (Builder $query) => $query->whereNull('trial_ends_at'),
+        blank: fn (Builder $query) => $query,
+    )
+```
+
+## Filtering with your own query
+
+When a filter is a yes or no question that no column comparison expresses, `Filter` takes a query closure. The panel shows a checkbox, or a switch when you add `toggle()`, and ticking it applies your closure. The closure is required.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Filters\Filter;
+
+Filter::make('recent')
+    ->label('Recent signups')
+    ->query(fn (Builder $query) => $query->where('created_at', '>=', now()->subDays(30)))
+    ->toggle()
+```
+
+The closure receives the builder as `$query` and the filter's state as `$data` (with `$state` as an alias), and runs only while the filter is active. It receives the real builder, so group any `orWhere()` conditions you add. Without a group they would widen whatever the table's `query()` constrains.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Filters\Filter;
+
+Filter::make('attention')
+    ->label('Flagged or overdue')
+    ->query(fn (Builder $query) => $query->where(
+        fn (Builder $inner) => $inner->where('flagged', true)->orWhere('due_at', '<', now()),
+    ))
+```
+
+A bulk action that acts on every matching row respects a custom filter without extra work, because it resolves the rows through the same table definition.
+
+## Filtering by a relationship
+
+`relationship()` points a select filter at a related model instead of a fixed array. The options are the related records, labelled by the attribute you name, and choosing one keeps the rows related to it.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+Table::make('users')
+    ->query(User::query())
+    ->columns([
+        TextColumn::make('name'),
+    ])
+    ->filters([
+        SelectFilter::make('team')
+            ->relationship('team', 'name'),
+    ])
+```
+
+The first argument is the Eloquent relationship on the table's model and the second is the related attribute shown as the option label. An optional third closure adjusts the related query, for both the options and the filtering.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+SelectFilter::make('team')
+    ->relationship('team', 'name', fn (Builder $query) => $query->where('active', true))
+```
+
+A relationship filter needs the table's `query()` data source and throws an `InvalidArgumentException` on a `records()` table. It cannot also declare `options()`, and it combines with `multiple()` for an "any of these teams" filter.
+
+## Searching a filter's options
+
+`searchable()` turns the filter's control into a combobox with a search input above the option list. Declared options filter in the browser, with no request to the server, which suits a list long enough to scan but short enough to send with the page.
+
+```php
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+SelectFilter::make('role')
+    ->options([
+        'admin' => 'Admin',
+        'member' => 'Member',
+    ])
+    ->searchable()
+```
+
+### Loading relationship options as the reader types
+
+A searchable relationship filter does not send its options with the page. Its first page is fetched when the filter panel opens, and the list is fetched again as the reader types.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+Table::make('users')
+    ->query(User::query())
+    ->columns([
+        TextColumn::make('name'),
+    ])
+    ->filters([
+        SelectFilter::make('team')
+            ->relationship('team', 'name')
+            ->searchable(),
+    ])
+```
+
+On a resource you need nothing else, because the resource supplies the endpoint. Anywhere else, give the filter an `optionsUrl()`, or serialization throws an `InvalidArgumentException`. `optionsLimit()` caps the number of results in one search page, and defaults to 50.
+
+An applied value still reads by name: the chip says `Team: Platform` rather than `Team: 4`, and reopening the panel shows which option is selected.
+
+A lazy filter has no complete list to check an applied value against. If a stale value is in the URL, the table shows no rows rather than every row.
+
+### Preloading the options
+
+`preload()` sends a searchable relationship filter's options with the page instead, so opening the panel costs no request. The filter is still searched in the browser.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+Table::make('users')
+    ->query(User::query())
+    ->columns([
+        TextColumn::make('name'),
+    ])
+    ->filters([
+        SelectFilter::make('team_eager')
+            ->label('Team (preloaded)')
+            ->attribute('team_id')
+            ->relationship('team', 'name')
+            ->searchable()
+            ->preload(),
+    ])
+```
+
+A preloaded list is not capped by `optionsLimit()`. `preload()` without `relationship()` throws, because declared options already travel with the page, and so does `preload(false)` without `searchable()`, because a filter that shows its whole list has no lazy mode.
+
+### Loading options from an endpoint
+
+`optionsUrl()` points a filter at an endpoint for a set too large to send at all. Once the reader has typed at least one character and paused (1000 milliseconds), the filter sends a `GET` request to the URL with the text in a `search` query parameter, and the endpoint answers with a JSON array of `{value, label}` objects. [The select field](/forms/select#loading-options-from-the-server) describes the same contract.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+Table::make('users')
+    ->query(User::query())
+    ->columns([
+        TextColumn::make('name'),
+    ])
+    ->filters([
+        SelectFilter::make('team')
+            ->relationship('team', 'name')
+            ->searchable()
+            ->optionsUrl('/team-filter-options'),
+    ])
+```
+
+The endpoint is a route your application owns and authorizes. Because the declared options are incomplete, an applied value is not checked against them. It is bound as a query parameter, so an unknown relationship key matches nothing.
+
+## Combining several filters
+
+A table holds as many filters as you declare, in the order you declare them. The panel lists each filter's control in turn, with a checkbox group for a `multiple()` select, a select for a single one, a three option select for a ternary and a switch for a toggle.
+
+```php
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\Filter;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+use Oriel\Oriel\Schema\Filters\TernaryFilter;
+
+Table::make('users')
+    ->query(User::query())
+    ->columns([
+        TextColumn::make('name'),
+    ])
+    ->filters([
+        SelectFilter::make('role')
+            ->options(['admin' => 'Admin', 'member' => 'Member'])
+            ->multiple(),
+        TernaryFilter::make('verified')
+            ->label('Verified')
+            ->attribute('email_verified_at')
+            ->nullable()
+            ->trueLabel('Verified users')
+            ->falseLabel('Not verified users')
+            ->placeholder('All users'),
+        Filter::make('recent')
+            ->label('Recent signups')
+            ->query(fn (Builder $query) => $query->where('created_at', '>=', now()->subDays(30)))
+            ->toggle(),
+        SelectFilter::make('team')
+            ->relationship('team', 'name')
+            ->searchable(),
+        SelectFilter::make('team_eager')
+            ->label('Team (preloaded)')
+            ->attribute('team_id')
+            ->relationship('team', 'name')
+            ->searchable()
+            ->preload(),
+    ])
+```
+
+<Frame>
+  <img src="/images/tables/filters/overview/panel.png" alt="Open filters panel listing a Role checkbox group, a Verified select, a Recent signups switch and two Team comboboxes" />
+</Frame>
+
+## Adding a form to a filter
+
+`schema()` gives a `Filter` a form of its own in place of its checkbox. Any schema component may appear in it, including layout components such as `Grid`, `Section` and `Fieldset`.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Filters\Filter;
+
+Filter::make('registered')
+    ->label('Registered between')
+    ->schema([
+        Grid::make()->columns(2)->schema([
+            DatePicker::make('from')->label('From'),
+            DatePicker::make('to')->label('To'),
+        ]),
+    ])
+    ->query(function (Builder $query, array $data): Builder {
+        if (($data['from'] ?? null) !== null) {
+            $query = $query->whereDate('created_at', '>=', $data['from']);
+        }
+
+        if (($data['to'] ?? null) !== null) {
+            $query = $query->whereDate('created_at', '<=', $data['to']);
+        }
+
+        return $query;
+    })
+```
+
+<Frame>
+  <img src="/images/tables/filters/overview/schema-filter.png" alt="Filters form with a Registered between filter holding From and To date pickers side by side" />
+</Frame>
+
+The closure receives the fields as `$data` (and as `$state`, the same array), keyed by field name. Blank fields are left out, so the state above is `['from' => '2026-02-01']` when only the first date is set. Each field reaches the URL under its own name, so `?filter[registered][from]=2026-02-01` is the shareable form.
+
+A form filter's closure runs on every request, including when no field has a value. That lets you write "when the range is blank, use a default one", and it means a closure that should do nothing without input must return early.
+
+`schema()` works only on `Filter`, because a select or ternary applies itself by reading its own state. `default()` cannot be combined with `schema()`, because each field declares its own default. Both throw an `InvalidArgumentException`.
+
+A filter form has no chip until you write one. See [writing your own chips](#writing-your-own-chips).
+
+### Using compound fields in a filter form
+
+A `Repeater`, a `Builder` and a `KeyValue` work in a filter form. Each reaches your closure in its own shape: a key value field as the map the reader typed, a repeater as its list of rows and a builder as its list of typed blocks.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Components\Fields\KeyValue;
+use Oriel\Oriel\Schema\Filters\Filter;
+
+Filter::make('metadata')
+    ->label('Metadata')
+    ->schema([
+        KeyValue::make('pairs')
+            ->keyLabel('Key')
+            ->valueLabel('Value'),
+    ])
+    ->query(function (Builder $query, array $data): Builder {
+        foreach ($data['pairs'] ?? [] as $key => $value) {
+            $query = $query->whereJsonContains('meta->'.$key, $value);
+        }
+
+        return $query;
+    })
+```
+
+A compound field nested inside another compound field is not supported. A value the field does not recognise is dropped instead of reaching your closure half formed.
+
+## Starting with a filter applied
+
+`default()` gives a filter a starting value, used whenever the URL says nothing about that filter. A select takes an option value (or a list of values with `multiple()`), and a ternary or a plain `Filter` takes a boolean.
+
+```php
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+SelectFilter::make('role')
+    ->options(['admin' => 'Admin', 'member' => 'Member'])
+    ->default('member')
+```
+
+A defaulted filter shows as applied, with its chip, and the reader can still clear it. Clearing writes `?filter[role]=` to the URL, which says "cleared on purpose" rather than "never touched". A default that is not one of the declared options is dropped.
+
+## Applying filters
+
+Changes in the filter panel apply together when the reader clicks Apply, so a role, a verification state and a team cost one reload rather than three. Removing a chip, clearing every chip and resetting from the empty state each apply immediately, because each is a complete action.
+
+`deferFilters(false)` applies each change as it is made and removes the Apply button.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+Table::make('users')
+    ->query(User::query())
+    ->columns([
+        TextColumn::make('name'),
+    ])
+    ->filters([
+        SelectFilter::make('role')
+            ->options(['admin' => 'Admin', 'member' => 'Member']),
+    ])
+    ->deferFilters(false)
+```
+
+## Understanding how a filter reaches the query
+
+Each filter's state travels in the URL under its own name and field, so a filtered view is a link you can share and applying or clearing a filter returns the table to the first page. The field depends on the filter.
+
+- A single select and a ternary use `value`: `?filter[role][value]=admin`, and `1` or `0` for a ternary.
+- A multiple select uses a bracketed array under `values`: `?filter[role][values][]=admin&filter[role][values][]=member`.
+- A plain `Filter` uses `isActive`: `?filter[recent][isActive]=1`.
+- A filter with a form uses its field names: `?filter[registered][from]=2026-02-01`.
+
+The table ignores anything it did not declare. A filter key you never registered is dropped, and so is a value that is not one of a select's declared options. In a multiple select the unknown members drop and the valid rest still applies. A filter takes its default, or applies nothing, when none of its state is valid.
+
+## Seeing and removing active filters
+
+While a filter is active, the table shows a row of chips under the toolbar. A select reads as its label followed by the choice, such as `Role: Admin`, and a multiple select joins its choices into one chip. A ternary shows its true or false label, a plain `Filter` shows its label alone, and a query builder filter shows one chip per rule.
+
+Each chip has a remove control, and the row has a clear all that removes every filter at once. Neither touches the search: the search term stays in the search box, which is where the reader changes it.
+
+`hiddenFilterIndicators()` removes the chip row, for a table whose page already shows what is applied. The filter button keeps its count of active filters. A select or ternary counts once, a query builder counts once per rule, and any other filter counts once per chip. A form filter with no chip therefore adds nothing to the count.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\SelectFilter;
+
+Table::make('users')
+    ->query(User::query())
+    ->columns([
+        TextColumn::make('name'),
+    ])
+    ->filters([
+        SelectFilter::make('role')
+            ->options(['admin' => 'Admin', 'member' => 'Member']),
+    ])
+    ->hiddenFilterIndicators()
+```
+
+## Writing your own chips
+
+`indicator()` changes the prefix a filter's chip reads with, or takes a whole `Indicator` to use as the chip as it stands. `indicateUsing()` replaces the filter's chips with yours. It receives the applied state as `$data` (and `$state`, the same array) and returns one chip, a list of chips or nothing.
+
+A string key names the field that chip's removal clears, so a date range can offer one chip for each end.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Components\Grid;
+use Oriel\Oriel\Schema\Filters\Filter;
+
+Filter::make('registered')
+    ->label('Registered between')
+    ->schema([
+        Grid::make()->columns(2)->schema([
+            DatePicker::make('from')->label('From'),
+            DatePicker::make('to')->label('To'),
+        ]),
+    ])
+    ->query(function (Builder $query, array $data): Builder {
+        if (($data['from'] ?? null) !== null) {
+            $query = $query->whereDate('created_at', '>=', $data['from']);
+        }
+
+        if (($data['to'] ?? null) !== null) {
+            $query = $query->whereDate('created_at', '<=', $data['to']);
+        }
+
+        return $query;
+    })
+    ->indicateUsing(fn (array $data): array => array_filter([
+        'from' => isset($data['from']) ? 'Registered from '.Carbon::parse($data['from'])->toFormattedDateString() : null,
+        'to' => isset($data['to']) ? 'Registered until '.Carbon::parse($data['to'])->toFormattedDateString() : null,
+    ]))
+```
+
+<Frame>
+  <img src="/images/tables/filters/overview/custom-chips.png" alt="Chip row with two chips reading Registered from Feb 1, 2026 and Registered until Mar 1, 2026, each with a remove control" />
+</Frame>
+
+An `Indicator` gives a chip more control. `color()` takes a color name, and `removable(false)` draws the chip with no remove control and keeps its filter when the reader clears all. The clear all disappears when no chip can be removed. `removeField()` names the field its removal clears, and it must be a field the filter has, or the table throws when it renders.
+
+```php
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Schema\Filters\Filter;
+use Oriel\Oriel\Schema\Filters\Indicator;
+
+Filter::make('recent')
+    ->label('Recent signups')
+    ->query(fn (Builder $query) => $query->where('created_at', '>=', now()->subDays(30)))
+    ->indicator(Indicator::make('Signed up in the last 30 days')
+        ->color('warning')
+        ->removable(false))
+```
+
+## Method reference
+
+### Shared by every filter
+
+- `make(string $name)` Creates the filter. The name is its URL key and default column.
+- `label(?string $label)` Sets the label above the filter's control.
+- `default(mixed $default = true)` Sets the value applied when the URL says nothing.
+- `schema(array $components)` Replaces the control with a form (`Filter` only).
+- `indicator(Indicator|Closure|string|null $indicator)` Sets the chip's prefix or the whole chip.
+- `indicateUsing(?Closure $callback)` Replaces the filter's chips.
+
+### SelectFilter
+
+- `options(array $options)` Maps stored values to labels.
+- `attribute(?string $attribute)` Sets the column the filter matches.
+- `multiple(bool $condition = true)` Lets the reader pick several options.
+- `relationship(string $name, string $titleAttribute, ?Closure $modifyQueryUsing = null)` Uses a relationship's records as the options.
+- `searchable(bool $condition = true)` Turns the control into a combobox.
+- `preload(bool|Closure $condition = true)` Sends a searchable relationship filter's options with the page.
+- `optionsUrl(string|Closure $url)` Loads options from an endpoint.
+- `optionsLimit(int|Closure $limit)` Caps one page of search results.
+
+### TernaryFilter
+
+- `attribute(?string $attribute)` Sets the column the filter matches.
+- `nullable(bool $condition = true)` Reads true as not null and false as null.
+- `queries(Closure $true, Closure $false, ?Closure $blank = null)` Replaces the column mapping with a closure per state.
+- `trueLabel(?string $label)` Names the true state.
+- `falseLabel(?string $label)` Names the false state.
+- `placeholder(?string $placeholder)` Names the blank state.
+
+### Filter
+
+- `query(Closure $callback)` Sets the closure that narrows the query.
+- `toggle(bool $condition = true)` Shows the control as a switch.
+
+### Indicator
+
+- `make(string $label)` Creates a chip.
+- `label(string $label)` Sets the chip's text.
+- `color(?string $color)` Sets the chip's color.
+- `removable(bool $condition = true)` Sets whether the reader can remove the chip.
+- `removeField(?string $field)` Names the field removing the chip clears.
+
+### Table
+
+- `filters(array $filters)` Declares the table's filters.
+- `deferFilters(bool $condition = true)` Applies changes behind an Apply button (the default) or live.
+- `hiddenFilterIndicators(bool|Closure $condition = true)` Hides the row of chips.
+
+Layout, trigger and button methods are on [the filter layout page](/tables/filters/layout#method-reference).

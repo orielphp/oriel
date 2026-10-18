@@ -88,4 +88,4 @@ A closure here never crosses into the browser and never runs more than once, at 
 
 Design rationale: [ADR-0017 Serialization-time closures](adr/0017-serialization-time-closures.md).
 
-Related pages: [Columns](10-tables/02-columns.md), [Row actions](10-tables/04-row-actions.md), [Actions](06-actions.md), [Select](05-forms/04-select.md).
+Related pages: [Columns](tables/columns/overview.mdx), [Row actions](tables/actions/row.mdx), [Actions](06-actions.md), [Select](05-forms/04-select.md).

@@ -232,7 +232,7 @@ The endpoint can fail, and the list stays usable either way: the remote results 
 - **Being throttled** (429) means your application refused it for now, so the reader is told to wait. This is the one non-visit request Oriel makes that fires per keystroke, so it is the one a rate limiter realistically catches: on a 429 the field stops asking until the `Retry-After` your response carries has elapsed, rather than hammering a window that is already shut. Nothing retries on a timer; the next attempt is the reader's next keystroke after the wait.
 - A server error and a dead network clear the list quietly, since the empty list already says all there is to say.
 
-Rate limiting this endpoint is your decision, since it is your route, and it is a reasonable one to limit. What is guaranteed is what the field does when your limiter says no. The same contract covers the [modal prefill fetch](../14-modals-and-effects.md) and the [inline cell edit](../10-tables/02-columns.md).
+Rate limiting this endpoint is your decision, since it is your route, and it is a reasonable one to limit. What is guaranteed is what the field does when your limiter says no. The same contract covers the [modal prefill fetch](../14-modals-and-effects.md) and the [inline cell edit](../tables/columns/overview.mdx).
 
 ## Searching with a closure on a resource
 
@@ -398,7 +398,7 @@ This is wider than Filament, which treats a dot as SQL table qualification on th
 
 Three shapes are refused. `searchable([])` declares a search with nothing to search, which Filament accepts and then silently matches every record. Columns without `relationship()` have no query to run against, since declared options filter in the browser on their labels and an `optionsUrl()` you supplied is your own route. And columns beside `getSearchResultsUsing()` would never run, because that closure owns the whole search.
 
-A search term is escaped before it reaches `LIKE`, so a reader searching for `%` or `_` matches records containing those characters rather than every record. The comparison declares its own escape character, which is what makes that true on every supported database rather than only on the ones that assume one. See [Searching for a percent sign](../10-tables/03-searching-and-filtering.md#searching-for-a-percent-sign).
+A search term is escaped before it reaches `LIKE`, so a reader searching for `%` or `_` matches records containing those characters rather than every record. The comparison declares its own escape character, which is what makes that true on every supported database rather than only on the ones that assume one. See [Searching for a percent sign](../tables/filters/overview.mdx).
 
 ## The edit value always renders its label
 
@@ -770,4 +770,4 @@ Your create route is unchanged. Each press is the same POST to the same `createO
 
 Design rationale: [ADR-0006 Choice fields](../adr/0006-choice-fields.md), [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md), [ADR-0031 Select breadth](../adr/0031-select-breadth.md), [ADR-0046 The created-option channel](../adr/0046-created-option-channel.md), [ADR-0108 The modal table select](../adr/0108-the-modal-table-select.md), and [ADR-0109 The relationship sync](../adr/0109-the-relationship-sync.md).
 
-Related pages: [Forms getting started](../forms/overview.mdx), [Validation](../forms/validation.mdx), [Checkbox](../forms/checkbox.mdx), [Toggle](../forms/toggle.mdx), [Resources](../16-resources.md), [Searching and filtering](../10-tables/03-searching-and-filtering.md).
+Related pages: [Forms getting started](../forms/overview.mdx), [Validation](../forms/validation.mdx), [Checkbox](../forms/checkbox.mdx), [Toggle](../forms/toggle.mdx), [Resources](../16-resources.md), [Searching and filtering](../tables/filters/overview.mdx).

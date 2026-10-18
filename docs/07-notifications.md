@@ -207,7 +207,7 @@ Two delivery paths reach the toaster, and both end in the same place.
 
 **The shared prop.** `send()` appends the notification to Laravel's session flash, and Oriel shares that flash as part of one `oriel` prop on every Inertia response. Flash is one-shot, so a notification is delivered on exactly the response after you send it. That shared prop is marked as always included, so it survives a partial reload that asks only for a page's envelope; without that, a notification raised just before a table sort would be thrown away rather than delayed.
 
-**The inline bag.** A non-navigating request, such as an [inline cell edit](10-tables/02-columns.md), produces no Inertia response for the shared prop to ride on, so its notifications come back in the response body instead. The toaster merges them with the shared ones and applies the same identity rules, so a notification cannot appear twice because it took a different road.
+**The inline bag.** A non-navigating request, such as an [inline cell edit](tables/columns/overview.mdx), produces no Inertia response for the shared prop to ride on, so its notifications come back in the response body instead. The toaster merges them with the shared ones and applies the same identity rules, so a notification cannot appear twice because it took a different road.
 
 **Two posts without a redirect stack their flashes.** Flash is one-shot per response, not per `send()`. If a client makes two POSTs in a row and follows neither redirect, both handlers flash into the same session bag, and the next Inertia response the client does follow carries both notifications at once. That is Laravel's own flash lifecycle rather than anything Oriel adds, and it is worth naming because it surprises people: the second call does not overwrite the first, and the toaster is not dropping or duplicating anything when two toasts arrive together. A test that fires two mutations back to back and then asserts on the toasts has to expect the pair, which is exactly how one of ours is written.
 
@@ -360,7 +360,7 @@ Table::make('notifications')
     ]);
 ```
 
-`data.title` and `data.body` are [dot paths](10-tables/02-columns.md#reading-a-value-from-a-path), which reach into the JSON payload. `title` can be `searchable()` because `data` is a JSON cast, so the search compiles down to a `data->title` comparison the database runs.
+`data.title` and `data.body` are [dot paths](tables/columns/overview.mdx), which reach into the JSON payload. `title` can be `searchable()` because `data` is a JSON cast, so the search compiles down to a `data->title` comparison the database runs.
 
 `defaultSort('read_at', 'asc')` puts unread first, and it is an ordinary sort rather than a trick: an unread row has a null `read_at`, and null sorts lowest ascending.
 
@@ -373,7 +373,7 @@ Route::post('notifications/read', [NotificationReadController::class, 'selected'
 Route::post('notifications/read-all', [NotificationReadController::class, 'all']);
 ```
 
-The bulk route receives the [bulk-action envelope](10-tables/05-bulk-actions.md): a `mode` of `explicit` with `records`, or a `mode` of `all` with a `deselected` exclude list. Resolve `all` through the same table definition the page rendered, so the client cannot widen the set:
+The bulk route receives the [bulk-action envelope](tables/actions/bulk.mdx): a `mode` of `explicit` with `records`, or a `mode` of `all` with a `deselected` exclude list. Resolve `all` through the same table definition the page rendered, so the client cannot widen the set:
 
 ```php
 public function selected(Request $request): RedirectResponse
@@ -439,7 +439,7 @@ The cost, stated plainly: one indexed count per request. If that matters at your
 
 ## When a request that is not a visit fails
 
-Three Oriel requests are not Inertia visits: a modal's [prefill fetch](14-modals-and-effects.md), an [async options fetch](05-forms/04-select.md), and an [inline cell edit](10-tables/02-columns.md). They all speak one failure language, and two of its cases raise a notification of their own:
+Three Oriel requests are not Inertia visits: a modal's [prefill fetch](14-modals-and-effects.md), an [async options fetch](05-forms/04-select.md), and an [inline cell edit](tables/columns/overview.mdx). They all speak one failure language, and two of its cases raise a notification of their own:
 
 - **An expired session** (401 or 419) means the request was never seen by your application. No validation ran, and repeating it cannot help, so the reader is told to reload.
 - **Being throttled** (429) means your application refused to look at the request yet, so the reader is told to wait. Nothing retries automatically.

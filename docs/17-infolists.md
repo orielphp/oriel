@@ -100,7 +100,7 @@ TextEntry::make('body')
     ->html()
 ```
 
-The value is sanitized on the server through `Oriel\Oriel\RichContent\RichContentRenderer`, the same renderer and the same trust statement the rich editor's own [Security](05-forms/22-rich-editor.md#security) section documents in full. The sanitized cell then travels under an `html` key instead of the ordinary `value` key, so the renderer never has to guess which one it is holding, and a `TextColumn` carries the identical method for the same reason: see [Columns](10-tables/02-columns.md#displaying-rich-content).
+The value is sanitized on the server through `Oriel\Oriel\RichContent\RichContentRenderer`, the same renderer and the same trust statement the rich editor's own [Security](05-forms/22-rich-editor.md#security) section documents in full. The sanitized cell then travels under an `html` key instead of the ordinary `value` key, so the renderer never has to guess which one it is holding, and a `TextColumn` carries the identical method for the same reason: see [Columns](tables/columns/overview.mdx).
 
 Beside `html()`, `mergeTags()` supplies the values a rich editor's merge tags resolve to, `textColors()` the palette its colour spans resolve against, and `getFileAttachmentUrlUsing()` replaces the URL a private attachment resolves to; the two that take values take the record, and the rich editor's [Merge tags](05-forms/22-rich-editor.md#merge-tags), [Text colours](05-forms/22-rich-editor.md#text-colours) and [private attachments](05-forms/22-rich-editor.md#keeping-attachments-private) sections cover them. Either one without `html()` is refused, since it would do nothing.
 

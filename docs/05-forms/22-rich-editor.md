@@ -332,7 +332,7 @@ use Oriel\Oriel\Schema\Entries\TextEntry;
 TextEntry::make('body')->html()
 ```
 
-See [Infolists](../17-infolists.md#displaying-rich-content) and [Columns](../10-tables/02-columns.md#displaying-rich-content) for the full `html()` contract; what matters here is what it protects against.
+See [Infolists](../17-infolists.md#displaying-rich-content) and [Columns](../tables/columns/overview.mdx) for the full `html()` contract; what matters here is what it protects against.
 
 Two independent belts, and a filter on the attributes the tail tools write, stand between the stored string and the page:
 

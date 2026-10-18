@@ -25,7 +25,7 @@ final class UserResource extends Resource
 
 A dot path crosses one relationship and compiles to a `whereHas`, so `team.name` searches the related team's name. Everything else is a `like` against the resource's own table.
 
-Terms are split on whitespace and AND-ed, matching table search (see [Searching and filtering](10-tables/03-searching-and-filtering.md)). Searching `nova platform` returns records matching both words, not either. The same divergence recorded there applies here: Filament runs a CSV-aware tokenizer and supports a quoted phrase, and Oriel splits on whitespace only.
+Terms are split on whitespace and AND-ed, matching table search (see [Searching and filtering](tables/filters/overview.mdx)). Searching `nova platform` returns records matching both words, not either. The same divergence recorded there applies here: Filament runs a CSV-aware tokenizer and supports a quoted phrase, and Oriel splits on whitespace only.
 
 ## Registering resources
 
@@ -231,7 +231,7 @@ Oriel resources carry no authorization layer of their own, so neither is inferre
 
 ## Searching for a wildcard character
 
-A term's `LIKE` wildcards are escaped and the escape is declared on the comparison, so a reader typing `%` finds the records containing a percent sign rather than every record. This is the same compiler a table's own search uses, on the plain attributes and through the dotted relationship paths alike. See [Searching for a percent sign](10-tables/03-searching-and-filtering.md#searching-for-a-percent-sign).
+A term's `LIKE` wildcards are escaped and the escape is declared on the comparison, so a reader typing `%` finds the records containing a percent sign rather than every record. This is the same compiler a table's own search uses, on the plain attributes and through the dotted relationship paths alike. See [Searching for a percent sign](tables/filters/overview.mdx).
 
 ## Limits and ordering
 

@@ -70,13 +70,26 @@ const column = (table, label, { rows = 3, header = true, footer = false } = {}) 
     return [...(header ? [head] : []), ...cells, ...totals];
 };
 const firstTable = (page) => page.locator('[data-slot="table"]');
-const section = (heading) => (page) => page.locator('[data-slot="card"]').filter({ has: page.getByRole('heading', { name: heading }) });
+const query = (parameters) => '?' + Object.entries(parameters).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&');
+const qbRule = (path, rule) => Object.fromEntries(Object.entries(rule).map(([key, value]) => [`qb[filter][queryBuilder]${path}[${key}]`, value]));
+const inSection = (heading, selector) => (page) => section(heading)(page).locator(selector);
+// Matched by text rather than role: an open modal hides the rest of the page from the
+// accessibility tree, and the heading with it.
+const menu = (page) => page.getByRole('menu').filter({ visible: true });
+const tickRows = async (page, count) => {
+    for (let row = 0; row < count; row++) {
+        await page.locator('[data-slot="table-select-row"]').nth(row).click();
+    }
+};
+const section = (heading) => (page) => page.locator('[data-slot="card"]').filter({
+    has: page.locator('h1, h2, h3, h4', { hasText: new RegExp(`^\\s*${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`) }),
+});
 
 // file: written to docs/images/<file>.png. path: the playground page. target: the element (or a
 // list of elements, cropped to their union) the shot frames, plus padding; everything else on the
 // page is made invisible. width pins the
 // target so text keeps near its real size in the docs column. steps: interactions that reach the
-// state. anchor names the element to scroll to before the steps when the target only exists
+// state (pinAfterSteps pins the first N targets, or all, once the steps have run). anchor names the element to scroll to before the steps when the target only exists
 // after them. hide removes parts of the page the documented snippet does not declare, such as a
 // playground field's helper text or a table's per column search row.
 const shots = [
@@ -596,6 +609,219 @@ const shots = [
             await firstTable(page).locator('[data-slot="table-head"]').filter({ hasText: 'Tasks' }).waitFor();
         },
     },
+    {
+        file: 'tables/filters/query-builder/basic',
+        path: '/oriel-query-builder',
+        target: (page) => [page.locator('[data-slot="table-filter-queryBuilder"]'), page.locator('[data-slot="table-filters-footer"]')],
+        width: 720,
+    },
+    {
+        file: 'tables/filters/query-builder/attribute-picker',
+        path: '/oriel-query-builder',
+        target: (page) => [page.locator('[data-slot="oriel-rule-add"]'), page.locator('[data-slot="oriel-rule-picker"]').filter({ visible: true })],
+        steps: async (page) => {
+            await page.locator('[data-slot="oriel-rule-add"]').first().click();
+            await page.locator('[data-slot="oriel-rule-picker"]').filter({ visible: true }).waitFor();
+        },
+    },
+    {
+        file: 'tables/filters/query-builder/nested-groups',
+        path: '/oriel-query-builder' + query({
+            ...qbRule('[rules][0]', { type: 'name', operator: 'contains', 'settings][text': 'api' }),
+            'qb[filter][queryBuilder][rules][1][type]': 'or',
+            ...qbRule('[rules][1][groups][0][rules][0]', { type: 'budget', operator: 'isMin', 'settings][number': '90000' }),
+            ...qbRule('[rules][1][groups][1][rules][0]', { type: 'status', operator: 'is', 'settings][value': 'planned' }),
+        }),
+        target: (page) => [page.locator('[data-slot="table-filter-queryBuilder"]'), page.locator('[data-slot="table-filters-footer"]')],
+        width: 720,
+    },
+    {
+        file: 'tables/filters/query-builder/chips',
+        path: '/oriel-query-builder' + query({
+            ...qbRule('[rules][0]', { type: 'name', operator: 'contains', 'settings][text': 'api' }),
+            ...qbRule('[rules][1]', { type: 'status', operator: 'is', 'settings][value': 'planned' }),
+        }),
+        target: (page) => page.locator('[data-slot="table-active-filters"]'),
+        width: 720,
+    },
+    {
+        file: 'tables/columns/editable/overview',
+        path: '/oriel-projects',
+        target: async (page) => [...await column(firstTable, 'Featured')(page), ...await column(firstTable, 'Code')(page)],
+    },
+    {
+        file: 'tables/columns/editable/create-option',
+        path: '/oriel-projects?sort=-name',
+        target: column(firstTable, 'Reviewer'),
+    },
+    {
+        file: 'tables/columns/editable/native',
+        path: '/oriel-select-cells',
+        target: column(firstTable, 'Colour'),
+    },
+    {
+        file: 'tables/columns/editable/messages',
+        path: '/oriel-select-cells',
+        target: (page) => [page.getByTestId('owner-control').first(), listbox(page)],
+        steps: async (page) => {
+            await page.getByTestId('owner-control').first().click();
+            await listbox(page).waitFor();
+            await page.keyboard.type('zzzz');
+            await page.getByText('Nobody by that name').waitFor();
+        },
+    },
+    {
+        file: 'tables/columns/groups/overview',
+        path: '/oriel-column-groups',
+        target: (page) => [firstTable(page).locator('[data-slot="table-header"]'), ...[0, 1, 2].map((row) => firstTable(page).locator('[data-slot="table-body"] > [data-slot="table-row"]').nth(row))],
+    },
+    {
+        file: 'tables/columns/groups/aligned',
+        path: '/oriel-column-groups',
+        target: async (page) => [page.getByTestId('money-heading'), ...await column(firstTable, 'Budget')(page), ...await column(firstTable, 'Code')(page)],
+    },
+    {
+        file: 'tables/search/search-box',
+        path: '/oriel-users?sort=name',
+        target: (page) => page.locator('[data-slot="table-search"]'),
+    },
+    {
+        file: 'tables/search/individual',
+        path: '/oriel-users?sort=name',
+        target: async (page) => [
+            ...['name', 'email', 'role'].map((key) => page.locator(`[data-slot="table-column-search-${key}"]`)),
+            ...await column(firstTable, 'Name')(page),
+            ...await column(firstTable, 'Email')(page),
+            ...await column(firstTable, 'Role')(page),
+        ],
+        hide: '[aria-label^="Reorder "]',
+    },
+    {
+        file: 'tables/search/placeholder',
+        path: '/oriel-notifications',
+        target: (page) => page.locator('[data-slot="table-search"]'),
+    },
+    {
+        file: 'tables/filters/overview/active-filters',
+        path: '/oriel-users' + query({ sort: 'name', 'filter[role][values][]': 'admin', 'filter[verified][value]': '1' }),
+        target: (page) => page.locator('[data-slot="table-active-filters"]'),
+        width: 720,
+    },
+    {
+        file: 'tables/filters/overview/panel',
+        path: '/oriel-users?sort=name',
+        target: (page) => [page.locator('[data-slot="table-filters-trigger"]'), dialog(page)],
+        steps: async (page) => {
+            await page.locator('[data-slot="table-filters-trigger"]').click();
+            await dialog(page).waitFor();
+        },
+    },
+    {
+        file: 'tables/filters/overview/schema-filter',
+        path: '/oriel-filter-placement',
+        target: (page) => ['From', 'To'].map((label) => section('Above content')(page).locator('[data-slot="field"]').filter({ has: page.locator('[data-slot="field-label"]', { hasText: label }) })),
+    },
+    {
+        file: 'tables/filters/overview/custom-chips',
+        path: '/oriel-filter-placement' + query({ 'above[filter][registered][from]': '2026-02-01', 'above[filter][registered][to]': '2026-03-01' }),
+        target: inSection('Above content', '[data-slot="table-active-filters"]'),
+        width: 720,
+    },
+    {
+        file: 'tables/filters/layout/above-content',
+        path: '/oriel-filter-placement',
+        target: inSection('Above content', '[data-slot="card-content"]'),
+    },
+    {
+        file: 'tables/filters/layout/modal',
+        path: '/oriel-filter-placement',
+        anchor: inSection('Modal', '[data-slot="table-filters-trigger"]'),
+        target: dialog,
+        steps: async (page) => {
+            await inSection('Modal', '[data-slot="table-filters-trigger"]')(page).click();
+            await dialog(page).waitFor();
+            await page.evaluate(() => document.activeElement?.blur());
+        },
+    },
+    {
+        file: 'tables/filters/layout/before-content',
+        path: '/oriel-filter-placement',
+        target: inSection('Before content', '[data-slot="card-content"]'),
+    },
+    {
+        file: 'tables/filters/layout/renamed-buttons',
+        path: '/oriel-filter-placement' + query({ 'dropdown[filter][role][values][]': 'admin' }),
+        anchor: inSection('Dropdown', '[data-slot="table-filters-trigger"]'),
+        target: (page) => [inSection('Dropdown', '[data-slot="table-filters-trigger"]')(page), dialog(page)],
+        steps: async (page) => {
+            await inSection('Dropdown', '[data-slot="table-filters-trigger"]')(page).click();
+            await dialog(page).waitFor();
+        },
+    },
+    {
+        file: 'tables/actions/row/grouped-menu',
+        path: '/oriel-users?sort=name',
+        anchor: firstTable,
+        target: (page) => [page.locator('[data-slot="table-row-actions"]').first().getByRole('button', { name: 'Open menu' }), menu(page)],
+        steps: async (page) => {
+            await page.locator('[data-slot="table-row-actions"]').first().getByRole('button', { name: 'Open menu' }).click();
+            await menu(page).waitFor();
+        },
+    },
+    {
+        file: 'tables/actions/bulk/selected',
+        path: '/oriel-users?sort=name',
+        anchor: firstTable,
+        target: (page) => [page.locator('[data-slot="table-selection"]'), page.locator('[data-slot="table-bulk-actions"]')],
+        width: 720,
+        pinAfterSteps: 1,
+        steps: async (page) => {
+            await tickRows(page, 2);
+            await page.locator('[data-slot="table-selection"]').waitFor();
+        },
+    },
+    {
+        file: 'tables/actions/bulk/menu',
+        path: '/oriel-users?sort=name',
+        anchor: firstTable,
+        target: (page) => [page.locator('[data-slot="table-bulk-actions"]'), menu(page)],
+        steps: async (page) => {
+            await tickRows(page, 2);
+            await page.locator('[data-slot="table-bulk-actions"]').click();
+            await menu(page).waitFor();
+        },
+    },
+    {
+        file: 'tables/actions/bulk/select-all',
+        path: '/oriel-users?sort=name',
+        anchor: firstTable,
+        target: (page) => page.locator('[data-slot="table-selection"]'),
+        width: 720,
+        pinAfterSteps: true,
+        steps: async (page) => {
+            await page.locator('[data-slot="table-select-page"]').click();
+            await page.locator('[data-slot="table-select-all-matching"]').click();
+            await page.locator('[data-slot="table-selection"]').filter({ hasText: 'All' }).waitFor();
+        },
+    },
+    {
+        file: 'tables/actions/bulk/selectable',
+        path: '/oriel-projects',
+        target: (page) => page.getByRole('button', { name: 'Archive selected' }),
+    },
+    {
+        file: 'tables/actions/bulk/form-modal',
+        path: '/oriel-users?sort=name',
+        anchor: firstTable,
+        target: dialog,
+        steps: async (page) => {
+            await tickRows(page, 2);
+            await page.locator('[data-slot="table-bulk-actions"]').click();
+            await menu(page).getByRole('menuitem', { name: 'Change role' }).click();
+            await dialog(page).waitFor();
+            await page.waitForLoadState('networkidle');
+        },
+    },
 ];
 
 const sha256 = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -694,6 +920,12 @@ async function main() {
             }
 
             targets = await resolve();
+
+            if (shot.pinAfterSteps) {
+                for (const target of targets.slice(0, shot.pinAfterSteps === true ? undefined : shot.pinAfterSteps)) {
+                    await target.evaluate((element, width) => (element.style.width = `${width}px`), shot.width);
+                }
+            }
 
             if (shot.anchor) {
                 await targets[0].evaluate((element, offset) => {

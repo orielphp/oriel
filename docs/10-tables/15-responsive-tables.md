@@ -79,4 +79,4 @@ Table::make('projects')
 
 One column below `md`, two from `md`, three from `xl`. A bare count applies from `lg` upward, as it does for `Grid`. On a table with no layout columns there is no record list to arrange, so the call is refused, where Filament accepts it and changes nothing.
 
-Design rationale: [ADR-0126 The responsive table](../adr/0126-the-responsive-table.md). Related pages: [Columns](02-columns.md), [Column manager](06-column-manager.md), [Layout columns](08-layout-columns.md), [Saved views](12-saved-views.md), [The wire protocol](../advanced/wire-protocol.mdx).
+Design rationale: [ADR-0126 The responsive table](../adr/0126-the-responsive-table.md). Related pages: [Columns](../tables/columns/overview.mdx), [Column manager](06-column-manager.md), [Layout columns](08-layout-columns.md), [Saved views](12-saved-views.md), [The wire protocol](../advanced/wire-protocol.mdx).

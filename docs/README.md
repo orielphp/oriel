@@ -41,6 +41,14 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 - [Image column](tables/columns/image.mdx)
 - [Color column](tables/columns/color.mdx)
 - [Relationships and aggregates](tables/columns/relationships.mdx)
+- [Editable columns](tables/columns/editable.mdx)
+- [Column groups](tables/columns/groups.mdx)
+- [Search](tables/search.mdx)
+- [Filters](tables/filters/overview.mdx)
+- [Filter layout](tables/filters/layout.mdx)
+- [Query builder](tables/filters/query-builder.mdx)
+- [Row actions](tables/actions/row.mdx)
+- [Bulk actions](tables/actions/bulk.mdx)
 - [The wire protocol](advanced/wire-protocol.mdx)
 
 ## Getting started
@@ -83,14 +91,9 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 ## Tables
 
 - [Tables getting started](10-tables/01-getting-started.md)
-- [Columns](10-tables/02-columns.md)
-- [Searching and filtering](10-tables/03-searching-and-filtering.md)
-- [Row actions](10-tables/04-row-actions.md)
-- [Bulk actions](10-tables/05-bulk-actions.md)
 - [Column manager](10-tables/06-column-manager.md)
 - [Summaries](10-tables/07-summaries.md)
 - [Layout columns](10-tables/08-layout-columns.md)
-- [Query builder](10-tables/09-query-builder.md)
 - [Record reordering](10-tables/10-record-reordering.md)
 - [Grouping records](10-tables/11-grouping.md)
 - [Saved views](10-tables/12-saved-views.md)
