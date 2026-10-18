@@ -116,7 +116,9 @@ New here? Start with the [Introduction](01-introduction.md), then [Installation]
 
 ## About these docs
 
-- [Documentation style guide](STYLE.md)
+- [Documentation tone guide](STYLE.md) (how pages on the documentation site are written)
+- [Documentation site plan](SITE-PLAN.md) (the navigation tree, screenshot pipeline, guard and batches for the Mintlify site)
+- [Documentation site inventory](SITE-INVENTORY.md) (every legacy page and section with its keep, rewrite or drop verdict)
 - [Parity, the short version](parity-summary.md) (a one screen have and missing overview, derived from the inventory below and guarded against drifting from it)
 - [Filament parity and API comparison](filament-parity.md) (`composer parity:html` renders it as a filterable dashboard)
 - [The 1.0 gap read](gap-to-one.md) (every `missing` and `partial` row binned and sized, clustered by mechanism, with a proposed 1.0 sequence; guarded against drifting from the inventory)
