@@ -40,7 +40,10 @@
                     "schemas/wizard",
                     "schemas/fused-group",
                     "schemas/stack",
-                    "schemas/text-heading-badge"
+                    "schemas/text-heading-badge",
+                    "schemas/callout",
+                    "schemas/empty-state",
+                    "schemas/icon-image-list"
                 ]
             },
             {
@@ -110,6 +113,15 @@
                             "tables/actions/bulk"
                         ]
                     }
+                ]
+            },
+            {
+                "group": "Infolists",
+                "pages": [
+                    "infolists/overview",
+                    "infolists/text-entry",
+                    "infolists/entries",
+                    "infolists/repeatable-entry"
                 ]
             },
             {

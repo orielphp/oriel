@@ -8,7 +8,7 @@ The site lives in `docs/`: `docs.json` at the root, one `.mdx` file per page in 
 
 To work on the site locally, run `npm run docs:dev` (the preview at `http://localhost:3333`), `npm run docs:links` (Mintlify's link check), `npm run docs:screenshots [prefix]` (regenerate images) and `npm run docs:check` (the guard, the snippet runner and the link check together). None of them installs anything; Mintlify runs through `npx` at a pinned version.
 
-Batches 1, 5, 2, 7, 8, 10, 11, 3 and 4 are finished: seventy four pages are live in `docs.json` (introduction, layout, every form field, tables, actions, notifications, resources, reactivity and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
+Batches 1, 5, 2, 7, 8, 10, 11, 3, 4 and 6 are finished: eighty one pages are live in `docs.json` (introduction, layout and display, every form field, tables, infolists, actions, notifications, resources, reactivity and the wire protocol appendix). `docs.json` lists only finished pages. A stub per planned page would render the whole tree today, but every stub would also be published, searched and handed to agents through `llms.txt` and the MCP server as an empty page, and the guard would need an exemption for pages without content. Listing finished pages keeps the published site true at every commit; this file holds the full tree instead.
 
 ## Navigation tree
 
@@ -35,9 +35,9 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 | `schemas/fused-group` | Fields fused into one control | 05-forms/32-fused-group | `/oriel-fused-group` | S | done |
 | `schemas/stack` | Vertical stack and gap | 04-components/01-stack | `/oriel-check` | XS | done |
 | `schemas/text-heading-badge` | Text, heading and badge display primitives | 04-components/03, 04, 05 | `/oriel-check` | S | done |
-| `schemas/callout` | Callout tones and actions | 04-components/11-callout | `/oriel-container-chrome` | XS | 6 |
-| `schemas/empty-state` | Empty state with icon and actions | 04-components/12-empty-state | MISSING 1 | XS | 6 |
-| `schemas/icon-image-list` | Icon, image and unordered list | 04-components/13-primes | MISSING 3 | XS | 6 |
+| `schemas/callout` | Callout tones and actions | 04-components/11-callout | `/oriel-container-chrome` | XS | done |
+| `schemas/empty-state` | Empty state with icon and actions | 04-components/12-empty-state | MISSING 1 | XS | done |
+| `schemas/icon-image-list` | Icon, image and unordered list | 04-components/13-primes | MISSING 3 | XS | done |
 
 ### Forms
 
@@ -106,10 +106,10 @@ Size is the writing effort: XS under an hour of source, S one sitting, M a long 
 
 | Page | Purpose | Sources | Screenshots | Size | Batch |
 |---|---|---|---|---|---|
-| `infolists/overview` | Infolists, layout, inline labels | 17-infolists | `/oriel-projects/{record}` | S | 6 |
-| `infolists/text-entry` | Text entry: formatting, lists, badges, links | 17-infolists | `/oriel-projects/{record}` | S | 6 |
-| `infolists/entries` | Icon, image, color, key value and code entries | 17-infolists, 04-components/13-primes | `/oriel-projects/{record}` | S | 6 |
-| `infolists/repeatable-entry` | Repeatable entry, table mode | 17-infolists | `/oriel-projects/{record}` | S | 6 |
+| `infolists/overview` | Infolists, layout, inline labels | 17-infolists | `/oriel-projects/{record}` | S | done |
+| `infolists/text-entry` | Text entry: formatting, lists, badges, links | 17-infolists | `/oriel-projects/{record}` | S | done |
+| `infolists/entries` | Icon, image, color, key value and code entries | 17-infolists, 04-components/13-primes | `/oriel-projects/{record}` | S | done |
+| `infolists/repeatable-entry` | Repeatable entry, table mode | 17-infolists | `/oriel-projects/{record}` | S | done |
 
 ### Actions
 
@@ -247,7 +247,7 @@ Every page carries a `description` in its frontmatter and opens with a summary p
 | 11 (done) | Resources and relation managers (8) | 3 M, 5 S | Ties forms, tables and actions together. |
 | 3 (done) | Rich fields (8) | 2 M, 3 S, 3 XS | Heavier fields, fewer users. |
 | 4 (done) | Repeater, builder, modal table select, relationships, saving in place, reactivity (6) | 3 M, 3 S | Depends on the forms overview and validation. |
-| 6 | Display primitives and infolists (7) | 4 S, 3 XS | Small pages, fast batch. |
+| 6 (done) | Display primitives and infolists (7) | 4 S, 3 XS | Small pages, fast batch. |
 | 9 | Table depth and saved views (10) | 1 M, 8 S, 1 XS | Less common table features. |
 | 12 | Pages, regions, widgets, global search (6) | 1 M, 5 S | Shell level features. |
 | 13 | Advanced (10) | 1 M, 7 S, 2 XS | Reference material for experienced users. |
@@ -255,7 +255,7 @@ Every page carries a `description` in its frontmatter and opens with a summary p
 
 Each batch regenerates its screenshots through the pipeline, files any missing demo it needs, and runs `docs/bin/check`.
 
-A batch deletes each legacy page whose every destination has landed, retargets links that pointed at it, and moves its snippet ledger entries to the site page. A page that also feeds a later batch stays until that batch: `03-rendering-schemas.md` (pages, batch 12), `05-forms/27-field-chrome.md` (infolist entries, batch 6) and `10-tables/01-getting-started.md` (deferred loading, batch 9). The wire protocol appendix moved into batch 1 because the guard for the "versioned, not frozen" statement reads the overview's link to it.
+A batch deletes each legacy page whose every destination has landed, retargets links that pointed at it, and moves its snippet ledger entries to the site page. A page that also feeds a later batch stays until that batch: `03-rendering-schemas.md` (pages, batch 12) and `10-tables/01-getting-started.md` (deferred loading, batch 9). The wire protocol appendix moved into batch 1 because the guard for the "versioned, not frozen" statement reads the overview's link to it.
 
 ## Defects found in the reference pages
 
@@ -264,6 +264,7 @@ A batch deletes each legacy page whose every destination has landed, retargets l
 - `05-forms/19-color-picker.md` describes swatch and picker panels. The field renders the browser's own color input beside a text input.
 - `TagsInput` accepts the six affix setters and the PHP tests list it as an affix consumer, but `OrielTagsInput.vue` draws none of them, so an affix on a tags input is silently dropped. The tags input page leaves the affixes out until the renderer draws them or the setters go.
 - `tests/TableRowChromeTest.php` names a test "leaves a per-action setter free to override" for `modifyUngroupedRecordActionsUsing()`, but it asserts only the modifier's color. Running the code shows the modifier runs after the action is built and overrides the action's own setters; the row actions page states the real order, and the test's name overstates what it checks.
+- The playground's `ProjectResource` infolist gives the Owner entry `icon('user')`, which is not in the renderer's icon registry and is not registered by the playground, so the icon draws nothing. Entries have no `hint()`; a bare entry inside a form throws until it sits in an `Infolist` with a `record()`.
 - `05-forms/14-repeater.md` (now deleted) is named in a comment in the renderer's `OrielRepeater.vue`; the renderer was read only for this work.
 - `07-notifications.md` (now deleted) left a comment pointer in the playground's `app/Support/DemoNotifiable.php`; the playground was read only for this work, so that comment still names the old page.
 - `FileUpload::minFiles()` reaches the renderer but `OrielFileUpload.vue` never reads it, so it is not enforced in the browser; the file upload page says to use `min` in the form request. `upload.preview_ttl` is read by `Upload` but missing from `config/oriel.php`.

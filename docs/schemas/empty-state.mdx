@@ -1,0 +1,72 @@
+---
+title: "Empty state"
+description: "A block that says there is nothing here yet, with a heading, an icon and actions that would fill it."
+---
+
+An empty state says there is nothing here yet and, usually, offers the action that would fill it. It is an ordinary schema component, so you can place it anywhere.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\EmptyState;
+
+EmptyState::make('No invoices yet')
+    ->description('Invoices appear here once an order ships.')
+    ->icon('inbox')
+    ->iconColor('info')
+    ->contained(false)
+    ->footer([
+        Action::make('Create an invoice')->url('/invoices/create'),
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/schemas/empty-state/default.png" alt="Empty state with an inbox icon, a heading, a description and a button, centered" />
+  <img className="hidden dark:block" src="/images/schemas/empty-state/default-dark.png" alt="Empty state with an inbox icon, a heading, a description and a button, centered" />
+</Frame>
+
+The heading is required: `make()` without one throws an `InvalidArgumentException`. It is the only thing a screen reader has to go on, because the icon is decorative. Add a description using `description()` and the buttons using `footer()`.
+
+## Choosing the icon
+
+`icon()` sets the icon, `iconColor()` its color and `iconSize()` its size (`xs` to `2xl`, `xl` by default). The icon sits in a muted circle above the heading. An icon name that is not in the registry renders nothing.
+
+## Drawing the surface
+
+By default the empty state draws a card around itself. `contained(false)` removes the border, background and padding and leaves the content on the page, as in the example above.
+
+## Making it compact
+
+`compact()` turns the empty state on its side: the icon moves beside the text and everything aligns to the start. It does not only tighten the padding. Use it for an empty state inside a panel rather than one that fills a page.
+
+```php
+use Oriel\Oriel\Schema\Components\EmptyState;
+
+EmptyState::make('No reminders')
+    ->description('Nothing is scheduled.')
+    ->icon('calendar')
+    ->compact()
+    ->contained(false)
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/schemas/empty-state/compact.png" alt="Compact empty state with a calendar icon beside a heading and a description, aligned to the start" />
+  <img className="hidden dark:block" src="/images/schemas/empty-state/compact-dark.png" alt="Compact empty state with a calendar icon beside a heading and a description, aligned to the start" />
+</Frame>
+
+<Note>
+A [table](/tables/overview) has its own empty state, set on the table with `emptyStateHeading()` and its siblings. This component is not that one.
+</Note>
+
+## Method reference
+
+- `make(?string $heading = null)` Creates the empty state. A heading is required.
+- `heading(string|Closure $heading)` The title.
+- `description(string|Closure $description)` Text under the heading.
+- `icon(string|Closure|null $icon)` Icon name.
+- `iconColor(string|Closure|null $color)` Icon color.
+- `iconSize(string|Closure|null $size)` Icon size, `xs` to `2xl`. Defaults to `xl`.
+- `compact(bool|Closure $condition = true)` Icon beside the text, aligned to the start.
+- `contained(bool|Closure $condition = true)` Draw a card surface (default). `false` removes it.
+- `footer(array $components)` Components below the text, usually actions.
+
+Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).

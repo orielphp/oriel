@@ -1,0 +1,107 @@
+---
+title: "Callout"
+description: "A tinted notice block for warnings, notes and errors that belong in the page, with status shortcuts, icons, actions and a dismiss corner."
+---
+
+A callout is a tinted block that says something about the content beside it: a warning about a date, a note about a limit, an error that is not a form error. It is page content, not a notification, so it sits in the schema where you want it read. For a message that appears and fades, use [notifications](/notifications/overview).
+
+```php
+use Oriel\Oriel\Schema\Components\Callout;
+
+Callout::make('Check the delivery window')
+    ->description('This order ships outside the usual window.')
+    ->warning()
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/schemas/callout/warning.png" alt="Warning callout with a heading and a description" />
+  <img className="hidden dark:block" src="/images/schemas/callout/warning-dark.png" alt="Warning callout with a heading and a description" />
+</Frame>
+
+The heading is optional. Add a description using `description()`.
+
+## Setting the status
+
+`danger()`, `info()`, `success()` and `warning()` are shortcuts for `status()`. Each one tints the callout, gives it a default icon and adds a short announcement that only a screen reader hears, since the color and icon tell everyone else what kind of callout it is.
+
+```php
+use Oriel\Oriel\Schema\Components\Callout;
+
+// or ->success(), ->warning(), ->danger()
+Callout::make('Your plan renews tomorrow')
+    ->info()
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/schemas/callout/info.png" alt="Info callout with an information icon and a blue tint" />
+  <img className="hidden dark:block" src="/images/schemas/callout/info-dark.png" alt="Info callout with an information icon and a blue tint" />
+</Frame>
+
+The announcement is "Error", "Information", "Success" or "Warning". It is read before the heading, or before the description when the callout has no heading.
+
+The status names are `danger`, `info`, `success` and `warning`. `status()` accepts any string, but there is no `error` alias: `status('error')` renders with the default surface, no icon and no announcement. Use `danger()` for an error.
+
+## Overriding the color and icon
+
+`color()` sets the surface color and wins over the color a status implies. It takes `primary`, `danger`, `success`, `warning`, `info` or `gray`; any other value draws the default surface. `icon()` replaces the status icon, and `iconColor()` and `iconSize()` style it as they do on a [section](/schemas/section). The icon takes the callout's color unless you set `iconColor()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Callout;
+
+Callout::make('Read-only mode')
+    ->warning()
+    ->color('info')
+    ->icon('octagon-x')
+```
+
+The announcement still follows the status, not the color: recoloring a warning does not turn it into an information.
+
+## Adding actions and controls
+
+`actions()` places components under the callout's text, and `controls()` places them in its top corner, which is where a dismiss button belongs. `footer()` and `controlActions()` are other names for the same two regions.
+
+To align the actions, wrap them in a [flex](/schemas/flex) row and give each action `grow(false)`, as on a section footer.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Callout;
+use Oriel\Oriel\Schema\Components\Flex;
+
+Callout::make('Two seats are unassigned')
+    ->description('Assign them before the billing period closes.')
+    ->warning()
+    ->actions([
+        Flex::make([
+            Action::make('Assign seats')->url('/team/seats')->grow(false),
+        ])->align('end'),
+    ])
+    ->controls([
+        Action::make('Dismiss')->url('/team/seats/dismiss'),
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/schemas/callout/actions.png" alt="Warning callout with an action aligned to the end below the text and a dismiss button in the top corner" />
+  <img className="hidden dark:block" src="/images/schemas/callout/actions-dark.png" alt="Warning callout with an action aligned to the end below the text and a dismiss button in the top corner" />
+</Frame>
+
+## Method reference
+
+- `make(?string $heading = null)` Creates the callout, with an optional heading.
+- `heading(string|Closure $heading)` The title.
+- `description(string|Closure $description)` Text under the heading.
+- `status(string|Closure $status)` Any string. `danger`, `info`, `success` and `warning` add a color, an icon and an announcement.
+- `danger()` Shortcut for `status('danger')`.
+- `info()` Shortcut for `status('info')`.
+- `success()` Shortcut for `status('success')`.
+- `warning()` Shortcut for `status('warning')`.
+- `color(string|Closure $color)` Surface color. Beats the status color.
+- `icon(string|Closure|null $icon)` Icon name. Beats the status icon.
+- `iconColor(string|Closure|null $color)` Icon color. Defaults to the callout's color.
+- `iconSize(string|Closure|null $size)` Icon size, `xs` to `2xl`. Defaults to `lg`.
+- `actions(array $components)` Components under the text.
+- `footer(array $components)` Same as `actions()`.
+- `controls(array $components)` Components in the top corner.
+- `controlActions(array $components)` Same as `controls()`.
+
+Every component also accepts the methods in [the schemas overview](/schemas/overview#method-reference).

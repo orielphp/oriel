@@ -1,0 +1,187 @@
+---
+title: "Repeatable entry"
+description: "Display a list of structured items in an infolist, one set of entries per item, as cards, a grid, plain rows or a table with column headings."
+---
+
+A repeatable entry shows an attribute that holds a list of items, such as the steps of a checklist. You declare the entries once and the server draws them for every item. It accepts every option an infolist [entry](/infolists/overview#method-reference) shares.
+
+```php
+use Oriel\Oriel\Schema\Entries\RepeatableEntry;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+RepeatableEntry::make('checklist.items')
+    ->label('Steps')
+    ->schema([
+        TextEntry::make('label')->label('Step'),
+        TextEntry::make('state')->label('Status'),
+    ])
+```
+
+The entry name is a dot path to an array or collection on the [infolist](/infolists/overview) record. Each item becomes the record for the entries in `schema()`, so their names read keys of the item, not of the parent record. Only the values those entries display reach the browser. If the attribute is empty, missing or not a list, the entry has no items. For a list of plain strings, use a [text entry](/infolists/text-entry#showing-a-list) with `bulleted()`.
+
+## Laying the items out in a grid
+
+By default each item is a card, stacked in one column. `grid()` places the items in columns. It takes the number of columns and defaults to two. The columns collapse to one below 640 pixels.
+
+```php
+use Oriel\Oriel\Schema\Entries\RepeatableEntry;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+RepeatableEntry::make('checklist.items')
+    ->label('Steps as contained cards')
+    ->grid(2)
+    ->placeholder('No steps yet')
+    ->schema([
+        TextEntry::make('label')->label('Step')->weight('medium'),
+        TextEntry::make('state')->label('Status'),
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/infolists/repeatable-entry/grid.png" alt="Repeatable entry labelled Steps as contained cards, with the step cards in two columns" />
+  <img className="hidden dark:block" src="/images/infolists/repeatable-entry/grid-dark.png" alt="Repeatable entry labelled Steps as contained cards, with the step cards in two columns" />
+</Frame>
+
+A grid of fewer than one column throws when you call `grid()`.
+
+## Removing the cards
+
+`contained(false)` draws each item as a plain row instead of a card. In a single column, a rule separates the rows.
+
+```php
+use Oriel\Oriel\Schema\Entries\RepeatableEntry;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+RepeatableEntry::make('checklist.items')
+    ->label('Steps, uncontained')
+    ->contained(false)
+    ->placeholder('No steps yet')
+    ->schema([
+        TextEntry::make('label')->label('Step'),
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/infolists/repeatable-entry/uncontained.png" alt="Repeatable entry labelled Steps, uncontained, showing the steps as plain rows" />
+  <img className="hidden dark:block" src="/images/infolists/repeatable-entry/uncontained-dark.png" alt="Repeatable entry labelled Steps, uncontained, showing the steps as plain rows" />
+</Frame>
+
+## Showing a placeholder for an empty list
+
+A repeatable entry has no value of its own, so its blank state is a list with no items. `placeholder()` shows its text there. Without a placeholder, an empty list draws nothing, not even the column headings of a table.
+
+## Drawing the items as a table
+
+`table()` draws the items as rows under column headings instead of stacked label and value pairs. Pass one `TableColumn` per child entry. They pair by position, so the first entry of every item sits under the first heading.
+
+```php
+use Oriel\Oriel\Schema\Entries\RepeatableEntry;
+use Oriel\Oriel\Schema\Entries\RepeatableEntry\TableColumn;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+RepeatableEntry::make('checklist.items')
+    ->label('Steps')
+    ->placeholder('No steps yet')
+    ->table([
+        TableColumn::make('Step'),
+        TableColumn::make('Status')->width('10rem'),
+    ])
+    ->schema([
+        TextEntry::make('label')->label('Step'),
+        TextEntry::make('state')->label('Status')
+            ->badge()
+            ->color(fn (string $state): string => match ($state) {
+                'Done' => 'success',
+                'In progress' => 'info',
+                default => 'gray',
+            }),
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/infolists/repeatable-entry/table.png" alt="Repeatable entry labelled Steps drawn as a table with Step and Status headings and a status badge in every row" />
+  <img className="hidden dark:block" src="/images/infolists/repeatable-entry/table-dark.png" alt="Repeatable entry labelled Steps drawn as a table with Step and Status headings and a status badge in every row" />
+</Frame>
+
+A column has a required label and these options:
+
+- `width()` sets a CSS width such as `10rem`. Columns without one share the remaining space.
+- `alignment()` aligns the heading (`start`, `center` or `end`). To align the values, set `alignment()` on the child entry.
+- `wrapHeader()` lets a long heading wrap. Headings stay on one line by default.
+- `hiddenHeaderLabel()` hides the heading visually and keeps it as the column's accessible name.
+
+The number of columns must equal the number of child entries, or serializing the schema throws and names both counts. An empty column list throws too. Call `table()` only when you want the table, and leave it out for the stacked layout. `table()` replaces the item layout, so combining it with `grid()` or `contained()` throws.
+
+Keep the child entries labelled. Below 640 pixels the rows stack into label and value blocks, and those labels are what names each value. At wider sizes they are hidden visually and stay available to screen readers.
+
+<Note>
+The table is a presentation of read only entries. It has no sorting, searching, selection or pagination. For those, use a [table](/tables/overview).
+</Note>
+
+## Hiding labels
+
+`hiddenLabel()` hides an entry's label visually and keeps it as the accessible name. On a repeatable entry it hides the group label. On the child entries it stops every item repeating the same labels.
+
+```php
+use Oriel\Oriel\Schema\Entries\RepeatableEntry;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+RepeatableEntry::make('checklist.items')
+    ->label('Steps')
+    ->hiddenLabel()
+    ->schema([
+        TextEntry::make('label')->hiddenLabel(),
+        TextEntry::make('state')->hiddenLabel()->badge(),
+    ])
+```
+
+Hidden labels leave a narrow screen with unlabelled values. When the items have several fields, prefer `table()`, which keeps each value named at every width.
+
+## Putting the label beside the items
+
+`inlineLabel()` draws the group label in a column to the left, with the items beside it. Call it on the infolist or on any container inside it and every entry beneath it follows, repeatable entries included. Below 640 pixels the label stacks above the items again. `inlineLabel(false)` on an entry keeps it stacked. [The forms overview](/forms/overview#putting-labels-beside-their-fields) describes the cascade.
+
+```php
+use Oriel\Oriel\Schema\Components\Infolist;
+use Oriel\Oriel\Schema\Entries\RepeatableEntry;
+use Oriel\Oriel\Schema\Entries\TextEntry;
+
+Infolist::make()
+    ->inlineLabel()
+    ->record([
+        'steps' => [['label' => 'Draft'], ['label' => 'Review']],
+    ])
+    ->schema([
+        RepeatableEntry::make('steps')
+            ->label('Steps')
+            ->schema([TextEntry::make('label')->label('Step')->inlineLabel(false)]),
+        RepeatableEntry::make('steps')
+            ->label('Steps stacked')
+            ->inlineLabel(false)
+            ->schema([TextEntry::make('label')->label('Step')->inlineLabel(false)]),
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/infolists/repeatable-entry/inline-label.png" alt="Repeatable entry labelled Steps with its label in a left column beside the items, above a second entry labelled Steps stacked with its label above the items" />
+  <img className="hidden dark:block" src="/images/infolists/repeatable-entry/inline-label-dark.png" alt="Repeatable entry labelled Steps with its label in a left column beside the items, above a second entry labelled Steps stacked with its label above the items" />
+</Frame>
+
+## Method reference
+
+Beyond the methods below, a repeatable entry accepts [the methods every entry shares](/infolists/overview#method-reference).
+
+### Repeatable entry
+
+- `schema(array $components)` The entries drawn once for every item.
+- `grid(int $columns = 2)` Place the items in columns. Cannot combine with `table()`.
+- `contained(bool $condition = true)` Draw each item as a card. Cannot combine with `table()`.
+- `table(Closure|array|null $columns)` Draw the items as rows under headings. One `TableColumn` per child entry.
+
+### Table column
+
+- `TableColumn::make(Closure|string $label)` A column heading. The label is required.
+- `width(Closure|string|null $width)` CSS width of the column.
+- `alignment(Alignment|Closure|string $alignment)` Alignment of the heading only.
+- `wrapHeader(bool|Closure $condition = true)` Let the heading wrap.
+- `hiddenHeaderLabel(bool|Closure $condition = true)` Hide the heading visually, keep it as the accessible name.

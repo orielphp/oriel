@@ -18,6 +18,9 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 - [Fused group](schemas/fused-group.mdx)
 - [Stack](schemas/stack.mdx)
 - [Text, heading and badge](schemas/text-heading-badge.mdx)
+- [Callout](schemas/callout.mdx)
+- [Empty state](schemas/empty-state.mdx)
+- [Icon, image and list](schemas/icon-image-list.mdx)
 - [Forms](forms/overview.mdx)
 - [Text input](forms/text-input.mdx)
 - [Textarea](forms/textarea.mdx)
@@ -62,6 +65,10 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 - [Query builder](tables/filters/query-builder.mdx)
 - [Row actions](tables/actions/row.mdx)
 - [Bulk actions](tables/actions/bulk.mdx)
+- [Infolists](infolists/overview.mdx)
+- [Text entry](infolists/text-entry.mdx)
+- [Other entries](infolists/entries.mdx)
+- [Repeatable entry](infolists/repeatable-entry.mdx)
 - [Actions](actions/overview.mdx)
 - [Modals](actions/modals.mdx)
 - [Action groups](actions/groups.mdx)
@@ -85,7 +92,6 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 
 - [Rendering schemas](03-rendering-schemas.md)
 - [Pages](15-pages.md)
-- [Infolists](17-infolists.md)
 - [Global search](19-global-search.md)
 - [Widgets](20-widgets.md)
 - [Deferred regions](21-deferred-regions.md)
@@ -94,13 +100,9 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 
 ## Components
 
-- [Callout](04-components/11-callout.md)
-- [Empty state](04-components/12-empty-state.md)
-- [Icon, Image and unordered list](04-components/13-primes.md)
 
 ## Forms
 
-- [Field chrome: hints and extra content](05-forms/27-field-chrome.md)
 
 ## Tables
 
