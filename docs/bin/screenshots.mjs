@@ -23,17 +23,25 @@ const php = process.env.PHP_BINARY ?? 'php8.5';
 const port = Number(process.env.ORIEL_SHOTS_PORT ?? 8799);
 const base = `http://127.0.0.1:${port}`;
 const padding = 24;
+// Calendars open on today and mark it, so the browser clock is pinned for stable images.
+const frozenTime = new Date('2026-10-15T10:00:00');
 
 const field = (label) => (page) => page.locator('[data-slot="field"]').filter({ has: page.locator('[data-slot="field-label"]', { hasText: label }) });
 const listbox = (page) => page.getByRole('listbox').filter({ visible: true });
 const wizardIn = (heading) => (page) => section(heading)(page).locator('[data-slot="wizard"]');
+const dialog = (page) => page.getByRole('dialog').filter({ visible: true });
+const tab = (name) => async (page) => {
+    await page.getByRole('tab', { name }).click();
+    await page.getByRole('tab', { name, selected: true }).waitFor();
+};
 const section = (heading) => (page) => page.locator('[data-slot="card"]').filter({ has: page.getByRole('heading', { name: heading }) });
 
 // file: written to docs/images/<file>.png. path: the playground page. target: the element (or a
 // list of elements, cropped to their union) the shot frames, plus padding; everything else on the
 // page is made invisible. width pins the
 // target so text keeps near its real size in the docs column. steps: interactions that reach the
-// state.
+// state. hide removes parts inside the target that the documented snippet does not declare,
+// such as a playground field's helper text.
 const shots = [
     {
         file: 'introduction/getting-started/first-page',
@@ -280,6 +288,146 @@ const shots = [
             await page.evaluate(() => document.activeElement?.blur());
         },
     },
+    {
+        file: 'forms/tags-input/suggestions',
+        path: '/oriel-profile',
+        target: (page) => [field('Skills')(page), page.locator('[data-oriel-tag-listbox]').filter({ visible: true })],
+        width: 560,
+        steps: async (page) => {
+            await tab('Expertise')(page);
+            await page.getByTestId('skills-control').click();
+            await page.locator('[data-oriel-tag-listbox]').filter({ visible: true }).waitFor();
+        },
+    },
+    {
+        file: 'forms/tags-input/styled',
+        path: '/oriel-profile',
+        target: field('Labels'),
+        width: 560,
+        steps: tab('Expertise'),
+    },
+    {
+        file: 'forms/key-value/reorderable',
+        path: '/oriel-profile',
+        target: field('Metadata'),
+        width: 560,
+        steps: async (page) => {
+            await tab('Expertise')(page);
+            await field('Metadata')(page).locator('[data-slot="key-value-add"]').click();
+            await field('Metadata')(page).locator('[data-slot="key-value-add"]').click();
+            await page.evaluate(() => document.activeElement?.blur());
+        },
+    },
+    {
+        file: 'forms/key-value/locked',
+        path: '/oriel-profile',
+        target: field('Limits'),
+        width: 560,
+        steps: tab('Expertise'),
+    },
+    {
+        file: 'forms/color-picker/plain',
+        path: '/oriel-form',
+        target: field('Your brand colour'),
+        width: 560,
+    },
+    {
+        file: 'forms/date-time-pickers/date-picker',
+        path: '/oriel-profile',
+        target: field('Birthday'),
+        width: 560,
+        steps: tab('Dates'),
+    },
+    {
+        file: 'forms/date-time-pickers/date-time-picker-calendar',
+        path: '/oriel-form',
+        target: (page) => [field('Follow-up slot')(page), dialog(page)],
+        width: 560,
+        steps: async (page) => {
+            await page.getByTestId('follow-up-trigger').click();
+            await dialog(page).waitFor();
+        },
+    },
+    {
+        file: 'forms/date-time-pickers/caption-layout',
+        path: '/oriel-profile',
+        target: (page) => [field('Reminder date')(page), dialog(page)],
+        width: 560,
+        steps: async (page) => {
+            await tab('Dates')(page);
+            await field('Reminder date')(page).getByRole('button').first().click();
+            await dialog(page).waitFor();
+        },
+    },
+    {
+        file: 'forms/date-time-pickers/calendar-tuners',
+        path: '/oriel-profile',
+        target: (page) => [field('Deadline')(page), dialog(page)],
+        width: 560,
+        steps: async (page) => {
+            await tab('Dates')(page);
+            await field('Deadline')(page).getByRole('button').first().click();
+            await dialog(page).waitFor();
+        },
+    },
+    {
+        file: 'forms/date-time-pickers/time-picker',
+        path: '/oriel-form',
+        target: field('Daily reminder'),
+        width: 560,
+    },
+    {
+        file: 'forms/date-time-pickers/date-time-picker-native',
+        path: '/oriel-form',
+        target: field('Best time to call'),
+        width: 560,
+    },
+    {
+        file: 'forms/date-time-pickers/fused-group',
+        path: '/oriel-fused-group',
+        target: (page) => page.getByTestId('fg-stay'),
+        width: 720,
+    },
+    {
+        file: 'forms/checkbox-list/bulk-toggleable',
+        path: '/oriel-profile?tab=preferences',
+        target: field('Interests'),
+        width: 560,
+    },
+    {
+        file: 'forms/radio/descriptions',
+        path: '/oriel-profile?tab=preferences',
+        target: field('Preferred contact'),
+        width: 560,
+    },
+    {
+        file: 'forms/toggle-buttons/multiple',
+        path: '/oriel-profile?tab=preferences',
+        target: field('Send the digest on'),
+        width: 560,
+        hide: '[data-slot="field-description"]',
+    },
+    {
+        file: 'forms/toggle-buttons/colors-icons-tooltips',
+        path: '/oriel-profile?tab=preferences',
+        target: field('Profile visibility'),
+        width: 560,
+        hide: '[data-slot="field-description"]',
+    },
+    {
+        file: 'forms/toggle-buttons/columns',
+        path: '/oriel-profile?tab=preferences',
+        target: field('Default priority'),
+        width: 560,
+        hide: '[data-slot="field-description"]',
+    },
+    {
+        file: 'forms/toggle-buttons/density',
+        path: '/oriel-profile?tab=preferences',
+        target: field('Density'),
+        width: 560,
+        hide: '[data-slot="field-description"]',
+    },
 ];
 
 const sha256 = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -334,6 +482,7 @@ async function main() {
             reducedMotion: 'reduce',
         });
 
+        await context.clock.setFixedTime(frozenTime);
         await context.addCookies([{ name: 'appearance', value: 'light', url: base }]);
         await context.addInitScript(() => localStorage.setItem('appearance', 'light'));
 
@@ -365,7 +514,13 @@ async function main() {
             }
 
             for (const target of targets) {
-                await target.evaluate((element) => element.setAttribute('data-docs-shot', ''));
+                await target.evaluate((element, hide) => {
+                    element.setAttribute('data-docs-shot', '');
+
+                    for (const part of hide ? element.querySelectorAll(hide) : []) {
+                        part.style.display = 'none';
+                    }
+                }, shot.hide ?? null);
             }
 
             await page.addStyleTag({

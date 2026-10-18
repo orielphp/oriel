@@ -1,0 +1,67 @@
+---
+title: "Color picker"
+description: "A field for choosing one color, as a text input beside a swatch, stored as a hex, hsl, rgb or rgba string."
+---
+
+The color picker collects a single color, such as a brand accent. It draws a text input beside a swatch, and the value is a color string in the format you choose.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
+
+ColorPicker::make('brand_colour')
+    ->label('Your brand colour')
+    ->default('#2563eb')
+```
+
+<Frame>
+  <img src="/images/forms/color-picker/plain.png" alt="Color picker labelled Your brand colour with a blue swatch beside a text input holding #2563eb" />
+</Frame>
+
+The user either types a color into the text input or clicks the swatch to open the browser's own color picker. Choosing a color there writes it into the text input. The label, helper text, validation and visibility methods are shared by every field and live on [the forms overview](/forms/overview).
+
+## Choosing a color format
+
+By default, the field reads and writes hex strings such as `#3b82f6`. You may choose another format using `format()` with `hex`, `hsl`, `rgb` or `rgba`, or with the matching shorthand `hex()`, `hsl()`, `rgb()` or `rgba()`.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
+
+ColorPicker::make('overlay')
+    ->label('Overlay')
+    ->rgba()
+    ->default('rgba(15, 23, 42, 0.9)')
+```
+
+A color picked with the swatch is written in the declared format and keeps the alpha value the field already holds. Picking a new color on the value above keeps the `0.9`.
+
+The text input accepts whatever the user types, so check the format in your form request if the stored value matters. There is no `hsla` format, and `format()` throws an `InvalidArgumentException` naming the allowed formats when you pass anything else.
+
+## Adding a prefix or a suffix
+
+You may put text or an icon on either side of the field using `prefix()`, `suffix()`, `prefixIcon()` and `suffixIcon()`. `prefixIconColor()` and `suffixIconColor()` color the icons. They work as on the [text input](/forms/text-input).
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\ColorPicker;
+
+ColorPicker::make('accent')
+    ->label('Accent')
+    ->prefixIcon('hash')
+```
+
+## Method reference
+
+- `default(string|Closure $default)` Color the field starts with, in the declared format.
+- `format(string $format)` Color format: `hex`, `hsl`, `rgb` or `rgba`.
+- `hex()` Use hex strings, the default.
+- `hsl()` Use hsl strings.
+- `rgb()` Use rgb strings.
+- `rgba()` Use rgba strings.
+- `prefix(string|Closure|null $label)` Text before the field.
+- `suffix(string|Closure|null $label)` Text after the field.
+- `prefixIcon(string|Closure|null $icon)` Icon before the field.
+- `suffixIcon(string|Closure|null $icon)` Icon after the field.
+- `prefixIconColor(string|Closure|null $color)` Color of the prefix icon.
+- `suffixIconColor(string|Closure|null $color)` Color of the suffix icon.
+- `extraInputAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the text input.
+
+Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

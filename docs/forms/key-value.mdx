@@ -1,0 +1,112 @@
+---
+title: "Key value"
+description: "A field for collecting custom named pairs as rows, submitted as a map of strings, with column labels, reorderable rows and locks on adding, deleting and editing."
+---
+
+The key value field collects an open set of named pairs, such as metadata or extra attributes, that the user builds up as rows. The value in form state and in the request your server receives is always a map of string to string.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\KeyValue;
+
+KeyValue::make('metadata')
+    ->label('Metadata')
+```
+
+The field starts with no rows and an add button. Each row has a key input, a value input and a remove button. Rows with an empty key are left out of the submitted map. The label, helper text, validation and visibility methods are shared by every field and live on [the forms overview](/forms/overview).
+
+## Labeling the columns
+
+You may set the headings above the key and value inputs using `keyLabel()` and `valueLabel()`. The same text is the placeholder and the accessible name of each input. The headings appear once the field has at least one row. Without these methods, the field uses a translated default.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\KeyValue;
+
+KeyValue::make('metadata')
+    ->keyLabel('Property')
+    ->valueLabel('Detail')
+```
+
+## Labeling the add button
+
+You may set the text of the button that adds a row using `addActionLabel()`. It also falls back to a translated default.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\KeyValue;
+
+KeyValue::make('metadata')
+    ->addActionLabel('Add property')
+```
+
+## Making rows reorderable
+
+You may let the user change the order of the pairs using `reorderable()`. Each row gains a drag handle, and the up and down arrow keys move a focused handle through the list.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\KeyValue;
+
+KeyValue::make('metadata')
+    ->label('Metadata')
+    ->keyLabel('Property')
+    ->valueLabel('Detail')
+    ->reorderable()
+```
+
+<Frame>
+  <img src="/images/forms/key-value/reorderable.png" alt="Key value field labelled Metadata with Property and Detail column headings and a drag handle on each row" />
+</Frame>
+
+## Setting the initial pairs
+
+You may start the field with rows already present using `default()`, a map of key to value.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\KeyValue;
+
+KeyValue::make('metadata')
+    ->default(['role' => 'admin'])
+```
+
+## Preventing duplicate keys
+
+A key can appear only once. When the user types a key that is already in an earlier row, the field marks that key input as invalid, shows a message beneath the row, and leaves the duplicate out of the submitted map. Nothing needs configuring.
+
+This check runs in the browser only. Add a server rule such as a `distinct` check in your form request if duplicates matter to you.
+
+## Locking the rows
+
+Four options control what the user may change, and each is permitted by default. `editableKeys(false)` and `editableValues(false)` make the keys or the values read only, `addable(false)` removes the add button and `deletable(false)` removes the remove buttons.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\KeyValue;
+
+KeyValue::make('limits')
+    ->label('Limits')
+    ->keyLabel('Setting')
+    ->valueLabel('Value')
+    ->default(['seats' => '5', 'projects' => '20'])
+    ->editableKeys(false)
+    ->addable(false)
+    ->deletable(false)
+```
+
+<Frame>
+  <img src="/images/forms/key-value/locked.png" alt="Key value field labelled Limits with Setting and Value headings, two rows with shaded read only keys and no add or remove buttons" />
+</Frame>
+
+This turns the field into a fixed form over a shape your application owns, where the user edits the values and nothing else. Locking both keys and values makes the field read only.
+
+A locked input is read only rather than disabled, so it stays in the tab order and a screen reader still announces it. It is drawn with a muted fill.
+
+## Method reference
+
+- `default(array|Closure $default)` Pairs the field starts with, as a map of key to value.
+- `keyLabel(string|Closure $label)` Heading and placeholder of the key column.
+- `valueLabel(string|Closure $label)` Heading and placeholder of the value column.
+- `addActionLabel(string|Closure $label)` Text of the add button.
+- `reorderable(bool|Closure $reorderable = true)` Let the user drag rows into a new order.
+- `editableKeys(bool|Closure $condition = true)` Whether the user may edit keys.
+- `editableValues(bool|Closure $condition = true)` Whether the user may edit values.
+- `addable(bool|Closure $condition = true)` Whether the add button is shown.
+- `deletable(bool|Closure $condition = true)` Whether each row has a remove button.
+
+Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

@@ -1,0 +1,47 @@
+---
+title: "Hidden"
+description: "A field with no visible control that carries a value through the form, such as a parent record id or a signed token."
+---
+
+The hidden field carries a value through a form with nothing on screen. The value still lives in form state, submits with the form and validates like any other field, which makes it the right choice for something the user should neither see nor edit, such as a parent record id or a signed token.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Hidden;
+
+Hidden::make('token')
+    ->default('csrf-abc123')
+```
+
+The argument to `make()` is the field's name, the key the value is submitted under and the key your form request validates.
+
+## Setting the value
+
+You may set the value the field submits using `default()`. It accepts a string, a number or a boolean, and an empty string is the same as no default. When you fill a form from a record, the record's attribute seeds the field like any other.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Hidden;
+
+Hidden::make('project_id')
+    ->default(42)
+```
+
+## Using the shared options
+
+The options that need no visible control still apply. `required()`, `live()`, `visible()`, `hidden()` and their operation variants behave as they do on any field, and `disabled()` stops the field contributing a value.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Hidden;
+
+Hidden::make('token')
+    ->disabled()
+```
+
+<Warning>
+`label()` and `helperText()` throw an `InvalidArgumentException` on a hidden field, because nothing would draw them. If the value needs a label or guidance text, use a visible field.
+</Warning>
+
+## Method reference
+
+- `default(string|int|float|bool|Closure $default)` The value the field submits.
+
+Every field also accepts the methods in [the forms overview](/forms/overview#method-reference), except `label()` and `helperText()`, which throw.

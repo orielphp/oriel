@@ -1,0 +1,332 @@
+---
+title: "Date and time pickers"
+description: "Fields for choosing a date, a date and time, or a time of day, with a native browser input or a calendar, a selectable range, display and stored formats, seconds and step sizes."
+---
+
+Oriel has three pickers: `DatePicker` for a calendar date, `DateTimePicker` for a date with a time of day, and `TimePicker` for a time alone. They share one set of options, so this page covers them together and says where a field differs. Reach for a date picker for a birthday or a booking day, a date time picker for an appointment, and a time picker for a daily reminder.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+
+DatePicker::make('birthday')
+    ->label('Birthday')
+    ->minDate('1900-01-01')
+    ->maxDate('2025-12-31')
+    ->required()
+```
+
+<Frame>
+  <img src="/images/forms/date-time-pickers/date-picker.png" alt="Date picker labelled Birthday with a required asterisk, drawn as the browser's own date input" />
+</Frame>
+
+The argument to `make()` is the field's name. It is the key the value is submitted under, the key your form request validates, and the key an error comes back on, so match it to the attribute you validate. The label, helper text, validation and visibility methods are shared by every field and live on the [forms overview](/forms/overview).
+
+The value is a plain string: `Y-m-d` for a date, a local date and time for a date time picker, `H:i:s` for a time picker. None of them carry a time zone. See [Validating the stored value](#validating-the-stored-value) for the exact strings.
+
+## Choosing a native input or a calendar
+
+By default, each picker draws the browser's own control: `<input type="date">`, `<input type="datetime-local">` and `<input type="time">`. The browser owns the control's formatting, its locale and its popup, and the field follows your application's light or dark theme for the popup's chrome.
+
+You may call `native(false)` to draw Oriel's calendar instead. On a date picker the calendar opens from a button that shows the chosen date, and on a date time picker the same panel carries hours, minutes and seconds under the month. A time picker has no calendar, so `native(false)` draws separate hour, minute and second inputs where the native control would be.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+
+DatePicker::make('reminder')
+    ->label('Reminder date')
+    ->native(false)
+```
+
+The value your server receives is the same string in either mode, so switching never changes what your form request sees. `native()` and `native(true)` are the same as the default.
+
+The calendar's trigger button reads as an empty field until a date is chosen, so add `placeholder()` to give it a prompt. The button's accessible name is always the field's label.
+
+Most of the options below belong to the calendar, and they do nothing on a native input, where the browser owns the panel. Each section says so.
+
+### Adding attributes to the control
+
+You may add HTML attributes to the native input with `extraInputAttributes()`, or to the button that opens the calendar with `extraTriggerAttributes()`. Each reaches only its own control, so the pair that does not match the mode is refused when the field is built. A time picker has no trigger button.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+
+DatePicker::make('reminder')
+    ->native(false)
+    ->extraTriggerAttributes(['title' => 'Pick a reminder date'])
+```
+
+## Restricting the selectable range
+
+You may bound the selectable dates using `minDate()` and `maxDate()`, each an ISO `Y-m-d` string. On a native input they become its `min` and `max`, and on a calendar they gray out the dates outside the range. A date time picker's native input accepts every moment of both bounding days.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
+
+DateTimePicker::make('appointment')
+    ->minDate('2026-01-01')
+    ->maxDate('2026-12-31')
+```
+
+<Warning>
+The range is enforced in the browser only. Pair it with `after_or_equal` and `before_or_equal` rules in your form request if it has to hold on the server too. A time picker has no date, so it has neither method.
+</Warning>
+
+## Formatting the displayed date
+
+You may set how the calendar shows the chosen value using `displayFormat()`, with PHP date tokens such as `d/m/Y`. It changes only what the reader sees. The value your server receives, and the rule you validate it with, stay the same.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
+
+DateTimePicker::make('follow_up_at')
+    ->native(false)
+    ->displayFormat('D j M Y, H:i')
+    ->placeholder('Choose a follow-up slot')
+```
+
+<Frame>
+  <img src="/images/forms/date-time-pickers/date-time-picker-calendar.png" alt="Date time picker labelled Follow-up slot with its calendar and time inputs open below the trigger button" />
+</Frame>
+
+The supported tokens are `d j m n M F Y y D l` for dates and `H G i s h g A a` for times, and a backslash escapes a literal character, so `\a\t` reads as "at". Any other token is refused when you declare it. Month and weekday names follow the reader's locale, or the one you set with `locale()` below.
+
+Without `displayFormat()`, the trigger shows the date in the browser's medium style, followed by the time on a date time picker. A native input is always drawn by the browser, so `displayFormat()` does nothing there.
+
+## Reaching a far-off date quickly
+
+By default the calendar's caption is a month and year label with previous and next arrows, so a distant date sits many clicks away. You may call `captionLayout()` to turn the month and year into dropdowns. Pass `month-and-year` (the default when called bare), `month-only` or `year-only`.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+
+DatePicker::make('reminder')
+    ->label('Reminder date')
+    ->native(false)
+    ->captionLayout('month-and-year')
+    ->displayFormat('d/m/Y')
+```
+
+<Frame>
+  <img src="/images/forms/date-time-pickers/caption-layout.png" alt="Date picker calendar open with month and year dropdowns in its caption" />
+</Frame>
+
+## Customising the calendar
+
+Five more options adjust the calendar. All of them are calendar only.
+
+- `closeOnDateSelection()` closes the panel as soon as a date is chosen.
+- `defaultFocusedDate()` sets the month an empty calendar opens on, an ISO `Y-m-d` string.
+- `disabledDates()` takes a list of ISO dates that cannot be chosen, separate from the `minDate()` and `maxDate()` range.
+- `firstDayOfWeek()` takes `1` (Monday) through `7` (Sunday), and `0` also means Sunday. Use `weekStartsOnMonday()` or `weekStartsOnSunday()` as shorthand, and `resetFirstDayOfWeek()` to return to Monday.
+- `locale()` takes a BCP 47 tag such as `de-DE` for month and weekday names. Without it the reader's browser locale decides.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+
+DatePicker::make('deadline')
+    ->label('Deadline')
+    ->native(false)
+    ->closeOnDateSelection()
+    ->defaultFocusedDate('2026-03-04')
+    ->disabledDates(['2026-03-05', '2026-03-06'])
+    ->weekStartsOnSunday()
+    ->locale('de-DE')
+```
+
+<Frame>
+  <img src="/images/forms/date-time-pickers/calendar-tuners.png" alt="Date picker calendar open on March 2026 with German weekday names, weeks starting on Sunday and the 5th and 6th grayed out" />
+</Frame>
+
+A `firstDayOfWeek()` outside `0` to `7` is refused when you declare it.
+
+## Setting an initial value
+
+You may set the value before the user touches the field using `default()`. Give it a string in the format the field stores: `Y-m-d` for a date picker, and for the other two the local date and time or time of day in the [stored format](#validating-the-stored-value). Without it, the field starts empty.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
+
+DateTimePicker::make('appointment')
+    ->default('2026-08-01 14:30:00')
+```
+
+## Showing or hiding seconds
+
+By default a date time picker and a time picker show a seconds unit beside hours and minutes. You may call `seconds(false)` to drop it. This also shortens what is stored: `Y-m-d H:i` for a date time picker and `H:i` for a time picker. See the stored format sections below to keep a seconds component in the stored value anyway.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TimePicker;
+
+TimePicker::make('reminder_at')
+    ->label('Daily reminder')
+    ->seconds(false)
+```
+
+<Frame>
+  <img src="/images/forms/date-time-pickers/time-picker.png" alt="Time picker labelled Daily reminder drawn as the browser's own time input without a seconds unit" />
+</Frame>
+
+## Setting the step size for each unit
+
+You may set how far each unit moves per increment using `hoursStep()`, `minutesStep()` and `secondsStep()`. Each defaults to `1`. A slot booked in quarter hours needs only the minute step changed.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
+
+DateTimePicker::make('call_at')
+    ->label('Best time to call')
+    ->seconds(false)
+    ->minutesStep(15)
+```
+
+<Frame>
+  <img src="/images/forms/date-time-pickers/date-time-picker-native.png" alt="Date time picker labelled Best time to call, drawn as the browser's own date and time input" />
+</Frame>
+
+## Pairing dates in a fused group
+
+You may draw two pickers as one bordered control, such as a start and an end date, by placing them in a [fused group](/schemas/fused-group).
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DatePicker;
+use Oriel\Oriel\Schema\Components\FusedGroup;
+
+FusedGroup::make([
+    DatePicker::make('from')->label('From'),
+    DatePicker::make('to')->label('To'),
+])
+    ->label('Stay')
+    ->inlineLabel()
+    ->columns(['md' => 2])
+```
+
+<Frame>
+  <img src="/images/forms/date-time-pickers/fused-group.png" alt="Fused group labelled Stay holding two date inputs, From and To, side by side" />
+</Frame>
+
+## Storing a date
+
+A date picker's value is always a `Y-m-d` string such as `2026-08-14`, with no time and no time zone, whichever way the field renders. It has no `format()`, because a date has one storage shape. To show a date differently, use `displayFormat()`. When a column stores something other than an ISO date, convert it in an accessor on your model.
+
+## Choosing the format of a date and time
+
+A date time picker stores a local string. By default it is `Y-m-d H:i:s` (`2026-08-14 09:30:00`), the shape of a MySQL `DATETIME` literal and of Carbon's `toDateTimeString()`. `seconds(false)` shortens it to `Y-m-d H:i`.
+
+You may call `format()` to choose the string yourself. It accepts four values:
+
+| `format()` | Stored value | When |
+| --- | --- | --- |
+| `Y-m-d H:i:s` | `2026-08-14 09:30:00` | The default. |
+| `Y-m-d H:i` | `2026-08-14 09:30` | What `seconds(false)` stores on its own. |
+| `Y-m-d\TH:i:s` | `2026-08-14T09:30:00` | An ISO 8601 local string, the shape the browser's own control uses. |
+| `Y-m-d\TH:i` | `2026-08-14T09:30` | The same, to the minute. |
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\DateTimePicker;
+
+DateTimePicker::make('follow_up_at')
+    ->native(false)
+    ->format('Y-m-d\TH:i:s')
+```
+
+Write the backslash. In a PHP date format `\T` is a literal `T`, and your validation rule needs it written the same way. Any other format is refused when you declare it. A format describing how the value should look is `displayFormat()`'s job.
+
+`format('Y-m-d H:i:s')` beside `seconds(false)` is allowed. The reader edits to the minute and the value is stored with `:00`, which is what a `DATETIME` column wants. The reverse is refused when the field is built: a format with no seconds beside a control that still shows a seconds unit would discard what the reader picked, so add `seconds(false)` too. The check runs when the field is built, so the order of the two calls does not matter.
+
+## Choosing the format of a time
+
+A time picker stores a time of day with no date and no time zone: `H:i:s` by default (`09:30:00`), and `H:i` after `seconds(false)`. It has none of the date options on this page, because there is no date to restrict, format or navigate.
+
+You may call `format()` with `H:i:s` or `H:i`. Most fields never need it, since `seconds()` already picks between the two. The one thing it adds is the stored `:00`, for a `TIME` column that wants three components while the reader picks only hours and minutes.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TimePicker;
+
+TimePicker::make('reminder_at')
+    ->seconds(false)
+    ->format('H:i:s')
+```
+
+The reverse, `format('H:i')` while the seconds unit is shown, is refused when the field is built. Add `seconds(false)` to hide the unit too.
+
+## Validating the stored value
+
+Oriel never sees your form's submit. The browser posts straight to your route, so the stored format is a contract your form request enforces, and `date_format` is the rule that enforces it. Name the format the field actually stores, which means accounting for `seconds()` and `format()`.
+
+```php
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class CallRequest extends FormRequest
+{
+    public function rules(): array
+    {
+        return [
+            // DatePicker
+            'birthday' => ['required', 'date_format:Y-m-d'],
+            // DateTimePicker, the default
+            'appointment' => ['required', 'date_format:Y-m-d H:i:s'],
+            // DateTimePicker with seconds(false)
+            'call_at' => ['nullable', 'date_format:Y-m-d H:i'],
+            // DateTimePicker with format('Y-m-d\TH:i:s')
+            'follow_up_at' => ['nullable', 'date_format:Y-m-d\TH:i:s'],
+            // TimePicker with seconds(false)
+            'reminder_at' => ['nullable', 'date_format:H:i'],
+        ];
+    }
+}
+```
+
+Use `date_format` rather than the tolerant `date` rule. `date` accepts almost anything Carbon can interpret, so a value in the wrong shape passes and lands in your column. `date_format` compares what it parsed back to what was submitted, so it rejects an unpadded `2026-8-4` and an impossible `2026-02-30` or `25:70` that a tolerant parse would roll forward. For a bare time, `date` is worse than tolerant: it reads `09:30` as today at half past nine.
+
+Add `nullable` to every optional field. On its own, `date_format` passes an empty string but fails an explicit `null`.
+
+Values are stored as local strings, and the pickers do no time zone conversion. Convert to and from a zone in your application.
+
+## Method reference
+
+### Shared
+
+- `default(string|Closure $default)` Initial value, in the format the field stores.
+- `native(bool|Closure $native = true)` Draw the browser's control, or `false` for the calendar or unit inputs.
+- `placeholder(string|Closure $placeholder)` Prompt shown on the calendar trigger while empty.
+- `prefix(string|Closure|null $label)` Text before the control.
+- `suffix(string|Closure|null $label)` Text after the control.
+- `prefixIcon(string|Closure|null $icon)` Icon before the control.
+- `suffixIcon(string|Closure|null $icon)` Icon after the control.
+- `prefixIconColor(string|Closure|null $color)` Color of the prefix icon.
+- `suffixIconColor(string|Closure|null $color)` Color of the suffix icon.
+- `extraInputAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the native input.
+- `extraTriggerAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the calendar trigger button. Not on `TimePicker`.
+- `minDate(string|Closure $date)` Earliest selectable date. Not on `TimePicker`.
+- `maxDate(string|Closure $date)` Latest selectable date. Not on `TimePicker`.
+- `displayFormat(string|Closure $format)` How the calendar shows the value. Not on `TimePicker`.
+- `captionLayout(string|Closure $layout = 'month-and-year')` Month and year dropdowns: `month-and-year`, `month-only` or `year-only`. Not on `TimePicker`.
+- `closeOnDateSelection(bool|Closure $condition = true)` Close the calendar after a date is chosen. Not on `TimePicker`.
+- `defaultFocusedDate(string|Closure $date)` Month an empty calendar opens on. Not on `TimePicker`.
+- `disabledDates(array|Closure $dates)` ISO dates that cannot be chosen. Not on `TimePicker`.
+- `firstDayOfWeek(?int $day)` First weekday, `1` (Monday) to `7` (Sunday). Not on `TimePicker`.
+- `weekStartsOnMonday()` Shorthand for `firstDayOfWeek(1)`. Not on `TimePicker`.
+- `weekStartsOnSunday()` Shorthand for `firstDayOfWeek(7)`. Not on `TimePicker`.
+- `resetFirstDayOfWeek()` Return to the Monday default. Not on `TimePicker`.
+- `locale(string|Closure $locale)` BCP 47 tag for month and weekday names. Not on `TimePicker`.
+- `seconds(bool $condition = true)` Show the seconds unit. Not on `DatePicker`.
+- `hoursStep(int $step = 1)` Hours per increment. Not on `DatePicker`.
+- `minutesStep(int $step = 1)` Minutes per increment. Not on `DatePicker`.
+- `secondsStep(int $step = 1)` Seconds per increment. Not on `DatePicker`.
+- `format(string $format)` Stored format. Not on `DatePicker`.
+
+### DatePicker
+
+Accepts the shared methods except `seconds()`, the step methods and `format()`.
+
+### DateTimePicker
+
+Accepts every shared method.
+
+### TimePicker
+
+Accepts `default()`, `native()`, `placeholder()`, the affix methods, `extraInputAttributes()`, `seconds()`, the step methods and `format()`.
+
+Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).
