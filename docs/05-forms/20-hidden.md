@@ -41,4 +41,4 @@ Hidden::make('token')
 
 Design rationale: ADR-0049 (leaf-field ride-along) and [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md).
 
-Related pages: [Forms getting started](01-getting-started.md), [Validation](07-validation.md).
+Related pages: [Forms getting started](../forms/overview.mdx), [Validation](../forms/validation.mdx).

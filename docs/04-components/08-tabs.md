@@ -121,7 +121,7 @@ Tab::make('Danger zone')
 
 ## Validation errors in a tab you cannot see
 
-A form must never hide a validation failure. When a submit fails, the tabs component activates the first tab containing an error and marks every tab that contains one, so a second failure elsewhere is visible rather than waiting to surprise you. Read [Errors in hidden tabs](../05-forms/07-validation.md) for the full contract.
+A form must never hide a validation failure. When a submit fails, the tabs component activates the first tab containing an error and marks every tab that contains one, so a second failure elsewhere is visible rather than waiting to surprise you. Read [Errors in hidden tabs](../forms/validation.mdx) for the full contract.
 
 ## Accessibility
 
@@ -149,4 +149,4 @@ A tab needs no explicit `key()` to defer, because its key is already derived fro
 
 Design rationale: [ADR-0032 Layout completion](../adr/0032-layout-completion.md) and [ADR-0099 Deferring without a region](../adr/0099-deferring-without-a-region.md).
 
-Related pages: [Flex](09-flex.md), [Grid](06-grid.md), [Section](02-section.md), [Validation](../05-forms/07-validation.md), [Deferred regions](../21-deferred-regions.md#deferring-without-a-region).
+Related pages: [Flex](09-flex.md), [Grid](06-grid.md), [Section](02-section.md), [Validation](../forms/validation.mdx), [Deferred regions](../21-deferred-regions.md#deferring-without-a-region).

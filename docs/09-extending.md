@@ -332,4 +332,4 @@ The renderer exports the types you build against:
 
 Design rationale: [ADR-0002 Wire protocol](adr/0002-wire-protocol-v1.md) and [ADR-0003 Component sourcing and styling](adr/0003-component-sourcing-and-styling.md).
 
-Related pages: [Rendering schemas](03-rendering-schemas.md), [Forms getting started](05-forms/01-getting-started.md).
+Related pages: [Rendering schemas](03-rendering-schemas.md), [Forms getting started](forms/overview.mdx).

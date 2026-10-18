@@ -40,11 +40,11 @@ Return `$page` as an Inertia prop from a controller, and render it in Vue with a
 
 ## Documentation
 
-The full guide lives under [`docs/`](docs/README.md). Start with the [Introduction](docs/01-introduction.md), then [Installation](docs/02-installation.md) and [Rendering schemas](docs/03-rendering-schemas.md). The [architecture decision records](docs/adr/README.md) explain why Oriel is built the way it is; the docs explain how to use it.
+The full guide lives under [`docs/`](docs/README.md). Start with the [Overview](docs/introduction/overview.mdx) and [Getting started](docs/introduction/getting-started.mdx). The [architecture decision records](docs/adr/README.md) explain why Oriel is built the way it is; the docs explain how to use it.
 
 ## Status
 
-Oriel is before its 1.0 release, and the wire protocol is at version 1. Expect the API to still shift as the framework grows. See the [Introduction](docs/01-introduction.md) for what pre 1.0 means for stability.
+Oriel is before its 1.0 release, and the wire protocol is at version 1. Expect the API to still shift as the framework grows. See the [Overview](docs/introduction/overview.mdx) for what pre 1.0 means for stability.
 
 ## Testing
 

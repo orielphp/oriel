@@ -23,11 +23,28 @@
         "groups": [
             {
                 "group": "Introduction",
-                "pages": ["introduction/getting-started"]
+                "pages": [
+                    "introduction/overview",
+                    "introduction/getting-started"
+                ]
             },
             {
                 "group": "Forms",
-                "pages": ["forms/text-input"]
+                "pages": [
+                    "forms/overview",
+                    "forms/text-input",
+                    "forms/textarea",
+                    "forms/select",
+                    "forms/checkbox",
+                    "forms/toggle",
+                    "forms/validation"
+                ]
+            },
+            {
+                "group": "Advanced",
+                "pages": [
+                    "advanced/wire-protocol"
+                ]
             }
         ]
     }

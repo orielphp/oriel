@@ -63,4 +63,4 @@ A deferred fieldset needs a `key()`, because the renderer asks for a deferred no
 
 Design rationale: [ADR-0028 Layout](../adr/0028-layout-grid-section-fieldset.md) and [ADR-0099 Deferring without a region](../adr/0099-deferring-without-a-region.md).
 
-Related pages: [Grid](06-grid.md), [Section](02-section.md), [Forms getting started](../05-forms/01-getting-started.md), [Deferred regions](../21-deferred-regions.md#deferring-without-a-region).
+Related pages: [Grid](06-grid.md), [Section](02-section.md), [Forms getting started](../forms/overview.mdx), [Deferred regions](../21-deferred-regions.md#deferring-without-a-region).

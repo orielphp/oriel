@@ -92,7 +92,7 @@ A key can appear only once. If the user types a key that already exists in anoth
 
 ## Validating as the user edits
 
-`live()` validates the field through Laravel Precognition as the user edits a row, rather than waiting for submission. On a compound field this checks the field's parent level rules, such as an array shape or a maximum number of pairs, while the per item rules run on the full submit. The route that receives the form needs the `HandlePrecognitiveRequests` middleware. See [Validation](07-validation.md).
+`live()` validates the field through Laravel Precognition as the user edits a row, rather than waiting for submission. On a compound field this checks the field's parent level rules, such as an array shape or a maximum number of pairs, while the per item rules run on the full submit. The route that receives the form needs the `HandlePrecognitiveRequests` middleware. See [Validation](../forms/validation.mdx).
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\KeyValue;
@@ -112,7 +112,7 @@ KeyValue::make('metadata')
     ->required()
 ```
 
-This is a visual indicator only. The rule that actually rejects an empty submission lives in your `FormRequest`. See [Validation](07-validation.md).
+This is a visual indicator only. The rule that actually rejects an empty submission lives in your `FormRequest`. See [Validation](../forms/validation.mdx).
 
 ## Disabling the field
 
@@ -148,4 +148,4 @@ A locked key renders as a read-only input rather than a disabled one. A disabled
 
 Design rationale: [ADR-0027 Form field wave](../adr/0027-form-field-wave.md) and [ADR-0005 Forms wire protocol](../adr/0005-forms-wire-protocol.md).
 
-Related pages: [Forms getting started](01-getting-started.md), [Validation](07-validation.md), [Tags input](11-tags-input.md), [Checkbox list](10-checkbox-list.md).
+Related pages: [Forms getting started](../forms/overview.mdx), [Validation](../forms/validation.mdx), [Tags input](11-tags-input.md), [Checkbox list](10-checkbox-list.md).

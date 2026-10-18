@@ -127,13 +127,13 @@ A bare `live()` reacts on every keystroke. For a field a reader types into rathe
 
 `onBlur` and a `debounce` together are refused, because only the first of them could ever take effect.
 
-`live()` also drives live validation, so the same setting governs both. See [Validation](07-validation.md#validating-live).
+`live()` also drives live validation, so the same setting governs both. See [Validation](../forms/validation.mdx).
 
 ## Validating a conditional field
 
-Your `FormRequest` is still the only thing that ENFORCES what is valid. A hidden field submits nothing, so a `required` rule on one would fail a submit with a message pointing at a field that is not on the page. That breaks the promise made in [Validation](07-validation.md#errors-in-hidden-tabs) that a form never hides a validation failure.
+Your `FormRequest` is still the only thing that ENFORCES what is valid. A hidden field submits nothing, so a `required` rule on one would fail a submit with a message pointing at a field that is not on the page. That breaks the promise made in [Validation](../forms/validation.mdx) that a form never hides a validation failure.
 
-A request that composes the schema gets the scoping for nothing. The form's own walk derives an `exclude` rule for a hidden field and for everything beneath a hidden container, so the branch the reader was never shown is dropped from the validated data and none of its rules run. [Composing rules from the schema](07-validation.md#composing-rules-from-the-schema) has the request-side half.
+A request that composes the schema gets the scoping for nothing. The form's own walk derives an `exclude` rule for a hidden field and for everything beneath a hidden container, so the branch the reader was never shown is dropped from the validated data and none of its rules run. [Composing rules from the schema](../forms/validation.mdx) has the request-side half.
 
 The verdict is the SERVER'S either way. Visibility is decided by evaluating the same conditions against the values that were POSTED, through the same `Get` machinery the closures on this page use, and never from any claim the browser makes about what was on screen. That invariant is why the derived exclusion can be trusted at all, and it is the part of ADR-0048 D2 that survives its amendment: the schema became a rules SOURCE, the request stayed the authority, and nothing in the exclusion asks the client what it drew.
 
@@ -276,4 +276,4 @@ A form inside an action's modal reacts too, through the same page endpoint, once
 
 Design rationale: [ADR-0048 Field conditionality and reactive state](../adr/0048-field-conditionality-and-reactive-state.md), and [ADR-0017 Serialization-time closures](../adr/0017-serialization-time-closures.md), which introduced these closures before there was any state for them to read.
 
-Related pages: [Validation](07-validation.md), [Forms getting started](01-getting-started.md), [Repeater](14-repeater.md), [Resources](../08-resources.md).
+Related pages: [Validation](../forms/validation.mdx), [Forms getting started](../forms/overview.mdx), [Repeater](14-repeater.md), [Resources](../08-resources.md).

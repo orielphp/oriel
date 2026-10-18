@@ -145,11 +145,11 @@ DatePicker::make('birthday')
     ->required()
 ```
 
-This is a visual indicator only. The rule that actually rejects an empty submission lives in your `FormRequest`. See [Validation](07-validation.md).
+This is a visual indicator only. The rule that actually rejects an empty submission lives in your `FormRequest`. See [Validation](../forms/validation.mdx).
 
 ## Validating as the user chooses
 
-`live()` validates the field the moment the user picks a date, rather than waiting for submission. Live validation runs through Laravel Precognition, so the route that receives the form needs the `HandlePrecognitiveRequests` middleware. See [Validation](07-validation.md).
+`live()` validates the field the moment the user picks a date, rather than waiting for submission. Live validation runs through Laravel Precognition, so the route that receives the form needs the `HandlePrecognitiveRequests` middleware. See [Validation](../forms/validation.mdx).
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\DatePicker;
@@ -199,4 +199,4 @@ Add `nullable` to every optional date field. On its own, `date_format` treats an
 
 `minDate()` and `maxDate()` are browser-side bounds, exactly as `required()` is a browser-side hint. Pair them with `after_or_equal` and `before_or_equal` rules if the range has to hold on the server too.
 
-Related pages: [Forms getting started](01-getting-started.md), [Validation](07-validation.md), [Select](04-select.md).
+Related pages: [Forms getting started](../forms/overview.mdx), [Validation](../forms/validation.mdx), [Select](04-select.md).

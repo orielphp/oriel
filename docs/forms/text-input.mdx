@@ -18,81 +18,7 @@ TextInput::make('name')
   <img src="/images/forms/text-input/plain.png" alt="Text input labelled Your name with a required asterisk and placeholder text" />
 </Frame>
 
-The argument to `make()` is the field's name. It is the key the value is submitted under, the key your form request validates, and the key an error comes back on, so match it to the attribute you validate.
-
-## Setting a label
-
-You may set the text above the field using `label()`:
-
-```php
-use Oriel\Oriel\Schema\Components\Fields\TextInput;
-
-TextInput::make('email')
-    ->label('Email address')
-```
-
-`hiddenLabel()` hides the label visually. It stays in the page as the field's accessible name, so screen readers still announce it.
-
-```php
-use Oriel\Oriel\Schema\Components\Fields\TextInput;
-
-TextInput::make('search')
-    ->label('Search projects')
-    ->hiddenLabel()
-```
-
-## Adding placeholder text
-
-You may show a hint inside the empty field using `placeholder()`:
-
-```php
-use Oriel\Oriel\Schema\Components\Fields\TextInput;
-
-TextInput::make('email')
-    ->placeholder('ada@example.com')
-```
-
-## Adding helper text
-
-You may add a line of guidance below the field using `helperText()`:
-
-```php
-use Oriel\Oriel\Schema\Components\Fields\TextInput;
-
-TextInput::make('email')
-    ->label('Email address')
-    ->placeholder('ada@example.com')
-    ->prefixIcon('mail')
-    ->helperText('We will only use this to reply.')
-```
-
-<Frame>
-  <img src="/images/forms/text-input/helper-text.png" alt="Text input labelled Email address with a mail icon and helper text below the field" />
-</Frame>
-
-## Adding a hint
-
-You may put a short note beside the label using `hint()`. `hintIcon()` adds an icon with an optional tooltip, and `hintColor()` colors the hint.
-
-```php
-use Oriel\Oriel\Schema\Components\Fields\TextInput;
-
-TextInput::make('budget')
-    ->label('Budget')
-    ->hint('Optional')
-    ->hintIcon('circle-question-mark', tooltip: 'Leave empty if you are not sure yet.')
-```
-
-## Setting a default value
-
-You may fill the field before the user types using `default()`:
-
-```php
-use Oriel\Oriel\Schema\Components\Fields\TextInput;
-
-TextInput::make('country')
-    ->default('New Zealand')
-```
+The argument to `make()` is the field's name: the key the value is submitted under, validated under and returned with errors under. Labels, placeholders, helper text, defaults and the other options every field shares are covered in [the forms overview](/forms/overview).
 
 ## Adding a prefix or a suffix
 
@@ -106,6 +32,20 @@ TextInput::make('budget')
     ->prefix('$')
     ->suffix('USD')
 ```
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+TextInput::make('email')
+    ->label('Email address')
+    ->placeholder('ada@example.com')
+    ->prefixIcon('mail')
+    ->helperText('We will only use this to reply.')
+```
+
+<Frame>
+  <img src="/images/forms/text-input/helper-text.png" alt="Text input labelled Email address with a mail icon before the field and helper text below it" />
+</Frame>
 
 Affix text is read out with the field. Affix icons are decorative and hidden from assistive technology, since the label already names the field.
 
@@ -166,17 +106,7 @@ TextInput::make('name')
 
 ## Validating the field
 
-Your form request decides what the server accepts. When it composes its rules from the form schema, each field contributes what it declares: `required()` adds `required`, `maxLength()` and `minLength()` add `max:` and `min:`, the type shorthands add their rule, and `rule()` or `rules()` add anything else. `required()` also marks the label with an asterisk.
-
-```php
-use Oriel\Oriel\Schema\Components\Fields\TextInput;
-
-TextInput::make('reference')
-    ->label('Reference')
-    ->required()
-    ->rules(['alpha_dash', 'starts_with:REF'])
-    ->validationMessages(['starts_with' => 'References start with REF.'])
-```
+The type shorthands, `maxLength()` and `minLength()` contribute rules when your form request composes its rules from the schema. [Validation](/forms/validation) covers that and every other rule source.
 
 ### Validating as the user types
 
@@ -202,21 +132,7 @@ TextInput::make('email')
 Live validation uses Laravel Precognition. Add the `HandlePrecognitiveRequests` middleware to the route the form submits to, or the field validates only on submit.
 </Warning>
 
-## Disabling the field
-
-You may stop the user from editing the field using `disabled()`. A disabled field is left out of the submission unless you also call `dehydrated()`.
-
-```php
-use Oriel\Oriel\Schema\Components\Fields\TextInput;
-
-TextInput::make('email')
-    ->label('Email address')
-    ->disabled()
-```
-
 ## Method reference
-
-### Text input
 
 - `inputType(string|Closure $type)` Input type: `text`, `number`, `email`, `url`, `tel` or `password`.
 - `inputMode(string|Closure $mode)` Touch keyboard layout.
@@ -239,53 +155,4 @@ TextInput::make('email')
 - `minLength(int|Closure $length)` Minimum length; adds `min:` under composition.
 - `extraInputAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the input element.
 
-### Label and help
-
-- `label(string|Closure $label)` Text above the field.
-- `hiddenLabel(bool|Closure $condition = true)` Hide the label visually, keep it as the accessible name.
-- `inlineLabel(bool|Closure|null $condition = true)` Label beside the field instead of above it.
-- `helperText(string|Closure $helperText)` Guidance below the field.
-- `hint(string|Closure $hint)` Note beside the label.
-- `hintIcon(string|Closure $icon, string|Closure|null $tooltip = null)` Icon beside the label, with an optional tooltip.
-- `hintColor(string|Closure|null $color)` Color of the hint.
-
-### Validation
-
-- `required(bool|Closure $condition = true)` Asterisk on the label; adds `required` under composition.
-- `rule(mixed $rule, bool|Closure $condition = true)` Add one rule.
-- `rules(array|string|Closure $rules, bool|Closure $condition = true)` Add several rules.
-- `nestedRecursiveRule(mixed $rule, bool|Closure $condition = true)` Add a rule for each value of an array value.
-- `nestedRecursiveRules(array|string $rules, bool|Closure $condition = true)` Add several rules for each value of an array value.
-- `validationAttribute(string|Closure|null $label)` Name used for the field in error messages.
-- `validationMessages(array $messages)` Custom messages keyed by rule name.
-- `live(bool $onBlur = false, int|string|null $debounce = null, bool|Closure $condition = true)` Validate and react while the user types.
-
-### State
-
-- `name(string $name)` Change the submitted key.
-- `nameUnder(string $prefix)` Nest the submitted key under a prefix.
-- `disabled(bool|Closure $disabled = true)` Prevent editing and leave the value out of the submission.
-- `disabledOn(Operation|string|array $operations)` Disable on the given operations, such as `edit`.
-- `dehydrated(bool|Closure $condition = true)` Include or exclude the value from the submission.
-- `afterStateUpdated(?Closure $callback)` Run a callback on the server when the value changes.
-- `savesOnChange(bool $onBlur = false, bool|Closure $condition = true)` Save the form when this field changes.
-
-### Visibility and layout
-
-- `visible(bool|Closure $condition = true)` Show the field when the condition holds.
-- `hidden(bool|Closure $condition = true)` Hide the field when the condition holds.
-- `visibleOn(Operation|string|array $operations)` Show only on the given operations.
-- `hiddenOn(Operation|string|array $operations)` Hide on the given operations.
-- `columnSpan(int|string|array|Closure $span)` Columns the field spans in a grid.
-- `columnSpanFull()` Span every column of the grid.
-- `columnStart(int|string|array|Closure $start)` Grid column the field starts in.
-- `columnOrder(int|string|array|Closure $order)` Order of the field in a grid.
-- `grow(bool|Closure $condition = true)` Let the field grow inside a flex row.
-- `key(string $key)` Stable identity for the renderer.
-- `extraFieldWrapperAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the field wrapper.
-
-### Extra content
-
-- `aboveLabel(array $components)`, `beforeLabel(array $components)`, `afterLabel(array $components)`, `belowLabel(array $components)` Components around the label.
-- `aboveContent(array $components)`, `beforeContent(array $components)`, `afterContent(array $components)`, `belowContent(array $components)` Components around the input.
-- `aboveErrorMessage(array $components)`, `belowErrorMessage(array $components)` Components around the error message.
+Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

@@ -88,7 +88,17 @@ function docSnippetSkips(): array
         '05-forms/04-select.md#7c76d2058b' => 'missing-context:model-relationship', // 05-forms/04-select.md:673
         '05-forms/04-select.md#6f5d82cf81' => 'missing-context:model-relationship', // 05-forms/04-select.md:693
         '05-forms/04-select.md#02a9f01925' => 'missing-context:model-relationship', // 05-forms/04-select.md:709
-        '05-forms/07-validation.md#a201ff9b3d' => 'missing-context:reactive-form', // 05-forms/07-validation.md:79
+        'forms/select.mdx#8da638ac7e' => 'missing-context:model-relationship', // forms/select.mdx:241
+        'forms/select.mdx#07c1398135' => 'missing-context:model-not-found', // forms/select.mdx:252
+        'forms/select.mdx#5e70febe9f' => 'missing-context:model-relationship', // forms/select.mdx:266
+        'forms/select.mdx#3488bf7008' => 'missing-context:optionsUrl', // forms/select.mdx:279
+        'forms/select.mdx#9fe4de76fb' => 'missing-context:model-relationship', // forms/select.mdx:294
+        'forms/select.mdx#4bb2e0acd5' => 'missing-context:optionsUrl', // forms/select.mdx:309
+        'forms/select.mdx#4dbf2d7dc3' => 'missing-context:optionsUrl', // forms/select.mdx:319
+        'forms/select.mdx#52c3b7dc6b' => 'missing-context:model-relationship', // forms/select.mdx:336
+        'forms/select.mdx#a3fa80da2e' => 'missing-context:model-relationship', // forms/select.mdx:455
+        'forms/select.mdx#b396884a5a' => 'missing-context:model-relationship', // forms/select.mdx:506
+        'forms/select.mdx#20031a13d1' => 'missing-context:model-relationship', // forms/select.mdx:523
         '05-forms/10-checkbox-list.md#c5eedb7501' => 'missing-context:model-relationship', // 05-forms/10-checkbox-list.md:80
         '05-forms/16-reactivity.md#e2799342c8' => 'missing-context:reactive-form', // 05-forms/16-reactivity.md:9
         '05-forms/29-morph-to-select.md#3a05529ba7' => 'missing-context:reactive-form', // 05-forms/29-morph-to-select.md:46
@@ -323,8 +333,8 @@ function snippetIdentity(string $page, string $code): string
 }
 
 /**
- * Every ```php block in the docs and on the site (a site block may carry a file title), with its source location, identity, and optional parity
- * marker.
+ * Every ```php block in the docs and on the site (a site block may carry a file title), with its
+ * source location, identity, and optional parity marker.
  *
  * @return list<array{name: string, identity: string, code: string, parity: ?string}>
  */

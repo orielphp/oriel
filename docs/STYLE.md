@@ -18,7 +18,7 @@ H2 for a capability or a group of related methods, H3 for a variant of it. H4 on
 
 Address the reader as "you", in the present tense and the active voice. Use "you may" to introduce an option ("You may add helper text using `helperText()`") and "you can" for conditions and consequences. One idea per sentence; aim for fifteen to twenty words. State behaviour as fact, name the consequence ("The browser enforces this; your form request still decides what the server accepts"), and say what a thing is not when two things are easy to confuse. No humour, no marketing, no hedging.
 
-Write only what a user needs to use the feature. Leave out how it came to be, what was rejected and why, comparisons with Filament, internal design, and test strategy. A limitation the reader will run into survives as one line plus the alternative: "Input masks are not supported. Normalise the value in your form request instead."
+Write only what a user needs to use the feature. Leave out how it came to be, what was rejected and why, comparisons with Filament (one line for Filament users on the overview aside), internal design, and test strategy. A limitation the reader will run into survives as one line plus the alternative: "Input masks are not supported. Normalise the value in your form request instead."
 
 Never use a dash as punctuation; use a comma, a period or parentheses. Never hard wrap a paragraph.
 

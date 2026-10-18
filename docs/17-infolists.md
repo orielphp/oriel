@@ -181,7 +181,7 @@ RepeatableEntry::make('checklist.items')
     ]);
 ```
 
-The group label on the repeatable itself takes the same flag. Form fields carry the same `hiddenLabel()`, from the shared `HasLabel` concern both families sit on: see [Text input](05-forms/02-text-input.md#suppressing-a-label).
+The group label on the repeatable itself takes the same flag. Form fields carry the same `hiddenLabel()`, from the shared `HasLabel` concern both families sit on: see [Text input](forms/text-input.mdx).
 
 For a repeatable specifically, `table()` below is usually the better answer: it is what Filament reaches for now, and it keeps every cell labelled at a narrow width where `hiddenLabel()` would leave the rows unreadable.
 

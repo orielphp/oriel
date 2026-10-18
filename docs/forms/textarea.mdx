@@ -1,0 +1,77 @@
+---
+title: "Textarea"
+description: "A multi line text field for messages and descriptions, with a fixed or growing height and length limits."
+---
+
+The textarea collects several lines of text, such as a message or a description. It takes the same options as every field, plus control over its height.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Textarea;
+
+Textarea::make('message')
+    ->label('Message')
+    ->placeholder('How can we help?')
+    ->rows(3)
+    ->autosize()
+    ->maxLength(500)
+    ->required()
+```
+
+<Frame>
+  <img src="/images/forms/textarea/plain.png" alt="Textarea labelled Message with a required asterisk and placeholder text" />
+</Frame>
+
+Labels, placeholders, helper text, defaults and the other shared options are covered in [the forms overview](/forms/overview).
+
+## Setting the height
+
+You may set how many lines the field shows using `rows()`. Longer text scrolls inside the field.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Textarea;
+
+Textarea::make('message')
+    ->label('Message')
+    ->rows(6)
+```
+
+## Growing with the content
+
+You may let the field grow to fit its text using `autosize()`. `rows()` then sets the starting height, which is also the minimum.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Textarea;
+
+Textarea::make('message')
+    ->label('Message')
+    ->rows(3)
+    ->autosize()
+```
+
+Without `autosize()`, the field keeps the height `rows()` gives it. Growing uses the CSS `field-sizing` property; a browser without it keeps the `rows()` height.
+
+## Limiting the length
+
+You may limit how much the user can type using `maxLength()` and `minLength()`. They set the `maxlength` and `minlength` attributes and, when your form request composes its rules from the schema, add `max:` and `min:` rules.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Textarea;
+
+Textarea::make('summary')
+    ->label('Summary')
+    ->maxLength(500)
+```
+
+The field is always full width. Set its width through the layout, for example `columnSpan()` in a grid.
+
+## Method reference
+
+- `rows(int $rows)` Visible lines, or the minimum with `autosize()`.
+- `autosize(bool|Closure $condition = true)` Grow with the content.
+- `placeholder(string|Closure $placeholder)` Hint inside the empty field.
+- `default(string|Closure $default)` Initial value.
+- `maxLength(int|Closure $length)` Maximum length; adds `max:` under composition.
+- `minLength(int|Closure $length)` Minimum length; adds `min:` under composition.
+- `extraInputAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the textarea element.
+
+Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

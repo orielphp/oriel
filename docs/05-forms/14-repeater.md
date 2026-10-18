@@ -60,7 +60,7 @@ Four consequences follow, and none of them is a surprise once the rule above is 
 - **Deleting a row that did not fail says nothing at all.** The field speaks only for messages that can no longer be drawn on any row, so removing a clean row while other rows are still erroring leaves those rows carrying their own messages and the field silent.
 - **Submitting again re-reads everything against the new order**, because the identities are recorded fresh on each request that can return errors, including a wizard step's check.
 
-Editing a field clears the message that field is carrying, which is the same rule every field in Oriel follows (see [When an error clears](07-validation.md#when-an-error-clears)). Editing anything in the repeater also clears the removed-row block, since there is no row left to aim an edit at.
+Editing a field clears the message that field is carrying, which is the same rule every field in Oriel follows (see [When an error clears](../forms/validation.mdx)). Editing anything in the repeater also clears the removed-row block, since there is no row left to aim an edit at.
 
 One ordering detail, in case you are reading a 422 body directly: Laravel groups errors by RULE, not by row. Every `description` failure appears before any `unit` failure, whichever rows they came from. This is why the removed-row message is looked up by key rather than taken from the top of the list.
 

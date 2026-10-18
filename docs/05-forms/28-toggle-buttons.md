@@ -118,4 +118,4 @@ ToggleButtons::make('status')
 
 Design rationale: [ADR-0091 The segmented choice field](../adr/0091-the-segmented-choice-field.md), [ADR-0006 Choice fields](../adr/0006-choice-fields.md), and [ADR-0073 Validation composition](../adr/0073-validation-composition.md).
 
-Related pages: [Radio](09-radio.md), [Checkbox list](10-checkbox-list.md), [Select](04-select.md), [Validation](07-validation.md).
+Related pages: [Radio](09-radio.md), [Checkbox list](10-checkbox-list.md), [Select](04-select.md), [Validation](../forms/validation.mdx).

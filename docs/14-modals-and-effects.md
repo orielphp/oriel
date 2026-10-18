@@ -358,7 +358,7 @@ Notifications and effects share one channel, so the [notifications guide](07-not
 
 Design rationale: [ADR-0018 Effects and modals](adr/0018-effects-and-modals.md).
 
-Related pages: [Actions](06-actions.md), [Notifications](07-notifications.md), [Forms getting started](05-forms/01-getting-started.md).
+Related pages: [Actions](06-actions.md), [Notifications](07-notifications.md), [Forms getting started](forms/overview.mdx).
 
 ## Rendering the modal as a slide-over
 

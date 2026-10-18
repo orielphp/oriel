@@ -423,7 +423,7 @@ The record's existence and **who may write at all** stay yours. The package rout
 
 `rules()`, `validationMessages()`, and `validationAttribute()` work as they do in Filament. They **never reach the wire**: they are resolved and enforced server side, and a failure comes back through the standard Laravel error bag keyed by the column name.
 
-This is a deliberate exception to the rule that [validation](../05-forms/07-validation.md) lives in the application's FormRequest. That rule was written for forms, where a field has no endpoint of its own to enforce anything against; an editable column does. Note the asymmetry it creates: a table column may declare its rules, a form field may not. What has **not** changed is that the client is never the authority — only where a table's rules may be *declared* moved, not where they are *enforced*.
+This is a deliberate exception to the rule that [validation](../forms/validation.mdx) lives in the application's FormRequest. That rule was written for forms, where a field has no endpoint of its own to enforce anything against; an editable column does. Note the asymmetry it creates: a table column may declare its rules, a form field may not. What has **not** changed is that the client is never the authority — only where a table's rules may be *declared* moved, not where they are *enforced*.
 
 ### Running code around the write
 

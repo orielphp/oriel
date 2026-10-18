@@ -71,4 +71,4 @@ This entry is wired but not yet validated against a real non shadcn app, so trea
 
 Design rationale: [ADR-0010 Theming and tokens](adr/0010-theming.md) and [ADR-0003 Component sourcing and styling](adr/0003-component-sourcing-and-styling.md).
 
-Related pages: [Installation](02-installation.md), [Badge](04-components/05-badge.md), [Text](04-components/04-text.md), [Actions](06-actions.md).
+Related pages: [Installation](introduction/getting-started.mdx), [Badge](04-components/05-badge.md), [Text](04-components/04-text.md), [Actions](06-actions.md).

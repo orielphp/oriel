@@ -86,4 +86,4 @@ A [Key value](12-key-value.md) field, or an application field that holds an addr
 
 Design rationale: [ADR-0104 Container relationship()](../adr/0104-container-relationship.md), on the verdict of [ADR-0100](../adr/0100-the-page-header-doctrine-sitting.md) D5, and the app-called seam of [ADR-0067](../adr/0067-repeater-relationship-and-order-column.md).
 
-Related pages: [Forms getting started](01-getting-started.md), [Validation](07-validation.md), [Resources](../16-resources.md).
+Related pages: [Forms getting started](../forms/overview.mdx), [Validation](../forms/validation.mdx), [Resources](../16-resources.md).

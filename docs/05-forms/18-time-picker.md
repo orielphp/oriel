@@ -86,7 +86,7 @@ TimePicker::make('slot')
 
 ## Marking the field as required
 
-`required()` renders an asterisk next to the label to signal that a time is expected. The rule that rejects an empty submission lives in your `FormRequest`, which is also where this declaration lands when that request [composes the schema's rules](07-validation.md#composing-rules-from-the-schema). See [Validation](07-validation.md).
+`required()` renders an asterisk next to the label to signal that a time is expected. The rule that rejects an empty submission lives in your `FormRequest`, which is also where this declaration lands when that request [composes the schema's rules](../forms/validation.mdx). See [Validation](../forms/validation.mdx).
 
 ```php
 use Oriel\Oriel\Schema\Components\Fields\TimePicker;
@@ -152,4 +152,4 @@ class DeliveryRequest extends FormRequest
 
 Use `date_format` rather than `date`, which for a bare time is not tolerant so much as wrong: `date` reads `09:30` as today at half past nine and accepts it, so a malformed time never fails. `date_format:H:i` also rejects an impossible `25:70`, which a tolerant parse rolls forward into the next day. Add `nullable` to every optional field: `date_format` alone passes an empty string but fails an explicit `null`.
 
-Related pages: [Date-time picker](17-date-time-picker.md), [Date picker](08-date-picker.md), [Validation](07-validation.md).
+Related pages: [Date-time picker](17-date-time-picker.md), [Date picker](08-date-picker.md), [Validation](../forms/validation.mdx).

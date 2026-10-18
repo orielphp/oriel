@@ -1,0 +1,65 @@
+---
+title: "Checkbox"
+description: "A single checkbox for a yes or no answer, such as accepting terms, submitted as a boolean."
+---
+
+The checkbox collects a single yes or no answer, such as accepting the terms. Its value is a boolean.
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Checkbox;
+
+Checkbox::make('terms')
+    ->label('I accept the terms')
+```
+
+For a setting the user switches on or off, a [toggle](/forms/toggle) stores the same boolean with a switch. Labels, helper text and the other shared options are covered in [the forms overview](/forms/overview).
+
+## Checking the box by default
+
+The box starts unticked. You may start it ticked using `default()`:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Checkbox;
+
+Checkbox::make('subscribe')
+    ->label('Subscribe to the newsletter')
+    ->default()
+```
+
+## Placing the label
+
+The label sits beside the box. You may stack it above the box using `inline(false)`, which reads better for a long sentence:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Checkbox;
+
+Checkbox::make('terms')
+    ->label('I have read the terms of service and accept every one of them')
+    ->inline(false)
+```
+
+<Frame>
+  <img src="/images/forms/checkbox/stacked.png" alt="Checkbox with its long label stacked above the box" />
+</Frame>
+
+Inside a container with `inlineLabel()`, the label moves to the label column and `inline()` has no effect.
+
+## Requiring the box to be ticked
+
+`required()` only checks that a value was sent, and an unticked box still sends `false`. To insist the box is ticked, use the `accepted` rule:
+
+```php
+use Oriel\Oriel\Schema\Components\Fields\Checkbox;
+
+Checkbox::make('terms')
+    ->label('I accept the terms')
+    ->rule('accepted')
+```
+
+## Method reference
+
+- `default(bool|Closure $default = true)` Start ticked.
+- `inline(bool|Closure $condition = true)` Label beside the box (default) or, with `false`, above it.
+- `extraInputAttributes(array|Closure $attributes, bool $merge = false)` HTML attributes on the input element.
+
+Every field also accepts the methods in [the forms overview](/forms/overview#method-reference).

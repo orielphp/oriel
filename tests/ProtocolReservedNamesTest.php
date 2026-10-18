@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 /**
- * Guards the reserved-name list in docs/26-the-wire-protocol.md: a name added to the source
+ * Guards the reserved-name list in docs/advanced/wire-protocol.mdx: a name added to the source
  * without a row on that page fails here, and a row whose name left the source fails too. The
  * source is read for protocol constants and underscore literals; a reserved name written as a
  * bare literal under another shape needs its row added by hand, which is the limit of a scan.
  */
-const PROTOCOL_DOC = 'docs/26-the-wire-protocol.md';
+const PROTOCOL_DOC = 'docs/advanced/wire-protocol.mdx';
 
 /** Protocol constants whose value is a name of their own, by constant name. */
 const PROTOCOL_CONSTANT_NAMES = '/^(REACTIVE_\w+|\w+_PROP|\w+_HEADER|\w+_SEGMENT|REQUEST_KEY|TOKEN_KEY|CHAIN_KEY|RECORD_KEY)$/';
@@ -148,10 +148,10 @@ it('keeps the scan honest with a positive control for each shape it reads', func
         ->and(protocolDocNames())->not->toContain('_newRowKey');
 });
 
-it('is linked from the introduction, which states that the protocol is versioned and not frozen', function (): void {
-    $introduction = (string) file_get_contents(docsPath('01-introduction.md'));
+it('is linked from the overview, which states that the protocol is versioned and not frozen', function (): void {
+    $introduction = (string) file_get_contents(docsPath('introduction/overview.mdx'));
 
-    expect($introduction)->toContain('(26-the-wire-protocol.md)')
+    expect($introduction)->toContain('(/advanced/wire-protocol')
         ->and($introduction)->toContain('versioned')
         ->and($introduction)->not->toContain('frozen');
 });

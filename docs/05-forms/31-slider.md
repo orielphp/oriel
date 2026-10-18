@@ -182,14 +182,14 @@ A slider changes its value when a drag ends, on a tap and on a key press, and no
 
 ## Validation
 
-A slider derives Filament's own rules for its key, and your `FormRequest` composes them through [`SchemaFormRequest`](07-validation.md#composing-rules-from-the-schema) or overrides any of them, as it does for every field:
+A slider derives Filament's own rules for its key, and your `FormRequest` composes them through [`SchemaFormRequest`](../forms/validation.mdx) or overrides any of them, as it does for every field:
 
 - one handle: `required`, `numeric`, `min:` and `max:` where the handle can land, then the step rule (`integer` or `multiple_of:` on a track of whole numbers counted from zero, one counting from the minimum otherwise), then `decimal:0,n` for decimal places;
 - several handles: `required`, `array`, `list` and `size:n` on the key, and `numeric`, the bounds, the step and the decimal places on each value;
 - a [non-linear track](#a-non-linear-track) steps per section, which the server cannot know, so it derives no step rule, where Filament derives one for the whole track that refuses a section's own steps;
 - then whatever you add with `rule()` or `nestedRecursiveRule()`, in the order you declared it.
 
-A posted value reaches `validated()` as a number, one per handle, even when a hand-made request sends it as a string ([Numbers arrive as numbers](07-validation.md#numbers-arrive-as-numbers)).
+A posted value reaches `validated()` as a number, one per handle, even when a hand-made request sends it as a string ([Numbers arrive as numbers](../forms/validation.mdx)).
 
 ## Accessibility
 
@@ -201,6 +201,6 @@ Three of Filament's setters take a `RawJs` expression, JavaScript written in PHP
 
 A combination noUiSlider would refuse in the browser, leaving an empty space where the slider should be, is refused while the form builds instead, with a message naming the field: a range with no room, a step that is not above zero, a `fillTrack()` or `tooltips()` list of the wrong length, `Behavior::Fixed` without exactly two handles, a maximum difference on one handle, unconstrained handles held apart, a padding wider than the range, and pip values that do not suit the mode.
 
-Related pages: [Forms getting started](01-getting-started.md), [Validation](07-validation.md), [Reactivity](16-reactivity.md).
+Related pages: [Forms getting started](../forms/overview.mdx), [Validation](../forms/validation.mdx), [Reactivity](16-reactivity.md).
 
 Design rationale: [ADR-0105 The slider](../adr/0105-the-slider.md).
