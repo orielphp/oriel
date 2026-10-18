@@ -107,7 +107,6 @@ function docSnippetSkips(): array
         '05-forms/29-morph-to-select.md#59f85e05c1' => 'missing-context:reactive-form', // 05-forms/29-morph-to-select.md:83
         '05-forms/29-morph-to-select.md#1ed1e7d05c' => 'missing-context:reactive-form', // 05-forms/29-morph-to-select.md:146
         '05-forms/29-morph-to-select.md#d25bea46ae' => 'missing-context:reactive-form', // 05-forms/29-morph-to-select.md:165
-        '07-notifications.md#5573dbf2b7' => 'missing-context:table-no-datasource', // 07-notifications.md:325
         '10-tables/01-getting-started.md#0b36371dac' => 'missing-context:table-no-columns', // 10-tables/01-getting-started.md:444
         '10-tables/06-column-manager.md#51fdc5b448' => 'missing-context:table-no-datasource', // 10-tables/06-column-manager.md:31
         '10-tables/06-column-manager.md#611b18623b' => 'missing-context:table-no-datasource', // 10-tables/06-column-manager.md:74
@@ -125,9 +124,6 @@ function docSnippetSkips(): array
         '10-tables/13-soft-deletes.md#2e0ce46b35' => 'missing-context:table-no-datasource', // 10-tables/13-soft-deletes.md:11
         '10-tables/13-soft-deletes.md#4f73b091b1' => 'missing-context:table-no-datasource', // 10-tables/13-soft-deletes.md:41
         '10-tables/13-soft-deletes.md#c7c3d9baee' => 'missing-context:table-no-datasource', // 10-tables/13-soft-deletes.md:120
-        '14-modals-and-effects.md#e7b0e00ae8' => 'missing-context:reactive-form', // 14-modals-and-effects.md:30
-        '14-modals-and-effects.md#c20bb6bcac' => 'missing-context:page', // 14-modals-and-effects.md:483
-        '14-modals-and-effects.md#3fc0aa5052' => 'missing-context:page', // 14-modals-and-effects.md:542 (ADR-0114 mountUsing(), a confirmation beside the form since its amendment)
         '16-resources.md#79b520256d' => 'missing-context:table-no-columns', // 16-resources.md:171
         '16-resources.md#088abc9cb4' => 'missing-context:table-no-columns', // 16-resources.md:221
         '18-relation-managers.md#49277600a9' => 'missing-context:table-no-datasource', // 18-relation-managers.md:186

@@ -1,0 +1,275 @@
+---
+title: "Prebuilt actions"
+description: "Ready made actions for deleting, restoring, force deleting and replicating records, and their bulk counterparts, with the label, color, method and confirmation already set."
+---
+
+A prebuilt action is an ordinary action with its label, color, request method and confirmation already chosen. You supply the route it posts to, and the route does the work. The soft delete presets also hide themselves on rows where they make no sense, so a table offers exactly one of delete, restore and force delete per record.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\DeleteAction;
+use Oriel\Oriel\Schema\Components\ForceDeleteAction;
+use Oriel\Oriel\Schema\Components\RestoreAction;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->columns([
+        TextColumn::make('name'),
+        TextColumn::make('status'),
+    ])
+    ->recordActions([
+        RestoreAction::make()->action('/projects/{key}/restore'),
+        ForceDeleteAction::make()->action('/projects/{key}/force'),
+        DeleteAction::make()->action('/projects/{key}'),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Apollo', 'status' => 'active', 'deleted_at' => null],
+        ['_key' => '2', 'name' => 'Gemini', 'status' => 'done', 'deleted_at' => '2026-03-01 09:00:00'],
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/actions/prebuilt/row-actions.png" alt="Projects table with a Delete button at the end of each live row" />
+  <img className="hidden dark:block" src="/images/actions/prebuilt/row-actions-dark.png" alt="Projects table with a Delete button at the end of each live row" />
+</Frame>
+
+Each preset sets the following. Everything else about it is a normal action, so every method on [the action page](/actions/overview#method-reference) still applies.
+
+| Preset | Label | Method | Color | Confirms | Shown on |
+| --- | --- | --- | --- | --- | --- |
+| `DeleteAction` | Delete | `delete` | `danger` | Yes | Records that are not deleted |
+| `RestoreAction` | Restore | `put` | `gray` | Yes | Deleted records |
+| `ForceDeleteAction` | Force delete | `delete` | `danger` | Yes | Deleted records |
+| `ReplicateAction` | Replicate | `post` | Default | No | Every record |
+
+None of them draws an icon. Their labels come from Oriel's translations, so they follow the application locale.
+
+## Deleting a record
+
+`DeleteAction` asks the reader to confirm, then sends a `DELETE` request to the route you give it. The confirmation reads "Are you sure?" with Confirm and Cancel buttons.
+
+```php
+use Oriel\Oriel\Schema\Components\DeleteAction;
+
+DeleteAction::make()
+    ->action('/projects/{key}')
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/actions/prebuilt/delete-confirmation.png" alt="Confirmation dialog asking Are you sure? with Cancel and Confirm buttons" />
+  <img className="hidden dark:block" src="/images/actions/prebuilt/delete-confirmation-dark.png" alt="Confirmation dialog asking Are you sure? with Cancel and Confirm buttons" />
+</Frame>
+
+You may reword the confirmation with the usual modal methods:
+
+```php
+use Oriel\Oriel\Schema\Components\DeleteAction;
+
+DeleteAction::make()
+    ->action('/projects/{key}')
+    ->modalHeading('Delete this project?')
+    ->modalDescription('Deleted projects can be restored from the trash.')
+    ->modalSubmitActionLabel('Yes, delete it')
+```
+
+The action hides itself on a record that is already deleted, since deleting it again does nothing. In a `query()` table a record counts as deleted when its model reports `trashed()`, and a model without the `SoftDeletes` trait never does. In a `records()` table a row counts as deleted when its `deleted_at` value is not null.
+
+On a row action, `{key}` in the route becomes that row's key. See [row actions](/tables/actions/row) for the placeholder and for hiding actions per record.
+
+## Restoring a record
+
+`RestoreAction` sends a `PUT` request to restore a deleted record, after a confirmation. It appears only on deleted records.
+
+```php
+use Oriel\Oriel\Schema\Components\RestoreAction;
+
+RestoreAction::make()->action('/projects/{key}/restore')
+```
+
+Restoring a record that was never deleted is a no op in Eloquent that still reports success, so a handler that must refuse it checks `trashed()` itself.
+
+## Force deleting a record
+
+`ForceDeleteAction` permanently removes a deleted record with a `DELETE` request, after a confirmation. It appears on the same records `RestoreAction` does, so a deleted row offers both.
+
+```php
+use Oriel\Oriel\Schema\Components\ForceDeleteAction;
+
+ForceDeleteAction::make()->action('/projects/{key}/force')
+```
+
+<Warning>
+A force delete cannot be undone. Keep the confirmation, and reword it with `modalDescription()` so the reader knows the record is gone for good.
+</Warning>
+
+## Copying a record
+
+`ReplicateAction` posts to your route without asking for confirmation. Oriel does not copy anything itself: the route you point it at makes the copy, and nothing about the copy (which attributes to skip, what to rename) lives on the action.
+
+```php
+use Oriel\Oriel\Schema\Components\ReplicateAction;
+
+ReplicateAction::make()->action('/projects/{key}/replicate')
+```
+
+```php app/Http/Controllers/ProjectReplicateController.php
+use App\Models\Project;
+use Illuminate\Http\RedirectResponse;
+use Oriel\Oriel\Notifications\Notification;
+
+public function __invoke(Project $project): RedirectResponse
+{
+    $copy = $project->replicate();
+    $copy->name = $project->name.' (copy)';
+    $copy->save();
+
+    Notification::make()
+        ->title('Project replicated')
+        ->success()
+        ->send();
+
+    return back();
+}
+```
+
+## Changing a preset
+
+A preset is an action, so you can change anything it sets by chaining after `make()`. A later `label()`, `color()` or `method()` replaces the preset's own, and `requiresConfirmation(false)` drops the confirmation.
+
+An action opens either a confirmation or a form modal, never both. A preset that confirms therefore throws an `InvalidArgumentException` when you give it a `schema()`. Turn the confirmation off first.
+
+```php
+use Oriel\Oriel\Schema\Components\DeleteAction;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+DeleteAction::make()
+    ->action('/projects/{key}')
+    ->requiresConfirmation(false)
+    ->schema([
+        TextInput::make('reason')->label('Reason')->required(),
+    ])
+```
+
+`Action::configureUsing()` changes every preset at once, because the presets apply their defaults before your configuration runs. Your application's defaults win over the preset's.
+
+## Bulk counterparts
+
+`DeleteBulkAction`, `RestoreBulkAction` and `ForceDeleteBulkAction` do the same to a selection. They go in `toolbarActions()`, each posts the selected keys to your route, and each asks the reader to confirm.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\DeleteBulkAction;
+use Oriel\Oriel\Schema\Components\ForceDeleteBulkAction;
+use Oriel\Oriel\Schema\Components\RestoreBulkAction;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('projects')
+    ->columns([
+        TextColumn::make('name'),
+    ])
+    ->toolbarActions([
+        RestoreBulkAction::make()->action('/projects/bulk-restore'),
+        ForceDeleteBulkAction::make()->action('/projects/bulk-force-delete'),
+        DeleteBulkAction::make()->action('/projects/bulk-delete'),
+    ])
+    ->records([
+        ['_key' => '1', 'name' => 'Apollo'],
+    ])
+```
+
+
+| Preset | Label | Method | Color |
+| --- | --- | --- | --- |
+| `DeleteBulkAction` | Delete selected | `delete` | `danger` |
+| `RestoreBulkAction` | Restore selected | `put` | `gray` |
+| `ForceDeleteBulkAction` | Force delete selected | `delete` | `danger` |
+
+A bulk action is drawn once for the whole table, so there is no row for it to hide against. All three always show. To show one only while the trash is on screen, give it a `visible()` closure that reads the request.
+
+The table's search, filters and sort ride on the query string of the request the renderer sends, so a route sees the same selection the reader did. Do not append the query string to the action's url yourself, because the renderer does it and a second copy corrupts the filter value. A parameter you put on the url, such as `?reason=audit`, is kept and wins over an inherited parameter of the same name.
+
+Resolving the keys in your route is covered with [bulk actions](/tables/actions/bulk#handling-the-request).
+
+## Reporting what a bulk operation did
+
+Oriel does not send a notification for a bulk action, because the outcome is decided inside your route. `BulkProcessingReport` does the counting that is easy to get wrong. Create it with the size of the selection, report each record you could not process, and call `notify()`.
+
+```php app/Http/Controllers/ProjectBulkRestoreController.php
+use App\Models\Project;
+use App\Tables\ProjectsTable;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Oriel\Oriel\Actions\BulkProcessingReport;
+
+public function __invoke(Request $request): RedirectResponse
+{
+    $keys = ProjectsTable::make()->selectedKeys($request);
+
+    $report = BulkProcessingReport::for(count($keys));
+
+    $projects = Project::query()
+        ->withoutGlobalScopes([SoftDeletingScope::class])
+        ->whereKey($keys)
+        ->get();
+
+    foreach ($projects as $project) {
+        if (! $project->trashed() || ! $project->restore()) {
+            $report->reportFailure();
+        }
+    }
+
+    $report->notify();
+
+    return back();
+}
+```
+
+`notify()` sends a success, a warning that names both counts, or a failure, depending on how much of the selection was processed. A run that skipped half its records says so instead of flashing a bare success. For your own wording, read `status()` (a `BulkProcessingStatus` of `Success`, `Partial` or `Failure`) and build the notification yourself, or pass titles to `notify()`. Each title may use `:count` and `:total`.
+
+Only records that exist, match the current filters and are selectable reach `selectedKeys()`, so the report describes the selection that survived. A per record failure has to be one your operation refuses. The query above drops the soft delete scope, because a restore acts on rows that scope hides.
+
+## Showing deleted records
+
+A table lists live rows only until you tell it otherwise. Add `TrashedFilter::make()` to `filters()` and the reader can switch between three states: **Without deleted records** (the default), **With deleted records** and **Only deleted records**. The default is a real query, so adding the filter to an existing table never starts leaking deleted rows. The filter requires a model that uses `SoftDeletes` and refuses one that does not. [Filters](/tables/filters/overview) covers the options every filter accepts.
+
+A deleted record also 404s when a route resolves it, which is what Restore and Force delete need to reach it. A resource opts in with its `recordRouteBindingWithoutScopes()` hook, returning `SoftDeletingScope::class`. The resources page covers it.
+
+## Authorization
+
+A prebuilt action draws a button and nothing more, so hiding or showing one does not protect the route behind it. Authorize in the route.
+
+A resource registers the endpoints these actions point at, and they ask the model's policy before writing: `delete` for `DELETE /{slug}/{record}`, `restore` for `PUT /{slug}/{record}/restore` and `forceDelete` for `DELETE /{slug}/{record}/force`. A model with no policy allows the request. Routes you write yourself, including every bulk route, are not checked, so call your policy there. For a bulk route, check the ability on each record in the selection.
+
+<Warning>
+Oriel never runs your policies over a selection. Filter the records a user may not act on out of the selection before you process it, and count them as failures in the report.
+</Warning>
+
+## Exports and imports
+
+`ExportAction` and `ExportBulkAction` export a table's rows or a selection, and `ImportAction` loads rows from a file. Imports and exports get their own pages.
+
+## Method reference
+
+Every preset is an `Action`, or a `BulkAction` for the bulk counterparts, so each takes the methods in [the action reference](/actions/overview#method-reference) and [the bulk actions reference](/tables/actions/bulk#method-reference). The classes below add no methods of their own beyond `make()`.
+
+### Record actions
+
+- `DeleteAction::make()` Label Delete, `danger`, `delete` method, confirms, hidden on deleted records.
+- `RestoreAction::make()` Label Restore, `gray`, `put` method, confirms, shown only on deleted records.
+- `ForceDeleteAction::make()` Label Force delete, `danger`, `delete` method, confirms, shown only on deleted records.
+- `ReplicateAction::make()` Label Replicate, `post` method, no confirmation.
+
+### Bulk actions
+
+- `DeleteBulkAction::make()` Label Delete selected, `danger`, `delete` method, confirms.
+- `RestoreBulkAction::make()` Label Restore selected, `gray`, `put` method, confirms.
+- `ForceDeleteBulkAction::make()` Label Force delete selected, `danger`, `delete` method, confirms.
+
+### Bulk reporting
+
+- `BulkProcessingReport::for(int $total)` Starts a report for a selection of that size.
+- `reportFailure(int $records = 1)` Counts records the handler could not process.
+- `status()` Returns a `BulkProcessingStatus` of `Success`, `Partial` or `Failure`.
+- `succeeded()`, `failed()`, `total()` The counts behind the status.
+- `notify(?string $success = null, ?string $partial = null, ?string $failure = null)` Sends the notification the status calls for.

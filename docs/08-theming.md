@@ -16,7 +16,7 @@ That import is the whole contract. It carries four things your app would otherwi
 
 ## The color palette
 
-Oriel shares one color vocabulary across every component that takes a color, namely [Badge](schemas/text-heading-badge.mdx), [Action](06-actions.md), and [Text](schemas/text-heading-badge.mdx). There are six names:
+Oriel shares one color vocabulary across every component that takes a color, namely [Badge](schemas/text-heading-badge.mdx), [Action](actions/overview.mdx), and [Text](schemas/text-heading-badge.mdx). There are six names:
 
 - `primary`, `gray`, and `danger` map to tokens your shadcn app already defines.
 - `success`, `warning`, and `info` are added by Oriel, since shadcn has no equivalents.
@@ -71,4 +71,4 @@ This entry is wired but not yet validated against a real non shadcn app, so trea
 
 Design rationale: [ADR-0010 Theming and tokens](adr/0010-theming.md) and [ADR-0003 Component sourcing and styling](adr/0003-component-sourcing-and-styling.md).
 
-Related pages: [Installation](introduction/getting-started.mdx), [Badge](schemas/text-heading-badge.mdx), [Text](schemas/text-heading-badge.mdx), [Actions](06-actions.md).
+Related pages: [Installation](introduction/getting-started.mdx), [Badge](schemas/text-heading-badge.mdx), [Text](schemas/text-heading-badge.mdx), [Actions](actions/overview.mdx).

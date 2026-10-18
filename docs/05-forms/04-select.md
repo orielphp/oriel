@@ -226,13 +226,13 @@ This is the project's contained async surface: the fetch is read-only and return
 
 ### When the options fetch fails
 
-The endpoint can fail, and the list stays usable either way: the remote results clear, the static `options()` come back when the query does, and the combobox is never left stuck on a spinner. Two failures also raise a [notification](../07-notifications.md), because they are things the reader can act on and would otherwise be indistinguishable from "no matches":
+The endpoint can fail, and the list stays usable either way: the remote results clear, the static `options()` come back when the query does, and the combobox is never left stuck on a spinner. Two failures also raise a [notification](../notifications/overview.mdx), because they are things the reader can act on and would otherwise be indistinguishable from "no matches":
 
 - **An expired session** (401 or 419) means the request never reached your application, so the reader is told to reload.
 - **Being throttled** (429) means your application refused it for now, so the reader is told to wait. This is the one non-visit request Oriel makes that fires per keystroke, so it is the one a rate limiter realistically catches: on a 429 the field stops asking until the `Retry-After` your response carries has elapsed, rather than hammering a window that is already shut. Nothing retries on a timer; the next attempt is the reader's next keystroke after the wait.
 - A server error and a dead network clear the list quietly, since the empty list already says all there is to say.
 
-Rate limiting this endpoint is your decision, since it is your route, and it is a reasonable one to limit. What is guaranteed is what the field does when your limiter says no. The same contract covers the [modal prefill fetch](../14-modals-and-effects.md) and the [inline cell edit](../tables/columns/overview.mdx).
+Rate limiting this endpoint is your decision, since it is your route, and it is a reasonable one to limit. What is guaranteed is what the field does when your limiter says no. The same contract covers the [modal prefill fetch](../actions/modals.mdx) and the [inline cell edit](../tables/columns/overview.mdx).
 
 ## Searching with a closure on a resource
 

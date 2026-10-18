@@ -49,6 +49,14 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 - [Query builder](tables/filters/query-builder.mdx)
 - [Row actions](tables/actions/row.mdx)
 - [Bulk actions](tables/actions/bulk.mdx)
+- [Actions](actions/overview.mdx)
+- [Modals](actions/modals.mdx)
+- [Action groups](actions/groups.mdx)
+- [Multi-step and nested actions](actions/multi-step-and-nested.mdx)
+- [Effects](actions/effects.mdx)
+- [Prebuilt actions](actions/prebuilt.mdx)
+- [Notifications](notifications/overview.mdx)
+- [Database notifications](notifications/database.mdx)
 - [The wire protocol](advanced/wire-protocol.mdx)
 
 ## Getting started
@@ -103,9 +111,6 @@ The documentation site is moving to Mintlify, one batch at a time: its pages are
 
 ## Interaction
 
-- [Actions](06-actions.md)
-- [Notifications](07-notifications.md)
-- [Modals and effects](14-modals-and-effects.md)
 
 ## Appearance and extension
 

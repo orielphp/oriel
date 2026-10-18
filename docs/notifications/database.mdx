@@ -1,0 +1,315 @@
+---
+title: "Database notifications"
+description: "Store a notification for a user, know what the stored payload holds, and build a reader table with mark as read actions and an unread badge."
+---
+
+A flashed notification lives for one response. A database notification is stored, so it is still there tomorrow, and the reader decides when to look at it. Oriel stores the notification and gives you the pieces to read it; the reader itself is an ordinary table.
+
+```php
+use App\Models\User;
+use Oriel\Oriel\Notifications\Notification;
+
+$recipient = User::query()->findOrFail($id);
+
+Notification::make()
+    ->title('Nightly backup finished')
+    ->body('1,284 records archived to cold storage.')
+    ->success()
+    ->sendToDatabase($recipient);
+```
+
+## Storing a notification
+
+`sendToDatabase()` takes the place of `send()` and accepts one or more recipients. A recipient is anything Laravel can notify: a model that uses the `Notifiable` trait, an array of them, or a collection.
+
+```php
+use Illuminate\Notifications\Notifiable;
+
+class User extends Authenticatable
+{
+    use Notifiable;
+}
+```
+
+Oriel ships no migration for the table, because it belongs to Laravel. Publish Laravel's own.
+
+```bash
+php artisan make:notifications-table
+```
+
+The migration creates a `notifications` table with a `uuid` primary key, a `type`, a `notifiable` morph, a `text` column named `data`, a nullable `read_at` and timestamps. Run `php artisan migrate` afterwards.
+
+## Reading the stored payload
+
+The `data` column holds the same payload a toast carries, with three differences: the id is not stored, the duration is always `persistent`, and a `format` key is added.
+
+| Key | Present | Notes |
+| --- | --- | --- |
+| `title` | always | |
+| `body` | when set | |
+| `status` | when set | `success`, `warning`, `danger` or `info` |
+| `icon` | when set | |
+| `iconColor` | when set | |
+| `downloads` | when set | A list of `label` and `url` pairs, set by `downloads()` |
+| `duration` | always | The string `persistent` |
+| `format` | always | The string `oriel` |
+
+The row's own uuid is the notification's id. The `format` key lets you tell Oriel's rows from everything else in the table, which also holds mail receipts and other packages' notifications. Laravel fills the rest of the row: `type` is `Oriel\Oriel\Notifications\DatabaseNotification`, and `read_at` starts null.
+
+A database notification cannot carry actions, and `sendToDatabase()` throws if it does. Declare the action on the reader table instead.
+
+`downloads()` is the one exception that is stored as data. It takes a list of `label` and `url` pairs, which a reader draws as links.
+
+```php
+use Illuminate\Notifications\DatabaseNotification;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+
+TextColumn::make('data.downloads.0.label')
+    ->label('Download')
+    ->url(fn (DatabaseNotification $record): ?string => $record->data['downloads'][0]['url'] ?? null)
+```
+
+## Building a reader table
+
+Oriel ships no reader component. A reader is a table over a query, so you compose it from the table builders. Start with the query, and scope it to the signed in user.
+
+```php app/Tables/NotificationsTable.php
+namespace App\Tables;
+
+use Illuminate\Database\Eloquent\Builder;
+use Oriel\Oriel\Notifications\Notification;
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\BulkAction;
+use Oriel\Oriel\Schema\Components\Table;
+use Oriel\Oriel\Schema\Filters\TernaryFilter;
+use Oriel\Oriel\Schema\Support\SortExpression;
+
+final class NotificationsTable
+{
+    public static function query(): Builder
+    {
+        return auth()->user()
+            ->notifications()
+            ->getQuery()
+            ->where('data->format', Notification::FORMAT);
+    }
+
+    public static function make(): Table
+    {
+        return Table::make('notifications')
+            ->query(self::query())
+            ->defaultSort([SortExpression::nullness('read_at'), 'created_at' => 'desc'])
+            ->columns([
+                TextColumn::make('data.title')
+                    ->label('Notification')
+                    ->searchable(),
+                TextColumn::make('data.body')
+                    ->label('Detail')
+                    ->limit(60),
+                TextColumn::make('read_at')
+                    ->label('Read')
+                    ->badge()
+                    ->color(fn (mixed $state): string => $state === null ? 'warning' : 'gray')
+                    ->formatStateUsing(fn (mixed $state): string => $state === null ? 'Unread' : 'Read')
+                    ->sortable(),
+                TextColumn::make('created_at')
+                    ->label('Received')
+                    ->formatStateUsing(fn (mixed $state): string => $state->diffForHumans())
+                    ->sortable(),
+            ])
+            ->filters([
+                TernaryFilter::make('read')
+                    ->label('Read state')
+                    ->attribute('read_at')
+                    ->nullable()
+                    ->trueLabel('Already read')
+                    ->falseLabel('Still unread')
+                    ->placeholder('All notifications'),
+            ])
+            ->toolbarActions([
+                Action::make('Mark all as read')
+                    ->action(route('notifications.read-all', absolute: false))
+                    ->color('gray'),
+                BulkAction::make('Mark as read')
+                    ->action(route('notifications.read', absolute: false))
+                    ->deselectRecordsAfterCompletion(),
+            ]);
+    }
+}
+```
+
+<Warning>
+Always start from `auth()->user()->notifications()`, the relation Laravel's `Notifiable` trait gives you. Never start from `DatabaseNotification::query()`. Every recipient's rows share one table, so a query on the table lets one user read another user's notifications. Scoping at the source means no filter, sort or selection can widen the set later.
+</Warning>
+
+`where('data->format', ...)` keeps other packages' rows out of the reader. The table replaces the relation's `latest()` ordering with its own sort, so you do not need to clear it.
+
+`data.title` and `data.body` are dot paths that reach into the JSON payload, and `title` can be `searchable()` because `data` is a JSON cast. The [sorting page](/tables/sorting-and-pagination) covers `SortExpression::nullness()`: the default sort lists unread rows first, newest within each group. Laravel defines unread as `read_at IS NULL`, so a nullable ternary filter over `read_at` filters read state without a custom query.
+
+## Marking notifications as read
+
+Oriel registers no routes for this, so they are yours.
+
+```php
+Route::post('notifications/read', [NotificationReadController::class, 'selected'])->name('notifications.read');
+Route::post('notifications/read-all', [NotificationReadController::class, 'all'])->name('notifications.read-all');
+```
+
+The bulk action posts the [selection](/tables/actions/bulk#handling-the-request) as a `mode` and a list of keys. `selectedKeys()` resolves it through the table definition the page rendered, so the client cannot widen the set. Update through the scoped query, so a key that belongs to someone else matches nothing.
+
+```php app/Http/Controllers/NotificationReadController.php
+namespace App\Http\Controllers;
+
+use App\Tables\NotificationsTable;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Oriel\Oriel\Notifications\Notification;
+
+class NotificationReadController extends Controller
+{
+    public function selected(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'mode' => ['required', 'in:explicit,all'],
+            'records' => ['required_if:mode,explicit', 'prohibited_if:mode,all', 'array', 'min:1'],
+            'records.*' => ['string'],
+            'deselected' => ['array'],
+        ]);
+
+        $keys = NotificationsTable::make()->selectedKeys($request);
+
+        $marked = NotificationsTable::query()
+            ->whereKey($keys)
+            ->whereNull('read_at')
+            ->update(['read_at' => now()]);
+
+        return $this->reportMarked($marked);
+    }
+
+    public function all(): RedirectResponse
+    {
+        $marked = NotificationsTable::query()
+            ->whereNull('read_at')
+            ->update(['read_at' => now()]);
+
+        return $this->reportMarked($marked);
+    }
+
+    private function reportMarked(int $marked): RedirectResponse
+    {
+        Notification::make()
+            ->title($marked === 1 ? '1 notification marked as read' : $marked.' notifications marked as read')
+            ->success()
+            ->send();
+
+        return back();
+    }
+}
+```
+
+"Mark all as read" ignores the table's filters on purpose: marking all as read that left some unread would be a lie. It needs no selection, because every unread notification is a set the server already knows.
+
+## Opening one notification
+
+Give the table a `recordUrl()` to open a notification on its own page. Opening it does not mark it read, so reading never writes by accident.
+
+```php
+use Oriel\Oriel\Schema\Columns\TextColumn;
+use Oriel\Oriel\Schema\Components\Table;
+
+Table::make('notifications')
+    ->columns([
+        TextColumn::make('data.title'),
+    ])
+    ->recordUrl('/notifications/{key}')
+    ->records([
+        ['_key' => '1', 'data' => ['title' => 'Nightly backup finished']],
+    ])
+```
+
+The page resolves the id through the same scoped query as the table. A route model binding or `DatabaseNotification::findOrFail()` would look the id up across the whole table, so another user's id would open.
+
+```php
+use App\Tables\NotificationsTable;
+use Illuminate\Notifications\DatabaseNotification;
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Section;
+use Oriel\Oriel\Schema\Components\Text;
+
+class NotificationPage extends Page
+{
+    protected static ?string $title = 'Notification';
+
+    /**
+     * @return array<Component>
+     */
+    protected function content(): array
+    {
+        $notification = $this->resolve();
+
+        return [
+            Section::make($notification->data['title'])
+                ->description($notification->read_at === null ? 'Unread' : 'Read '.$notification->read_at->diffForHumans())
+                ->schema([
+                    Text::make($notification->data['body']),
+                    Text::make('Status: '.ucfirst($notification->data['status'])),
+                    Text::make('Received '.$notification->created_at->diffForHumans()),
+                ]),
+        ];
+    }
+
+    private function resolve(): DatabaseNotification
+    {
+        return NotificationsTable::query()->findOrFail($this->request()->route('notification'));
+    }
+}
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/notifications/database/show.png" alt="Notification page showing a title, its read state, a body line, the status and the received time" />
+  <img className="hidden dark:block" src="/images/notifications/database/show-dark.png" alt="Notification page showing a title, its read state, a body line, the status and the received time" />
+</Frame>
+
+## Showing an unread badge
+
+Oriel ships no notification bell. A bell lives in your application's shell, above the pages Oriel renders, so you build it in your own layout. Count unread rows on the same scoped query the table reads, so the badge never disagrees with the rows.
+
+To show the count on one page, return it from the page's `extraProps()`.
+
+```php
+protected function extraProps(): array
+{
+    return ['unreadCount' => NotificationsTable::query()->whereNull('read_at')->count()];
+}
+```
+
+To show it in a layout, share it on every response from your Inertia middleware, then read it in the layout and draw a badge beside your notifications link.
+
+```php
+public function share(Request $request): array
+{
+    return [
+        ...parent::share($request),
+        'unreadNotifications' => fn (): int => NotificationsTable::query()->whereNull('read_at')->count(),
+    ];
+}
+```
+
+Every Inertia visit refreshes a shared prop, so marking notifications as read updates the badge with no polling. The cost is one indexed count per request. If that matters at your traffic, cache the count or make it an [optional prop](https://inertiajs.com/partial-reloads) that only the layout requests.
+
+## Limits of database notifications
+
+- There is no `sendToBroadcast()`. Use Laravel's own broadcast channel if you need pushed notifications; it writes to the same table.
+- A stored notification cannot carry actions. Declare actions on the reader table.
+- The reader does not poll. It shows what was there when the page rendered, and refreshes when the reader navigates or reloads.
+
+## Method reference
+
+### Storing
+
+- `sendToDatabase(Model|Authenticatable|Collection|array $recipients)` Stores the notification in Laravel's `notifications` table for each recipient.
+- `downloads(array $downloads)` Attaches `label` and `url` pairs, which are stored in the payload.
+
+Every other builder method is on [the notifications overview](/notifications/overview#method-reference).

@@ -1,0 +1,595 @@
+---
+title: "Modals"
+description: "Open a modal from an action: a form that submits to a route, your own content, a slide-over, footer buttons, dismissal, prefilled values and keeping the modal open."
+---
+
+An action opens a modal when you give it a form, content or a confirmation. A form modal collects input and submits it to the action's route, and the modal closes itself when the route succeeds.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Action::make('Edit')
+    ->action('/users/1')
+    ->method('put')
+    ->schema([
+        TextInput::make('name')->label('Name')->required(),
+        TextInput::make('email')->label('Email')->required(),
+        Select::make('role')->label('Role')->options(['admin' => 'Admin', 'member' => 'Member']),
+    ])
+```
+
+`schema()` takes the same [fields](/forms/overview) a page form does, and `action()` is where the form submits. A form modal cannot also navigate with `url()`, and an action opens either a form or a confirmation, not both. Both combinations throw as you build the action. In a table, the `{key}` placeholder in `action()` carries the row's key, as [row actions](/tables/actions/row) describe.
+
+The action's own button, its colors, labels and arguments, and confirmations are covered with [actions in general](/actions/overview).
+
+## Setting the heading, description and width
+
+`modalHeading()` and `modalDescription()` name the modal. The heading falls back to the action's label when you leave it unset. `modalWidth()` takes a `Width` case: `ExtraSmall`, `Small`, `Medium`, `Large`, `ExtraLarge`, `TwoExtraLarge` up to `SevenExtraLarge`, or `Screen`.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Enums\Width;
+
+Action::make('Edit')
+    ->action('/users/1')
+    ->method('put')
+    ->modalHeading('Edit user')
+    ->modalDescription('Changes apply the next time they sign in.')
+    ->modalWidth(Width::Large)
+    ->schema([
+        TextInput::make('name')->label('Name')->required(),
+    ])
+```
+
+## Labelling the footer buttons
+
+`modalSubmitActionLabel()` renames the submit button, which says "Submit" on a form modal and "Confirm" on a confirmation. `modalCancelActionLabel()` renames a confirmation's decline button, which says "Cancel".
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Reset demo data')
+    ->action('/demo/reset')
+    ->color('danger')
+    ->requiresConfirmation()
+    ->modalHeading('Reset demo data?')
+    ->modalDescription('This permanently clears the demo records and cannot be undone.')
+    ->modalSubmitActionLabel('Reset')
+    ->modalCancelActionLabel('Keep data')
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/actions/modals/confirmation-labels.png" alt="Confirmation modal with a Reset button and a Keep data button" />
+  <img className="hidden dark:block" src="/images/actions/modals/confirmation-labels-dark.png" alt="Confirmation modal with a Reset button and a Keep data button" />
+</Frame>
+
+## Rendering the modal as a slide-over
+
+`slideOver()` anchors the modal to the edge of the screen at full height instead of centering it. The form, the submit and the dismissal behave as they do in a dialog, and `modalWidth()` widens the panel.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Action::make('Open a slide-over')
+    ->action(route('settings.update'))
+    ->slideOver()
+    ->modalHeading('Edit in a slide-over')
+    ->modalDescription('The same modal contract, anchored to the edge instead of centred.')
+    ->schema([
+        TextInput::make('name')->label('Name'),
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/actions/modals/slide-over.png" alt="Form modal drawn as a slide-over panel at the edge of the screen" />
+  <img className="hidden dark:block" src="/images/actions/modals/slide-over-dark.png" alt="Form modal drawn as a slide-over panel at the edge of the screen" />
+</Frame>
+
+## Putting your own content in the modal
+
+`modalContent()` draws ordinary components above the form, and `modalContentFooter()` draws them below it. Any component the renderer can draw is allowed, such as text, a section or an infolist.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Text;
+
+Action::make('Open a modal with its own body')
+    ->action(route('keys.rotate'))
+    ->modalHeading('Rotate the API key')
+    ->modalContent([
+        Text::make('Rotating the key invalidates every existing token immediately. Anything still using the old key stops working the moment you confirm.'),
+    ])
+    ->schema([
+        TextInput::make('reason')->label('Reason'),
+    ])
+    ->modalContentFooter([
+        Text::make('The previous key stays visible in the audit log for thirty days.')->color('gray'),
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/actions/modals/content.png" alt="Form modal with a paragraph above the Reason field and a gray note below it" />
+  <img className="hidden dark:block" src="/images/actions/modals/content-dark.png" alt="Form modal with a paragraph above the Reason field and a gray note below it" />
+</Frame>
+
+A confirmation draws its content and content footer as well.
+
+### Showing content without a form
+
+An action with `modalContent()` and no `schema()` opens a read only modal: the content and a close control, and nothing to submit. Put an infolist in the content to show a record in a modal.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Text;
+
+Action::make('Open a read-only modal')
+    ->color('gray')
+    ->modalHeading('About this demo')
+    ->modalContent([
+        Text::make('This modal declares no schema and no action, so it submits nothing. It is content and a close control, which is what makes an Infolist in a modal expressible.'),
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/actions/modals/read-only.png" alt="Read only modal showing a paragraph and a close control" />
+  <img className="hidden dark:block" src="/images/actions/modals/read-only-dark.png" alt="Read only modal showing a paragraph and a close control" />
+</Frame>
+
+## Adding buttons to the footer
+
+`extraModalFooterActions()` adds actions to the footer, between the submit button and the cancel button. Pass plain actions only: an action group or a bulk action throws as you build the action.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Action::make('Publish')
+    ->action(route('posts.publish'))
+    ->modalHeading('Publish post')
+    ->extraModalFooterActions([
+        Action::make('Save as draft')->action(route('posts.draft'))->color('gray'),
+    ])
+    ->schema([
+        TextInput::make('title')->label('Title'),
+    ])
+```
+
+A footer action can open a modal of its own and read what the reader typed in this one. [Nested actions](/actions/multi-step-and-nested) covers that. An action with `steps()` cannot take footer actions, because the wizard owns the footer.
+
+### Adding a second submit
+
+`makeModalSubmitAction()` makes a footer button that submits the same form to the same route, with arguments of its own merged over the action's. The handler reads them to tell the two buttons apart. Its `keepOpen()` holds the modal open and resets the form after that button's submit, which is a "create another" flow.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+$note = Action::make('New note')
+    ->key('new-note')
+    ->action(route('notes.store'))
+    ->modalHeading('New note')
+    ->modalSubmitActionLabel('Save note')
+    ->schema([TextInput::make('body')->label('Note')->required()]);
+
+$note->extraModalFooterActions([
+    $note->makeModalSubmitAction('createAnother', arguments: ['another' => true])
+        ->label('Save and add another')
+        ->keepOpen(),
+]);
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/actions/modals/second-submit.png" alt="Form modal with Save note and Save and add another buttons in the footer" />
+  <img className="hidden dark:block" src="/images/actions/modals/second-submit-dark.png" alt="Form modal with Save note and Save and add another buttons in the footer" />
+</Frame>
+
+The handler rebuilds the action the page declared and reads the button's arguments with `argumentsFromRequest()`. Build the action in one place, such as a static method on the page, so the page and the handler share the declaration.
+
+```php
+use App\Pages\NotesPage;
+use Illuminate\Http\Request;
+
+public function store(Request $request)
+{
+    $another = NotesPage::newNote()->argumentsFromRequest($request)['another'] ?? false;
+
+    // ...
+
+    return back();
+}
+```
+
+The button is gray and takes its label from its name ("Create another"), and `label()` changes it. It belongs in the footer of the action that made it, so it throws anywhere else, on an action with no `schema()`, and beside a `url()`, an `action()` or a modal of its own.
+
+## Pinning the heading and the footer
+
+`stickyModalHeader()` keeps the heading in place while the body scrolls, and `stickyModalFooter()` does the same for the footer row. Both help on a long form, where the submit button is otherwise a scroll away.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Action::make('Open a modal with pinned chrome')
+    ->action(route('projects.update'))
+    ->modalHeading('Edit every field')
+    ->modalDescription('The heading above and the submit below stay in place while this scrolls.')
+    ->stickyModalHeader()
+    ->stickyModalFooter()
+    ->schema([
+        TextInput::make('one')->label('Field one'),
+        TextInput::make('two')->label('Field two'),
+        TextInput::make('three')->label('Field three'),
+        TextInput::make('four')->label('Field four'),
+        TextInput::make('five')->label('Field five'),
+        TextInput::make('six')->label('Field six'),
+        TextInput::make('seven')->label('Field seven'),
+        TextInput::make('eight')->label('Field eight'),
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/actions/modals/pinned-chrome.png" alt="Long form modal scrolled to the middle with its heading and submit button still visible" />
+  <img className="hidden dark:block" src="/images/actions/modals/pinned-chrome-dark.png" alt="Long form modal scrolled to the middle with its heading and submit button still visible" />
+</Frame>
+
+## Keeping a modal from being dismissed
+
+A reader can dismiss a modal by clicking outside it and by pressing Escape. `closeModalByClickingAway(false)` and `closeModalByEscaping(false)` turn each gesture off. A modal never closes while its submit is in flight, with no configuration.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Action::make('Open an undismissable modal')
+    ->action(route('drafts.store'))
+    ->modalHeading('Finish this first')
+    ->modalDescription('Clicking away and pressing Escape are both refused; use a footer button.')
+    ->closeModalByClickingAway(false)
+    ->closeModalByEscaping(false)
+    ->extraModalFooterActions([
+        Action::make('Save as draft')
+            ->action(route('drafts.store'))
+            ->color('gray'),
+    ])
+    ->schema([
+        TextInput::make('title')->label('Title'),
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/actions/modals/undismissable.png" alt="Form modal with a Save as draft footer button and a description saying it cannot be dismissed by clicking away" />
+  <img className="hidden dark:block" src="/images/actions/modals/undismissable-dark.png" alt="Form modal with a Save as draft footer button and a description saying it cannot be dismissed by clicking away" />
+</Frame>
+
+<Warning>
+Prefer leaving Escape alone. A dialog a keyboard reader cannot leave is an accessibility problem, and the usual reason for blocking dismissal, losing a half typed form to a stray click, is already covered by `closeModalByClickingAway(false)`.
+</Warning>
+
+## Taking away the modal's own controls
+
+`modalSubmitAction(false)` removes the form's submit button, for a modal whose body is a report. `modalCloseButton(false)` removes the close button in the corner. Escape and a click outside still close the modal unless you turn them off too.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Text;
+
+Action::make('Open a modal with no submit and no close button')
+    ->color('gray')
+    ->modalHeading('Audit trail')
+    ->modalSubmitAction(false)
+    ->modalCloseButton(false)
+    ->modalContent([
+        Text::make('Every change to this project, most recent first. Press Escape to leave.'),
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/actions/modals/no-controls.png" alt="Modal showing only a heading and a paragraph, with no submit button and no close button" />
+  <img className="hidden dark:block" src="/images/actions/modals/no-controls-dark.png" alt="Modal showing only a heading and a paragraph, with no submit button and no close button" />
+</Frame>
+
+`modalCancelAction(false)` removes a confirmation's decline button, and `modalAutofocus(false)` stops the modal moving focus to its first field when it opens.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Accept the terms')
+    ->action('/terms/accept')
+    ->requiresConfirmation()
+    ->modalCancelAction(false)
+    ->modalAutofocus(false)
+```
+
+`modalSubmitAction()` and `modalCancelAction()` accept only `false`. To change what a button says, use `modalSubmitActionLabel()` or `modalCancelActionLabel()`, and to add a button beside them, use `extraModalFooterActions()`.
+
+<Warning>
+The close button and the autofocus are what a keyboard reader relies on to find and leave the dialog. The dialog still traps focus either way.
+</Warning>
+
+## Skipping the modal under a condition
+
+`modalHidden()` keeps the modal declared and does not draw it, so the click goes straight to the route. Use it to skip a confirmation under a condition without writing the action twice.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+
+Action::make('Publish')
+    ->action('/projects/1/publish')
+    ->requiresConfirmation()
+    ->modalHidden()
+```
+
+## Leaving the page usable behind the modal
+
+`modalClickThrough()` opens the modal without taking the page over: no backdrop, no scroll lock and no focus trap. The reader can scroll and click the page while the modal is open, which suits a reference panel. Clicking away no longer closes it, and Escape still does.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Text;
+
+Action::make('Open a modal you can click through')
+    ->color('gray')
+    ->modalHeading('Reference')
+    ->modalClickThrough()
+    ->modalSubmitAction(false)
+    ->modalContent([
+        Text::make('This one leaves the page alone. Scroll it, click it, and come back. Escape still closes.'),
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/actions/modals/click-through.png" alt="Modal open over the page with no dimmed backdrop" />
+  <img className="hidden dark:block" src="/images/actions/modals/click-through-dark.png" alt="Modal open over the page with no dimmed backdrop" />
+</Frame>
+
+## Prefilling the form
+
+A form modal opens on its fields' defaults, with no request, which is what a create form wants. `prefill()` seeds the form from somewhere else, in three ways.
+
+### Fetching the values
+
+A bare `prefill()` fetches the values when the modal opens, with a GET to the action's own url that asks for JSON. This is how a row's edit form gets that row's values, because the table describes one action for every row. The form seeds itself with the JSON object the route returns, and the same route takes the submit.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Action::make('Edit')
+    ->action('/users/1')
+    ->method('put')
+    ->prefill()
+    ->schema([
+        TextInput::make('name')->label('Name')->required(),
+    ])
+```
+
+Pass a string, or a closure that returns one, to fetch a different url. Serve the values when the request asks for JSON, and fall through to the ordinary response otherwise.
+
+```php
+use App\Models\User;
+use Illuminate\Http\Request;
+
+public function show(Request $request, User $user)
+{
+    if ($request->wantsJson()) {
+        return response()->json([
+            'name' => $user->name,
+            'email' => $user->email,
+            'role' => $user->role,
+        ]);
+    }
+
+    // The ordinary detail page for a normal visit.
+}
+```
+
+<Warning>
+The JSON branch reads a record out, so it needs its own authorization. Gate the branch rather than the route, or the detail page goes with it, and prefer an ability named for the read. Passing `prefill()` a separate url keeps the two flows on routes that each carry their own middleware.
+</Warning>
+
+```php
+use Illuminate\Support\Facades\Gate;
+
+if ($request->wantsJson()) {
+    Gate::authorize('prefill', $user);
+
+    return response()->json([
+        'name' => $user->name,
+    ]);
+}
+```
+
+When the fetch fails, the modal shows a "could not be loaded" state, because the form has no values to show.
+
+| Failure | What the reader sees |
+|---|---|
+| 401 or 419 | The error state, plus a notification telling them to reload. |
+| 429 | The error state, plus a notification telling them to wait. |
+| Server error or network failure | The error state only. |
+
+Rate limiting the route is up to you.
+
+### Prefilling from data you already have
+
+When the server already holds the values as it builds the page, pass them as an array. The modal opens filled, with no request and no loading state. A closure works too and runs when the action is serialized.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Action::make('Edit the saved draft')
+    ->action(route('drafts.update'))
+    ->modalHeading('Saved draft')
+    ->prefill(['title' => 'Quarterly report', 'summary' => 'Numbers are up.'])
+    ->schema([
+        TextInput::make('title')->label('Title'),
+        TextInput::make('summary')->label('Summary'),
+    ])
+```
+
+<Frame>
+  <img className="block dark:hidden" src="/images/actions/modals/prefill-array.png" alt="Form modal opened with the title and summary fields already filled" />
+  <img className="hidden dark:block" src="/images/actions/modals/prefill-array-dark.png" alt="Form modal opened with the title and summary fields already filled" />
+</Frame>
+
+Nested data works, so a form holding a repeater can be prefilled whole. A field the data does not name keeps its default, and a key that names no field is ignored.
+
+A later `prefill()` replaces an earlier one, so an action prefills from an array or from a url, not both. Data that depends on the clicked row or on a table selection cannot be an array, because the table describes the action once before the reader chooses. Use the url form for those.
+
+## Handling the submit
+
+The route behind a form modal needs no modal specific code. It validates, saves, sends a notification and redirects back. The modal closes when the route succeeds, and a validation failure keeps it open with the errors under their fields.
+
+```php
+use App\Models\User;
+use Illuminate\Http\Request;
+use Oriel\Oriel\Notifications\Notification;
+
+public function update(Request $request, User $user)
+{
+    $data = $request->validate([
+        'name' => ['required', 'min:2'],
+        'email' => ['required', 'email'],
+        'role' => ['required', 'in:admin,member'],
+    ]);
+
+    $user->update($data);
+
+    Notification::make()->title('User updated')->success()->send();
+
+    return back();
+}
+```
+
+Redirecting back refreshes the page, so the row behind the modal shows the new value without a separate step. The example leaves out authorization. A real handler authorizes the request, and never trusts a privileged field such as `role` from an untrusted reader.
+
+## Keeping the modal open after a submit
+
+`keepOpen()` holds a form modal open after a successful submit, for a flow that adds several records in a row. It applies only to a form modal.
+
+```php
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+
+Action::make('New user')
+    ->action('/users')
+    ->keepOpen()
+    ->schema([
+        TextInput::make('name')->label('Name')->required(),
+    ])
+```
+
+To keep the modal open from one extra button rather than from the main submit, call `keepOpen()` on a [second submit](#adding-a-second-submit).
+
+## Reacting to changes inside the modal
+
+A modal's fields react the way a page form's do. `live()`, a `visible()` or `disabled()` closure that reads `$get`, and `afterStateUpdated()` with `$set` all work in `schema()`. The action needs a `key()`, because the modal's requests name the action they belong to. Without one, the page refuses to build.
+
+The example below is a whole page, because a closure that reads `$get` needs a page to answer it.
+
+```php app/Pages/OrdersPage.php
+use Oriel\Oriel\Page;
+use Oriel\Oriel\Schema\Component;
+use Oriel\Oriel\Schema\Components\Action;
+use Oriel\Oriel\Schema\Components\Fields\Select;
+use Oriel\Oriel\Schema\Components\Fields\TextInput;
+use Oriel\Oriel\Schema\Components\Utilities\Get;
+use Oriel\Oriel\Schema\Components\Utilities\Set;
+
+class OrdersPage extends Page
+{
+    /**
+     * @return array<Component>
+     */
+    protected function content(): array
+    {
+        return [
+            Action::make('Estimate delivery')
+                ->key('estimate')
+                ->action(route('orders.estimate', absolute: false))
+                ->schema([
+                    Select::make('method')
+                        ->options(['standard' => 'Standard', 'express' => 'Express'])
+                        ->live()
+                        ->afterStateUpdated(fn (?string $state, Set $set) => $set('eta', $state === 'express' ? '1 day' : '5 days')),
+                    TextInput::make('eta'),
+                    TextInput::make('fee')->visible(fn (Get $get): bool => $get('method') === 'express'),
+                ]),
+        ];
+    }
+}
+```
+
+A closure inside a modal sees the modal's own fields through `$get` and `$set`, plus `$record`, the action's record. It does not see the page form's values, another open modal's values or the table's selection, and the modal's request carries the modal's values and nothing else. A key needs to be unique only within the page's content or within one region.
+
+A reactive modal throws as the page is built in three places:
+
+- inside a form
+- when a server effect opens it
+- for a field inside `modalContent()` or `modalContentFooter()`, because only the form's own fields are posted
+
+An action inside another modal's form reacts only from that modal's `extraModalFooterActions()`. A hidden action, or one inside a hidden container, is never rebuilt for a request.
+
+## Mounting the modal host
+
+Modals draw in a component you mount once, next to the toaster, in a layout that persists across visits. It takes no props. The [getting started](/introduction/getting-started) guide walks through the whole setup.
+
+```vue resources/js/layouts/AppLayout.vue
+<script setup lang="ts">
+import { OrielModalHost, OrielToaster } from '@oriel/vue3';
+</script>
+
+<template>
+    <slot />
+
+    <OrielModalHost />
+    <OrielToaster />
+</template>
+```
+
+Without `OrielModalHost`, an action that opens a modal has nowhere to draw it. The server can also open, close and chain modals; [effects](/actions/effects) covers that.
+
+## Method reference
+
+Every method below is on `Action`. [Actions](/actions/overview#method-reference) lists the rest.
+
+### Modal content
+
+- `schema(array $components)` Form fields in the modal body.
+- `modalHeading(string $heading)` Modal heading, defaulting to the action's label.
+- `modalDescription(string $description)` Text under the heading.
+- `modalWidth(Width $width)` Modal width, from `ExtraSmall` to `SevenExtraLarge`, or `Screen`.
+- `slideOver(bool $condition = true)` Draw the modal as an edge panel.
+- `modalContent(array $components)` Components above the form.
+- `modalContentFooter(array $components)` Components below the form.
+
+### Footer
+
+- `modalSubmitActionLabel(string $label)` Label of the submit button.
+- `modalCancelActionLabel(string $label)` Label of a confirmation's decline button.
+- `modalSubmitAction(bool $condition)` Pass `false` to remove the submit button.
+- `modalCancelAction(bool $condition)` Pass `false` to remove a confirmation's decline button.
+- `extraModalFooterActions(array $actions)` Plain actions in the footer.
+- `makeModalSubmitAction(string $name, ?array $arguments = null)` Footer button that submits the same form with its own arguments.
+- `stickyModalHeader(bool $condition = true)` Pin the heading while the body scrolls.
+- `stickyModalFooter(bool $condition = true)` Pin the footer while the body scrolls.
+
+### Dismissal and behavior
+
+- `closeModalByClickingAway(bool $condition = true)` Whether clicking outside closes the modal.
+- `closeModalByEscaping(bool $condition = true)` Whether Escape closes the modal.
+- `modalCloseButton(bool $condition = true)` Whether the corner close button is drawn.
+- `modalAutofocus(bool $condition = true)` Whether focus moves to the first field on open.
+- `modalClickThrough(bool $condition = true)` Leave the page behind the modal usable.
+- `modalHidden(bool $condition = true)` Declare the modal and skip drawing it.
+
+### Prefill and submit
+
+- `prefill(Closure|array|string|bool $prefill = true)` Seed the form by fetching, from a url or from an array.
+- `keepOpen(bool $condition = true)` Keep a form modal open after a successful submit.
+- `key(string $key)` Name the action, required for a reactive modal.

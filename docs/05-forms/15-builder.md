@@ -40,7 +40,7 @@ The per-block surface that ships:
 
 - `schema()` declares the block's own fields, exactly like a repeater row's schema.
 - `label()` sets what the picker and the block heading show. A block with no explicit label derives one from its name, so `Block::make('pull-quote')` titles itself "Pull Quote" with no call to `label()` at all.
-- `icon()` sets the glyph beside that label in the picker. The name is resolved through the same ADR-0024 curated icon registry every icon in Oriel goes through, so a host adds names it needs with `registerIcons()` from `@oriel/vue3` (see [Notifications](../07-notifications.md#adding-an-icon) for that registration).
+- `icon()` sets the glyph beside that label in the picker. The name is resolved through the same ADR-0024 curated icon registry every icon in Oriel goes through, so a host adds names it needs with `registerIcons()` from `@oriel/vue3` (see [Notifications](../notifications/overview.mdx) for that registration).
 - `maxItems()` caps how many blocks of THAT one type the reader may add. Once the cap is reached, that type's entry in the picker greys out. It is a client affordance; your `FormRequest` is what actually enforces it, as with every other bound in Oriel.
 - `columns()` lays out that block's own fields in a grid, exactly like a repeater row's `columns()`. A block with none stacks its fields in one column.
 

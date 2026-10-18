@@ -107,7 +107,7 @@ The uploaded file is capped at 12 MB, the cap Filament inherits from Livewire. C
 
 ## When the import finishes
 
-A queued import tells its reader with a [database notification](07-notifications.md#database-notifications), a warning when some rows failed and a danger when all did, whose stored `downloads` hold a signed link to the failed rows. A synchronous import flashes the same notification as a toast with a download button. Only the reader who uploaded the file can download its failed rows, the same model and not only the same id, unless an `ImportPolicy` with a `view()` method says otherwise.
+A queued import tells its reader with a [database notification](notifications/overview.mdx), a warning when some rows failed and a danger when all did, whose stored `downloads` hold a signed link to the failed rows. A synchronous import flashes the same notification as a toast with a download button. Only the reader who uploaded the file can download its failed rows, the same model and not only the same id, unless an `ImportPolicy` with a `view()` method says otherwise.
 
 The failed rows file carries each refused row as uploaded, without its sensitive columns, and an error column. A cell starting with `=`, `+`, `-` or `@` can be read as a formula by spreadsheet software. The file is meant to be corrected and uploaded again, so it is written as uploaded unless the importer calls `preventFormulaInjection()` (or sets `$shouldPreventFormulaInjection`), which prefixes those cells with a quote by the export column's own rule.
 

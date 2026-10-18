@@ -31,7 +31,8 @@ const frozenServerTime = '2026-10-15 10:00:00';
 const field = (label) => (page) => page.locator('[data-slot="field"]').filter({ has: page.locator('[data-slot="field-label"]', { hasText: label }) });
 const listbox = (page) => page.getByRole('listbox').filter({ visible: true });
 const wizardIn = (heading) => (page) => section(heading)(page).locator('[data-slot="wizard"]');
-const dialog = (page) => page.getByRole('dialog').filter({ visible: true });
+// Confirmations render as alertdialog, everything else as dialog.
+const dialog = (page) => page.getByRole('dialog').or(page.getByRole('alertdialog')).filter({ visible: true });
 const tab = (name) => async (page) => {
     await page.getByRole('tab', { name }).click();
     await page.getByRole('tab', { name, selected: true }).waitFor();
@@ -80,6 +81,20 @@ const tickRows = async (page, count) => {
     for (let row = 0; row < count; row++) {
         await page.locator('[data-slot="table-select-row"]').nth(row).click();
     }
+};
+const toast = (page) => page.locator('[data-sonner-toast]').filter({ visible: true });
+// A button's accessible name can carry its badge, so it is matched by prefix.
+const button = (label) => (page) => page.getByRole('button', { name: new RegExp(`^${label}`) }).filter({ visible: true });
+const notify = (label) => async (page) => {
+    await button(label)(page).first().click();
+    await toast(page).first().waitFor();
+};
+const openDialog = (label, after = async () => {}) => async (page) => {
+    await button(label)(page).first().click();
+    await dialog(page).first().waitFor();
+    await page.waitForLoadState('networkidle');
+    await after(page);
+    await page.evaluate(() => document.activeElement?.blur());
 };
 const section = (heading) => (page) => page.locator('[data-slot="card"]').filter({
     has: page.locator('h1, h2, h3, h4', { hasText: new RegExp(`^\\s*${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`) }),
@@ -821,6 +836,262 @@ const shots = [
             await dialog(page).waitFor();
             await page.waitForLoadState('networkidle');
         },
+    },
+    {
+        file: 'notifications/overview/toast',
+        path: '/oriel-actions',
+        anchor: button('Send test notification'),
+        target: toast,
+        steps: notify('Send test notification'),
+    },
+    {
+        file: 'notifications/overview/status',
+        path: '/oriel-actions',
+        anchor: button('Send info notification'),
+        target: toast,
+        steps: notify('Send info notification'),
+    },
+    {
+        file: 'notifications/overview/icon',
+        path: '/oriel-actions',
+        anchor: button('Notify persistently with an icon'),
+        target: toast,
+        steps: notify('Notify persistently with an icon'),
+    },
+    {
+        file: 'notifications/overview/actions',
+        path: '/oriel-actions',
+        anchor: button('Notify with actions'),
+        target: toast,
+        steps: notify('Notify with actions'),
+    },
+    {
+        file: 'notifications/database/show',
+        path: '/oriel-notifications/ed5e0b16-bfeb-4815-b598-6156207b7268',
+        target: section('New teammate joined'),
+        width: 720,
+    },
+    {
+        file: 'actions/overview/button',
+        path: '/oriel-actions',
+        target: button('Send test notification'),
+    },
+    {
+        file: 'actions/overview/outlined',
+        path: '/oriel-actions',
+        target: button('Notify with actions'),
+    },
+    {
+        file: 'actions/overview/badge',
+        path: '/oriel-actions',
+        target: button('Send info notification'),
+    },
+    {
+        file: 'actions/overview/confirmation',
+        path: '/oriel-actions',
+        anchor: button('Reset demo data'),
+        target: dialog,
+        steps: async (page) => {
+            await button('Reset demo data')(page).first().click();
+            await dialog(page).waitFor();
+            await page.evaluate(() => document.activeElement?.blur());
+        },
+    },
+    {
+        file: 'actions/overview/flex-row',
+        path: '/oriel-actions',
+        target: (page) => section('Arguments')(page).locator('[data-slot="flex"]').filter({ has: button('Notify by email')(page) }).last(),
+        width: 560,
+    },
+    {
+        file: 'actions/groups/menu',
+        path: '/oriel-actions',
+        anchor: button('More actions'),
+        target: (page) => [button('More actions')(page), menu(page).nth(0), menu(page).nth(1)],
+        steps: async (page) => {
+            await button('More actions')(page).first().click();
+            await menu(page).first().waitFor();
+            await page.getByRole('menuitem', { name: 'Danger zone' }).hover();
+            await menu(page).nth(1).waitFor();
+        },
+    },
+    {
+        file: 'actions/groups/button-group',
+        path: '/oriel-users?sort=name',
+        target: (page) => page.locator('[data-slot="table-header-actions"]'),
+    },
+    {
+        file: 'actions/groups/placement',
+        path: '/oriel-users?sort=name',
+        anchor: button('Workspace'),
+        target: (page) => [button('Workspace')(page), menu(page)],
+        steps: async (page) => {
+            await button('Workspace')(page).first().click();
+            await menu(page).waitFor();
+        },
+    },
+    {
+        file: 'actions/effects/open-modal',
+        path: '/oriel-actions',
+        anchor: button('Start a chain that picks its own second step'),
+        target: dialog,
+        steps: async (page) => {
+            await button('Start a chain that picks its own second step')(page).first().click();
+            await dialog(page).waitFor();
+            await page.waitForLoadState('networkidle');
+            await page.evaluate(() => document.activeElement?.blur());
+        },
+    },
+    {
+        file: 'actions/effects/persistent-notification',
+        path: '/oriel-actions',
+        anchor: button('Send the sticky notice'),
+        target: toast,
+        steps: notify('Send the sticky notice'),
+    },
+    {
+        file: 'actions/prebuilt/row-actions',
+        path: '/oriel-projects',
+        target: (page) => [0, 1, 2].map((row) => page.locator('[data-slot="table-row-actions"]').nth(row)),
+    },
+    {
+        file: 'actions/prebuilt/delete-confirmation',
+        path: '/oriel-projects',
+        anchor: firstTable,
+        target: (page) => page.locator('[data-slot="alert-dialog-content"]').filter({ visible: true }),
+        steps: async (page) => {
+            await page.locator('[data-slot="table-row-actions"]').first().getByRole('button', { name: 'Delete' }).click();
+            await page.locator('[data-slot="alert-dialog-content"]').filter({ visible: true }).waitFor();
+            await page.evaluate(() => document.activeElement?.blur());
+        },
+    },
+    {
+        file: 'actions/modals/confirmation-labels',
+        path: '/oriel-actions',
+        anchor: button('Reset demo data'),
+        target: dialog,
+        steps: openDialog('Reset demo data'),
+    },
+    {
+        file: 'actions/modals/slide-over',
+        path: '/oriel-actions',
+        anchor: button('Open a slide-over'),
+        target: dialog,
+        steps: openDialog('Open a slide-over'),
+    },
+    {
+        file: 'actions/modals/content',
+        path: '/oriel-actions',
+        anchor: button('Open a modal with its own body'),
+        target: dialog,
+        steps: openDialog('Open a modal with its own body'),
+    },
+    {
+        file: 'actions/modals/read-only',
+        path: '/oriel-actions',
+        anchor: button('Open a read-only modal'),
+        target: dialog,
+        steps: openDialog('Open a read-only modal'),
+    },
+    {
+        file: 'actions/modals/second-submit',
+        path: '/oriel-actions',
+        anchor: button('New note'),
+        target: dialog,
+        steps: openDialog('New note'),
+    },
+    {
+        file: 'actions/modals/pinned-chrome',
+        path: '/oriel-actions',
+        anchor: button('Open a modal with pinned chrome'),
+        target: dialog,
+        steps: openDialog('Open a modal with pinned chrome'),
+    },
+    {
+        file: 'actions/modals/undismissable',
+        path: '/oriel-actions',
+        anchor: button('Open an undismissable modal'),
+        target: dialog,
+        steps: openDialog('Open an undismissable modal'),
+    },
+    {
+        file: 'actions/modals/no-controls',
+        path: '/oriel-actions',
+        anchor: button('Open a modal with no submit and no close button'),
+        target: dialog,
+        steps: openDialog('Open a modal with no submit and no close button'),
+    },
+    {
+        file: 'actions/modals/click-through',
+        path: '/oriel-actions',
+        anchor: button('Open a modal you can click through'),
+        target: dialog,
+        steps: openDialog('Open a modal you can click through'),
+    },
+    {
+        file: 'actions/modals/prefill-array',
+        path: '/oriel-actions',
+        anchor: button('Edit the saved draft'),
+        target: dialog,
+        steps: openDialog('Edit the saved draft'),
+    },
+    {
+        file: 'actions/multi-step-and-nested/steps',
+        path: '/oriel-actions',
+        anchor: button('Start the setup'),
+        target: dialog,
+        steps: openDialog('Start the setup'),
+    },
+    {
+        file: 'actions/multi-step-and-nested/chain-step-one',
+        path: '/oriel-actions',
+        anchor: button('Start a chain that picks its own second step'),
+        target: dialog,
+        steps: openDialog('Start a chain that picks its own second step'),
+    },
+    {
+        file: 'actions/multi-step-and-nested/chain-step-two',
+        path: '/oriel-actions',
+        anchor: button('Start a chain that picks its own second step'),
+        target: (page) => dialog(page).filter({ hasText: 'Who is joining?' }),
+        steps: openDialog('Start a chain that picks its own second step',
+            async (page) => {
+                await dialog(page).getByLabel('A team').check();
+                await dialog(page).getByRole('button', { name: 'Continue' }).click();
+                await dialog(page).filter({ hasText: 'Who is joining?' }).waitFor();
+                await page.waitForLoadState('networkidle');
+            }),
+    },
+    {
+        file: 'actions/multi-step-and-nested/parent-modal',
+        path: '/oriel-parent-data',
+        anchor: button('Plan a task'),
+        target: dialog,
+        steps: openDialog('Plan a task'),
+    },
+    {
+        file: 'actions/multi-step-and-nested/default-from-parent',
+        path: '/oriel-parent-data',
+        anchor: button('Plan a task'),
+        target: (page) => dialog(page).filter({ hasText: 'Prefix' }),
+        steps: openDialog('Plan a task',
+            async (page) => {
+                await dialog(page).getByLabel('Title').fill('Write the docs');
+                await dialog(page).getByRole('button', { name: 'Suggest a code' }).click();
+                await dialog(page).filter({ hasText: 'Prefix' }).waitFor();
+                await page.waitForLoadState('networkidle');
+            }),
+    },
+    {
+        file: 'actions/multi-step-and-nested/mount-refused',
+        path: '/oriel-parent-data',
+        anchor: button('Plan a task'),
+        target: dialog,
+        steps: openDialog('Plan a task',
+            async (page) => {
+                await dialog(page).getByRole('button', { name: 'Request a review' }).click();
+                await dialog(page).locator('[data-slot="field-error"]').first().waitFor();
+            }),
     },
 ];
 
